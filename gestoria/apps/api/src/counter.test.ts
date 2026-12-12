@@ -6,7 +6,7 @@
  * tienda» y «Deshacer la venta» solo el mismo día, con su motivo.
  */
 import { randomUUID } from "node:crypto"
-import { saleOrder, store, storeMember } from "@gestoria/db"
+import { orderEvent, orderPayment, saleOrder, store, storeMember, taxDocument } from "@gestoria/db"
 import { startTestDb, type TestDb } from "@gestoria/db/testing"
 import { eq } from "drizzle-orm"
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from "jose"
@@ -192,6 +192,50 @@ describe("la caja «Vender»", () => {
     expect(rows).toHaveLength(1)
   })
 
+  it("un pedido de otro lado no se puede marcar «En la tienda»", async () => {
+    const res = await call("lucia", "POST", `${base}/orders`, {
+      customerName: "QA Jorge",
+      channel: "counter",
+      lines: [{ variantId: ids.t38, quantity: 1 }],
+      deliveryMethodId: ids.pickup,
+      paymentMethodId: ids.efectivo,
+    })
+    expect(res.status).toBe(400)
+    expect(res.json.error.fields).toHaveProperty("channel")
+  })
+
+  it("por encargo y sin stock tampoco: la venta se deshace entera, sin pedido ni pago", async () => {
+    const encargo = await call("rosa", "POST", `${base}/products`, {
+      name: "Botín a medida",
+      listPriceCents: 25000,
+    })
+    const productId = encargo.json.product.id
+    await call("rosa", "PATCH", `${base}/products/${productId}`, {
+      status: { kind: "made_to_order" },
+    })
+    const variantId = (await call("rosa", "GET", `${base}/products/${productId}`)).json.product
+      .variants[0].id
+    const before = await db.ownerDb.select({ id: orderPayment.id }).from(orderPayment)
+    for (const paymentMethodId of [ids.efectivo, ids.yape]) {
+      const res = await call(
+        "lucia",
+        "POST",
+        `${base}/counter/sales`,
+        sale({ lines: [{ variantId, quantity: 1 }], paymentMethodId }),
+      )
+      // Lo frena el precio (400) o el stock al entregar (409, y se deshace todo): nunca a medias.
+      expect([400, 409], JSON.stringify(res.json)).toContain(res.status)
+    }
+    const orders = await db.ownerDb
+      .select({ id: saleOrder.id })
+      .from(saleOrder)
+      .where(eq(saleOrder.channel, "counter"))
+    expect(orders).toHaveLength(2)
+    expect(await db.ownerDb.select({ id: orderPayment.id }).from(orderPayment)).toHaveLength(
+      before.length,
+    )
+  })
+
   it("sin stock no se vende, y no queda nada a medias", async () => {
     const res = await call(
       "lucia",
@@ -227,6 +271,13 @@ describe("la caja «Vender»", () => {
     expect(
       (res.json.order.payments as Json[]).every((p) => p.status === "confirmed"),
     ).toBe(true)
+    // Ni el aviso a la clienta ni «captura por confirmar»: ya la confirmó quien la vio llegar.
+    const events = await db.ownerDb
+      .select({ action: orderEvent.action })
+      .from(orderEvent)
+      .where(eq(orderEvent.orderId, res.json.order.id))
+    expect(events.map((e) => e.action)).not.toContain("notice")
+    expect(res.json.order.toDo).toBeNull()
   })
 
   it("con el POS de la tienda no pide revisar el voucher en Caja", async () => {
@@ -274,6 +325,26 @@ describe("la caja «Vender»", () => {
       reason: "Otra vez",
     })
     expect(twice.status).toBe(409)
+  })
+
+  it("deshecha con boleta: su corrección le aparece a quien la emite, no a Ventas", async () => {
+    const sold = await call("lucia", "POST", `${base}/counter/sales`, sale())
+    const id = sold.json.order.id
+    await db.ownerDb.insert(taxDocument).values({
+      storeId,
+      orderId: id,
+      live: true,
+      kind: "receipt",
+      payload: {},
+      totalCents: 19400,
+      state: "accepted",
+      number: "B001-0245",
+    })
+    await call("lucia", "POST", `${base}/orders/${id}/undo-sale`, { reason: "Talla equivocada" })
+    const forRosa = (await call("rosa", "GET", `${base}/home/tax-attention`)).json.items as Json[]
+    expect(forRosa.some((item) => item.order_id === id || item.orderId === id)).toBe(true)
+    const forLucia = (await call("lucia", "GET", `${base}/home/tax-attention`)).json.items as Json[]
+    expect(forLucia.some((item) => item.order_id === id || item.orderId === id)).toBe(false)
   })
 
   it("solo se deshace lo de la tienda y del mismo día; lo demás va por su camino", async () => {

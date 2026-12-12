@@ -1458,6 +1458,12 @@ export async function createOrderIn(
   const { currency } = await storeRow(tx, storeId)
   // Dos pedidos a la vez esperan su turno desde aquí: lo que queda libre (el stock menos lo
   // separado) se cuenta y se separa sin que otro se meta entre medio. Uno de prueba no separa.
+  // «En la tienda» es lo cobrado y entregado en la caja (`sellAtCounter`): ningún otro camino lo
+  // marca así, porque Despachos no lo cuenta y se deshace el mismo día.
+  if ((input.channel === "counter") !== Boolean(options.counter))
+    throw new StoreError(400, "VALIDATION_ERROR", "Lo que se vende en la tienda se cobra en «Vender»", {
+      channel: "Elige por dónde llegó",
+    })
   await lockOrderNumbers(tx, storeId, options.test ?? false)
   const now = options.now ?? new Date()
   const today = options.today ?? (await todayIn(tx, storeId, now))

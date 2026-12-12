@@ -827,7 +827,9 @@ export function Origin({ order }: { order: OrderDetail }) {
       ? `Argos la eligió: ${origin.reason}. Sofi la atendió en el chat.`
       : origin.kind === "sofi"
         ? "Sofi la atendió y cerró la venta en el chat."
-        : `Lo anotó a mano, por ${channel}.`
+        : order.channel === "counter"
+          ? "Lo vendió en la tienda, con la caja «Vender»."
+          : `Lo anotó a mano, por ${channel}.`
   // La venta de una campaña que mide Argos (pagado dentro de los 7 días de su mensaje), si no
   // salió de su encargo.
   const sale = origin.kind !== "campaign" ? order.campaign : null

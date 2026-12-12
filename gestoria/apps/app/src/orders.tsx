@@ -546,6 +546,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   instagram: "Instagram",
   messenger: "Messenger",
   other: "Otro",
+  counter: "En la tienda",
 }
 const ORIGIN_LABELS: Record<string, string> = {
   campaign: "Campaña de Argos",

@@ -26,7 +26,7 @@ import {
   type SellableVariant,
 } from "./lib/orders"
 import { cashOnDoor, type DeliveryMethod, money, type PaymentMethod, readMoney } from "./lib/store"
-import { useOrderDrawer } from "./order/drawer"
+import { useOrder, useOrderDrawer } from "./order/drawer"
 import { type ChosenCustomer, ChosenCustomerRow, CustomerMatches, ORDERS_KEY } from "./orders"
 import { Photo } from "./parts"
 import { StoreHeader, useStoreContext } from "./stores"
@@ -187,6 +187,17 @@ function Sell() {
   )
   const searchRef = useRef<HTMLInputElement>(null)
   const ticketRef = useRef<HTMLElement>(null)
+  // En el celular la venta queda bajo las fotos: la barra lleva a ella y se va cuando ya se ve.
+  const [ticketSeen, setTicketSeen] = useState(false)
+  useEffect(() => {
+    const node = ticketRef.current
+    if (!node) return
+    const watch = new IntersectionObserver((entries) =>
+      setTicketSeen(entries.some((entry) => entry.isIntersecting)),
+    )
+    watch.observe(node)
+    return () => watch.disconnect()
+  }, [])
 
   const lines = draft.lines.filter((l) => byId.has(l.variantId))
   const units = lines.reduce((n, l) => n + l.quantity, 0)
@@ -206,9 +217,6 @@ function Sell() {
     })
     setChoosing(null)
     setPaying(false)
-    toast.success(`${v.productName}${v.variantName === "Única" ? "" : ` · ${v.variantName}`}`, {
-      duration: 1200,
-    })
   }
 
   function setQuantity(variantId: string, quantity: number) {
@@ -240,7 +248,9 @@ function Sell() {
           `${p.name} ${p.category ?? ""} ${(variantsOf.get(p.id) ?? []).map((v) => v.sku).join(" ")}`,
         )
         return (
-          words.every((w) => text.includes(w)) || words.slice(0, -1).every((w) => text.includes(w))
+          // «moca 40»: la última palabra puede ser la talla.
+          words.every((w) => text.includes(w)) ||
+          (words.length > 1 && words.slice(0, -1).every((w) => text.includes(w)))
         )
       })
     : shown
@@ -440,7 +450,7 @@ function Sell() {
       </div>
 
       {/* En el celular: la venta queda abajo de las fotos; esta barra lleva a ella. */}
-      {!done && units > 0 ? (
+      {!done && units > 0 && !ticketSeen ? (
         <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-surface p-3 lg:hidden">
           <Button
             className="h-12 w-full text-base"
@@ -933,7 +943,7 @@ function Ticket({
         </div>
       ) : null}
 
-      {quoteProblem ? (
+      {quoteProblem && !missing ? (
         <p role="alert" className="text-sm text-danger">
           {quoteProblem}
         </p>
@@ -974,6 +984,9 @@ function Ticket({
           />
           {!ship && cash ? (
             <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium" aria-hidden>
+                Con cuánto paga
+              </span>
               <Input
                 autoFocus
                 value={tendered}
@@ -1146,7 +1159,10 @@ function Done({
   onOpen: () => void
   onUndo: () => void
 }) {
-  const { order, mode, changeCents } = done
+  const { mode, changeCents } = done
+  // La misma venta, al día: si se deshizo desde el cajón, aquí se ve.
+  const order = useOrder(done.order.id).data ?? done.order
+  const undone = order.state === "cancelled"
   const cur = order.currency
   const method = methods.find((m) => m.id === order.paymentMethodId)
   const summary = [
@@ -1163,9 +1179,17 @@ function Done({
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
       <p className="text-lg font-semibold">
-        {mode === "store" ? `Venta ${order.number} lista` : `Pedido ${order.number} guardado`}
+        {undone
+          ? `Venta ${order.number} deshecha`
+          : mode === "store"
+            ? `Venta ${order.number} lista`
+            : `Pedido ${order.number} guardado`}
       </p>
-      {mode === "store" ? (
+      {undone ? (
+        <p className="text-sm text-muted-foreground">
+          Lo vendido volvió al stock y quedó anotado lo que le devolviste.
+        </p>
+      ) : mode === "store" ? (
         <p className="text-sm text-muted-foreground">
           Pagado y entregado: ya salió del stock.
           {changeCents > 0 ? (
@@ -1206,7 +1230,7 @@ function Done({
         <Button variant="link" size="sm" className="px-0" onClick={onOpen}>
           Ver {mode === "store" ? "la venta" : "el pedido"}
         </Button>
-        {mode === "store" ? (
+        {mode === "store" && !undone ? (
           <Button variant="link" size="sm" className="px-0 text-danger" onClick={onUndo}>
             Me equivoqué: deshacer la venta
           </Button>

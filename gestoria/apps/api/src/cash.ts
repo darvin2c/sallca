@@ -184,7 +184,8 @@ async function doorTodayIn(
   }>(sql`
     with pays as (
       select coalesce(p.courier_id, c.id) as courier_id, p.amount_cents, p.method_type,
-        p.missing_voucher_photo, p.reviewed_at
+        -- El POS de la tienda en la caja «Vender» está ahí mismo: no se pide su foto.
+        p.missing_voucher_photo and o.channel <> 'counter' as missing_voucher_photo, p.reviewed_at
       from order_payment p join sale_order o on o.id = p.order_id
       left join store_courier c on c.store_id = p.store_id and c.user_id = p.created_by
         and p.kind = 'proof' and o.courier_id = c.id

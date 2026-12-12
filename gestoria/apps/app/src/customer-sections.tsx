@@ -317,7 +317,9 @@ export function OrderRow({
             {o.priceNote === "discount" ? " · con rebaja" : " · en liquidación"}
           </span>
         ) : null}
-        {o.channel !== "other" ? (
+        {o.channel === "counter" ? (
+          <span className="text-muted-foreground"> · en la tienda</span>
+        ) : o.channel !== "other" ? (
           <span className="text-muted-foreground"> · por {channelsText([o.channel])}</span>
         ) : null}
         {soldBy ? (
