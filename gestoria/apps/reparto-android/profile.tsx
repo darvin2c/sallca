@@ -4,7 +4,7 @@ import * as Picker from "expo-image-picker"
 import * as Updates from "expo-updates"
 import QRCode from "qrcode"
 import { type ReactNode, useEffect, useMemo, useState } from "react"
-import { Image, Pressable, ScrollView, Switch, View } from "react-native"
+import { Image, Linking, Pressable, ScrollView, Switch, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import Svg, { Path, Rect } from "react-native-svg"
 import type { CourierMe } from "../api/src/courier-view"
@@ -14,7 +14,7 @@ import type { NoticeState } from "./device"
 import { Icon, type IconName } from "./icons"
 import { InkTop, Logo } from "./orders"
 import { INK, mono, ORANGE, serif, useTheme } from "./theme"
-import { API } from "./update"
+import { API, WEB_APP } from "./update"
 import { updateStatus, versionLabel, versionOf } from "./version"
 
 /** La versión que corre y, si llegó por aire, de cuándo es. */
@@ -619,6 +619,13 @@ export function MeTab({
           <VersionRow apk={update} onInstall={onUpdate} />
         </Card>
         <Action label="Cerrar sesión" kind="link" icon="out" onPress={signOut} />
+        {WEB_APP ? (
+          <Action
+            label="Cerrar mi cuenta"
+            kind="link"
+            onPress={() => void Linking.openURL(`${WEB_APP}/account`)}
+          />
+        ) : null}
       </ScrollView>
       <Sheet
         visible={Boolean(leaving)}

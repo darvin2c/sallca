@@ -11,6 +11,11 @@ export const API = (preview && process.env.EXPO_PUBLIC_PREVIEW_API) || "https://
  * El sitio cuyos enlaces de correo abre la app (`/courier/email`, ADR 0252). La versión de prueba
  * no reclama el de producción: solo el de ensayo, si se configuró.
  */
+/**
+ * La web de gestorIA, donde se cierra la cuenta (Mi perfil › Cerrar cuenta): Reparto la abre desde
+ * «Yo», como pide Google Play para las apps en que uno se registra. La de prueba no la ofrece.
+ */
+export const WEB_APP = preview ? null : "https://app.gestoria24.com"
 export const SITE = preview
   ? process.env.EXPO_PUBLIC_PREVIEW_SITE || null
   : "https://gestoria24.com"

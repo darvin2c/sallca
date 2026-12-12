@@ -130,7 +130,9 @@ export async function locationPermission() {
   })
     return false
   }
+  // La versión de Google Play no trae ese permiso (`app.config.ts`): no se ofrece.
   if (
+    process.env.EXPO_PUBLIC_DISTRIBUTION !== "play" &&
     !(await SecureStore.getItemAsync("courier.backgroundAsked")) &&
     !(await Location.getBackgroundPermissionsAsync()).granted
   ) {
