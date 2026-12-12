@@ -2078,6 +2078,16 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         screen: "pagos",
       },
       {
+        id: "cambiar-medio-de-pago",
+        q: "¿Qué hago si cambia el número o el titular de mi Yape o de mi cuenta?",
+        a: [
+          "Puedes editarlo siempre: en Configuración, en Cobros, «Editar» en su fila, cambias el celular, el alias, la cuenta o a nombre de quién está, y «Guardar». Si solo te equivocaste al escribirlo, eso basta.",
+          "Si de verdad cambió y ese medio ya tiene ventas, el cajón te lo sugiere: crea un medio nuevo con los datos de ahora y apaga el anterior con su interruptor. Así, al confirmar un pago de antes, «A nombre de» sigue mostrando la cuenta a la que se pagó, y Sofi ofrece solo el nuevo. Es una sugerencia: tú decides.",
+        ],
+        needs: "settings",
+        screen: "pagos",
+      },
+      {
         id: "pago-al-recibir",
         q: "¿Cómo decido dónde y hasta cuánto se paga al recibir?",
         a: [
