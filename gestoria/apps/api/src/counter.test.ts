@@ -74,9 +74,9 @@ const sale = (over: Json = {}) => ({
 })
 
 const stockOf = async (variantId: string) =>
-  (
-    (await call("rosa", "GET", `${base}/orders/sellable`)).json.variants as Json[]
-  ).find((v) => v.id === variantId)?.stock as number
+  ((await call("rosa", "GET", `${base}/orders/sellable`)).json.variants as Json[]).find(
+    (v) => v.id === variantId,
+  )?.stock as number
 
 beforeAll(async () => {
   db = await startTestDb()
@@ -109,8 +109,8 @@ beforeAll(async () => {
     listPriceCents: 19400,
     options: [{ name: "Talla", values: ["38", "39"] }],
   })
-  const variants = (await call("rosa", "GET", `${base}/products/${zapatilla.json.product.id}`))
-    .json.product.variants as Json[]
+  const variants = (await call("rosa", "GET", `${base}/products/${zapatilla.json.product.id}`)).json
+    .product.variants as Json[]
   ids.t38 = variants.find((v) => v.optionValues[0] === "38")?.id
   ids.t39 = variants.find((v) => v.optionValues[0] === "39")?.id
   await call("rosa", "POST", `${base}/variants/${ids.t38}/movements`, {
@@ -152,12 +152,7 @@ describe("la caja «Vender»", () => {
 
   it("en efectivo y sin nombre: «Venta en tienda», pagada, entregada y descontada, con su vuelto", async () => {
     const before = await stockOf(ids.t38)
-    const res = await call(
-      "lucia",
-      "POST",
-      `${base}/counter/sales`,
-      sale({ tenderedCents: 20000 }),
-    )
+    const res = await call("lucia", "POST", `${base}/counter/sales`, sale({ tenderedCents: 20000 }))
     expect(res.status).toBe(201)
     expect(res.json.order).toMatchObject({
       state: "delivered",
@@ -268,9 +263,7 @@ describe("la caja «Vender»", () => {
     expect(res.status).toBe(201)
     expect(res.json.order).toMatchObject({ state: "delivered", customerName: "QA Carmen" })
     expect(res.json.order.customerId).toBeTruthy()
-    expect(
-      (res.json.order.payments as Json[]).every((p) => p.status === "confirmed"),
-    ).toBe(true)
+    expect((res.json.order.payments as Json[]).every((p) => p.status === "confirmed")).toBe(true)
     // Ni el aviso a la clienta ni «captura por confirmar»: ya la confirmó quien la vio llegar.
     const events = await db.ownerDb
       .select({ action: orderEvent.action })
@@ -364,5 +357,18 @@ describe("la caja «Vender»", () => {
       reason: "Ya no la quiere",
     })
     expect(cancel.status).toBe(409)
+  })
+
+  it("la misma clave con otro carrito no devuelve la venta de antes: avisa que ya se cobró", async () => {
+    const body = sale()
+    const first = await call("lucia", "POST", `${base}/counter/sales`, body)
+    expect(first.status).toBe(201)
+    const changed = await call("lucia", "POST", `${base}/counter/sales`, {
+      ...body,
+      lines: [{ variantId: ids.t38, quantity: 2 }],
+    })
+    expect(changed.status).toBe(409)
+    expect(changed.json.error.code).toBe("SALE_ALREADY_CHARGED")
+    expect(changed.json.error.message).toContain(first.json.order.number)
   })
 })

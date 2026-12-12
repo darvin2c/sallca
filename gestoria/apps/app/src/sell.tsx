@@ -14,7 +14,7 @@ import {
 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { refreshOrderViews } from "./deliveries"
-import { api } from "./lib/api"
+import { ApiError, api } from "./lib/api"
 import { CASH_KEY } from "./lib/cash"
 import { CUSTOMERS_KEY } from "./lib/customers"
 import { HOME_KEY } from "./lib/home"
@@ -667,7 +667,7 @@ function Ticket({
   const [zone, setZone] = useState("")
   const [deliveryCost, setDeliveryCost] = useState("")
   const [address, setAddress] = useState("")
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ text: string; retry: boolean } | null>(null)
 
   const choices = ship ? payments : storeMethods
   const cashFirst = storeMethods.find((m) => m.collection === "on_delivery" && m.typeCode === "10")
@@ -734,7 +734,7 @@ function Ticket({
           ...body,
           clientKey: draft.clientKey,
           paymentMethodId: method?.id,
-          tenderedCents: cash ? tenderedCents : null,
+          tenderedCents: cash && total > 0 ? tenderedCents : null,
           operation: method?.collection === "proof" ? operation : "",
         },
       }),
@@ -743,8 +743,17 @@ function Ticket({
       setOperation("")
       onDone(data.order, "store", Math.max(changeCents, 0))
     },
-    onError: (e) =>
-      setError(e instanceof Error ? e.message : "No se pudo cobrar. Prueba otra vez."),
+    onError: (e) => {
+      // Ya se había cobrado con otro carrito: lo de ahora es otra venta, con su propia clave.
+      if (e instanceof ApiError && e.code === "SALE_ALREADY_CHARGED") {
+        patch({ clientKey: crypto.randomUUID() })
+        setError({ text: e.message, retry: false })
+      } else
+        setError({
+          text: e instanceof Error ? e.message : "No se pudo cobrar.",
+          retry: true,
+        })
+    },
   })
   const save = useMutation({
     mutationFn: () =>
@@ -767,11 +776,12 @@ function Ticket({
       onDone(data.order, "ship", 0)
     },
     onError: (e) =>
-      setError(e instanceof Error ? e.message : "No se pudo guardar. Prueba otra vez."),
+      setError({ text: e instanceof Error ? e.message : "No se pudo guardar.", retry: false }),
   })
   const busy = sell.isPending || save.isPending
 
-  const shortCash = cash && (tenderedCents == null || tenderedCents < total)
+  // Con todo cubierto por su saldo a favor no hay nada que recibir.
+  const shortCash = cash && total > 0 && (tenderedCents == null || tenderedCents < total)
   const missing = ship
     ? !draft.customer && !draft.name.trim()
       ? "Escribe el nombre de la clienta"
@@ -1045,7 +1055,10 @@ function Ticket({
 
       {error ? (
         <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger">
-          {error} Tu venta sigue aquí: vuelve a tocar el botón, no se cobra dos veces.
+          {error.text}
+          {error.retry
+            ? " Tu venta sigue aquí: vuelve a tocar el botón, no se cobra dos veces."
+            : ""}
         </p>
       ) : null}
 

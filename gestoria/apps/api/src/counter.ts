@@ -99,10 +99,32 @@ export async function sellAtCounter(
     // El mismo cobro dos veces (doble toque, se cortó el internet): la venta ya hecha, nunca otra.
     await lockOrderNumbers(tx, storeId)
     const [done] = await tx
-      .select({ id: saleOrder.id })
+      .select({
+        id: saleOrder.id,
+        code: saleOrder.code,
+        paymentMethodId: saleOrder.paymentMethodId,
+      })
       .from(saleOrder)
       .where(and(eq(saleOrder.storeId, storeId), eq(saleOrder.clientKey, input.clientKey)))
-    if (done) return orderDetailIn(tx, storeId, done.id)
+    if (done) {
+      // Es la misma venta solo si lleva lo mismo y se pagó igual: con otro carrito (se cortó el
+      // internet, ya se había cobrado y después se cambió algo) no se devuelve la de antes como si
+      // fuera esta.
+      const sold = await tx
+        .select({ variantId: saleOrderLine.variantId, quantity: saleOrderLine.quantity })
+        .from(saleOrderLine)
+        .where(eq(saleOrderLine.orderId, done.id))
+      if (
+        done.paymentMethodId !== input.paymentMethodId ||
+        linesKey(sold) !== linesKey(input.lines)
+      )
+        throw new StoreError(
+          409,
+          "SALE_ALREADY_CHARGED",
+          `Esa venta ya se cobró: es la ${done.code}. Revísala antes de cobrar otra vez.`,
+        )
+      return orderDetailIn(tx, storeId, done.id)
+    }
 
     const [method] = await tx
       .select({ collection: storePaymentMethod.collection })
@@ -142,6 +164,11 @@ export async function sellAtCounter(
       },
       { now, counter: { clientKey: input.clientKey } },
     )
+    // El saldo a favor lo cubrió todo: no hay nada que cobrar, solo entregar.
+    if (created.totalCents === 0)
+      return markDeliveredIn(tx, person, storeId, created.id, emptyDoor(), null, null, {
+        notify: false,
+      })
     if (method.collection === "proof") {
       // Yape, Plin o transferencia: quien lo ve llegar lo confirma con su toque («Ya me llegó»).
       await addReceiptIn(tx, storeId, person.userId, created.id, {
@@ -180,6 +207,16 @@ export async function sellAtCounter(
   })
 }
 
+/** Lo que lleva una venta, para comparar dos: cada variante con su cantidad, en orden. */
+function linesKey(lines: { variantId: string; quantity: number }[]) {
+  const by = new Map<string, number>()
+  for (const line of lines) by.set(line.variantId, (by.get(line.variantId) ?? 0) + line.quantity)
+  return [...by]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, n]) => `${id}:${n}`)
+    .join(",")
+}
+
 function emptyDoor() {
   return { collectedCents: null, tenderedCents: null, methodId: null, payments: [] }
 }
@@ -210,7 +247,7 @@ export async function undoCounterSale(
   uuidOr404(orderId)
   return inStore(appDb, person, storeId, "payments.confirm", async (tx) => {
     const order = await lockOrder(tx, storeId, orderId)
-    if (order.channel !== "counter" || order.state !== "delivered")
+    if (order.channel !== "counter" || order.state !== "delivered" || order.exchangeOfId)
       throw new StoreError(
         409,
         "NOT_COUNTER_SALE",
