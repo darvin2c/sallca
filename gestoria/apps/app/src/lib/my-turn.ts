@@ -23,6 +23,8 @@ export type OrderAction =
   | "notify"
   | "change"
   | "cancel"
+  /** «Deshacer la venta»: una venta de la caja «Vender», el mismo día. */
+  | "undo_sale"
   | "undo"
   | "proof"
   | "link"
@@ -62,6 +64,7 @@ export const ORDER_ACTIONS: readonly OrderAction[] = [
   "notify",
   "change",
   "cancel",
+  "undo_sale",
   "undo",
   "proof",
   "link",

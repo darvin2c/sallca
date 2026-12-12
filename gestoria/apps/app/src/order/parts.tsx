@@ -741,6 +741,9 @@ export function Delivery({ order }: { order: OrderDetail }) {
             <span className="text-muted-foreground">
               <AddressText address={order.address} />
             </span>
+          ) : !pickup && order.state !== "delivered" && order.state !== "cancelled" ? (
+            // Se anotó sin dirección (la caja «Vender» lo deja guardar): falta pedírsela.
+            <span className="font-medium text-warning-foreground">Falta la dirección</span>
           ) : null}
           {parcel && order.tracking && site ? (
             <a
@@ -797,7 +800,9 @@ export function Customer({ order }: { order: OrderDetail }) {
           ) : (
             "Sin teléfono"
           )}{" "}
-          · escribe por {CHANNELS[order.channel].replace(/ \(.*\)$/, "")}
+          {order.channel === "counter"
+            ? " · vendido en la tienda"
+            : ` · escribe por ${CHANNELS[order.channel].replace(/ \(.*\)$/, "")}`}
         </span>
       </div>
     </Block>

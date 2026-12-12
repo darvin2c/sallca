@@ -1196,10 +1196,13 @@ export function NewOrderSheet({
                       onBlur={control.onBlur}
                       value={field.state.value}
                       onChange={(channel) => field.handleChange(channel)}
-                      options={(Object.keys(CHANNELS) as OrderChannel[]).map((value) => ({
-                        value,
-                        label: CHANNELS[value],
-                      }))}
+                      // Lo vendido en la tienda se anota en «Vender», no aquí.
+                      options={(Object.keys(CHANNELS) as OrderChannel[])
+                        .filter((value) => value !== "counter")
+                        .map((value) => ({
+                          value,
+                          label: CHANNELS[value],
+                        }))}
                     />
                   )}
                 </field.Group>
@@ -1625,7 +1628,7 @@ export function NewOrderSheet({
 }
 
 /** La clienta elegida: el pedido usa su ficha. «Cambiar» vuelve a buscarla o a escribirla. */
-function ChosenCustomerRow({
+export function ChosenCustomerRow({
   customer,
   onChange,
 }: {
@@ -1653,7 +1656,7 @@ function ChosenCustomerRow({
  * ficha; si no es ninguna, su ficha se abre al anotar el pedido, en este mismo cajón. Solo
  * sugiere: nunca la elige sola por el nombre o el teléfono.
  */
-function CustomerMatches({
+export function CustomerMatches({
   name,
   phone,
   onChoose,

@@ -49,12 +49,13 @@ import {
   Megaphone,
   MessageCircle,
   Package,
-  Tags,
   Plus,
   ReceiptText,
   Search,
   Settings,
+  ShoppingCart,
   Store,
+  Tags,
   Truck,
   UserRound,
 } from "lucide-react"
@@ -860,6 +861,12 @@ function storeSections(store: MyStore, missed: number, argosWaiting: number): Ap
   return [
     // Inicio (tablero 5): lo que le toca a cada rol, para todo el equipo que atiende.
     ...(attends ? [{ label: "Inicio", to: `/s/${id}`, icon: House }] : []),
+    // «Vender» (la caja): cobrar y entregar en un paso, o anotar lo que se envía.
+    ...(attends &&
+    store.permissions.includes("deliveries") &&
+    store.permissions.includes("payments.confirm")
+      ? [{ label: "Vender", to: `/s/${id}/sell`, icon: ShoppingCart }]
+      : []),
     ...(attends ? [{ label: "Bandeja", to: `/s/${id}/inbox`, icon: MessageCircle }] : []),
     ...(store.permissions.includes("deliveries")
       ? [

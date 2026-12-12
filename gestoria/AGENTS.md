@@ -412,7 +412,7 @@ La app del Grupo Sallca para quien vende productos con envío por WhatsApp, Inst
 
 ## El menú y Configuración (entrega 3 del lienzo «gestorIA como odentIA»; ADR 0225)
 
-- El menú del día lleva solo pantallas que existen (Inicio, Bandeja, Despachos, Pedidos, Clientes y, en
+- El menú del día lleva solo pantallas que existen (Inicio, Vender, Bandeja, Despachos, Pedidos, Clientes y, en
   «Gestión», Catálogo, Caja y Reportes; en «Tus agentes», Sofi y Argos); al pie, Configuración. La Ayuda está en la cabecera, no en
   el menú. Una pantalla nueva entra en su lugar del tablero 4, no antes.
 - Configuración es `SectionNav` con los grupos de `apps/app/src/lib/settings.ts`, con nombres
@@ -578,6 +578,33 @@ La app del Grupo Sallca para quien vende productos con envío por WhatsApp, Inst
   nunca paga un pedido. El aviso `mp-connect` se comprueba con el proveedor antes de creerlo.
 - Los avisos al cliente quedan en la historia del pedido (`order_event`, `notice`) sin enviarse
   hasta B2. Ninguna pantalla dice que se enviaron.
+
+## Vender en la tienda (lienzo «Caja: anotar una venta en pocos toques»)
+
+- «Vender» (`apps/app/src/sell.tsx`, `apps/api/src/counter.ts`) es la caja de una tienda pequeña:
+  gana la velocidad, no la complejidad. Fotos, la talla como botón, el buscador lee el código de
+  barras y «producto talla» + Enter. Lo que tiene 0 dice «Agotado» y no se vende: el stock se
+  corrige con una entrada en Catálogo, nunca desde la caja.
+- «Aquí en la tienda» (`sellAtCounter`, canal `counter`): cobrar es terminar. En una sola
+  transacción, con las operaciones de siempre: `createOrderIn` (forma de entrega: el «Recojo en la
+  tienda» encendido; sin él, 409 que dice dónde encenderlo), el pago y `markDeliveredIn`. Efectivo y
+  POS se cobran como en la puerta (con el vuelto de `tenderedCents`); Yape, Plin o transferencia los
+  confirma la persona con «Ya me llegó» (`addReceiptIn` + `reviewPaymentIn`), nunca Sofi ni el
+  sistema solo. Sin nombre queda «Venta en tienda» y sin ficha; con nombre o teléfono abre o usa su
+  ficha como un pedido. No se le escribe ningún aviso: la clienta está delante.
+- El doble toque no vende dos veces: la pantalla arma `client_key` una vez por venta y el mismo
+  cobro devuelve la venta ya hecha (`sale_order_client_key_uidx`). Si falla, la venta queda en la
+  pantalla (`localStorage`) con la misma clave.
+- Despachos no cuenta lo vendido en la tienda como entrega (`onBoardAt`); su efectivo cae en Caja
+  «En la tienda» y su POS no pide la foto del voucher.
+- «Deshacer la venta» (`undoCounterSale`, `…/orders/:id/undo-sale`): solo `counter`, entregado y del
+  mismo día de la tienda, con motivo escrito y `payments.confirm`. Anula con `cancelOrderIn`
+  (`counterUndo`): el stock vuelve con su movimiento y la devolución se anota a nombre de quien lo
+  hizo; si tenía boleta o factura, su corrección queda en «Te toca» de quien tiene `settings`. Lo
+  de otro día va por Cambios y devoluciones; un pedido entregado de otro canal sigue sin anularse.
+- «Para enviar» es el pedido de siempre (`POST …/orders`) con lo mínimo: clienta, por dónde llegó,
+  cómo se envía y su zona, dirección y cómo paga. Sin dirección se guarda y el pedido dice «Falta la
+  dirección». «Anotar un pedido» ya no ofrece el canal `counter`.
 
 ## El pedido por dentro (lienzo de Pedidos, tableros 5, 6 y 14; ADR 0241)
 

@@ -15,7 +15,8 @@ export type OrderState =
   | "on_the_way"
   | "delivered"
   | "cancelled"
-export type OrderChannel = "whatsapp" | "instagram" | "messenger" | "other"
+/** «counter»: lo vendido en la tienda desde «Vender». */
+export type OrderChannel = "whatsapp" | "instagram" | "messenger" | "other" | "counter"
 export type OrderFilter =
   | "open"
   | "to_confirm"
@@ -765,6 +766,7 @@ export const CHANNELS: Record<OrderChannel, string> = {
   instagram: "Instagram",
   messenger: "Messenger",
   other: "Otro (llamada, tienda)",
+  counter: "En la tienda",
 }
 
 export const FILTERS: { value: OrderFilter; label: string }[] = [
