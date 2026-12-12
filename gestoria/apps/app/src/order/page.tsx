@@ -113,7 +113,7 @@ function OrderView({ order }: { order: OrderDetail }) {
   const task = order.toDo ? taskOf(order.toDo, (c) => money(c, cur), today) : null
   // El caso del pedido, para decir su paso siguiente cuando no le toca nada a quien mira.
   const followCase = useFollowCase(order)
-  const corrections = correctionsOf(order, can)
+  const corrections = correctionsOf(order, can, store.timeZone)
   const { balance } = order
   const left = (
     <>

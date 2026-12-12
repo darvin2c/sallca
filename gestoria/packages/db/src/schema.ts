@@ -2459,7 +2459,11 @@ export const ORDER_STATES = [
 export type OrderState = (typeof ORDER_STATES)[number]
 
 /** Por dónde llegó la venta. «otro» es la que llega por otro lado: una llamada o la tienda. */
-export const ORDER_CHANNELS = ["whatsapp", "instagram", "messenger", "other"] as const
+/**
+ * Por dónde llegó el pedido. «counter» es la venta en la tienda, desde la caja «Vender»: la clienta
+ * está delante, paga y se lo lleva en el mismo paso (`sellAtCounter`).
+ */
+export const ORDER_CHANNELS = ["whatsapp", "instagram", "messenger", "other", "counter"] as const
 export type OrderChannel = (typeof ORDER_CHANNELS)[number]
 
 export const saleOrder = pgTable(
@@ -2605,6 +2609,12 @@ export const saleOrder = pgTable(
     packedBy: text("packed_by"),
     cancelReason: text("cancel_reason"),
     /**
+     * La clave de la venta en la caja «Vender» (la arma la pantalla una vez por venta): el mismo
+     * cobro enviado dos veces (doble toque, se cortó el internet) devuelve la venta ya hecha, nunca
+     * otra. Nula en lo demás.
+     */
+    clientKey: uuid("client_key"),
+    /**
      * Lo que la tienda se queda de lo pagado al anular (dinero; lienzo de pasarelas, tablero 16):
      * solo el adelanto de un pedido al recibir que no se entregó porque no lo quiso o no pagó, según
      * su regla (`store_on_delivery_policy.advance_on_failure`). Se fija al anular y no cambia. Lo
@@ -2623,6 +2633,9 @@ export const saleOrder = pgTable(
   (table) => [
     check("sale_order_state_check", inList("state", ORDER_STATES)),
     check("sale_order_channel_check", inList("channel", ORDER_CHANNELS)),
+    uniqueIndex("sale_order_client_key_uidx")
+      .on(table.storeId, table.clientKey)
+      .where(sql`${table.clientKey} is not null`),
     check("sale_order_number_check", sql`${table.number} > 0`),
     check(
       "sale_order_stamp_check",

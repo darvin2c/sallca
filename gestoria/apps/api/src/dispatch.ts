@@ -118,14 +118,15 @@ const happenedOn = (action: string, day: SQL, timeZone: string) => sql`exists (
 /**
  * Las entregas de un día (`day`, una expresión de fecha): lo que todavía sale ese día, lo que
  * espera su pago para salir ese día (o ya debía salir, mirando hoy), lo entregado ese día y lo que
- * ese día no se entregó (menos lo que después se anuló).
+ * ese día no se entregó (menos lo que después se anuló). Lo vendido en la tienda (la caja) no es una
+ * entrega: no sale aquí.
  */
 export const onBoardAt = (storeId: string, day: SQL, today: string, timeZone: string) => sql`(
   o.store_id = ${storeId} and o.test = false and o.state <> 'cancelled' and (
     ${dueOn(day, today)}
     or (o.state in ('to_pay', 'to_confirm') and ${day} >= ${today}::date and (
       o.deliver_on = ${day} or (${day} = ${today}::date and o.deliver_on < ${today}::date)))
-    or (o.state = 'delivered' and ${happenedOn("delivered", day, timeZone)})
+    or (o.state = 'delivered' and o.channel <> 'counter' and ${happenedOn("delivered", day, timeZone)})
     or ${happenedOn("not_delivered", day, timeZone)}))`
 
 /**

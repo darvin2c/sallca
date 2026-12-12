@@ -39,7 +39,6 @@ import { useStoreContext } from "../stores"
 import { ActionPanel } from "./actions"
 import { DoorBlock, PickupBlock } from "./door"
 import { InvoiceBlock } from "./invoice"
-import { TaxOrder } from "./tax"
 import {
   Balance,
   Cart,
@@ -51,6 +50,7 @@ import {
   TestOrderBody,
 } from "./parts"
 import { CaseBlocks, CaseFollowOf, useFollowCase } from "./return-case"
+import { TaxOrder } from "./tax"
 import { TopicPanel, useTopic } from "./topic"
 
 /**
@@ -336,7 +336,12 @@ export interface Correction {
  * el ⋯ de la página y del cajón, y cada una abre su acción en el cajón. El servidor las vuelve a
  * comprobar al confirmar.
  */
-export function correctionsOf(order: OrderDetail, can: (permission: string) => boolean) {
+export function correctionsOf(
+  order: OrderDetail,
+  can: (permission: string) => boolean,
+  /** La hora de la tienda: «Deshacer la venta» es solo del mismo día. */
+  timeZone?: string,
+) {
   const out: Correction[] = []
   const add = (action: OrderAction, label: string, when: boolean) => {
     if (when) out.push({ action, label })
@@ -347,6 +352,17 @@ export function correctionsOf(order: OrderDetail, can: (permission: string) => b
   const parcel = order.deliveryType === "ParcelService"
   const deliveries = can("deliveries")
   const exchange = order.exchangeOf !== null
+  // Lo vendido hoy en la caja «Vender» (se cobró y se lo llevó en un paso): se deshace entero, con
+  // su motivo. Lo de otro día va por Cambios y devoluciones.
+  add(
+    "undo_sale",
+    "Deshacer la venta",
+    order.channel === "counter" &&
+      order.state === "delivered" &&
+      timeZone !== undefined &&
+      storeToday(timeZone, new Date(order.createdAt)) === storeToday(timeZone) &&
+      can("payments.confirm"),
+  )
   add("change", "Cambiar el pedido", notShipped && !exchange && can("sales.handle"))
   // Entregado no se corrige: se pide un cambio o una devolución, con la política de la tienda.
   add(
@@ -689,7 +705,7 @@ export function OrderDrawer({
     askedCase ??
     (order?.toDo?.kind === "return_case" ? order.toDo.caseId : undefined) ??
     order?.cases.find((c) => caseOpen(c.state))?.id
-  const corrections = order ? correctionsOf(order, can) : []
+  const corrections = order ? correctionsOf(order, can, store.timeZone) : []
   const context: DrawerContext = {
     orderId,
     buttons,

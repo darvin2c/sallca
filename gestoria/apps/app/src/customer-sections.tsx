@@ -11,7 +11,7 @@ import {
 } from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { type ReactNode, useEffect, useId, useState } from "react"
+import { type ReactNode, useContext, useEffect, useId, useState } from "react"
 import { z } from "zod"
 import { api } from "./lib/api"
 import {
@@ -39,9 +39,10 @@ import { HOME_KEY } from "./lib/home"
 import type { OrderChannel } from "./lib/orders"
 import { type CustomerCampaigns, respondsText, shortDate } from "./lib/profile"
 import { money } from "./lib/store"
-import { NewOrderSheet, type OrderDraft } from "./orders"
+import type { OrderDraft } from "./orders"
 import { AddressText, StepBadge } from "./parts"
 import { ProfileCard, useProfileLayout } from "./profile"
+import { CajaSheet, OpenCajaContext } from "./sell"
 import { useStoreContext } from "./stores"
 
 /**
@@ -317,7 +318,9 @@ export function OrderRow({
             {o.priceNote === "discount" ? " · con rebaja" : " · en liquidación"}
           </span>
         ) : null}
-        {o.channel !== "other" ? (
+        {o.channel === "counter" ? (
+          <span className="text-muted-foreground"> · en la tienda</span>
+        ) : o.channel !== "other" ? (
           <span className="text-muted-foreground"> · por {channelsText([o.channel])}</span>
         ) : null}
         {soldBy ? (
@@ -586,6 +589,15 @@ export function useCustomerSheets(
   const [editing, setEditing] = useState(false)
   // «repeat»: lo de su última compra; «new»: uno en blanco con ella elegida.
   const [ordering, setOrdering] = useState<"repeat" | "new" | null>(null)
+  // En la Bandeja la caja se abre al lado del chat, sin taparlo (lienzo de la caja, tablero 11).
+  const openCaja = useContext(OpenCajaContext)
+  const startOrder = (kind: "repeat" | "new") =>
+    openCaja
+      ? openCaja({
+          draft: orderDraftOf(customer, { chat, fresh: kind === "new" }),
+          onCreated: onOrderCreated,
+        })
+      : setOrdering(kind)
   const [comparing, setComparing] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
   const [separating, setSeparating] = useState<{ id: string; name: string } | null>(null)
@@ -619,14 +631,16 @@ export function useCustomerSheets(
         <EditCustomerSheet customer={customer} dock={!overlay} onClose={() => setEditing(false)} />
       ) : null}
       {ordering ? (
-        <NewOrderSheet
-          draft={orderDraftOf(customer, { chat, fresh: ordering === "new" })}
-          dock={!overlay}
-          onClose={() => setOrdering(null)}
-          onCreated={(orderId) => {
-            setOrdering(null)
-            onOrderCreated(orderId)
+        <CajaSheet
+          use={{
+            kind: "order",
+            draft: orderDraftOf(customer, { chat, fresh: ordering === "new" }),
+            onCreated: (orderId) => {
+              setOrdering(null)
+              onOrderCreated(orderId)
+            },
           }}
+          onClose={() => setOrdering(null)}
         />
       ) : null}
       {comparing ? (
@@ -645,9 +659,9 @@ export function useCustomerSheets(
   return {
     edit: () => setEditing(true),
     /** «Repetir pedido» si tiene uno que repetir; si no, «Anotar un pedido». */
-    order: () => setOrdering("repeat"),
+    order: () => startOrder("repeat"),
     /** «Anotarle un pedido» en blanco, aunque tenga compras. */
-    newOrder: () => setOrdering("new"),
+    newOrder: () => startOrder("new"),
     compare: (otherId: string) => setComparing(otherId),
     pick: () => setPicking(true),
     separate: (target: { id: string; name: string }) => setSeparating(target),

@@ -741,6 +741,9 @@ export function Delivery({ order }: { order: OrderDetail }) {
             <span className="text-muted-foreground">
               <AddressText address={order.address} />
             </span>
+          ) : !pickup && order.state !== "delivered" && order.state !== "cancelled" ? (
+            // Se anotó sin dirección (la caja «Vender» lo deja guardar): falta pedírsela.
+            <span className="font-medium text-warning-foreground">Falta la dirección</span>
           ) : null}
           {parcel && order.tracking && site ? (
             <a
@@ -797,7 +800,9 @@ export function Customer({ order }: { order: OrderDetail }) {
           ) : (
             "Sin teléfono"
           )}{" "}
-          · escribe por {CHANNELS[order.channel].replace(/ \(.*\)$/, "")}
+          {order.channel === "counter"
+            ? " · vendido en la tienda"
+            : ` · escribe por ${CHANNELS[order.channel].replace(/ \(.*\)$/, "")}`}
         </span>
       </div>
     </Block>
@@ -822,7 +827,9 @@ export function Origin({ order }: { order: OrderDetail }) {
       ? `Argos la eligió: ${origin.reason}. Sofi la atendió en el chat.`
       : origin.kind === "sofi"
         ? "Sofi la atendió y cerró la venta en el chat."
-        : `Lo anotó a mano, por ${channel}.`
+        : order.channel === "counter"
+          ? "Lo vendió en la tienda, con la caja «Vender»."
+          : `Lo anotó a mano, por ${channel}.`
   // La venta de una campaña que mide Argos (pagado dentro de los 7 días de su mensaje), si no
   // salió de su encargo.
   const sale = origin.kind !== "campaign" ? order.campaign : null

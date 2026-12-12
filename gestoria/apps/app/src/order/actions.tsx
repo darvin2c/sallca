@@ -15,8 +15,8 @@ import { api } from "../lib/api"
 import type { OrderAction } from "../lib/my-turn"
 import type { OrderDetail } from "../lib/orders"
 import { money, moneyInput, readMoney } from "../lib/store"
-import { NewOrderSheet } from "../orders"
 import { ImageFileField, Photo, ReceiptImage, shrinkPhoto } from "../parts"
+import { CajaSheet } from "../sell"
 import { useStoreContext } from "../stores"
 import { ConfirmPayment } from "./confirm"
 import { PaysWith, WaiveCharge } from "./door"
@@ -88,6 +88,8 @@ export function ActionPanel({
       return <Change order={order} />
     case "cancel":
       return <Cancel order={order} />
+    case "undo_sale":
+      return <UndoSale order={order} />
     case "undo":
       return <Undo order={order} paymentId={paymentId} />
     case "proof":
@@ -235,8 +237,8 @@ function Pack({ order }: { order: OrderDetail }) {
 /* ---------------------------------------------------------------- cambiar el pedido */
 
 /**
- * «Cambiar el pedido»: el formulario de siempre (productos, entrega, día), que se abre encima del
- * cajón. Al cerrarlo, el cajón vuelve a lo que toca.
+ * «Cambiar el pedido»: la misma caja de «Vender», con lo que ya lleva (productos, entrega, día), que
+ * se abre encima del cajón. Al cerrarla, el cajón vuelve a lo que toca.
  */
 function Change({ order }: { order: OrderDetail }) {
   const drawer = useInDrawer()
@@ -247,7 +249,7 @@ function Change({ order }: { order: OrderDetail }) {
         Cambia los productos, la entrega o el día del pedido {order.number}: es el mismo pedido, con
         su número y sus pagos.
       </p>
-      <NewOrderSheet editing={order} onClose={close} onCreated={drawer.done} />
+      <CajaSheet use={{ kind: "change", order, onCreated: drawer.done }} onClose={close} />
     </>
   )
 }
@@ -831,6 +833,66 @@ function RefundOrder({ order }: { order: OrderDetail }) {
         <form.AppField name="notify">
           {(field) => <field.CheckboxField label={NOTICE_LABEL} description={NOTICE_HELP} />}
         </form.AppField>
+      </FieldGroup>
+    </ActionForm>
+  )
+}
+
+/**
+ * «Deshacer la venta» de la caja «Vender», el mismo día: el motivo escrito y con qué se le devolvió
+ * el dinero. Lo vendido vuelve al stock con su movimiento y la devolución queda anotada a tu nombre;
+ * si tenía boleta, «Te toca» pide corregirla a quien puede.
+ */
+export function UndoSale({ order, onDone }: { order: OrderDetail; onDone?: () => void }) {
+  const drawer = useInDrawer()
+  const { methods, proposed, isPending } = usePaymentMethodsFor(order, "refund")
+  const action = useDeliveryAction(order.id, onDone ?? drawer.done)
+  const form = useAppForm({
+    defaultValues: { reason: "", methodId: "" },
+    validators: { onSubmit: reasonSchema.extend({ methodId: z.string() }) },
+    onSubmit: async ({ value }) => {
+      await action.mutateAsync({
+        path: "undo-sale",
+        body: { reason: value.reason.trim(), methodId: value.methodId || proposed?.id || null },
+        done: `Venta ${order.number} deshecha`,
+      })
+    },
+  })
+  const surface = useFormSurface(form)
+  const paid = order.balance.confirmedCents
+  return (
+    <ActionForm
+      {...surface}
+      isLoading={isPending}
+      title={`Deshacer la venta ${order.number}`}
+      description={`Lo vendido vuelve al stock y se anota que le devolviste ${money(paid, order.currency)}. Queda con tu nombre.`}
+      submitLabel="Deshacer la venta"
+    >
+      <FieldGroup>
+        <form.AppField name="reason">
+          {(field) => (
+            <field.TextareaField
+              label="Motivo"
+              maxLength={300}
+              rows={3}
+              placeholder="Por ejemplo: me equivoqué de talla, se arrepintió"
+            />
+          )}
+        </form.AppField>
+        {methods.length > 1 && paid > 0 ? (
+          <form.AppField name="methodId">
+            {(field) => (
+              <field.SelectField
+                label="Con qué le devolviste el dinero"
+                placeholder={proposed?.name}
+                options={methods.map((m) => ({ value: m.id, label: m.name }))}
+              />
+            )}
+          </form.AppField>
+        ) : null}
+        <p className="text-sm text-muted-foreground">
+          Si ya tenía boleta o factura, su corrección aparece en «Te toca» de quien la emite.
+        </p>
       </FieldGroup>
     </ActionForm>
   )

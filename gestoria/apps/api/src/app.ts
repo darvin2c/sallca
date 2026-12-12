@@ -105,6 +105,14 @@ import {
 } from "./contract.js"
 import { receiveAdminRequest } from "./contract-orders.js"
 import {
+  counterCatalog,
+  counterInput,
+  counterMethods,
+  sellAtCounter,
+  undoCounterInput,
+  undoCounterSale,
+} from "./counter.js"
+import {
   courierAgency,
   courierAgencyInput,
   courierCash,
@@ -2848,6 +2856,28 @@ export function createApp(deps: AppDeps) {
   app.get("/api/stores/:id/orders/sellable", async (c) =>
     c.json(await sellable(deps.appDb, c.get("person"), c.req.param("id"))),
   )
+  // La caja «Vender»: la cuadrícula con fotos, los medios con que se cobra en la tienda, cobrar y
+  // entregar en un paso (con su clave: el mismo cobro dos veces es la misma venta) y «Deshacer la
+  // venta» el mismo día.
+  app.get("/api/stores/:id/counter", async (c) => {
+    const [catalog, methods] = await Promise.all([
+      counterCatalog(deps.appDb, c.get("person"), c.req.param("id")),
+      counterMethods(deps.appDb, c.get("person"), c.req.param("id")),
+    ])
+    return c.json({ ...catalog, ...methods })
+  })
+  app.post("/api/stores/:id/counter/sales", async (c) => {
+    const input = await bodyOf(c, counterInput)
+    return c.json(
+      { order: await sellAtCounter(deps.appDb, c.get("person"), c.req.param("id"), input) },
+      201,
+    )
+  })
+  app.post("/api/stores/:id/orders/:orderId/undo-sale", async (c) => {
+    const input = await bodyOf(c, undoCounterInput)
+    const { id, orderId } = c.req.param()
+    return c.json({ order: await undoCounterSale(deps.appDb, c.get("person"), id, orderId, input) })
+  })
   app.post("/api/stores/:id/orders/quote", async (c) => {
     const input = await bodyOf(c, quoteInput)
     return c.json(await quoteOrder(deps.appDb, c.get("person"), c.req.param("id"), input))
