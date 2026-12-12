@@ -70,12 +70,24 @@ const config: ExpoConfig = {
       : [],
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON,
     permissions: play ? ["CAMERA"] : ["CAMERA", "REQUEST_INSTALL_PACKAGES"],
-    blockedPermissions: play ? ["android.permission.REQUEST_INSTALL_PACKAGES"] : [],
+    // En Google Play no va la ubicación «todo el tiempo»: el servicio en primer plano, que se
+    // enciende con la app abierta al empezar la ruta y muestra su aviso fijo, sigue compartiendo
+    // con la pantalla apagada sin ese permiso, y Play exige un aviso propio y un video para él.
+    // Tampoco el micrófono (Reparto solo toma fotos) ni dibujar sobre otras apps, que Play pide
+    // justificar. El APK de la web no cambia: su huella nativa sigue y le llegan las de por aire.
+    blockedPermissions: play
+      ? [
+          "android.permission.REQUEST_INSTALL_PACKAGES",
+          "android.permission.ACCESS_BACKGROUND_LOCATION",
+          "android.permission.RECORD_AUDIO",
+          "android.permission.SYSTEM_ALERT_WINDOW",
+        ]
+      : [],
   },
   plugins: [
     [
       "expo-location",
-      { isAndroidBackgroundLocationEnabled: true, isAndroidForegroundServiceEnabled: true },
+      { isAndroidBackgroundLocationEnabled: !play, isAndroidForegroundServiceEnabled: true },
     ],
     "expo-notifications",
     "expo-image-picker",

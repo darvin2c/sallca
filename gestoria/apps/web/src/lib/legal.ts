@@ -58,6 +58,8 @@ export function segments(text: string): Segment[] {
 
 /** Fecha de la versión vigente de los dos documentos. */
 export const LEGAL_CURRENT = "27 de noviembre de 2026"
+/** La privacidad sumó lo de gestorIA Reparto, la app de los repartidores (Google Play la pide). */
+const PRIVACY_SINCE = "12 de diciembre de 2026"
 
 const EMAIL = `[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})`
 
@@ -68,10 +70,10 @@ export const PRIVACY: LegalDoc = {
   path: "/privacidad",
   title: "Política de privacidad",
   description:
-    "Cómo trata gestorIA los datos de quien visita la web, de quien vende con la app y, por encargo de cada tienda, los de sus clientes. Tus derechos y cómo pedirlos.",
+    "Cómo trata gestorIA los datos de quien visita la web, de quien vende con la app, de quien reparte con gestorIA Reparto y, por encargo de cada tienda, los de sus clientes. Tus derechos y cómo pedirlos.",
   intro:
     "Qué datos trata gestorIA, para qué, cuánto tiempo, con quién los comparte y cómo pides lo que te corresponde. Se aplica conforme a la Ley N.º 29733, Ley de Protección de Datos Personales, y su Reglamento, aprobado por Decreto Supremo N.º 016-2024-JUS.",
-  since: LEGAL_CURRENT,
+  since: PRIVACY_SINCE,
   sections: [
     {
       id: "responsable",
@@ -84,7 +86,7 @@ export const PRIVACY: LegalDoc = {
       blocks: [
         {
           list: [
-            "De los datos de quien visita la web o nos escribe, y de quien usa la app (el Dueño de la tienda y su equipo), gestorIA es el responsable.",
+            "De los datos de quien visita la web o nos escribe, y de quien usa la app (el Dueño de la tienda y su equipo, y quien reparte con gestorIA Reparto), gestorIA es el responsable.",
             "De los datos de quien le compra a una tienda (sus clientes), la responsable es la tienda. gestorIA los trata por su encargo: solo para atender, vender y entregar por ella, y según sus instrucciones.",
           ],
         },
@@ -107,6 +109,17 @@ export const PRIVACY: LegalDoc = {
             "Para el plan: los comprobantes de pago que sube el Dueño y los datos de la tienda para emitir el comprobante. gestorIA no recibe ni guarda datos de tarjetas.",
           ],
         },
+        { h: "Quien reparte con gestorIA Reparto" },
+        "gestorIA Reparto es la app de Android con que los repartidores de cada tienda ven sus entregas, cobran y las marcan. Además de la cuenta, trata:",
+        {
+          list: [
+            "Tu perfil de repartidor: nombre, foto, con qué repartes y la placa, si la pones.",
+            "Tu ubicación, solo mientras la compartes: desde que tocas «Salí» hasta tu última entrega del día, con un aviso fijo en el celular mientras dura, y puedes pausarla cuando quieras. Se envía cada 30 segundos (cada 2 minutos con la batería baja), junto con si la batería está baja, si el celular la marca como simulada y la versión de la app. Guardamos solo el último punto, no el recorrido. La ven la tienda cuyos pedidos llevas y el cliente que espera su pedido, con tu primer nombre, desde el enlace de seguimiento que le manda la tienda.",
+            "Las fotos que tomas o eliges en una entrega (el comprobante del POS, la captura de un pago o el comprobante de la agencia) y lo que cobras: quedan en el pedido de la tienda.",
+            "Un identificador de tu celular, para saber desde cuál compartes, y, si activas los avisos, el que da Android para recibirlos.",
+          ],
+        },
+        "La app usa la cámara y la galería solo cuando eliges tomar o subir una foto. No usa el micrófono ni tus contactos.",
       ],
     },
     {
@@ -116,6 +129,7 @@ export const PRIVACY: LegalDoc = {
         {
           list: [
             "Darte el servicio: crear la cuenta y la tienda, aplicar el permiso de cada rol y darte soporte. Base: el contrato con la tienda.",
+            "Que la tienda y su cliente sepan dónde va la entrega mientras repartes, y dejar constancia de lo que se cobró y entregó. Base: el servicio que la tienda te encarga y tu consentimiento al compartir la ubicación, que puedes pausar o retirar.",
             "Cobrar el plan y emitir sus comprobantes. Base: el contrato y las obligaciones tributarias.",
             "Mantener la seguridad: la bitácora de cada tienda y la prevención de fraudes y accesos no autorizados. Base: interés legítimo y el deber de adoptar medidas de seguridad.",
             "Responder a quien nos escribe. Base: su consentimiento.",
@@ -133,6 +147,7 @@ export const PRIVACY: LegalDoc = {
         {
           list: [
             "Tu cuenta: mientras la uses. Si la cierras, sales de los equipos y nadie puede entrar con ella. Lo que hiciste en una tienda (pedidos, pagos confirmados, entregas) sigue en la historia de esa tienda.",
+            "Tu ubicación de reparto: el último punto se borra 30 días después de que termina tu ruta. Las fotos de una entrega siguen con el pedido, en la historia de la tienda.",
             "Los datos del plan y sus comprobantes: el plazo que exija la norma tributaria.",
             "Las copias de seguridad: son diarias y se guardan las 14 más recientes.",
             "Lo que nos escribe quien no tiene tienda: el tiempo de atenderlo y hasta un año después.",
@@ -154,7 +169,7 @@ export const PRIVACY: LegalDoc = {
             "Meta (Estados Unidos): WhatsApp, Instagram y Messenger, cuando la tienda los conecta.",
             "Mercado Pago: el link de pago, con la cuenta de cada tienda. El dinero de las ventas va directo a la tienda; gestorIA no lo recibe.",
             "ZeptoMail: los correos de la cuenta y nuestras respuestas.",
-            "Los servicios de avisos de Google, Apple, Mozilla y Microsoft, si activas los avisos al celular.",
+            "Los servicios de avisos de Google, Apple, Mozilla y Microsoft, si activas los avisos al celular. En gestorIA Reparto, Firebase Cloud Messaging de Google.",
           ],
         },
         "Varios están fuera del Perú. Esos envíos son flujo transfronterizo de datos personales y los hacemos con proveedores que ofrecen un nivel de protección adecuado o garantías contractuales suficientes, conforme a la Ley 29733 y su Reglamento.",
@@ -193,6 +208,7 @@ export const PRIVACY: LegalDoc = {
       blocks: [
         "Puedes ejercer, gratis, los derechos de información, acceso, rectificación, cancelación (supresión) y oposición, y los demás que reconocen la Ley 29733 y su Reglamento, incluido revocar tu consentimiento.",
         `Escríbenos a ${EMAIL} con tu nombre, el derecho que ejerces, lo que pides y cómo responderte. Podemos pedirte que acredites tu identidad o, si actúas por otra persona, tu representación.`,
+        "Para cerrar tu cuenta tú mismo, entra a app.gestoria24.com, abre Mi perfil y elige «Cerrar cuenta». Desde gestorIA Reparto llegas ahí con «Yo» › «Cerrar mi cuenta». Si no puedes entrar, pídelo por correo.",
         "Respondemos en los plazos del Reglamento (artículo 69), en días hábiles desde el día siguiente a tu pedido: 8 días para el derecho de información, 20 para el de acceso y 10 para los de rectificación, cancelación y oposición.",
         "Si crees que no atendimos bien tu pedido, puedes reclamar ante la Autoridad Nacional de Protección de Datos Personales (ANPD) del Ministerio de Justicia y Derechos Humanos.",
         "Si le compraste a una tienda que usa gestorIA, dirígete primero a esa tienda, que es la responsable de tus datos. Si nos escribes a nosotros, le pasamos tu pedido.",
