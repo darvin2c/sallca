@@ -6,7 +6,7 @@ import { api } from "./lib/api"
 import { CUSTOMER_KEY, type CustomerDetail } from "./lib/customers"
 import type { WhatsAppBit } from "./lib/sofi"
 import { useOrderDrawer } from "./order/drawer"
-import { NewOrderSheet } from "./orders"
+import { Caja } from "./sell"
 import { useStoreContext } from "./stores"
 
 type CartLines = Extract<WhatsAppBit, { kind: "cart" }>["lines"]
@@ -31,18 +31,20 @@ function lineText(line: CartLines[number]) {
 }
 
 /**
- * «Anotarle un pedido» (el mismo formulario de la ficha) con lo del carrito ya puesto: nace con el
- * canal del chat, ligado a él y al mensaje del carrito. Lo que no está en el catálogo o ya no se
- * puede vender queda por elegir, con lo que pidió a la vista: nunca se quita en silencio.
+ * La caja de «Vender» al lado del chat, con lo del carrito ya puesto: nace con el canal del chat,
+ * ligada a él y al mensaje del carrito. Lo que no está en el catálogo o ya no se puede vender queda
+ * por elegir, con lo que pidió a la vista: nunca se quita en silencio.
  */
-export function CartOrderSheet({
+export function CartCaja({
   customerId,
   cart,
   onClose,
+  closeLabel,
 }: {
   customerId: string
   cart: CartToAnnotate
   onClose: () => void
+  closeLabel: string
 }) {
   const { store } = useStoreContext()
   const queryClient = useQueryClient()
@@ -59,26 +61,29 @@ export function CartOrderSheet({
     toast.error("No se pudo traer su ficha. Vuelve a intentarlo.")
     onClose()
   }, [failed, onClose])
-  if (!customer.data) return null
+  if (!customer.data) return <div className="h-full animate-pulse bg-surface-muted/40" aria-busy />
   return (
-    <NewOrderSheet
-      dock={false}
-      draft={{
-        ...orderDraftOf(customer.data, { chat: cart.chat, fresh: true }),
-        lines: cart.lines.map((line) => ({
-          variantId: line.variantId ?? "",
-          quantity: line.quantity,
-          text: lineText(line),
-        })),
-        cartMessageId: cart.messageId,
+    <Caja
+      use={{
+        kind: "order",
+        draft: {
+          ...orderDraftOf(customer.data, { chat: cart.chat, fresh: true }),
+          lines: cart.lines.map((line) => ({
+            variantId: line.variantId ?? "",
+            quantity: line.quantity,
+            text: lineText(line),
+          })),
+          cartMessageId: cart.messageId,
+        },
+        onCreated: (orderId) => {
+          // El chat pasa a decir «anotado de este carrito».
+          void queryClient.invalidateQueries({ queryKey: ["inbox-thread", store.id] })
+          onClose()
+          drawer.open(orderId)
+        },
       }}
       onClose={onClose}
-      onCreated={(orderId) => {
-        // El chat pasa a decir «anotado de este carrito».
-        void queryClient.invalidateQueries({ queryKey: ["inbox-thread", store.id] })
-        onClose()
-        drawer.open(orderId)
-      }}
+      closeLabel={closeLabel}
     />
   )
 }

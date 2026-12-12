@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { CartOrderSheet } from "./inbox-cart"
+import { CartCaja } from "./inbox-cart"
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined
@@ -27,6 +27,8 @@ vi.mock("./order/drawer", async (original) => ({
 
 const variant = (id: string, productName: string, variantName: string, stock: number) => ({
   id,
+  productId: `p-${id}`,
+  optionValues: [variantName],
   productName,
   variantName,
   sku: id,
@@ -74,18 +76,20 @@ beforeEach(() => {
         ],
       }
     if (url.endsWith("/payments-and-delivery")) return { payments: [], deliveries: [] }
+    if (url.endsWith("/counter")) return { products: [], barcodes: [], methods: [], pickupId: null }
     return { quote: null, fields: {}, onDelivery: null }
   })
 })
 afterEach(cleanup)
 
 describe("«Anotar este carrito»", () => {
-  it("abre el pedido de la clienta con lo del carrito, y dice lo que no se puede poner", async () => {
+  it("abre la caja de la clienta con lo del carrito, y dice lo que no se puede poner", async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <CartOrderSheet
+        <CartCaja
           customerId="k1"
           onClose={() => {}}
+          closeLabel="Cerrar"
           cart={{
             messageId: "m1",
             chat: { id: "c1", channel: "whatsapp" },
@@ -110,14 +114,13 @@ describe("«Anotar este carrito»", () => {
         />
       </QueryClientProvider>,
     )
-    expect(await screen.findByText("Nuevo pedido para María Torres")).toBeTruthy()
-    expect(
-      await screen.findByText(
-        /En su carrito: Botín de cuero marrón 40 × 2\. No está en tu catálogo, ya no se vende o se agotó/,
-      ),
-    ).toBeTruthy()
-    expect(screen.getByText(/En su carrito: código «MOC-41»\. No está en tu catálogo/)).toBeTruthy()
-    // Lo que sí se puede vender va puesto: su línea no pide elegir otro.
-    expect(screen.getByText("En su carrito: Zapatilla urbana blanca 38.")).toBeTruthy()
+    expect(await screen.findByText("Anotar su carrito")).toBeTruthy()
+    expect(screen.getByText("María Torres")).toBeTruthy()
+    // Lo que no se puede vender queda a la vista, para elegir otro: nunca se quita en silencio.
+    expect(await screen.findByText("Pidió Botín de cuero marrón 40 × 2.")).toBeTruthy()
+    expect(screen.getByText("Pidió código «MOC-41».")).toBeTruthy()
+    // Lo que sí se puede vender va puesto en «La venta».
+    expect(screen.getByText("Zapatilla urbana")).toBeTruthy()
+    expect(screen.queryByText("Pidió Zapatilla urbana blanca 38.")).toBeNull()
   })
 })

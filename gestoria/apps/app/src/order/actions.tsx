@@ -15,8 +15,8 @@ import { api } from "../lib/api"
 import type { OrderAction } from "../lib/my-turn"
 import type { OrderDetail } from "../lib/orders"
 import { money, moneyInput, readMoney } from "../lib/store"
-import { NewOrderSheet } from "../orders"
 import { ImageFileField, Photo, ReceiptImage, shrinkPhoto } from "../parts"
+import { CajaSheet } from "../sell"
 import { useStoreContext } from "../stores"
 import { ConfirmPayment } from "./confirm"
 import { PaysWith, WaiveCharge } from "./door"
@@ -237,8 +237,8 @@ function Pack({ order }: { order: OrderDetail }) {
 /* ---------------------------------------------------------------- cambiar el pedido */
 
 /**
- * «Cambiar el pedido»: el formulario de siempre (productos, entrega, día), que se abre encima del
- * cajón. Al cerrarlo, el cajón vuelve a lo que toca.
+ * «Cambiar el pedido»: la misma caja de «Vender», con lo que ya lleva (productos, entrega, día), que
+ * se abre encima del cajón. Al cerrarla, el cajón vuelve a lo que toca.
  */
 function Change({ order }: { order: OrderDetail }) {
   const drawer = useInDrawer()
@@ -249,7 +249,7 @@ function Change({ order }: { order: OrderDetail }) {
         Cambia los productos, la entrega o el día del pedido {order.number}: es el mismo pedido, con
         su número y sus pagos.
       </p>
-      <NewOrderSheet editing={order} onClose={close} onCreated={drawer.done} />
+      <CajaSheet use={{ kind: "change", order, onCreated: drawer.done }} onClose={close} />
     </>
   )
 }

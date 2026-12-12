@@ -37,7 +37,9 @@ const NOT_FORMS: Record<string, string> = {
   "product/sheet.tsx":
     "la cuadrícula de variantes (`role=grid`, como una hoja de cálculo): su celda es un editor en sitio que confirma con Enter o Tab y no envía nada; su «Un valor para todas» sí es `useAppForm`",
   "sell.tsx":
-    "la caja «Vender»: el buscador y el lector de códigos, la venta que se arma con toques y el cobro de un botón; quien valida es el servidor y su rechazo sale en la venta, que queda guardada",
+    "la caja «Vender» (también al anotar o cambiar un pedido): el buscador y el lector de códigos, la venta que se arma con toques y el cobro de un botón; quien valida es el servidor y su rechazo sale en la venta, que queda guardada",
+  "sell-parts.tsx":
+    "las piezas de la caja: la talla sobre la foto, cada línea de la venta (con su precio a la medida) y la entrega; quien valida es el servidor (el resumen y al guardar)",
   "order/drawer.tsx":
     "`ActionForm`: el contenedor de cada acción del pedido; su `onSubmit` es el `useFormSurface` de quien lo usa",
 }

@@ -49,7 +49,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
-import { AnnotateCartContext, CartOrderSheet, type CartToAnnotate } from "./inbox-cart"
+import { AnnotateCartContext, CartCaja, type CartToAnnotate } from "./inbox-cart"
 import {
   ChannelIcon,
   type Chat,
@@ -72,6 +72,8 @@ import { messageDomId, Thread, type ThreadMark } from "./inbox-thread"
 import { api } from "./lib/api"
 import type { ConversationView } from "./lib/sofi"
 import { money } from "./lib/store"
+import type { OrderDraft } from "./orders"
+import { Caja, OpenCajaContext } from "./sell"
 import { SofiOrb } from "./storefront/sofi-orb"
 import { StoreHeader, useStoreContext } from "./stores"
 
@@ -249,6 +251,7 @@ function Inbox() {
     select(id)
     setSheet(false)
     setAnnotating(null)
+    setOrdering(null)
     action.reset()
   }
   // «Confirmar pago» bajo una captura: la ficha se abre (al costado o encima) en «Pedidos».
@@ -258,6 +261,13 @@ function Inbox() {
     (CartToAnnotate & { customerId: string; threadId: string }) | null
   >(null)
   const closeAnnotating = useCallback(() => setAnnotating(null), [])
+  // «Anotarle un pedido» o «Repetir pedido» desde la ficha: la caja al lado del chat (tablero 11).
+  const [ordering, setOrdering] = useState<{
+    draft: OrderDraft
+    onCreated: (orderId: string) => void
+    threadId: string
+  } | null>(null)
+  const closeOrdering = useCallback(() => setOrdering(null), [])
   const side =
     chat && thread.data ? (
       <CustomerPanel
@@ -641,7 +651,11 @@ function Inbox() {
         <AnnotateCartContext.Provider
           value={((customerId) =>
             customerId
-              ? (cart: CartToAnnotate) => setAnnotating({ ...cart, customerId, threadId: chat.id })
+              ? (cart: CartToAnnotate) => {
+                  setOrdering(null)
+                  setSheet(false)
+                  setAnnotating({ ...cart, customerId, threadId: chat.id })
+                }
               : null)(chat.customerId)}
         >
           <Thread
@@ -659,14 +673,6 @@ function Inbox() {
           />
         </AnnotateCartContext.Provider>
       </ReviewPaymentContext.Provider>
-      {annotating?.threadId === chat.id ? (
-        <CartOrderSheet
-          key={annotating.messageId}
-          customerId={annotating.customerId}
-          cart={annotating}
-          onClose={closeAnnotating}
-        />
-      ) : null}
       <div className="flex flex-col gap-2 border-t bg-card p-2 sm:p-3">
         {picked ? (
           <AnswerQuestion
@@ -949,8 +955,42 @@ function Inbox() {
     </aside>
   )
 
+  // La caja de «Vender» al lado del chat: el carrito de WhatsApp o lo que se anota desde la ficha.
+  const cajaClose = desktop ? "Cerrar" : "Volver al chat"
+  const caja =
+    chat && annotating?.threadId === chat.id ? (
+      <CartCaja
+        key={annotating.messageId}
+        customerId={annotating.customerId}
+        cart={annotating}
+        onClose={closeAnnotating}
+        closeLabel={cajaClose}
+      />
+    ) : chat && ordering?.threadId === chat.id ? (
+      <Caja
+        key={`${ordering.draft.customer.id}-${ordering.draft.number ?? "nuevo"}`}
+        use={{
+          kind: "order",
+          draft: ordering.draft,
+          onCreated: (orderId) => {
+            setOrdering(null)
+            ordering.onCreated(orderId)
+          },
+        }}
+        onClose={closeOrdering}
+        closeLabel={cajaClose}
+      />
+    ) : null
+  const openCaja = chat
+    ? (request: { draft: OrderDraft; onCreated: (orderId: string) => void }) => {
+        setAnnotating(null)
+        setSheet(false)
+        setOrdering({ ...request, threadId: chat.id })
+      }
+    : null
+
   return (
-    <>
+    <OpenCajaContext.Provider value={openCaja}>
       <div className={cn(chat && "max-lg:hidden")}>
         <StoreHeader title="Bandeja" />
       </div>
@@ -987,7 +1027,13 @@ function Inbox() {
             : "max-lg:min-h-[60dvh]",
         )}
       >
-        {desktop ? (
+        {desktop && caja ? (
+          // Armando un pedido: el chat a la izquierda, sin taparlo, y la caja al lado (tablero 11).
+          <div className="flex min-h-0 min-w-0 flex-1">
+            <div className="flex w-[26rem] shrink-0 flex-col border-r">{chatColumn}</div>
+            <div className="min-w-0 flex-1">{caja}</div>
+          </div>
+        ) : desktop ? (
           // Tres paneles que se ensanchan arrastrando su borde (o con las flechas); el ancho se recuerda.
           <ResizablePanelGroup
             orientation="horizontal"
@@ -1030,7 +1076,9 @@ function Inbox() {
           {side}
         </DetailDrawer>
       )}
-    </>
+      {/* En el teléfono la caja ocupa la pantalla, con «Volver al chat» arriba. */}
+      {!desktop && caja ? <div className="fixed inset-0 z-50 bg-background">{caja}</div> : null}
+    </OpenCajaContext.Provider>
   )
 }
 
