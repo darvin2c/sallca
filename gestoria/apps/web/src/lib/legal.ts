@@ -147,7 +147,7 @@ export const PRIVACY: LegalDoc = {
         {
           list: [
             "Tu cuenta: mientras la uses. Si la cierras, sales de los equipos y nadie puede entrar con ella. Lo que hiciste en una tienda (pedidos, pagos confirmados, entregas) sigue en la historia de esa tienda.",
-            "Tu ubicación de reparto: el último punto se borra 30 días después de que termina tu ruta. Las fotos de una entrega siguen con el pedido, en la historia de la tienda.",
+            "Tu ubicación de reparto: el último punto se borra en cuanto termina tu ruta. El registro de la ruta, sin ubicación (cuándo empezó y terminó, desde qué celular y por qué se cerró), se borra 30 días después. Las fotos de una entrega siguen con el pedido, en la historia de la tienda.",
             "Los datos del plan y sus comprobantes: el plazo que exija la norma tributaria.",
             "Las copias de seguridad: son diarias y se guardan las 14 más recientes.",
             "Lo que nos escribe quien no tiene tienda: el tiempo de atenderlo y hasta un año después.",
@@ -208,7 +208,7 @@ export const PRIVACY: LegalDoc = {
       blocks: [
         "Puedes ejercer, gratis, los derechos de información, acceso, rectificación, cancelación (supresión) y oposición, y los demás que reconocen la Ley 29733 y su Reglamento, incluido revocar tu consentimiento.",
         `Escríbenos a ${EMAIL} con tu nombre, el derecho que ejerces, lo que pides y cómo responderte. Podemos pedirte que acredites tu identidad o, si actúas por otra persona, tu representación.`,
-        "Para cerrar tu cuenta tú mismo, entra a app.gestoria24.com, abre Mi perfil y elige «Cerrar cuenta». Desde gestorIA Reparto llegas ahí con «Yo» › «Cerrar mi cuenta». Si no puedes entrar, pídelo por correo.",
+        "Para cerrar tu cuenta tú mismo, entra a app.gestoria24.com, abre Mi perfil y elige «Cerrar mi cuenta». Desde gestorIA Reparto llegas ahí con «Yo» › «Cerrar mi cuenta». Si no puedes entrar, pídelo por correo.",
         "Respondemos en los plazos del Reglamento (artículo 69), en días hábiles desde el día siguiente a tu pedido: 8 días para el derecho de información, 20 para el de acceso y 10 para los de rectificación, cancelación y oposición.",
         "Si crees que no atendimos bien tu pedido, puedes reclamar ante la Autoridad Nacional de Protección de Datos Personales (ANPD) del Ministerio de Justicia y Derechos Humanos.",
         "Si le compraste a una tienda que usa gestorIA, dirígete primero a esa tienda, que es la responsable de tus datos. Si nos escribes a nosotros, le pasamos tu pedido.",

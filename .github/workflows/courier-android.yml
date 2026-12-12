@@ -307,10 +307,11 @@ jobs:
           # El proyecto generado firma con la llave de depuración: se quita antes de la del dueño.
           zip -q -d "$file" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF' || true
           jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD \
-            -sigalg SHA256withRSA -digestalg SHA-256 "$file" "$KEY_ALIAS"
+            -digestalg SHA-256 "$file" "$KEY_ALIAS"
           jarsigner -verify "$file" | grep -q "jar verified"
           digest=$(keytool -printcert -jarfile "$file" | sed -n 's/^[[:space:]]*SHA256: //p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')
-          [[ "$digest" == "$CERT_DIGEST" ]] || { echo "::error::El AAB no quedó firmado con la llave del APK."; exit 1; }
+          expected=$(printf '%s' "$CERT_DIGEST" | tr -d ':' | tr 'A-F' 'a-f')
+          [[ -n "$digest" && "$digest" == "$expected" ]] || { echo "::error::El AAB no quedó firmado con la llave del APK."; exit 1; }
           (cd "$RUNNER_TEMP" && sha256sum "reparto-$ANDROID_VERSION_CODE.aab") >> "$GITHUB_STEP_SUMMARY"
       - name: Guardar el AAB para subirlo a Google Play
         uses: actions/upload-artifact@v7
