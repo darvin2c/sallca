@@ -450,16 +450,16 @@ describe("a nombre de quién está el medio del pago", () => {
       .insert(storePaymentMethod)
       .values({ ...copy, holder: "Titular Nuevo", phone: "+51999000111" })
       .returning({ id: storePaymentMethod.id })
-    await db.ownerDb
-      .update(storePaymentMethod)
-      .set({ isActive: false })
-      .where(eq(storePaymentMethod.id, old!.id))
     const holderOf = async () => {
       const response = await call("lucia", `/api/stores/${DEMO_STORE_ID}/orders/${order!.id}`)
       const payments = (((await response.json()) as Json).order as Json).payments as Json[]
       return payments.find((p) => p.methodName === "Yape")!.holder
     }
     try {
+      await db.ownerDb
+        .update(storePaymentMethod)
+        .set({ isActive: false })
+        .where(eq(storePaymentMethod.id, old!.id))
       // El pedido que eligió el Yape de antes sigue con su titular.
       await db.ownerDb
         .update(saleOrder)

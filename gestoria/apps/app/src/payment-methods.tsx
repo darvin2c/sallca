@@ -1394,6 +1394,11 @@ function PaymentForm({
   })
   const surface = useFormSurface(form)
   const values = useStore(form.store, (s) => s.values)
+  // Si cambió a dónde se paga: contra lo que el cajón mostró al abrirse (el CCI va con espacios y
+  // el banco puede salir del nombre), no contra lo guardado.
+  const opened = form.options.defaultValues
+  const moved = (keys: ("phone" | "alias" | "holder" | "bankName" | "accountNumber" | "cci")[]) =>
+    method !== null && keys.some((k) => (values[k] ?? "").trim() !== (opened?.[k] ?? "").trim())
 
   // El CCI completo se juzga mientras se escribe, como error del campo: rojo y `aria-invalid`.
   // Uno a medias se dice al salir del campo o al guardar. Solo en el Perú.
@@ -1496,15 +1501,7 @@ function PaymentForm({
                     </field.Control>
                   )}
                 </form.AppField>
-                <NewMethodHint
-                  method={method}
-                  changed={
-                    method !== null &&
-                    ((values.phone ?? "") !== (method.phone ?? "") ||
-                      values.alias.trim() !== (method.alias ?? "") ||
-                      values.holder.trim() !== (method.holder ?? ""))
-                  }
-                />
+                <NewMethodHint method={method} changed={moved(["phone", "alias", "holder"])} />
                 <Preview>
                   {walletPreview(
                     values.name,
@@ -1560,13 +1557,7 @@ function PaymentForm({
                 </form.AppField>
                 <NewMethodHint
                   method={method}
-                  changed={
-                    method !== null &&
-                    (values.bankName.trim() !== (method.bankName ?? "") ||
-                      values.accountNumber.trim() !== (method.accountNumber ?? "") ||
-                      values.cci.trim() !== (method.cci ?? "") ||
-                      values.holder.trim() !== (method.holder ?? ""))
-                  }
+                  changed={moved(["bankName", "accountNumber", "cci", "holder"])}
                 />
                 <Preview>
                   {[
