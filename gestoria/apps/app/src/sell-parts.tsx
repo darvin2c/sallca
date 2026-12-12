@@ -787,12 +787,7 @@ export function Customer({
 }) {
   const [open, setOpen] = useState(required || Boolean(who.name || who.phone))
   if (who.customer)
-    return (
-      <ChosenCustomerRow
-        customer={who.customer}
-        onChange={() => patch({ customer: null, name: "", phone: "" })}
-      />
-    )
+    return <ChosenCustomerRow customer={who.customer} onChange={() => patch({ customer: null })} />
   if (!open && !required)
     return (
       <button
@@ -837,10 +832,9 @@ export function Customer({
         phone={who.phone}
         onChoose={(customer) =>
           // Si su ficha no tiene teléfono, el pedido lleva el que se escribió.
+          // Lo escrito se guarda: «Cambiar» vuelve a mostrarlo.
           patch({
             customer: { ...customer, phone: customer.phone ?? (who.phone.trim() || null) },
-            name: "",
-            phone: "",
           })
         }
       />
