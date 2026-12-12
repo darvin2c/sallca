@@ -2318,19 +2318,10 @@ export async function orderDetailIn(
       createdBy: orderPayment.createdBy,
       reviewedAt: orderPayment.reviewedAt,
       reviewedBy: orderPayment.reviewedBy,
-      // A nombre de quién está el medio de la tienda: quien confirma lo compara con su Yape o su
-      // banco. Es el dato de la tienda, nunca lo que el modelo leyó de la captura.
-      // El nombre y el tipo no son únicos en la tienda: se toma uno, sin repetir el pago.
-      // Escrito a mano: dentro de un select de una sola tabla, drizzle no califica las columnas y
-      // `store_id` se leería de `spm`. Primero el medio que eligió el pedido; si no lo eligió, el
-      // encendido y más nuevo (si cambió el titular, la tienda crea otro y apaga el viejo).
-      holder: sql<string | null>`(select spm.holder from store_payment_method spm
-        where spm.store_id = "order_payment"."store_id" and spm.name = "order_payment"."method_name"
-          and spm.type_code = "order_payment"."method_type" and spm.holder is not null
-        order by spm.id = (select o.payment_method_id from sale_order o
-            where o.id = "order_payment"."order_id") desc nulls last, spm.is_active desc,
-          spm.created_at desc
-        limit 1)`,
+      // A nombre de quién estaba el medio de la tienda al anotarlo: quien confirma lo compara con
+      // su Yape o su banco, y no cambia si la tienda edita el medio después. Es el dato de la
+      // tienda, nunca lo que el modelo leyó de la captura.
+      holder: orderPayment.methodHolder,
     })
     .from(orderPayment)
     .where(eq(orderPayment.orderId, orderId))

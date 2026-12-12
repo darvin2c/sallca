@@ -2870,6 +2870,13 @@ export const orderPayment = pgTable(
      */
     methodName: text("method_name").notNull(),
     methodType: text("method_type").$type<PaymentTypeCode>().notNull(),
+    /**
+     * A nombre de quién estaba el medio de la tienda cuando se anotó (el titular de su Yape o su
+     * cuenta): el pago muestra a quién se pagó de verdad aunque la tienda edite el medio después.
+     * Lo copia la base al insertar (`order_payment_holder`), desde el medio que eligió el pedido o
+     * el encendido con ese nombre. Nulo si el medio no tiene titular (efectivo, POS).
+     */
+    methodHolder: text("method_holder"),
     /** El número de operación que se ve en la captura. */
     operation: text("operation"),
     /** El proveedor del link y su número de pago: un mismo pago no se anota dos veces. */
