@@ -9,6 +9,7 @@ import {
   conversationCustomerLink,
   conversationMessage,
   orderEvent,
+  orderPayment,
   productVariant,
   saleOrder,
   store,
@@ -53,14 +54,14 @@ async function tokenFor(who: Who) {
     .sign(privateKey)
 }
 
-async function call(who: Who, path: string, body?: unknown) {
+async function call(who: Who, path: string, body?: unknown, method?: string) {
   const headers: Record<string, string> = {
     origin: WEB,
     authorization: `Bearer ${await tokenFor(who)}`,
   }
   if (body !== undefined) headers["content-type"] = "application/json"
   return app.request(`https://servidor.gestoria.test${path}`, {
-    method: body === undefined ? "GET" : "POST",
+    method: method ?? (body === undefined ? "GET" : "POST"),
     headers,
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   })
@@ -440,61 +441,63 @@ describe("a nombre de quién está el medio del pago", () => {
     expect(proof.holder).toBe(yape!.holder)
   })
 
-  it("si cambió el titular y la tienda creó otro Yape: el pago de antes sigue con el suyo", async () => {
+  it("el pago guarda a quién se pagó: si la tienda edita su Yape después, sigue con el de entonces", async () => {
     const [order] = await db.ownerDb
-      .select({ id: saleOrder.id, methodId: saleOrder.paymentMethodId })
+      .select({ id: saleOrder.id })
       .from(saleOrder)
       .where(and(eq(saleOrder.storeId, DEMO_STORE_ID), eq(saleOrder.customerName, "Valeria Soto")))
       .limit(1)
-    const [old] = await db.ownerDb
+    const [yape] = await db.ownerDb
       .select()
       .from(storePaymentMethod)
       .where(
         and(eq(storePaymentMethod.storeId, DEMO_STORE_ID), eq(storePaymentMethod.name, "Yape")),
       )
-    const { id: _id, createdAt: _c, updatedAt: _u, ...copy } = old!
-    const [fresh] = await db.ownerDb
-      .insert(storePaymentMethod)
-      .values({ ...copy, holder: "Titular Nuevo", phone: "+51999000111" })
-      .returning({ id: storePaymentMethod.id })
-    const holderOf = async () => {
+    const before = yape!.holder
+    const yapeOf = async () => {
       const response = await call("lucia", `/api/stores/${DEMO_STORE_ID}/orders/${order!.id}`)
       const payments = (((await response.json()) as Json).order as Json).payments as Json[]
-      return payments.find((p) => p.methodName === "Yape")!.holder
+      return payments.filter((p) => p.methodName === "Yape")
     }
+    const earlier = (await yapeOf()).map((p) => p.id)
     try {
-      await db.ownerDb
-        .update(storePaymentMethod)
-        .set({ isActive: false })
-        .where(eq(storePaymentMethod.id, old!.id))
-      // El pedido que eligió el Yape de antes sigue con su titular.
-      await db.ownerDb
-        .update(saleOrder)
-        .set({ paymentMethodId: old!.id })
-        .where(eq(saleOrder.id, order!.id))
-      expect(await holderOf()).toBe(old!.holder)
-      // Sin medio elegido, el encendido.
-      await db.ownerDb
-        .update(saleOrder)
-        .set({ paymentMethodId: null })
-        .where(eq(saleOrder.id, order!.id))
-      expect(await holderOf()).toBe("Titular Nuevo")
+      // La tienda edita su Yape: cambió el titular.
+      const edit = await call(
+        "rosa",
+        `/api/stores/${DEMO_STORE_ID}/payment-methods/${yape!.id}`,
+        {
+          kind: "wallet",
+          name: yape!.name,
+          phone: yape!.phone,
+          alias: yape!.alias ?? "",
+          holder: "Juan Pérez",
+          isActive: yape!.isActive,
+        },
+        "PATCH",
+      )
+      expect(edit.status).toBe(200)
+      for (const p of await yapeOf()) expect(p.holder).toBe(before)
 
-      // Cobros sabe cuál ya tiene ventas: ahí sugiere crear otro si cambia el titular.
-      const list = await call("lucia", `/api/stores/${DEMO_STORE_ID}/payments-and-delivery`)
-      const payments = ((await list.json()) as Json).payments as Json[]
-      expect(payments.find((m) => m.id === old!.id)!.hasSales).toBe(true)
-      expect(payments.find((m) => m.id === fresh!.id)!.hasSales).toBe(false)
+      // Un pago anotado después va a nombre del titular de ahora.
+      await db.ownerDb.insert(orderPayment).values({
+        storeId: DEMO_STORE_ID,
+        orderId: order!.id,
+        kind: "proof",
+        status: "to_confirm",
+        amountCents: 100,
+        methodName: "Yape",
+        methodType: yape!.typeCode,
+      })
+      const fresh = (await yapeOf()).find((p) => !earlier.includes(p.id))!
+      expect(fresh.holder).toBe("Juan Pérez")
     } finally {
       await db.ownerDb
-        .update(saleOrder)
-        .set({ paymentMethodId: order!.methodId })
-        .where(eq(saleOrder.id, order!.id))
-      await db.ownerDb.delete(storePaymentMethod).where(eq(storePaymentMethod.id, fresh!.id))
+        .delete(orderPayment)
+        .where(and(eq(orderPayment.orderId, order!.id), eq(orderPayment.amountCents, 100)))
       await db.ownerDb
         .update(storePaymentMethod)
-        .set({ isActive: old!.isActive })
-        .where(eq(storePaymentMethod.id, old!.id))
+        .set({ holder: before })
+        .where(eq(storePaymentMethod.id, yape!.id))
     }
   })
 })

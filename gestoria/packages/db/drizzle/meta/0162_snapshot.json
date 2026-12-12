@@ -1,5 +1,5 @@
 {
-  "id": "c25e05fc-92f3-4e5b-977e-af4096193594",
+  "id": "1b5d22cd-6cbe-4793-86d9-1a4409dce9a6",
   "prevId": "7a27b01b-58bb-495f-9bfa-5f903227905b",
   "version": "7",
   "dialect": "postgresql",
@@ -5947,6 +5947,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "method_holder": {
+          "name": "method_holder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "operation": {
           "name": "operation",
           "type": "text",
@@ -10776,12 +10782,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "client_key": {
-          "name": "client_key",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "kept_cents": {
           "name": "kept_cents",
           "type": "integer",
@@ -10818,28 +10818,6 @@
         }
       },
       "indexes": {
-        "sale_order_client_key_uidx": {
-          "name": "sale_order_client_key_uidx",
-          "columns": [
-            {
-              "expression": "store_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "client_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"sale_order\".\"client_key\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "sale_order_deliver_on_idx": {
           "name": "sale_order_deliver_on_idx",
           "columns": [
@@ -11110,7 +11088,7 @@
         },
         "sale_order_channel_check": {
           "name": "sale_order_channel_check",
-          "value": "channel IN ('whatsapp','instagram','messenger','other','counter')"
+          "value": "channel IN ('whatsapp','instagram','messenger','other')"
         },
         "sale_order_number_check": {
           "name": "sale_order_number_check",

@@ -1027,8 +1027,15 @@
     {
       "idx": 162,
       "version": "7",
-      "when": 1797093005528,
-      "tag": "0162_vender_en_la_tienda",
+      "when": 1797106097369,
+      "tag": "0162_el_titular_en_el_pago",
+      "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1797108740812,
+      "tag": "0163_vender_en_la_tienda",
       "breakpoints": true
     }
   ]

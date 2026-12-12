@@ -1050,8 +1050,10 @@ La app del Grupo Sallca para quien vende productos con envío por WhatsApp, Inst
   antes del pedido se usa al anotarlo (`earlierLocationIn`, en `createOrderIn`): solo con reparto
   propio, sin punto en la dirección, de la última semana y posterior al último pedido vivo del chat;
   queda en la historia (`created`, `locationMessageId`).
-- Al confirmar un pago se muestra a nombre de quién está el medio de la tienda (`holder`), nunca lo
-  que el modelo leyó de la captura (`receipt-check.ts`).
+- Al confirmar un pago se muestra a nombre de quién estaba el medio de la tienda al anotarlo
+  (`order_payment.method_holder`, lo copia la base con `order_payment_holder`), nunca lo que el
+  modelo leyó de la captura (`receipt-check.ts`). Editar el medio después no cambia los pagos ya
+  anotados.
 - «Escribiendo…» y leído salen solo si Sofi va a responder ese chat (`typingIn`).
 
 ## El perfil de la clienta (ADR 0240)
