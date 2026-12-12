@@ -277,12 +277,11 @@ test("Clientes: una persona dice que es la misma clienta, la ficha junta todo y 
   await expect(sheet.getByText(/el pedido va a su ficha/)).toBeVisible()
   await sheet.getByRole("button", { name: "Cambiar" }).click()
   await expect(sheet.getByLabel("Nombre")).toHaveValue("mariela")
-  // En el teléfono, en cajón: la columna se decide al abrir, no al achicar la ventana.
+  // En el teléfono, la misma caja a pantalla completa: primero los productos; la clienta, en «La venta».
   await page.setViewportSize(PHONE)
   await page.reload()
   await page.getByRole("button", { name: "Anotar un pedido" }).click()
-  await sheet.getByLabel("Nombre").fill("mariela")
-  await expect(sheet.getByText("¿Es una de ellas?")).toBeVisible()
+  await expect(sheet.getByLabel("Buscar o escanear un producto")).toBeVisible()
   await noSideScroll(page)
   await shot(page, "clientes-anotar-sugiere-telefono")
 })
