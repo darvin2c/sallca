@@ -949,6 +949,7 @@ export type PromptInputTextareaProps = ComponentProps<
 export const PromptInputTextarea = ({
   onChange,
   onKeyDown,
+  onPaste,
   className,
   placeholder = "What would you like to know?",
   ...props
@@ -1006,9 +1007,21 @@ export const PromptInputTextarea = ({
 
   const handlePaste: ClipboardEventHandler<HTMLTextAreaElement> = useCallback(
     (event) => {
+      // Primero el de quien usa la caja (como `onKeyDown`): si lo resolvió, no se toca.
+      onPaste?.(event);
+      if (event.defaultPrevented) {
+        return;
+      }
+
       const items = event.clipboardData?.items;
 
       if (!items) {
+        return;
+      }
+
+      // Si trae texto (de Word, de una web, de una hoja), se pega el texto: no se cambia por la
+      // imagen que el portapapeles suma de regalo.
+      if (event.clipboardData.types.includes("text/plain")) {
         return;
       }
 
@@ -1028,7 +1041,7 @@ export const PromptInputTextarea = ({
         attachments.add(files);
       }
     },
-    [attachments]
+    [onPaste, attachments]
   );
 
   const handleCompositionEnd = useCallback(() => setIsComposing(false), []);
@@ -1148,7 +1161,8 @@ export const PromptInputButton = ({
 
   return (
     <Tooltip>
-      <TooltipTrigger>{button}</TooltipTrigger>
+      {/* El botón es el disparador (`render`): envuelto, quedaba un botón dentro de otro. */}
+      <TooltipTrigger render={button} />
       <TooltipContent side={side}>
         {tooltipContent}
         {shortcut && (
