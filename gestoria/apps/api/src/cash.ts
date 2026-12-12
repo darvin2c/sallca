@@ -105,6 +105,10 @@ export async function cashToReceiveIn(
     from order_payment p join sale_order o on o.id = p.order_id
     where p.store_id = ${storeId} and o.test = false and ${CASH}
       and not exists (select 1 from cash_handover_payment h where h.payment_id = p.id)
+      -- Una venta de la tienda deshecha con el dinero devuelto en efectivo: salió del mismo cajón.
+      and not (o.channel = 'counter' and o.state = 'cancelled' and exists (
+        select 1 from order_refund r where r.order_id = o.id and r.method_type = '10'
+          and r.status <> 'rejected'))
     order by p.reviewed_at`)
   // Lo que vuelve con quien lo llevaba: no lo quiso o no pagó y todavía no está en la tienda.
   const back = await tx.execute<{
@@ -180,7 +184,8 @@ async function doorTodayIn(
   }>(sql`
     with pays as (
       select coalesce(p.courier_id, c.id) as courier_id, p.amount_cents, p.method_type,
-        p.missing_voucher_photo, p.reviewed_at
+        -- El POS de la tienda en la caja «Vender» está ahí mismo: no se pide su foto.
+        p.missing_voucher_photo and o.channel <> 'counter' as missing_voucher_photo, p.reviewed_at
       from order_payment p join sale_order o on o.id = p.order_id
       left join store_courier c on c.store_id = p.store_id and c.user_id = p.created_by
         and p.kind = 'proof' and o.courier_id = c.id
@@ -283,7 +288,7 @@ export async function cashBox(
         to_json(p.reviewed_at) #>> '{}' as at
       from order_payment p join sale_order o on o.id = p.order_id
       where p.store_id = ${storeId} and o.test = false and p.status = 'confirmed'
-        and p.missing_voucher_photo = true
+        and p.missing_voucher_photo = true and o.channel <> 'counter'
         and p.reviewed_at >= ${from.toISOString()} and p.reviewed_at < ${to.toISOString()}
       order by p.reviewed_at desc`)
     return {

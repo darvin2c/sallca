@@ -30,6 +30,7 @@ import { Route as SignedInSIdDispatchRouteImport } from './routes/_signed-in/s/$
 import { Route as SignedInSIdInboxRouteImport } from './routes/_signed-in/s/$id/inbox'
 import { Route as SignedInSIdPromotionsRouteImport } from './routes/_signed-in/s/$id/promotions'
 import { Route as SignedInSIdReportsRouteImport } from './routes/_signed-in/s/$id/reports'
+import { Route as SignedInSIdSellRouteImport } from './routes/_signed-in/s/$id/sell'
 import { Route as SignedInSIdSofiRouteImport } from './routes/_signed-in/s/$id/sofi'
 import { Route as SignedInSIdCatalogIndexRouteImport } from './routes/_signed-in/s/$id/catalog/index'
 import { Route as SignedInSIdCatalogProductIdRouteImport } from './routes/_signed-in/s/$id/catalog/$productId'
@@ -167,6 +168,11 @@ const SignedInSIdPromotionsRoute = SignedInSIdPromotionsRouteImport.update({
 const SignedInSIdReportsRoute = SignedInSIdReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => SignedInSIdRoute,
+} as any)
+const SignedInSIdSellRoute = SignedInSIdSellRouteImport.update({
+  id: '/sell',
+  path: '/sell',
   getParentRoute: () => SignedInSIdRoute,
 } as any)
 const SignedInSIdSofiRoute = SignedInSIdSofiRouteImport.update({
@@ -382,6 +388,7 @@ export interface FileRoutesByFullPath {
   '/s/$id/inbox': typeof SignedInSIdInboxRoute
   '/s/$id/promotions': typeof SignedInSIdPromotionsRoute
   '/s/$id/reports': typeof SignedInSIdReportsRoute
+  '/s/$id/sell': typeof SignedInSIdSellRoute
   '/s/$id/sofi': typeof SignedInSIdSofiRoute
   '/s/$id/': typeof SignedInSIdIndexRoute
   '/s/$id/catalog/$productId': typeof SignedInSIdCatalogProductIdRoute
@@ -435,6 +442,7 @@ export interface FileRoutesByTo {
   '/s/$id/inbox': typeof SignedInSIdInboxRoute
   '/s/$id/promotions': typeof SignedInSIdPromotionsRoute
   '/s/$id/reports': typeof SignedInSIdReportsRoute
+  '/s/$id/sell': typeof SignedInSIdSellRoute
   '/s/$id/sofi': typeof SignedInSIdSofiRoute
   '/s/$id': typeof SignedInSIdIndexRoute
   '/s/$id/catalog/$productId': typeof SignedInSIdCatalogProductIdRoute
@@ -492,6 +500,7 @@ export interface FileRoutesById {
   '/_signed-in/s/$id/inbox': typeof SignedInSIdInboxRoute
   '/_signed-in/s/$id/promotions': typeof SignedInSIdPromotionsRoute
   '/_signed-in/s/$id/reports': typeof SignedInSIdReportsRoute
+  '/_signed-in/s/$id/sell': typeof SignedInSIdSellRoute
   '/_signed-in/s/$id/sofi': typeof SignedInSIdSofiRoute
   '/_signed-in/s/$id/': typeof SignedInSIdIndexRoute
   '/_signed-in/s/$id/catalog/$productId': typeof SignedInSIdCatalogProductIdRoute
@@ -549,6 +558,7 @@ export interface FileRouteTypes {
     | '/s/$id/inbox'
     | '/s/$id/promotions'
     | '/s/$id/reports'
+    | '/s/$id/sell'
     | '/s/$id/sofi'
     | '/s/$id/'
     | '/s/$id/catalog/$productId'
@@ -602,6 +612,7 @@ export interface FileRouteTypes {
     | '/s/$id/inbox'
     | '/s/$id/promotions'
     | '/s/$id/reports'
+    | '/s/$id/sell'
     | '/s/$id/sofi'
     | '/s/$id'
     | '/s/$id/catalog/$productId'
@@ -658,6 +669,7 @@ export interface FileRouteTypes {
     | '/_signed-in/s/$id/inbox'
     | '/_signed-in/s/$id/promotions'
     | '/_signed-in/s/$id/reports'
+    | '/_signed-in/s/$id/sell'
     | '/_signed-in/s/$id/sofi'
     | '/_signed-in/s/$id/'
     | '/_signed-in/s/$id/catalog/$productId'
@@ -850,6 +862,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/s/$id/reports'
       preLoaderRoute: typeof SignedInSIdReportsRouteImport
+      parentRoute: typeof SignedInSIdRoute
+    }
+    '/_signed-in/s/$id/sell': {
+      id: '/_signed-in/s/$id/sell'
+      path: '/sell'
+      fullPath: '/s/$id/sell'
+      preLoaderRoute: typeof SignedInSIdSellRouteImport
       parentRoute: typeof SignedInSIdRoute
     }
     '/_signed-in/s/$id/sofi': {
@@ -1107,6 +1126,7 @@ interface SignedInSIdRouteChildren {
   SignedInSIdInboxRoute: typeof SignedInSIdInboxRoute
   SignedInSIdPromotionsRoute: typeof SignedInSIdPromotionsRoute
   SignedInSIdReportsRoute: typeof SignedInSIdReportsRoute
+  SignedInSIdSellRoute: typeof SignedInSIdSellRoute
   SignedInSIdSofiRoute: typeof SignedInSIdSofiRoute
   SignedInSIdIndexRoute: typeof SignedInSIdIndexRoute
   SignedInSIdCatalogProductIdRoute: typeof SignedInSIdCatalogProductIdRoute
@@ -1149,6 +1169,7 @@ const SignedInSIdRouteChildren: SignedInSIdRouteChildren = {
   SignedInSIdInboxRoute: SignedInSIdInboxRoute,
   SignedInSIdPromotionsRoute: SignedInSIdPromotionsRoute,
   SignedInSIdReportsRoute: SignedInSIdReportsRoute,
+  SignedInSIdSellRoute: SignedInSIdSellRoute,
   SignedInSIdSofiRoute: SignedInSIdSofiRoute,
   SignedInSIdIndexRoute: SignedInSIdIndexRoute,
   SignedInSIdCatalogProductIdRoute: SignedInSIdCatalogProductIdRoute,

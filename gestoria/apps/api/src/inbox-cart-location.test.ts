@@ -22,6 +22,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { createApp } from "./app.js"
 import { DEMO_STORE_ID, seedDemoStore } from "./seed.js"
+import { heldIn } from "./stock-holds.js"
 import { locationOnOrderIn } from "./whatsapp.js"
 import { mapsLink } from "./whatsapp-chat.js"
 
@@ -316,13 +317,19 @@ describe("la ubicación que llegó antes del pedido", () => {
   }
 
   async function orderFor(chatId: string, name: string, change: Json = {}) {
-    // La variante con más stock de la tienda: cada prueba anota varios pedidos.
-    const [variant] = await db.ownerDb
-      .select({ id: productVariant.id })
+    // La variante con más stock libre de la tienda: cada prueba anota varios pedidos, y las de
+    // arriba ya separaron unidades (dos con el mismo stock no se eligen al azar).
+    const variants = await db.ownerDb
+      .select({ id: productVariant.id, stock: productVariant.stock })
       .from(productVariant)
       .where(eq(productVariant.storeId, DEMO_STORE_ID))
-      .orderBy(desc(productVariant.stock))
-      .limit(1)
+      .orderBy(desc(productVariant.stock), productVariant.sku)
+    const held = await heldIn(db.ownerDb, DEMO_STORE_ID, new Date(), {
+      variantIds: variants.map((v) => v.id),
+    })
+    const [variant] = variants.sort(
+      (a, b) => b.stock - (held.get(b.id) ?? 0) - (a.stock - (held.get(a.id) ?? 0)),
+    )
     const { cartMessageId: _cart, ...body } = await cartOrderBody(chatId, "", variant!.id)
     const response = await call("lucia", `/api/stores/${DEMO_STORE_ID}/orders`, {
       ...body,

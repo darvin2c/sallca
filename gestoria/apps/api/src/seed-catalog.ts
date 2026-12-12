@@ -17,7 +17,7 @@ import { combinations, makeSku } from "./catalog.js"
 export { pngOf, solidPng } from "./demo-store/images.js"
 import { FOOTWEAR_CATALOG } from "./demo-store/footwear.js"
 import { demoPhoto, solidPng } from "./demo-store/images.js"
-import type { DemoProduct } from "./demo-store/recipe.js"
+import { type DemoProduct, demoBarcode } from "./demo-store/recipe.js"
 import { proposeZones } from "./delivery.js"
 import type { LngLat } from "./geo/geo.js"
 
@@ -172,6 +172,7 @@ export async function seedDemoConfiguration(tx: Db, storeId: string): Promise<vo
     .limit(1)
   if (anyProduct) return
   const skus = new Set<string>()
+  let barcodes = 0
   const ids: Record<string, string> = {}
   for (const seed of CATALOG) {
     const [row] = await tx
@@ -229,6 +230,7 @@ export async function seedDemoConfiguration(tx: Db, storeId: string): Promise<vo
           productId,
           optionValues: values,
           sku: makeSku(seed.name, values, skus),
+          barcode: demoBarcode(++barcodes),
           priceCents: own ?? null,
           // La zapatilla negra tiene su propia foto.
           photoId: own && photos[1] ? photos[1].id : null,

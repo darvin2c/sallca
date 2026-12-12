@@ -546,7 +546,8 @@ export async function createExchangeIn(
       storeId,
       number,
       state: owes && payment.collection !== "on_delivery" ? "to_pay" : "to_ship",
-      channel: original.channel,
+      // El cambio de lo vendido en la tienda ya no es una venta de la caja: sale por su entrega.
+      channel: original.channel === "counter" ? "other" : original.channel,
       // Sin la conversación: el cambio lo atiende una persona, no Sofi.
       conversationId: null,
       customerId: original.customerId,

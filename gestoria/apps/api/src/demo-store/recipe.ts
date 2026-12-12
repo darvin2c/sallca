@@ -102,3 +102,14 @@ export interface DemoRecipe {
     gaps: readonly (readonly [string, string, string])[]
   }
 }
+
+/**
+ * El código de barras de una variante de la demo, para probar el lector en «Vender»: un EAN-13 del
+ * rango de uso interno de GS1 (prefijo 200–299, que ninguna marca usa fuera de su tienda), con su
+ * dígito de control. `n` es el número de la variante dentro de la tienda.
+ */
+export function demoBarcode(n: number): string {
+  const body = `200${String(n).padStart(9, "0")}`
+  const sum = [...body].reduce((total, d, i) => total + Number(d) * (i % 2 === 0 ? 1 : 3), 0)
+  return `${body}${(10 - (sum % 10)) % 10}`
+}

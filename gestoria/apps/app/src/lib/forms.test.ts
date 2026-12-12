@@ -36,6 +36,8 @@ const NOT_FORMS: Record<string, string> = {
   "fields.tsx": "las piezas propias de campo de la app (monto con moneda, interruptor)",
   "product/sheet.tsx":
     "la cuadrícula de variantes (`role=grid`, como una hoja de cálculo): su celda es un editor en sitio que confirma con Enter o Tab y no envía nada; su «Un valor para todas» sí es `useAppForm`",
+  "sell.tsx":
+    "la caja «Vender»: el buscador y el lector de códigos, la venta que se arma con toques y el cobro de un botón; quien valida es el servidor y su rechazo sale en la venta, que queda guardada",
   "order/drawer.tsx":
     "`ActionForm`: el contenedor de cada acción del pedido; su `onSubmit` es el `useFormSurface` de quien lo usa",
 }
