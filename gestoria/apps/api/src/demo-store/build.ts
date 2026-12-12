@@ -60,7 +60,7 @@ import { runCampaignsIn } from "../sofi/campaigns-loop.js"
 import { questionKey } from "../sofi/knowledge.js"
 import { addDays, storeClockIn } from "../time.js"
 import { badgePng, demoPhoto, demoQrPng, receiptJpeg, solidPng } from "./images.js"
-import type { DemoProduct, DemoRecipe, Line, Pick } from "./recipe.js"
+import { type DemoProduct, type DemoRecipe, demoBarcode, type Line, type Pick } from "./recipe.js"
 
 /**
  * El armado de una tienda de demo (ADR 0254): llena la tienda vacía que dejó el pedido de la
@@ -287,6 +287,8 @@ export async function fillDemoStoreIn(
   /* ---------------------------------------------------------------- el catálogo */
   await step("catalog")
   const skus = new Set<string>()
+  // El código de barras de cada variante, para probar el lector de «Vender».
+  let barcodes = 0
   const products = new Map<string, string>()
   for (const item of recipe.catalog) {
     const [row] = await tx
@@ -333,6 +335,7 @@ export async function fillDemoStoreIn(
           productId,
           optionValues: values,
           sku: makeSku(item.name, values, skus),
+          barcode: demoBarcode(++barcodes),
           priceCents: own ?? null,
         })
         .returning({ id: productVariant.id })

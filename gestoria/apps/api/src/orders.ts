@@ -1416,6 +1416,9 @@ export async function nextNumber(
   return Number(last?.number ?? 0) + 1
 }
 
+/** El nombre de la venta en la tienda sin clienta: el pedido siempre lleva uno. */
+export const COUNTER_CUSTOMER = "Venta en tienda"
+
 /**
  * Arma un pedido dentro de la transacción de la tienda. Es la operación que llamará la
  * conversación (B2 y Sofi en B5) con su `conversationId`; el equipo la usa con «Anotar un
@@ -1444,6 +1447,12 @@ export async function createOrderIn(
     promotionPostId?: string | null
     /** El mensaje con el carrito de WhatsApp de donde se anotó (ya comprobado: `createOrder`). */
     cartMessageId?: string | null
+    /**
+     * La venta en la tienda (`sellAtCounter`): la clienta está delante y paga en el mismo paso. Sin
+     * nombre no abre ficha («Venta en tienda»), no aplica la regla del pago al recibir (el efectivo
+     * se cobra ahí mismo, no en una puerta) y no le escribe ningún aviso.
+     */
+    counter?: { clientKey: string } | null
   } = {},
 ) {
   const { currency } = await storeRow(tx, storeId)
@@ -1469,12 +1478,16 @@ export async function createOrderIn(
   if (q.negotiated && !expiresAt)
     throw new StoreError(409, "PRICE_EXPIRED", "El precio acordado ya venció: vuelve a cotizar.")
   // La ficha de la clienta: la elegida, la de su conversación o una nueva (nunca por el teléfono).
-  const client = await customerForOrderIn(tx, storeId, actorUserId, input, {
-    conversationId: options.conversationId,
-    test: options.test,
-    cartCustomerId: options.cartCustomerId,
-  })
-  if (!client && !input.customerName)
+  const anonymous =
+    Boolean(options.counter) && !input.customerId && !input.customerName && !input.customerPhone
+  const client = anonymous
+    ? null
+    : await customerForOrderIn(tx, storeId, actorUserId, input, {
+        conversationId: options.conversationId,
+        test: options.test,
+        cartCustomerId: options.cartCustomerId,
+      })
+  if (!client && !input.customerName && !anonymous)
     throw new StoreError(400, "VALIDATION_ERROR", "Escribe el nombre de la clienta", {
       customerName: "Escribe el nombre de la clienta",
     })
@@ -1492,7 +1505,7 @@ export async function createOrderIn(
   // que tampoco el equipo lo anota así. Si pide adelantar algo con el link, el pedido espera ese pago
   // antes de salir.
   const onDelivery: OnDeliveryCheck | null =
-    payment.collection === "on_delivery"
+    payment.collection === "on_delivery" && !options.counter
       ? (
           await onDeliveryCheckIn(tx, storeId, {
             delivery,
@@ -1552,7 +1565,7 @@ export async function createOrderIn(
       conversationId: options.conversationId ?? null,
       argosBriefId: options.argosBriefId ?? null,
       customerId: client?.id ?? null,
-      customerName: client?.name ?? input.customerName,
+      customerName: client?.name ?? (input.customerName || COUNTER_CUSTOMER),
       customerPhone: client ? client.phone : input.customerPhone,
       address: located ?? input.address,
       notes: input.notes,
@@ -1584,6 +1597,7 @@ export async function createOrderIn(
       advanceCents,
       test: options.test ?? false,
       promotionPostId: options.promotionPostId ?? null,
+      clientKey: options.counter?.clientKey ?? null,
       createdBy: actorUserId,
     })
     .returning()
@@ -1650,7 +1664,7 @@ export async function createOrderIn(
   // Pagado con su saldo a favor: lo que lleva sale ya del stock, como al confirmar un pago.
   const stockPending =
     paidByCredit && state === "to_ship" ? !(await trySale(tx, order!, actorUserId)) : false
-  await notifyCustomer(tx, order!, actorUserId, currency, "summary")
+  if (!options.counter) await notifyCustomer(tx, order!, actorUserId, currency, "summary")
   return {
     id: order!.id,
     number: order!.code,
@@ -2872,6 +2886,9 @@ export async function sellable(appDb: Db, person: Person, storeId: string, now =
         const auto = autoUnitCents(row.pricing, 1)
         return {
           id: row.id,
+          /** El producto y sus valores (color, talla…): la caja arma la foto y los botones. */
+          productId: row.productId,
+          optionValues: row.optionValues,
           productName: row.productName,
           variantName: row.variantName,
           sku: row.sku,
@@ -3230,7 +3247,7 @@ export async function reviewPayment(
  * (`noticePreview`), que la corre dentro de un paso que se deshace. Así lo que dice la pantalla
  * antes de confirmar sale de la misma regla que lo que se guarda.
  */
-async function reviewPaymentIn(
+export async function reviewPaymentIn(
   tx: Db,
   person: Person,
   storeId: string,
@@ -3871,7 +3888,24 @@ export async function markDelivered(
 ) {
   // La foto del voucher va al bucket de las clientas (ADR 0246): sin él no se sube.
   if (voucher && !files) throw new MediaOff()
-  return run(async (tx) => {
+  return run((tx) => markDeliveredIn(tx, person, storeId, orderId, input, voucher, files))
+}
+
+/**
+ * «Entregado» dentro de la transacción de la tienda: la usan `markDelivered` y la venta en la tienda
+ * (`sellAtCounter`), que no le escribe el aviso de «entregado» a la clienta que lo tiene en la mano.
+ */
+export async function markDeliveredIn(
+  tx: Db,
+  person: Person,
+  storeId: string,
+  orderId: string,
+  input: z.infer<typeof deliverInput>,
+  voucher: { photo: Uint8Array; type: PhotoType } | null,
+  files: Storage | null,
+  { notify = true }: { notify?: boolean } = {},
+) {
+  {
     const order = await lockOrder(tx, storeId, orderId)
     notForTest(order)
     if (order.state !== "to_ship" && order.state !== "on_the_way") throw stateError(order)
@@ -3982,9 +4016,10 @@ export async function markDelivered(
         : {}),
       ...(back.names.length > 0 ? { returned: back.names } : {}),
     })
-    if (!back.pickupOnly) await notifyCustomer(tx, order, person.userId, currency, "delivered")
+    if (!back.pickupOnly && notify)
+      await notifyCustomer(tx, order, person.userId, currency, "delivered")
     return orderDetailIn(tx, storeId, orderId)
-  })
+  }
 }
 
 /* ------------------------------------------------------------- corregir sin anular */
@@ -5214,10 +5249,16 @@ export async function cancelOrderIn(
     refundAll?: boolean
     /** Ya lo devolvió, con este medio de la tienda (null: el del pedido). */
     refund?: { methodId: string | null } | null
+    /**
+     * «Deshacer la venta» de la caja (`undoCounterSale`): una venta en la tienda entregada hoy se
+     * anula entera. Lo comprueba quien lo pide; aquí solo deja pasar lo entregado.
+     */
+    counterUndo?: boolean
   },
 ) {
   const order = await lockOrder(tx, storeId, orderId)
-  if (order.state === "delivered" || order.state === "cancelled") throw stateError(order)
+  if (order.state === "cancelled" || (order.state === "delivered" && !options.counterUndo))
+    throw stateError(order)
   const paid = await moneyReceived(tx, orderId)
   // Lo devuelto de un cambio ya salió de la caja con su caso: el pedido del cambio queda con su
   // historia, sin anularse.
