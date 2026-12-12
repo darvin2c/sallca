@@ -967,6 +967,8 @@ export function Caja({
           <span
             className={cn(
               "hidden shrink-0 text-xs sm:block",
+              // Al lado del chat no hay ancho para la pista: solo dice lo que suma Enter.
+              !page && !target && "sm:hidden",
               target && canAdd(target) ? "font-bold text-primary" : "text-muted-foreground",
             )}
           >

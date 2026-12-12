@@ -137,7 +137,7 @@ export function ProductTile({
         <span className="flex flex-col gap-0.5 px-1 pt-2.5 pb-1">
           <span className="line-clamp-2 font-semibold">{product.name}</span>
           {sub ? <span className="line-clamp-1 text-xs text-muted-foreground">{sub}</span> : null}
-          <span className="mt-0.5 flex items-baseline justify-between gap-2">
+          <span className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2">
             <span className="font-bold whitespace-nowrap tabular-nums">
               {new Set(prices).size > 1 ? "desde " : ""}
               {money(low, currency)}
