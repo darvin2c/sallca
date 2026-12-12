@@ -1663,7 +1663,7 @@ function PaymentForm({
 /** Lo que recibe la clienta, mientras se escribe. */
 /**
  * Al cambiar a dónde se paga un medio que ya cobró: la sugerencia, sin frenar. Editar sigue libre
- * (puede ser un error al escribirlo); un medio nuevo deja los pagos de antes con su titular.
+ * (puede ser un error al escribirlo); cada pago ya guarda su titular (`method_holder`).
  */
 function NewMethodHint({ method, changed }: { method: PaymentMethod | null; changed: boolean }) {
   if (!method?.hasSales || !changed) return null
@@ -1675,8 +1675,8 @@ function NewMethodHint({ method, changed }: { method: PaymentMethod | null; chan
       <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0" />
       <span>
         Sugerencia: este medio ya tiene ventas. Si solo corriges un error al escribirlo, guárdalo
-        aquí. Si cambió el número o el titular, crea un medio nuevo y apaga este: así los pagos de
-        antes siguen mostrando a quién se pagó.
+        aquí. Si cambió el número o el titular, puedes crear un medio nuevo y apagar este. Los pagos
+        ya anotados guardan a quién se pagó, cambies lo que cambies.
       </span>
     </p>
   )
