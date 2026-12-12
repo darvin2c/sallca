@@ -612,7 +612,14 @@ export function Caja({
   /* ---------------------------------------------------------------- armar la venta */
   function add(variantId: string) {
     const v = byId.get(variantId)
-    if (!v || !canAdd(v)) return
+    if (!v) return
+    // Con el lector no se mira la pantalla: lo que no se suma se dice.
+    const label = `${v.productName} · ${v.variantName}`
+    if (!canAdd(v)) return setNote(`${label}: agotado`)
+    const had = draft.lines.find((l) => l.variantId === variantId)
+    if (had && had.quantity >= maxOf(v))
+      return setNote(`${label}: ya llevas ${had.quantity} y no quedan más`)
+    setNote(null)
     setDraft((d) => {
       const had = d.lines.find((l) => l.variantId === variantId)
       const quantity = Math.min((had?.quantity ?? 0) + 1, maxOf(v))
@@ -703,7 +710,10 @@ export function Caja({
     }
     if (target) {
       // Agotada: se dice, no se agrega (el stock se corrige con una entrada en Catálogo).
-      if (!canAdd(target)) return setNote(`${target.productName} · ${target.variantName}: agotado`)
+      if (!canAdd(target)) {
+        searchRef.current?.select()
+        return setNote(`${target.productName} · ${target.variantName}: agotado`)
+      }
       setSearch("")
       return add(target.id)
     }
@@ -712,7 +722,14 @@ export function Caja({
     if (only) {
       setSearch("")
       pick(only)
-    } else setNote(found.length ? "Hay varios: toca el que es" : null)
+      return
+    }
+    // No sumó nada: lo escrito queda marcado, así se ve qué falló y la siguiente lectura del lector
+    // lo reemplaza en vez de pegarse detrás.
+    searchRef.current?.select()
+    if (/^\d{6,}$/.test(text.replace(/\s+/g, "")))
+      setNote(`El código ${text} no está en tu catálogo: búscalo por su nombre`)
+    else setNote(found.length ? "Hay varios: toca el que es" : null)
   }
 
   // El teclado. En «Vender»: «/» busca, Ctrl+Enter cobra. En todas: Escape cierra las tallas.
