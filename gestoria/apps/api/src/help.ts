@@ -1085,7 +1085,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "vender-en-la-tienda",
         q: "¿Cómo vendo a alguien que está en la tienda?",
         a: [
-          "En «Vender»: toca la foto del producto (o escanea su código, o escribe «moca 40» y Enter), elige la talla y toca «Cobrar». Elige cómo paga: en efectivo escribe con cuánto paga y ves el vuelto; con Yape o Plin, cuando lo veas en tu app toca «Ya me llegó». Al cobrar queda pagado, entregado y descontado del stock, en un solo paso.",
+          "En «Vender»: toca la foto del producto (o escanea su código, o escribe «moca 40» y Enter), elige la talla y toca «Cobrar». Elige cómo paga: en efectivo toca con cuánto paga (exacto o el billete) y ves su vuelto; con Yape o Plin, cuando lo veas en tu app toca «Ya me llegó». Al cobrar queda pagado, entregado y descontado del stock, en un solo paso. Para rebajar, toca el precio en la venta (baja hasta el mínimo del producto); también puedes marcarlo «De regalo».",
           "El nombre y el teléfono son opcionales: sin ellos queda como «Venta en tienda». Con ellos, la próxima vez la reconoces en Clientes. Lo que se ve «Agotado» no se vende: primero carga la entrada en Catálogo.",
           "Si te equivocaste, «Deshacer la venta» el mismo día, con su motivo: lo vendido vuelve al stock y se anota el dinero que le devolviste. Lo de otro día va por un cambio o una devolución.",
         ],
@@ -1096,7 +1096,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "vender-para-enviar",
         q: "¿Cómo anoto rápido un pedido para enviar?",
         a: [
-          "En «Vender», «Para enviar»: arma lo que lleva con las fotos, escribe su nombre, elige cómo se envía (y la zona) y cómo paga, y «Guardar el pedido». Si todavía no tienes la dirección, se guarda igual y el pedido dice «Falta la dirección».",
+          "En «Vender», «Para enviar»: arma lo que lleva con las fotos y toca «Siguiente: la entrega»; ahí escribes su nombre, eliges cómo le llega (y la zona) y cómo paga, y tocas «Anotar pedido». Si todavía no tienes la dirección, se guarda igual y el pedido dice «Falta la dirección».",
           "Al guardar ves cómo te paga (tu Yape o tu cuenta) y «Copiar el resumen» para pegárselo en el chat.",
         ],
         needs: "sales.handle",
