@@ -334,6 +334,18 @@ export async function paymentMethodsIn(tx: Db, storeId: string) {
       createdAt: storePaymentMethod.createdAt,
       updatedAt: storePaymentMethod.updatedAt,
       qrAt: storePaymentQr.updatedAt,
+      // Si ya cobró algo: al cambiar el número o el titular, la pantalla sugiere crear otro y
+      // apagar este, para que esos pagos sigan mostrando a quién se pagó. Editar sigue libre.
+      // El pago se guarda por nombre y tipo: el de un medio nuevo con el mismo nombre no cuenta
+      // los pagos de antes de existir.
+      hasSales: sql<boolean>`(exists (select 1 from sale_order o
+          where o.store_id = "store_payment_method"."store_id"
+            and o.payment_method_id = "store_payment_method"."id")
+        or exists (select 1 from order_payment p
+          where p.store_id = "store_payment_method"."store_id"
+            and p.method_name = "store_payment_method"."name"
+            and p.method_type = "store_payment_method"."type_code"
+            and p.created_at >= "store_payment_method"."created_at"))`,
     })
     .from(storePaymentMethod)
     .leftJoin(storePaymentQr, eq(storePaymentQr.methodId, storePaymentMethod.id))

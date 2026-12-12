@@ -22,6 +22,7 @@ import {
   ChevronRight,
   Clipboard,
   ImageUp,
+  Lightbulb,
   Plus,
   Trash2,
 } from "lucide-react"
@@ -1495,6 +1496,15 @@ function PaymentForm({
                     </field.Control>
                   )}
                 </form.AppField>
+                <NewMethodHint
+                  method={method}
+                  changed={
+                    method !== null &&
+                    ((values.phone ?? "") !== (method.phone ?? "") ||
+                      values.alias.trim() !== (method.alias ?? "") ||
+                      values.holder.trim() !== (method.holder ?? ""))
+                  }
+                />
                 <Preview>
                   {walletPreview(
                     values.name,
@@ -1548,6 +1558,16 @@ function PaymentForm({
                     />
                   )}
                 </form.AppField>
+                <NewMethodHint
+                  method={method}
+                  changed={
+                    method !== null &&
+                    (values.bankName.trim() !== (method.bankName ?? "") ||
+                      values.accountNumber.trim() !== (method.accountNumber ?? "") ||
+                      values.cci.trim() !== (method.cci ?? "") ||
+                      values.holder.trim() !== (method.holder ?? ""))
+                  }
+                />
                 <Preview>
                   {[
                     values.bankName.trim() || "Tu banco",
@@ -1650,6 +1670,27 @@ function PaymentForm({
 }
 
 /** Lo que recibe la clienta, mientras se escribe. */
+/**
+ * Al cambiar a dónde se paga un medio que ya cobró: la sugerencia, sin frenar. Editar sigue libre
+ * (puede ser un error al escribirlo); un medio nuevo deja los pagos de antes con su titular.
+ */
+function NewMethodHint({ method, changed }: { method: PaymentMethod | null; changed: boolean }) {
+  if (!method?.hasSales || !changed) return null
+  return (
+    <p
+      role="status"
+      className="flex items-start gap-2 rounded-lg bg-surface-muted px-3 py-2 text-xs text-muted-foreground"
+    >
+      <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <span>
+        Sugerencia: este medio ya tiene ventas. Si solo corriges un error al escribirlo, guárdalo
+        aquí. Si cambió el número o el titular, crea un medio nuevo y apaga este: así los pagos de
+        antes siguen mostrando a quién se pagó.
+      </span>
+    </p>
+  )
+}
+
 function Preview({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5 rounded-lg bg-surface-muted px-4 py-3">

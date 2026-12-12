@@ -32,6 +32,8 @@ export interface PaymentMethod {
   isActive: boolean
   /** Cuándo se subió su QR (la versión de la imagen); null sin QR. */
   qrAt: string | null
+  /** Si ya tiene ventas o pagos anotados con él. */
+  hasSales?: boolean
 }
 
 export function isWallet(kind: PaymentKind): boolean {
