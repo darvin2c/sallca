@@ -132,17 +132,17 @@ function loadPageDraft(storeId: string): Draft {
 }
 
 /**
- * Los pedidos a medio armar fuera de «Vender», por clienta o carrito: cerrar y volver a abrir no
+ * Lo elegido para un pedido fuera de «Vender», por tienda y clienta o carrito: cerrar y volver a abrir no
  * pierde lo elegido. No van al almacenamiento del equipo: no se cruzan con la venta de la caja.
  */
 const kept = new Map<string, Draft>()
 
-function keptKey(use: CajaUse): string | null {
+function keptKey(use: CajaUse, storeId: string): string | null {
   if (use.kind !== "order") return null
   const d = use.draft
-  if (!d) return "new"
-  if (d.cartMessageId) return `cart:${d.cartMessageId}`
-  return `${d.number ? "repeat" : "customer"}:${d.customer.id}:${d.conversationId ?? ""}`
+  if (!d) return `${storeId}:new`
+  if (d.cartMessageId) return `${storeId}:cart:${d.cartMessageId}`
+  return `${storeId}:${d.number ? `repeat:${d.number}` : "customer"}:${d.customer.id}:${d.conversationId ?? ""}`
 }
 
 function firstDraft(use: CajaUse, storeId: string): Draft {
@@ -159,14 +159,18 @@ function firstDraft(use: CajaUse, storeId: string): Draft {
         gift: l.gift,
       })),
     }
-  const key = keptKey(use)
+  const key = keptKey(use, storeId)
   const had = key ? kept.get(key) : undefined
   if (had) return had
   const d = use.draft
+  // La misma variante en dos líneas (el carrito la repite) es una sola línea de la venta; lo que no
+  // está en el catálogo queda por elegir desde el principio.
+  const known = (d?.lines ?? []).filter((l) => l.variantId)
   return {
     ...newDraft("ship"),
     customer: d?.customer ?? null,
-    lines: (d?.lines ?? []).map((l) => ({
+    pending: (d?.lines ?? []).filter((l) => !l.variantId).map((l) => l.text),
+    lines: joinLines(known).map((l) => ({
       variantId: l.variantId,
       quantity: l.quantity,
       unitCents: null,
@@ -279,8 +283,10 @@ export function CajaSheet({
     <Drawer
       open
       swipeDirection="right"
-      onOpenChange={(next) => {
-        if (!next && !choosing.current) onClose()
+      onOpenChange={(next, details) => {
+        // Un toque fuera (como «Deshacer» en el aviso) no cierra la caja: se cierra con su botón,
+        // Escape o deslizando.
+        if (!next && !choosing.current && details.reason !== "outside-press") onClose()
       }}
     >
       <DrawerContent
@@ -346,7 +352,7 @@ export function Caja({
   })
 
   const [draft, setDraft] = useState<Draft>(() => firstDraft(use, store.id))
-  const storageKey = keptKey(use)
+  const storageKey = keptKey(use, store.id)
   useEffect(() => {
     if (page) {
       try {
@@ -432,7 +438,8 @@ export function Caja({
     !ship ? v.stock : editing || v.sellsWithoutStock ? 99 : Math.max(v.stock, 1)
 
   // «Repetir» y el carrito: lo que ya no se vende, se agotó o no está, queda por elegir (a la vista).
-  const resolved = useRef(use.kind !== "order" || Boolean(storageKey && kept.has(storageKey)))
+  // Corre también con un borrador guardado: lo que dejó de venderse entre una vez y otra se ve.
+  const resolved = useRef(use.kind !== "order")
   useEffect(() => {
     if (resolved.current || !sellable.data) return
     resolved.current = true
@@ -479,7 +486,8 @@ export function Caja({
 
   const delivery = ship
     ? (deliveries.find((d) => d.id === shipState.deliveryId) ??
-      (deliveries.length === 1 ? deliveries[0] : undefined))
+      // Con una sola, esa; nunca en lugar de una que ya estaba elegida y se apagó.
+      (deliveries.length === 1 && !shipState.deliveryId ? deliveries[0] : undefined))
     : undefined
   const offMethod = (m: AnyMethod) =>
     ship && m.collection === "on_delivery" && delivery?.type === "ParcelService"
@@ -715,7 +723,7 @@ export function Caja({
         (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA")
       if (event.key === "Escape" && open) {
         setOpen(null)
-        searchRef.current?.focus()
+        if (page) searchRef.current?.focus()
       } else if (!page) return
       else if (event.key === "/" && !typing) {
         event.preventDefault()
