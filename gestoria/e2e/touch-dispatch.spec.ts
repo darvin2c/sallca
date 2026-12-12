@@ -381,8 +381,11 @@ test("con el mouse y el teclado, a 1440 px: el cajón al lado en «El día» y e
   await page.goto(`${BASE}/dispatch`)
   const grid = page.getByRole("region", { name: "La semana por franja" }).and(shown(page))
   await expect(grid).toBeVisible()
+  // Si la prueba cruza la medianoche, la entrega de Mónica queda atrasada y la semana la muestra
+  // en su día y en hoy (a propósito, para que no se pierda): cualquiera de las dos abre su cajón.
   await grid
     .getByRole("button", { name: new RegExp(`^Mónica Táctil, pedido ${orders.monica.number}`) })
+    .first()
     .click()
   await expect(
     page.getByRole("dialog", { name: new RegExp(`· ${orders.monica.number}$`) }),
