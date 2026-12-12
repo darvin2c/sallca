@@ -22,6 +22,7 @@ import {
   ChevronRight,
   Clipboard,
   ImageUp,
+  Lightbulb,
   Plus,
   Trash2,
 } from "lucide-react"
@@ -1393,6 +1394,11 @@ function PaymentForm({
   })
   const surface = useFormSurface(form)
   const values = useStore(form.store, (s) => s.values)
+  // Si cambió a dónde se paga: contra lo que el cajón mostró al abrirse (el CCI va con espacios y
+  // el banco puede salir del nombre), no contra lo guardado.
+  const opened = form.options.defaultValues
+  const moved = (keys: ("phone" | "alias" | "holder" | "bankName" | "accountNumber" | "cci")[]) =>
+    method !== null && keys.some((k) => (values[k] ?? "").trim() !== (opened?.[k] ?? "").trim())
 
   // El CCI completo se juzga mientras se escribe, como error del campo: rojo y `aria-invalid`.
   // Uno a medias se dice al salir del campo o al guardar. Solo en el Perú.
@@ -1495,6 +1501,7 @@ function PaymentForm({
                     </field.Control>
                   )}
                 </form.AppField>
+                <NewMethodHint method={method} changed={moved(["phone", "alias", "holder"])} />
                 <Preview>
                   {walletPreview(
                     values.name,
@@ -1548,6 +1555,10 @@ function PaymentForm({
                     />
                   )}
                 </form.AppField>
+                <NewMethodHint
+                  method={method}
+                  changed={moved(["bankName", "accountNumber", "cci", "holder"])}
+                />
                 <Preview>
                   {[
                     values.bankName.trim() || "Tu banco",
@@ -1650,6 +1661,27 @@ function PaymentForm({
 }
 
 /** Lo que recibe la clienta, mientras se escribe. */
+/**
+ * Al cambiar a dónde se paga un medio que ya cobró: la sugerencia, sin frenar. Editar sigue libre
+ * (puede ser un error al escribirlo); un medio nuevo deja los pagos de antes con su titular.
+ */
+function NewMethodHint({ method, changed }: { method: PaymentMethod | null; changed: boolean }) {
+  if (!method?.hasSales || !changed) return null
+  return (
+    <p
+      role="status"
+      className="flex items-start gap-2 rounded-lg bg-surface-muted px-3 py-2 text-xs text-muted-foreground"
+    >
+      <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <span>
+        Sugerencia: este medio ya tiene ventas. Si solo corriges un error al escribirlo, guárdalo
+        aquí. Si cambió el número o el titular, crea un medio nuevo y apaga este: así los pagos de
+        antes siguen mostrando a quién se pagó.
+      </span>
+    </p>
+  )
+}
+
 function Preview({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5 rounded-lg bg-surface-muted px-4 py-3">

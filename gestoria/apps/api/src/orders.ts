@@ -2322,12 +2322,14 @@ export async function orderDetailIn(
       // banco. Es el dato de la tienda, nunca lo que el modelo leyó de la captura.
       // El nombre y el tipo no son únicos en la tienda: se toma uno, sin repetir el pago.
       // Escrito a mano: dentro de un select de una sola tabla, drizzle no califica las columnas y
-      // `store_id` se leería de `spm`. Primero el medio que eligió el pedido, si es el mismo.
+      // `store_id` se leería de `spm`. Primero el medio que eligió el pedido; si no lo eligió, el
+      // encendido y más nuevo (si cambió el titular, la tienda crea otro y apaga el viejo).
       holder: sql<string | null>`(select spm.holder from store_payment_method spm
         where spm.store_id = "order_payment"."store_id" and spm.name = "order_payment"."method_name"
           and spm.type_code = "order_payment"."method_type" and spm.holder is not null
         order by spm.id = (select o.payment_method_id from sale_order o
-            where o.id = "order_payment"."order_id") desc nulls last, spm.created_at
+            where o.id = "order_payment"."order_id") desc nulls last, spm.is_active desc,
+          spm.created_at desc
         limit 1)`,
     })
     .from(orderPayment)
