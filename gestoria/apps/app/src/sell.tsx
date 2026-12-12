@@ -180,6 +180,8 @@ function Sell() {
   )
 
   const [search, setSearch] = useState("")
+  /** Lo que el buscador responde a un Enter que no agregó nada («agotado», «hay varios»). */
+  const [note, setNote] = useState<string | null>(null)
   const [choosing, setChoosing] = useState<CounterProduct | null>(null)
   const [paying, setPaying] = useState(false)
   const [done, setDone] = useState<{ order: OrderDetail; mode: Mode; changeCents: number } | null>(
@@ -270,8 +272,11 @@ function Sell() {
         (variantsOf.get(p.id) ?? []).filter((v) => v.optionValues.some((o) => norm(o) === last)),
       )
       if (sized.length === 1 && sized[0]) {
+        const [v] = sized
+        // Agotada: se dice, no se agrega (el stock se corrige con una entrada en Catálogo).
+        if (!inStock(v)) return setNote(`${v.productName} · ${v.variantName}: agotado`)
         setSearch("")
-        return add(sized[0].id)
+        return add(v.id)
       }
     }
     const exact = found.filter((p) => words.every((w) => norm(p.name).includes(w)))
@@ -279,7 +284,7 @@ function Sell() {
     if (only) {
       setSearch("")
       pick(only)
-    }
+    } else setNote(found.length ? "Hay varios: toca el que es" : null)
   }
 
   // El teclado: «/» busca, Ctrl+Enter cobra, Escape cierra lo que se eligió.
@@ -346,7 +351,10 @@ function Sell() {
               ref={searchRef}
               autoFocus
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setNote(null)
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault()
@@ -359,6 +367,11 @@ function Sell() {
               enterKeyHint="search"
             />
           </div>
+          {note ? (
+            <p role="status" className="text-sm font-medium text-danger">
+              {note}
+            </p>
+          ) : null}
           <p className="hidden text-xs text-muted-foreground md:block">
             <Kbd>/</Kbd> buscar · <Kbd>Enter</Kbd> agregar · <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd> cobrar
             · <Kbd>Esc</Kbd> cerrar
@@ -576,7 +589,13 @@ function Chooser({
               <span className="text-muted-foreground"> · {picks.join(" · ")}</span>
             ) : null}
           </p>
-          <Button variant="ghost" size="icon" aria-label="Cerrar" onClick={onClose}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11"
+            aria-label="Cerrar"
+            onClick={onClose}
+          >
             <X aria-hidden />
           </Button>
         </div>
@@ -610,7 +629,7 @@ function Chooser({
           </>
         ) : null}
         {picks.length ? (
-          <Button variant="link" size="sm" className="self-start px-0" onClick={() => setPicks([])}>
+          <Button variant="link" className="h-11 self-start px-0" onClick={() => setPicks([])}>
             Volver a elegir
           </Button>
         ) : null}
@@ -1176,6 +1195,7 @@ function Done({
   // La misma venta, al día: si se deshizo desde el cajón, aquí se ve.
   const order = useOrder(done.order.id).data ?? done.order
   const undone = order.state === "cancelled"
+  const [copied, setCopied] = useState(false)
   const cur = order.currency
   const method = methods.find((m) => m.id === order.paymentMethodId)
   const summary = [
@@ -1228,11 +1248,11 @@ function Done({
             onClick={() =>
               void navigator.clipboard
                 .writeText(summary)
-                .then(() => toast.success("Resumen copiado"))
-                .catch(() => toast.error("No se pudo copiar"))
+                .then(() => setCopied(true))
+                .catch(() => toast.error("No se pudo copiar: selecciona el texto del pedido"))
             }
           >
-            Copiar el resumen
+            {copied ? "Copiado: pégalo en el chat" : "Copiar el resumen"}
           </Button>
         </>
       )}
