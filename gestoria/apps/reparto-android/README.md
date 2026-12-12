@@ -52,19 +52,51 @@ No hay que guardar nada más: GitHub sube a su propio repositorio.
 
 Antes de cada publicación sube el número en `app-version.json` (mayor.menor.fix): el menor para mejoras y el fix para correcciones; el mayor cambia solo con un APK nuevo y coincide con su número. Sin un número mayor que el publicado, la publicación se detiene.
 
-## Qué faltaría para Google Play
+## Google Play
 
-Estudio para más adelante: no se ha creado ninguna cuenta ni enviado nada. Los requisitos cambian; revisarlos en Play Console antes de empezar.
+La cuenta es **personal**, a nombre del dueño («Grupo Sallca», `darvin.2c@gmail.com`), porque la de organización espera el número D-U-N-S de SALLCA GROUP E.I.R.L. Cuando llegue, se crea la de organización y la app se le transfiere sin perder usuarios. La app ya está creada en Play Console: **gestorIA Reparto**, paquete `com.gestoria24.reparto`.
 
-Ya está preparado: el perfil `play` de `eas.json` arma el AAB con `EXPO_PUBLIC_DISTRIBUTION=play`, sin el permiso `REQUEST_INSTALL_PACKAGES` y con la actualización propia apagada (Google Play no admite que una app se actualice por fuera de la tienda). Las actualizaciones por aire también van apagadas en ese perfil hasta revisar las reglas de Play.
+### Qué cambia en la versión de Play
 
-Falta:
+La arma el mismo código con `EXPO_PUBLIC_DISTRIBUTION=play` (`app.config.ts`; lo prueba `app-config.test.ts`):
 
-1. **Cuenta de organización** de SALLCA GROUP E.I.R.L., con su número **D-U-N-S** (los datos deben coincidir con los de la empresa), la verificación de identidad, un correo y un teléfono públicos y el pago único de registro. [Requisitos de la cuenta](https://support.google.com/googleplay/android-developer/answer/13628312)
-2. **Ubicación en segundo plano**: la declaración de permisos con un video que muestre la función, y antes de pedir el permiso un aviso propio y destacado que diga que Reparto recoge la ubicación también con la app cerrada o sin uso, para qué y hasta cuándo, con aceptación expresa. El texto de ahora en `location.ts` no dice todo eso. Conviene medir primero si basta el servicio en primer plano, sin ese permiso. [Ubicación en segundo plano](https://support.google.com/googleplay/android-developer/answer/9799150)
-3. **Servicio en primer plano** de ubicación: su declaración en Play Console, también con video.
-4. **Versión**: cada envío necesita un `ANDROID_VERSION_CODE` mayor que el anterior. Comprobar el nivel de API objetivo que exija Play.
-5. **Firma**: decidir la llave en Play App Signing antes del primer envío. Para que quien instaló el APK actualice desde la tienda sin desinstalar, Play debe firmar con la misma llave.
-6. **Ficha y formularios**: política de privacidad que nombre la app, la ubicación, las fotos y los avisos; Seguridad de los datos; cómo pedir que se elimine la cuenta, dentro de la app y por una dirección web; clasificación de contenido; público; ícono, capturas y descripción.
-7. **Revisión**: una cuenta de ensayo con una tienda y pedidos para quien revisa, sin datos de clientas reales.
-8. **Pruebas**: una ronda en pista interna con el AAB firmado antes de producción, y quitar de `/android` la descarga directa cuando la tienda sea el camino.
+- **Sin ubicación «todo el tiempo»** (`ACCESS_BACKGROUND_LOCATION`). Compartir sigue con la pantalla apagada por el servicio en primer plano, que se enciende con la app abierta al tocar «Salí» y muestra su aviso fijo. La hoja «Para seguir con el celular en el bolsillo» no aparece. Si Android corta el servicio, el aviso de «Ubicación en tu celular» sigue ayudando.
+- **Sin instalar APK ni actualizaciones por aire**: se actualiza solo desde Play. «Yo» no ofrece «Actualizar».
+- **Sin micrófono ni dibujar sobre otras apps**, que Play pide justificar.
+
+El APK de `gestoria24.com/android` no cambia: los mismos permisos, la misma huella nativa y sus actualizaciones por aire.
+
+### Armar el AAB
+
+1. En Actions abre **APK de prueba de Reparto**, elige `main`, marca **Preparar el AAB firmado para subirlo a Google Play** y escribe un número de versión mayor que el último que subiste a Play y que el APK publicado. Al pasar el recorrido del emulador, aprueba el entorno.
+2. El flujo arma el AAB con la **misma llave del APK**, comprueba que no lleve los permisos de arriba y deja `reparto-<versión>.aab` para descargar (3 días).
+3. **En la primera versión**, Play pregunta por la firma: elige subir tu propia llave (la del APK), siguiendo sus pasos con la herramienta PEPK. Así quien instaló el APK de la web puede actualizar desde Play sin desinstalar. Si se deja que Google cree una llave nueva, el APK y Play serían apps incompatibles en el mismo celular.
+
+### La prueba cerrada
+
+Una cuenta personal nueva no puede publicar para todos hasta que **12 personas** estén inscritas en una prueba cerrada **14 días seguidos**. La lista de probadores es un Grupo de Google: las mismas personas sirven para las próximas apps. Después, Play Console pide un formulario sobre la prueba y revisa el acceso a producción.
+
+### Formularios de Play Console
+
+- **Política de privacidad:** `https://gestoria24.com/privacidad` (incluye lo de Reparto).
+- **Eliminar la cuenta:** dentro de la app, «Yo» › «Cerrar mi cuenta» abre `app.gestoria24.com/account`; por la web, la misma página o el pedido por correo de `gestoria24.com/privacidad#derechos`.
+- **Servicio en primer plano** (ubicación): «Compartir la ubicación del repartidor con la tienda y el cliente durante la ruta, desde que toca Salí hasta su última entrega, con un aviso fijo». Pide un video corto que lo muestre.
+- **Acceso a la app:** una cuenta de ensayo de repartidor con una tienda y pedidos de prueba, sin datos de clientes reales.
+- **Seguridad de los datos:** ubicación precisa (funcionalidad, se comparte con la tienda), fotos (funcionalidad), nombre y correo (cuenta), identificadores del dispositivo (avisos). Todo cifrado en tránsito; se puede pedir que se borre.
+
+### Ficha de la tienda
+
+- **Nombre:** gestorIA Reparto
+- **Descripción corta** (80): Tus entregas del día, la ruta y el cobro en un solo lugar, para repartidores.
+- **Descripción larga:**
+
+  gestorIA Reparto es la app de los repartidores de las tiendas que venden con gestorIA.
+
+  - Ve tus entregas del día de cada tienda, en orden, con la dirección, el mapa y el teléfono del cliente.
+  - Toca «Salí» y la tienda y su cliente ven por dónde va tu entrega. Compartes la ubicación solo hasta tu última entrega del día y puedes pausarla cuando quieras.
+  - Cobra en la puerta en efectivo, POS o Yape, con la foto del comprobante cuando hace falta.
+  - Marca cada pedido como entregado o dejado en la agencia, con su número de envío.
+  - Recibe un aviso cuando la tienda te asigna una entrega nueva.
+  - Funciona también sin señal: lo que marques se envía al volver la conexión.
+
+  Para empezar, crea tu cuenta y muestra tu QR a la tienda para que te sume a su equipo de reparto. Puedes repartir para varias tiendas con la misma cuenta.
