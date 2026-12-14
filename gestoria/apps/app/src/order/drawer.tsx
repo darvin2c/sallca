@@ -353,6 +353,7 @@ export function OrderDrawerHost({ inPage: here = false }: { inPage?: boolean }) 
       then={search.next}
       destination={parseDestination(search.destination)}
       beside={docked}
+      narrow={here}
       onClose={drawer.close}
     />
   )
@@ -699,6 +700,7 @@ export function OrderDrawer({
   then,
   destination,
   beside = false,
+  narrow = false,
   onClose,
 }: {
   orderId: string
@@ -712,6 +714,11 @@ export function OrderDrawer({
   destination?: Destination
   /** En la columna lateral (el día de Despachos, en una ventana ancha); si no, encima. */
   beside?: boolean
+  /**
+   * Pegado a la lista del día de Despachos en escritorio grande: abre angosto (se ensancha
+   * arrastrando su borde) para que al centro sigan cabiendo «Repartidores» o el mapa.
+   */
+  narrow?: boolean
   onClose: () => void
 }) {
   const { store } = useStoreContext()
@@ -856,7 +863,7 @@ export function OrderDrawer({
       // Lo que se confirma aquí se decide antes de seguir: cajón encima de la pantalla, salvo en el
       // día de Despachos, donde va al lado para seguir viendo lo que viene.
       dock={beside}
-      size="split"
+      size={narrow ? "md" : "split"}
       title={title}
       description={description}
       isLoading={detail.isPending}
