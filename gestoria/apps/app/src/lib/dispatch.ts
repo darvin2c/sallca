@@ -45,7 +45,11 @@ export interface Delivery {
   customerName: string
   deliveryType: DeliveryType
   deliveryZone: string | null
+  /** Su punto en el mapa ([lng, lat]) si la dirección trae uno; null: solo su zona. */
+  point: [number, number] | null
   deliverOn: string | null
+  /** Salía otro día que ya pasó y todavía no se entrega. */
+  late: boolean
   slot: Slot | null
   courierId: string | null
   courierName: string | null
@@ -84,6 +88,8 @@ export interface DispatchDay {
 export interface BoardCourier {
   id: string
   name: string
+  /** Cuántas entregas lleva por franja; null: sin cupo. */
+  perSlot: number | null
   /** Los días que se miran en que no viene. */
   absent: string[]
   /** Lo que cobra en la puerta ese día. */
@@ -117,7 +123,7 @@ export const DISPATCH_KEY = (storeId: string) => ["despachos", storeId]
 
 /** Los filtros de Despachos en la dirección: los de Pedidos y la etapa. */
 export const FILTER_KEYS = ["courier", "charge", "zone", "step", "q"] as const
-const DISPATCH_KEYS = ["day", "view", "sort", ...FILTER_KEYS] as const
+const DISPATCH_KEYS = ["day", "view", "sort", "center", ...FILTER_KEYS] as const
 
 /** Lo que Despachos lee de la dirección (`validateSearch` de la ruta). */
 export function dispatchSearch(search: Record<string, unknown>): Record<string, string> {
@@ -130,6 +136,8 @@ export function dispatchSearch(search: Record<string, unknown>): Record<string, 
   if (out.view && out.view !== "day" && out.view !== "week" && out.view !== "street")
     delete out.view
   if (out.sort && out.sort !== "slot" && out.sort !== "courier") delete out.sort
+  // Al centro del día, en escritorio: «Repartidores» (sin la clave) o el mapa.
+  if (out.center && out.center !== "map") delete out.center
   return out
 }
 
@@ -325,6 +333,22 @@ export function courierGroups(
       deliveries: deliveries.filter((d) => d.deliveryType !== "ParcelService" && !d.courierId),
     },
   ].filter((g) => g.courier !== null || g.deliveries.length > 0)
+}
+
+/**
+ * Cómo se nombra cada parada en el mapa y en «Repartidores»: la inicial de quien la lleva y su
+ * número en su ruta («K3», el mismo orden de «Por repartidor»); lo entregado, con ✓ («K✓»); sin
+ * repartidor o por agencia, «?».
+ */
+export function stopTags(groups: CourierGroup[]): Map<string, string> {
+  const tags = new Map<string, string>()
+  for (const group of groups)
+    group.deliveries.forEach((d, i) => {
+      if (tags.has(d.id)) return
+      const initial = group.courier?.name.trim().charAt(0).toUpperCase()
+      tags.set(d.id, !initial ? "?" : d.step === "delivered" ? `${initial}✓` : `${initial}${i + 1}`)
+    })
+  return tags
 }
 
 /** «Jueves 27 de noviembre · hoy». */

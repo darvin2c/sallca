@@ -70,7 +70,7 @@ export const HELP_SCREENS = {
     path: "/dispatch",
     opens: "deliveries",
     purpose:
-      "Lo que sale cada día de la semana, en qué etapa va y quién lo lleva: empacar, pasar a otro día arrastrando, la ruta de cada repartidor, el feriado, la franja llena y el repartidor que no viene.",
+      "Lo que sale cada día de la semana, en qué etapa va y quién lo lleva: empacar, pasar a otro día arrastrando, la ruta de cada repartidor, el mapa del día con sus paradas, el feriado, la franja llena, el repartidor que no viene y abrir el chat de un pedido.",
     terms: [
       "despachos",
       "entregas",
@@ -90,6 +90,8 @@ export const HELP_SCREENS = {
       "cupo",
       "franja llena",
       "no viene",
+      "mapa",
+      "abrir el chat",
     ],
   },
   pedidos: {
@@ -1310,8 +1312,9 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "despachos",
         q: "¿Dónde veo qué sale cada día y quién lo lleva?",
         a: [
-          "En Despachos: arriba la semana, con cuántas entregas tiene cada día. Desliza de lado, usa las flechas o «Hoy», o toca el día. Cada día va «Por franja», para empacar, o «Por repartidor», para entregar y cerrar; en la computadora también ves «La semana» entera.",
-          "En «En la calle» ves el último punto que el repartidor compartió mientras llevaba pedidos de tu tienda. En un equipo antiguo puedes elegir al repartidor en el mapa sencillo o en la lista para ver sus paradas. La lista indica si pausó, perdió señal o no comparte. Puede entregar en cualquiera de esos casos.",
+          "En Despachos: abre en el día de hoy y arriba está la semana, con cuántas entregas tiene cada día. Desliza de lado, usa las flechas o «Hoy», o toca el día. Cada día va «Por franja», para empacar, o «Por repartidor», para entregar y cerrar; en la computadora también ves «La semana» entera.",
+          "En una pantalla grande, el día es una sola vista: a la izquierda lo que te toca y la lista; al centro «Repartidores», una fila por repartidor con sus paradas en cada franja y su cupo, o «Mapa», con cada parada que trae su ubicación y dónde va cada repartidor hoy. Tocar una parada baja la lista hasta ese pedido y lo marca; en «Repartidores» también lo abre, y en el mapa, tocándola otra vez. Tocar el nombre de un repartidor muestra su ruta.",
+          "En el celular, en «En la calle» ves el último punto que el repartidor compartió mientras llevaba pedidos de tu tienda; en la computadora grande eso está en el «Mapa» del día. La lista indica si pausó, perdió señal o no comparte. Puede entregar en cualquiera de esos casos.",
           "Cada entrega dice su etapa, con el mismo nombre que en Pedidos, y aparte su cobro. Hoy trae también lo atrasado y lo que no tiene día; lo que espera su pago sale en su día, para verlo venir.",
         ],
         needs: "deliveries",
@@ -1332,7 +1335,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué hace el botón de cada entrega?",
         a: [
           "Cada entrega es una tarjeta: arriba el pedido, abajo lo que toca. Si te toca algo, tiene su botón («Empacar», «Ver y confirmar», «Elegir cómo sale», «Pasar a otro día»); si no, dice qué sigue solo y quién lo hace.",
-          "Tocar la tarjeta o su botón abre el cajón del pedido, donde se confirma: ningún botón cambia algo solo. En la computadora, en «El día», el cajón se abre al lado; en la semana, encima.",
+          "Tocar la tarjeta o su botón abre el cajón del pedido, donde se confirma: ningún botón cambia algo solo. En la computadora, en «El día», el cajón se abre pegado a la lista y lo demás se corre; en la semana, encima.",
+          "En el cajón, «Abrir el chat» lleva a la conversación de la Bandeja donde se vendió, con el pedido a la vista; desde ahí se hace casi todo lo del pedido. Arriba del chat, «Volver a» te deja en Despachos como estaba. Sale si el pedido tiene chat y tu rol atiende chats.",
           "Si la clienta paga en efectivo y dijo con cuánto, la tarjeta dice «Lleva vuelto de» y cuánto. Lo que no quiso o no pagó dice «Vuelve a la tienda» con el viaje que va a su saldo, y cuando Caja lo recibe, «De vuelta en la tienda».",
         ],
         needs: "deliveries",

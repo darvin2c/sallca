@@ -1,7 +1,7 @@
 import { EmptyState, ErrorState, LoadingState } from "@shared/ui-patterns"
 import { useQuery } from "@tanstack/react-query"
 import { Truck } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { LiveCourier } from "../../api/src/couriers-live"
 import {
   backgroundLoader,
@@ -13,23 +13,27 @@ import { api } from "./lib/api"
 import { money } from "./lib/store"
 import { courierPins } from "./map/courier-pins"
 import { closeMap, type Engine, hasWebGL2, hostIn, openMap } from "./map/open"
-import type { CourierView } from "./map/types"
+import type { CourierView, Pin } from "./map/types"
 import { COURIERS_HINT, MapBoundary, MapUnavailable } from "./map/unavailable"
 
 /**
- * El mapa de «En la calle»: MapLibre y, en un equipo sin WebGL2 o donde no se puede armar, Leaflet
- * sobre los distritos y avenidas de la tienda. Sin ninguno, se dice y queda la lista.
+ * Un mapa con puntos: el de «En la calle» y el de las paradas del día en Despachos. MapLibre y, en
+ * un equipo sin WebGL2 o donde no se puede armar, Leaflet sobre los distritos y avenidas de la
+ * tienda. Sin ninguno, se dice y queda la lista. Se encuadra una vez, con los primeros puntos: los
+ * que llegan después no mueven lo que la persona está mirando.
  */
-function CourierMap({
+export function PinMap({
   storeId,
-  rows,
-  selected,
-  choose,
+  pins,
+  label,
+  className = "h-72 lg:h-[60vh]",
 }: {
   storeId: string
-  rows: LiveCourier[]
-  selected: string | null
-  choose: (id: string) => void
+  /** Lo que se dibuja; cambiarlo (otra referencia) vuelve a ponerlos. */
+  pins: Pin[]
+  label: string
+  /** El alto de la caja del mapa. */
+  className?: string
 }) {
   const container = useRef<HTMLDivElement>(null)
   const view = useRef<CourierView | null>(null)
@@ -77,21 +81,16 @@ function CourierMap({
   useEffect(() => {
     const current = view.current
     if (!engine || !current) return
-    const pins = courierPins(rows, selected, choose, Date.now())
     current.show(pins)
     if (pins.length && !fitted.current) {
       current.frame(pins.map((pin) => pin.point))
       fitted.current = true
     }
-  }, [engine, rows, selected, choose])
+  }, [engine, pins])
   if (engine === null) return <MapUnavailable className="self-start" hint={COURIERS_HINT} />
   return (
-    <section
-      aria-label="Mapa de repartidores"
-      className="flex min-w-0 flex-col gap-2"
-      data-map={engine}
-    >
-      <div className="relative isolate h-72 overflow-hidden rounded-lg border lg:h-[60vh]">
+    <section aria-label={label} className="flex min-w-0 flex-col gap-2" data-map={engine}>
+      <div className={`relative isolate overflow-hidden rounded-lg border ${className}`}>
         <div ref={container} className="size-full" />
         {engine ? null : (
           <div className="absolute inset-0 grid place-items-center">
@@ -102,6 +101,25 @@ function CourierMap({
       {engine === "leaflet" ? <OwnBackground storeId={storeId} view={view} /> : null}
     </section>
   )
+}
+
+/** El mapa de «En la calle»: los repartidores y, del elegido, sus paradas numeradas. */
+function CourierMap({
+  storeId,
+  rows,
+  selected,
+  choose,
+}: {
+  storeId: string
+  rows: LiveCourier[]
+  selected: string | null
+  choose: (id: string) => void
+}) {
+  const pins = useMemo(
+    () => courierPins(rows, selected, choose, Date.now()),
+    [rows, selected, choose],
+  )
+  return <PinMap storeId={storeId} pins={pins} label="Mapa de repartidores" />
 }
 
 /** Sin mapa de calles: los distritos y avenidas de la tienda, pedidos solo cuando hacen falta. */
@@ -135,14 +153,22 @@ function OwnBackground({
   )
 }
 
-export default function CouriersLive({ storeId, timeZone }: { storeId: string; timeZone: string }) {
-  const [selected, choose] = useState<string | null>(null)
-  const query = useQuery({
+/** Dónde está cada repartidor con pedidos de la tienda en la calle: cada 20 segundos. */
+export function useLiveCouriers(storeId: string, enabled = true) {
+  return useQuery({
     queryKey: ["couriers-live", storeId],
     queryFn: () => api<LiveCourier[]>(`/api/stores/${storeId}/dispatch/couriers-live`),
     refetchInterval: 20000,
     gcTime: 0,
+    enabled,
   })
+}
+
+export default function CouriersLive({ storeId, timeZone }: { storeId: string; timeZone: string }) {
+  const [selected, setSelected] = useState<string | null>(null)
+  // Estable: el mapa vuelve a poner sus puntos solo cuando cambia algo de verdad.
+  const choose = useCallback((id: string) => setSelected(id), [])
+  const query = useLiveCouriers(storeId)
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />
   if (!query.data) return <LoadingState message="Buscando repartidores" />
   if (!query.data.length)
@@ -172,7 +198,7 @@ export default function CouriersLive({ storeId, timeZone }: { storeId: string; t
                 type="button"
                 className="min-h-11 font-semibold underline"
                 aria-expanded={selected === row.id}
-                onClick={() => choose(selected === row.id ? null : row.id)}
+                onClick={() => setSelected(selected === row.id ? null : row.id)}
               >
                 {row.name}
               </button>

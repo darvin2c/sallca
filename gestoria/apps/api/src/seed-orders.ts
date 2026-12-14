@@ -10,6 +10,7 @@ import {
 import { and, eq } from "drizzle-orm"
 import type { z } from "zod"
 import type { Person } from "./account.js"
+import { mapsLink } from "./maps-link.js"
 import {
   addReceipt,
   cancelOrder,
@@ -138,7 +139,8 @@ export async function seedDemoOrders(tx: Db, storeId: string): Promise<void> {
   const rocio = await create({
     customerName: "Rocío Vega",
     customerPhone: "+51 934 567 890",
-    address: "Jr. Las Begonias 455, Surco",
+    // Con su ubicación: sale en el mapa del día de Despachos.
+    address: `Jr. Las Begonias 455, Surco ${mapsLink(-12.1352, -76.9927)}`,
     lines: [{ variantId: await variant("Sandalia", ["beige", "38"]), quantity: 1 }],
     paymentMethodId: transfer,
   })
@@ -148,7 +150,7 @@ export async function seedDemoOrders(tx: Db, storeId: string): Promise<void> {
   await confirm(rocio, sandaliaTotal, "BCP-778812")
   const luis = await create({
     customerName: "Luis Paredes",
-    address: "Av. Benavides 1180, Surco",
+    address: `Av. Benavides 1180, Surco ${mapsLink(-12.1268, -77.0089)}`,
     lines: [{ variantId: await variant("Zapatilla urbana", ["blanca", "41"]), quantity: 1 }],
   })
   await confirm(luis, 13900, "00981234")
@@ -265,7 +267,7 @@ export async function seedDemoPartPayment(tx: Db, storeId: string): Promise<void
       customerName: "Diana Flores",
       customerPhone: "+51 945 112 233",
       channel: "whatsapp",
-      address: "Av. Caminos del Inca 1450, Surco",
+      address: `Av. Caminos del Inca 1450, Surco ${mapsLink(-12.1431, -76.9897)}`,
       notes: "El resto lo paga en efectivo al recibir",
       lines: [{ variantId: variant.id, quantity: 1, unitCents: 10700 }],
       deliveryMethodId: reparto.id,
@@ -352,7 +354,7 @@ export async function seedDemoCorrections(tx: Db, storeId: string): Promise<void
   const gabriela = await create({
     customerName: "Gabriela Rojas",
     customerPhone: "+51 956 778 899",
-    address: "Av. Primavera 820, Surco",
+    address: `Av. Primavera 820, Surco ${mapsLink(-12.1109, -76.9862)}`,
     lines: [{ variantId: b37, quantity: 1 }],
     paymentMethodId: plin,
   })

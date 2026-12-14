@@ -13,6 +13,7 @@ import {
   noticeText,
   pickupLine,
   slotSections,
+  stopTags,
   weekOf,
   weekRange,
   whereText,
@@ -47,7 +48,9 @@ const delivery = (over: Partial<Delivery> = {}): Delivery => ({
   customerName: "Valeria Soto",
   deliveryType: "DeliveryModeOwnFleet",
   deliveryZone: "Lima Sur",
+  point: null,
   deliverOn: TODAY,
+  late: false,
   slot: { start: 540, end: 780, label: "9–13 h" },
   courierId: "kevin",
   courierName: "Kevin",
@@ -73,6 +76,7 @@ const delivery = (over: Partial<Delivery> = {}): Delivery => ({
 const courier = (over: Partial<BoardCourier> = {}): BoardCourier => ({
   id: "kevin",
   name: "Kevin",
+  perSlot: null,
   absent: [],
   doorCents: 0,
   ...over,
@@ -300,5 +304,24 @@ describe("el pago contra entrega y los recojos", () => {
     expect(followLine(kiara)).toBe("Sigue solo: Kevin lo recoge de 9–13 h y le toma una foto.")
     // Lo demás, como en Pedidos.
     expect(boardCharge(delivery(), money)).toEqual({ text: "Pagado", tone: "ok" })
+  })
+})
+
+describe("las paradas en el mapa y en «Repartidores»", () => {
+  it("la inicial de quien la lleva y su número en su ruta; lo entregado con ✓; sin repartidor, ?", () => {
+    const list = [
+      delivery({ number: "1", step: "delivered" }),
+      delivery({ number: "2" }),
+      delivery({ number: "3", courierId: "jhon", courierName: "Jhon" }),
+      delivery({ number: "4", courierId: null, courierName: null }),
+    ]
+    const couriers = [courier(), courier({ id: "jhon", name: "jhon vega" })]
+    const tags = stopTags(courierGroups(list, couriers, TODAY, TODAY))
+    expect([...tags.entries()]).toEqual([
+      ["1", "K✓"],
+      ["2", "K2"],
+      ["3", "J1"],
+      ["4", "?"],
+    ])
   })
 })

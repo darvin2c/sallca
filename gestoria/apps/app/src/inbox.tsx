@@ -30,7 +30,7 @@ import {
   useIconSidebarWhileMounted,
 } from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
+import { Link, useRouter, useSearch } from "@tanstack/react-router"
 import {
   ArrowLeft,
   Banknote,
@@ -77,6 +77,15 @@ import { Caja, OpenCajaContext } from "./sell"
 import { SofiOrb } from "./storefront/sofi-orb"
 import { StoreHeader, useStoreContext } from "./stores"
 
+/** Las pantallas desde las que «Abrir el chat» llega aquí (`?from=`), con su nombre. */
+const BACK_TO: Record<string, string> = {
+  dispatch: "Despachos",
+  orders: "Pedidos",
+  customers: "Clientes",
+  cash: "Caja",
+  home: "Inicio",
+}
+
 export function InboxPage() {
   const { store, meId } = useStoreContext()
   if (!store.permissions.includes("sales.handle"))
@@ -91,7 +100,14 @@ function Inbox() {
   const listKey = ["inbox", store.id, meId]
   const [group, setGroup] = useState<Group>("Te esperan")
   const [query, setQuery] = useState("")
-  const [selected, select] = useState<string | null>(null)
+  // «Abrir el chat» desde un pedido (Despachos, Pedidos, Inicio): llega con su chat y de dónde
+  // viene, y «Volver a…» deja aquella pantalla como estaba (es el paso de atrás del historial).
+  const raw = useSearch({ strict: false }) as Record<string, unknown>
+  const router = useRouter()
+  const back = typeof raw.from === "string" ? BACK_TO[raw.from] : undefined
+  const [selected, select] = useState<string | null>(() =>
+    typeof raw.chat === "string" ? raw.chat : null,
+  )
   const [sheet, setSheet] = useState(false)
   const [templates, setTemplates] = useState(false)
   const [files, setFiles] = useState<Record<string, { id: string; file: File }>>({})
@@ -558,15 +574,26 @@ function Inbox() {
       className="flex h-full min-h-0 min-w-0 flex-col bg-card"
     >
       <header className="flex flex-wrap items-center gap-2 border-b px-2 py-2 sm:flex-nowrap sm:px-3">
-        <Button
-          className="size-11 lg:hidden"
-          size="icon"
-          variant="ghost"
-          aria-label="Volver a la lista"
-          onClick={() => select(null)}
-        >
-          <ArrowLeft className="size-5" aria-hidden />
-        </Button>
+        {back ? (
+          <Button
+            className="min-h-11 sm:min-h-9"
+            variant="outline"
+            onClick={() => router.history.back()}
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+            Volver a {back}
+          </Button>
+        ) : (
+          <Button
+            className="size-11 lg:hidden"
+            size="icon"
+            variant="ghost"
+            aria-label="Volver a la lista"
+            onClick={() => select(null)}
+          >
+            <ArrowLeft className="size-5" aria-hidden />
+          </Button>
+        )}
         <Avatar size="lg" className="max-sm:hidden">
           <AvatarFallback className="bg-primary/10 font-semibold text-primary">
             {initials(chat.name, chat.channel)}

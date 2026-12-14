@@ -212,6 +212,40 @@ function useBeside(): boolean {
   )
 }
 
+/**
+ * El día de Despachos en escritorio pone el cajón pegado a su lista, como una extensión de ella, y
+ * el mapa o los repartidores se corren a la derecha (propuesta UX de Despachos, entrega 1): la
+ * pantalla monta su propio `OrderDrawerHost inPage` dentro de su columna, y el del armazón se calla
+ * mientras tanto. Lo demás del cajón (la dirección, «Atrás», las acciones) es el mismo.
+ */
+const inPage = {
+  on: 0,
+  listeners: new Set<() => void>(),
+  set(delta: number) {
+    this.on += delta
+    for (const listener of this.listeners) listener()
+  },
+}
+
+export function useOrderDrawerInPage(on: boolean) {
+  useEffect(() => {
+    if (!on) return
+    inPage.set(1)
+    return () => inPage.set(-1)
+  }, [on])
+}
+
+function useInPage(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      inPage.listeners.add(listener)
+      return () => inPage.listeners.delete(listener)
+    },
+    () => inPage.on > 0,
+    () => false,
+  )
+}
+
 /** Si el cajón lo abrió esta pantalla (agregó un paso al historial): al cerrar, se vuelve atrás. */
 let openedHere = false
 
@@ -287,14 +321,20 @@ export function useOrder(orderId: string, options: { enabled?: boolean } = {}) {
   })
 }
 
-/** El cajón de la tienda: lo monta el armazón una vez y se abre con la dirección. */
-export function OrderDrawerHost() {
+/**
+ * El cajón de la tienda: lo monta el armazón una vez y se abre con la dirección. `inPage`: el que
+ * monta una pantalla en su propia columna (`useOrderDrawerInPage`); mientras esté, el del armazón
+ * no se abre.
+ */
+export function OrderDrawerHost({ inPage: here = false }: { inPage?: boolean }) {
   const search = orderDrawerSearch(useSearch({ strict: false }) as Record<string, unknown>)
+  const pageHasIt = useInPage()
   // En la página de un pedido, «?action=…» basta: es el de la página.
   const { orderId: page } = useParams({ strict: false }) as { orderId?: string }
   const drawer = useOrderDrawer()
   const docked = useBeside()
   const orderId = search.order ?? (search.action ? page : undefined)
+  if (pageHasIt !== here) return null
   if (!orderId)
     return search.topic ? (
       <TopicDrawer key={search.topic} topicId={search.topic} onClose={drawer.close} />
@@ -865,14 +905,57 @@ function OrderSide({ order }: { order: OrderDetail }) {
       <Delivery order={order} />
       <Customer order={order} />
       <Origin order={order} />
-      <Button
-        variant="outline"
-        className="min-h-11 self-start sm:min-h-10"
-        render={<Link to="/s/$id/orders/$orderId" params={{ id: store.id, orderId: order.id }} />}
-      >
-        Ver la página del pedido
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <OpenChat order={order} />
+        <Button
+          variant="outline"
+          className="min-h-11 sm:min-h-10"
+          render={<Link to="/s/$id/orders/$orderId" params={{ id: store.id, orderId: order.id }} />}
+        >
+          Ver la página del pedido
+        </Button>
+      </div>
     </>
+  )
+}
+
+/** De qué pantalla se sale a la Bandeja, para que ella diga «Volver a Despachos». */
+const FROM: [RegExp, string][] = [
+  [/\/dispatch$/, "dispatch"],
+  [/\/orders(\/[^/]+)?$/, "orders"],
+  [/\/customers(\/[^/]+)?$/, "customers"],
+  [/\/cash$/, "cash"],
+  [/\/s\/[^/]+\/?$/, "home"],
+]
+
+/**
+ * «Abrir el chat»: la conversación de la Bandeja donde se vendió, con el pedido a la vista en su
+ * ficha. La Bandeja es el centro: desde ahí se hace casi todo lo del pedido. Sale con un paso en
+ * el historial, así «Volver» (o «Atrás») deja la pantalla como estaba, con este cajón abierto. Solo
+ * si el pedido tiene chat y quien mira atiende chats (`sales.handle`, que la Bandeja también pide);
+ * en la Bandeja misma no hace falta.
+ */
+function OpenChat({ order }: { order: OrderDetail }) {
+  const { store } = useStoreContext()
+  const navigate = useNavigate()
+  const router = useRouter()
+  const path = router.state.location.pathname
+  const chat = order.chatId
+  if (!chat || !store.permissions.includes("sales.handle") || path.endsWith("/inbox")) return null
+  const from = FROM.find(([pattern]) => pattern.test(path))?.[1]
+  return (
+    <Button
+      className="min-h-11 sm:min-h-10"
+      onClick={() =>
+        void navigate({
+          to: "/s/$id/inbox",
+          params: { id: store.id },
+          search: { chat, ...(from ? { from } : {}) },
+        })
+      }
+    >
+      Abrir el chat
+    </Button>
   )
 }
 

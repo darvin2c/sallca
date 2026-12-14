@@ -403,6 +403,8 @@ export interface OrderDetail {
   channel: OrderChannel
   /** La ficha de la clienta (entrega 4); null en los pedidos de antes y en los de prueba. */
   customerId: string | null
+  /** El chat de la Bandeja donde se vendió; null si se anotó sin chat. */
+  chatId: string | null
   customerName: string
   customerPhone: string | null
   address: string

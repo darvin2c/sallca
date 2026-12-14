@@ -28,6 +28,7 @@ import {
 } from "./courier-availability.js"
 import { courierNamesIn, slotLabel, storeSlotsIn } from "./couriers.js"
 import { type ToDoItem, toDoIn } from "./home.js"
+import { pointInText } from "./maps-link.js"
 import { changeOf, doorCentsOf } from "./on-delivery.js"
 import {
   backSql,
@@ -180,6 +181,7 @@ interface Row extends Record<string, unknown> {
   delivery_name: string
   delivery_type: DeliveryType
   delivery_zone: string | null
+  address: string
   deliver_on: string | null
   slot_start: number | null
   slot_end: number | null
@@ -237,7 +239,7 @@ export async function dispatchBoard(
     const rows = (await tx.execute<Row>(sql`
       with ${cand}
       select d.day::date::text as board_day, o.id, o.number, o.code, o.state, ${stepSql("o", today)} as step,
-        o.customer_name, o.delivery_name, o.delivery_type, o.delivery_zone,
+        o.customer_name, o.delivery_name, o.delivery_type, o.delivery_zone, o.address,
         o.deliver_on::text as deliver_on, o.slot_start, o.slot_end, o.courier_id, o.agency,
         o.tracking, o.total_cents, o.payment_collection, ${chargeSql("o")} as charge,
         to_json(o.created_at) #>> '{}' as created_at, to_json(o.held_until) #>> '{}' as held_until,
@@ -421,6 +423,11 @@ export async function dispatchBoard(
         deliveryName: row.delivery_name,
         deliveryType: row.delivery_type,
         deliveryZone: row.delivery_zone,
+        /**
+         * Su punto en el mapa, si la dirección trae uno (un enlace de Google Maps o la ubicación que
+         * mandó por el chat); el mismo que lee el repartidor. Null: solo su zona.
+         */
+        point: pointInText(row.address),
         deliverOn: row.deliver_on,
         /** Salía otro día que ya pasó y todavía no se entrega. */
         late:

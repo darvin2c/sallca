@@ -27,6 +27,8 @@ import {
   type ScheduleDropTarget,
   ScheduleSnapPager,
   ScheduleStepArrow,
+  SideDockProvider,
+  SideDockSlot,
   TaskCard,
   useIconSidebarWhileMounted,
   useListSearch,
@@ -50,8 +52,18 @@ import {
   UserRound,
   X,
 } from "lucide-react"
-import { lazy, Suspense, type ReactNode, useId, useMemo, useState } from "react"
+import {
+  createContext,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useContext,
+  useId,
+  useMemo,
+  useState,
+} from "react"
 import { ReceiveCashDrawer } from "./cash"
+import { type Center, DispatchCenter } from "./dispatch-center"
 import { api } from "./lib/api"
 import type { CashBox } from "./lib/cash"
 import {
@@ -79,12 +91,20 @@ import {
   weekRange,
   whereText,
 } from "./lib/dispatch"
+import { DraftGuard } from "./lib/draft-guard"
 import { longDay } from "./lib/home"
 import { taskOf } from "./lib/my-turn"
 import { type OrderStep, PATH, STEP } from "./lib/order-steps"
 import { CHARGE_LABELS, dayName, facetOptions, REP_LABELS, storeToday } from "./lib/orders"
 import { money } from "./lib/store"
-import { destinationText, extraOf, useOrderDrawer, useOrderDrawerBeside } from "./order/drawer"
+import {
+  destinationText,
+  extraOf,
+  OrderDrawerHost,
+  useOrderDrawer,
+  useOrderDrawerBeside,
+  useOrderDrawerInPage,
+} from "./order/drawer"
 import { ChargeText, Photo, StepBadge } from "./parts"
 import { StoreHeader, useStoreContext } from "./stores"
 
@@ -159,26 +179,38 @@ export function DispatchPage() {
   const raw = useSearch({ strict: false }) as Record<string, unknown>
   const search = dispatchSearch(raw)
   const wide = useMediaQuery("(min-width: 1024px)")
+  // En escritorio grande, el día es una sola pantalla: la lista, el pedido pegado a ella y al
+  // centro tus repartidores o el mapa (propuesta UX de Despachos, entrega 1).
+  const desk = useMediaQuery("(min-width: 1280px)")
   // Lo que se abre al lado (el cajón del pedido, la Ayuda) le quita ancho al día: una columna.
   const beside = useSideDock().occupied
   const localToday = storeToday(store.timeZone)
   const day = search.day ?? localToday
-  // En escritorio abre en la semana; en el celular, en el día.
-  const view: View = wide && search.view !== "day" ? "week" : "day"
+  // Abre en el día («Hoy»); la semana entera, en escritorio, a un toque.
+  const view: View = wide && search.view === "week" ? "week" : "day"
   const order: Order = search.sort === "courier" ? "courier" : "slot"
   const filters = Object.fromEntries(
     FILTER_KEYS.filter((key) => search[key]).map((key) => [key, search[key] as string]),
   )
   const filtered = Object.keys(filters).length > 0
   const monday = mondayOf(day)
-  // La semana se pide por su lunes: es la misma que piden sus paneles.
-  const live = search.view === "street"
+  // La semana se pide por su lunes: es la misma que piden sus paneles. «En la calle» queda en el
+  // celular y en ventanas medianas; en escritorio grande el mapa está en el centro del día.
+  const live = search.view === "street" && !desk
+  const deskDay = desk && view === "day"
+  const center: Center =
+    search.center === "map" || (desk && search.view === "street") ? "map" : "couriers"
   const board = useBoard(view === "week" ? monday : day, view, filters, true, !live)
   const data = board.data
   const today = data?.today ?? localToday
   const openOrder = typeof raw.pedido === "string" ? raw.pedido : null
-  // En «El día», en una ventana ancha, el cajón del pedido va al lado (decisión 15).
+  // En «El día», en una ventana ancha, el cajón del pedido va al lado (decisión 15); en escritorio
+  // grande, pegado a la lista (lo monta esta pantalla en su columna).
   useOrderDrawerBeside(wide && view === "day")
+  useOrderDrawerInPage(deskDay)
+  // La entrega que se tocó en el centro: la lista baja hasta ella y la marca.
+  const [marked, setMarked] = useState<string | null>(null)
+  const [heard, setHeard] = useState("")
 
   const setSearch = (patch: Record<string, string | undefined>) =>
     list.setParams(patch, { replace: true })
@@ -251,6 +283,24 @@ export function DispatchPage() {
       drawer.open(orderId, "reschedule", { destination: destinationText(target) })
   }
   const can = (permission: string) => store.permissions.includes(permission)
+  const m = (cents: number) => money(cents, store.currency)
+  // Tocar una parada en el mapa o en «Repartidores»: la lista baja hasta ella (solo si no se ve,
+  // y sin animación si la persona la quitó) y la marca; el lector lo oye. `open`: además la abre,
+  // con lo que toca, como su tarjeta.
+  const onStop = (d: Delivery, open: boolean) => {
+    setMarked(d.id)
+    setHeard(open ? "" : `${d.customerName}, marcada en la lista`)
+    requestAnimationFrame(() =>
+      document.querySelector(`[data-delivery="${CSS.escape(d.id)}"]`)?.scrollIntoView({
+        block: "nearest",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      }),
+    )
+    if (open) {
+      const task = d.toDo ? taskOf(d.toDo, m, today) : null
+      drawer.open(d.id, task?.action ?? undefined, extraOf(d.toDo))
+    }
+  }
 
   return (
     <ScheduleDropProvider
@@ -290,7 +340,10 @@ export function DispatchPage() {
               : []),
           ]}
         />
-        <Tabs value={live ? "street" : view} onValueChange={(v) => setSearch({ view: v })}>
+        <Tabs
+          value={live ? "street" : view}
+          onValueChange={(v) => setSearch({ view: v === "day" ? undefined : v })}
+        >
           <TabsList aria-label="Qué ver" className="group-data-horizontal/tabs:h-14">
             {wide && (
               <TabsTrigger className="min-h-11" value="week">
@@ -300,9 +353,11 @@ export function DispatchPage() {
             <TabsTrigger className="min-h-11" value="day">
               El día
             </TabsTrigger>
-            <TabsTrigger className="min-h-11" value="street">
-              En la calle
-            </TabsTrigger>
+            {desk ? null : (
+              <TabsTrigger className="min-h-11" value="street">
+                En la calle
+              </TabsTrigger>
+            )}
           </TabsList>
         </Tabs>
         {live ? (
@@ -386,7 +441,65 @@ export function DispatchPage() {
                 onStep={(dir) => goDay(addDays(day, 7 * dir))}
               />
             ) : null}
-            {data && view === "day" ? (
+            {data && deskDay ? (
+              // La lista, el pedido pegado a ella (su propia columna lateral) y el centro. El cajón
+              // lo monta esta pantalla: el del armazón se calla mientras tanto.
+              <SideDockProvider draftGuard={DraftGuard}>
+                <div className="grid grid-cols-[minmax(0,380px)_auto_minmax(0,1fr)] items-start gap-4">
+                  <div className="col-start-1 row-start-1 flex min-w-0 flex-col gap-4">
+                    <div className="flex flex-col gap-2" aria-live="polite">
+                      <h2 className="text-lg font-semibold">{dayTitle(day, today)}</h2>
+                      <p className="text-sm text-muted-foreground">{summaryOf(data.deliveries)}</p>
+                    </div>
+                    <Tabs
+                      value={order}
+                      onValueChange={(v) =>
+                        setSearch({ sort: v === "courier" ? "courier" : undefined })
+                      }
+                    >
+                      <TabsList aria-label="Ordenar el día" className="w-full">
+                        <TabsTrigger value="slot">Por franja</TabsTrigger>
+                        <TabsTrigger value="courier">Por repartidor</TabsTrigger>
+                      </TabsList>
+                    </Tabs>
+                    <FilterStrip filter={strip} />
+                    <DayPane
+                      day={day}
+                      filters={filters}
+                      filtered={filtered}
+                      center={data}
+                      order={order}
+                      narrow
+                      openOrder={openOrder}
+                      marked={marked}
+                      onClear={() =>
+                        setSearch(Object.fromEntries(FILTER_KEYS.map((key) => [key, undefined])))
+                      }
+                    />
+                  </div>
+                  <SideDockSlot />
+                  <div className="sticky top-28 col-start-3 row-start-1 flex h-[calc(100svh-8rem)] min-w-0 flex-col">
+                    <DispatchCenter
+                      data={data}
+                      day={day}
+                      center={center}
+                      marked={marked}
+                      openOrder={openOrder}
+                      onCenter={(next) =>
+                        setSearch({ center: next === "map" ? "map" : undefined, view: undefined })
+                      }
+                      onStop={onStop}
+                      onCourier={(id) => setSearch({ courier: id })}
+                    />
+                  </div>
+                </div>
+                <p className="sr-only" role="status">
+                  {heard}
+                </p>
+                <OrderDrawerHost inPage />
+              </SideDockProvider>
+            ) : null}
+            {data && view === "day" && !deskDay ? (
               <>
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div className="flex min-w-0 flex-col" aria-live="polite">
@@ -507,6 +620,7 @@ function DayPane({
   order,
   narrow,
   openOrder,
+  marked = null,
   onClear,
 }: {
   day: string
@@ -518,6 +632,8 @@ function DayPane({
   /** Una sola columna: el celular, o algo abierto al lado. */
   narrow: boolean
   openOrder: string | null
+  /** La que se tocó en el mapa o en «Repartidores»: marcada aquí también. */
+  marked?: string | null
   onClear: () => void
 }) {
   const own = useBoard(day, "day", filters, false, !center)
@@ -528,8 +644,46 @@ function DayPane({
     ) : (
       <LoadingState message="Cargando el día…" />
     )
+  const toca = data.deliveries.filter(needsSomeone)
+  return (
+    <Marked.Provider value={marked}>
+      <DayColumns
+        day={day}
+        data={data}
+        toca={toca}
+        filtered={filtered}
+        order={order}
+        narrow={narrow}
+        openOrder={openOrder}
+        onClear={onClear}
+      />
+    </Marked.Provider>
+  )
+}
+
+/** La entrega que se tocó en el centro del día: su tarjeta se marca como la abierta. */
+const Marked = createContext<string | null>(null)
+
+function DayColumns({
+  day,
+  data,
+  toca,
+  filtered,
+  order,
+  narrow,
+  openOrder,
+  onClear,
+}: {
+  day: string
+  data: DispatchBoard
+  toca: Delivery[]
+  filtered: boolean
+  order: Order
+  narrow: boolean
+  openOrder: string | null
+  onClear: () => void
+}) {
   const { today, deliveries } = data
-  const toca = deliveries.filter(needsSomeone)
   const holiday = data.days.find((d) => d.day === day)?.holiday ?? null
   const past = day < today
   return (
@@ -1002,6 +1156,7 @@ function DeliveryCard({
   stop?: number
 }) {
   const { store } = useStoreContext()
+  const marked = useContext(Marked)
   const { task, charge, drag, open } = useDelivery(d, today, () => (
     <span className="flex items-center gap-2">
       <Photo storeId={store.id} photoId={d.photoId} alt="" className="size-9" />
@@ -1019,6 +1174,8 @@ function DeliveryCard({
   return (
     <TaskCard
       {...drag}
+      // Para que el mapa y «Repartidores» la encuentren al tocar su parada.
+      data-delivery={d.id}
       title={d.customerName}
       reference={d.number}
       media={
@@ -1081,7 +1238,7 @@ function DeliveryCard({
       owner={task ? "person" : "auto"}
       actionLabel={task?.button}
       label={`${stop ? `Parada ${stop}: ` : ""}${d.customerName}, pedido ${d.number}: ${STEP[d.step].label}${charge ? `, ${charge.text}` : ""}, ${whereText(d)}`}
-      selected={openOrder === d.id}
+      selected={openOrder === d.id || marked === d.id}
       className={cn(d.step === "delivered" && "bg-card/60")}
       onOpen={open}
     />

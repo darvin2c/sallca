@@ -680,7 +680,8 @@ La app del Grupo Sallca para quien vende productos con envío por WhatsApp, Inst
   a mano van en el ⋯ (`correctionsOf`). Tocar una fila de Pedidos abre la página.
 - Un solo cajón «pedido + lo que toca» (`apps/app/src/order/drawer.tsx`): `DetailDrawer
   size="split"` con `DetailSplit`, cajón encima (`dock={false}`) salvo en «El día» de Despachos, donde va
-  en la columna lateral. Se abre desde cualquier pantalla
+  al lado (en escritorio grande, pegado a su lista: abajo, «Despachos táctil»). «Abrir el chat» lleva
+  a la conversación donde se vendió (`chatId`, con `sales.handle`), con `?from=` para «Volver a…». Se abre desde cualquier pantalla
   de la tienda con `useOrderDrawer().open(id, acción?)`, que lo deja en la dirección
   (`?order=…&action=…&payment=…`, `orderDrawerSearch`): «Atrás» lo cierra, al cerrarlo se vuelve a lo
   que había debajo e ir a otra pantalla lo cierra. Pedidos, la página, Inicio y Despachos no tienen
@@ -730,8 +731,15 @@ La app del Grupo Sallca para quien vende productos con envío por WhatsApp, Inst
 ## Despachos táctil (lienzo de Despachos, decisiones 1–3 y 7–21; ADR 0245)
 
 - La semana y el día se deslizan (`ScheduleSnapPager`, `ScheduleDayStrip` con su número y el
-  feriado); al lado siempre están las flechas, «Hoy» y tocar el día. El día va «Por franja» o «Por
-  repartidor» y, en escritorio, también «La semana». Todo en la dirección (`dispatchSearch`).
+  feriado); al lado siempre están las flechas, «Hoy» y tocar el día. Abre en el día; el día va «Por
+  franja» o «Por repartidor» y, en escritorio, también «La semana». Todo en la dirección
+  (`dispatchSearch`).
+- En escritorio grande (≥1280 px) el día es una sola pantalla (ADR 0259): la lista a la izquierda,
+  el cajón del pedido pegado a ella (la pantalla lo monta en su columna, `useOrderDrawerInPage`) y
+  al centro «Repartidores» o «Mapa» (`?center=map`, `dispatch-center.tsx`). Tocar una parada del
+  centro baja la lista hasta ella y la marca (`data-delivery`); nada del centro actúa: abre el cajón
+  o la ruta del repartidor. El punto de cada parada lo trae el tablero (`point`, `pointInText` de la
+  dirección); la pantalla no geocodifica. «En la calle» queda en el celular y en ventanas medianas.
 - El tablero (`dispatchBoard`) trae el día o su semana con los filtros de Pedidos (`order-steps.ts`:
   Repartidor, Cobro, la etapa como tira y la Zona, `zoneSql`), cada opción contada en el servidor
   con lo demás puesto; y, de cada entrega, lo que toca a quien mira (`toDoIn`) y lo primero de «Lo
@@ -739,7 +747,8 @@ La app del Grupo Sallca para quien vende productos con envío por WhatsApp, Inst
   pantalla no cuenta ni calcula.
 - Cada entrega es una `TaskCard` (el pedido con su etapa y su cobro aparte; abajo lo que toca, con
   su botón solo si toca a una persona). Tocarla o tocar su botón abre el cajón común; en «El día» de
-  una ventana ancha, al lado (`useOrderDrawerBeside`), y en lo demás, encima.
+  una ventana ancha, al lado (`useOrderDrawerBeside`; en escritorio grande, pegado a la lista), y en
+  lo demás, encima.
 - Mantener y arrastrar (`ScheduleDropProvider`) a otro día, franja o repartidor no mueve nada: abre
   el cajón con «Pasar a…» ya lleno (`?destino=día~franja~repartidor`). Nunca acciones al deslizar
   una fila.
