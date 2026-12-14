@@ -22,6 +22,9 @@ import {
 import { STEP } from "./lib/order-steps"
 import { useStoreContext } from "./stores"
 
+/** Nadie en la calle (la misma lista siempre: el mapa no se vuelve a dibujar por eso). */
+const NOBODY: LiveCourier[] = []
+
 /**
  * El centro del día de Despachos en escritorio (propuesta UX de Despachos, entrega 1): tus
  * repartidores en una línea por franja, o el mapa a un toque. Al lado izquierdo están lo que te toca
@@ -59,7 +62,9 @@ export function DispatchCenter({
   const { store } = useStoreContext()
   const today = day === data.today
   // Dónde está cada repartidor: solo hoy, que es cuando lo comparte.
-  const live = useLiveCouriers(store.id, today)
+  const liveQuery = useLiveCouriers(store.id, today)
+  // Dónde va cada repartidor solo hoy: otro día no se dibuja lo que quedó de la última consulta.
+  const live = (today && liveQuery.data) || NOBODY
   const groups = useMemo(
     () => courierGroups(data.deliveries, data.couriers, day, data.today),
     [data.deliveries, data.couriers, day, data.today],
@@ -87,7 +92,7 @@ export function DispatchCenter({
           <DayMap
             deliveries={data.deliveries}
             tags={tags}
-            live={live.data ?? []}
+            live={live}
             marked={marked}
             onStop={onStop}
             onCourier={onCourier}
@@ -99,7 +104,7 @@ export function DispatchCenter({
           day={day}
           groups={groups}
           tags={tags}
-          live={live.data ?? []}
+          live={live}
           openOrder={openOrder}
           marked={marked}
           onStop={onStop}

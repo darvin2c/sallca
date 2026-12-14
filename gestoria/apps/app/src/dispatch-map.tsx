@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import type { LiveCourier } from "../../api/src/couriers-live"
 import { PinMap } from "./couriers-live"
 import { type Delivery, needsSomeone } from "./lib/dispatch"
@@ -31,6 +31,8 @@ export default function DayMap({
   onCourier: (courierId: string) => void
 }) {
   const { store } = useStoreContext()
+  // Con el teclado: marcar una parada vuelve a dibujar el mapa; el foco vuelve a esa parada.
+  const refocus = useRef<string | null>(null)
   // Un pedido una vez (en el día no se repite, pero no cuesta asegurarlo).
   const stops = useMemo(() => [...new Map(deliveries.map((d) => [d.id, d])).values()], [deliveries])
   const pins = useMemo(() => {
@@ -50,12 +52,20 @@ export default function DayMap({
       (id) => {
         const d = stops.find((x) => x.id === id)
         // La primera vez la marca en la lista; tocar la marcada la abre.
-        if (d) onStop(d, id === marked)
+        if (!d) return
+        refocus.current = document.activeElement?.closest("[data-stop]") ? id : null
+        onStop(d, id === marked)
       },
       onCourier,
       Date.now(),
     )
   }, [stops, tags, live, marked, onStop, onCourier])
+  // Corre después de que `PinMap` dibujó los puntos nuevos (los efectos del hijo van primero).
+  useEffect(() => {
+    if (!pins.length || !refocus.current) return
+    document.querySelector<HTMLElement>(`[data-stop="${CSS.escape(refocus.current)}"]`)?.focus()
+    refocus.current = null
+  }, [pins])
   const without = stops.filter((d) => !d.point && d.deliveryType !== "ParcelService")
   const anyPoint = stops.some((d) => d.point) || live.some((r) => r.lat !== null)
   return (

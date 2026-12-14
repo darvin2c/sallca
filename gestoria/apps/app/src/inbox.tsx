@@ -77,13 +77,16 @@ import { Caja, OpenCajaContext } from "./sell"
 import { SofiOrb } from "./storefront/sofi-orb"
 import { StoreHeader, useStoreContext } from "./stores"
 
-/** Las pantallas desde las que «Abrir el chat» llega aquí (`?from=`), con su nombre. */
-const BACK_TO: Record<string, string> = {
-  dispatch: "Despachos",
-  orders: "Pedidos",
-  customers: "Clientes",
-  cash: "Caja",
-  home: "Inicio",
+/**
+ * Las pantallas desde las que «Abrir el chat» llega aquí (`?from=`), con su nombre y su dirección
+ * (para volver aunque la Bandeja se haya abierto sin historial, desde un enlace).
+ */
+const BACK_TO: Record<string, { name: string; to: string }> = {
+  dispatch: { name: "Despachos", to: "/s/$id/dispatch" },
+  orders: { name: "Pedidos", to: "/s/$id/orders" },
+  customers: { name: "Clientes", to: "/s/$id/customers" },
+  cash: { name: "Caja", to: "/s/$id/cash" },
+  home: { name: "Inicio", to: "/s/$id" },
 }
 
 export function InboxPage() {
@@ -574,26 +577,28 @@ function Inbox() {
       className="flex h-full min-h-0 min-w-0 flex-col bg-card"
     >
       <header className="flex flex-wrap items-center gap-2 border-b px-2 py-2 sm:flex-nowrap sm:px-3">
+        <Button
+          className="size-11 lg:hidden"
+          size="icon"
+          variant="ghost"
+          aria-label="Volver a la lista"
+          onClick={() => select(null)}
+        >
+          <ArrowLeft className="size-5" aria-hidden />
+        </Button>
         {back ? (
           <Button
             className="min-h-11 sm:min-h-9"
             variant="outline"
-            onClick={() => router.history.back()}
+            onClick={() =>
+              router.history.canGoBack()
+                ? router.history.back()
+                : void router.navigate({ to: back.to, params: { id: store.id } })
+            }
           >
-            <ArrowLeft className="size-4" aria-hidden />
-            Volver a {back}
+            Volver a {back.name}
           </Button>
-        ) : (
-          <Button
-            className="size-11 lg:hidden"
-            size="icon"
-            variant="ghost"
-            aria-label="Volver a la lista"
-            onClick={() => select(null)}
-          >
-            <ArrowLeft className="size-5" aria-hidden />
-          </Button>
-        )}
+        ) : null}
         <Avatar size="lg" className="max-sm:hidden">
           <AvatarFallback className="bg-primary/10 font-semibold text-primary">
             {initials(chat.name, chat.channel)}

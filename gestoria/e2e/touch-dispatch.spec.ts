@@ -377,8 +377,9 @@ test("con el mouse y el teclado, a 1440 px: el cajón al lado en «El día» y e
   await keyed.getByRole("button", { name: "Cerrar" }).click()
   expect((await send("GET", `/orders/${orders.lorena.id}`)).order.slotStart).toBe(AFTERNOON.start)
 
-  // La semana: la grilla por franja y, al tocar una entrega, el cajón encima.
-  await page.goto(`${BASE}/dispatch`)
+  // La semana (a un toque: Despachos abre en el día): la grilla por franja y, al tocar una
+  // entrega, el cajón encima.
+  await page.goto(`${BASE}/dispatch?view=week`)
   const grid = page.getByRole("region", { name: "La semana por franja" }).and(shown(page))
   await expect(grid).toBeVisible()
   // Si la prueba cruza la medianoche, la entrega de Mónica queda atrasada y la semana la muestra

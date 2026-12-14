@@ -493,7 +493,9 @@ function addDays(day: string, days: number): string {
   date.setUTCDate(date.getUTCDate() + days)
   return date.toISOString().slice(0, 10)
 }
-test("En la calle permite ver las paradas de la tienda y volver al día", async ({ page }) => {
+test("En la calle (celular) y el mapa del día (escritorio) muestran a los repartidores", async ({
+  page,
+}) => {
   await as("rosa")
   await withoutWebGL2(page)
   // Punto controlado para recorrer el mapa sin depender de un teléfono ni de la hora de la prueba.
@@ -527,23 +529,36 @@ test("En la calle permite ver las paradas de la tienda y volver al día", async 
       ],
     }),
   )
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: 850 })
-    await page.goto(`${BASE}/dispatch?view=day`)
-    const street = page.getByRole("tab", { name: "En la calle" })
-    await street.click()
-    expect((await street.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-    const courier = page.getByRole("heading", { name: "Kevin" }).getByRole("button")
-    await expect(courier).toBeVisible()
-    await page.getByLabel("Mapa de repartidores").getByRole("button", { name: "Kevin" }).click()
-    await expect(page.getByText("0052 · Rocío · Pagado")).toBeVisible()
-    await expect(page.getByText("Batería baja")).toBeVisible()
-    await expect(page.getByRole("link", { name: "Abrir en Google Maps" })).toHaveAttribute(
-      "href",
-      /query=-12.1,-77.02/,
-    )
-    await noSideScroll(page)
-    await page.getByRole("tab", { name: "El día" }).click()
-    await expect(street).toHaveAttribute("aria-selected", "false")
-  }
+  await page.setViewportSize({ width: 390, height: 850 })
+  await page.goto(`${BASE}/dispatch?view=day`)
+  const street = page.getByRole("tab", { name: "En la calle" })
+  await street.click()
+  expect((await street.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  const courier = page.getByRole("heading", { name: "Kevin" }).getByRole("button")
+  await expect(courier).toBeVisible()
+  await page.getByLabel("Mapa de repartidores").getByRole("button", { name: "Kevin" }).click()
+  await expect(page.getByText("0052 · Rocío · Pagado")).toBeVisible()
+  await expect(page.getByText("Batería baja")).toBeVisible()
+  await expect(page.getByRole("link", { name: "Abrir en Google Maps" })).toHaveAttribute(
+    "href",
+    /query=-12.1,-77.02/,
+  )
+  await noSideScroll(page)
+  await page.getByRole("tab", { name: "El día" }).click()
+  await expect(street).toHaveAttribute("aria-selected", "false")
+
+  // En escritorio grande no hay «En la calle»: el día trae al centro «Repartidores» o «Mapa».
+  await page.setViewportSize({ width: 1440, height: 850 })
+  await page.goto(`${BASE}/dispatch`)
+  await expect(page.getByRole("tab", { name: "En la calle" })).toHaveCount(0)
+  const center = page.getByRole("region", { name: "Repartidores y mapa" })
+  await expect(center.getByRole("button", { name: "Ver la ruta de Kevin" })).toBeVisible()
+  await center.getByRole("tab", { name: "Mapa" }).click()
+  await expect(page).toHaveURL(/center=map/)
+  const map = page.getByLabel("Mapa de las entregas del día")
+  await expect(map.getByRole("button", { name: "Kevin" })).toBeVisible()
+  await shot(page, "despachos-dia-mapa-1440")
+  await noSideScroll(page)
+  await center.getByRole("tab", { name: "Repartidores" }).click()
+  await expect(page).not.toHaveURL(/center=map/)
 })

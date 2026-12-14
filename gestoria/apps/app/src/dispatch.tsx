@@ -57,9 +57,11 @@ import {
   lazy,
   type ReactNode,
   Suspense,
+  useCallback,
   useContext,
   useId,
   useMemo,
+  useRef,
   useState,
 } from "react"
 import { ReceiveCashDrawer } from "./cash"
@@ -207,7 +209,8 @@ export function DispatchPage() {
   // En «El día», en una ventana ancha, el cajón del pedido va al lado (decisión 15); en escritorio
   // grande, pegado a la lista (lo monta esta pantalla en su columna).
   useOrderDrawerBeside(wide && view === "day")
-  useOrderDrawerInPage(deskDay)
+  // Solo mientras la pantalla lo dibuja (con el tablero): si no, el del armazón lo muestra.
+  useOrderDrawerInPage(deskDay && Boolean(data))
   // La entrega que se tocó en el centro: la lista baja hasta ella y la marca.
   const [marked, setMarked] = useState<string | null>(null)
   const [heard, setHeard] = useState("")
@@ -287,7 +290,7 @@ export function DispatchPage() {
   // Tocar una parada en el mapa o en «Repartidores»: la lista baja hasta ella (solo si no se ve,
   // y sin animación si la persona la quitó) y la marca; el lector lo oye. `open`: además la abre,
   // con lo que toca, como su tarjeta.
-  const onStop = (d: Delivery, open: boolean) => {
+  const onStopNow = (d: Delivery, open: boolean) => {
     setMarked(d.id)
     setHeard(open ? "" : `${d.customerName}, marcada en la lista`)
     requestAnimationFrame(() =>
@@ -301,6 +304,11 @@ export function DispatchPage() {
       drawer.open(d.id, task?.action ?? undefined, extraOf(d.toDo))
     }
   }
+  // Las mismas funciones en cada vuelta: el mapa no vuelve a poner sus puntos por cada render.
+  const latest = useRef({ stop: onStopNow, courier: (id: string) => setSearch({ courier: id }) })
+  latest.current = { stop: onStopNow, courier: (id: string) => setSearch({ courier: id }) }
+  const onStop = useCallback((d: Delivery, open: boolean) => latest.current.stop(d, open), [])
+  const onCourier = useCallback((id: string) => latest.current.courier(id), [])
 
   return (
     <ScheduleDropProvider
@@ -489,7 +497,7 @@ export function DispatchPage() {
                         setSearch({ center: next === "map" ? "map" : undefined, view: undefined })
                       }
                       onStop={onStop}
-                      onCourier={(id) => setSearch({ courier: id })}
+                      onCourier={onCourier}
                     />
                   </div>
                 </div>
