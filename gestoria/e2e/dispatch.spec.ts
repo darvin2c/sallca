@@ -552,11 +552,13 @@ test("En la calle (celular) y el mapa del día (escritorio) muestran a los repar
   await page.goto(`${BASE}/dispatch`)
   await expect(page.getByRole("tab", { name: "En la calle" })).toHaveCount(0)
   const center = page.getByRole("region", { name: "Repartidores y mapa" })
-  await expect(center.getByRole("button", { name: "Ver la ruta de Kevin" })).toBeVisible()
+  await expect(
+    center.getByRole("button", { name: "Ver la ruta de Kevin", exact: true }),
+  ).toBeVisible()
   await center.getByRole("tab", { name: "Mapa" }).click()
   await expect(page).toHaveURL(/center=map/)
   const map = page.getByLabel("Mapa de las entregas del día")
-  await expect(map.getByRole("button", { name: "Kevin" })).toBeVisible()
+  await expect(map.getByRole("button", { name: "Kevin", exact: true })).toBeVisible()
   await shot(page, "despachos-dia-mapa-1440")
   await noSideScroll(page)
   await center.getByRole("tab", { name: "Repartidores" }).click()
