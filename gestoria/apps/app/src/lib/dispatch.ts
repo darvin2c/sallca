@@ -144,7 +144,7 @@ export type DayShow = "stages" | "couriers" | "map"
 /** «Cómo sale», en palabras: la forma de entrega de cada pedido. */
 export const HOW_LABELS: Record<string, string> = {
   home: "A domicilio",
-  pickup: "La recoge en la tienda",
+  pickup: "Recoge en tienda",
   agency: "Por agencia",
 }
 
