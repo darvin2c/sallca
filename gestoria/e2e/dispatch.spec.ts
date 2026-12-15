@@ -411,15 +411,17 @@ test("«Te toca en entregas · N» de la Bandeja es la columna de Despachos: sus
   page,
 }) => {
   await as("rosa")
-  // Elena sí tiene chat (de la Bandeja) y su Yape espera confirmación; Ana, a mano, no tiene chat.
+  // Eliana sí tiene chat (de la Bandeja) y su Yape espera confirmación; Ana, a mano, no tiene chat.
   const { conversationId } = (await (
-    await fetch(`${ACCOUNT}/__inbox`, { method: "POST" })
+    await fetch(`${ACCOUNT}/__inbox?hilo=entregas&nombre=Eliana%20de%20Entregas`, {
+      method: "POST",
+    })
   ).json()) as { conversationId: string }
   let elena = { id: "", number: "" }
   try {
     const order = (
       await send("POST", "/orders", {
-        customerName: "Elena de la Bandeja",
+        customerName: "Eliana de Entregas",
         customerPhone: "+51 987 654 323",
         channel: "messenger",
         address: "Jr. Lampa 120, Lima",
@@ -455,12 +457,12 @@ test("«Te toca en entregas · N» de la Bandeja es la columna de Despachos: sus
     await chip.click()
     await expect(chip).toHaveAttribute("aria-pressed", "true")
 
-    // Solo los chats de esos pedidos: Elena; los demás pedidos, sin chat, van a Despachos.
+    // Solo los chats de esos pedidos: Eliana; los demás pedidos, sin chat, van a Despachos.
     const chats = page.getByRole("button", { name: /Messenger|WhatsApp/ }).filter({
       has: page.locator("strong"),
     })
     await expect(chats).toHaveCount(1)
-    await expect(chats.first()).toContainText("Elena de la Bandeja")
+    await expect(chats.first()).toContainText("Eliana de Entregas")
     await expect(chats.first()).toContainText(elena.number)
     const more = page.getByRole("link", {
       name: `${cards - 1} más sin chat: míralas en Despachos ›`,
@@ -479,7 +481,7 @@ test("«Te toca en entregas · N» de la Bandeja es la columna de Despachos: sus
 
     // De Despachos al chat y de vuelta: «Volver a Despachos» deja la pantalla como estaba.
     await cardOf(page, elena.number)
-      .getByRole("button", { name: /^Abrir: Elena/ })
+      .getByRole("button", { name: /^Abrir: Eliana/ })
       .click()
     await drawerOf(page, elena.number).getByRole("button", { name: "Escribirle" }).click()
     await expect(page).toHaveURL(/\/inbox\?.*from=dispatch/)
