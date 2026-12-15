@@ -767,6 +767,10 @@ La app del Grupo Sallca para quien vende productos con envío por WhatsApp, Inst
   `courier-availability.ts` y avisan, no prohíben: «Pasar a…» los dice antes de confirmar (`/dispatch/availability`). La
   asignación sola (`usualCourierIn`) los mira en la misma función; Sofi no ofrece un feriado
   (`arrivalDay`); lo que quedó en un feriado va a «Te toca» con el día siguiente ya propuesto.
+- El repartidor se elige siempre con las mismas pastillas (`CourierField`/`courierChipOptions` de
+  `deliveries.tsx`, `RadioChips` como la franja), con su cupo o «no viene» del servidor
+  (`useCourierPlaces`): «Pasar a…», «Cambiar repartidor», «No se entregó» y la Bandeja. No se
+  arma otra lista, tarjeta o desplegable para lo mismo.
 - «No viene hoy» (`absencePlanIn`/`markAbsent`): gestorIA propone sin mover nada y una persona
   confirma «Hacerlo así»; el servidor rechaza todo si algo cambió desde que se vio, o si algo cae
   en un feriado. Desde «Repartidores» la propuesta va sobre su columna (`NoShowInline`); el cajón

@@ -1,17 +1,4 @@
-import {
-  Button,
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-  Input,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  toast,
-} from "@shared/ui"
+import { Button, Field, FieldDescription, FieldGroup, FieldLabel, Input, toast } from "@shared/ui"
 import {
   DatePickerButton,
   FormFieldGroup,
@@ -36,6 +23,7 @@ import { z } from "zod"
 import { MoneyInput } from "./fields"
 import { api } from "./lib/api"
 import { CASH_KEY } from "./lib/cash"
+import { plural } from "./lib/customers"
 import {
   bySlotStart,
   type Courier,
@@ -419,6 +407,18 @@ export function courierPickOf(courier: Courier): CourierPick {
   return pickOf(courier.team ? `u:${courier.userId}` : `c:${courier.id}`, "")
 }
 
+/** Lo que se manda al servidor por una pastilla elegida (`courierChipOptions`). */
+export const courierPickOfChip = (value: string): CourierPick => pickOf(value, "")
+
+/** La pastilla de quien lo lleva ahora. */
+export const courierChipOf = (
+  target: Pick<DeliveryTarget, "courierId">,
+  couriers: Courier[],
+): string => courierInitial(target, couriers)
+
+/** «Otro: escribe el nombre». */
+export const OTHER_COURIER = NEW
+
 /** Quién lo lleva ahora, como opción de la lista. */
 function courierInitial(target: Pick<DeliveryTarget, "courierId">, couriers: Courier[]): string {
   const own = couriers.find((c) => c.id !== null && c.id === target.courierId)
@@ -439,10 +439,13 @@ function courierOptions(
   const listed = couriers.some((c) => c.id === current.courierId)
   return [
     { value: "", label: "Sin repartidor" },
-    ...couriers.map((c) => ({
-      value: c.team ? `u:${c.userId}` : `c:${c.id}`,
-      label: c.team ? `${c.name} (del equipo)` : c.name,
-    })),
+    // Primero los repartidores (los que reparten: tienen su cupo), después el resto del equipo.
+    ...couriers
+      .toSorted((a, b) => Number(a.id === null) - Number(b.id === null))
+      .map((c) => ({
+        value: c.team ? `u:${c.userId}` : `c:${c.id}`,
+        label: c.team ? `${c.name} (del equipo)` : c.name,
+      })),
     ...(current.courierId && !listed
       ? [{ value: `c:${current.courierId}`, label: current.courierName ?? "Quien lo lleva" }]
       : []),
@@ -477,48 +480,102 @@ function courierBody(courier: CourierValue, initial: string) {
   return changed ? { courier: pickOf(courier.choice, courier.name) } : {}
 }
 
+/** Lo que dice el servidor de cada repartidor ese día (y en esa franja): su cupo o que no viene. */
+export interface CourierPlace {
+  id: string
+  name: string
+  load: number
+  perSlot: number | null
+  full: boolean
+  absent: boolean
+  /** Cuántas lleva en todo el día (sin franja elegida). */
+  dayLoad?: number
+}
+
+/**
+ * Lo que se dice junto al nombre, igual en «Pasar a…», «Cambiar repartidor», «No se entregó» y la
+ * Bandeja: «no viene», el cupo de la franja («3 de 3») o cuántas lleva ese día; «Libre» sin nada.
+ */
+export function courierPlaceWord(place: CourierPlace | undefined, slotted: boolean): string | null {
+  if (!place) return null
+  if (place.absent) return "no viene"
+  if (slotted && place.perSlot !== null) return `${place.load} de ${place.perSlot}`
+  const load = slotted ? place.load : (place.dayLoad ?? place.load)
+  return load ? plural(load, "entrega", "entregas") : "Libre"
+}
+
+/** Las pastillas del repartidor: la etiqueta de cada uno con lo que dice el servidor de ese día. */
+export function courierChipOptions(
+  couriers: Courier[],
+  current: Pick<DeliveryTarget, "courierId" | "courierName">,
+  places: CourierPlace[] | undefined,
+  slotted: boolean,
+) {
+  return courierOptions(couriers, current).map((option) => {
+    const id = option.value.startsWith("c:")
+      ? option.value.slice(2)
+      : option.value.startsWith("u:")
+        ? (couriers.find((c) => c.userId === option.value.slice(2))?.id ?? null)
+        : null
+    const word = courierPlaceWord(
+      places?.find((p) => p.id === id),
+      slotted,
+    )
+    return { value: option.value, label: word ? `${option.label} · ${word}` : option.label }
+  })
+}
+
+/** Lo que dice el servidor de cada repartidor ese día y en esa franja (para sus pastillas). */
+export function useCourierPlaces(orderId: string, day: string | null, slot: Slot | null) {
+  const { store } = useStoreContext()
+  return useQuery({
+    queryKey: ["lugar", store.id, orderId, day, slotKey(slot)],
+    queryFn: () =>
+      api<{ holiday: string | null; couriers: CourierPlace[] }>(
+        `/api/stores/${store.id}/dispatch/availability?${new URLSearchParams({
+          day: day ?? "",
+          order: orderId,
+          ...(slot ? { slot: `${slot.start}-${slot.end}` } : {}),
+        })}`,
+      ),
+    placeholderData: keepPreviousData,
+    enabled: Boolean(day) && store.permissions.includes("deliveries"),
+  })
+}
+
 /**
  * El repartidor y, con «Otro», su nombre: un solo dato del formulario (va dentro de
- * `form.AppField`), con su error debajo de los dos.
+ * `form.AppField`), con su error debajo de los dos. Son pastillas, como la franja y la forma de
+ * entrega en Vender; con `places`, cada una dice su cupo o que no viene ese día.
  */
 function CourierField({
   couriers,
   target,
+  places,
+  slotted = false,
 }: {
   couriers: Courier[]
   target: Pick<DeliveryTarget, "courierId" | "courierName">
+  places?: CourierPlace[]
+  slotted?: boolean
 }) {
   const field = useFieldContext<CourierValue>()
   const value = field.state.value
-  const options = courierOptions(couriers, target)
+  const options = courierChipOptions(couriers, target, places, slotted)
   const nameId = useId()
   return (
     <FormFieldGroup legend="Repartidor">
       {(control) => (
         <div className="flex flex-col gap-3">
-          <Select
-            items={Object.fromEntries(options.map((option) => [option.value, option.label]))}
+          <RadioChips
+            aria-label="Repartidor"
+            aria-describedby={control.describedBy}
+            invalid={control.invalid && value.choice !== NEW}
+            onBlur={control.onBlur}
             value={value.choice}
-            onValueChange={(next) =>
-              field.handleChange({ ...value, choice: next == null ? "" : String(next) })
-            }
-          >
-            <SelectTrigger
-              aria-label="Repartidor"
-              aria-invalid={(control.invalid && value.choice !== NEW) || undefined}
-              aria-describedby={control.describedBy}
-              className="w-full"
-            >
-              <SelectValue placeholder="Sin repartidor" />
-            </SelectTrigger>
-            <SelectContent>
-              {options.map((option) => (
-                <SelectItem key={option.value} value={option.value} data-value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onChange={(next) => field.handleChange({ ...value, choice: next })}
+            options={options}
+          />
           {value.choice === NEW ? (
             <Field data-invalid={control.invalid || undefined}>
               <FieldLabel htmlFor={nameId}>Nombre de quien lo lleva</FieldLabel>
@@ -1077,6 +1134,7 @@ function MissedDialog({ target, onClose }: { target: DeliveryTarget; onClose: ()
     fieldMap: (key) => ({ reason: "other", deliverOn: "day" })[key],
   })
   const values = useStore(form.store, (s) => s.values)
+  const places = useCourierPlaces(target.id, values.day, slotOf(values.slot, options))
   const back = values.motive !== "no_estaba"
   const preview = useNoticePreview(
     { order: target.id },
@@ -1181,7 +1239,14 @@ function MissedDialog({ target, onClose }: { target: DeliveryTarget; onClose: ()
             </form.AppField>
             <form.AppField name="slot">{() => <SlotField options={options} />}</form.AppField>
             <form.AppField name="courier">
-              {() => <CourierField couriers={couriers} target={target} />}
+              {() => (
+                <CourierField
+                  couriers={couriers}
+                  target={target}
+                  places={places.data?.couriers}
+                  slotted={values.slot !== NO_SLOT}
+                />
+              )}
             </form.AppField>
           </>
         )}
@@ -1242,19 +1307,6 @@ function MoveDialog({
       couriers={couriers}
     />
   )
-}
-
-/** Lo que dice el servidor de un día y una franja: el feriado y cuánto lleva cada uno. */
-interface Place {
-  holiday: string | null
-  couriers: {
-    id: string
-    name: string
-    load: number
-    perSlot: number | null
-    full: boolean
-    absent: boolean
-  }[]
 }
 
 function MoveForm({
@@ -1333,19 +1385,7 @@ function MoveForm({
         }
       : null,
   )
-  const place = useQuery({
-    queryKey: ["lugar", store.id, target.id, values.day, slotKey(slot)],
-    queryFn: () =>
-      api<Place>(
-        `/api/stores/${store.id}/dispatch/availability?${new URLSearchParams({
-          day: values.day,
-          order: target.id,
-          ...(slot ? { slot: `${slot.start}-${slot.end}` } : {}),
-        })}`,
-      ),
-    placeholderData: keepPreviousData,
-    enabled: store.permissions.includes("deliveries"),
-  })
+  const place = useCourierPlaces(target.id, values.day, slot)
   // Quién lo llevaría: el elegido, por su repartidor de la tienda (el del equipo, por su cuenta).
   const chosen = values.courier.choice
   const chosenCourier = couriers.find((c) =>
@@ -1353,7 +1393,6 @@ function MoveForm({
   )
   const chosenId = chosen.startsWith("c:") ? chosen.slice(2) : (chosenCourier?.id ?? null)
   const who = place.data?.couriers.find((c) => c.id === chosenId)
-  const loads = slot ? (place.data?.couriers ?? []).filter((c) => c.perSlot !== null) : []
   // Ya lleno (soltada en Despachos, el día que propone un feriado o una opción elegida): se ve en
   // la caja de «Te toca», con Confirmar, «Elegir otro» y «Dejarlo como estaba».
   const [editing, setEditing] = useState(!destination && !proposedDay)
@@ -1373,26 +1412,20 @@ function MoveForm({
         (chosen === courierInitial(target, couriers) ? target.courierName : null))
   const courierField = (
     <form.AppField name="courier">
-      {() => <CourierField couriers={couriers} target={target} />}
+      {() => (
+        <CourierField
+          couriers={couriers}
+          target={target}
+          places={place.data?.couriers}
+          slotted={slot !== null}
+        />
+      )}
     </form.AppField>
   )
   // «Hoy 14–18 h», para decir adónde pasa.
   const when = `${dayName(values.day, today)}${slot ? ` ${slot.label}` : ""}`
   const toWhom =
     courierName && chosen !== courierInitial(target, couriers) ? `${courierName}, ${when}` : when
-  // El cupo de cada repartidor en esa franja, con palabras: «Libre» o «3 de 3». Avisa, no prohíbe.
-  const options = (place.data?.couriers ?? []).map((c) => {
-    const own = couriers.find((x) => x.id === c.id)
-    return {
-      ...c,
-      value: own?.team ? `u:${own.userId}` : `c:${c.id}`,
-      cupo: c.absent
-        ? "No viene ese día"
-        : c.perSlot === null
-          ? "Libre"
-          : `${c.load} de ${c.perSlot}${c.full ? " · llena" : ""}`,
-    }
-  })
   return (
     <ActionForm
       {...surface}
@@ -1450,49 +1483,8 @@ function MoveForm({
             <form.AppField name="day">{() => <DayField today={today} />}</form.AppField>
             <form.AppField name="slot">{() => <SlotField options={slotChoices} />}</form.AppField>
             {choose ? null : courierField}
-            {options.length ? (
-              <fieldset className="flex flex-col gap-2">
-                <legend className="mb-1 text-sm font-medium">Quién lo lleva</legend>
-                {options.map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    aria-pressed={chosenId === option.id}
-                    onClick={() => {
-                      form.setFieldValue("courier", { choice: option.value, name: "" })
-                      setEditing(false)
-                    }}
-                    className="flex min-h-11 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm outline-none transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/40 aria-pressed:border-primary"
-                  >
-                    <span className="flex min-w-0 flex-col">
-                      <span className="font-medium">{option.name}</span>
-                      <span className="text-muted-foreground">{when}</span>
-                    </span>
-                    <span
-                      className={
-                        option.absent || option.full ? "font-medium text-warning" : "text-success"
-                      }
-                    >
-                      {slot || option.absent ? option.cupo : "Libre"}
-                    </span>
-                  </button>
-                ))}
-              </fieldset>
-            ) : null}
           </>
         )}
-        {loads.length && !confirming ? (
-          <p className="text-sm text-muted-foreground">
-            En esa franja:{" "}
-            {loads
-              .map(
-                (c) =>
-                  `${c.name} lleva ${c.load} de ${c.perSlot}${c.absent ? " (no viene)" : c.full ? " (llena)" : ""}`,
-              )
-              .join(" · ")}
-            .
-          </p>
-        ) : null}
         {place.data?.holiday ? (
           <MoveWarning>
             {longDay(values.day)} es feriado ({place.data.holiday}): la tienda marcó que no reparte.
@@ -1554,6 +1546,13 @@ function CourierDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
     },
   })
   const surface = useFormSurface(form)
+  const { store } = useStoreContext()
+  const today = storeToday(store.timeZone)
+  const places = useCourierPlaces(
+    target.id,
+    target.deliverOn && target.deliverOn > today ? target.deliverOn : today,
+    target.slot,
+  )
   return (
     <ActionForm
       {...surface}
@@ -1567,7 +1566,14 @@ function CourierDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
       submitLabel="Guardar"
     >
       <form.AppField name="courier">
-        {() => <CourierField couriers={couriers} target={target} />}
+        {() => (
+          <CourierField
+            couriers={couriers}
+            target={target}
+            places={places.data?.couriers}
+            slotted={target.slot !== null}
+          />
+        )}
       </form.AppField>
     </ActionForm>
   )
