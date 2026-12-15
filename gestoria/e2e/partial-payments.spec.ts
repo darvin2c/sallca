@@ -138,13 +138,13 @@ test("Diana paga en partes: S/ 80 por Yape y S/ 37 en efectivo al recibir", asyn
   // Anotada, el cajón de la acción pasa a «Ver y confirmar»: es una parte, no un «Pago doble».
   const pay = actionSheet(page, "Ver y confirmar el pago")
   await expect(pay.getByText("¿Cuánto llegó?")).toBeVisible()
-  await expect(
-    pay.getByText("Es una parte del total: después de confirmarlo, faltan S/ 37."),
-  ).toBeVisible()
+  // Es una parte: «Faltarían S/ 37», dicho una vez.
+  await expect(pay.getByText("Faltarían", { exact: true })).toBeVisible()
+  await expect(pay.getByText(/^S\/\s37$/).first()).toBeVisible()
   await expect(pay.getByText(/pago doble/i)).toHaveCount(0)
   // Se paga al recibir: lo que falta se cobra al entregar, Sofi no se lo pide antes.
   await expect(
-    pay.getByText("Se confirma lo que llegó. Los S/ 37 que faltan se cobran al entregar."),
+    pay.getByText("Se confirma lo que llegó. Lo que falta se cobra al entregar."),
   ).toBeVisible()
   await shot(page, "pago-en-partes-por-confirmar-escritorio")
   await pay.getByRole("button", { name: "Confirmar S/ 80" }).click()

@@ -200,8 +200,13 @@ test("la fila abre la página; «Ver y confirmar» confirma lo que llegó y Sofi
   await expect(page.getByText("Corregido: el pago sigue por confirmar")).toBeVisible()
   await expect(pay.getByText("¿Cuánto llegó?")).toBeVisible()
   await pay.getByLabel("¿Cuánto llegó?").fill("74")
+  // El monto que falta se dice una vez, en «Faltarían»; la frase dice qué pasa con él.
+  await expect(pay.getByText("Faltarían", { exact: true })).toBeVisible()
+  await expect(pay.getByText(/^S\/\s27$/).first()).toBeVisible()
   await expect(
-    pay.getByText(/Los S\/\s27 que faltan quedan en el saldo y Sofi deja el aviso/),
+    pay.getByText("Se confirma lo que llegó. Lo que falta queda en el saldo y Sofi deja el aviso", {
+      exact: false,
+    }),
   ).toBeVisible()
   await expect(pay.getByText(/Te falta pagar S\/\s27/)).toBeVisible()
   await noSideScroll(page)

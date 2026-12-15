@@ -198,7 +198,6 @@ export function CouriersBoard({
   const { none } = board
   const notNeeded = none.pickup.length + none.agency.length
   // Lo que se ve y se cuenta en ámbar: lo de a domicilio que todavía no sale (lo entregado es un texto).
-  const homeLeft = none.home.filter(active).length
   const agencies = [...new Set(none.agency.map((d) => d.agency).filter(Boolean))]
   const labels = [
     "Sin repartidor",
@@ -231,19 +230,19 @@ export function CouriersBoard({
             <span className="text-sm font-semibold tabular-nums">{none.count}</span>
           </div>
         }
-        below={
-          homeLeft ? (
-            <p className="text-[12.5px] text-warning">{homeLeft} a domicilio sin asignar</p>
-          ) : null
-        }
       >
         {none.count === 0 ? <NothingHere>Todo tiene quién lo lleve.</NothingHere> : null}
         <Group
           title="A domicilio, sin asignar"
           list={none.home}
-          context={(d) => ["A domicilio", d.slot?.label].filter(Boolean).join(" · ")}
+          // El grupo ya dice «A domicilio»: la tarjeta, solo su franja.
+          context={(d) => d.slot?.label ?? ""}
         />
-        <Group title="La recogen en la tienda" list={none.pickup} />
+        <Group
+          title="La recogen en la tienda"
+          list={none.pickup}
+          context={(d) => d.slot?.label ?? ""}
+        />
         <Group
           title="Por agencia"
           extra={agencies.length ? agencies.join(" y ") : undefined}

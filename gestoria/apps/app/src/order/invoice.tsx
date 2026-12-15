@@ -273,7 +273,7 @@ export function Invoice({ order }: { order: OrderDetail }) {
     <ActionForm
       {...surface}
       error={surface.error ?? (issue.isError ? issue.error.message : null)}
-      title={`Facturar el pedido ${order.number}`}
+      title="Facturar el pedido"
       description={
         unpaid
           ? "Se factura cuando el pedido está pagado."
@@ -382,7 +382,7 @@ export function InvoiceRequest({ order }: { order: OrderDetail }) {
   return (
     <ActionForm
       {...surface}
-      title={current ? "Corregir la factura" : `Pide factura · ${order.number}`}
+      title={current ? "Corregir la factura" : "Pide factura"}
       description="Los datos con que se emite. El RUC se revisa mientras escribes."
       submitLabel={current ? "Guardar los datos" : "Anotar la factura"}
     >

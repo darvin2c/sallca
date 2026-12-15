@@ -2,7 +2,7 @@ import { Button, cn, FieldGroup, toast } from "@shared/ui"
 import { RadioChips, submitForm, useAppForm, useFormSurface } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { CircleAlert, PencilLine } from "lucide-react"
+import { PencilLine } from "lucide-react"
 import { useId, useRef, useState } from "react"
 import { z } from "zod"
 import { useDeliveryAction } from "../deliveries"
@@ -169,14 +169,6 @@ function Evidence({
               </div>
             )}
           </dl>
-          {after?.rest ? (
-            <p className="flex items-start gap-1.5 text-muted-foreground">
-              <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-              <span>
-                Es una parte del total: después de confirmarlo, faltan {m(after.rest.cents)}.
-              </span>
-            </p>
-          ) : null}
           {onCorrect && payment.kind === "proof" ? (
             <Button variant="ghost" size="sm" className="self-start" onClick={onCorrect}>
               <PencilLine aria-hidden />
@@ -191,12 +183,12 @@ function Evidence({
       <p className="text-sm">
         {byLink ? (
           <>
-            Mira en la pasarela que entraron <b>{m(payment.amountCents)}</b> de <b>{first}</b>.
+            Mira en la pasarela que entró ese monto de <b>{first}</b>.
           </>
         ) : (
           <>
-            Abre tu app de {payment.methodName} y mira que entraron <b>{m(payment.amountCents)}</b>{" "}
-            de <b>{first}</b>. Solo tú lo puedes ver: {payment.methodName} no le avisa a nadie.
+            Abre tu app de {payment.methodName} y mira que entró ese monto de <b>{first}</b>. Solo
+            tú lo puedes ver: {payment.methodName} no le avisa a nadie.
           </>
         )}
       </p>
@@ -229,7 +221,6 @@ function Confirm({
   onCorrect: () => void
 }) {
   const checkId = useId()
-  const { store } = useStoreContext()
   const cur = order.currency
   const m = (cents: number) => money(cents, cur)
   const drawer = useInDrawer()
@@ -328,19 +319,18 @@ function Confirm({
         ? "Con esto el pedido queda pagado y sigue solo."
         : "Se confirma lo que llegó."
       : !values.notify
-        ? `Se confirma lo que llegó. Los ${m(rest.cents)} que faltan quedan en el saldo. A ${first} no le llega nada.`
+        ? `Se confirma lo que llegó. Lo que falta queda en el saldo. A ${first} no le llega nada.`
         : rest.via === "link"
-          ? `Se confirma lo que llegó. Los ${m(rest.cents)} que faltan quedan en el saldo y Sofi deja el aviso para cobrárselos en línea.`
+          ? "Se confirma lo que llegó. Lo que falta queda en el saldo y Sofi deja el aviso para cobrarlo en línea."
           : rest.via === "method"
-            ? `Se confirma lo que llegó. Los ${m(rest.cents)} que faltan quedan en el saldo y Sofi deja el aviso para pedírselos por ${rest.method}.`
+            ? `Se confirma lo que llegó. Lo que falta queda en el saldo y Sofi deja el aviso para pedirlo por ${rest.method}.`
             : rest.via === "on_delivery"
-              ? `Se confirma lo que llegó. Los ${m(rest.cents)} que faltan se cobran al entregar.`
-              : `Se confirma lo que llegó. Los ${m(rest.cents)} que faltan quedan en el saldo.`
+              ? "Se confirma lo que llegó. Lo que falta se cobra al entregar."
+              : "Se confirma lo que llegó. Lo que falta queda en el saldo."
   return (
     <ActionForm
       {...surface}
       title="Ver y confirmar el pago"
-      description={`Pedido ${order.number} · ${order.customerName}`}
       submitLabel={
         repeated
           ? "Sí llegó, confirmar de nuevo"

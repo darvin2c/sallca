@@ -153,6 +153,7 @@ export function PinMap({
       view.current?.frame(
         list.map((pin) => pin.point),
         cover.current,
+        true,
       )
   }, [engine, coverKey])
   if (engine === null) return <MapUnavailable className="self-start" hint={COURIERS_HINT} />

@@ -147,8 +147,9 @@ export function MapBoard({
     // La sección y el panel se abren antes de bajar; la sección tarda en crecer, así que se baja
     // otra vez cuando ya tiene su alto.
     const go = (smooth: boolean) =>
+      // Al centro de la lista: la fila marcada se ve entera, no pegada al borde.
       document.querySelector(`[data-delivery="${CSS.escape(marked)}"]`)?.scrollIntoView({
-        block: "nearest",
+        block: "center",
         behavior:
           smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto",
       })
@@ -307,14 +308,13 @@ export function MapBoard({
           ) : (
             <Pill
               className="static pr-2"
-              label={`Abrir el panel Pedidos: ${allColumns[0]?.deliveries.length ?? 0} te tocan, ${allColumns[1]?.deliveries.length ?? 0} por empacar`}
+              label={`Abrir el panel Pedidos: ${deliveries.length}`}
               onOpen={() => {
                 setOrdersOpen(true)
                 setOrdersPeek(openOrder)
               }}
             >
               <b className="font-semibold tabular-nums">Pedidos · {deliveries.length}</b>
-              <Counts columns={allColumns} />
               <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
             </Pill>
           )}
@@ -398,27 +398,19 @@ function Pill({
 }
 
 /** Las dos cifras de «Pedidos»: lo que te toca (rojo si algo no se entregó) y lo que falta empacar. */
+/** «6 te tocan»: con su nombre, no un número suelto (lo por empacar ya está en la barra de arriba). */
 function Counts({ columns }: { columns: StageColumn[] }) {
   const todo = columns[0]?.deliveries ?? []
-  const pack = columns[1]?.deliveries.length ?? 0
+  if (!todo.length) return null
   const missed = todo.some((d) => d.missed && !d.missed.resolved)
   return (
-    <span aria-hidden className="flex gap-1">
-      <Badge
-        variant={missed ? "destructive" : "warning"}
-        className="h-5.5 min-w-6 rounded-full font-bold tabular-nums"
-        title={`Te toca: ${todo.length}`}
-      >
-        {todo.length}
-      </Badge>
-      <Badge
-        variant="soft"
-        className="h-5.5 min-w-6 rounded-full font-bold tabular-nums"
-        title={`Por empacar: ${pack}`}
-      >
-        {pack}
-      </Badge>
-    </span>
+    <Badge
+      aria-hidden
+      variant={missed ? "destructive" : "warning"}
+      className="h-5.5 rounded-full font-semibold tabular-nums"
+    >
+      {todo.length} {todo.length === 1 ? "te toca" : "te tocan"}
+    </Badge>
   )
 }
 
@@ -914,7 +906,7 @@ function PhoneMap({
         type="button"
         onClick={() => show(null)}
         className="flex min-h-13 shrink-0 items-center gap-2.5 rounded-2xl border bg-card px-3.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={`Pedidos, ${total || shown}: ${columns[0]?.deliveries.length ?? 0} te tocan, ${columns[1]?.deliveries.length ?? 0} por empacar. Ver en Etapas`}
+        aria-label={`Pedidos, ${total || shown}: ${columns[0]?.deliveries.length ?? 0} te tocan. Ver en Etapas`}
       >
         <b className="font-semibold tabular-nums">Pedidos · {total || shown}</b>
         <Counts columns={columns} />

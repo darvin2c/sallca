@@ -1612,7 +1612,7 @@ function CourierDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
     <ActionForm
       {...surface}
       isLoading={isPending}
-      title={`Cambiar repartidor · ${target.number}`}
+      title="Cambiar repartidor"
       description={
         target.courierName
           ? `Ahora lo lleva ${target.courierName}. Lo que cobre en la puerta queda a nombre de quien lo lleve.`

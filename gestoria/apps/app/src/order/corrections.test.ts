@@ -51,9 +51,9 @@ describe("el ⋯ de «Te toca» ofrece solo lo que tiene sentido en cada paso", 
     expect(menu).not.toContain("change")
   })
 
-  it("un pedido por empacar: Empacar es su botón; el ⋯ deja el repartidor, el pago y anular", () => {
+  it("un pedido por empacar: Empacar es su botón; el ⋯ deja «Pasar a…» (que elige repartidor), el pago y anular", () => {
     const toPack = orderOf()
-    expect(actions(toPack, "pack")).toEqual(["reschedule", "courier", "proof", "cancel"])
+    expect(actions(toPack, "pack")).toEqual(["reschedule", "proof", "cancel"])
     // Sin botón de «Te toca» (lo ve quien no empaca), Empacar sí está en el ⋯.
     expect(actions(toPack, null)).toContain("pack")
     for (const absurd of ["shipped", "delivered", "notify", "not_delivered"])
@@ -64,7 +64,6 @@ describe("el ⋯ de «Te toca» ofrece solo lo que tiene sentido en cada paso", 
     const packed = orderOf({ packedAt: "2026-12-15T15:00:00Z", step: "to_ship" })
     expect(actions(packed, "shipped")).toEqual([
       "reschedule",
-      "courier",
       "delivered",
       "notify",
       "proof",

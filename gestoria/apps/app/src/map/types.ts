@@ -68,7 +68,8 @@ export interface CourierView {
   /** Pone estos puntos en vez de los de antes. */
   show(pins: Pin[]): void
   /** `cover`: lo que tapan los cajones encima, a cada lado (px); encuadra en lo que queda a la vista. */
-  frame(points: LngLat[], cover?: Cover): void
+  /** `smooth`: se desliza (al abrir un pedido encima), en vez de saltar. */
+  frame(points: LngLat[], cover?: Cover, smooth?: boolean): void
   /** «+» y «−» del mapa: acerca o aleja un paso. */
   zoom(step: 1 | -1): void
   /** Los distritos y las avenidas de la tienda; solo lo usa el que no trae mapa de calles. */

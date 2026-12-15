@@ -121,5 +121,9 @@ export function menuCorrectionsOf(
   corrections: Correction[],
   task: OrderAction | null | undefined,
 ): Correction[] {
-  return corrections.filter((c) => c.action !== task && c.action !== "change")
+  // «Pasar a…» ya elige a quién lo lleva (y el día): «Elegir repartidor» sería otra puerta a lo mismo.
+  const moves = corrections.some((c) => c.action === "reschedule") || task === "reschedule"
+  return corrections.filter(
+    (c) => c.action !== task && c.action !== "change" && !(moves && c.action === "courier"),
+  )
 }

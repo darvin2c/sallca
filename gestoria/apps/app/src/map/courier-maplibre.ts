@@ -45,7 +45,7 @@ export function createCouriers(host: HTMLElement, onLost: () => void): CourierVi
       marks = pins.map(({ point, element }) => new Marker({ element }).setLngLat(point).addTo(map))
       tidy()
     },
-    frame(points, cover = { left: 0, right: 0 }) {
+    frame(points, cover = { left: 0, right: 0 }, smooth = false) {
       const bounds = new LngLatBounds()
       for (const point of points) bounds.extend(point)
       // La caja pudo cambiar de ancho (un panel se abrió o se cerró): se mide antes de encuadrar.
@@ -63,7 +63,7 @@ export function createCouriers(host: HTMLElement, onLost: () => void): CourierVi
           right: cover.right + Math.min(200, w * 0.5),
         },
         maxZoom: 15,
-        duration: 0,
+        duration: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 350 : 0,
       })
     },
     zoom(step) {
