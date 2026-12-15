@@ -1117,15 +1117,28 @@ function ActionInView({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Un rato después: el formulario ya está dibujado y el cajón terminó de abrir (y de poner su
     // foco). Solo se desplaza el cajón, no la página.
+    // Si la persona ya tocó o escribió algo (abrió una lista, por ejemplo), no se le mueve nada ni se
+    // le quita el foco: eso le cerraría lo que abrió.
+    let touched = false
+    const touch = () => {
+      touched = true
+    }
+    for (const kind of ["pointerdown", "keydown"] as const)
+      document.addEventListener(kind, touch, { capture: true, once: true })
     const timer = window.setTimeout(() => {
       const form = mark.current
-      if (!form) return
+      if (!form || touched || form.contains(document.activeElement)) return
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
       const box = scrollerOf(form)
       if (box) {
-        const top =
-          form.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 16
-        box.scrollTo({ top, behavior: still ? "auto" : "smooth" })
+        const seen = box.getBoundingClientRect()
+        const at = form.getBoundingClientRect()
+        // Solo si el formulario empieza fuera de lo que se ve del cajón.
+        if (at.top < seen.top || at.top > seen.bottom - 80)
+          box.scrollTo({
+            top: at.top - seen.top + box.scrollTop - 16,
+            behavior: still ? "auto" : "smooth",
+          })
       }
       const field = form.querySelector<HTMLElement>(
         "input:not([type=hidden]):not([disabled]), select, textarea, [role=radio], [role=combobox], button[aria-pressed]",
@@ -1134,7 +1147,11 @@ function ActionInView({ children }: { children: ReactNode }) {
       if (target && !field) target.tabIndex = -1
       target?.focus({ preventScroll: true })
     }, 300)
-    return () => window.clearTimeout(timer)
+    return () => {
+      window.clearTimeout(timer)
+      for (const kind of ["pointerdown", "keydown"] as const)
+        document.removeEventListener(kind, touch, { capture: true })
+    }
   }, [])
   return (
     <div ref={mark} className="scroll-mt-4">
