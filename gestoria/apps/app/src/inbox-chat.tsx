@@ -1,5 +1,7 @@
 import { cn } from "@shared/ui"
 import { Globe } from "lucide-react"
+import type { CardToDo } from "./lib/home"
+import type { OrderStep } from "./lib/order-steps"
 
 /** Un chat de la lista de la Bandeja, como lo da `GET /api/stores/:id/inbox`. */
 export type Chat = {
@@ -23,6 +25,11 @@ export type Chat = {
   /** Lo que la clienta pagó y espera que alguien lo confirme (céntimos); 0 si nada. */
   pendingPaymentCents?: number
   closedAt: string | null
+  /**
+   * El pedido que enseña la fila, con su etapa y lo que le toca a quien mira: lo mismo que
+   * Despachos (`toDoIn`, `stepSql`). Null si el chat no tiene pedido.
+   */
+  order?: { id: string; number: string; step: OrderStep; toDo: CardToDo | null } | null
 }
 
 export type Draft = { text: string; id: string; template?: { name: string; language: string } }

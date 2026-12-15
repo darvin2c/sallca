@@ -1,11 +1,19 @@
 import { Button, Checkbox, cn, toast } from "@shared/ui"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { RadioChips } from "@shared/ui-patterns"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { CircleAlert } from "lucide-react"
 import { useId, useState } from "react"
 import type { OrderChat } from "./customer-sections"
-import { courierPickOf, useDeliveryAction, useDeliveryOptions } from "./deliveries"
+import {
+  courierChipOf,
+  courierChipOptions,
+  courierPickOfChip,
+  OTHER_COURIER,
+  useCourierPlaces,
+  useDeliveryAction,
+  useDeliveryOptions,
+} from "./deliveries"
 import { ApiError, api } from "./lib/api"
-import { plural } from "./lib/customers"
 import { dayName, type OrderDetail, storeToday } from "./lib/orders"
 import { money } from "./lib/store"
 import { correctionsOf, useOrder, useOrderDrawer } from "./order/drawer"
@@ -346,9 +354,9 @@ function PaymentToConfirm({
 }
 
 /**
- * La lista corta de repartidores, con cuántas entregas lleva cada uno ese día (hoy, si ya debía
- * salir): se elige uno y listo, con la misma operación del cajón (`courier`). Escribir otro nombre
- * sigue en el cajón.
+ * «Elegir repartidor» en el chat: las mismas pastillas de «Pasar a…» y «Cambiar repartidor», con
+ * cuántas lleva cada uno ese día (hoy, si ya debía salir). Tocar una lo guarda con la misma
+ * operación del cajón (`courier`); «Otro…» abre el cajón para escribirlo.
  */
 function CourierPicker({
   id,
@@ -364,68 +372,36 @@ function CourierPicker({
   const today = storeToday(store.timeZone)
   const day = order.deliverOn && order.deliverOn > today ? order.deliverOn : today
   const { couriers, isPending } = useDeliveryOptions()
-  const loads = useQuery({
-    queryKey: ["lugar-del-dia", store.id, order.id, day],
-    queryFn: () =>
-      api<{ couriers: { id: string; dayLoad?: number; absent: boolean }[] }>(
-        `/api/stores/${store.id}/dispatch/availability?${new URLSearchParams({ day, order: order.id })}`,
-      ),
-  })
+  const places = useCourierPlaces(order.id, day, null)
   const action = useDeliveryAction(order.id, onDone)
-  const when = dayName(day, today)
   if (isPending) return <p className="text-xs text-muted-foreground">Trayendo repartidores…</p>
+  const current = courierChipOf(order, couriers)
   return (
-    <div id={id} className="flex flex-col gap-1 rounded-xl border p-1.5 text-sm">
-      {couriers.length === 0 ? (
-        <p className="px-2 py-1.5 text-muted-foreground">Todavía no hay repartidores.</p>
-      ) : (
-        <ul className="flex flex-col gap-0.5" aria-label={`Repartidores · ${when}`}>
-          {couriers.map((courier) => {
-            const place = loads.data?.couriers.find((c) => c.id === courier.id)
-            const current = courier.id !== null && courier.id === order.courierId
-            const load = place?.dayLoad ?? 0
-            return (
-              <li key={courier.id ?? courier.userId ?? courier.name}>
-                <button
-                  type="button"
-                  disabled={action.isPending || current}
-                  aria-current={current || undefined}
-                  className={cn(
-                    "flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default sm:min-h-9",
-                    current && "bg-primary/10 font-medium",
-                  )}
-                  onClick={() =>
-                    action.mutate({
-                      path: "courier",
-                      body: { courier: courierPickOf(courier) },
-                      done: `Listo: lo lleva ${courier.name}`,
-                    })
-                  }
-                >
-                  <span className="min-w-0 truncate">{courier.name}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {place?.absent
-                      ? `no viene ${when}`
-                      : loads.data
-                        ? `${plural(load, "entrega", "entregas")} ${when}`
-                        : ""}
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      <Button
-        size="sm"
-        variant="ghost"
-        className="min-h-11 justify-start sm:min-h-8"
-        onClick={() => drawer.open(order.id, "courier")}
-      >
-        Otro: escribir el nombre
-      </Button>
+    <div id={id} className="flex flex-col gap-2 rounded-xl border p-2.5 text-sm">
+      <p id={`${id}-t`} className="text-xs font-medium text-muted-foreground">
+        Repartidor · {dayName(day, today)}
+      </p>
+      <RadioChips
+        aria-labelledby={`${id}-t`}
+        value={current}
+        disabled={action.isPending}
+        onChange={(next) => {
+          if (next === OTHER_COURIER) return drawer.open(order.id, "courier")
+          if (next === current) return
+          const pick = courierPickOfChip(next)
+          const name = couriers.find((c) =>
+            next.startsWith("u:") ? c.userId === next.slice(2) : c.id === next.slice(2),
+          )?.name
+          action.mutate({
+            path: "courier",
+            body: { courier: pick },
+            done: pick ? `Listo: lo lleva ${name ?? "el repartidor"}` : "Listo: sin repartidor",
+          })
+        }}
+        options={courierChipOptions(couriers, order, places.data?.couriers, false)}
+      />
       {action.isError ? (
-        <p role="alert" className="px-2 text-xs text-destructive">
+        <p role="alert" className="text-xs text-destructive">
           {action.error.message}
         </p>
       ) : null}

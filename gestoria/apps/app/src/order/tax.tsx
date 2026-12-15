@@ -1,10 +1,5 @@
 import { Badge, Button, Input } from "@shared/ui"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@shared/ui/components/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@shared/ui/components/dialog"
 import { useAppForm, useFormSubmit, useFormSubmitError } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
 import { useMutation, useQuery } from "@tanstack/react-query"
@@ -79,6 +74,8 @@ export function TaxOrder({ order }: { order: OrderDetail }) {
       api<{
         documents: Document[]
         enabledSince: string | null
+        /** Si hay con qué emitir; sin eso, el botón no se ofrece y se dice por qué. */
+        available?: boolean
         correction: CorrectionView | null
       }>(base),
     refetchInterval: 15_000,
@@ -122,7 +119,8 @@ export function TaxOrder({ order }: { order: OrderDetail }) {
   })
   // «Emitir boleta o factura»: el DNI y el nombre quedan escritos aunque se cancele o salga bien.
   const issueForm = useAppForm({
-    defaultValues: { dni: "", name: "" },
+    // El nombre ya viene del pedido: con DNI, la boleta lleva el nombre, y casi siempre es el mismo.
+    defaultValues: { dni: "", name: order.customerName },
     validators: {
       onSubmit: ({ value }) => {
         if (order.invoice) return undefined
@@ -156,7 +154,8 @@ export function TaxOrder({ order }: { order: OrderDetail }) {
         const view = latestData.current?.correction
         const fields: Record<string, string> = {}
         if (value.choice !== "07" && !view?.alreadyPartial) {
-          if (value.reason.trim().length < 3) fields.reason = "Escribe el motivo, de 3 a 100 letras."
+          if (value.reason.trim().length < 3)
+            fields.reason = "Escribe el motivo, de 3 a 100 letras."
         } else {
           let marked = false
           for (const line of view?.lines ?? []) {
@@ -244,6 +243,7 @@ export function TaxOrder({ order }: { order: OrderDetail }) {
     order.state !== "cancelled" &&
     order.invoice?.status !== "issued" &&
     (!latest || latest.canRetry || mayReissue)
+  const offline = canIssue && data.available === false
   const issueLabel = mayReissue
     ? "Emitir de nuevo"
     : latest?.canRetry
@@ -310,7 +310,12 @@ export function TaxOrder({ order }: { order: OrderDetail }) {
           Aviso en cola.
         </p>
       ) : null}
-      {canIssue && !saleForm ? (
+      {offline ? (
+        <p className="text-sm text-muted-foreground">
+          La emisión electrónica todavía no está disponible: la boleta se emite cuando lo esté.
+        </p>
+      ) : null}
+      {canIssue && !offline && !saleForm ? (
         <Button
           type="button"
           variant="outline"
@@ -320,12 +325,8 @@ export function TaxOrder({ order }: { order: OrderDetail }) {
           {issueLabel}
         </Button>
       ) : null}
-      {canIssue && saleForm ? (
-        <form
-          noValidate
-          className="grid gap-2"
-          onSubmit={once(issueForm, issueSubmit)}
-        >
+      {canIssue && !offline && saleForm ? (
+        <form noValidate className="grid gap-2" onSubmit={once(issueForm, issueSubmit)}>
           {!order.paid ? (
             <p role="status" className="text-sm">
               Este pedido aún no está pagado.
@@ -335,7 +336,11 @@ export function TaxOrder({ order }: { order: OrderDetail }) {
             <>
               <issueForm.AppField name="dni">
                 {(field) => (
-                  <field.TextField label="DNI" inputMode="numeric" maxLength={8} />
+                  <field.TextField
+                    label={order.totalCents > 70_000 ? "DNI" : "DNI (opcional)"}
+                    inputMode="numeric"
+                    maxLength={8}
+                  />
                 )}
               </issueForm.AppField>
               {dni ? (

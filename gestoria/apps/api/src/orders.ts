@@ -2678,6 +2678,8 @@ export async function orderDetailIn(
     linkBroken,
     /** La ficha de la clienta que se ve (si quedó dentro de otra, esa otra); nula sin ficha. */
     customerId: await shownCustomerId(tx, order.customerId),
+    /** El chat donde se vendió (de la Bandeja): «Abrir el chat». Null si se anotó sin chat. */
+    chatId: order.conversationId,
     linkUrl: liveLink,
     priceExpired: Boolean(order.priceExpiresAt && order.priceExpiresAt.getTime() <= now),
     /** Lo cobrado, lo por confirmar y lo que falta cobrar (`balance.ts`), con sus cargos. */

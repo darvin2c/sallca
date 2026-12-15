@@ -28,6 +28,7 @@ import {
 } from "./courier-availability.js"
 import { courierNamesIn, slotLabel, storeSlotsIn } from "./couriers.js"
 import { type ToDoItem, toDoIn } from "./home.js"
+import { pointInText } from "./maps-link.js"
 import { changeOf, doorCentsOf } from "./on-delivery.js"
 import {
   backSql,
@@ -67,8 +68,8 @@ import { addDays, storeClockIn, weekdayOf } from "./time.js"
  * - Los días son los de la tienda (`time.ts`). Hoy trae también lo atrasado y lo que no tiene día:
  *   nada que todavía no salió se pierde de vista. Lo que espera su pago sale en su día, con su
  *   etapa, para verlo venir.
- * - La etapa es el paso de Pedidos (`stepSql`) y los filtros (Repartidor, Cobro y Zona, y la etapa
- *   como tira) son las mismas definiciones de `order-steps.ts`, contadas aquí con lo demás puesto.
+ * - La etapa es el paso de Pedidos (`stepSql`) y los filtros (Etapa, Repartidor, Cobro, Zona y Cómo
+ *   sale) son las mismas definiciones de `order-steps.ts`, contadas aquí con lo demás puesto.
  * - Lo que toca a quien mira es «Te toca» (`toDoIn`, de Inicio); lo que sigue solo, «Lo que falta»
  *   del pedido (`missingOf`). La pantalla no lo calcula.
  * - «Cobrar» es el saldo único del pedido (`order_balance`). Los pedidos de prueba no salen.
@@ -79,6 +80,9 @@ import { addDays, storeClockIn, weekdayOf } from "./time.js"
 /** Un día que existe («2026-02-30» no): si no, Postgres no lo lee y sería un 500. */
 const dateOnly = z.iso.date("Elige un día")
 
+/** Cómo sale una entrega, en la dirección: a domicilio, la recoge en la tienda o por agencia. */
+const HOW_OPTIONS = ["home", "pickup", "agency"] as const
+
 /** Lo que pide la pantalla: el día (o su semana) y los filtros, como en la dirección. */
 export const boardQuery = z.object({
   day: dateOnly.optional(),
@@ -88,8 +92,10 @@ export const boardQuery = z.object({
   charge: z.enum(CHARGE_OPTIONS).optional(),
   /** La zona del reparto, por su nombre. */
   zone: z.string().trim().min(1).max(80).optional(),
-  /** La etapa: la tira de arriba del día. */
+  /** La etapa. */
   step: z.enum(ORDER_STEPS).optional(),
+  /** Cómo sale: a domicilio (reparto propio), la recoge en la tienda o por agencia. */
+  how: z.enum(HOW_OPTIONS).optional(),
   /** El número, el nombre o el teléfono de la clienta. */
   q: z.string().trim().max(60).optional(),
 })
@@ -152,9 +158,27 @@ function candidatesSql(storeId: string, from: string, to: string, timeZone: stri
 export const onBoard = (storeId: string, day: string, today: string, timeZone: string) =>
   onBoardAt(storeId, sql`${day}::date`, today, timeZone)
 
+/**
+ * Los pedidos del tablero de hoy (con lo atrasado), solo sus ids: lo que la Bandeja necesita para
+ * contar «Te toca en entregas» igual que Despachos sin armar el tablero entero en cada recarga.
+ */
+export async function todayBoardIdsIn(tx: Db, storeId: string, today: string, timeZone: string) {
+  const rows = (await tx.execute<{ id: string }>(sql`
+    with ${candidatesSql(storeId, today, today, timeZone)}
+    select distinct o.id::text as id
+    from (select ${today}::date as day) d
+    join cand o on ${onBoardAt(storeId, sql`d.day::date`, today, timeZone)}`)) as { id: string }[]
+  return new Set(rows.map((row) => row.id))
+}
+
 /** Los filtros que se cuentan por opción, cada uno con su expresión sobre `o`. */
-type Facet = "courier" | "charge" | "zone" | "step"
-const FACETS: Facet[] = ["courier", "charge", "zone", "step"]
+type Facet = "courier" | "charge" | "zone" | "step" | "how"
+const FACETS: Facet[] = ["courier", "charge", "zone", "step", "how"]
+
+/** Cómo sale, en las palabras de la dirección: la forma de entrega de Schema.org de cada pedido. */
+const howSql = (o: string) =>
+  sql.raw(`(case ${o}.delivery_type when 'OnSitePickup' then 'pickup'
+    when 'ParcelService' then 'agency' else 'home' end)`)
 
 function facetSql(facet: Facet, today: string): SQL {
   switch (facet) {
@@ -166,6 +190,8 @@ function facetSql(facet: Facet, today: string): SQL {
       return zoneSql("o")
     case "step":
       return stepSql("o", today)
+    case "how":
+      return howSql("o")
   }
 }
 
@@ -180,6 +206,7 @@ interface Row extends Record<string, unknown> {
   delivery_name: string
   delivery_type: DeliveryType
   delivery_zone: string | null
+  address: string
   deliver_on: string | null
   slot_start: number | null
   slot_end: number | null
@@ -203,6 +230,41 @@ interface Row extends Record<string, unknown> {
   missed_at: string | null
   missed_day: string | null
 }
+
+/**
+ * Lo que va en «Te toca en entregas» (Despachos y la Bandeja cuentan lo mismo): toda entrega con algo
+ * que te toca, menos empacar, que es justo la columna «Por empacar» y va ahí con su botón.
+ */
+export const inDispatchToDo = (d: { toDo: { kind: string } | null }) =>
+  d.toDo !== null && d.toDo.kind !== "pack"
+
+/** Las etapas de «Etapas» en Despachos, en orden (las mismas columnas de la pantalla). */
+export const DISPATCH_STAGES = ["todo", "pack", "ready", "out", "done"] as const
+export type DispatchStage = (typeof DISPATCH_STAGES)[number]
+
+/** Dónde va cada paso cuando nada te toca: lo que aún no sale, lo que ya puede salir, la calle y lo hecho. */
+const STAGE_OF_STEP: Record<OrderStep, Exclude<DispatchStage, "todo">> = {
+  to_pay: "pack",
+  to_confirm: "pack",
+  paid: "pack",
+  preparing: "pack",
+  to_ship: "ready",
+  to_pick_up: "ready",
+  not_delivered: "ready",
+  at_store: "ready",
+  on_the_way: "out",
+  returning: "out",
+  delivered: "done",
+  picked_up: "done",
+  cancelled: "done",
+}
+
+/**
+ * La etapa de una entrega, igual que la pantalla: empacar es «Por empacar»; cualquier otra cosa que
+ * te toque, «Te toca en entregas» (`inDispatchToDo`); si nada, la de su paso.
+ */
+export const dispatchStageOf = (d: { toDo: { kind: string } | null; step: OrderStep }) =>
+  d.toDo?.kind === "pack" ? "pack" : d.toDo ? "todo" : STAGE_OF_STEP[d.step]
 
 export async function dispatchBoard(
   appDb: Db,
@@ -237,7 +299,7 @@ export async function dispatchBoard(
     const rows = (await tx.execute<Row>(sql`
       with ${cand}
       select d.day::date::text as board_day, o.id, o.number, o.code, o.state, ${stepSql("o", today)} as step,
-        o.customer_name, o.delivery_name, o.delivery_type, o.delivery_zone,
+        o.customer_name, o.delivery_name, o.delivery_type, o.delivery_zone, o.address,
         o.deliver_on::text as deliver_on, o.slot_start, o.slot_end, o.courier_id, o.agency,
         o.tracking, o.total_cents, o.payment_collection, ${chargeSql("o")} as charge,
         to_json(o.created_at) #>> '{}' as created_at, to_json(o.held_until) #>> '{}' as held_until,
@@ -300,6 +362,7 @@ export async function dispatchBoard(
         .filter((r): r is { value: string; n: number } => Boolean(r.value))
         .map((r) => ({ value: r.value, count: Number(r.n) }))
         .sort((a, b) => a.value.localeCompare(b.value, "es")),
+      how: HOW_OPTIONS.map((value) => ({ value, count: countOf("how").get(value) ?? 0 })),
     }
     const steps = Object.fromEntries(counts.step.map((r) => [r.value, Number(r.n)])) as Partial<
       Record<OrderStep, number>
@@ -337,6 +400,27 @@ export async function dispatchBoard(
     )
     const toDoBy = new Map<string, OrderToDo>()
     for (const item of toDo) if (!toDoBy.has(item.orderId)) toDoBy.set(item.orderId, item)
+
+    // Cuántas hay en cada columna de «Etapas» y cuántas tienen punto en el mapa: de todo lo que se ve
+    // con los filtros puestos, sin el tope de filas de la lista. En la semana, cada pedido una vez.
+    const lightRows = (await tx.execute<{
+      id: string
+      step: OrderStep
+      address: string | null
+    }>(sql`
+      with ${cand}
+      select distinct o.id, ${stepSql("o", today)} as step, o.address
+      from ${range} join cand o on ${board}
+      where ${where()}`)) as { id: string; step: OrderStep; address: string | null }[]
+    const stages = Object.fromEntries(DISPATCH_STAGES.map((stage) => [stage, 0])) as Record<
+      DispatchStage,
+      number
+    >
+    let withPoint = 0
+    for (const light of lightRows) {
+      stages[dispatchStageOf({ toDo: toDoBy.get(light.id) ?? null, step: light.step })] += 1
+      if (pointInText(light.address ?? "")) withPoint += 1
+    }
 
     const ids = [...new Set(rows.map((row) => row.id))]
     const balances = await balancesIn(tx, ids)
@@ -421,6 +505,11 @@ export async function dispatchBoard(
         deliveryName: row.delivery_name,
         deliveryType: row.delivery_type,
         deliveryZone: row.delivery_zone,
+        /**
+         * Su punto en el mapa, si la dirección trae uno (un enlace de Google Maps o la ubicación que
+         * mandó por el chat); el mismo que lee el repartidor. Null: solo su zona.
+         */
+        point: pointInText(row.address),
         deliverOn: row.deliver_on,
         /** Salía otro día que ya pasó y todavía no se entrega. */
         late:
@@ -543,6 +632,10 @@ export async function dispatchBoard(
       deliveries,
       /** Cuántas hay en cada etapa con los demás filtros puestos: la tira. */
       steps,
+      /** Cuántas hay en cada columna de «Etapas», contadas aquí (no se cortan con el tope de la lista). */
+      stages,
+      /** De todas las que se ven, cuántas tienen punto en el mapa. */
+      withPoint,
       /** Cada opción de cada filtro con cuántas verías al elegirla (con lo demás puesto). */
       facets,
       route,

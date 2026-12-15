@@ -1,14 +1,23 @@
 import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { expect, type Locator, type Page, test } from "@playwright/test"
-import { ACCOUNT, API_PORT, STORE_ID, surface, WEB, type Who, withoutWebGL2 } from "./environment"
+import {
+  ACCOUNT,
+  API_PORT,
+  actionSheet,
+  STORE_ID,
+  surface,
+  WEB,
+  type Who,
+  withoutWebGL2,
+} from "./environment"
 
 /**
  * Despachos y Caja en un navegador (lienzo de Despachos; antes, «gestorIA como odentIA», tableros
  * 6, 17, 23 y 24), contra su servidor y su base de verdad:
- * - El día por franja: primero lo que no se entregó (Jorge, con su motivo y su cobro), después cada
- *   franja (Valeria, de 14 a 18 h) y la agencia o sin franja (Ana, con su pago por confirmar). La
- *   tira de etapas y el filtro por repartidor, con «La ruta de Kevin»; «Por repartidor».
+ * - El día por etapas: «Te toca en entregas» (Ana, con su pago por confirmar), «Por empacar» por
+ *   franja (Jorge, que no se entregó, con su motivo y su cobro; Valeria, de 14 a 18 h) y lo demás.
+ *   Cada pedido una sola vez por vista; los filtros, «Repartidores», «Mapa» y la semana.
  * - «Pasar a…» con el teclado y a 390 px, desde el ⋯ del cajón: Valeria pasa a mañana.
  * - «Salió» y «Cobrar y entregar» desde el cajón: lo cobrado en efectivo queda a nombre de Kevin y
  *   en Caja se recibe con «Recibí», con la diferencia escrita.
@@ -92,25 +101,26 @@ const orders = {
   fatima: { id: "", number: "" },
 }
 
-/** Lo que se mira: el día de antes y el de después se dibujan para deslizar, pero no cuentan. */
-const shown = (page: Page): Locator =>
-  page.locator(':not([data-pane="-1"] *):not([data-pane="1"] *)')
-
-/**
- * La tarjeta de un pedido en Despachos: la de su franja o su repartidor («Te toca» la repite
- * arriba).
- */
+/** La tarjeta de un pedido en Despachos: cada pedido sale una sola vez por vista. */
 const cardOf = (page: Page, number: string): Locator =>
-  page.locator("[data-task-card]").and(shown(page)).filter({ hasText: number }).last()
+  page.locator("[data-delivery]").filter({ hasText: number })
 
 /** El cajón del pedido, abierto encima o al lado. */
-const drawerOf = (page: Page, number: string): Locator => surface(page, new RegExp(`· ${number}$`))
+const drawerOf = (page: Page, number: string): Locator => surface(page, `Pedido ${number}`)
 
-/** Abre el ⋯ del cajón y elige una corrección. */
+/**
+ * Abre lo que se pide en el cajón: el botón de «Te toca» si es lo que toca (el ⋯ ya no lo repite)
+ * o, si no, esa corrección del ⋯.
+ */
 async function fromMenu(page: Page, number: string, item: string) {
-  await drawerOf(page, number)
-    .getByRole("button", { name: `Más: corregir el pedido ${number}` })
-    .click()
+  const drawer = drawerOf(page, number)
+  const more = drawer.getByRole("button", { name: `Más: corregir el pedido ${number}` })
+  const main = drawer
+    .getByRole("region", { name: "Te toca" })
+    .getByRole("button", { name: item, exact: true })
+  await expect(more.or(main).first()).toBeVisible()
+  if (await main.isVisible()) return main.click()
+  await more.click()
   await page.getByRole("menuitem", { name: item, exact: true }).click()
 }
 
@@ -222,77 +232,95 @@ test.afterAll(async () => {
   await send("PATCH", `/delivery-methods/${setup.reparto}`, { isActive: false })
 })
 
-test("el día: lo que no se entregó primero, cada franja, la tira de etapas y la ruta de Kevin", async ({
+test("el día por etapas: lo que te toca, lo que no se entregó en su franja, los filtros y Kevin", async ({
   page,
 }) => {
   await as("rosa")
   await page.setViewportSize(DESKTOP)
-  await page.goto(`${BASE}/dispatch?view=day`)
+  await page.goto(`${BASE}/dispatch`)
   await expect(page.getByRole("heading", { name: "Despachos", level: 1 })).toBeVisible()
-  // Hoy, en la tira de días, dice cuántas tiene y que algo no se entregó.
-  const today = page
-    .getByRole("navigation", { name: "Días de la semana" })
-    .locator('[aria-current="date"]')
-  await expect(today).toHaveAttribute("aria-label", /hoy, .*algo no se entregó/)
+  // Hoy, en la fila de arriba, con «Día | Semana» y las vistas «Mapa · Etapas · Repartidores»;
+  // Etapas es la de siempre.
+  await expect(page.getByText(/^Hoy, /)).toBeVisible()
+  await expect(page.getByRole("tab", { name: "Día", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  )
+  await expect(page.getByRole("tab", { name: "Etapas", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  )
 
-  const missed = page.getByRole("region", { name: /^No se entregó, / }).and(shown(page))
-  const jorge = missed.locator("[data-task-card]").filter({ hasText: orders.jorge.number })
-  await expect(jorge).toContainText("No contestó")
-  await expect(jorge).toContainText("Kevin")
-  await expect(jorge.getByText("Al recibir S/ 169")).toBeVisible()
-  // Su nuevo día es hoy: lo que toca es empacarlo otra vez; «Pasar a…» sigue en su ⋯.
-  await expect(jorge.getByRole("button", { name: "Empacar: Jorge Salinas" })).toBeVisible()
-  const afternoon = page.getByRole("region", { name: /^14–18 h, / }).and(shown(page))
-  await expect(
-    afternoon.locator("[data-task-card]").filter({ hasText: "Valeria Soto" }),
-  ).toContainText("Preparando")
-  const ana = page
-    .getByRole("region", { name: /^Por agencia o sin franja, / })
-    .and(shown(page))
-    .locator("[data-task-card]")
-    .filter({ hasText: orders.ana.number })
-  await expect(ana.getByText("Por confirmar S/ 169")).toBeVisible()
+  // Las columnas, en su orden; lo que te toca primero.
+  const columns = [
+    "Te toca en entregas",
+    "Por empacar",
+    "Listas para salir",
+    "En camino",
+    "Entregadas",
+  ]
+  await expect(page.getByRole("region", { name: /^Entregadas/ })).toBeVisible()
+  const titles = await page.getByRole("heading", { level: 2 }).allTextContents()
+  expect(titles.map((t) => columns.find((c) => t.startsWith(c)))).toEqual(columns)
+  const todo = page.getByRole("region", { name: /^Te toca en entregas/ })
+  const pack = page.getByRole("region", { name: /^Por empacar/ })
+
+  const ana = todo.locator("[data-delivery]").filter({ hasText: orders.ana.number })
+  // El cobro lo dice el nombre de la tarjeta (ya no se pinta en ella; el cajón lo muestra).
+  await expect(ana.getByRole("button", { name: /Por confirmar S\/ 169/ })).toBeVisible()
   await expect(ana.getByRole("button", { name: "Ver y confirmar: Ana Torres" })).toBeVisible()
-  // Primero «No se entregó», después las franjas en su orden y al final la agencia o sin franja.
-  const titles = await page.getByRole("heading", { level: 3 }).and(shown(page)).allTextContents()
-  const at = (start: string) => titles.findIndex((t) => t.startsWith(start))
-  expect(at("No se entregó")).toBeGreaterThanOrEqual(0)
-  expect(at("14–18 h")).toBeGreaterThan(at("No se entregó"))
-  expect(at("Por agencia o sin franja")).toBeGreaterThan(at("14–18 h"))
+  // Jorge no se entregó: su nuevo día es hoy y lo que toca es empacarlo otra vez, con su motivo,
+  // su repartidor y su cobro; «Pasar a…» sigue en el ⋯ del cajón.
+  const jorge = pack.locator("[data-delivery]").filter({ hasText: orders.jorge.number })
+  // Ya se prepara otra vez: lo de antes va en gris, «Antes no se entregó: No contestó».
+  await expect(jorge).toContainText("Antes no se entregó: No contestó")
+  await expect(jorge).toContainText("Kevin")
+  await expect(jorge.getByRole("button", { name: /Al recibir S\/ 169/ })).toBeVisible()
+  await expect(jorge.getByRole("button", { name: "Empacar: Jorge Salinas" })).toBeVisible()
+  // «Por empacar» va en el orden de las franjas (con más de 10, además, con la franja de título,
+  // como el prototipo).
+  const afternoon = pack.locator("[data-delivery]").filter({ hasText: orders.valeria.number })
+  await expect(afternoon).toContainText("14–18 h")
+  await expect(afternoon).toContainText("Preparando")
+  const lines = await pack.locator("[data-delivery]").allTextContents()
+  const at = (slot: string) => lines.findIndex((t) => t.includes(slot))
+  expect(at("9–13 h")).toBeGreaterThanOrEqual(0)
+  expect(at("14–18 h")).toBeGreaterThan(at("9–13 h"))
   await shot(page, "despachos-dia-escritorio")
 
-  // La tira de etapas filtra el día; tocarla otra vez lo quita.
-  const strip = page.locator('[data-filter-strip="step"]')
-  await strip.getByRole("button", { name: /^Por pagar/ }).click()
+  // «Filtros» filtra el día; tocar la opción otra vez lo quita.
+  await page.getByRole("button", { name: "Filtros", exact: true }).click()
+  await page.getByRole("button", { name: /^Por pagar/ }).click()
+  await expect(page).toHaveURL(/step=to_pay/)
+  await page.keyboard.press("Escape")
   await expect(cardOf(page, orders.fatima.number)).toBeVisible()
-  await expect(
-    page.locator("[data-task-card]").and(shown(page)).filter({ hasText: orders.valeria.number }),
-  ).toHaveCount(0)
-  await strip.getByRole("button", { name: /^Por pagar/ }).click()
+  await expect(cardOf(page, orders.valeria.number)).toHaveCount(0)
+  await page.getByRole("button", { name: "Filtros: 1 puestos" }).click()
+  await page.getByRole("button", { name: "Limpiar", exact: true }).click()
+  await page.keyboard.press("Escape")
   await expect(cardOf(page, orders.valeria.number)).toBeVisible()
 
-  // El filtro Repartidor: lo de Kevin y su ruta, con lo que cobra en la puerta.
-  await page.getByRole("button", { name: "Repartidor", exact: true }).click()
-  await page.getByRole("option", { name: /^Kevin [0-9]+$/ }).click()
-  const route = page.getByRole("region", { name: /^La ruta de Kevin/ }).and(shown(page))
-  await expect(route).toContainText("2 paradas")
-  await expect(route).toContainText("Cobra en la puerta")
-  await expect(
-    page.locator("[data-task-card]").and(shown(page)).filter({ hasText: orders.ana.number }),
-  ).toHaveCount(0)
+  // Filtrar por Kevin deja lo suyo: Valeria y Jorge, no Ana.
+  await page.getByRole("button", { name: "Filtros", exact: true }).click()
+  await page.getByRole("button", { name: /^Kevin [0-9]+$/ }).click()
+  await page.keyboard.press("Escape")
+  await expect(cardOf(page, orders.valeria.number)).toBeVisible()
+  await expect(cardOf(page, orders.jorge.number)).toBeVisible()
+  await expect(cardOf(page, orders.ana.number)).toHaveCount(0)
+  await page.getByRole("button", { name: "Filtros: 1 puestos" }).click()
   await page.getByRole("button", { name: "Limpiar", exact: true }).click()
+  await page.keyboard.press("Escape")
   await expect(cardOf(page, orders.ana.number)).toBeVisible()
 
-  // «Por repartidor»: Kevin con sus paradas.
-  await page.getByRole("tab", { name: "Por repartidor" }).click()
-  const kevin = page.getByRole("region", { name: /^Kevin, / }).and(shown(page))
-  await expect(kevin.locator("[data-task-card]")).toHaveCount(2)
-  await expect(
-    page.getByRole("region", { name: /^Sin repartidor, / }).and(shown(page)),
-  ).toContainText("Ana Torres")
+  // «Repartidores»: Kevin con sus paradas y lo que cobra en la puerta; Ana, sin repartidor.
+  await page.getByRole("tab", { name: "Repartidores", exact: true }).click()
+  const kevin = page.getByRole("region", { name: "Kevin", exact: true })
+  await expect(kevin.locator("[data-delivery]")).toHaveCount(2)
+  await expect(kevin).toContainText("Cobra en la puerta")
+  await expect(page.getByRole("region", { name: /^Sin repartidor/ })).toContainText("Ana Torres")
 
   await page.setViewportSize(PHONE)
-  await page.getByRole("tab", { name: "Por franja" }).click()
+  await page.getByRole("tab", { name: "Etapas", exact: true }).click()
   await expect(jorge).toBeVisible()
   await noSideScroll(page)
   await shot(page, "despachos-dia-telefono")
@@ -305,6 +333,186 @@ test("el día: lo que no se entregó primero, cada franja, la tira de etapas y l
   await expect(page.getByRole("link", { name: "Caja" })).toHaveCount(0)
 })
 
+test("el diseño nuevo: Etapas, Repartidores y Mapa, la semana, «Te toca» en el cajón y cada pedido una vez", async ({
+  page,
+}) => {
+  await as("rosa")
+  await withoutWebGL2(page)
+  await page.setViewportSize({ width: 1440, height: 850 })
+  await page.goto(`${BASE}/dispatch`)
+  await expect(page.getByRole("region", { name: /^Entregadas/ })).toBeVisible()
+  const view = (name: string) => page.getByRole("tab", { name, exact: true })
+
+  // Cada pedido sale una sola vez por vista: Etapas no repite a nadie. Lo que te toca (Ana) sale en
+  // «Te toca en entregas»; la columna de su etapa no lo repite ni lo nombra.
+  for (const number of Object.values(orders).map((o) => o.number))
+    await expect(cardOf(page, number)).toHaveCount(1)
+  await expect(
+    page.getByRole("region", { name: /^Por empacar/ }).getByText(/más en Te toca/),
+  ).toHaveCount(0)
+  await expect(
+    page
+      .getByRole("region", { name: /^Te toca en entregas/ })
+      .locator("[data-delivery]")
+      .filter({ hasText: orders.ana.number }),
+  ).toHaveCount(1)
+  await expect(view("Etapas")).toHaveAttribute("aria-selected", "true")
+
+  // Repartidores: el botón queda seleccionado y la vista, en la dirección; Kevin con lo suyo.
+  await view("Repartidores").click()
+  await expect(view("Repartidores")).toHaveAttribute("aria-selected", "true")
+  await expect(view("Etapas")).toHaveAttribute("aria-selected", "false")
+  await expect(page).toHaveURL(/show=couriers/)
+  await expect(page.getByRole("region", { name: "Kevin", exact: true })).toContainText(
+    orders.jorge.number,
+  )
+  for (const number of Object.values(orders).map((o) => o.number))
+    await expect(cardOf(page, number)).toHaveCount(1)
+
+  // Mapa: el botón, la dirección y los dos paneles; sin WebGL2 queda el mapa sencillo.
+  await view("Mapa").click()
+  await expect(view("Mapa")).toHaveAttribute("aria-selected", "true")
+  await expect(page).toHaveURL(/show=map/)
+  await expect(page.getByLabel("Mapa de las entregas del día")).toBeVisible()
+  await expect(page.getByRole("complementary", { name: "Pedidos" })).toBeVisible()
+  await expect(page.getByRole("complementary", { name: "Repartidores" })).toBeVisible()
+  await noSideScroll(page)
+  await shot(page, "despachos-dia-mapa-1440")
+  await view("Etapas").click()
+  await expect(view("Etapas")).toHaveAttribute("aria-selected", "true")
+  await expect(page).not.toHaveURL(/show=/)
+
+  // La semana: siete días, hoy resaltado con sus entregas; sin las vistas del día.
+  await page.getByRole("tab", { name: "Semana", exact: true }).click()
+  await expect(page).toHaveURL(/view=week/)
+  await expect(page.getByRole("tab", { name: "Semana", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  )
+  await expect(view("Etapas")).toHaveCount(0)
+  await expect(
+    page.getByRole("button", { name: /^Abrir el día .*, hoy: \d+ entregas?/ }),
+  ).toBeVisible()
+  await expect(cardOf(page, orders.ana.number)).toHaveCount(1)
+  await noSideScroll(page)
+  await shot(page, "despachos-semana-1440")
+  // Tocar la cabeza de hoy vuelve a ese día.
+  await page.getByRole("button", { name: /^Abrir el día .*, hoy: / }).click()
+  await expect(page).not.toHaveURL(/view=week/)
+  await expect(view("Etapas")).toBeVisible()
+
+  // Abrir un pedido desde su tarjeta: el cajón con «Te toca» y lo que toca (confirmar el Yape).
+  await cardOf(page, orders.ana.number)
+    .getByRole("button", { name: /^Abrir: Ana Torres/ })
+    .click()
+  const drawer = drawerOf(page, orders.ana.number)
+  const toDo = drawer.getByRole("region", { name: "Te toca" })
+  await expect(toDo).toBeVisible()
+  // La caja dice qué pasa y tiene un solo botón; el formulario se abre aparte.
+  await expect(toDo.getByRole("button", { name: /^Ver y confirmar/ })).toBeVisible()
+  // Sin chat de venta (el pedido se anotó a mano), «Escribirle» no aparece; «Cambiar el pedido», sí.
+  await expect(drawer.getByRole("button", { name: "Escribirle" })).toHaveCount(0)
+  await expect(drawer.getByRole("button", { name: "Cambiar el pedido" })).toBeVisible()
+  await shot(page, "despachos-te-toca-1440")
+
+  // Abierto sin pedir nada, primero se ve la caja y después se pulsa su botón: nada se abre solo.
+  await page.goto(`${BASE}/dispatch?order=${orders.ana.id}`)
+  const box = drawerOf(page, orders.ana.number).getByRole("region", { name: "Te toca" })
+  await expect(box).toContainText("Confirma el Yape a la tienda de Ana")
+  await expect(page.getByRole("button", { name: "Confirmar S/ 169", exact: true })).toHaveCount(0)
+  await box.getByRole("button", { name: "Ver y confirmar" }).click()
+  await expect(page.getByRole("button", { name: "Confirmar S/ 169", exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/action=confirm/)
+})
+
+test("«Te toca en entregas · N» de la Bandeja es la columna de Despachos: sus chats, las sin chat y el volver", async ({
+  page,
+}) => {
+  await as("rosa")
+  // Eliana sí tiene chat (de la Bandeja) y su Yape espera confirmación; Ana, a mano, no tiene chat.
+  const { conversationId } = (await (
+    await fetch(`${ACCOUNT}/__inbox?hilo=entregas&nombre=Eliana%20de%20Entregas`, {
+      method: "POST",
+    })
+  ).json()) as { conversationId: string }
+  let elena = { id: "", number: "" }
+  try {
+    const order = (
+      await send("POST", "/orders", {
+        customerName: "Eliana de Entregas",
+        customerPhone: "+51 987 654 323",
+        channel: "messenger",
+        address: "Jr. Lampa 120, Lima",
+        lines: [{ variantId: setup.variant, quantity: 1 }],
+        deliveryMethodId: setup.reparto,
+        paymentMethodId: setup.yape,
+        deliverOn: setup.today,
+        conversationId,
+      })
+    ).order as Json
+    elena = { id: order.id as string, number: order.number as string }
+    const receipt = new FormData()
+    receipt.set("amountCents", "16900")
+    receipt.set("methodId", setup.yape)
+    await send("POST", `/orders/${elena.id}/receipt`, receipt)
+
+    // La columna de Despachos (Etapas, hoy): cuántas tarjetas tiene «Te toca en entregas».
+    await page.setViewportSize({ width: 1440, height: 850 })
+    await page.goto(`${BASE}/dispatch`)
+    const column = page.getByRole("region", { name: /^Te toca en entregas/ })
+    await expect(column.locator("[data-delivery]").filter({ hasText: elena.number })).toHaveCount(1)
+    await expect(
+      column.locator("[data-delivery]").filter({ hasText: orders.ana.number }),
+    ).toHaveCount(1)
+    const cards = await column.locator("[data-delivery]").count()
+    expect(cards).toBeGreaterThanOrEqual(2)
+
+    // La Bandeja dice el mismo número.
+    await page.goto(`${BASE}/inbox`)
+    const chip = page.getByRole("button", { name: /^Te toca en entregas/ })
+    await expect(chip).toHaveText(`Te toca en entregas · ${cards}`)
+    await expect(chip).toHaveAttribute("aria-pressed", "false")
+    await chip.click()
+    await expect(chip).toHaveAttribute("aria-pressed", "true")
+
+    // Solo los chats de esos pedidos: Eliana; los demás pedidos, sin chat, van a Despachos.
+    const chats = page.getByRole("button", { name: /Messenger|WhatsApp/ }).filter({
+      has: page.locator("strong"),
+    })
+    await expect(chats).toHaveCount(1)
+    await expect(chats.first()).toContainText("Eliana de Entregas")
+    await expect(chats.first()).toContainText(elena.number)
+    const more = page.getByRole("link", {
+      name: `${cards - 1} más sin chat: míralas en Despachos ›`,
+    })
+    await expect(more).toBeVisible()
+
+    // Abrir el chat enseña el pedido de la misma columna.
+    await chats.first().click()
+    await expect(page.getByRole("region", { name: "Mensajes" })).toContainText("sandalias")
+    await expect(page.getByText(elena.number).first()).toBeVisible()
+
+    // El enlace lleva a Despachos.
+    await more.click()
+    await expect(page).toHaveURL(/\/dispatch/)
+    await expect(page.getByRole("heading", { name: "Despachos", level: 1 })).toBeVisible()
+
+    // De Despachos al chat y de vuelta: «Volver a Despachos» deja la pantalla como estaba.
+    await cardOf(page, elena.number)
+      .getByRole("button", { name: /^Abrir: Eliana/ })
+      .click()
+    await drawerOf(page, elena.number).getByRole("button", { name: "Escribirle" }).click()
+    await expect(page).toHaveURL(/\/inbox\?.*from=dispatch/)
+    await expect(page.getByRole("region", { name: "Mensajes" })).toContainText("sandalias")
+    await page.getByRole("button", { name: /^Volver a Despachos/ }).click()
+    await expect(page).toHaveURL(/\/dispatch/)
+    await expect(page.getByRole("heading", { name: "Despachos", level: 1 })).toBeVisible()
+  } finally {
+    if (elena.id) await send("POST", `/orders/${elena.id}/cancel`, { reason: "Fin del recorrido" })
+    await fetch(`${ACCOUNT}/__inbox`, { method: "DELETE" })
+  }
+})
+
 test("«Pasar a…» con el teclado, a 390 px: Valeria pasa a mañana, de 9 a 13 h", async ({
   page,
 }) => {
@@ -314,9 +522,11 @@ test("«Pasar a…» con el teclado, a 390 px: Valeria pasa a mañana, de 9 a 13
   const valeria = cardOf(page, orders.valeria.number)
   await valeria.getByRole("button", { name: /^Abrir: Valeria Soto/ }).focus()
   await page.keyboard.press("Enter")
-  // Tocar la tarjeta abre su cajón con lo que toca (empacar); «Pasar a…» está en su ⋯.
+  // Tocar la tarjeta abre su cajón sin acción: «Te toca» dice lo que toca (empacar) con su botón;
+  // «Pasar a…» está en su ⋯.
   const drawer = drawerOf(page, orders.valeria.number)
-  await expect(drawer.getByRole("heading", { name: "Va en el paquete" })).toBeVisible()
+  const toca = drawer.getByRole("region", { name: "Te toca" })
+  await expect(toca.getByRole("button", { name: "Empacar", exact: true })).toBeVisible()
   const more = drawer.getByRole("button", {
     name: `Más: corregir el pedido ${orders.valeria.number}`,
   })
@@ -325,31 +535,38 @@ test("«Pasar a…» con el teclado, a 390 px: Valeria pasa a mañana, de 9 a 13
   const item = page.getByRole("menuitem", { name: "Pasar a…", exact: true })
   await expect(item).toBeVisible()
   await item.press("Enter")
-  await expect(drawer.getByRole("heading", { name: /^Pasar a… · / })).toBeVisible()
-  await drawer.getByRole("button", { name: "Mañana", exact: true }).press("Enter")
-  await expect(drawer.getByRole("button", { name: "Mañana", exact: true })).toHaveAttribute(
+  // «Pasar a…» abre su caja con las opciones cortas; otra franja va en «Otro día u horario…», que
+  // trae ahí mismo el formulario entero.
+  const quick = actionSheet(page, "Pasar a…")
+  await expect(quick.getByRole("heading", { name: "Pasar a…", exact: true })).toBeVisible()
+  await quick.getByRole("button", { name: /^Otro día u horario/ }).press("Enter")
+  const move = actionSheet(page, "Otro día u horario")
+  await expect(move).toBeVisible()
+  await move.getByRole("button", { name: "Mañana", exact: true }).press("Enter")
+  await expect(move.getByRole("button", { name: "Mañana", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   )
-  await drawer.getByRole("radio", { name: "9–13 h", exact: true }).press("Space")
-  await expect(drawer.getByRole("radio", { name: "9–13 h", exact: true })).toBeChecked()
+  await move.getByRole("radio", { name: "9–13 h", exact: true }).press("Space")
+  await expect(move.getByRole("radio", { name: "9–13 h", exact: true })).toBeChecked()
   // «Que Sofi le avise» viene marcada, con el texto a la vista.
-  await expect(drawer.getByRole("checkbox", { name: "Que Sofi le avise" })).toBeChecked()
+  await expect(move.getByRole("checkbox", { name: "Que Sofi le avise" })).toBeChecked()
   await noSideScroll(page)
   await shot(page, "despachos-pasar-a-telefono")
-  await drawer.getByRole("button", { name: "Pasar a mañana, 9–13 h" }).press("Enter")
+  await move.getByRole("button", { name: /^Pasar a (Kevin, )?mañana,? 9–13 h$/ }).press("Enter")
+  await expect(move).toHaveCount(0)
   await expect(drawer).toHaveCount(0)
   await expect(
-    page.locator("[data-task-card]").and(shown(page)).filter({ hasText: orders.valeria.number }),
+    page.locator("[data-delivery]").filter({ hasText: orders.valeria.number }),
   ).toHaveCount(0)
   await page.goto(`${BASE}/dispatch?day=${addDays(setup.today, 1)}`)
+  // Mañana, en «Por empacar», en la franja de 9 a 13 h.
   await expect(
     page
-      .getByRole("region", { name: /^9–13 h, / })
-      .and(shown(page))
-      .locator("[data-task-card]")
+      .getByRole("region", { name: /^Por empacar/ })
+      .locator("[data-delivery]")
       .filter({ hasText: orders.valeria.number }),
-  ).toBeVisible()
+  ).toContainText("9–13 h")
   await noSideScroll(page)
   await shot(page, "despachos-manana-telefono")
 })
@@ -358,19 +575,23 @@ test("«Salió», «Cobrar y entregar» y «Recibí» en Caja, con la diferencia
   page,
 }) => {
   await as("rosa")
+  // «Salió» se ofrece con el pedido empacado: se empaca antes, por la API.
+  await send("POST", `/orders/${orders.valeria.id}/packed`, {})
   await page.setViewportSize(DESKTOP)
   await page.goto(`${BASE}/dispatch?view=day&day=${addDays(setup.today, 1)}`)
   const valeria = cardOf(page, orders.valeria.number)
   await valeria.getByRole("button", { name: /^Abrir: Valeria Soto/ }).click()
   await fromMenu(page, orders.valeria.number, "Salió")
-  const ship = drawerOf(page, orders.valeria.number)
+  // Cada acción va en su propio cajón, encima del pedido.
+  const ship = actionSheet(page, `El pedido ${orders.valeria.number} salió`)
   await expect(ship).toContainText(`El pedido ${orders.valeria.number} salió`)
   await ship.getByRole("button", { name: "Salió", exact: true }).click()
   await expect(ship).toHaveCount(0)
+  await expect(drawerOf(page, orders.valeria.number)).toHaveCount(0)
   await expect(valeria.getByText("En camino")).toBeVisible()
   await valeria.getByRole("button", { name: /^Abrir: Valeria Soto/ }).click()
   await fromMenu(page, orders.valeria.number, "Cobrar y entregar")
-  const deliver = drawerOf(page, orders.valeria.number)
+  const deliver = actionSheet(page, "Cobrar S/ 169 y entregar")
   await expect(deliver.getByRole("heading", { name: "Cobrar S/ 169 y entregar" })).toBeVisible()
   await expect(deliver.getByLabel("Cobraste")).toHaveValue("169")
   await expect(deliver.getByText("Suma S/ 169: es lo que falta.")).toBeVisible()
@@ -383,6 +604,7 @@ test("«Salió», «Cobrar y entregar» y «Recibí» en Caja, con la diferencia
   await shot(page, "despachos-cobrar-escritorio")
   await deliver.getByRole("button", { name: "Cobré S/ 169 y entregué" }).click()
   await expect(deliver).toHaveCount(0)
+  await expect(drawerOf(page, orders.valeria.number)).toHaveCount(0)
 
   await page.goto(`${BASE}/cash`)
   await expect(page.getByRole("heading", { name: "Caja", level: 1 })).toBeVisible()
@@ -418,12 +640,20 @@ test("«Salió», «Cobrar y entregar» y «Recibí» en Caja, con la diferencia
 
 test("el Yape de Ana se confirma en el mismo paso de entregar", async ({ page }) => {
   await as("rosa")
+  // «Marcar entregado» se ofrece con el pedido empacado: se empaca antes, por la API.
+  await send("POST", `/orders/${orders.ana.id}/packed`, {})
   await page.setViewportSize(PHONE)
   await page.goto(`${BASE}/dispatch`)
   const ana = cardOf(page, orders.ana.number)
   await ana.getByRole("button", { name: /^Abrir: Ana Torres/ }).click()
   await fromMenu(page, orders.ana.number, "Marcar entregado")
-  const deliver = drawerOf(page, orders.ana.number)
+  // El cajón de la acción cambia de título con su paso: antes de entregar, el pago y «llegó».
+  const deliver = actionSheet(
+    page,
+    new RegExp(
+      `^(Antes de entregar · ${orders.ana.number}|Ver y confirmar el pago|El pedido ${orders.ana.number} llegó)$`,
+    ),
+  )
   await expect(deliver).toContainText(`Antes de entregar · ${orders.ana.number}`)
   await expect(deliver).toContainText("Yape a la tienda · S/ 169")
   await expect(deliver.getByRole("button", { name: "Entregado" })).toBeDisabled()
@@ -436,8 +666,16 @@ test("el Yape de Ana se confirma en el mismo paso de entregar", async ({ page })
   await expect(deliver).toContainText(`El pedido ${orders.ana.number} llegó`)
   await deliver.getByRole("button", { name: "Entregado" }).click()
   await expect(deliver).toHaveCount(0)
-  await expect(ana.getByText("Entregado", { exact: true })).toBeVisible()
-  await expect(ana.getByText("Pagado")).toBeVisible()
+  await expect(drawerOf(page, orders.ana.number)).toHaveCount(0)
+  // Entregada, pasa a su columna, en una línea (el cobro ya no se pinta en ella: quedó confirmado).
+  await expect(
+    page
+      .getByRole("region", { name: /^Entregadas/ })
+      .getByRole("button", { name: /^Abrir: Ana Torres, pedido .*\. Entregado\./ }),
+  ).toBeVisible()
+  await expect(page.getByRole("region", { name: /^Te toca en entregas/ })).not.toContainText(
+    "Ana Torres",
+  )
 })
 
 test("«Avisar» abre el WhatsApp con el mensaje y queda «enviado por usted»", async ({
@@ -445,6 +683,8 @@ test("«Avisar» abre el WhatsApp con el mensaje y queda «enviado por usted»",
   context,
 }) => {
   await as("rosa")
+  // «Avisarle» se ofrece con el pedido empacado: se empaca antes, por la API.
+  await send("POST", `/orders/${orders.jorge.id}/packed`, {})
   // El WhatsApp no se abre de verdad: se contesta aquí.
   await context.route("https://wa.me/**", (route) =>
     route.fulfill({ status: 200, contentType: "text/html", body: "WhatsApp" }),
@@ -455,7 +695,7 @@ test("«Avisar» abre el WhatsApp con el mensaje y queda «enviado por usted»",
     .getByRole("button", { name: /^Abrir: Jorge Salinas/ })
     .click()
   await fromMenu(page, orders.jorge.number, "Avisarle desde tu WhatsApp")
-  const notice = drawerOf(page, orders.jorge.number)
+  const notice = actionSheet(page, "Avisar a Jorge Salinas")
   await expect(notice.getByRole("heading", { name: "Avisar a Jorge Salinas" })).toBeVisible()
   const text = notice.getByLabel("El mensaje")
   await expect(text).toHaveValue(
@@ -472,6 +712,7 @@ test("«Avisar» abre el WhatsApp con el mensaje y queda «enviado por usted»",
   await expect.poll(() => whatsapp.url()).toContain("https://wa.me/51987654321?text=")
   await whatsapp.close()
   await expect(notice).toHaveCount(0)
+  await expect(drawerOf(page, orders.jorge.number)).toHaveCount(0)
 
   await cardOf(page, orders.jorge.number)
     .getByRole("button", { name: /^Abrir: Jorge Salinas/ })
@@ -493,7 +734,9 @@ function addDays(day: string, days: number): string {
   date.setUTCDate(date.getUTCDate() + days)
   return date.toISOString().slice(0, 10)
 }
-test("En la calle permite ver las paradas de la tienda y volver al día", async ({ page }) => {
+test("el mapa del día muestra a los repartidores, en el celular y en escritorio", async ({
+  page,
+}) => {
   await as("rosa")
   await withoutWebGL2(page)
   // Punto controlado para recorrer el mapa sin depender de un teléfono ni de la hora de la prueba.
@@ -527,23 +770,94 @@ test("En la calle permite ver las paradas de la tienda y volver al día", async 
       ],
     }),
   )
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: 850 })
-    await page.goto(`${BASE}/dispatch?view=day`)
-    const street = page.getByRole("tab", { name: "En la calle" })
-    await street.click()
-    expect((await street.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-    const courier = page.getByRole("heading", { name: "Kevin" }).getByRole("button")
-    await expect(courier).toBeVisible()
-    await page.getByLabel("Mapa de repartidores").getByRole("button", { name: "Kevin" }).click()
-    await expect(page.getByText("0052 · Rocío · Pagado")).toBeVisible()
-    await expect(page.getByText("Batería baja")).toBeVisible()
-    await expect(page.getByRole("link", { name: "Abrir en Google Maps" })).toHaveAttribute(
-      "href",
-      /query=-12.1,-77.02/,
-    )
-    await noSideScroll(page)
-    await page.getByRole("tab", { name: "El día" }).click()
-    await expect(street).toHaveAttribute("aria-selected", "false")
-  }
+  await page.setViewportSize({ width: 390, height: 850 })
+  await page.goto(`${BASE}/dispatch?show=map`)
+  const map = page.getByRole("tab", { name: "Mapa", exact: true })
+  await expect(map).toHaveAttribute("aria-selected", "true")
+  expect((await map.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await expect(page.getByLabel("Mapa de las entregas del día")).toBeVisible()
+  // En el celular el mapa llena la pantalla, sin desplazar la página; abajo «Pedidos · N» lleva a
+  // Etapas y la pastilla de cada repartidor, a su columna en Repartidores.
+  const toStages = page.getByRole("button", { name: /^Pedidos, \d+: .*Ver en Etapas$/ })
+  await expect(toStages).toBeVisible()
+  expect((await toStages.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await expect(page.getByRole("button", { name: "Acercar" })).toBeVisible()
+  await noSideScroll(page)
+  expect(
+    await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+  ).toBeLessThanOrEqual(1)
+  await toStages.click()
+  await expect(map).toHaveAttribute("aria-selected", "false")
+  await expect(page).not.toHaveURL(/show=/)
+
+  // El día de prueba no trae puntos: se les pone uno a las tres últimas entregas (la última es de lo
+  // entregado, plegado), para tocarlas en el mapa.
+  await page.route(/\/dispatch\?day=/, async (route) => {
+    const response = await route.fetch()
+    const board = await response.json()
+    board.deliveries.slice(-3).forEach((d: { point: [number, number] | null }, i: number) => {
+      d.point = [-77.03 + i * 0.01, -12.1 - i * 0.01]
+    })
+    await route.fulfill({ response, json: board })
+  })
+  // En escritorio grande, el mismo mapa con sus dos paneles; Kevin, con su estado en vivo.
+  await page.setViewportSize({ width: 1440, height: 850 })
+  await page.goto(`${BASE}/dispatch?show=map`)
+  const couriers = page.getByRole("complementary", { name: "Repartidores" })
+  await expect(
+    couriers.getByRole("button", { name: "Ver solo la ruta de Kevin", exact: true }),
+  ).toBeVisible()
+  await expect(page.getByLabel("Mapa de las entregas del día")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Acercar" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Alejar" })).toBeVisible()
+  await noSideScroll(page)
+  // Tocar a Kevin deja en «Pedidos» solo su ruta, con «Ver todas»; tocarlo otra vez también vuelve.
+  const kevin = couriers.getByRole("button", { name: "Ver solo la ruta de Kevin", exact: true })
+  const orders = page.getByRole("complementary", { name: "Pedidos" })
+  await expect(
+    couriers.getByText("Toca a un repartidor para ver su ruta en Pedidos."),
+  ).toBeVisible()
+  await kevin.click()
+  await expect(kevin).toHaveAttribute("aria-pressed", "true")
+  await expect(orders.getByRole("heading", { name: /^Ruta de Kevin/ })).toBeVisible()
+  await expect(couriers.getByText("Toca a un repartidor para ver su ruta en Pedidos.")).toHaveCount(
+    0,
+  )
+  await orders.getByRole("button", { name: "Ver todas" }).click()
+  await expect(orders.getByRole("heading", { name: /^Ruta de Kevin/ })).toHaveCount(0)
+  await expect(kevin).toHaveAttribute("aria-pressed", "false")
+  await kevin.click()
+  await kevin.click()
+  await expect(orders.getByRole("heading", { name: /^Ruta de Kevin/ })).toHaveCount(0)
+
+  // Un toque en un punto del mapa abre su pedido al lado de «Pedidos», que sigue a la vista (nada
+  // salta): la lista baja hasta su fila y la marca. «Repartidores» se recoge en su píldora.
+  const pins = page.locator("[data-stop]")
+  await expect(pins.first()).toBeVisible()
+  const stop = await pins.first().getAttribute("data-stop")
+  await pins.first().click({ force: true })
+  await expect(page).toHaveURL(new RegExp(`order=${stop}`))
+  await expect(page.getByRole("region", { name: /^Pedido / })).toBeVisible()
+  await expect(orders).toBeVisible()
+  const row = page.locator(`[data-delivery="${stop}"]`)
+  await expect(row).toHaveAttribute("data-selected", "true")
+  await expect(row).toBeInViewport()
+  await expect(couriers).toHaveCount(0)
+  const reopen = page.getByRole("button", { name: "Abrir el panel Repartidores" })
+  await expect(reopen).toBeVisible()
+  const mapBox = await page.getByLabel("Mapa de las entregas del día").boundingBox()
+  expect(mapBox?.width).toBeGreaterThan(200)
+  await reopen.click()
+  await expect(couriers).toBeVisible()
+  // En una pantalla de 1280, «Pedidos», el pedido y el mapa no caben: «Pedidos» se recoge en su
+  // píldora para que el punto se vea, y vuelve al tener espacio.
+  await page.setViewportSize({ width: 1280, height: 850 })
+  await expect(orders).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Abrir el panel Pedidos/ })).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 850 })
+  await expect(orders).toBeVisible()
+  // Minimizado, un punto lo vuelve a abrir en su fila.
+  await page.getByRole("button", { name: "Minimizar el panel Pedidos" }).click()
+  await expect(orders).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Abrir el panel Pedidos/ })).toBeVisible()
 })

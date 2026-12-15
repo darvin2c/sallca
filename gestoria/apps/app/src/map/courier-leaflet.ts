@@ -1,4 +1,5 @@
 /** El mapa de repartidores sin WebGL2: los puntos sobre los distritos y avenidas de la tienda. */
+import { declutter, eachFrame } from "./declutter"
 import { LIMA } from "./geo"
 import { createBackground, createMap, createNames, L, ll, outlineOf } from "./leaflet"
 import type { CourierView } from "./types"
@@ -17,9 +18,13 @@ export function createCouriers(host: HTMLElement): CourierView {
   const background = createBackground(map, panes.base)
   const names = createNames(map, panes.names)
   const marks = L.layerGroup().addTo(map)
+  let elements: HTMLElement[] = []
+  const tidy = eachFrame(() => declutter(elements))
+  map.on("move zoomend", tidy)
   return {
     show(pins) {
       marks.clearLayers()
+      elements = pins.map((pin) => pin.element)
       for (const { point, element } of pins) {
         // Sin tamaño propio: lo de dentro se centra en el punto.
         const centre = document.createElement("div")
@@ -36,13 +41,24 @@ export function createCouriers(host: HTMLElement): CourierView {
           zIndexOffset: element.tagName === "BUTTON" ? 1000 : 0,
         }).addTo(marks)
       }
+      tidy()
     },
-    frame(points) {
+    frame(points, cover = { left: 0, right: 0 }, smooth = false) {
+      // La caja pudo cambiar de ancho (un panel se abrió o se cerró): se mide antes de encuadrar.
+      map.invalidateSize(false)
+      // En una caja angosta el margen se achica (ver `courier-maplibre.ts`).
+      const { x: full, y: h } = map.getSize()
+      const w = full - cover.left - cover.right
       map.fitBounds(L.latLngBounds(points.map(ll)), {
-        padding: [40, 40],
+        paddingTopLeft: [cover.left + Math.min(40, w * 0.1), Math.min(60, h * 0.15)],
+        paddingBottomRight: [cover.right + Math.min(200, w * 0.5), Math.min(40, h * 0.1)],
         maxZoom: 16,
-        animate: false,
+        animate: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches,
       })
+    },
+    zoom(step) {
+      if (step > 0) map.zoomIn()
+      else map.zoomOut()
     },
     background(districts, lines) {
       districtLayer.clearLayers()

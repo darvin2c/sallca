@@ -185,6 +185,23 @@ afterAll(async () => {
   await db?.stop()
 })
 
+/** La etapa de cada paso cuando nada toca (la misma de la pantalla). */
+const stageByStep: Record<string, string> = {
+  to_pay: "pack",
+  to_confirm: "pack",
+  paid: "pack",
+  preparing: "pack",
+  to_ship: "ready",
+  to_pick_up: "ready",
+  not_delivered: "ready",
+  at_store: "ready",
+  on_the_way: "out",
+  returning: "out",
+  delivered: "done",
+  picked_up: "done",
+  cancelled: "done",
+}
+
 describe("el día y la semana, con los filtros de Pedidos", () => {
   it("cada entrega con el paso y el cobro de la lista de Pedidos", async () => {
     const view = await board()
@@ -217,6 +234,22 @@ describe("el día y la semana, con los filtros de Pedidos", () => {
     // La tira: lo que hay en cada etapa suma todas las del día.
     const steps = Object.values(view.steps as Record<string, number>).reduce((a, b) => a + b, 0)
     expect(steps).toBe((view.deliveries as Json[]).length)
+    // Las columnas de «Etapas» y los puntos del mapa se cuentan en el servidor, sobre lo mismo.
+    expect(Object.values(view.stages as Record<string, number>).reduce((a, b) => a + b, 0)).toBe(
+      (view.deliveries as Json[]).length,
+    )
+    const shown = view.deliveries as Json[]
+    for (const stage of ["todo", "pack", "ready", "out", "done"] as const) {
+      const here = shown.filter((d) =>
+        d.toDo?.kind === "pack"
+          ? stage === "pack"
+          : d.toDo
+            ? stage === "todo"
+            : stageByStep[d.step as string] === stage,
+      )
+      expect(view.stages[stage]).toBe(here.length)
+    }
+    expect(view.withPoint).toBe(shown.filter((d) => d.point).length)
     const rep = Object.fromEntries((view.facets.courier as Json[]).map((o) => [o.value, o.count]))
     expect(rep).toMatchObject({ [ids.kevin]: 2, [ids.jhon]: 1, none: 1 })
     expect((view.facets.courier as Json[]).find((o) => o.value === ids.kevin)?.label).toBe("Kevin")
@@ -233,11 +266,26 @@ describe("el día y la semana, con los filtros de Pedidos", () => {
     const view = await board("step=to_pay")
     expect((view.deliveries as Json[]).map((d) => d.customerName)).toEqual(["Fátima Rojas"])
     expect(view.steps.to_pay).toBe(1)
+    // Las etapas siguen al filtro: solo la que se ve.
+    expect(Object.values(view.stages as Record<string, number>).reduce((a, b) => a + b, 0)).toBe(1)
     expect(view.steps.preparing).toBe(3)
     const zone = await board("zone=Media")
     expect((zone.deliveries as Json[]).map((d) => d.customerName)).toEqual(["Pamela Quiroz"])
     // Cada opción de la zona dice cuántas verías al elegirla, con lo demás puesto.
     expect((zone.facets.zone as Json[]).find((o) => o.value === "Muy lejos")?.count).toBe(1)
+    // Cómo sale: cada forma dice cuántas verías, y elegir una deja solo esas.
+    const all = await board("")
+    const how = Object.fromEntries((all.facets.how as Json[]).map((o) => [o.value, o.count]))
+    expect(Object.keys(how)).toEqual(["home", "pickup", "agency"])
+    expect((how.home as number) + (how.pickup as number) + (how.agency as number)).toBe(
+      (all.deliveries as Json[]).length,
+    )
+    const home = await board("how=home")
+    expect((home.deliveries as Json[]).length).toBe(how.home)
+    expect(
+      (home.deliveries as Json[]).every((d) => d.deliveryType === "DeliveryModeOwnFleet"),
+    ).toBe(true)
+    expect((await call("lucia", "GET", `${base}/dispatch?how=moto`)).status).toBe(400)
     expect((await call("lucia", "GET", `${base}/dispatch?step=otra`)).status).toBe(400)
   })
 
@@ -264,6 +312,10 @@ describe("el día y la semana, con los filtros de Pedidos", () => {
     expect(week.from <= today && today <= week.to).toBe(true)
     const rosario = (week.deliveries as Json[]).find((d) => d.customerName === "Rosario Inga")
     if (tomorrow <= week.to) expect(rosario?.day).toBe(tomorrow)
+    // En la semana cada pedido se cuenta una vez, aunque salga en dos días.
+    expect(Object.values(week.stages as Record<string, number>).reduce((a, b) => a + b, 0)).toBe(
+      new Set((week.deliveries as Json[]).map((d) => d.id)).size,
+    )
     expect((week.deliveries as Json[]).every((d) => d.day >= week.from && d.day <= week.to)).toBe(
       true,
     )

@@ -1,7 +1,8 @@
-import { EmptyState, ErrorState, LoadingState } from "@shared/ui-patterns"
+import { Button, ButtonGroup } from "@shared/ui"
+import { LoadingState } from "@shared/ui-patterns"
 import { useQuery } from "@tanstack/react-query"
-import { Truck } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { Minus, Plus } from "lucide-react"
+import { type CSSProperties, useEffect, useRef, useState } from "react"
 import type { LiveCourier } from "../../api/src/couriers-live"
 import {
   backgroundLoader,
@@ -10,30 +11,44 @@ import {
   useShapes,
 } from "./delivery-settings/data"
 import { api } from "./lib/api"
-import { money } from "./lib/store"
-import { courierPins } from "./map/courier-pins"
 import { closeMap, type Engine, hasWebGL2, hostIn, openMap } from "./map/open"
-import type { CourierView } from "./map/types"
-import { COURIERS_HINT, MapBoundary, MapUnavailable } from "./map/unavailable"
+import type { CourierView, Cover, Pin } from "./map/types"
+import { COURIERS_HINT, MapUnavailable } from "./map/unavailable"
 
 /**
- * El mapa de «En la calle»: MapLibre y, en un equipo sin WebGL2 o donde no se puede armar, Leaflet
- * sobre los distritos y avenidas de la tienda. Sin ninguno, se dice y queda la lista.
+ * Un mapa con puntos: el de las paradas del día en Despachos, con los repartidores en la calle.
+ * MapLibre y, en un equipo sin WebGL2 o donde no se puede armar, Leaflet sobre los distritos y
+ * avenidas de la tienda. Sin ninguno, se dice y queda la lista. Se encuadra una vez, con los primeros puntos: los
+ * que llegan después no mueven lo que la persona está mirando.
  */
-function CourierMap({
+export function PinMap({
   storeId,
-  rows,
-  selected,
-  choose,
+  pins,
+  label,
+  className = "h-72 lg:h-[60vh]",
+  fill = false,
+  frameKey,
+  cover: covered,
+  controls = false,
 }: {
   storeId: string
-  rows: LiveCourier[]
-  selected: string | null
-  choose: (id: string) => void
+  /** Lo que se dibuja; cambiarlo (otra referencia) vuelve a ponerlos. */
+  pins: Pin[]
+  label: string
+  /** El alto de la caja del mapa. */
+  className?: string
+  /** Ocupa todo el alto de donde está (el mapa del día, entre sus dos paneles). */
+  fill?: boolean
+  /** Al cambiar (otro día u otros filtros), vuelve a encuadrar; si no, encuadra solo la primera vez. */
+  frameKey?: string
+  /** Lo que tapan los cajones encima, a cada lado (px): se encuadra en lo que queda a la vista. */
+  cover?: Cover
+  /** «+» y «−» abajo a la derecha, para acercar sin la rueda ni dos dedos. */
+  controls?: boolean
 }) {
   const container = useRef<HTMLDivElement>(null)
   const view = useRef<CourierView | null>(null)
-  const fitted = useRef(false)
+  const fitted = useRef<string | boolean>(false)
   // `undefined`: abriéndose; `null`: no se pudo con ninguno.
   const [engine, setEngine] = useState<Engine | null | undefined>(undefined)
   // El equipo le quitó WebGL2 a MapLibre: se vuelve a abrir sin él, con el mismo elegido.
@@ -77,27 +92,114 @@ function CourierMap({
   useEffect(() => {
     const current = view.current
     if (!engine || !current) return
-    const pins = courierPins(rows, selected, choose, Date.now())
     current.show(pins)
-    if (pins.length && !fitted.current) {
-      current.frame(pins.map((pin) => pin.point))
-      fitted.current = true
+    if (pins.length && fitted.current !== (frameKey ?? true)) {
+      current.frame(
+        pins.map((pin) => pin.point),
+        cover.current,
+      )
+      fitted.current = frameKey ?? true
     }
-  }, [engine, rows, selected, choose])
+  }, [engine, pins, frameKey])
+  // Con `frameKey`, la caja cambia de ancho cuando se abre o se cierra un panel o el pedido (a veces
+  // un cuadro después): al terminar de cambiar, se vuelve a encuadrar en lo que quedó.
+  const points = useRef(pins)
+  points.current = pins
+  const cover = useRef(covered)
+  cover.current = covered
+  useEffect(() => {
+    const el = container.current
+    if (!engine || !el || frameKey === undefined) return
+    let wait = 0
+    let width = el.clientWidth
+    const watch = new ResizeObserver(() => {
+      if (el.clientWidth === width) return
+      width = el.clientWidth
+      clearTimeout(wait)
+      wait = window.setTimeout(() => {
+        const list = points.current
+        if (list.length)
+          view.current?.frame(
+            list.map((pin) => pin.point),
+            cover.current,
+          )
+      }, 120)
+    })
+    watch.observe(el)
+    return () => {
+      clearTimeout(wait)
+      watch.disconnect()
+    }
+  }, [engine, frameKey])
+  // Al abrir o cerrar un pedido o un panel encima, el mapa se queda donde está (no salta ni
+  // parpadea); solo se vuelve a encuadrar si alguna parada quedó tapada.
+  const coverKey = covered ? `${covered.left}/${covered.right}` : ""
+  const lastCover = useRef(coverKey)
+  useEffect(() => {
+    const el = container.current
+    if (!engine || !el || lastCover.current === coverKey) return
+    lastCover.current = coverKey
+    const box = el.getBoundingClientRect()
+    const left = box.left + (cover.current?.left ?? 0)
+    const right = box.right - (cover.current?.right ?? 0)
+    const hidden = [...el.querySelectorAll<HTMLElement>("[data-stop]")].some((pin) => {
+      const r = pin.getBoundingClientRect()
+      const x = r.left + r.width / 2
+      const y = r.top + r.height / 2
+      return x < left || x > right || y < box.top || y > box.bottom
+    })
+    const list = points.current
+    if (hidden && list.length)
+      view.current?.frame(
+        list.map((pin) => pin.point),
+        cover.current,
+        true,
+      )
+  }, [engine, coverKey])
   if (engine === null) return <MapUnavailable className="self-start" hint={COURIERS_HINT} />
   return (
     <section
-      aria-label="Mapa de repartidores"
-      className="flex min-w-0 flex-col gap-2"
+      aria-label={label}
+      className={`flex min-w-0 flex-col gap-2 ${fill ? "h-full" : ""}`}
       data-map={engine}
     >
-      <div className="relative isolate h-72 overflow-hidden rounded-lg border lg:h-[60vh]">
+      <div
+        // Con cajones encima, «+», «−» y la «i» de los datos se corren a lo que queda a la vista.
+        style={{ "--cover-right": `${covered?.right ?? 0}px` } as CSSProperties}
+        className={`relative isolate overflow-hidden [&_.leaflet-bottom.leaflet-right]:right-(--cover-right) [&_.maplibregl-ctrl-bottom-right]:right-(--cover-right) ${fill ? "min-h-0 flex-1" : `rounded-lg border ${className}`}`}
+      >
         <div ref={container} className="size-full" />
         {engine ? null : (
           <div className="absolute inset-0 grid place-items-center">
             <LoadingState message="Abriendo el mapa" />
           </div>
         )}
+        {engine && controls ? (
+          // Sobre la «i» de los datos del mapa, que va en la esquina.
+          <ButtonGroup
+            orientation="vertical"
+            className="absolute right-[calc(var(--cover-right)+0.75rem)] bottom-10 z-10 shadow-md"
+          >
+            <Button
+              variant="outline"
+              size="icon"
+              className="bg-card touch:size-11"
+              aria-label="Acercar"
+              onClick={() => view.current?.zoom(1)}
+            >
+              <Plus aria-hidden />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              className="bg-card touch:size-11"
+              aria-label="Alejar"
+              onClick={() => view.current?.zoom(-1)}
+            >
+              <Minus aria-hidden />
+            </Button>
+          </ButtonGroup>
+        ) : null}
       </div>
       {engine === "leaflet" ? <OwnBackground storeId={storeId} view={view} /> : null}
     </section>
@@ -135,102 +237,13 @@ function OwnBackground({
   )
 }
 
-export default function CouriersLive({ storeId, timeZone }: { storeId: string; timeZone: string }) {
-  const [selected, choose] = useState<string | null>(null)
-  const query = useQuery({
+/** Dónde está cada repartidor con pedidos de la tienda en la calle: cada 20 segundos. */
+export function useLiveCouriers(storeId: string, enabled = true) {
+  return useQuery({
     queryKey: ["couriers-live", storeId],
     queryFn: () => api<LiveCourier[]>(`/api/stores/${storeId}/dispatch/couriers-live`),
     refetchInterval: 20000,
     gcTime: 0,
+    enabled,
   })
-  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-  if (!query.data) return <LoadingState message="Buscando repartidores" />
-  if (!query.data.length)
-    return (
-      <EmptyState
-        icon={Truck}
-        title="Nadie está en la calle con tus pedidos"
-        description="Cuando un repartidor salga con un pedido tuyo, aparecerá aquí."
-      />
-    )
-  const time = (at: string) =>
-    new Intl.DateTimeFormat("es-PE", { timeZone, hour: "numeric", minute: "2-digit" }).format(
-      new Date(at),
-    )
-  return (
-    <section className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-      {query.data.some((row) => row.lat !== null || row.stops.some((stop) => stop.point)) && (
-        <MapBoundary hint={COURIERS_HINT} className="self-start">
-          <CourierMap storeId={storeId} rows={query.data} selected={selected} choose={choose} />
-        </MapBoundary>
-      )}
-      <ul className="divide-y">
-        {query.data.map((row) => (
-          <li key={row.id} className="py-3">
-            <h2>
-              <button
-                type="button"
-                className="min-h-11 font-semibold underline"
-                aria-expanded={selected === row.id}
-                onClick={() => choose(selected === row.id ? null : row.id)}
-              >
-                {row.name}
-              </button>
-            </h2>
-            <p>
-              {row.pausedAt
-                ? `En pausa desde ${time(row.pausedAt)}${row.reason === "lunch" ? " · Almuerzo" : row.reason === "personal" ? " · Algo personal" : ""}`
-                : !row.recordedAt
-                  ? "No comparte su ubicación"
-                  : Date.now() - Date.parse(row.recordedAt) > 180000
-                    ? `Sin señal · último punto a las ${time(row.recordedAt)}`
-                    : `En camino · visto a las ${time(row.recordedAt)}`}
-            </p>
-            <p>
-              {row.stops.length} por entregar{" "}
-              {row.stops.some((stop) => stop.zone) &&
-                " · Zona: " +
-                  [...new Set(row.stops.map((stop) => stop.zone).filter(Boolean))].join(", ")}
-            </p>
-            {row.batteryLow && <p>Batería baja</p>}
-            {row.accuracy !== null && row.accuracy >= 100 && (
-              <p>Ubicación aproximada · a unos {Math.round(row.accuracy)} m</p>
-            )}
-            {row.mocked && <p>Android indica que esta ubicación puede no ser real.</p>}
-            {selected === row.id && (
-              <>
-                <ol className="list-decimal pl-6">
-                  {row.stops.map((stop) => (
-                    <li key={stop.code}>
-                      {stop.code} · {stop.name} ·{" "}
-                      {stop.charge === "paid"
-                        ? "Pagado"
-                        : stop.charge === "on_delivery"
-                          ? `Cobrar ${money(stop.due, stop.currency)}`
-                          : "Falta cobrar"}
-                    </li>
-                  ))}
-                </ol>
-                {row.phone && (
-                  <a className="mr-3 inline-block py-2 underline" href={`tel:${row.phone}`}>
-                    Llamar
-                  </a>
-                )}
-              </>
-            )}
-            {row.lat !== null && row.lng !== null && (
-              <a
-                className="inline-block py-2 underline"
-                target="_blank"
-                rel="noreferrer"
-                href={`https://www.google.com/maps/search/?api=1&query=${row.lat},${row.lng}`}
-              >
-                Abrir en Google Maps
-              </a>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
 }

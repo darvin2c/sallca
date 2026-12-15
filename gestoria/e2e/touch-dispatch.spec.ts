@@ -1,17 +1,18 @@
 import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { type CDPSession, expect, type Locator, type Page, test } from "@playwright/test"
-import { ACCOUNT, API_PORT, STORE_ID, surface, WEB, type Who } from "./environment"
+import { ACCOUNT, API_PORT, actionSheet, STORE_ID, surface, WEB, type Who } from "./environment"
 
 /**
- * Despachos con el dedo, el mouse y el teclado (lienzo de Despachos, tableros 04, 05, 06 y 08),
- * contra su servidor y su base de verdad:
- * - A 390 px con `hasTouch` e `isMobile` y toques de verdad (`Input.dispatchTouchEvent`):
- *   deslizar la semana y el día, mantener ~550 ms una entrega y soltarla en otra franja (abre el
- *   cajón con «Pasar a…» ya lleno y no mueve nada), tocar cada botón de tarjeta (abre el cajón y
- *   nunca actúa) y que lo que se toca mida 44 px.
- * - A 1440 px con el mouse y el teclado: el cajón al lado en «El día», encima en «La semana»;
- *   arrastrar con el mouse y Alt+Intro, flechas e Intro con el teclado abren el mismo cajón.
+ * Despachos con el dedo, el mouse y el teclado (lienzo de Despachos), contra su servidor y su base
+ * de verdad:
+ * - A 390 px con `hasTouch` e `isMobile` y toques de verdad (`Input.dispatchTouchEvent`): las
+ *   flechas del día y de la semana, deslizar las columnas de Etapas (una a la vez), mantener ~550 ms
+ *   una entrega en «Repartidores» y soltarla en la columna de al lado (abre el cajón con «Pasar a…»
+ *   ya lleno y no mueve nada), tocar el botón de cada tarjeta (abre el cajón y nunca actúa) y que lo
+ *   que se toca mida 44 px.
+ * - A 1440 px con el mouse y el teclado: el cajón al lado en el día, encima en la semana; arrastrar
+ *   con el mouse y Alt+Intro, flechas e Intro con el teclado abren el mismo cajón.
  * Las capturas van a `gestoria/e2e/capturas/`.
  */
 
@@ -150,13 +151,9 @@ test.afterAll(async () => {
   await send("PATCH", `/delivery-methods/${setup.reparto}`, { isActive: false })
 })
 
-/** Lo que se mira: el día de antes y el de después se dibujan para deslizar, pero no cuentan. */
-const shown = (page: Page): Locator =>
-  page.locator(':not([data-pane="-1"] *):not([data-pane="1"] *)')
-
-/** La tarjeta de un pedido en su franja (la última: «Te toca» la repite arriba). */
+/** La tarjeta de un pedido: cada pedido sale una sola vez por vista. */
 const cardOf = (page: Page, number: string): Locator =>
-  page.locator("[data-task-card]").and(shown(page)).filter({ hasText: number }).last()
+  page.locator("[data-delivery]").filter({ hasText: number })
 
 /** El centro de un elemento, en la ventana. */
 async function center(locator: Locator) {
@@ -182,44 +179,24 @@ async function swipe(
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
 }
 
-/**
- * Mantener una tarjeta y llevarla a un lugar que está más arriba, fuera de la pantalla: el dedo
- * sube al borde, la página se desplaza sola (como en el celular) hasta que el lugar se ve, y ahí se
- * suelta.
- */
-async function holdAndDropAbove(
+/** Mantener una tarjeta ~550 ms y llevarla, en pasos, a un punto de la pantalla; ahí se suelta. */
+async function holdAndDrop(
   page: Page,
   cdp: CDPSession,
   from: { x: number; y: number },
-  onto: Locator,
+  to: { x: number; y: number },
 ) {
   const touch = (point: { x: number; y: number }) =>
     cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point] })
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] })
   await page.waitForTimeout(550)
-  // Lo que está bajo un punto, sin contar lo que se arrastra.
-  const over = (point: { x: number; y: number }) =>
-    onto.evaluate((target, p) => {
-      const hit = document.elementFromPoint(p.x, p.y)
-      return Boolean(hit && target.contains(hit))
-    }, point)
-  for (let i = 0; i < 120; i++) {
-    const box = await onto.boundingBox()
-    const point = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null
-    if (point && point.y > 0 && point.y < PHONE.height && (await over(point))) {
-      for (let j = 1; j <= 6; j++) await touch(point)
-      await page.waitForTimeout(150)
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-      return
-    }
-    await touch({ x: from.x, y: 20 + (i % 2) })
-    await page.waitForTimeout(16)
-  }
+  for (let i = 1; i <= 12; i++)
+    await touch({ x: from.x + ((to.x - from.x) * i) / 12, y: from.y + ((to.y - from.y) * i) / 12 })
+  await page.waitForTimeout(150)
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-  throw new Error("No se llegó a ver el lugar donde soltar")
 }
 
-test("con el dedo, a 390 px: deslizar, mantener y soltar, y cada botón abre el cajón", async ({
+test("con el dedo, a 390 px: flechas, columnas, mantener y soltar, y cada botón abre el cajón", async ({
   browser,
 }) => {
   await as("rosa")
@@ -235,82 +212,134 @@ test("con el dedo, a 390 px: deslizar, mantener y soltar, y cada botón abre el 
   const cdp = await context.newCDPSession(page)
   await page.goto(`${WEB}${BASE}/dispatch`)
   await expect(page.getByRole("heading", { name: "Despachos", level: 1 })).toBeVisible()
-  const title = page.getByRole("heading", { level: 2 }).first()
-  await expect(title).toContainText("· hoy")
+  await expect(page.getByText(/^Hoy, /)).toBeVisible()
   await noSideScroll(page)
   await shot(page, "tactil-dia-390")
 
-  // Deslizar la semana: pasa a la siguiente, el mismo día de la semana. «Hoy» la trae de vuelta.
-  const week = page.getByRole("group", { name: /^Semanas: desliza/ })
-  const box = await week.boundingBox()
-  if (!box) throw new Error("No se ve la semana")
-  await swipe(
-    cdp,
-    { x: box.x + box.width * 0.85, y: box.y + box.height / 2 },
-    { x: box.x + box.width * 0.1, y: box.y + box.height / 2 },
-  )
-  // Chromium encaja el deslizar simulado con el toque siguiente: se toca el título.
-  await page.getByRole("heading", { name: "Despachos", level: 1 }).tap()
-  await expect(title).not.toContainText("· hoy")
+  // El día y la semana con sus flechas: mañana y «Hoy» de vuelta; la semana siguiente y «Esta semana».
+  await page.getByRole("button", { name: "Día siguiente" }).tap()
+  await expect(page.getByText(/^Mañana, /)).toBeVisible()
+  await page.getByRole("button", { name: "Hoy", exact: true }).tap()
+  await expect(page.getByText(/^Hoy, /)).toBeVisible()
+  await page.getByRole("tab", { name: "Semana", exact: true }).tap()
+  await expect(page).toHaveURL(/view=week/)
+  const range = page.getByText(/^\d+( \w+)? – \d+ \w+$/)
+  const thisWeek = await range.textContent()
+  await page.getByRole("button", { name: "Semana siguiente" }).tap()
+  await expect(range).not.toHaveText(thisWeek ?? "")
   await shot(page, "tactil-semana-siguiente-390")
-  await page.getByRole("button", { name: "Volver a hoy" }).first().tap()
-  await expect(title).toContainText("· hoy")
+  await page.getByRole("button", { name: "Esta semana" }).tap()
+  await expect(range).toHaveText(thisWeek ?? "")
+  await page.getByRole("tab", { name: "Día", exact: true }).tap()
+  await expect(page).not.toHaveURL(/view=week/)
 
-  // Deslizar el día: pasa a mañana.
-  const days = page.getByRole("group", { name: /^Días: desliza/ })
-  const dayBox = await days.boundingBox()
-  if (!dayBox) throw new Error("No se ve el día")
-  const y = Math.min(dayBox.y + 60, PHONE.height - 40)
-  await swipe(cdp, { x: dayBox.x + 340, y }, { x: dayBox.x + 30, y })
+  // Etapas, una columna a la vez: deslizar pasa a la siguiente («2 de 5»).
+  // Se parte de la primera (al volver de la semana el pase puede quedar donde estaba).
+  const previous = page.getByRole("button", { name: "Columna anterior" })
+  await expect(previous).toBeVisible()
+  for (let i = 0; i < 4 && (await previous.isEnabled()); i++) await previous.tap()
+  // El «‹ 1 de 5 ›» de arriba (el nombre lo dice la cabeza de la columna).
+  const where = page.locator("p[aria-live=polite]").filter({ hasText: /de 5$/ })
+  await expect(where).toContainText("1 de 5")
+  const first = await center(page.getByRole("region", { name: /^Te toca en entregas/ }))
+  await swipe(cdp, { x: PHONE.width - 30, y: first.y }, { x: 30, y: first.y })
   await page.getByRole("heading", { name: "Despachos", level: 1 }).tap()
-  await expect(title).toContainText("mañana")
-  await page.getByRole("button", { name: "Volver a hoy" }).first().tap()
-  await expect(title).toContainText("· hoy")
+  await expect(where).toContainText("2 de 5")
 
-  // Mantener a Lorena (tarde) y soltarla en la mañana: se abre su cajón con «Pasar a…» ya lleno.
-  const lorena = cardOf(page, orders.lorena.number)
-  await lorena.scrollIntoViewIfNeeded()
-  const morning = page.getByRole("region", { name: /^9–13 h, / }).and(shown(page))
-  const from = await center(lorena.getByRole("button", { name: /^Abrir: Lorena Táctil/ }))
-  await holdAndDropAbove(page, cdp, from, morning.getByRole("heading", { level: 3 }))
-  const drawer = page.getByRole("dialog", { name: new RegExp(`· ${orders.lorena.number}$`) })
-  await expect(drawer.getByRole("heading", { name: /^Pasar a… · / })).toBeVisible()
-  await expect(drawer).toContainText("Pasar esta entrega a donde la soltaste")
-  // Ya lleno, en una línea: «Cambiar…» abre los campos.
-  await expect(drawer.getByText(/^Pasa a .* · 9–13 h · Kevin$/)).toBeVisible()
-  await expect(drawer.getByRole("checkbox", { name: "Que Sofi le avise" })).toBeChecked()
+  // Mantener una entrega en «Repartidores» y soltarla en la columna de al lado, que asoma: se abre
+  // su cajón con «Pasar a…» ya lleno y no se mueve nada. Se lleva la de la primera columna a la
+  // siguiente.
+  await page.getByRole("tab", { name: "Repartidores", exact: true }).tap()
+  await expect(page).toHaveURL(/show=couriers/)
+  const kevin = page.getByRole("region", { name: "Kevin", exact: true })
+  const jhon = page.getByRole("region", { name: "Jhon", exact: true })
+  await expect(jhon).toBeVisible()
+  const kevinFirst = (await kevin.boundingBox())!.x < (await jhon.boundingBox())!.x
+  const [mine, other, moving] = kevinFirst
+    ? [kevin, "Jhon", orders.lorena]
+    : [jhon, "Kevin", orders.brenda]
+  while (
+    !(await page
+      .getByText(new RegExp(`^${kevinFirst ? "Kevin" : "Jhon"}`))
+      .first()
+      .isVisible())
+  )
+    await page.getByRole("button", { name: "Columna siguiente" }).tap()
+  await page.getByRole("button", { name: "Columna siguiente" }).tap()
+  await page.getByRole("button", { name: "Columna anterior" }).tap()
+  const card = mine
+    .locator("[data-delivery]")
+    .filter({ hasText: moving.number })
+    .getByRole("button", { name: /^Abrir: / })
+  await card.scrollIntoViewIfNeeded()
+  const from = await center(card)
+  const next = page.getByRole("region", { name: other, exact: true })
+  const edge = (await next.boundingBox())!
+  expect(edge.x, "la columna de al lado asoma").toBeLessThan(PHONE.width - 8)
+  // Se suelta dentro de lo que asoma de la columna de al lado (puede ser más corta que la propia).
+  await holdAndDrop(page, cdp, from, {
+    x: PHONE.width - 6,
+    y: Math.min(from.y, edge.y + edge.height - 24),
+  })
+  // Soltar abre la caja de «Pasar a…» del pedido, con la propuesta ya llena.
+  const drop = actionSheet(page, new RegExp(`^Pasar a ${other}, hoy`))
+  await expect(
+    drop.getByRole("heading", { name: new RegExp(`^Pasar a ${other}, hoy`) }),
+  ).toBeVisible()
+  await expect(drop).toContainText("Lo soltaste ahí, pero todavía no se movió.")
+  await expect(drop.getByRole("button", { name: "Confirmar", exact: true })).toBeVisible()
+  await expect(drop.getByRole("button", { name: "Elegir otro" })).toBeVisible()
   await shot(page, "tactil-soltar-cajon-390")
-  // Soltar no movió nada.
-  expect((await send("GET", `/orders/${orders.lorena.id}`)).order.slotStart).toBe(AFTERNOON.start)
-  await drawer.getByRole("button", { name: "Cerrar" }).tap()
+  // Soltar no movió nada: sigue con el mismo repartidor.
+  expect((await send("GET", `/orders/${moving.id}`)).order.courierName).not.toBe(other)
+  // Cerrar la propuesta deja el pedido abierto, sin moverlo (como en el lienzo).
+  await drop.getByRole("button", { name: "Cerrar" }).tap()
+  await expect(drop).toHaveCount(0)
+  const drawer = page.getByRole("dialog", { name: `Pedido ${moving.number}` })
+  await expect(drawer.getByRole("heading", { name: new RegExp(`^Pasar a ${other}`) })).toHaveCount(
+    0,
+  )
+  await drawer
+    .getByRole("button", { name: /^Volver|^Cerrar/ })
+    .first()
+    .tap()
   await expect(drawer).toHaveCount(0)
+  expect((await send("GET", `/orders/${moving.id}`)).order.courierName).not.toBe(other)
 
-  // Cada botón de tarjeta abre el cajón de su pedido y no hace nada solo.
+  // El botón de cada tarjeta (Empacar) abre el cajón de su pedido con «Empacar» en el suyo, y no
+  // hace nada solo. Cerrar la acción vuelve al pedido; cerrar el pedido, a Despachos.
+  await page.getByRole("tab", { name: "Etapas", exact: true }).tap()
+  await page.getByRole("button", { name: "Columna siguiente" }).tap()
+  await expect(where).toContainText("2 de 5")
   for (const order of Object.values(orders)) {
-    const card = cardOf(page, order.number)
-    const button = card.locator("button:not([data-task-card-open])")
-    await button.scrollIntoViewIfNeeded()
+    const button = cardOf(page, order.number).getByRole("button", { name: /^Empacar: / })
     await button.tap()
-    const opened = page.getByRole("dialog", { name: new RegExp(`· ${order.number}$`) })
-    await expect(opened).toBeVisible()
+    const pack = actionSheet(page, "Empacar")
+    await expect(pack).toBeVisible()
     const after = (await send("GET", `/orders/${order.id}`)).order as Json
     expect(after.packedAt, `${order.number}: nada se empacó solo`).toBeNull()
     expect(after.state).toBe("to_ship")
-    await opened.getByRole("button", { name: "Cerrar" }).tap()
+    await pack.getByRole("button", { name: "Cerrar" }).tap()
+    await expect(pack).toHaveCount(0)
+    const opened = page.getByRole("dialog", { name: `Pedido ${order.number}` })
+    await expect(opened).toBeVisible()
+    await opened
+      .getByRole("button", { name: /^Volver|^Cerrar/ })
+      .first()
+      .tap()
     await expect(opened).toHaveCount(0)
   }
 
-  // Lo que se toca mide 44 px: los días, las flechas, «Hoy», las pestañas, la tira y los botones.
+  // Lo que se toca mide 44 px: las flechas, «Hoy», las pestañas, las columnas y los botones.
   await page.evaluate(() => window.scrollTo(0, 0))
   const small = await page.evaluate(() => {
+    const names = ["Día anterior", "Día siguiente", "Columna anterior", "Columna siguiente"]
     const picks = [
       ...document.querySelectorAll<HTMLElement>(
-        '[aria-label="Días de la semana"] button, [data-filter-strip] button, [role="tab"], [data-task-card] button:not([data-task-card-open])',
+        '[role="tab"], [data-delivery] button:not([data-card-open])',
       ),
       ...[...document.querySelectorAll<HTMLElement>("button")].filter((b) =>
-        ["Semana anterior", "Semana siguiente", "Volver a hoy"].includes(
-          b.getAttribute("aria-label") ?? "",
-        ),
+        names.includes(b.getAttribute("aria-label") ?? ""),
       ),
     ]
     return picks
@@ -326,18 +355,18 @@ test("con el dedo, a 390 px: deslizar, mantener y soltar, y cada botón abre el 
   await context.close()
 })
 
-test("con el mouse y el teclado, a 1440 px: el cajón al lado en «El día» y encima en la semana", async ({
+test("con el mouse y el teclado, a 1440 px: el cajón al lado en el día y encima en la semana", async ({
   page,
 }) => {
   await as("rosa")
   await page.setViewportSize(WIDE)
-  await page.goto(`${BASE}/dispatch?view=day`)
+  await page.goto(`${BASE}/dispatch`)
   await expect(page.getByRole("heading", { name: "Despachos", level: 1 })).toBeVisible()
   // Tocar una tarjeta: el cajón va en la columna lateral y el día sigue a la vista.
   await cardOf(page, orders.brenda.number)
     .getByRole("button", { name: /^Abrir: Brenda Táctil/ })
     .click()
-  const beside = page.getByRole("region", { name: new RegExp(`· ${orders.brenda.number}$`) })
+  const beside = page.getByRole("region", { name: `Pedido ${orders.brenda.number}` })
   await expect(beside).toBeVisible()
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(cardOf(page, orders.lorena.number)).toBeVisible()
@@ -345,51 +374,118 @@ test("con el mouse y el teclado, a 1440 px: el cajón al lado en «El día» y e
   await beside.getByRole("button", { name: "Cerrar" }).click()
   await expect(beside).toHaveCount(0)
 
-  // Con el mouse: arrastrar a Lorena a la mañana abre su cajón con la mañana puesta.
+  // Con el mouse, en «Repartidores»: arrastrar a Lorena (Kevin) a la columna de Jhon abre su cajón
+  // con «Pasar a Jhon, hoy 14–18 h» ya lleno, sin mover nada.
+  await page.getByRole("tab", { name: "Repartidores", exact: true }).click()
   const lorena = cardOf(page, orders.lorena.number).getByRole("button", {
     name: /^Abrir: Lorena Táctil/,
   })
+  const jhon = page.getByRole("region", { name: "Jhon", exact: true })
+  await expect(jhon).toBeVisible()
   const from = await center(lorena)
-  const morning = page.getByRole("region", { name: /^9–13 h, / }).and(shown(page))
-  const to = await center(morning.getByRole("heading", { level: 3 }))
+  const to = await center(jhon.getByText("Jhon", { exact: true }).first())
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
   for (let i = 1; i <= 12; i++)
     await page.mouse.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12)
   await page.mouse.up()
-  const moved = surface(page, new RegExp(`· ${orders.lorena.number}$`))
-  await expect(moved.getByRole("heading", { name: /^Pasar a… · / })).toBeVisible()
-  await expect(moved.getByText(/^Pasa a .* · 9–13 h · Kevin$/)).toBeVisible()
+  // La caja de «Pasar a…» va al lado del pedido, a su izquierda.
+  const order = surface(page, `Pedido ${orders.lorena.number}`)
+  const moved = actionSheet(page, /^Pasar a Jhon, hoy 14–18 h$/)
+  await expect(moved.getByRole("heading", { name: /^Pasar a Jhon, hoy 14–18 h$/ })).toBeVisible()
+  await expect(moved.getByRole("button", { name: "Confirmar", exact: true })).toBeVisible()
   await shot(page, "tactil-mouse-soltar-1440")
+  expect((await send("GET", `/orders/${orders.lorena.id}`)).order.courierName).toBe("Kevin")
   await moved.getByRole("button", { name: "Cerrar" }).click()
   await expect(moved).toHaveCount(0)
+  await order.getByRole("button", { name: "Cerrar" }).click()
+  await expect(order).toHaveCount(0)
 
-  // Con el teclado: Alt+Intro la levanta, las flechas eligen dónde (los siete días y después cada
-  // franja: la octava es la mañana) e Intro la suelta.
+  // Con el teclado: Alt+Intro la levanta, las flechas eligen dónde e Intro la suelta; se abre el
+  // mismo cajón con «Pasar a…» ya lleno.
   await lorena.focus()
   await page.keyboard.press("Alt+Enter")
-  for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("ArrowDown")
   await page.keyboard.press("Enter")
-  const keyed = surface(page, new RegExp(`· ${orders.lorena.number}$`))
-  await expect(keyed.getByRole("heading", { name: /^Pasar a… · / })).toBeVisible()
-  await expect(keyed.getByText(/^Pasa a .* · 9–13 h · Kevin$/)).toBeVisible()
+  const keyed = actionSheet(page, /^Pasar a /)
+  await expect(keyed.getByRole("heading", { name: /^Pasar a / })).toBeVisible()
+  await expect(keyed.getByRole("button", { name: "Confirmar", exact: true })).toBeVisible()
   await shot(page, "tactil-teclado-1440")
   await keyed.getByRole("button", { name: "Cerrar" }).click()
+  await expect(keyed).toHaveCount(0)
   expect((await send("GET", `/orders/${orders.lorena.id}`)).order.slotStart).toBe(AFTERNOON.start)
+  expect((await send("GET", `/orders/${orders.lorena.id}`)).order.courierName).toBe("Kevin")
 
-  // La semana: la grilla por franja y, al tocar una entrega, el cajón encima.
-  await page.goto(`${BASE}/dispatch`)
-  const grid = page.getByRole("region", { name: "La semana por franja" }).and(shown(page))
-  await expect(grid).toBeVisible()
-  // Si la prueba cruza la medianoche, la entrega de Mónica queda atrasada y la semana la muestra
-  // en su día y en hoy (a propósito, para que no se pierda): cualquiera de las dos abre su cajón.
-  await grid
-    .getByRole("button", { name: new RegExp(`^Mónica Táctil, pedido ${orders.monica.number}`) })
+  // La semana: la grilla de siete días y, al tocar una entrega, el cajón encima. Con muchas, hoy
+  // pliega sus etapas: se abre «Por empacar»; con pocas, se ven a la vista.
+  await page.goto(`${BASE}/dispatch?view=week`)
+  await expect(page.getByRole("button", { name: /^Abrir el día .*, hoy: / })).toBeVisible()
+  const monica = page
+    .getByRole("button", {
+      name: new RegExp(`^Abrir: Mónica Táctil, pedido ${orders.monica.number}`),
+    })
     .first()
-    .click()
-  await expect(
-    page.getByRole("dialog", { name: new RegExp(`· ${orders.monica.number}$`) }),
-  ).toBeVisible()
+  const folded = page.getByRole("button", { name: /^\d+ Por empacar$/ })
+  await expect(monica.or(folded).first()).toBeVisible()
+  if (await folded.isVisible()) await folded.click()
+  await monica.click()
+  await expect(page.getByRole("dialog", { name: `Pedido ${orders.monica.number}` })).toBeVisible()
   await shot(page, "tactil-semana-cajon-1440")
   await noSideScroll(page)
+})
+
+test("«Jhon no viene hoy» se propone sobre su columna y nada se mueve antes de «Hacerlo así»", async ({
+  page,
+}) => {
+  await as("rosa")
+  await page.setViewportSize(WIDE)
+  const jhonId = ((await send("GET", "/dispatch")).couriers as Json[]).find(
+    (c) => c.name === "Jhon",
+  )?.id as string
+  expect(jhonId).toBeTruthy()
+  const courierOf = async (id: string) => (await send("GET", `/orders/${id}`)).order.courierName
+  try {
+    await page.goto(`${BASE}/dispatch?show=couriers`)
+    const jhon = page.getByRole("region", { name: "Jhon", exact: true })
+    await expect(jhon).toBeVisible()
+    const ask = async () => {
+      await jhon.getByRole("button", { name: "Más sobre Jhon" }).click()
+      await page.getByRole("menuitem", { name: "Jhon no viene hoy" }).click()
+    }
+    // La propuesta va en su columna, con el foco en ella; no tapa el tablero con un cajón.
+    await ask()
+    const proposal = jhon.getByRole("region", { name: "Jhon no viene hoy" })
+    await expect(proposal.getByText("gestorIA propone repartir")).toBeVisible()
+    await expect(proposal.getByRole("heading", { name: "Jhon no viene hoy" })).toBeFocused()
+    await expect(page.getByRole("dialog")).toHaveCount(0)
+    await shot(page, "no-viene-en-la-columna-1440")
+    // «Cancelar» lo deja como estaba.
+    await proposal.getByRole("button", { name: "Cancelar" }).click()
+    await expect(proposal).toHaveCount(0)
+    expect(await courierOf(orders.monica.id)).toBe("Jhon")
+    // En el celular, una columna a la vez: la propuesta va en la de Jhon y cabe sin desbordar.
+    await page.setViewportSize(PHONE)
+    for (
+      let i = 0;
+      i < 6 && !(await jhon.getByRole("button", { name: "Más sobre Jhon" }).isVisible());
+      i++
+    )
+      await page.getByRole("button", { name: "Columna siguiente" }).click()
+    await ask()
+    await expect(proposal.getByRole("button", { name: "Hacerlo así" })).toBeInViewport()
+    await noSideScroll(page)
+    await shot(page, "no-viene-en-la-columna-390")
+    await proposal.getByRole("button", { name: "Cancelar" }).click()
+    await page.setViewportSize(WIDE)
+    // «Hacerlo así» anota que no viene y reparte lo suyo como se vio.
+    await ask()
+    await proposal.getByRole("button", { name: "Hacerlo así" }).click()
+    await expect(page.getByText(/^Listo: /).first()).toBeVisible()
+    await expect(proposal).toHaveCount(0)
+    expect(await courierOf(orders.monica.id)).not.toBe("Jhon")
+    expect(await courierOf(orders.brenda.id)).not.toBe("Jhon")
+  } finally {
+    // Que otros recorridos lo encuentren repartiendo hoy.
+    await send("DELETE", `/dispatch/absence/${jhonId}`).catch(() => {})
+  }
 })

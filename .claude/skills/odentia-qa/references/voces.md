@@ -162,4 +162,12 @@ Revisa cada tarea con esta lista, y cada falla es un hallazgo:
 
 Lo propio de su informe: **hasta tres propuestas, solo donde una voz tropezó o la medida empeoró**, ordenadas por valor sobre costo. Cada una dice la tarea y quién la hace, cómo es hoy (pasos, saltos y captura), la propuesta (dónde va y qué componente usa), cuánto cambia («de 14 clics a 3») y qué voz tropezó ahí. Usa lo que ya existe, sin pantallas, entidades ni permisos nuevos (lo que pida más va aparte, como idea grande); quita pasos, decisiones o ruido, no agrega botones; y lo que supone de permisos y servicios lo marca para que lo compruebe desarrollo. Si nadie tropezó y la medida no empeoró, lo dice: no inventa propuestas.
 
+**Antes de entregar** (etapa 7 de `odentia-entrega`) es la crítica de diseño y la QA de UX de lo que cambió, siempre, sin esperar los informes de las demás:
+
+- **Fiel al lienzo:** si hay lienzo aprobado, lo abre al lado de la app y recorre sus tableros o pantallas uno por uno, a 390 y a 1440. Cada toque, botón, panel y vuelta atrás debe hacer lo que hace el lienzo; lo que falta, sobra o se comporta distinto es un hallazgo alto, aunque funcione. Con captura del lienzo y de la app.
+- **El mismo componente para lo mismo:** elegir un repartidor, un día, una franja, abrir un formulario o un pedido se hace igual que en el resto de la app; dos controles para el mismo dato en una pantalla, o uno distinto del de las pantallas vecinas, es un hallazgo.
+- **Crítica de diseño:** la lista de arriba (en su sitio, fluido, intuitivo, estados, accesible), dicha sin rodeos: qué se ve mal o no se entiende y por qué.
+
+Su informe empieza por «¿Es como el lienzo?» con sí o no por pantalla. Sin lienzo, compara con la pantalla buena más cercana de la app.
+
 En la mesa arma la propuesta (ver «La propuesta» en `mesa.md`): una o dos formas, con los pasos de cada caso del banco antes y después, la que recomienda y qué pierde la otra.

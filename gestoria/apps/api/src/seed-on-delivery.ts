@@ -245,7 +245,7 @@ export async function seedDemoOnDelivery(tx: Db, storeId: string): Promise<void>
     lines: [{ variantId: blanca, quantity: 1 }],
     district: "150131",
   })
-  await assignCourier(tx, lucia, storeId, brenda.id, { courier: { name: "Jhon" } })
+  await assignCourier(tx, lucia, storeId, brenda.id, { courier: { name: "Jhon Pérez" } })
 
   // Jhon: Yesenia le pagó S/ 229 en efectivo y Gabriela S/ 159 con el POS.
   const yesenia = await create(lucia.userId, {
@@ -267,7 +267,7 @@ export async function seedDemoOnDelivery(tx: Db, storeId: string): Promise<void>
     [yesenia, efectivo],
     [gabriela, pos],
   ] as const) {
-    await assignCourier(tx, lucia, storeId, made.id, { courier: { name: "Jhon" } })
+    await assignCourier(tx, lucia, storeId, made.id, { courier: { name: "Jhon Pérez" } })
     await markShipped(tx, lucia, storeId, made.id, { tracking: null, agency: null })
     await markDelivered(tx, lucia, storeId, made.id, {
       collectedCents: made.totalCents,
@@ -284,7 +284,7 @@ export async function seedDemoOnDelivery(tx: Db, storeId: string): Promise<void>
     lines: [{ variantId: negra, quantity: 1 }],
     district: "150113",
   })
-  await assignCourier(tx, lucia, storeId, melissa.id, { courier: { name: "Jhon" } })
+  await assignCourier(tx, lucia, storeId, melissa.id, { courier: { name: "Jhon Pérez" } })
   await markShipped(tx, lucia, storeId, melissa.id, { tracking: null, agency: null })
   await markMissed(tx, lucia, storeId, melissa.id, {
     motive: "no_quiso",

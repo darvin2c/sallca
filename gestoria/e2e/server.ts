@@ -598,8 +598,11 @@ const account = createServer(async (request, response) => {
   }
   if (request.method === "GET" && url.pathname === "/__cuenta") return json(200, { asked })
   // Cuenta efímera y sin proveedor para recorrer el borrador y el envío desde el navegador.
+  // `?hilo=` y `?nombre=`: otro chat de la misma cuenta, para que dos recorridos no choquen.
   if (url.pathname === "/__inbox" && request.method === "POST") {
     const accountId = "inbox-test-page"
+    const thread = url.searchParams.get("hilo") ?? "123"
+    const name = url.searchParams.get("nombre") ?? "Elena de la Bandeja"
     await db.ownerDb.insert(socialConnection).values({
       storeId: STORE_ID,
       channel: "messenger",
@@ -615,12 +618,12 @@ const account = createServer(async (request, response) => {
         storeId: STORE_ID,
         channel: "messenger",
         channelAccountId: accountId,
-        externalThreadId: "msgr:123",
+        externalThreadId: `msgr:${thread}`,
         handler: "person",
         waitingReason: "Pidió hablar con una persona",
         lastCustomerAt: new Date(),
         createdBy: rosa.id,
-        customerName: "Elena de la Bandeja",
+        customerName: name,
       })
       .returning()
     await db.ownerDb.insert(conversationMessage).values({

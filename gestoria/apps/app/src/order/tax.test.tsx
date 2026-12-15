@@ -135,7 +135,9 @@ describe("Emitir boleta o factura (A8)", () => {
   it("con un total de S/ 700 o menos se emite sin DNI y no manda datos de la clienta", async () => {
     show({ totalCents: 50_000 })
     await openIssue()
-    await userEvent.click(screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement)
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement,
+    )
     await waitFor(() => expect(posts()).toHaveLength(1))
     expect(posts()[0]?.[1]).toEqual({ method: "POST", body: {} })
   })
@@ -143,41 +145,58 @@ describe("Emitir boleta o factura (A8)", () => {
   it("por encima de S/ 700 sin DNI lo dice en el campo y no emite", async () => {
     show()
     await openIssue()
-    await userEvent.click(screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement)
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement,
+    )
     expect(posts()).toHaveLength(0)
     await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "DNI" }).getAttribute("aria-invalid")).toBe("true"),
+      expect(screen.getByRole("textbox", { name: /^DNI/ }).getAttribute("aria-invalid")).toBe(
+        "true",
+      ),
     )
   })
 
-  it("con DNI pide el nombre de la clienta y manda los dos tal cual", async () => {
+  it("con DNI, el nombre ya viene del pedido; si se borra, lo pide; manda los dos tal cual", async () => {
     show()
     await openIssue()
     expect(screen.queryByLabelText("Nombre de la clienta")).toBeNull()
-    await userEvent.type(screen.getByRole("textbox", { name: "DNI" }), "12345678")
-    await userEvent.click(screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement)
+    await userEvent.type(screen.getByRole("textbox", { name: /^DNI/ }), "12345678")
+    const name = screen.getByLabelText("Nombre de la clienta") as HTMLInputElement
+    expect(name.value).toBe("Lucía Quispe")
+    await userEvent.clear(name)
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement,
+    )
     expect(posts()).toHaveLength(0)
     await waitFor(() =>
-      expect(screen.getByLabelText("Nombre de la clienta").getAttribute("aria-invalid")).toBe("true"),
+      expect(screen.getByLabelText("Nombre de la clienta").getAttribute("aria-invalid")).toBe(
+        "true",
+      ),
     )
-    await userEvent.type(screen.getByLabelText("Nombre de la clienta"), "Lucía Quispe")
-    await userEvent.click(screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement)
+    await userEvent.type(screen.getByLabelText("Nombre de la clienta"), "Lucía Quispe Rojas")
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement,
+    )
     await waitFor(() => expect(posts()).toHaveLength(1))
     expect(posts()[0]?.[1]).toEqual({
       method: "POST",
-      body: { dni: "12345678", name: "Lucía Quispe" },
+      body: { dni: "12345678", name: "Lucía Quispe Rojas" },
     })
   })
 
   it("un DNI que no tiene 8 dígitos lo dice en su campo", async () => {
     show()
     await openIssue()
-    await userEvent.type(screen.getByRole("textbox", { name: "DNI" }), "1234")
+    await userEvent.type(screen.getByRole("textbox", { name: /^DNI/ }), "1234")
     await userEvent.type(screen.getByLabelText("Nombre de la clienta"), "Lucía")
-    await userEvent.click(screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement)
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement,
+    )
     expect(posts()).toHaveLength(0)
     await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "DNI" }).getAttribute("aria-invalid")).toBe("true"),
+      expect(screen.getByRole("textbox", { name: /^DNI/ }).getAttribute("aria-invalid")).toBe(
+        "true",
+      ),
     )
   })
 
@@ -185,7 +204,9 @@ describe("Emitir boleta o factura (A8)", () => {
     show({ invoice: { status: "requested" } })
     await openIssue("Emitir factura")
     expect(screen.queryByRole("textbox", { name: "DNI" })).toBeNull()
-    await userEvent.click(screen.getAllByRole("button", { name: "Emitir factura" }).at(-1) as HTMLElement)
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Emitir factura" }).at(-1) as HTMLElement,
+    )
     await waitFor(() => expect(posts()).toHaveLength(1))
   })
 
@@ -193,7 +214,9 @@ describe("Emitir boleta o factura (A8)", () => {
     show({ paid: false, paymentCollection: "on_delivery", totalCents: 5_000 })
     await openIssue()
     expect(screen.getByText("Este pedido aún no está pagado.")).toBeTruthy()
-    await userEvent.click(screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement)
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement,
+    )
     await waitFor(() => expect(posts()).toHaveLength(1))
     expect(posts()[0]?.[1]).toEqual({ method: "POST", body: { allowUnpaid: true } })
   })
@@ -226,14 +249,20 @@ describe("Emitir boleta o factura (A8)", () => {
     })
     show()
     await openIssue()
-    await userEvent.type(screen.getByRole("textbox", { name: "DNI" }), "12345678")
+    await userEvent.type(screen.getByRole("textbox", { name: /^DNI/ }), "12345678")
     await userEvent.type(screen.getByLabelText("Nombre de la clienta"), "Lucía Quispe")
-    await userEvent.click(screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement)
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement,
+    )
     await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(1))
     expect(screen.getByRole("alert").textContent).toBe("SUNAT no responde ahora.")
-    expect((screen.getByRole("textbox", { name: "DNI" }) as HTMLInputElement).value).toBe("12345678")
+    expect((screen.getByRole("textbox", { name: /^DNI/ }) as HTMLInputElement).value).toBe(
+      "12345678",
+    )
     fail = false
-    await userEvent.click(screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement)
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement,
+    )
     await waitFor(() => expect(posts()).toHaveLength(2))
     expect(posts()[1]?.[1]).toEqual(posts()[0]?.[1])
   })
@@ -241,13 +270,16 @@ describe("Emitir boleta o factura (A8)", () => {
   it("al salir bien el DNI y el nombre no se borran", async () => {
     show()
     await openIssue()
-    await userEvent.type(screen.getByRole("textbox", { name: "DNI" }), "12345678")
-    await userEvent.type(screen.getByLabelText("Nombre de la clienta"), "Lucía Quispe")
-    await userEvent.click(screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement)
+    await userEvent.type(screen.getByRole("textbox", { name: /^DNI/ }), "12345678")
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Emitir boleta" }).at(-1) as HTMLElement,
+    )
     await waitFor(() => expect(posts()).toHaveLength(1))
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "DNI" })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: /^DNI/ })).toBeNull())
     await openIssue()
-    expect((screen.getByRole("textbox", { name: "DNI" }) as HTMLInputElement).value).toBe("12345678")
+    expect((screen.getByRole("textbox", { name: /^DNI/ }) as HTMLInputElement).value).toBe(
+      "12345678",
+    )
     expect((screen.getByLabelText("Nombre de la clienta") as HTMLInputElement).value).toBe(
       "Lucía Quispe",
     )
@@ -410,7 +442,9 @@ describe("Nota de crédito y baja (A9)", () => {
     await userEvent.click(submit())
     expect(posts()).toHaveLength(0)
     await waitFor(() =>
-      expect(screen.getByLabelText("Detalle (sale impreso)").getAttribute("aria-invalid")).toBe("true"),
+      expect(screen.getByLabelText("Detalle (sale impreso)").getAttribute("aria-invalid")).toBe(
+        "true",
+      ),
     )
     expect(screen.getByText(/Escribe el motivo/)).toBeTruthy()
   })
@@ -431,9 +465,9 @@ describe("Nota de crédito y baja (A9)", () => {
     await userEvent.click(within(dialog()).getByRole("button", { name: /Emitir por/ }))
     expect(posts()).toHaveLength(0)
     await waitFor(() =>
-      expect(screen.getByLabelText("Cantidad de Zapatilla blanca").getAttribute("aria-invalid")).toBe(
-        "true",
-      ),
+      expect(
+        screen.getByLabelText("Cantidad de Zapatilla blanca").getAttribute("aria-invalid"),
+      ).toBe("true"),
     )
   })
 })

@@ -70,7 +70,7 @@ export const HELP_SCREENS = {
     path: "/dispatch",
     opens: "deliveries",
     purpose:
-      "Lo que sale cada día de la semana, en qué etapa va y quién lo lleva: empacar, pasar a otro día arrastrando, la ruta de cada repartidor, el feriado, la franja llena y el repartidor que no viene.",
+      "Lo que sale cada día de la semana, en qué etapa va y quién lo lleva: por etapa, por repartidor o en el mapa; empacar, pasar a otro día o a otro repartidor arrastrando, la ruta de cada repartidor, el mapa del día con sus paradas, el feriado, la franja llena, el repartidor que no viene y abrir el chat de un pedido.",
     terms: [
       "despachos",
       "entregas",
@@ -90,6 +90,8 @@ export const HELP_SCREENS = {
       "cupo",
       "franja llena",
       "no viene",
+      "mapa",
+      "abrir el chat",
     ],
   },
   pedidos: {
@@ -1310,9 +1312,11 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "despachos",
         q: "¿Dónde veo qué sale cada día y quién lo lleva?",
         a: [
-          "En Despachos: arriba la semana, con cuántas entregas tiene cada día. Desliza de lado, usa las flechas o «Hoy», o toca el día. Cada día va «Por franja», para empacar, o «Por repartidor», para entregar y cerrar; en la computadora también ves «La semana» entera.",
-          "En «En la calle» ves el último punto que el repartidor compartió mientras llevaba pedidos de tu tienda. En un equipo antiguo puedes elegir al repartidor en el mapa sencillo o en la lista para ver sus paradas. La lista indica si pausó, perdió señal o no comparte. Puede entregar en cualquiera de esos casos.",
-          "Cada entrega dice su etapa, con el mismo nombre que en Pedidos, y aparte su cobro. Hoy trae también lo atrasado y lo que no tiene día; lo que espera su pago sale en su día, para verlo venir.",
+          "En Despachos: abre en el día de hoy. Arriba, las flechas cambian de día y «Día | Semana» cambia a la semana entera, un día por columna; tocar un día lo abre. La barra dice cuántas se entregaron de todas las del día.",
+          "El día se mira de tres formas: «Etapas», una columna por etapa (Te toca en entregas, Por empacar, Listas para salir, En camino y Entregadas); «Repartidores», una columna por repartidor con sus paradas en orden, primero «Sin repartidor»; y «Mapa», con la lista a la izquierda, los repartidores a la derecha y cada parada que trae su ubicación. Las dos listas del mapa se minimizan para verlo entero.",
+          "Lo que te toca va arriba, en «Te toca en entregas», y no se repite en su etapa. Empacar va en «Por empacar», con su botón.",
+          "Cada repartidor dice dónde va («Va donde Rocío Vega»), cuántas lleva entregadas y si no comparte su ubicación, con «Escribirle». En el mapa, tocar una parada o su nombre abre su pedido al lado de la lista, y la lista baja hasta él y lo marca.",
+          "Cada entrega dice su etapa, con el mismo nombre que en Pedidos. Hoy trae también lo atrasado y lo que no tiene día; lo que espera su pago sale en su día, para verlo venir.",
         ],
         needs: "deliveries",
         screen: "despachos",
@@ -1321,8 +1325,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "despachos-filtros",
         q: "¿Cómo veo solo una etapa, un repartidor o una zona?",
         a: [
-          "Arriba del día, la tira de etapas dice cuántas hay en cada una: toca una para ver solo esas y tócala otra vez para quitarla. Repartidor, Cobro y Zona filtran igual que en Pedidos, cada opción con su número, y valen también en la semana.",
-          "Al elegir un repartidor aparece «La ruta de» ese repartidor: sus paradas del día en orden, con lo que cobra en cada puerta, el vuelto que lleva a cada una y con cuánto sencillo sale.",
+          "Con «Filtros», arriba: Etapa, Repartidor, Cobro, Zona y Cómo sale (a domicilio, recoge en la tienda o por agencia), cada opción con su número. El botón dice cuántos filtros tienes puestos y «Limpiar» los quita. Valen también en la semana.",
+          "Para ver la ruta de un repartidor, en «Repartidores» mira su columna: sus paradas del día en orden, con lo que cobra en la puerta.",
         ],
         needs: "deliveries",
         screen: "despachos",
@@ -1332,7 +1336,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué hace el botón de cada entrega?",
         a: [
           "Cada entrega es una tarjeta: arriba el pedido, abajo lo que toca. Si te toca algo, tiene su botón («Empacar», «Ver y confirmar», «Elegir cómo sale», «Pasar a otro día»); si no, dice qué sigue solo y quién lo hace.",
-          "Tocar la tarjeta o su botón abre el cajón del pedido, donde se confirma: ningún botón cambia algo solo. En la computadora, en «El día», el cajón se abre al lado; en la semana, encima.",
+          "Tocar la tarjeta abre el pedido; su botón abre además lo que toca hacer, en su propia caja a la izquierda del pedido. Ahí se confirma: ningún botón cambia algo solo. Cada caja se cierra con su ×, y Escape cierra primero la acción. En el celular, primero va la acción, con «Ver el pedido» para ir al pedido.",
+          "En el cajón, «Escribirle» lleva a la conversación de la Bandeja donde se vendió, con el pedido a la vista; desde ahí se hace casi todo lo del pedido. Arriba del chat, «Volver a Despachos» te deja en la misma vista y el mismo día. En la Bandeja, el filtro «Te toca en entregas» muestra los chats con un pedido que te toca, con la misma cifra que Despachos. Sale si el pedido tiene chat y tu rol atiende chats.",
           "Si la clienta paga en efectivo y dijo con cuánto, la tarjeta dice «Lleva vuelto de» y cuánto. Lo que no quiso o no pagó dice «Vuelve a la tienda» con el viaje que va a su saldo, y cuando Caja lo recibe, «De vuelta en la tienda».",
         ],
         needs: "deliveries",
@@ -1363,7 +1368,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo digo quién lleva un pedido?",
         a: [
           "Casi nunca hace falta: el día de la entrega, a las 8 a. m., gestorIA le da cada pedido al repartidor de siempre en esa zona, sin pasar del cupo de cada uno ni dárselo a quien no viene. Si no hay nadie, queda en «Te toca» con «Elegir cómo sale».",
-          "Para cambiarlo, en el cajón del pedido, en ⋯, «Cambiar repartidor»: una persona del equipo o, con «Otro: escribe el nombre», alguien de fuera, que queda para la próxima vez. Lo que se cobre en la puerta queda a nombre de quien lo lleva.",
+          "Para cambiarlo, en el cajón del pedido, en ⋯, «Cambiar repartidor»: toca a uno de los repartidores o, con «Otro…», elige a alguien más del equipo o escribe el nombre de alguien de fuera, que queda para la próxima vez. Lo que se cobre en la puerta queda a nombre de quien lo lleva.",
           "En «Por repartidor», bajo las entregas de cada uno, ves lo que cobra en la puerta y, si ves Caja, lo que ya cobró en efectivo y «Recibí» para recibirle la plata: es lo mismo que en Caja, con la misma cifra y, si no cuadra, la diferencia con su motivo.",
         ],
         needs: "deliveries",
@@ -1405,8 +1410,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "pasar-a",
         q: "¿Cómo paso un pedido a otro día?",
         a: [
-          "Mantén la entrega medio segundo y suéltala en otro día de la tira, en otra franja o en otro repartidor; con el mouse, arrástrala. Soltarla no mueve nada: se abre su cajón con «Pasar a…» ya lleno y ahí lo confirmas.",
-          "Sin arrastrar: toca la entrega y, en ⋯, «Pasar a…». Con el teclado: sobre la entrega, Alt + Intro la levanta, las flechas eligen dónde e Intro la suelta; Escape la deja donde estaba.",
+          "En «Repartidores», arrastra la entrega a otro repartidor; en la semana, a otro día. En el celular, mantenla medio segundo antes. Soltarla no mueve nada: se abre «Pasar a…» ya lleno, y ahí «Confirmar» o «Elegir otro»; con la × queda como estaba. Si ese repartidor ya tiene su cupo lleno en esa franja, te lo avisa, pero puedes pasárselo igual.",
+          "Sin arrastrar: toca la entrega y, en ⋯, «Pasar a…»: elige a quién o qué día, o «Otro día u horario». Con el teclado: sobre la entrega, Alt + Intro la levanta, las flechas eligen dónde e Intro la suelta; Escape la deja donde estaba.",
           "«Que Sofi le avise» viene marcada, con el texto a la vista; si no la marcas, a la clienta no le llega nada. Se puede mientras no sale, y no se anula nada.",
         ],
         needs: "deliveries",
@@ -1436,8 +1441,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "no-viene",
         q: "¿Qué hago si un repartidor no viene?",
         a: [
-          "En Despachos, «Por repartidor», en el ⋯ de su nombre: «no viene hoy» (también en el ⋯ del cajón de una de sus entregas). gestorIA reparte sus entregas de hoy: a otro con lugar lo que cabe y lo demás al día siguiente que repartes, en la misma franja, nunca a un feriado.",
-          "Revísalo y toca «Hacerlo así»: antes no se mueve nada. «Que Sofi le avise» viene marcada para las que cambian de día. Si al final vino, en el mismo ⋯, «Sí vino».",
+          "En Despachos, en «Repartidores», en el ⋯ de su nombre: «no viene hoy» (también en el ⋯ del cajón de una de sus entregas). Arriba de su columna, gestorIA propone cómo repartir sus entregas de hoy: a otro con lugar lo que cabe y lo demás al día siguiente que repartes, en la misma franja, nunca a un feriado.",
+          "Revísalo («Ver cada entrega») y toca «Hacerlo así»: antes no se mueve nada; «Cancelar» lo deja como estaba. «Que Sofi le avise» viene marcada para las que cambian de día. Si al final vino, en el mismo ⋯, «Sí vino».",
         ],
         needs: "deliveries",
         screen: "despachos",

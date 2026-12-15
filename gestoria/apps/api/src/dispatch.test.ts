@@ -163,6 +163,28 @@ describe("Despachos", () => {
     expect(view.days).toHaveLength(21)
   })
 
+  it("cada entrega trae su punto si la dirección lo tiene (el mapa del día); sin él, null", async () => {
+    const withPoint = (
+      await call(
+        "lucia",
+        "POST",
+        `${base}/orders`,
+        order({
+          customerName: "Rocío Vega",
+          address:
+            "Jr. Las Begonias 455, Surco https://www.google.com/maps?q=-12.135200,-76.992700",
+        }),
+      )
+    ).json.order.id as string
+    const rows = (await board()).deliveries as Json[]
+    expect(rows.find((d) => d.id === withPoint)?.point).toEqual([-76.9927, -12.1352])
+    expect(rows.find((d) => d.id === jorge)?.point).toBeNull()
+    // El pedido dice su chat para «Abrir el chat»: anotado sin chat, ninguno.
+    const detail = await call("lucia", "GET", `${base}/orders/${withPoint}`)
+    expect(detail.json.order.chatId).toBeNull()
+    await call("lucia", "POST", `${base}/orders/${withPoint}/cancel`, { reason: "Prueba del mapa" })
+  })
+
   it("«Pasar a…» con franja y un repartidor externo escrito ahí mismo", async () => {
     const wrongSlot = await call("lucia", "POST", `${base}/orders/${jorge}/reschedule`, {
       deliverOn: today,

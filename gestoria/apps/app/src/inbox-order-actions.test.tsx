@@ -285,25 +285,23 @@ describe("la tarjeta del pedido", () => {
     expect(screen.queryByRole("region", { name: "Pago por confirmar" })).toBeNull()
   })
 
-  it("«Elegir repartidor» muestra la lista con sus entregas del día y elige con la operación del cajón", async () => {
+  it("«Elegir repartidor» son las mismas pastillas, con sus entregas del día, y elige con la operación del cajón", async () => {
     mocks.order = orderOf({ state: "to_ship", balance: { dueCents: 0 } as OrderDetail["balance"] })
     mocks.api.mockResolvedValue({
       couriers: [{ id: "k1", dayLoad: 4, absent: false }],
     })
     renderCard()
     await userEvent.click(screen.getByRole("button", { name: "Elegir repartidor" }))
-    const kevin = await screen.findByRole("button", { name: /Kevin Ramos.*4 entregas hoy/ })
-    expect(screen.getByRole("button", { name: /Luis Torres.*0 entregas hoy/ })).toBeTruthy()
+    const kevin = await screen.findByRole("radio", { name: "Kevin Ramos · 4 entregas" })
+    // Solo los repartidores; el resto del equipo se elige en «Otro…», que abre el cajón.
+    expect(screen.queryByRole("radio", { name: /^Luis Torres/ })).toBeNull()
+    expect(screen.getByRole("radio", { name: "Otro…" })).toBeTruthy()
     await userEvent.click(kevin)
     expect(mocks.courierMutate).toHaveBeenCalledWith({
       path: "courier",
       body: { courier: { courierId: "k1" } },
       done: "Listo: lo lleva Kevin Ramos",
     })
-    await userEvent.click(screen.getByRole("button", { name: /Luis Torres/ }))
-    expect(mocks.courierMutate).toHaveBeenLastCalledWith(
-      expect.objectContaining({ body: { courier: { userId: "u-luis" } } }),
-    )
   })
 
   it("un pedido de prueba no tiene botones", () => {

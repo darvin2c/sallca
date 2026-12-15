@@ -11,6 +11,7 @@ import {
 import { and, eq } from "drizzle-orm"
 import type { z } from "zod"
 import type { Person } from "./account.js"
+import { mapsLink } from "./maps-link.js"
 import {
   addReceipt,
   assignCourier,
@@ -125,7 +126,7 @@ export async function seedDemoDispatch(tx: Db, storeId: string): Promise<void> {
   const andres = await create({
     customerName: "Andrés Vega",
     customerPhone: "+51 976 543 210",
-    address: "Calle Schell 310, Miraflores",
+    address: `Calle Schell 310, Miraflores ${mapsLink(-12.1225, -77.0311)}`,
     lines: [{ variantId: z40, quantity: 1 }],
     deliveryMethodId: reparto,
     zone: "Cerca",
