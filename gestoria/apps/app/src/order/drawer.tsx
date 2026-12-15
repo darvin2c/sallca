@@ -64,6 +64,7 @@ import {
   useActionSlot,
   useActionSlotFloating,
   useMediaQuery,
+  useNarrow,
 } from "./action-slot"
 import { ActionPanel } from "./actions"
 import { type Correction, correctionsOf, menuCorrectionsOf } from "./corrections"
@@ -1127,7 +1128,7 @@ function ActionSheet({
   onClose: () => void
   children: ReactNode
 }) {
-  const isMobile = useIsMobile()
+  const isMobile = useNarrow()
   const slot = useActionSlot()
   const floating = useActionSlotFloating()
   const [head, setHead] = useState<{ title: string; description?: string } | null>(null)
@@ -1242,7 +1243,7 @@ export function OrderDrawer({
    */
   narrow?: boolean
 }) {
-  const isMobile = useIsMobile()
+  const isMobile = useNarrow()
   // ¿Va al lado en la página (la fila de Despachos) o encima? Se decide al abrir, igual que el cajón.
   const docked =
     useDockDecision(true, { bounds: { initial: 384, min: 320 }, disabled: !beside }) !== null
