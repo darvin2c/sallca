@@ -85,13 +85,16 @@ export function MapBoard({
   const [peek, setPeek] = useState<string | null>(null)
   const couriersShown = couriersOpen && (!openOrder || !wide || peek === openOrder)
   // «Pedidos» sigue a la vista al abrir un pedido (el pedido se abre a su lado: nada salta ni se
-  // vuelve a armar). Solo se recoge cuando se abre también una acción (no caben las tres cajas y el
-  // mapa); su píldora lo vuelve a abrir.
+  // vuelve a armar) si al lado del pedido todavía queda mapa. Se recoge cuando no queda (una pantalla
+  // de 1366 o menos) o cuando se abre también una acción; su píldora lo vuelve a abrir.
   const [ordersPeek, setOrdersPeek] = useState<string | null>(null)
   const openRef = useRef(openOrder)
   openRef.current = openOrder
   const openAction = typeof search.action === "string" ? search.action : null
-  const ordersShown = ordersOpen && (!openOrder || !openAction || !wide || ordersPeek === openOrder)
+  const [area, setArea] = useState<HTMLDivElement | null>(null)
+  const roomy = useWidth(area) >= PEDIDOS_AND_ORDER_FIT
+  const ordersShown =
+    ordersOpen && (!openOrder || (roomy && !openAction) || !wide || ordersPeek === openOrder)
   // La ruta elegida: la de aquí o, si llegó con `?courier=` (Filtros), la de la dirección.
   const [picked, setPicked] = useState<string | null>(null)
   const inUrl = search.courier
@@ -247,7 +250,7 @@ export function MapBoard({
       {/* El mapa ocupa todo; los paneles flotan encima como cajones (lienzo `v1`): a la izquierda
           Pedidos | la acción | el pedido, a la derecha Repartidores. Entre ellos y alrededor se ve el
           mapa y se puede tocar; el mapa encuadra los puntos en lo que queda libre. */}
-      <div className="relative isolate min-h-0 flex-1">
+      <div ref={setArea} className="relative isolate min-h-0 flex-1">
         {map}
         <div
           ref={setLeftSide}
@@ -952,6 +955,26 @@ function PhoneMap({
  * Cuánto tapan los cajones de un lado del mapa, hasta el borde del más lejano (0 si en ese lado no
  * hay ninguno; la pastilla minimizada no cuenta: es chica y va arriba).
  */
+/**
+ * Ancho del mapa con el que «Pedidos» y el pedido caben lado a lado y todavía se ve mapa: «Pedidos»
+ * (26rem), el pedido (24rem), sus márgenes y unos 260 px de mapa para ver el punto.
+ */
+const PEDIDOS_AND_ORDER_FIT = 1100
+
+/** El ancho de un elemento, y sigue al cambiar. */
+function useWidth(el: HTMLElement | null): number {
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    if (!el) return
+    const measure = () => setWidth(Math.round(el.getBoundingClientRect().width))
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [el])
+  return width
+}
+
 function useCoverWidth(el: HTMLElement | null, side: "left" | "right"): number {
   const [width, setWidth] = useState(0)
   useEffect(() => {

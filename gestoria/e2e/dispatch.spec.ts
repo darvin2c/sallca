@@ -849,6 +849,13 @@ test("el mapa del día muestra a los repartidores, en el celular y en escritorio
   expect(mapBox?.width).toBeGreaterThan(200)
   await reopen.click()
   await expect(couriers).toBeVisible()
+  // En una pantalla de 1280, «Pedidos», el pedido y el mapa no caben: «Pedidos» se recoge en su
+  // píldora para que el punto se vea, y vuelve al tener espacio.
+  await page.setViewportSize({ width: 1280, height: 850 })
+  await expect(orders).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Abrir el panel Pedidos/ })).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 850 })
+  await expect(orders).toBeVisible()
   // Minimizado, un punto lo vuelve a abrir en su fila.
   await page.getByRole("button", { name: "Minimizar el panel Pedidos" }).click()
   await expect(orders).toHaveCount(0)

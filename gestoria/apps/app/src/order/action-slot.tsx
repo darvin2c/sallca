@@ -87,7 +87,6 @@ export const DRAWER_PAIR =
   // en su lugar de la fila: no flota sobre la pantalla ni tapa nada.
   "gap-3 [&>div>aside]:static [&>div>aside]:h-full [&>div>aside]:overflow-hidden [&>div>aside]:rounded-4xl [&>div>aside]:border [&>div>aside]:border-popover [&>div>aside]:bg-popover [&>div>aside]:text-popover-foreground [&>div>aside]:shadow-xl dark:[&>div>aside]:border-border"
 
-/** Si la ventana cumple `query` (y sigue al cambiar de ancho). */
 /**
  * Celular, para decidir dónde va la caja de la acción: como `useIsMobile`, pero un cambio de un
  * instante no la mueve (moverla la vuelve a armar y pierde lo escrito).
@@ -96,6 +95,7 @@ export function useNarrow(): boolean {
   return useMediaQuery("(max-width: 767px)")
 }
 
+/** Si la ventana cumple `query` (y sigue al cambiar de ancho). */
 export function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(() =>
     typeof window === "undefined" ? false : matchMedia(query).matches,
