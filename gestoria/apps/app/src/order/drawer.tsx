@@ -1288,8 +1288,11 @@ function OrderDrawerBody({
       >
         {panel.body}
         {floating ? <FloatingActionSlot /> : null}
+        {/* Pegada al pedido, la acción es hija de su cajón: un cajón que abra (Cambiar el pedido)
+            no queda fuera, y el del pedido no lo vuelve inerte al dibujarse otra vez. */}
+        {floating ? panel.sheet : null}
       </DetailDrawer>
-      {panel.sheet}
+      {floating ? null : panel.sheet}
     </>
   )
 }
