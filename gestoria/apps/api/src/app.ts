@@ -2121,6 +2121,8 @@ export function createApp(deps: AppDeps) {
       return c.json({
         documents: await taxDocumentsOf(deps.ownerDb, id, orderId),
         enabledSince: settings.enabledSince,
+        // Sin proveedor de emisión (la demo, un entorno de prueba): no se ofrece «Emitir boleta».
+        available: Boolean(deps.tax),
         correction:
           role === "owner" || role === "admin"
             ? await correctionOf(deps.ownerDb, id, orderId)
