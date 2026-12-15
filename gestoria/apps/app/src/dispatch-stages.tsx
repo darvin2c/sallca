@@ -66,7 +66,9 @@ export function Cards({ deliveries, drag = false }: { deliveries: Delivery[]; dr
 
 /** «Por empacar» por franja («10–13 h 2»), en el orden del día; lo que no tiene franja, al final. */
 function BySlot({ deliveries }: { deliveries: Delivery[] }) {
-  const groups = Map.groupBy(deliveries, (d) => d.slot?.label ?? "Sin franja")
+  // Por hora de inicio; «Sin franja» al final.
+  const sorted = deliveries.toSorted((a, b) => (a.slot?.start ?? 1440) - (b.slot?.start ?? 1440))
+  const groups = Map.groupBy(sorted, (d) => d.slot?.label ?? "Sin franja")
   const parts: ReactNode[] = []
   for (const [label, list] of groups)
     parts.push(

@@ -213,7 +213,7 @@ export function StopRow({
         aria-current={selected ? "true" : undefined}
         aria-label={`Abrir: ${d.customerName}, pedido ${d.number}. ${STEP[d.step].label}${line ? `. ${line.text}` : ""}. ${below}`}
         onClick={open}
-        className="flex min-h-9 min-w-0 flex-1 flex-col text-left outline-none after:absolute after:inset-0 after:content-['']"
+        className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left outline-none after:absolute after:inset-0 after:content-['']"
       >
         <span className="truncate text-sm font-semibold">
           {d.number} · {d.customerName}

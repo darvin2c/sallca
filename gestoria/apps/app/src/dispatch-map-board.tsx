@@ -15,6 +15,7 @@ import { BOARD_HEIGHT } from "./dispatch-columns"
 import { backCount, DoneBar, liveStateOf, SignalLine } from "./dispatch-couriers"
 import { Elsewhere } from "./dispatch-stages"
 import {
+  counted,
   courierBoard,
   type Delivery,
   type DispatchBoard,
@@ -73,7 +74,9 @@ export function MapBoard({
           <b className="font-semibold text-foreground">
             {withPoint === 0
               ? "Ninguna entrega de este día tiene punto en el mapa."
-              : `Solo ${withPoint} de ${deliveries.length} entregas tienen punto en el mapa.`}
+              : deliveries.length === 1
+                ? "Solo 1 de 1 entrega tiene punto en el mapa."
+                : `Solo ${withPoint} de ${deliveries.length} entregas ${withPoint === 1 ? "tiene" : "tienen"} punto en el mapa.`}
           </b>{" "}
           Las demás tienen la dirección escrita y están en Pedidos.
         </span>
@@ -362,9 +365,7 @@ function Fold({
         />
         {preview ? <Package aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : null}
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="font-semibold">
-            {list.length} {column.title.toLowerCase()}
-          </span>
+          <span className="font-semibold">{counted(list.length, column.one, column.many)}</span>
           {preview && !open ? (
             <span className="truncate text-xs text-muted-foreground">
               {names.join(", ")}

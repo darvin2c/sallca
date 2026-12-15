@@ -25,6 +25,10 @@ export interface Slot {
   label: string
 }
 
+/** Por hora de inicio, como número (no como texto: «9–13 h» va antes de «10–13 h»). */
+export const bySlotStart = <T extends Pick<Slot, "start" | "end">>(slots: T[]): T[] =>
+  slots.toSorted((a, b) => a.start - b.start || a.end - b.end)
+
 /** A quién se le puede asignar: una persona del equipo o un nombre externo que la tienda usó. */
 export interface Courier {
   id: string | null
@@ -254,13 +258,17 @@ export function followLine(
  */
 export type Stage = "todo" | "pack" | "ready" | "out" | "done"
 
-export const STAGES: { key: Stage; title: string }[] = [
-  { key: "todo", title: "Te toca en entregas" },
-  { key: "pack", title: "Por empacar" },
-  { key: "ready", title: "Listas para salir" },
-  { key: "out", title: "En camino" },
-  { key: "done", title: "Entregadas" },
+/** `one` y `many`: tras una cifra («1 lista para salir», «3 entregadas»). */
+export const STAGES: { key: Stage; title: string; one: string; many: string }[] = [
+  { key: "todo", title: "Te toca en entregas", one: "te toca", many: "te tocan" },
+  { key: "pack", title: "Por empacar", one: "por empacar", many: "por empacar" },
+  { key: "ready", title: "Listas para salir", one: "lista para salir", many: "listas para salir" },
+  { key: "out", title: "En camino", one: "en camino", many: "en camino" },
+  { key: "done", title: "Entregadas", one: "entregada", many: "entregadas" },
 ]
+
+/** «1 entrega», «3 entregas»: la cifra con su palabra en singular o plural. */
+export const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /**
  * Dónde va cada paso del servidor (el de Pedidos, `order-steps.ts`) cuando nada te toca: lo que
@@ -299,6 +307,8 @@ export function stageOf(d: Pick<Delivery, "toDo" | "step">): Stage {
 export interface StageColumn {
   key: Stage
   title: string
+  one: string
+  many: string
   deliveries: Delivery[]
   /** Las de esta etapa que están en «Te toca en entregas»: se nombran, no se repiten. */
   elsewhere: Delivery[]

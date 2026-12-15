@@ -16,7 +16,7 @@ import {
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import { CalendarClock, UserRound } from "lucide-react"
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { LiveCourier } from "../../api/src/couriers-live"
 import { useLiveCouriers } from "./couriers-live"
 import { CardContext } from "./dispatch-card"
@@ -222,6 +222,25 @@ export function DispatchPage() {
       drawer.open(d.id, task?.action ?? undefined, extraOf(d.toDo))
     }
   }
+  // Al llegar con `?order=` («Ver en Despachos» de la Bandeja): la tarjeta queda marcada y su
+  // columna baja hasta ella, en la vista que se abra. Una vez por pedido y vista, cuando ya está.
+  const reached = useRef("")
+  useEffect(() => {
+    const key = `${openOrder}/${show}/${week}`
+    if (!openOrder || reached.current === key || !deliveries.some((d) => d.id === openOrder)) return
+    reached.current = key
+    setMarked(openOrder)
+    // Dos cuadros: la sección del mapa que la tiene se abre al marcarla.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        document.querySelector(`[data-delivery="${CSS.escape(openOrder)}"]`)?.scrollIntoView({
+          block: "nearest",
+          inline: "nearest",
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        }),
+      ),
+    )
+  }, [openOrder, show, week, deliveries])
   // Las mismas funciones en cada vuelta: el mapa no vuelve a poner sus puntos por cada render.
   const latest = useRef({ stop: onStopNow, courier: (id: string) => setSearch({ courier: id }) })
   latest.current = { stop: onStopNow, courier: (id: string) => setSearch({ courier: id }) }
@@ -482,7 +501,10 @@ function Progress({
         <b className="text-base font-semibold tabular-nums">
           {delivered} de {total}
         </b>{" "}
-        <span className="text-muted-foreground">entregadas{week ? " esta semana" : ""}</span>
+        <span className="text-muted-foreground">
+          {total === 1 ? "entregada" : "entregadas"}
+          {week ? " esta semana" : ""}
+        </span>
       </p>
       <span
         aria-hidden

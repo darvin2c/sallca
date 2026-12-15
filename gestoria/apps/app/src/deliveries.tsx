@@ -36,7 +36,14 @@ import { z } from "zod"
 import { MoneyInput } from "./fields"
 import { api } from "./lib/api"
 import { CASH_KEY } from "./lib/cash"
-import { type Courier, DISPATCH_KEY, noticeLink, noticeText, type Slot } from "./lib/dispatch"
+import {
+  bySlotStart,
+  type Courier,
+  DISPATCH_KEY,
+  noticeLink,
+  noticeText,
+  type Slot,
+} from "./lib/dispatch"
 import { firstName, HOME_KEY, longDay } from "./lib/home"
 import {
   type Balance,
@@ -351,11 +358,14 @@ const slotKey = (slot: Pick<Slot, "start" | "end"> | null) =>
 /** «Sin franja» en el formulario. */
 const NO_SLOT = "sin"
 
-/** Las franjas para elegir: las de la tienda y la que ya tiene, aunque la tienda la haya quitado. */
+/**
+ * Las franjas para elegir: las de la tienda y la que ya tiene, aunque la tienda la haya quitado,
+ * por hora de inicio.
+ */
 function slotOptions(slots: Slot[], current: Slot | null): Slot[] {
-  return current && !slots.some((s) => slotKey(s) === slotKey(current))
-    ? [...slots, current]
-    : slots
+  return bySlotStart(
+    current && !slots.some((s) => slotKey(s) === slotKey(current)) ? [...slots, current] : slots,
+  )
 }
 
 function slotOf(key: string, options: Slot[]): Slot | null {

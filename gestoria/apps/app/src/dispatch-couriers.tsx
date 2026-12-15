@@ -123,7 +123,7 @@ export function DoneBar({ done, total }: { done: number; total: number }) {
         />
       </span>
       <span className="sr-only">
-        {done} de {total} entregadas
+        {done} de {total} {total === 1 ? "entregada" : "entregadas"}
       </span>
     </span>
   )

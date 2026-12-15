@@ -1031,17 +1031,19 @@ export function useOrderPanel({
             <>
               {/* Lo que vuelve a la tienda dice primero qué pasó, antes de elegir su día. */}
               {action === "reschedule" && isBack(order) ? <DoorBlock order={order} /> : null}
-              <ActionPanel
-                // Soltarla otra vez en otro lado vuelve a llenar «Pasar a…» con lo nuevo.
-                key={`${action}-${paymentId ?? ""}-${caseId ?? ""}-${topic ?? ""}-${action === "reschedule" && destination ? JSON.stringify(destination) : ""}`}
-                order={order}
-                action={action}
-                paymentId={paymentId}
-                caseId={caseId}
-                topicId={topic}
-                chargeId={chargeId}
-                destination={action === "reschedule" ? destination : undefined}
-              />
+              <ActionInView key={`${action}-${destination ? JSON.stringify(destination) : ""}`}>
+                <ActionPanel
+                  // Soltarla otra vez en otro lado vuelve a llenar «Pasar a…» con lo nuevo.
+                  key={`${action}-${paymentId ?? ""}-${caseId ?? ""}-${topic ?? ""}-${action === "reschedule" && destination ? JSON.stringify(destination) : ""}`}
+                  order={order}
+                  action={action}
+                  paymentId={paymentId}
+                  caseId={caseId}
+                  topicId={topic}
+                  chargeId={chargeId}
+                  destination={action === "reschedule" ? destination : undefined}
+                />
+              </ActionInView>
             </>
           ) : following && !task ? (
             <CaseFollowOf caseId={following} order={order} />
@@ -1095,6 +1097,52 @@ export function useOrderPanel({
 }
 
 /** El pedido en el cajón: encima de la pantalla, o al lado en el día de Despachos. */
+/**
+ * Al abrir una acción, el cajón baja hasta su formulario y pone el foco en su primer campo: con el
+ * motivo arriba, el formulario quedaba bajo el pliegue sin ninguna señal. Sin animación si la persona
+ * prefiere movimiento reducido. Envuelve al `ActionPanel`; con otra acción se vuelve a montar.
+ */
+/** La caja que se desplaza alrededor (la del `ScrollArea` del cajón), no la página. */
+function scrollerOf(el: HTMLElement): HTMLElement | null {
+  for (let at = el.parentElement; at && at !== document.body; at = at.parentElement) {
+    const { overflowY } = getComputedStyle(at)
+    if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight)
+      return at
+  }
+  return null
+}
+
+function ActionInView({ children }: { children: ReactNode }) {
+  const mark = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // Un rato después: el formulario ya está dibujado y el cajón terminó de abrir (y de poner su
+    // foco). Solo se desplaza el cajón, no la página.
+    const timer = window.setTimeout(() => {
+      const form = mark.current
+      if (!form) return
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      const box = scrollerOf(form)
+      if (box) {
+        const top =
+          form.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 16
+        box.scrollTo({ top, behavior: still ? "auto" : "smooth" })
+      }
+      const field = form.querySelector<HTMLElement>(
+        "input:not([type=hidden]):not([disabled]), select, textarea, [role=radio], [role=combobox], button[aria-pressed]",
+      )
+      const target = field ?? form.querySelector<HTMLElement>("h2, h3, legend")
+      if (target && !field) target.tabIndex = -1
+      target?.focus({ preventScroll: true })
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [])
+  return (
+    <div ref={mark} className="scroll-mt-4">
+      {children}
+    </div>
+  )
+}
+
 export function OrderDrawer({
   beside = false,
   narrow = false,

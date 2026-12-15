@@ -14,6 +14,7 @@ import { NothingHere, StopCard, StopRow, whoOf } from "./dispatch-card"
 import { BOARD_HEIGHT } from "./dispatch-columns"
 import { Cards, Elsewhere } from "./dispatch-stages"
 import {
+  counted,
   type Delivery,
   type DispatchBoard,
   type StageColumn,
@@ -99,7 +100,7 @@ function DayHead({ day, list, holiday, today, onDay }: DayProps) {
     <button
       type="button"
       onClick={() => onDay(day)}
-      aria-label={`Abrir el día ${cap}${near ? `, ${near}` : ""}: ${holiday ? `feriado, ${holiday}. ` : ""}${n} ${n === 1 ? "entrega" : "entregas"}, ${done} entregadas`}
+      aria-label={`Abrir el día ${cap}${near ? `, ${near}` : ""}: ${holiday ? `feriado, ${holiday}. ` : ""}${counted(n, "entrega", "entregas")}, ${counted(done, "entregada", "entregadas")}`}
       className={cn(
         "flex min-h-14 w-full flex-col items-start gap-1 px-3 py-3 text-left outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         isToday && "bg-primary-soft/60",
@@ -125,7 +126,9 @@ function DayHead({ day, list, holiday, today, onDay }: DayProps) {
               style={{ width: `${(done / n) * 100}%` }}
             />
           </span>
-          <span className="text-xs text-muted-foreground tabular-nums">{done} entregadas</span>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {counted(done, "entregada", "entregadas")}
+          </span>
         </span>
       ) : null}
     </button>
@@ -275,7 +278,7 @@ function WeekDayItem(props: DayProps) {
           </span>
           <span className="text-sm text-muted-foreground">
             {list.length
-              ? `${list.length} ${list.length === 1 ? "entrega" : "entregas"} · ${done} entregadas`
+              ? `${counted(list.length, "entrega", "entregas")} · ${counted(done, "entregada", "entregadas")}`
               : "Sin entregas"}
           </span>
         </span>

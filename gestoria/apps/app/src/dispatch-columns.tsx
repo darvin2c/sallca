@@ -105,7 +105,7 @@ export function ColumnsFrame({
   return <ColumnPager labels={labels}>{children}</ColumnPager>
 }
 
-/** En el celular: una columna a la vez, con la de al lado asomando, flechas y «1 de 5». */
+/** En el celular: una columna a la vez, con la de al lado asomando, flechas y «‹ 1 de 5 ›». */
 function ColumnPager({ labels, children }: { labels: string[]; children: ReactNode }) {
   const viewport = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
@@ -153,8 +153,9 @@ function ColumnPager({ labels, children }: { labels: string[]; children: ReactNo
           <ChevronLeft aria-hidden />
         </Button>
         <p className="min-w-0 flex-1 truncate text-center text-sm" aria-live="polite">
-          <b className="font-semibold">{labels[at]}</b>
-          <span className="ml-2 text-muted-foreground">
+          {/* El nombre ya está en la columna: aquí solo «1 de 5» (el lector oye también el nombre). */}
+          <span className="sr-only">{labels[at]}, </span>
+          <span className="text-muted-foreground tabular-nums">
             {at + 1} de {count}
           </span>
         </p>
