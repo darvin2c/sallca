@@ -158,7 +158,7 @@ test("Lorena: con cuánto paga deja el vuelto y «Entregado» trae «Recibí» l
   await as("rosa")
   await page.setViewportSize(DESKTOP)
   await page.goto(`${BASE}/orders?order=${orders.lorena.id}`)
-  const drawer = page.getByRole("dialog", { name: `Lorena Puerta · ${orders.lorena.number}` })
+  const drawer = page.getByRole("dialog", { name: `Pedido ${orders.lorena.number}` })
   const door = drawer.getByRole("region", { name: "En la puerta" })
   await expect(door.getByText("Kevin cobra")).toBeVisible()
   await expect(door.getByText("S/ 229")).toBeVisible()
@@ -200,7 +200,7 @@ test("Melissa no quiso recibirlo: el viaje va a su saldo y «Perdonar el cargo»
   await as("rosa")
   await page.setViewportSize(DESKTOP)
   await page.goto(`${BASE}/orders?order=${orders.melissa.id}&action=not_delivered`)
-  const drawer = page.getByRole("dialog", { name: `Melissa Puerta · ${orders.melissa.number}` })
+  const drawer = page.getByRole("dialog", { name: `Pedido ${orders.melissa.number}` })
   await drawer.getByRole("radio", { name: "No quiso recibirlo" }).click()
   // Antes de confirmar: dónde queda el producto, el viaje y lo que dirá Sofi.
   await expect(drawer.getByText("Vuelve a la tienda con Jhon")).toBeVisible()

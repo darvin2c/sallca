@@ -211,7 +211,7 @@ test("Andrea pide un cambio en el cajón, se aprueba, llega a la tienda y se rev
   // Entregado no se corrige: en el ⋯, «Pedir un cambio o devolución», en el cajón.
   await page.getByRole("button", { name: "Más opciones", exact: true }).click()
   await page.getByRole("menuitem", { name: "Pedir un cambio o devolución" }).click()
-  const drawer = page.getByRole("dialog", { name: `Andrea Vuelta · ${order.number}` })
+  const drawer = page.getByRole("dialog", { name: `Pedido ${order.number}` })
   await expect(drawer.getByRole("heading", { name: "Pedir un cambio o devolución" })).toBeVisible()
   // Lo único que llevó ya va marcado; falta por qué, lo que se lleva y cómo vuelve.
   await expect(drawer.getByRole("checkbox", { name: /Sandalia de vuelta 38/ })).toBeChecked()
@@ -335,7 +335,7 @@ test("Daniela devuelve la suya y prefiere su dinero: «Ya lo devolví» la cierr
   await page.setViewportSize(PHONE)
   await page.goto(`${BASE}/orders/${order.id}`)
   await page.getByRole("main").getByRole("button", { name: "Revisar" }).click()
-  const drawer = page.getByRole("dialog", { name: `Daniela Vuelta · ${order.number}` })
+  const drawer = page.getByRole("dialog", { name: `Pedido ${order.number}` })
   await expect(drawer.getByText("Daniela recupera S/ 129: anota si eligió saldo a favor o su dinero.")).toBeVisible()
   await drawer.getByRole("button", { name: "Guardar la revisión" }).click()
   await expect(drawer.getByText("Elige lo que ella eligió: saldo a favor o su dinero")).toBeVisible()
@@ -415,7 +415,7 @@ test("un reclamo de «Te toca» se cierra con lo que se resolvió; sin pedido, t
   await shot(page, "reclamo-te-toca-escritorio")
   await lorena.getByRole("button", { name: "Ver el reclamo: Lorena Vuelta" }).click()
   // El cajón del pedido, con el reclamo: el motivo, lo que dijo y su historia.
-  const drawer = page.getByRole("dialog", { name: `Lorena Vuelta · ${order.number}` })
+  const drawer = page.getByRole("dialog", { name: `Pedido ${order.number}` })
   await expect(drawer.getByRole("heading", { name: "Reclamo de Lorena" })).toBeVisible()
   await expect(drawer.getByText("La caja llegó aplastada", { exact: true })).toBeVisible()
   await expect(drawer.getByText("«la caja vino toda chancada»").first()).toBeVisible()

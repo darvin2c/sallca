@@ -178,7 +178,7 @@ test("la fila abre la página; «Ver y confirmar» confirma lo que llegó y Sofi
   const confirm = page.getByRole("button", { name: "Ver y confirmar" })
   await confirm.focus()
   await page.keyboard.press("Enter")
-  const drawer = page.getByRole("dialog", { name: `Carla Cajón · ${orders.carla.number}` })
+  const drawer = page.getByRole("dialog", { name: `Pedido ${orders.carla.number}` })
   await expect(drawer.getByText("¿Cuánto llegó?")).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(drawer).toHaveCount(0)
@@ -226,7 +226,7 @@ test("«Te toca · N» abre las tarjetas; empacar se confirma en el cajón y se 
   await expect(card.getByText("Empácalo: sale hoy")).toBeVisible()
   await shot(page, "pedido-te-toca-escritorio")
   await card.getByRole("button", { name: "Empacar: Lucero Cajón" }).click()
-  const drawer = page.getByRole("dialog", { name: `Lucero Cajón · ${orders.lucero.number}` })
+  const drawer = page.getByRole("dialog", { name: `Pedido ${orders.lucero.number}` })
   await expect(drawer.getByText("Va en el paquete")).toBeVisible()
   // Al cerrar el cajón, se vuelve a «Te toca».
   await page.keyboard.press("Escape")
@@ -297,7 +297,7 @@ test("a 390 px con el dedo, el botón de una fila abre el cajón y no actúa sol
   await page
     .getByRole("button", { name: `Empacar: Lucero Cajón, pedido ${orders.lucero.number}` })
     .tap()
-  const drawer = page.getByRole("dialog", { name: `Lucero Cajón · ${orders.lucero.number}` })
+  const drawer = page.getByRole("dialog", { name: `Pedido ${orders.lucero.number}` })
   await expect(drawer.getByText("Va en el paquete")).toBeVisible()
   // Los botones van fijos abajo; nada se empacó todavía.
   await expect(drawer.getByRole("button", { name: "Listo: se lo di a Kevin" })).toBeVisible()

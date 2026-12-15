@@ -134,7 +134,7 @@ test("Andrea cambia a la 38 sin anular, pasa a mañana y se deshace su pago", as
   await page.setViewportSize(DESKTOP)
   // La captura y su confirmación, en el cajón del pedido.
   await page.goto(`${BASE}/orders/${order.id}?action=proof`)
-  const sheet = surface(page, new RegExp(`^Andrea Castillo · ${order.number}$`))
+  const sheet = surface(page, `Pedido ${order.number}`)
   await expect(sheet).toBeVisible()
   await sheet.getByLabel("Monto").fill("139")
   await sheet.getByRole("button", { name: "Anotar la captura" }).click()
@@ -226,7 +226,7 @@ test("Jorge no contestó: «No se entregó» lo pasa a mañana, con su motivo", 
 
   await page.setViewportSize(PHONE)
   await page.goto(`${BASE}/orders/${order.id}?action=not_delivered`)
-  const sheet = surface(page, new RegExp(`^Jorge Paredes · ${order.number}$`))
+  const sheet = surface(page, `Pedido ${order.number}`)
   await expect(
     sheet.getByRole("heading", { name: `No se entregó · ${order.number} Jorge Paredes` }),
   ).toBeVisible()

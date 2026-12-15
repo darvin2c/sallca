@@ -238,7 +238,7 @@ test.describe("«Te toca» en Calzados Rosa", () => {
 
     // «Ver y confirmar» abre el cajón del pedido con su captura: nunca se confirma a ciegas.
     await camila.getByRole("button", { name: "Ver y confirmar" }).click()
-    const sheet = surface(page, /^Camila Ríos · \d+$/)
+    const sheet = surface(page, /^Pedido \d+$/)
     await expect(sheet.getByRole("img", { name: "Captura del pago" })).toBeVisible()
     await shot(page, "inicio-ver-y-confirmar-escritorio")
     await sheet.getByRole("button", { name: /^Confirmar S\// }).click()
