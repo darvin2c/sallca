@@ -106,7 +106,13 @@ export interface DispatchBoard {
   couriers: BoardCourier[]
   deliveries: Delivery[]
   steps: Partial<Record<OrderStep, number>>
-  facets: { courier: FacetOption[]; charge: FacetOption[]; zone: FacetOption[] }
+  facets: {
+    courier: FacetOption[]
+    charge: FacetOption[]
+    zone: FacetOption[]
+    /** Cómo sale: «home», «pickup» o «agency». */
+    how: FacetOption[]
+  }
   route: {
     courierId: string
     name: string
@@ -121,11 +127,27 @@ export interface DispatchBoard {
 
 export const DISPATCH_KEY = (storeId: string) => ["despachos", storeId]
 
-/** Los filtros de Despachos en la dirección: los de Pedidos y la etapa. */
-export const FILTER_KEYS = ["courier", "charge", "zone", "step", "q"] as const
-const DISPATCH_KEYS = ["day", "view", "sort", "center", ...FILTER_KEYS] as const
+/** Los filtros de Despachos en la dirección: los de Pedidos, la etapa y cómo sale. */
+export const FILTER_KEYS = ["step", "courier", "charge", "zone", "how", "q"] as const
 
-/** Lo que Despachos lee de la dirección (`validateSearch` de la ruta). */
+/** Cómo se mira el día: por etapa (predeterminado), por repartidor o en el mapa. */
+export type DayShow = "stages" | "couriers" | "map"
+
+/** «Cómo sale», en palabras: la forma de entrega de cada pedido. */
+export const HOW_LABELS: Record<string, string> = {
+  home: "A domicilio",
+  pickup: "La recoge en la tienda",
+  agency: "Por agencia",
+}
+
+const DISPATCH_KEYS = ["day", "view", "show", ...FILTER_KEYS] as const
+
+/**
+ * Lo que Despachos lee de la dirección (`validateSearch` de la ruta): el día, «Semana»
+ * (`view=week`), cómo se mira el día (`show`) y los filtros. Las de antes llevan a lo de ahora:
+ * `center=map` y «En la calle» (`view=street`) son el mapa, y «Por repartidor» (`sort=courier`),
+ * «Repartidores».
+ */
 export function dispatchSearch(search: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {}
   for (const key of DISPATCH_KEYS) {
@@ -133,11 +155,13 @@ export function dispatchSearch(search: Record<string, unknown>): Record<string, 
     if ((typeof value === "string" && value) || typeof value === "number") out[key] = String(value)
   }
   if (out.day && !/^\d{4}-\d{2}-\d{2}$/.test(out.day)) delete out.day
-  if (out.view && out.view !== "day" && out.view !== "week" && out.view !== "street")
-    delete out.view
-  if (out.sort && out.sort !== "slot" && out.sort !== "courier") delete out.sort
-  // Al centro del día, en escritorio: «Repartidores» (sin la clave) o el mapa.
-  if (out.center && out.center !== "map") delete out.center
+  if (!out.show) {
+    if (search.center === "map" || search.view === "street") out.show = "map"
+    else if (search.sort === "courier") out.show = "couriers"
+  }
+  if (out.view !== "week") delete out.view
+  if (out.show !== "couriers" && out.show !== "map") delete out.show
+  if (out.how && !(out.how in HOW_LABELS)) delete out.how
   return out
 }
 
@@ -148,19 +172,6 @@ export const mondayOf = (day: string) => weekDates(day)[0] ?? day
 /** La clave de una franja: «840-1080»; sin franja, null. La de la dirección y la de soltar. */
 export const slotKeyOf = (slot: Pick<Slot, "start" | "end"> | null) =>
   slot ? `${slot.start}-${slot.end}` : null
-
-/** Las franjas del tablero: las de la tienda y las que ya quitó pero todavía tienen algo. */
-export function boardSlots(deliveries: Delivery[], slots: Slot[]): Slot[] {
-  const known = new Map(slots.map((slot) => [slotKeyOf(slot), slot]))
-  for (const d of deliveries)
-    if (d.slot && !known.has(slotKeyOf(d.slot))) known.set(slotKeyOf(d.slot), d.slot)
-  return [...known.values()].sort((a, b) => a.start - b.start || a.end - b.end)
-}
-
-/** Los lugares de una franja de un día, si se saben. */
-export function placeOf(board: Pick<DispatchBoard, "places">, day: string, slot: Slot | null) {
-  return slot ? (board.places[`${day}/${slotKeyOf(slot)}`] ?? null) : null
-}
 
 /** Lo que pide una persona: tiene su botón. */
 export const needsSomeone = (d: Pick<Delivery, "toDo">) => d.toDo !== null
@@ -237,118 +248,155 @@ export function followLine(
   return d.step === "delivered" ? follow.text : `${follow.label}: ${follow.text}`
 }
 
-/** Una sección del día: una franja, «No se entregó» o «Por agencia o sin franja». */
-export interface DaySection {
-  key: string
+/**
+ * Las columnas de «Etapas» y las secciones de un día en la semana, en orden: lo que te toca y después
+ * el camino de la entrega. Cada pedido va en una sola.
+ */
+export type Stage = "todo" | "pack" | "ready" | "out" | "done"
+
+export const STAGES: { key: Stage; title: string }[] = [
+  { key: "todo", title: "Te toca en entregas" },
+  { key: "pack", title: "Por empacar" },
+  { key: "ready", title: "Listas para salir" },
+  { key: "out", title: "En camino" },
+  { key: "done", title: "Entregadas" },
+]
+
+/**
+ * Dónde va cada paso del servidor (el de Pedidos, `order-steps.ts`) cuando nada te toca: lo que
+ * todavía no sale de la tienda, lo que ya puede salir (también lo que volvió y espera otro día), lo
+ * que está en la calle y lo hecho. La pantalla no decide el paso: solo lo ubica.
+ */
+const STAGE_OF_STEP: Record<OrderStep, Exclude<Stage, "todo">> = {
+  to_pay: "pack",
+  to_confirm: "pack",
+  paid: "pack",
+  preparing: "pack",
+  to_ship: "ready",
+  to_pick_up: "ready",
+  not_delivered: "ready",
+  at_store: "ready",
+  on_the_way: "out",
+  returning: "out",
+  delivered: "done",
+  picked_up: "done",
+  cancelled: "done",
+}
+
+/** La etapa de su paso, sin mirar lo que toca. */
+export const stepStage = (step: OrderStep) => STAGE_OF_STEP[step]
+
+/**
+ * Dónde va una entrega: si algo te toca (del servidor, `toDo`), en «Te toca en entregas»; empacar
+ * es justo lo de «Por empacar», así que va ahí con su botón.
+ */
+export function stageOf(d: Pick<Delivery, "toDo" | "step">): Stage {
+  if (d.toDo?.kind === "pack") return "pack"
+  if (d.toDo) return "todo"
+  return stepStage(d.step)
+}
+
+export interface StageColumn {
+  key: Stage
   title: string
-  slot: Slot | null
-  /** «No se entregó»: sale primero y en rojo. */
-  missed: boolean
   deliveries: Delivery[]
+  /** Las de esta etapa que están en «Te toca en entregas»: se nombran, no se repiten. */
+  elsewhere: Delivery[]
+}
+
+/** Las cinco columnas de «Etapas», cada pedido una sola vez. */
+export function stageColumns(deliveries: Delivery[]): StageColumn[] {
+  const by = Map.groupBy(deliveries, stageOf)
+  const todo = by.get("todo") ?? []
+  return STAGES.map((stage) => ({
+    ...stage,
+    deliveries: by.get(stage.key) ?? [],
+    elsewhere: stage.key === "todo" ? [] : todo.filter((d) => stepStage(d.step) === stage.key),
+  }))
 }
 
 /**
- * El día por franja (tablero 05): primero «No se entregó», después cada franja de la tienda (también
- * vacía, para soltar ahí), las que la tienda ya quitó y tienen algo, y «Por agencia o sin franja».
+ * Cada pedido una vez: en la semana, uno que no se entregó y se pasó a otro día sale en los dos; se
+ * queda en el último, donde todavía se mueve.
  */
-export function slotSections(deliveries: Delivery[], slots: Slot[]): DaySection[] {
-  const missed = deliveries.filter((d) => d.missed && !d.missed.resolved)
-  const rest = deliveries.filter((d) => !(d.missed && !d.missed.resolved))
-  const loose = rest.filter((d) => !d.slot)
-  return [
-    ...(missed.length
-      ? [
-          {
-            key: "no-se-entrego",
-            title: "No se entregó",
-            slot: null,
-            missed: true,
-            deliveries: missed,
-          },
-        ]
-      : []),
-    ...boardSlots(rest, slots).map((slot) => ({
-      key: slotKeyOf(slot) ?? "",
-      title: slot.label,
-      slot,
-      missed: false,
-      deliveries: rest.filter((d) => slotKeyOf(d.slot) === slotKeyOf(slot)),
-    })),
-    ...(loose.length
-      ? [
-          {
-            key: "sin-franja",
-            title: "Por agencia o sin franja",
-            slot: null,
-            missed: false,
-            deliveries: loose,
-          },
-        ]
-      : []),
-  ]
+export function onceEach(deliveries: Delivery[]): Delivery[] {
+  const last = new Map(deliveries.map((d) => [d.id, d]))
+  return deliveries.filter((d) => last.get(d.id) === d)
 }
 
-/** Un grupo del día por repartidor: él, «Por agencia» o «Sin repartidor». */
-export interface CourierGroup {
-  key: string
-  title: string
-  courier: BoardCourier | null
+/** Lo que va arriba: cuántas hay, cuántas se entregaron, y lo que dice la leyenda. */
+export function progressOf(steps: DispatchBoard["steps"]) {
+  const total = Object.values(steps).reduce((sum, n) => sum + (n ?? 0), 0)
+  return {
+    total,
+    delivered: (steps.delivered ?? 0) + (steps.picked_up ?? 0),
+    onTheWay: steps.on_the_way ?? 0,
+    returning: steps.returning ?? 0,
+  }
+}
+
+/** Un repartidor en «Repartidores»: lo suyo en el orden de su ruta (el del servidor). */
+export interface CourierColumn {
+  courier: BoardCourier
   deliveries: Delivery[]
+  /** Cuántas ya entregó. */
+  done: number
+  /** Ese día no viene (lo suyo se reparte con «No viene hoy»). */
+  absent: boolean
 }
 
 /**
- * El día por repartidor (tablero 07): cada repartidor con lo suyo, en el orden de su ruta (el del
- * servidor), y los que salen ese día aunque no lleven nada todavía (para soltarle algo; hoy, también
- * quien no vino); después «Por agencia» y «Sin repartidor».
+ * «Repartidores»: primero «Sin repartidor» (a domicilio sin asignar, lo que recogen en la tienda y la
+ * agencia), después una columna por quien lleva algo, y aparte quien está libre ese día y quien no
+ * viene.
  */
-export function courierGroups(
-  deliveries: Delivery[],
-  couriers: BoardCourier[],
-  day: string,
-  today: string,
-): CourierGroup[] {
-  const withSome = new Set(deliveries.map((d) => d.courierId))
-  return [
-    ...couriers
-      // Hoy, también quien no vino: su ⋯ deja ver o deshacer «No viene hoy».
-      .filter(
-        (c) => withSome.has(c.id) || day === today || (day > today && !c.absent.includes(day)),
-      )
-      .map((c) => ({
-        key: c.id,
-        title: c.name,
-        courier: c,
-        deliveries: deliveries.filter((d) => d.courierId === c.id),
-      })),
-    {
-      key: "agencia",
-      title: "Por agencia",
-      courier: null,
-      deliveries: deliveries.filter((d) => d.deliveryType === "ParcelService" && !d.courierId),
+export function courierBoard(deliveries: Delivery[], couriers: BoardCourier[], day: string) {
+  const loose = deliveries.filter((d) => !d.courierId)
+  const columns: CourierColumn[] = []
+  const free: BoardCourier[] = []
+  const away: BoardCourier[] = []
+  for (const courier of couriers) {
+    const own = deliveries.filter((d) => d.courierId === courier.id)
+    const absent = courier.absent.includes(day)
+    if (own.length)
+      columns.push({
+        courier,
+        deliveries: own,
+        done: own.filter((d) => stepStage(d.step) === "done").length,
+        absent,
+      })
+    else if (absent) away.push(courier)
+    else free.push(courier)
+  }
+  return {
+    none: {
+      home: loose.filter((d) => d.deliveryType === "DeliveryModeOwnFleet"),
+      pickup: loose.filter((d) => d.deliveryType === "OnSitePickup"),
+      agency: loose.filter((d) => d.deliveryType === "ParcelService"),
+      count: loose.length,
     },
-    {
-      key: "sin",
-      title: "Sin repartidor",
-      courier: null,
-      deliveries: deliveries.filter((d) => d.deliveryType !== "ParcelService" && !d.courierId),
-    },
-  ].filter((g) => g.courier !== null || g.deliveries.length > 0)
+    columns,
+    free,
+    away,
+  }
 }
 
-/**
- * Cómo se nombra cada parada en el mapa y en «Repartidores»: la inicial de quien la lleva y su
- * número en su ruta («K3», el mismo orden de «Por repartidor»); lo entregado, con ✓ («K✓»); sin
- * repartidor o por agencia, «?».
- */
-export function stopTags(groups: CourierGroup[]): Map<string, string> {
-  const tags = new Map<string, string>()
-  for (const group of groups)
-    group.deliveries.forEach((d, i) => {
-      if (tags.has(d.id)) return
-      const initial = group.courier?.name.trim().charAt(0).toUpperCase()
-      tags.set(d.id, !initial ? "?" : d.step === "delivered" ? `${initial}✓` : `${initial}${i + 1}`)
-    })
-  return tags
+/** «Hoy, lun 14 dic», «Mañana, mar 15 dic» o «Jue 17 dic»: el día en la flecha de arriba. */
+export function dayButton(day: string, today: string): string {
+  const near = dayName(day, today)
+  const short = new Intl.DateTimeFormat("es-PE", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  })
+    .format(new Date(`${day}T12:00:00Z`))
+    .replaceAll(".", "")
+    .replace(",", "")
+  const cap = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
+  return near === "hoy" || near === "mañana" || near === "ayer"
+    ? `${cap(near)}, ${short}`
+    : cap(short)
 }
 
 /** «Jueves 27 de noviembre · hoy». */

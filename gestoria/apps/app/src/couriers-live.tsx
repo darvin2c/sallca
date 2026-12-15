@@ -1,7 +1,6 @@
-import { EmptyState, ErrorState, LoadingState } from "@shared/ui-patterns"
+import { LoadingState } from "@shared/ui-patterns"
 import { useQuery } from "@tanstack/react-query"
-import { Truck } from "lucide-react"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { LiveCourier } from "../../api/src/couriers-live"
 import {
   backgroundLoader,
@@ -10,16 +9,14 @@ import {
   useShapes,
 } from "./delivery-settings/data"
 import { api } from "./lib/api"
-import { money } from "./lib/store"
-import { courierPins } from "./map/courier-pins"
 import { closeMap, type Engine, hasWebGL2, hostIn, openMap } from "./map/open"
 import type { CourierView, Pin } from "./map/types"
-import { COURIERS_HINT, MapBoundary, MapUnavailable } from "./map/unavailable"
+import { COURIERS_HINT, MapUnavailable } from "./map/unavailable"
 
 /**
- * Un mapa con puntos: el de «En la calle» y el de las paradas del día en Despachos. MapLibre y, en
- * un equipo sin WebGL2 o donde no se puede armar, Leaflet sobre los distritos y avenidas de la
- * tienda. Sin ninguno, se dice y queda la lista. Se encuadra una vez, con los primeros puntos: los
+ * Un mapa con puntos: el de las paradas del día en Despachos, con los repartidores en la calle.
+ * MapLibre y, en un equipo sin WebGL2 o donde no se puede armar, Leaflet sobre los distritos y
+ * avenidas de la tienda. Sin ninguno, se dice y queda la lista. Se encuadra una vez, con los primeros puntos: los
  * que llegan después no mueven lo que la persona está mirando.
  */
 export function PinMap({
@@ -27,6 +24,7 @@ export function PinMap({
   pins,
   label,
   className = "h-72 lg:h-[60vh]",
+  fill = false,
 }: {
   storeId: string
   /** Lo que se dibuja; cambiarlo (otra referencia) vuelve a ponerlos. */
@@ -34,6 +32,8 @@ export function PinMap({
   label: string
   /** El alto de la caja del mapa. */
   className?: string
+  /** Ocupa todo el alto de donde está (el mapa del día, entre sus dos paneles). */
+  fill?: boolean
 }) {
   const container = useRef<HTMLDivElement>(null)
   const view = useRef<CourierView | null>(null)
@@ -89,8 +89,14 @@ export function PinMap({
   }, [engine, pins])
   if (engine === null) return <MapUnavailable className="self-start" hint={COURIERS_HINT} />
   return (
-    <section aria-label={label} className="flex min-w-0 flex-col gap-2" data-map={engine}>
-      <div className={`relative isolate overflow-hidden rounded-lg border ${className}`}>
+    <section
+      aria-label={label}
+      className={`flex min-w-0 flex-col gap-2 ${fill ? "h-full" : ""}`}
+      data-map={engine}
+    >
+      <div
+        className={`relative isolate overflow-hidden ${fill ? "min-h-0 flex-1" : `rounded-lg border ${className}`}`}
+      >
         <div ref={container} className="size-full" />
         {engine ? null : (
           <div className="absolute inset-0 grid place-items-center">
@@ -101,25 +107,6 @@ export function PinMap({
       {engine === "leaflet" ? <OwnBackground storeId={storeId} view={view} /> : null}
     </section>
   )
-}
-
-/** El mapa de «En la calle»: los repartidores y, del elegido, sus paradas numeradas. */
-function CourierMap({
-  storeId,
-  rows,
-  selected,
-  choose,
-}: {
-  storeId: string
-  rows: LiveCourier[]
-  selected: string | null
-  choose: (id: string) => void
-}) {
-  const pins = useMemo(
-    () => courierPins(rows, selected, choose, Date.now()),
-    [rows, selected, choose],
-  )
-  return <PinMap storeId={storeId} pins={pins} label="Mapa de repartidores" />
 }
 
 /** Sin mapa de calles: los distritos y avenidas de la tienda, pedidos solo cuando hacen falta. */
@@ -162,101 +149,4 @@ export function useLiveCouriers(storeId: string, enabled = true) {
     gcTime: 0,
     enabled,
   })
-}
-
-export default function CouriersLive({ storeId, timeZone }: { storeId: string; timeZone: string }) {
-  const [selected, setSelected] = useState<string | null>(null)
-  // Estable: el mapa vuelve a poner sus puntos solo cuando cambia algo de verdad.
-  const choose = useCallback((id: string) => setSelected(id), [])
-  const query = useLiveCouriers(storeId)
-  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-  if (!query.data) return <LoadingState message="Buscando repartidores" />
-  if (!query.data.length)
-    return (
-      <EmptyState
-        icon={Truck}
-        title="Nadie está en la calle con tus pedidos"
-        description="Cuando un repartidor salga con un pedido tuyo, aparecerá aquí."
-      />
-    )
-  const time = (at: string) =>
-    new Intl.DateTimeFormat("es-PE", { timeZone, hour: "numeric", minute: "2-digit" }).format(
-      new Date(at),
-    )
-  return (
-    <section className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-      {query.data.some((row) => row.lat !== null || row.stops.some((stop) => stop.point)) && (
-        <MapBoundary hint={COURIERS_HINT} className="self-start">
-          <CourierMap storeId={storeId} rows={query.data} selected={selected} choose={choose} />
-        </MapBoundary>
-      )}
-      <ul className="divide-y">
-        {query.data.map((row) => (
-          <li key={row.id} className="py-3">
-            <h2>
-              <button
-                type="button"
-                className="min-h-11 font-semibold underline"
-                aria-expanded={selected === row.id}
-                onClick={() => setSelected(selected === row.id ? null : row.id)}
-              >
-                {row.name}
-              </button>
-            </h2>
-            <p>
-              {row.pausedAt
-                ? `En pausa desde ${time(row.pausedAt)}${row.reason === "lunch" ? " · Almuerzo" : row.reason === "personal" ? " · Algo personal" : ""}`
-                : !row.recordedAt
-                  ? "No comparte su ubicación"
-                  : Date.now() - Date.parse(row.recordedAt) > 180000
-                    ? `Sin señal · último punto a las ${time(row.recordedAt)}`
-                    : `En camino · visto a las ${time(row.recordedAt)}`}
-            </p>
-            <p>
-              {row.stops.length} por entregar{" "}
-              {row.stops.some((stop) => stop.zone) &&
-                " · Zona: " +
-                  [...new Set(row.stops.map((stop) => stop.zone).filter(Boolean))].join(", ")}
-            </p>
-            {row.batteryLow && <p>Batería baja</p>}
-            {row.accuracy !== null && row.accuracy >= 100 && (
-              <p>Ubicación aproximada · a unos {Math.round(row.accuracy)} m</p>
-            )}
-            {row.mocked && <p>Android indica que esta ubicación puede no ser real.</p>}
-            {selected === row.id && (
-              <>
-                <ol className="list-decimal pl-6">
-                  {row.stops.map((stop) => (
-                    <li key={stop.code}>
-                      {stop.code} · {stop.name} ·{" "}
-                      {stop.charge === "paid"
-                        ? "Pagado"
-                        : stop.charge === "on_delivery"
-                          ? `Cobrar ${money(stop.due, stop.currency)}`
-                          : "Falta cobrar"}
-                    </li>
-                  ))}
-                </ol>
-                {row.phone && (
-                  <a className="mr-3 inline-block py-2 underline" href={`tel:${row.phone}`}>
-                    Llamar
-                  </a>
-                )}
-              </>
-            )}
-            {row.lat !== null && row.lng !== null && (
-              <a
-                className="inline-block py-2 underline"
-                target="_blank"
-                rel="noreferrer"
-                href={`https://www.google.com/maps/search/?api=1&query=${row.lat},${row.lng}`}
-              >
-                Abrir en Google Maps
-              </a>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
 }

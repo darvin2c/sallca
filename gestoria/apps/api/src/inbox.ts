@@ -16,10 +16,14 @@ import { z } from "zod"
 import type { Person } from "./account.js"
 import { linkedChatsIn } from "./conversation-history.js"
 import { conversationRecordsIn, mergeCustomersIn } from "./customers.js"
+import { dispatchBoard, inDispatchToDo } from "./dispatch.js"
+import { toDoIn } from "./home.js"
+import { stepSql } from "./order-steps.js"
 import { logEvent } from "./orders.js"
 import { can } from "./permissions.js"
 import { isTeachableTopic, NOT_KNOWN_PREFIX, teachSofiIn } from "./sofi/knowledge.js"
 import { inStore, StoreError } from "./stores.js"
+import { storeClockIn } from "./time.js"
 
 /** La pregunta que se guarda: las palabras de la clienta, o la del tema si no caben o no sirven. */
 function questionToTeach(said: string, reason: string) {
@@ -76,7 +80,7 @@ export function inboxSearch(storeId: string, raw: string) {
 
 export async function inbox(db: Db, person: Person, storeId: string, search = "") {
   const match = inboxSearch(storeId, search)
-  return inStore(db, person, storeId, "sales.handle", async (tx) => {
+  return inStore(db, person, storeId, "sales.handle", async (tx, role) => {
     const links = tx
       .select({
         chatId: saleOrder.conversationId,
@@ -143,6 +147,44 @@ export async function inbox(db: Db, person: Person, storeId: string, search = ""
         ),
       )
       .orderBy(desc(conversation.updatedAt), desc(conversation.id))
+    // El pedido de cada chat con su etapa y lo que le toca a quien mira: lo mismo que Despachos
+    // (`toDoIn`, `stepSql`), sin otra cuenta. Un chat con varios pedidos enseña el que pide algo, si
+    // no el que sigue abierto y, si no, el último.
+    const { today } = await storeClockIn(tx, storeId)
+    type OrderToDo = Extract<Awaited<ReturnType<typeof toDoIn>>[number], { orderId: string }>
+    const toDoBy = new Map<string, OrderToDo>()
+    for (const item of await toDoIn(tx, storeId, role, today, "pedidos"))
+      if ("orderId" in item && typeof item.orderId === "string" && !toDoBy.has(item.orderId))
+        toDoBy.set(item.orderId, item as OrderToDo)
+    const ordered = await tx.execute<{
+      chat: string
+      id: string
+      code: string
+      step: string
+      open: boolean
+    }>(sql`
+      select o.conversation_id::text as chat, o.id::text as id, o.code, ${stepSql("o", today)} as step,
+        o.state not in ('delivered','cancelled') as open
+      from sale_order o
+      where o.store_id = ${storeId} and o.test = false and o.conversation_id is not null
+        and o.state <> 'cancelled'
+        and (o.state <> 'delivered' or o.created_at > now() - interval '120 days')
+      order by o.created_at desc`)
+    const orderOf = new Map<string, (typeof ordered)[number]>()
+    const rank = (o: (typeof ordered)[number]) => (toDoBy.has(o.id) ? 2 : o.open ? 1 : 0)
+    for (const o of ordered) {
+      const had = orderOf.get(o.chat)
+      if (!had || rank(o) > rank(had)) orderOf.set(o.chat, o)
+    }
+    const withOrder = chats.map((row) => {
+      const o = orderOf.get(row.id)
+      return {
+        ...row,
+        order: o
+          ? { id: o.id, number: o.code, step: o.step, toDo: toDoBy.get(o.id) ?? null }
+          : null,
+      }
+    })
     // Con búsqueda, `chats` trae lo hallado en las tres pestañas y `found` cuántos hay en cada una.
     const found = { waiting: 0, sofi: 0, closed: 0 }
     for (const row of chats)
@@ -155,8 +197,26 @@ export async function inbox(db: Db, person: Person, storeId: string, search = ""
       .select({ lostAt: storeWhatsapp.lostAt })
       .from(storeWhatsapp)
       .where(eq(storeWhatsapp.storeId, storeId))
+    // «Te toca en entregas»: la cifra de Despachos hoy (`dispatchBoard` e `inDispatchToDo`), no
+    // lo cargado en la lista. Sin permiso de repartir no hay cifra.
+    let toDoCount: number | null = null
+    let toDoWithoutChat = 0
+    let toDoOrderIds: string[] = []
+    if (can(role, "deliveries")) {
+      const board = await dispatchBoard(db, person, storeId, {}).catch(() => null)
+      if (board) {
+        const due = board.deliveries.filter(inDispatchToDo)
+        const withChat = new Set(ordered.map((o) => o.id))
+        toDoCount = due.length
+        toDoOrderIds = due.map((d) => d.id)
+        toDoWithoutChat = due.filter((d) => !withChat.has(d.id)).length
+      }
+    }
     return {
-      chats,
+      toDoCount,
+      toDoWithoutChat,
+      toDoOrderIds,
+      chats: withOrder,
       found: match ? found : null,
       connected: status?.connected === true,
       whatsappLostAt: line?.lostAt ? line.lostAt.toISOString() : null,

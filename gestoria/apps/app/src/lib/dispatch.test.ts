@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest"
 import {
   type BoardCourier,
   boardCharge,
-  courierGroups,
+  courierBoard,
   type Delivery,
+  dayButton,
   dayTitle,
   dispatchSearch,
   followLine,
@@ -11,9 +12,11 @@ import {
   mondayOf,
   noticeLink,
   noticeText,
+  onceEach,
   pickupLine,
-  slotSections,
-  stopTags,
+  progressOf,
+  stageColumns,
+  stageOf,
   weekOf,
   weekRange,
   whereText,
@@ -83,59 +86,76 @@ const courier = (over: Partial<BoardCourier> = {}): BoardCourier => ({
 })
 
 const money = (cents: number) => `S/ ${cents / 100}`
-const MORNING = { start: 540, end: 780, label: "9–13 h" }
-const EVENING = { start: 1080, end: 1260, label: "18–21 h" }
 
-describe("el día por franja", () => {
-  it("primero «No se entregó», cada franja de la tienda (también vacía) y al final la agencia", () => {
+describe("las etapas del día", () => {
+  const pack = { kind: "pack" } as unknown as Delivery["toDo"]
+  const pay = { kind: "payment" } as unknown as Delivery["toDo"]
+  it("cada pedido en una sola columna: lo que te toca primero, empacar en «Por empacar»", () => {
     const list = [
-      delivery({ number: "0156", slot: EVENING }),
-      delivery({ number: "0155", slot: null, deliveryType: "ParcelService" }),
-      delivery({ number: "0150" }),
-      delivery({
-        number: "0142",
-        missed: { reason: "No contestó", at: null, resolved: false },
-      }),
-      // Una franja que la tienda ya quitó sigue con lo que la tiene.
-      delivery({ number: "0160", slot: { start: 600, end: 700, label: "10–11:40 h" } }),
+      delivery({ number: "1", step: "preparing", toDo: pack }),
+      delivery({ number: "2", step: "to_confirm", toDo: pay }),
+      delivery({ number: "3", step: "to_ship" }),
+      delivery({ number: "4", step: "on_the_way" }),
+      delivery({ number: "5", step: "returning" }),
+      delivery({ number: "6", step: "delivered" }),
+      // Entregado, pero algo te toca (la devolución): va en «Te toca» y su columna lo nombra.
+      delivery({ number: "7", step: "delivered", toDo: pay }),
+      delivery({ number: "8", step: "to_pay" }),
     ]
-    expect(
-      slotSections(list, [MORNING, { start: 840, end: 1080, label: "14–18 h" }, EVENING]).map(
-        (s) => [s.title, s.deliveries.map((d) => d.number)],
-      ),
-    ).toEqual([
-      ["No se entregó", ["0142"]],
-      ["9–13 h", ["0150"]],
-      ["10–11:40 h", ["0160"]],
-      ["14–18 h", []],
-      ["18–21 h", ["0156"]],
-      ["Por agencia o sin franja", ["0155"]],
+    const columns = stageColumns(list)
+    expect(columns.map((c) => [c.title, c.deliveries.map((d) => d.number)])).toEqual([
+      ["Te toca en entregas", ["2", "7"]],
+      ["Por empacar", ["1", "8"]],
+      ["Listas para salir", ["3"]],
+      ["En camino", ["4", "5"]],
+      ["Entregadas", ["6"]],
     ])
+    expect(columns.map((c) => c.elsewhere.map((d) => d.number))).toEqual([[], ["2"], [], [], ["7"]])
+    expect(stageOf(delivery({ step: "picked_up" }))).toBe("done")
+  })
+
+  it("en la semana, un pedido que salió en dos días queda en el último", () => {
+    const list = [
+      delivery({ number: "1", day: "2026-11-25" }),
+      delivery({ number: "2", day: "2026-11-25" }),
+      delivery({ number: "1", day: "2026-11-27" }),
+    ]
+    expect(onceEach(list).map((d) => `${d.number}/${d.day}`)).toEqual([
+      "2/2026-11-25",
+      "1/2026-11-27",
+    ])
+  })
+
+  it("la barra cuenta lo entregado sobre todo lo del día, con lo que dice el servidor", () => {
+    expect(
+      progressOf({ delivered: 14, picked_up: 1, on_the_way: 3, returning: 2, preparing: 18 }),
+    ).toEqual({ total: 38, delivered: 15, onTheWay: 3, returning: 2 })
   })
 })
 
-describe("el día por repartidor", () => {
-  it("cada uno con lo suyo; los que salen ese día aunque no lleven nada; la agencia y sin repartidor", () => {
+describe("los repartidores del día", () => {
+  it("sin repartidor por cómo sale; una columna por quien lleva algo; aparte el libre y el que no viene", () => {
     const list = [
       delivery({ number: "1" }),
-      delivery({ number: "2", courierId: null, courierName: null }),
-      delivery({ number: "3", courierId: null, courierName: null, deliveryType: "ParcelService" }),
+      delivery({ number: "2", step: "delivered" }),
+      delivery({ number: "3", courierId: null, courierName: null }),
+      delivery({ number: "4", courierId: null, courierName: null, deliveryType: "ParcelService" }),
+      delivery({ number: "5", courierId: null, courierName: null, deliveryType: "OnSitePickup" }),
     ]
-    const couriers = [courier(), courier({ id: "jhon", name: "Jhon" })]
-    expect(
-      courierGroups(list, couriers, TODAY, TODAY).map((g) => [g.title, g.deliveries.length]),
-    ).toEqual([
-      ["Kevin", 1],
-      ["Jhon", 0],
-      ["Por agencia", 1],
-      ["Sin repartidor", 1],
+    const couriers = [
+      courier(),
+      courier({ id: "jhon", name: "Jhon" }),
+      courier({ id: "lucia", name: "Lucía", absent: [TODAY] }),
+    ]
+    const board = courierBoard(list, couriers, TODAY)
+    expect(board.columns.map((c) => [c.courier.name, c.deliveries.length, c.done])).toEqual([
+      ["Kevin", 2, 1],
     ])
-    // Hoy sale también quien no vino (para deshacerlo); otro día, quien no viene y no lleva nada no
-    // sale; un día que pasó, solo quien llevó algo.
-    const away = [courier(), courier({ id: "jhon", name: "Jhon", absent: [TODAY, "2026-11-28"] })]
-    expect(courierGroups([], away, TODAY, TODAY).map((g) => g.title)).toEqual(["Kevin", "Jhon"])
-    expect(courierGroups([], away, "2026-11-28", TODAY).map((g) => g.title)).toEqual(["Kevin"])
-    expect(courierGroups([], couriers, "2026-11-20", TODAY)).toEqual([])
+    expect([board.none.home, board.none.pickup, board.none.agency].map((l) => l.length)).toEqual([
+      1, 1, 1,
+    ])
+    expect(board.free.map((c) => c.name)).toEqual(["Jhon"])
+    expect(board.away.map((c) => c.name)).toEqual(["Lucía"])
   })
 })
 
@@ -234,13 +254,28 @@ describe("los días y la dirección", () => {
     expect(weekRange("2026-11-23").toLowerCase()).toBe("23 – 29 nov")
     expect(weekRange("2026-11-30").toLowerCase()).toBe("30 nov – 6 dic")
     expect(dayTitle("2026-11-26", TODAY)).toBe("Jueves 26 de noviembre · hoy")
+    expect(dayButton("2026-11-26", TODAY)).toBe("Hoy, jue 26 nov")
+    expect(dayButton("2026-11-27", TODAY)).toBe("Mañana, vie 27 nov")
+    expect(dayButton("2026-11-30", TODAY)).toBe("Lun 30 nov")
   })
 
   it("lee de la dirección solo lo que entiende", () => {
     expect(
-      dispatchSearch({ day: "2026-11-27", view: "mes", sort: "courier", courier: "none", x: "1" }),
-    ).toEqual({ day: "2026-11-27", sort: "courier", courier: "none" })
+      dispatchSearch({ day: "2026-11-27", view: "mes", show: "x", courier: "none", x: "1" }),
+    ).toEqual({ day: "2026-11-27", courier: "none" })
+    expect(dispatchSearch({ view: "week", show: "map", how: "agency" })).toEqual({
+      view: "week",
+      show: "map",
+      how: "agency",
+    })
+    expect(dispatchSearch({ how: "moto" })).toEqual({})
     expect(dispatchSearch({ dia: "mañana" })).toEqual({})
+  })
+
+  it("las direcciones de antes llevan a lo de ahora", () => {
+    expect(dispatchSearch({ center: "map" })).toEqual({ show: "map" })
+    expect(dispatchSearch({ view: "street" })).toEqual({ show: "map" })
+    expect(dispatchSearch({ sort: "courier" })).toEqual({ show: "couriers" })
   })
 })
 
@@ -304,24 +339,5 @@ describe("el pago contra entrega y los recojos", () => {
     expect(followLine(kiara)).toBe("Sigue solo: Kevin lo recoge de 9–13 h y le toma una foto.")
     // Lo demás, como en Pedidos.
     expect(boardCharge(delivery(), money)).toEqual({ text: "Pagado", tone: "ok" })
-  })
-})
-
-describe("las paradas en el mapa y en «Repartidores»", () => {
-  it("la inicial de quien la lleva y su número en su ruta; lo entregado con ✓; sin repartidor, ?", () => {
-    const list = [
-      delivery({ number: "1", step: "delivered" }),
-      delivery({ number: "2" }),
-      delivery({ number: "3", courierId: "jhon", courierName: "Jhon" }),
-      delivery({ number: "4", courierId: null, courierName: null }),
-    ]
-    const couriers = [courier(), courier({ id: "jhon", name: "jhon vega" })]
-    const tags = stopTags(courierGroups(list, couriers, TODAY, TODAY))
-    expect([...tags.entries()]).toEqual([
-      ["1", "K✓"],
-      ["2", "K2"],
-      ["3", "J1"],
-      ["4", "?"],
-    ])
   })
 })

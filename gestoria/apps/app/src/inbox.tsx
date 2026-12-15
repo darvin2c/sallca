@@ -2,6 +2,7 @@ import {
   Avatar,
   AvatarBadge,
   AvatarFallback,
+  Badge,
   Button,
   cn,
   InputGroup,
@@ -34,6 +35,7 @@ import { Link, useRouter, useSearch } from "@tanstack/react-router"
 import {
   ArrowLeft,
   Banknote,
+  ChevronLeft,
   MapPin,
   MessageCircle,
   PanelRight,
@@ -63,6 +65,7 @@ import {
   untilWords,
   whenShort,
 } from "./inbox-chat"
+import { OrderPanelColumn, OrderSheet } from "./inbox-order"
 import { type PanelRequest, ReviewPaymentContext } from "./inbox-panel"
 import { AnswerQuestion, linesOf, useWaitingQuestions, type WaitingLine } from "./inbox-questions"
 import { ReplyForm, TemplatesDrawer } from "./inbox-reply"
@@ -70,8 +73,12 @@ import { ReplyingTo, replyExtras } from "./inbox-replying"
 import { CustomerPanel } from "./inbox-side"
 import { messageDomId, Thread, type ThreadMark } from "./inbox-thread"
 import { api } from "./lib/api"
+import { taskOf } from "./lib/my-turn"
+import { STEP } from "./lib/order-steps"
+import { dayName, storeToday } from "./lib/orders"
 import type { ConversationView } from "./lib/sofi"
 import { money } from "./lib/store"
+import { useOrderDrawer, useOrderDrawerInPage } from "./order/drawer"
 import type { OrderDraft } from "./orders"
 import { Caja, OpenCajaContext } from "./sell"
 import { SofiOrb } from "./storefront/sofi-orb"
@@ -87,6 +94,27 @@ const BACK_TO: Record<string, { name: string; to: string }> = {
   customers: { name: "Clientes", to: "/s/$id/customers" },
   cash: { name: "Caja", to: "/s/$id/cash" },
   home: { name: "Inicio", to: "/s/$id" },
+}
+
+/**
+ * Dónde se quedó Despachos, dicho corto: «Repartidores, hoy». Sale de su dirección (`view`, `sort`,
+ * `day`), la que se guarda en `?back=` al abrir el chat desde un pedido.
+ */
+export function dispatchWords(search: string, timeZone: string): string | null {
+  if (!search) return null
+  const params = new URLSearchParams(search)
+  const view = params.get("view")
+  const place =
+    view === "week"
+      ? "La semana"
+      : view === "street"
+        ? "En la calle"
+        : params.get("sort") === "courier"
+          ? "Repartidores"
+          : "Por franja"
+  const day = params.get("day")
+  const today = storeToday(timeZone)
+  return `${place}, ${day ? dayName(day, today).replace(/\.$/, "") : "hoy"}`
 }
 
 export function InboxPage() {
@@ -107,11 +135,20 @@ function Inbox() {
   // viene, y «Volver a…» deja aquella pantalla como estaba (es el paso de atrás del historial).
   const raw = useSearch({ strict: false }) as Record<string, unknown>
   const router = useRouter()
-  const back = typeof raw.from === "string" ? BACK_TO[raw.from] : undefined
+  const backTo = typeof raw.from === "string" ? BACK_TO[raw.from] : undefined
+  const backSearch = typeof raw.back === "string" ? raw.back : ""
+  const backWords =
+    backTo && raw.from === "dispatch" ? dispatchWords(backSearch, store.timeZone) : null
   const [selected, select] = useState<string | null>(() =>
     typeof raw.chat === "string" ? raw.chat : null,
   )
   const [sheet, setSheet] = useState(false)
+  // El pedido del costado: el que se abrió (`?order=`, desde la ficha o una acción) o el del chat.
+  // El cajón del armazón se calla mientras tanto: el pedido se ve aquí, en la misma pieza.
+  const urlOrder = typeof raw.order === "string" ? raw.order : null
+  useOrderDrawerInPage(urlOrder !== null)
+  const orderDrawer = useOrderDrawer()
+  const [sideTab, setSideTab] = useState<"order" | "customer">("order")
   const [templates, setTemplates] = useState(false)
   const [files, setFiles] = useState<Record<string, { id: string; file: File }>>({})
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
@@ -139,7 +176,14 @@ function Inbox() {
   const list = useQuery({
     queryKey: listKey,
     queryFn: () =>
-      api<{ chats: Chat[]; connected: boolean; whatsappLostAt?: string | null }>(`${base}/inbox`),
+      api<{
+        chats: Chat[]
+        connected: boolean
+        whatsappLostAt?: string | null
+        toDoCount?: number | null
+        toDoWithoutChat?: number
+        toDoOrderIds?: string[]
+      }>(`${base}/inbox`),
     refetchInterval: 4000,
   })
   const chat = list.data?.chats.find((row) => row.id === selected)
@@ -200,14 +244,30 @@ function Inbox() {
   const matches = (row: Chat) => !needle || Boolean(found.data?.has(row.id))
   const rowsOf = (g: Group) =>
     firstOfCustomer((list.data?.chats ?? []).filter((row) => groupOf(row) === g && matches(row)))
-  const attentions = rowsOf(group)
+  // «Te toca en entregas»: los chats cuyo pedido espera algo de quien mira, de cualquier pestaña
+  // salvo cerradas. Lo que toca lo dice el servidor (`order.toDo`, el mismo dato de Despachos).
+  const [onlyToDo, setOnlyToDo] = useState(false)
+  const toDoRows = firstOfCustomer(
+    (list.data?.chats ?? []).filter(
+      (row) =>
+        row.order?.toDo &&
+        (list.data?.toDoOrderIds ? list.data.toDoOrderIds.includes(row.order.id) : !row.closedAt) &&
+        matches(row),
+    ),
+  )
+  // La cifra es la de Despachos (la dice el servidor); las que no tienen chat se dicen aparte.
+  const toDoCount = list.data?.toDoCount ?? toDoRows.length
+  const withoutChat = list.data?.toDoWithoutChat ?? 0
+  const attentions = onlyToDo ? toDoRows : rowsOf(group)
+  const today = storeToday(store.timeZone)
   // Con búsqueda, lo que coincide en las otras pestañas se avisa con un atajo a cada una.
-  const elsewhere = needle
-    ? groups
-        .filter((g) => g !== group)
-        .map((g) => ({ group: g, count: rowsOf(g).length }))
-        .filter((g) => g.count > 0)
-    : []
+  const elsewhere =
+    needle && !onlyToDo
+      ? groups
+          .filter((g) => g !== group)
+          .map((g) => ({ group: g, count: rowsOf(g).length }))
+          .filter((g) => g.count > 0)
+      : []
   const threadKey = ["inbox-thread", store.id, meId, selected]
   const thread = useQuery({
     queryKey: threadKey,
@@ -268,6 +328,9 @@ function Inbox() {
   })
   const open = (id: string) => {
     select(id)
+    // Otro chat, su pedido: lo que se había abierto del anterior no pasa.
+    if (urlOrder) orderDrawer.reset()
+    setSideTab("order")
     setSheet(false)
     setAnnotating(null)
     setOrdering(null)
@@ -319,12 +382,24 @@ function Inbox() {
   const reviewPayment = (orderId: string) => {
     if (!chat) return
     setPanelRequest({ chatId: chat.id, orderId, n: Date.now() })
+    setSideTab("customer")
     if (!(desktop && sideFits)) setSheet(true)
     else if (!sideShown) {
       setSideShown(true)
       writeSideShown(true)
     }
   }
+  // Se abrió un pedido (desde la ficha o una acción): el costado lo muestra, donde esté la ficha.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: solo cuando cambia el pedido abierto.
+  useEffect(() => {
+    if (!urlOrder) return
+    setSideTab("order")
+    if (!(desktop && sideFits)) setSheet(true)
+    else if (!sideShown) {
+      setSideShown(true)
+      writeSideShown(true)
+    }
+  }, [urlOrder])
   const taking = !chat?.assignedToMe || Boolean(chat?.closedAt)
   const canWrite = Boolean(chat?.canReply && !chat.closedAt)
   // Lo que Sofi no supo: marcado en el chat de cada persona que preguntó, y en su fila de la lista.
@@ -476,6 +551,17 @@ function Inbox() {
             })}
           </TabsList>
         </Tabs>
+        <Button
+          type="button"
+          size="sm"
+          variant={onlyToDo ? "default" : "outline"}
+          aria-pressed={onlyToDo}
+          className="min-h-11 w-fit sm:min-h-8"
+          onClick={() => setOnlyToDo((now) => !now)}
+        >
+          Te toca en entregas
+          <span className="tabular-nums"> · {toDoCount}</span>
+        </Button>
         <InputGroup>
           <InputGroupAddon>
             <Search aria-hidden />
@@ -524,7 +610,7 @@ function Inbox() {
           <LoadingState message="Cargando chats" />
         ) : list.isError ? (
           <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-        ) : attentions.length ? (
+        ) : attentions.length || (onlyToDo && withoutChat > 0) ? (
           <ul className="flex flex-col p-1.5">
             {attentions.map((row) => (
               <li key={row.id}>
@@ -534,6 +620,7 @@ function Inbox() {
                   draft={drafts[row.id]?.text}
                   waiting={row.marks ?? 0}
                   currency={store.currency}
+                  today={today}
                   onOpen={() => open(row.id)}
                 />
               </li>
@@ -541,6 +628,17 @@ function Inbox() {
             {elsewhere.length ? (
               <li>
                 <ElsewhereNote groups={elsewhere} onPick={setGroup} />
+              </li>
+            ) : null}
+            {onlyToDo && withoutChat > 0 ? (
+              <li>
+                <Link
+                  className="flex min-h-11 items-center justify-center px-3 text-sm font-medium text-primary hover:underline"
+                  to="/s/$id/dispatch"
+                  params={{ id: store.id }}
+                >
+                  {withoutChat} más sin chat: míralas en Despachos ›
+                </Link>
               </li>
             ) : null}
           </ul>
@@ -586,17 +684,24 @@ function Inbox() {
         >
           <ArrowLeft className="size-5" aria-hidden />
         </Button>
-        {back ? (
+        {backTo ? (
           <Button
             className="min-h-11 sm:min-h-9"
             variant="outline"
             onClick={() =>
               router.history.canGoBack()
                 ? router.history.back()
-                : void router.navigate({ to: back.to, params: { id: store.id } })
+                : // Sin historial (un enlace): a la misma dirección, con su vista, su día, sus filtros y su pedido.
+                  router.history.push(
+                    `${backTo.to.replace("$id", store.id)}${backSearch ? `?${backSearch}` : ""}`,
+                  )
             }
           >
-            Volver a {back.name}
+            <ChevronLeft aria-hidden />
+            Volver a {backTo.name}
+            {backWords ? (
+              <span className="font-normal text-muted-foreground"> · {backWords}</span>
+            ) : null}
           </Button>
         ) : null}
         <Avatar size="lg" className="max-sm:hidden">
@@ -973,17 +1078,45 @@ function Inbox() {
       </p>
     </div>
   )
+  // El pedido que se ve: el abierto o el del chat. Sin pedido, la ficha de la clienta, como siempre.
+  const shownOrderId = urlOrder ?? chat?.order?.id ?? null
+  const showOrder = Boolean(chat && shownOrderId && sideTab === "order")
+  const customerSide = (
+    <ScrollArea className="min-h-0 flex-1">
+      <div className="p-4">
+        {side ?? (
+          <p className="pt-8 text-center text-sm text-muted-foreground">
+            Aquí verás a la clienta y sus pedidos.
+          </p>
+        )}
+      </div>
+    </ScrollArea>
+  )
+  const sideTabs =
+    chat && shownOrderId ? (
+      <Tabs
+        value={sideTab}
+        onValueChange={(next) => setSideTab(next as "order" | "customer")}
+        className="border-b p-2"
+      >
+        <TabsList aria-label="Pedido y clienta" className="grid h-auto w-full grid-cols-2">
+          <TabsTrigger value="order" className="min-h-11 sm:min-h-9">
+            Pedido
+          </TabsTrigger>
+          <TabsTrigger value="customer" className="min-h-11 sm:min-h-9">
+            Clienta
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+    ) : null
   const sideColumn = (
     <aside aria-label="Clienta y pedido" className="flex h-full min-h-0 flex-col">
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="p-4">
-          {side ?? (
-            <p className="pt-8 text-center text-sm text-muted-foreground">
-              Aquí verás a la clienta y sus pedidos.
-            </p>
-          )}
-        </div>
-      </ScrollArea>
+      {sideTabs}
+      {showOrder && shownOrderId ? (
+        <OrderPanelColumn key={shownOrderId} orderId={shownOrderId} />
+      ) : (
+        customerSide
+      )}
     </aside>
   )
 
@@ -1096,7 +1229,19 @@ function Inbox() {
           </>
         )}
       </div>
-      {sheet && !sideInline && (
+      {sheet && !sideInline && showOrder && shownOrderId ? (
+        // El pedido a pantalla completa con «‹ Volver»: tapa la barra de abajo (tablero del celular).
+        <OrderSheet
+          key={shownOrderId}
+          orderId={shownOrderId}
+          onCustomer={() => setSideTab("customer")}
+          onBack={() => {
+            setSheet(false)
+            if (urlOrder) orderDrawer.reset()
+          }}
+        />
+      ) : null}
+      {sheet && !sideInline && !showOrder && (
         <DetailDrawer
           open
           title={sideTitle}
@@ -1121,6 +1266,7 @@ function ChatRow({
   draft,
   waiting: marked,
   currency,
+  today,
   onOpen,
 }: {
   chat: Chat
@@ -1129,9 +1275,14 @@ function ChatRow({
   /** Los mensajes de la clienta que esperan a una persona. */
   waiting: number
   currency: string
+  /** El día de la tienda, para decir la acción del pedido como en Despachos. */
+  today: string
   onOpen: () => void
 }) {
   const paid = chat.pendingPaymentCents ?? 0
+  // «0049 · Vuelve a la tienda · Pasar a…»: la etapa y lo que toca son los del servidor (`order`).
+  const order = chat.order
+  const task = order?.toDo ? taskOf(order.toDo, (cents) => money(cents, currency), today) : null
   const waiting = groupOf(chat) === "Te esperan"
   return (
     <button
@@ -1174,6 +1325,17 @@ function ChatRow({
               ? `Pago por confirmar · ${money(paid, currency)}`
               : (chat.reason ?? chat.assignedTo ?? groupOf(chat))}
         </span>
+        {order ? (
+          <span className="flex min-w-0 items-center gap-1.5 text-xs">
+            <span className="shrink-0 tabular-nums text-muted-foreground">{order.number}</span>
+            <Badge variant={STEP[order.step].tone} className="shrink-0">
+              {STEP[order.step].label}
+            </Badge>
+            {task ? (
+              <span className="truncate font-semibold text-primary">{task.button}</span>
+            ) : null}
+          </span>
+        ) : null}
         {draft ? (
           <span className="truncate text-sm">
             <span className="font-medium text-primary">Borrador · </span>

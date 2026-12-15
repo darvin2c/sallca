@@ -1,4 +1,5 @@
 /** El mapa de repartidores sin WebGL2: los puntos sobre los distritos y avenidas de la tienda. */
+import { declutter, eachFrame } from "./declutter"
 import { LIMA } from "./geo"
 import { createBackground, createMap, createNames, L, ll, outlineOf } from "./leaflet"
 import type { CourierView } from "./types"
@@ -17,9 +18,13 @@ export function createCouriers(host: HTMLElement): CourierView {
   const background = createBackground(map, panes.base)
   const names = createNames(map, panes.names)
   const marks = L.layerGroup().addTo(map)
+  let elements: HTMLElement[] = []
+  const tidy = eachFrame(() => declutter(elements))
+  map.on("move zoomend", tidy)
   return {
     show(pins) {
       marks.clearLayers()
+      elements = pins.map((pin) => pin.element)
       for (const { point, element } of pins) {
         // Sin tamaño propio: lo de dentro se centra en el punto.
         const centre = document.createElement("div")
@@ -36,10 +41,12 @@ export function createCouriers(host: HTMLElement): CourierView {
           zIndexOffset: element.tagName === "BUTTON" ? 1000 : 0,
         }).addTo(marks)
       }
+      tidy()
     },
     frame(points) {
       map.fitBounds(L.latLngBounds(points.map(ll)), {
-        padding: [40, 40],
+        paddingTopLeft: [40, 60],
+        paddingBottomRight: [200, 40],
         maxZoom: 16,
         animate: false,
       })

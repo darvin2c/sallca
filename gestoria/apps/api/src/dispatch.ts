@@ -68,8 +68,8 @@ import { addDays, storeClockIn, weekdayOf } from "./time.js"
  * - Los días son los de la tienda (`time.ts`). Hoy trae también lo atrasado y lo que no tiene día:
  *   nada que todavía no salió se pierde de vista. Lo que espera su pago sale en su día, con su
  *   etapa, para verlo venir.
- * - La etapa es el paso de Pedidos (`stepSql`) y los filtros (Repartidor, Cobro y Zona, y la etapa
- *   como tira) son las mismas definiciones de `order-steps.ts`, contadas aquí con lo demás puesto.
+ * - La etapa es el paso de Pedidos (`stepSql`) y los filtros (Etapa, Repartidor, Cobro, Zona y Cómo
+ *   sale) son las mismas definiciones de `order-steps.ts`, contadas aquí con lo demás puesto.
  * - Lo que toca a quien mira es «Te toca» (`toDoIn`, de Inicio); lo que sigue solo, «Lo que falta»
  *   del pedido (`missingOf`). La pantalla no lo calcula.
  * - «Cobrar» es el saldo único del pedido (`order_balance`). Los pedidos de prueba no salen.
@@ -80,6 +80,9 @@ import { addDays, storeClockIn, weekdayOf } from "./time.js"
 /** Un día que existe («2026-02-30» no): si no, Postgres no lo lee y sería un 500. */
 const dateOnly = z.iso.date("Elige un día")
 
+/** Cómo sale una entrega, en la dirección: a domicilio, la recoge en la tienda o por agencia. */
+const HOW_OPTIONS = ["home", "pickup", "agency"] as const
+
 /** Lo que pide la pantalla: el día (o su semana) y los filtros, como en la dirección. */
 export const boardQuery = z.object({
   day: dateOnly.optional(),
@@ -89,8 +92,10 @@ export const boardQuery = z.object({
   charge: z.enum(CHARGE_OPTIONS).optional(),
   /** La zona del reparto, por su nombre. */
   zone: z.string().trim().min(1).max(80).optional(),
-  /** La etapa: la tira de arriba del día. */
+  /** La etapa. */
   step: z.enum(ORDER_STEPS).optional(),
+  /** Cómo sale: a domicilio (reparto propio), la recoge en la tienda o por agencia. */
+  how: z.enum(HOW_OPTIONS).optional(),
   /** El número, el nombre o el teléfono de la clienta. */
   q: z.string().trim().max(60).optional(),
 })
@@ -154,8 +159,13 @@ export const onBoard = (storeId: string, day: string, today: string, timeZone: s
   onBoardAt(storeId, sql`${day}::date`, today, timeZone)
 
 /** Los filtros que se cuentan por opción, cada uno con su expresión sobre `o`. */
-type Facet = "courier" | "charge" | "zone" | "step"
-const FACETS: Facet[] = ["courier", "charge", "zone", "step"]
+type Facet = "courier" | "charge" | "zone" | "step" | "how"
+const FACETS: Facet[] = ["courier", "charge", "zone", "step", "how"]
+
+/** Cómo sale, en las palabras de la dirección: la forma de entrega de Schema.org de cada pedido. */
+const howSql = (o: string) =>
+  sql.raw(`(case ${o}.delivery_type when 'OnSitePickup' then 'pickup'
+    when 'ParcelService' then 'agency' else 'home' end)`)
 
 function facetSql(facet: Facet, today: string): SQL {
   switch (facet) {
@@ -167,6 +177,8 @@ function facetSql(facet: Facet, today: string): SQL {
       return zoneSql("o")
     case "step":
       return stepSql("o", today)
+    case "how":
+      return howSql("o")
   }
 }
 
@@ -205,6 +217,13 @@ interface Row extends Record<string, unknown> {
   missed_at: string | null
   missed_day: string | null
 }
+
+/**
+ * Lo que va en «Te toca en entregas» (Despachos y la Bandeja cuentan lo mismo): toda entrega con algo
+ * que te toca, menos empacar, que es justo la columna «Por empacar» y va ahí con su botón.
+ */
+export const inDispatchToDo = (d: { toDo: { kind: string } | null }) =>
+  d.toDo !== null && d.toDo.kind !== "pack"
 
 export async function dispatchBoard(
   appDb: Db,
@@ -302,6 +321,7 @@ export async function dispatchBoard(
         .filter((r): r is { value: string; n: number } => Boolean(r.value))
         .map((r) => ({ value: r.value, count: Number(r.n) }))
         .sort((a, b) => a.value.localeCompare(b.value, "es")),
+      how: HOW_OPTIONS.map((value) => ({ value, count: countOf("how").get(value) ?? 0 })),
     }
     const steps = Object.fromEntries(counts.step.map((r) => [r.value, Number(r.n)])) as Partial<
       Record<OrderStep, number>

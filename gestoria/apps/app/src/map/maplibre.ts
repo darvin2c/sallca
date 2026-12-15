@@ -6,6 +6,12 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
 setWorkerUrl(workerUrl)
 
 export const OPENFREEMAP = "https://tiles.openfreemap.org/styles/positron"
+/** El mismo fondo, oscuro: para el mapa del día cuando la app está en oscuro. */
+export const OPENFREEMAP_DARK = "https://tiles.openfreemap.org/styles/dark"
+
+/** El estilo de OpenFreeMap según el tema de la app al abrir el mapa. */
+export const openFreeMapStyle = () =>
+  document.documentElement.classList.contains("dark") ? OPENFREEMAP_DARK : OPENFREEMAP
 
 /**
  * Avisa si el equipo le quita WebGL2 a un mapa ya armado. Se escucha al lienzo, no al mapa:

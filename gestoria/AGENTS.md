@@ -680,7 +680,8 @@ La app del Grupo Sallca para quien vende productos con envío por WhatsApp, Inst
   a mano van en el ⋯ (`correctionsOf`). Tocar una fila de Pedidos abre la página.
 - Un solo cajón «pedido + lo que toca» (`apps/app/src/order/drawer.tsx`): `DetailDrawer
   size="split"` con `DetailSplit`, cajón encima (`dock={false}`) salvo en «El día» de Despachos, donde va
-  al lado (en escritorio grande, pegado a su lista: abajo, «Despachos táctil»). «Abrir el chat» lleva
+  pegado a la izquierda (abajo, «Despachos táctil»). Su contenido (`useOrderPanel`) es también el
+  pedido del chat en la Bandeja (`inbox-order.tsx`): una sola pieza. «Escribirle» lleva
   a la conversación donde se vendió (`chatId`, con `sales.handle`), con `?from=` para «Volver a…». Se abre desde cualquier pantalla
   de la tienda con `useOrderDrawer().open(id, acción?)`, que lo deja en la dirección
   (`?order=…&action=…&payment=…`, `orderDrawerSearch`): «Atrás» lo cierra, al cerrarlo se vuelve a lo
@@ -728,30 +729,39 @@ La app del Grupo Sallca para quien vende productos con envío por WhatsApp, Inst
   para quien ve Caja.
 - «Avisar» abre el WhatsApp del celular con el texto y queda «enviado por usted»: nunca entregado.
 
-## Despachos táctil (lienzo de Despachos, decisiones 1–3 y 7–21; ADR 0245)
+## Despachos táctil (lienzo de Despachos, decisiones 1–3 y 7–21; ADR 0245; prototipo aprobado, ADR 0259)
 
-- La semana y el día se deslizan (`ScheduleSnapPager`, `ScheduleDayStrip` con su número y el
-  feriado); al lado siempre están las flechas, «Hoy» y tocar el día. Abre en el día; el día va «Por
-  franja» o «Por repartidor» y, en escritorio, también «La semana». Todo en la dirección
-  (`dispatchSearch`).
-- En escritorio grande (≥1280 px) el día es una sola pantalla (ADR 0259): la lista a la izquierda,
-  el cajón del pedido pegado a ella (la pantalla lo monta en su columna, `useOrderDrawerInPage`) y
-  al centro «Repartidores» o «Mapa» (`?center=map`, `dispatch-center.tsx`). Tocar una parada del
-  centro baja la lista hasta ella y la marca (`data-delivery`); nada del centro actúa: abre el cajón
-  o la ruta del repartidor. El punto de cada parada lo trae el tablero (`point`, `pointInText` de la
-  dirección); la pantalla no geocodifica. «En la calle» queda en el celular y en ventanas medianas.
+- Arriba, una sola fila: el día con sus flechas, «Día | Semana», el buscador, «Filtros» (una capa,
+  nunca una tira) y, en el día, «Mapa · Etapas · Repartidores» (`?show=map|stages|couriers`). La
+  barra de avance cuenta los hechos («15 de 38 entregadas»). Todo en la dirección (`dispatchSearch`;
+  las direcciones viejas, `center`, `sort` y `view=street`, llevan a lo de ahora).
+- «Etapas»: Te toca en entregas → Por empacar → Listas para salir → En camino → Entregadas
+  (`stageOf`, de `order-steps.ts`). «Repartidores»: una columna de ancho fijo por persona, «Sin
+  repartidor» primero, sus paradas en el orden del servidor, lo entregado plegado; quien está libre,
+  una nota angosta. «Mapa»: «Pedidos» a la izquierda y «Repartidores» a la derecha, dos paneles
+  espejo que se minimizan a píldoras iguales; las etiquetas dicen el pedido y la clienta, nunca un
+  código. La semana: siete columnas, hoy con «Te toca en entregas» y sus etapas en acordeón (una
+  abierta a la vez); el día sin entregas es angosto.
+- Cada pedido sale **una sola vez** por vista: lo que te toca va en «Te toca en entregas» con su
+  etapa a la vista y su etapa dice «Y N más en Te toca». Empacar no va ahí: es justo «Por empacar».
+  «Te toca en entregas» de la Bandeja cuenta lo mismo (`inDispatchToDo` en `dispatch.ts`). «Te toca
+  · N» del encabezado es la pieza común de toda la tienda, no esa cifra.
+- En escritorio grande (≥1280 px) el pedido se abre pegado a la izquierda en el día
+  (`useOrderDrawerInPage`) y las columnas se corren; en la semana, encima; en el celular, a pantalla
+  completa. Tocar una parada del mapa baja la lista hasta ella y la marca (`data-delivery`); nada
+  del mapa actúa. El punto de cada parada lo trae el tablero (`point`); la pantalla no geocodifica.
+  En el celular, una columna a la vez con «‹ 1 de 5 ›».
 - El tablero (`dispatchBoard`) trae el día o su semana con los filtros de Pedidos (`order-steps.ts`:
-  Repartidor, Cobro, la etapa como tira y la Zona, `zoneSql`), cada opción contada en el servidor
+  Etapa, Repartidor, Cobro, Zona y Cómo sale, `zoneSql`), cada opción contada en el servidor
   con lo demás puesto; y, de cada entrega, lo que toca a quien mira (`toDoIn`) y lo primero de «Lo
   que falta» (`missingOf`). Con un repartidor elegido, su ruta y lo que cobra en la puerta. La
   pantalla no cuenta ni calcula.
-- Cada entrega es una `TaskCard` (el pedido con su etapa y su cobro aparte; abajo lo que toca, con
-  su botón solo si toca a una persona). Tocarla o tocar su botón abre el cajón común; en «El día» de
-  una ventana ancha, al lado (`useOrderDrawerBeside`; en escritorio grande, pegado a la lista), y en
-  lo demás, encima.
-- Mantener y arrastrar (`ScheduleDropProvider`) a otro día, franja o repartidor no mueve nada: abre
-  el cajón con «Pasar a…» ya lleno (`?destino=día~franja~repartidor`). Nunca acciones al deslizar
-  una fila.
+- Cada entrega es una tarjeta (`dispatch-card.tsx`: quién y cuándo, el pedido, su etapa y el botón
+  de lo que toca). Tocarla o tocar su botón abre el cajón común.
+- Arrastrar (`ScheduleDropProvider`) a otro repartidor, en «Repartidores», o a otro día, en la
+  semana, no mueve nada: abre el cajón con «Pasar a…» ya lleno (`?destino=día~franja~repartidor`),
+  con Confirmar, Elegir otro y «Dejarlo como estaba». En «Etapas» no se arrastra. Nunca acciones al
+  deslizar una fila.
 - El feriado (`store_holiday`, Configuración › Entregas), el cupo por franja de cada repartidor
   (`store_courier.per_slot`, Equipo y repartidores) y «no viene hoy» (`courier_absence`) salen de
   `courier-availability.ts` y avisan, no prohíben: «Pasar a…» los dice antes de confirmar (`/dispatch/availability`). La

@@ -1266,7 +1266,7 @@ function MoveForm({
 }) {
   const { store } = useStoreContext()
   const today = storeToday(store.timeZone)
-  const options = slotOptions(slots, target.slot)
+  const slotChoices = slotOptions(slots, target.slot)
   const action = useDeliveryAction(target.id, onClose)
   // Lo de adónde se soltó (o el día propuesto) gana sobre lo que ya tiene; nunca un día que pasó.
   const initialDay = destination?.day ?? proposedDay ?? target.deliverOn ?? today
@@ -1292,7 +1292,7 @@ function MoveForm({
         .superRefine((value, ctx) => checkCourier(value.courier, ctx)),
     },
     onSubmit: async ({ value }) => {
-      const slot = slotOf(value.slot, options)
+      const slot = slotOf(value.slot, slotChoices)
       const moved = value.day !== target.deliverOn || slotKey(slot) !== slotKey(target.slot)
       await action.mutateAsync({
         path: "reschedule",
@@ -1311,7 +1311,7 @@ function MoveForm({
     fieldMap: (key) => (key === "deliverOn" ? "day" : undefined),
   })
   const values = useStore(form.store, (s) => s.values)
-  const slot = slotOf(values.slot, options)
+  const slot = slotOf(values.slot, slotChoices)
   const moved = values.day !== target.deliverOn || slotKey(slot) !== slotKey(target.slot)
   const preview = useNoticePreview(
     { order: target.id },
@@ -1344,8 +1344,10 @@ function MoveForm({
   const chosenId = chosen.startsWith("c:") ? chosen.slice(2) : (chosenCourier?.id ?? null)
   const who = place.data?.couriers.find((c) => c.id === chosenId)
   const loads = slot ? (place.data?.couriers ?? []).filter((c) => c.perSlot !== null) : []
-  // Ya lleno (soltada en Despachos, o el día que propone un feriado): se ve en una línea.
+  // Ya lleno (soltada en Despachos, el día que propone un feriado o una opción elegida): se ve en
+  // la caja de «Te toca», con Confirmar, «Elegir otro» y «Dejarlo como estaba».
   const [editing, setEditing] = useState(!destination && !proposedDay)
+  const confirming = !editing && !choose
   const courierName =
     chosen === "" || chosen === NEW
       ? null
@@ -1356,16 +1358,44 @@ function MoveForm({
       {() => <CourierField couriers={couriers} target={target} />}
     </form.AppField>
   )
+  // «Hoy 14–18 h», para decir adónde pasa.
+  const when = `${dayName(values.day, today)}${slot ? ` ${slot.label}` : ""}`
+  const toWhom =
+    courierName && chosen !== courierInitial(target, couriers) ? `${courierName}, ${when}` : when
+  // El cupo de cada repartidor en esa franja, con palabras: «Libre» o «3 de 3». Avisa, no prohíbe.
+  const options = (place.data?.couriers ?? []).map((c) => {
+    const own = couriers.find((x) => x.id === c.id)
+    return {
+      ...c,
+      value: own?.team ? `u:${own.userId}` : `c:${c.id}`,
+      cupo: c.absent
+        ? "No viene ese día"
+        : c.perSlot === null
+          ? "Libre"
+          : `${c.load} de ${c.perSlot}${c.full ? " · llena" : ""}`,
+    }
+  })
   return (
     <ActionForm
       {...surface}
-      title={choose ? "Elegir cómo sale" : `Pasar a… · ${target.number} ${target.customerName}`}
+      inlineButtons={confirming}
+      title={
+        choose
+          ? "Elegir cómo sale"
+          : confirming
+            ? `Pasar a ${toWhom}`
+            : `Pasar a… · ${target.number} ${target.customerName}`
+      }
       description={
         choose
           ? "Elige quién lo lleva, otra franja u otro día."
-          : target.deliverOn
-            ? `Ahora sale ${dayName(target.deliverOn, today)}${target.slot ? `, ${target.slot.label}` : ""}. Elige cuándo va: nada se anula.`
-            : "Elige cuándo sale: nada se anula."
+          : confirming
+            ? destination
+              ? "Lo soltaste ahí, pero todavía no se movió."
+              : "Todavía no se movió. Confírmalo o elige otro."
+            : target.deliverOn
+              ? `Ahora sale ${dayName(target.deliverOn, today)}${target.slot ? `, ${target.slot.label}` : ""}. Elige cuándo va: nada se anula.`
+              : "Elige cuándo sale: nada se anula."
       }
       submitLabel={
         choose && !moved
@@ -1374,27 +1404,66 @@ function MoveForm({
       }
     >
       <FieldGroup>
-        {editing ? (
+        {confirming ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" className="min-h-11 flex-1 basis-32" disabled={action.isPending}>
+              {action.isPending ? "Guardando…" : "Confirmar"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setEditing(true)}
+            >
+              Elegir otro
+            </Button>
+            <Button
+              type="button"
+              variant="link"
+              className="min-h-11 basis-full justify-start px-0"
+              onClick={onClose}
+            >
+              Dejarlo como estaba
+            </Button>
+          </div>
+        ) : (
           <>
             {choose ? courierField : null}
             <form.AppField name="day">{() => <DayField today={today} />}</form.AppField>
-            <form.AppField name="slot">{() => <SlotField options={options} />}</form.AppField>
+            <form.AppField name="slot">{() => <SlotField options={slotChoices} />}</form.AppField>
             {choose ? null : courierField}
+            {options.length ? (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1 text-sm font-medium">Quién lo lleva</legend>
+                {options.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={chosenId === option.id}
+                    onClick={() => {
+                      form.setFieldValue("courier", { choice: option.value, name: "" })
+                      setEditing(false)
+                    }}
+                    className="flex min-h-11 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm outline-none transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/40 aria-pressed:border-primary"
+                  >
+                    <span className="flex min-w-0 flex-col">
+                      <span className="font-medium">{option.name}</span>
+                      <span className="text-muted-foreground">{when}</span>
+                    </span>
+                    <span
+                      className={
+                        option.absent || option.full ? "font-medium text-warning" : "text-success"
+                      }
+                    >
+                      {slot || option.absent ? option.cupo : "Libre"}
+                    </span>
+                  </button>
+                ))}
+              </fieldset>
+            ) : null}
           </>
-        ) : (
-          // Ya lleno, en una línea; «Cambiar…» abre los campos (al lado, para que el pie lleve solo
-          // «Volver» y el botón que pasa).
-          <div className="flex items-center gap-2 rounded-xl border py-1 pr-1 pl-3.5 text-sm">
-            <p className="min-w-0 flex-1">
-              Pasa a <b className="font-semibold">{dayName(values.day, today)}</b>
-              {` · ${slot?.label ?? "sin franja"} · ${courierName ?? "sin repartidor"}`}
-            </p>
-            <Button variant="ghost" className="h-11 shrink-0" onClick={() => setEditing(true)}>
-              Cambiar…
-            </Button>
-          </div>
         )}
-        {loads.length ? (
+        {loads.length && !confirming ? (
           <p className="text-sm text-muted-foreground">
             En esa franja:{" "}
             {loads

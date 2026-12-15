@@ -238,6 +238,19 @@ describe("el día y la semana, con los filtros de Pedidos", () => {
     expect((zone.deliveries as Json[]).map((d) => d.customerName)).toEqual(["Pamela Quiroz"])
     // Cada opción de la zona dice cuántas verías al elegirla, con lo demás puesto.
     expect((zone.facets.zone as Json[]).find((o) => o.value === "Muy lejos")?.count).toBe(1)
+    // Cómo sale: cada forma dice cuántas verías, y elegir una deja solo esas.
+    const all = await board("")
+    const how = Object.fromEntries((all.facets.how as Json[]).map((o) => [o.value, o.count]))
+    expect(Object.keys(how)).toEqual(["home", "pickup", "agency"])
+    expect((how.home as number) + (how.pickup as number) + (how.agency as number)).toBe(
+      (all.deliveries as Json[]).length,
+    )
+    const home = await board("how=home")
+    expect((home.deliveries as Json[]).length).toBe(how.home)
+    expect(
+      (home.deliveries as Json[]).every((d) => d.deliveryType === "DeliveryModeOwnFleet"),
+    ).toBe(true)
+    expect((await call("lucia", "GET", `${base}/dispatch?how=moto`)).status).toBe(400)
     expect((await call("lucia", "GET", `${base}/dispatch?step=otra`)).status).toBe(400)
   })
 
