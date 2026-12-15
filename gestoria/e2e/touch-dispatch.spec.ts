@@ -404,3 +404,59 @@ test("con el mouse y el teclado, a 1440 px: el cajón al lado en el día y encim
   await shot(page, "tactil-semana-cajon-1440")
   await noSideScroll(page)
 })
+
+test("«Jhon no viene hoy» se propone sobre su columna y nada se mueve antes de «Hacerlo así»", async ({
+  page,
+}) => {
+  await as("rosa")
+  await page.setViewportSize(WIDE)
+  const jhonId = ((await send("GET", "/dispatch")).couriers as Json[]).find(
+    (c) => c.name === "Jhon",
+  )?.id as string
+  expect(jhonId).toBeTruthy()
+  const courierOf = async (id: string) => (await send("GET", `/orders/${id}`)).order.courierName
+  try {
+    await page.goto(`${BASE}/dispatch?show=couriers`)
+    const jhon = page.getByRole("region", { name: "Jhon", exact: true })
+    await expect(jhon).toBeVisible()
+    const ask = async () => {
+      await jhon.getByRole("button", { name: "Más sobre Jhon" }).click()
+      await page.getByRole("menuitem", { name: "Jhon no viene hoy" }).click()
+    }
+    // La propuesta va en su columna, con el foco en ella; no tapa el tablero con un cajón.
+    await ask()
+    const proposal = jhon.getByRole("region", { name: "Jhon no viene hoy" })
+    await expect(proposal.getByText("gestorIA propone repartir")).toBeVisible()
+    await expect(proposal.getByRole("heading", { name: "Jhon no viene hoy" })).toBeFocused()
+    await expect(page.getByRole("dialog")).toHaveCount(0)
+    await shot(page, "no-viene-en-la-columna-1440")
+    // «Cancelar» lo deja como estaba.
+    await proposal.getByRole("button", { name: "Cancelar" }).click()
+    await expect(proposal).toHaveCount(0)
+    expect(await courierOf(orders.monica.id)).toBe("Jhon")
+    // En el celular, una columna a la vez: la propuesta va en la de Jhon y cabe sin desbordar.
+    await page.setViewportSize(PHONE)
+    for (
+      let i = 0;
+      i < 6 && !(await jhon.getByRole("button", { name: "Más sobre Jhon" }).isVisible());
+      i++
+    )
+      await page.getByRole("button", { name: "Columna siguiente" }).click()
+    await ask()
+    await expect(proposal.getByRole("button", { name: "Hacerlo así" })).toBeInViewport()
+    await noSideScroll(page)
+    await shot(page, "no-viene-en-la-columna-390")
+    await proposal.getByRole("button", { name: "Cancelar" }).click()
+    await page.setViewportSize(WIDE)
+    // «Hacerlo así» anota que no viene y reparte lo suyo como se vio.
+    await ask()
+    await proposal.getByRole("button", { name: "Hacerlo así" }).click()
+    await expect(page.getByText(/^Listo: /).first()).toBeVisible()
+    await expect(proposal).toHaveCount(0)
+    expect(await courierOf(orders.monica.id)).not.toBe("Jhon")
+    expect(await courierOf(orders.brenda.id)).not.toBe("Jhon")
+  } finally {
+    // Que otros recorridos lo encuentren repartiendo hoy.
+    await send("DELETE", `/dispatch/absence/${jhonId}`).catch(() => {})
+  }
+})

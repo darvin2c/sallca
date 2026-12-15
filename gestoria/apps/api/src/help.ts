@@ -1441,8 +1441,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "no-viene",
         q: "¿Qué hago si un repartidor no viene?",
         a: [
-          "En Despachos, en «Repartidores», en el ⋯ de su nombre: «no viene hoy» (también en el ⋯ del cajón de una de sus entregas). gestorIA reparte sus entregas de hoy: a otro con lugar lo que cabe y lo demás al día siguiente que repartes, en la misma franja, nunca a un feriado.",
-          "Revísalo y toca «Hacerlo así»: antes no se mueve nada. «Que Sofi le avise» viene marcada para las que cambian de día. Si al final vino, en el mismo ⋯, «Sí vino».",
+          "En Despachos, en «Repartidores», en el ⋯ de su nombre: «no viene hoy» (también en el ⋯ del cajón de una de sus entregas). Arriba de su columna, gestorIA propone cómo repartir sus entregas de hoy: a otro con lugar lo que cabe y lo demás al día siguiente que repartes, en la misma franja, nunca a un feriado.",
+          "Revísalo («Ver cada entrega») y toca «Hacerlo así»: antes no se mueve nada; «Cancelar» lo deja como estaba. «Que Sofi le avise» viene marcada para las que cambian de día. Si al final vino, en el mismo ⋯, «Sí vino».",
         ],
         needs: "deliveries",
         screen: "despachos",

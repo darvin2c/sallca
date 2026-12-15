@@ -29,6 +29,7 @@ import {
 import { dayName } from "./lib/orders"
 import { money } from "./lib/store"
 import { useOrderDrawer } from "./order/drawer"
+import { NoShowInline } from "./order/not-coming"
 import { useStoreContext } from "./stores"
 
 /**
@@ -178,6 +179,9 @@ export function CouriersBoard({
 }) {
   const drawer = useOrderDrawer()
   const today = day === data.today
+  // «Kevin no viene hoy»: la propuesta se abre sobre su columna; si ya se anotó, el cajón de siempre
+  // para verlo o deshacerlo.
+  const [noShowFor, setNoShowFor] = useState<string | null>(null)
   const board = courierBoard(data.deliveries, data.couriers, day)
   const past = day < data.today
   const drop = (resourceId: string | null) => (past ? null : { date: day, resourceId })
@@ -238,7 +242,14 @@ export function CouriersBoard({
           drop={drop(column.courier.id)}
           close={today ? data.toReceive?.find((g) => g.courierId === column.courier.id) : null}
           day={day}
-          onNoShow={() => drawer.noShow(column.courier.id)}
+          onNoShow={() =>
+            column.absent ? drawer.noShow(column.courier.id) : setNoShowFor(column.courier.id)
+          }
+          noShow={
+            today && noShowFor === column.courier.id ? (
+              <NoShowInline courierId={column.courier.id} onClose={() => setNoShowFor(null)} />
+            ) : null
+          }
         />
       ))}
       {board.free.map((c) => (
@@ -318,6 +329,7 @@ function CourierLine({
   close,
   day,
   onNoShow,
+  noShow,
 }: {
   column: CourierColumn
   row: LiveCourier | undefined
@@ -327,6 +339,8 @@ function CourierLine({
   close: CashBox["toReceive"][number] | null | undefined
   day: string
   onNoShow: () => void
+  /** La propuesta de «no viene hoy», arriba de sus paradas mientras se decide. */
+  noShow: ReactNode
 }) {
   const { store } = useStoreContext()
   const c = column.courier
@@ -376,6 +390,7 @@ function CourierLine({
         </>
       }
     >
+      {noShow}
       {folded.length ? (
         <Collapsible open={open} onOpenChange={setOpen}>
           <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 rounded-lg px-1 text-sm outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring">

@@ -769,7 +769,8 @@ La app del Grupo Sallca para quien vende productos con envío por WhatsApp, Inst
   (`arrivalDay`); lo que quedó en un feriado va a «Te toca» con el día siguiente ya propuesto.
 - «No viene hoy» (`absencePlanIn`/`markAbsent`): gestorIA propone sin mover nada y una persona
   confirma «Hacerlo así»; el servidor rechaza todo si algo cambió desde que se vio, o si algo cae
-  en un feriado. Sofi no escribe feriados ni ausencias (`0107`).
+  en un feriado. Desde «Repartidores» la propuesta va sobre su columna (`NoShowInline`); el cajón
+  queda para verlo o deshacerlo y para entrar desde un pedido. Sofi no escribe feriados ni ausencias (`0107`).
 - Los recojos son paradas (`pickupsIn`): el viaje de un cambio o una devolución sale en su día con
   lo que recoge; «Pasar a…» de ese viaje mueve también el día del caso (`rescheduleIn`).
 - El vuelto, lo que cobra en la puerta y el cierre de cada repartidor son los de Pedidos y Caja

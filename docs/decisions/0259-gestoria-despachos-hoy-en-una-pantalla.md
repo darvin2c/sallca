@@ -48,8 +48,11 @@ gestorIA, mostraba el pedido con otra pieza y otra cifra de lo que toca.
 - Despachos usa su propia tarjeta (`dispatch-card.tsx`), no `TaskCard`, porque la forma aprobada
   no cabe en la compartida. Si otra pantalla la necesita, se sube a `shared/` en su propio PR.
 - Los filtros eligen una opción por grupo, como Pedidos.
-- Quedan pendientes: la propuesta en línea de «no viene» (hoy abre el cajón «No viene hoy» de
-  siempre) y que las etiquetas del mapa no se tapen cuando hay paradas muy juntas.
+- «No viene hoy» desde «Repartidores» se propone sobre la columna de esa persona
+  (`NoShowInline`), con la misma consulta y la misma operación del cajón, que sigue para verlo o
+  deshacerlo y para entrar desde el cajón de un pedido.
+- Las cifras de arriba (cada etapa, «Por empacar», cuántas tienen punto en el mapa) las cuenta el
+  servidor con los mismos filtros, no la pantalla con la lista que recibió.
 
 ## Referencias
 
