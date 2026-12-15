@@ -9,10 +9,10 @@ import {
 } from "@shared/ui"
 import { useScheduleDropTarget } from "@shared/ui-patterns"
 import { ChevronDown } from "lucide-react"
-import { useState } from "react"
-import { NothingHere, StopCard, StopRow, whoOf } from "./dispatch-card"
-import { BOARD_HEIGHT } from "./dispatch-columns"
-import { Cards, Elsewhere } from "./dispatch-stages"
+import { useRef, useState } from "react"
+import { StopCard, StopRow, whoOf } from "./dispatch-card"
+import { BOARD_HEIGHT, DropHint, FoldSection, STAGE_DOT, useSnapRow } from "./dispatch-columns"
+import { Cards } from "./dispatch-stages"
 import {
   counted,
   type Delivery,
@@ -25,11 +25,12 @@ import {
 import { dayName } from "./lib/orders"
 
 /**
- * «Semana» (prototipo r5 de Despachos): un calendario de siete columnas. Hoy va resaltado con su
- * cifra y su barra; en hoy van primero «Te toca en entregas» y después las demás etapas, plegables.
- * Los días sin entregas son angostos y el feriado lo dice. Tocar la cabeza de un día abre ese día.
- * Soltar una entrega en otro día abre su cajón con «Pasar a…» ya lleno: no mueve nada. En el
- * celular, la semana es una lista por día.
+ * «Semana» (prototipo r5 de Despachos): un calendario de siete columnas de 262 px como mínimo, que
+ * se desplaza de lado con imán. Hoy va resaltado. Un día con pocas (8 o menos) muestra sus tarjetas
+ * en orden; uno lleno, primero «Te toca en entregas» y después las demás etapas, plegables (una
+ * abierta a la vez). Los días sin entregas son angostos y el feriado lo dice. Tocar la cabeza de un
+ * día abre ese día. Soltar una entrega en otro día abre su cajón con «Pasar a…» ya lleno: no mueve
+ * nada. En el celular, la semana es una lista por día, todos abiertos.
  */
 export function WeekBoard({
   data,
@@ -42,6 +43,8 @@ export function WeekBoard({
   wide: boolean
   onDay: (day: string) => void
 }) {
+  const viewport = useRef<HTMLDivElement>(null)
+  useSnapRow(viewport, false)
   const byDay = Map.groupBy(data.deliveries, (d) => d.day)
   const days = weekOf(monday).map((day) => ({
     day,
@@ -57,7 +60,7 @@ export function WeekBoard({
       </div>
     )
   return (
-    <ScrollArea horizontal className={cn("min-w-0", BOARD_HEIGHT)}>
+    <ScrollArea horizontal viewportRef={viewport} className={cn("min-w-0", BOARD_HEIGHT)}>
       <div className="flex h-full min-w-full gap-2 pb-3">
         {days.map((d) => (
           <WeekColumn key={d.day} {...d} today={data.today} onDay={onDay} />
@@ -135,13 +138,13 @@ function DayHead({ day, list, holiday, today, onDay }: DayProps) {
   )
 }
 
-/** Lo de un día: en hoy, lo que te toca y las etapas plegables; otro día, sus tarjetas en orden. */
-function DayBody({ day, list, today }: Pick<DayProps, "day" | "list" | "today">) {
+/** Lo de un día: con pocas, sus tarjetas en orden; lleno, lo que te toca y las etapas plegables. */
+function DayBody({ list }: Pick<DayProps, "list">) {
   const columns = stageColumns(list)
   // Una etapa abierta a la vez.
   const [openKey, setOpenKey] = useState<string | null>(null)
   if (!list.length) return null
-  if (day !== today) return <Cards deliveries={columns.flatMap((c) => c.deliveries)} drag />
+  if (list.length <= 8) return <Cards deliveries={columns.flatMap((c) => c.deliveries)} drag />
   const [todo, ...rest] = columns
   return (
     <div className="flex flex-col gap-2">
@@ -150,9 +153,9 @@ function DayBody({ day, list, today }: Pick<DayProps, "day" | "list" | "today">)
           aria-label={`${todo.title}, ${todo.deliveries.length}`}
           className="flex flex-col gap-2"
         >
-          <h3 className="px-1 text-sm font-semibold">
+          <h3 className="px-1 pt-1 text-[12.5px] font-bold">
             {todo.title}{" "}
-            <span className="font-normal text-muted-foreground">{todo.deliveries.length}</span>
+            <span className="font-medium text-muted-foreground">{todo.deliveries.length}</span>
           </h3>
           <Cards deliveries={todo.deliveries} drag />
         </section>
@@ -181,50 +184,46 @@ function StageFold({
 }) {
   if (!column.deliveries.length) return null
   return (
-    <Collapsible open={open} onOpenChange={onOpenChange} className="flex flex-col gap-2">
-      <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 rounded-lg border bg-card px-3 text-left text-sm outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring">
-        <ChevronDown
-          aria-hidden
-          className={cn(
-            "size-4 shrink-0 transition-transform motion-reduce:transition-none",
-            !open && "-rotate-90",
-          )}
-        />
-        <b className="font-semibold tabular-nums">{column.deliveries.length}</b>
-        {column.title}
-      </CollapsibleTrigger>
-      <CollapsibleContent className="flex flex-col gap-2">
-        <Elsewhere column={column} />
-        {column.key === "done" ? (
-          <ul className="flex flex-col divide-y">
-            {column.deliveries.map((d) => (
-              <StopRow key={`${d.id}/${d.day}`} d={d} sub={whoOf(d)} dense />
-            ))}
-          </ul>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {column.deliveries.map((d) => (
-              <StopCard key={`${d.id}/${d.day}`} d={d} drag />
-            ))}
-          </ul>
-        )}
-      </CollapsibleContent>
-    </Collapsible>
+    <FoldSection
+      open={open}
+      onOpenChange={onOpenChange}
+      count={column.deliveries.length}
+      title={column.title}
+      dot={STAGE_DOT[column.key] ?? "bg-muted-foreground"}
+    >
+      {column.key === "done" ? (
+        <ul className="flex flex-col divide-y">
+          {column.deliveries.map((d) => (
+            <StopRow key={`${d.id}/${d.day}`} d={d} sub={whoOf(d)} dense />
+          ))}
+        </ul>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {column.deliveries.map((d) => (
+            <StopCard key={`${d.id}/${d.day}`} d={d} drag />
+          ))}
+        </ul>
+      )}
+    </FoldSection>
   )
 }
 
 /** Un día del calendario: su columna; sin entregas, angosta. Soltar aquí lo pasa a este día. */
 function WeekColumn(props: DayProps) {
   const { day, list, holiday, today } = props
-  const drop = useScheduleDropTarget(day < today ? null : { date: day })
+  const target = day < today ? null : { date: day }
+  const drop = useScheduleDropTarget(target)
   const empty = list.length === 0
+  const name = dayLabel(day, today).cap
   return (
     <section
       {...drop.props}
-      aria-label={`${dayLabel(day, today).cap}, ${list.length}`}
+      aria-label={`${name}, ${list.length}`}
       className={cn(
-        "flex h-full flex-col overflow-hidden rounded-2xl border bg-muted/30 transition-[background-color,outline-color] duration-150 motion-reduce:transition-none",
-        empty ? "w-[110px] shrink-0" : "min-w-52 flex-1 basis-0",
+        "relative flex h-full snap-start flex-col overflow-hidden rounded-2xl border bg-muted/30 transition-[background-color,outline-color,width] duration-150 motion-reduce:transition-none",
+        empty
+          ? cn("shrink-0", drop.active ? "w-[210px]" : "w-[84px]")
+          : "min-w-[240px] flex-1 basis-0",
         day === today && "border-primary/50",
         holiday &&
           "bg-[repeating-linear-gradient(135deg,transparent_0_8px,var(--color-muted)_8px_10px)]",
@@ -235,24 +234,53 @@ function WeekColumn(props: DayProps) {
       <div className="border-b">
         <DayHead {...props} />
       </div>
-      {empty ? null : (
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="p-2">
-            <DayBody day={day} list={list} today={today} />
-          </div>
-        </ScrollArea>
+      {empty ? (
+        drop.over && target ? (
+          <DropHint target={target} name={name} inline />
+        ) : null
+      ) : (
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          {drop.over && target ? <DropHint target={target} name={name} /> : null}
+          <ScrollArea className="min-h-0 flex-1">
+            <div className="p-2">
+              <DayBody list={list} />
+            </div>
+          </ScrollArea>
+        </div>
       )}
     </section>
   )
 }
 
-/** En el celular: un día de la lista; hoy abierto, los demás plegados, con «Ver este día». */
+/**
+ * En el celular: un día de la lista, todos abiertos (se pliegan tocando su cabeza), con «Abrir este día». Un día sin entregas es una línea punteada.
+ */
 function WeekDayItem(props: DayProps) {
   const { day, list, today, onDay } = props
-  const [open, setOpen] = useState(day === today)
+  const [open, setOpen] = useState(true)
   const drop = useScheduleDropTarget(day < today ? null : { date: day })
   const { cap, near } = dayLabel(day, today)
   const done = list.filter((d) => stepStage(d.step) === "done").length
+  if (!list.length)
+    return (
+      <div
+        {...drop.props}
+        className={cn(
+          "flex min-h-12 items-center gap-2.5 rounded-2xl border border-dashed px-3.5 text-sm",
+          props.holiday && "border-warning/60",
+          drop.over && "bg-primary-soft",
+        )}
+      >
+        <span className="font-semibold">{cap}</span>
+        {near ? <span className="text-muted-foreground">· {near}</span> : null}
+        {props.holiday ? (
+          <Badge variant="warning" title={props.holiday}>
+            Feriado
+          </Badge>
+        ) : null}
+        <span className="ml-auto text-muted-foreground">Sin entregas</span>
+      </div>
+    )
   return (
     <Collapsible
       open={open}
@@ -277,9 +305,14 @@ function WeekDayItem(props: DayProps) {
             {props.holiday ? <span className="font-normal text-warning"> · Feriado</span> : null}
           </span>
           <span className="text-sm text-muted-foreground">
-            {list.length
-              ? `${counted(list.length, "entrega", "entregas")} · ${counted(done, "entregada", "entregadas")}`
-              : "Sin entregas"}
+            {counted(list.length, "entrega", "entregas")} ·{" "}
+            {counted(done, "entregada", "entregadas")}
+          </span>
+          <span aria-hidden className="h-1 w-full overflow-hidden rounded-full bg-muted">
+            <span
+              className="block h-full rounded-full bg-success"
+              style={{ width: `${(done / list.length) * 100}%` }}
+            />
           </span>
         </span>
         <ChevronDown
@@ -291,13 +324,9 @@ function WeekDayItem(props: DayProps) {
         />
       </CollapsibleTrigger>
       <CollapsibleContent className="flex flex-col gap-2 p-2">
-        {list.length ? (
-          <DayBody day={day} list={list} today={today} />
-        ) : (
-          <NothingHere>Sin entregas este día.</NothingHere>
-        )}
-        <Button variant="outline" className="h-11" onClick={() => onDay(day)}>
-          Ver este día
+        <DayBody list={list} />
+        <Button variant="secondary" className="h-11 text-primary" onClick={() => onDay(day)}>
+          Abrir este día
         </Button>
       </CollapsibleContent>
     </Collapsible>

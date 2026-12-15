@@ -1,21 +1,18 @@
 import {
   Button,
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
   cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@shared/ui"
-import { PersonAvatar, type ScheduleDropTarget } from "@shared/ui-patterns"
-import { ChevronRight, MoreHorizontal, Package } from "lucide-react"
+import { PersonAvatar, type ScheduleDropTarget, useScheduleDropTarget } from "@shared/ui-patterns"
+import { MoreHorizontal, Package, UserRound } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import type { LiveCourier } from "../../api/src/couriers-live"
 import { ReceiveCashDrawer } from "./cash"
 import { NothingHere, StopCard, StopRow } from "./dispatch-card"
-import { BoardColumn, ColumnsFrame } from "./dispatch-columns"
+import { BoardColumn, ColumnsFrame, DropHint, FoldSection, STAGE_DOT } from "./dispatch-columns"
 import type { CashBox } from "./lib/cash"
 import { whatsappLink } from "./lib/customers"
 import {
@@ -76,12 +73,22 @@ export function liveStateOf(
   const pending = n - column.done
   const time = clock(timeZone)
   if (!today) return { main: n === 1 ? "1 entrega" : `${n} entregas`, signal: null, write: null }
-  if (!row)
-    return {
-      main: n === 0 ? "Sin entregas" : pending === 0 ? "Ya entregó todo" : "Todavía no sale",
-      signal: null,
-      write: null,
-    }
+  if (!row) {
+    // Sin su app, el estado sale de sus entregas reales: «Todavía no sale» solo si nada suyo salió.
+    const onTheWay = column.deliveries.filter((d) => d.step === "on_the_way").length
+    const returning = column.deliveries.some((d) => d.step === "returning")
+    const main =
+      n === 0
+        ? "Sin entregas"
+        : pending === 0
+          ? "Ya entregó todo"
+          : onTheWay > 0
+            ? "En camino"
+            : returning || column.done > 0
+              ? "Ya salió"
+              : "Todavía no sale"
+    return { main, signal: null, write: null }
+  }
   const write = row.phone ? whatsappLink([row.phone], country) : null
   const main = row.stops[0] ? `Va donde ${row.stops[0].name}` : "En la calle"
   if (row.pausedAt)
@@ -171,11 +178,14 @@ export function CouriersBoard({
   day,
   live,
   wide,
+  split = false,
 }: {
   data: DispatchBoard
   day: string
   live: LiveCourier[]
   wide: boolean
+  /** El pedido abierto al lado: tres columnas enteras. */
+  split?: boolean
 }) {
   const drawer = useOrderDrawer()
   const today = day === data.today
@@ -187,6 +197,8 @@ export function CouriersBoard({
   const drop = (resourceId: string | null) => (past ? null : { date: day, resourceId })
   const { none } = board
   const notNeeded = none.pickup.length + none.agency.length
+  // Lo que se ve y se cuenta en ámbar: lo de a domicilio que todavía no sale (lo entregado es un texto).
+  const homeLeft = none.home.filter(active).length
   const agencies = [...new Set(none.agency.map((d) => d.agency).filter(Boolean))]
   const labels = [
     "Sin repartidor",
@@ -195,15 +207,17 @@ export function CouriersBoard({
     ...board.away.map((c) => c.name),
   ]
   return (
-    <ColumnsFrame wide={wide} labels={labels}>
+    <ColumnsFrame wide={wide} split={split} labels={labels}>
       <BoardColumn
         title="Sin repartidor"
         fill={wide}
         drop={drop(null)}
-        className="w-[18rem]"
+        dropName="sin repartidor"
+        className={LANE}
+        headClassName={LANE_HEAD}
         head={
-          <div className="flex items-start gap-2.5">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted">
+          <div className="flex items-start gap-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
               <Package aria-hidden className="size-4 text-muted-foreground" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
@@ -218,13 +232,17 @@ export function CouriersBoard({
           </div>
         }
         below={
-          none.home.length ? (
-            <p className="text-xs text-warning">{none.home.length} a domicilio sin asignar</p>
+          homeLeft ? (
+            <p className="text-[12.5px] text-warning">{homeLeft} a domicilio sin asignar</p>
           ) : null
         }
       >
         {none.count === 0 ? <NothingHere>Todo tiene quién lo lleve.</NothingHere> : null}
-        <Group title="A domicilio" list={none.home} />
+        <Group
+          title="A domicilio, sin asignar"
+          list={none.home}
+          context={(d) => ["A domicilio", d.slot?.label].filter(Boolean).join(" · ")}
+        />
         <Group title="La recogen en la tienda" list={none.pickup} />
         <Group
           title="Por agencia"
@@ -253,68 +271,110 @@ export function CouriersBoard({
         />
       ))}
       {board.free.map((c) => (
-        <BoardColumn
+        <CourierNote
           key={c.id}
-          title={c.name}
-          fill={wide}
+          name={c.name}
           drop={drop(c.id)}
-          className="w-36"
-          head={
-            <div className="flex flex-col gap-1.5">
-              <PersonAvatar name={c.name} className="size-8" />
-              <span className="text-sm font-semibold">{c.name}</span>
-            </div>
-          }
-        >
-          <p className="px-1 text-xs text-muted-foreground">
-            {today ? "Está libre todo el día." : `Está libre ${dayName(day, data.today)}.`}
-            {past ? null : " Suelta aquí una entrega para pasársela."}
-          </p>
-        </BoardColumn>
+          text={today ? "Libre todo el día" : `Libre ${dayName(day, data.today)}`}
+        />
       ))}
       {board.away.map((c) => (
-        <BoardColumn
+        <CourierNote
           key={c.id}
-          title={c.name}
-          fill={wide}
-          className="w-36"
-          head={
-            <div className="flex flex-col gap-1.5">
-              <PersonAvatar name={c.name} className="size-8" />
-              <span className="text-sm font-semibold">{c.name}</span>
-            </div>
+          name={c.name}
+          drop={null}
+          text={`No viene ${dayName(day, data.today)}`}
+          action={
+            today ? (
+              <Button
+                variant="link"
+                className="h-auto justify-start p-0 text-xs touch:h-11"
+                onClick={() => drawer.noShow(c.id)}
+              >
+                Ver o deshacer
+              </Button>
+            ) : null
           }
-        >
-          <p className="px-1 text-xs text-muted-foreground">No viene {dayName(day, data.today)}.</p>
-          {today ? (
-            <Button
-              variant="link"
-              className="h-11 justify-start px-1"
-              onClick={() => drawer.noShow(c.id)}
-            >
-              Ver o deshacer
-            </Button>
-          ) : null}
-        </BoardColumn>
+        />
       ))}
     </ColumnsFrame>
   )
 }
 
+/** Sigue activa: no salió del todo, o algo te toca todavía. */
+const active = (d: Delivery) => stepStage(d.step) !== "done" || Boolean(d.toDo)
+
+/** El ancho de cada repartidor (292 px, el prototipo) y el alto de su cabeza. */
+const LANE = "w-[292px]"
+const LANE_HEAD = "justify-start py-3 md:min-h-[108px]"
+
+/**
+ * Quien está libre o no viene: una nota angosta, no una columna. Quien está libre recibe lo que se
+ * suelta: mientras se arrastra se ensancha y dice qué pasaría.
+ */
+function CourierNote({
+  name,
+  text,
+  drop,
+  action,
+}: {
+  name: string
+  text: string
+  drop: ScheduleDropTarget | null
+  action?: ReactNode
+}) {
+  const target = useScheduleDropTarget(drop)
+  return (
+    <section
+      {...target.props}
+      aria-label={`${name}: ${text}`}
+      className={cn(
+        "flex w-28 shrink-0 snap-start flex-col gap-1 self-start rounded-xl border border-dashed p-3 text-[13px] leading-[18px] text-muted-foreground transition-[width,background-color] duration-150 motion-reduce:transition-none",
+        target.active && "w-[250px]",
+        target.over && "border-solid border-primary bg-primary-soft",
+      )}
+    >
+      <UserRound aria-hidden className="size-4" />
+      <b className="font-semibold text-foreground">{name}</b>
+      <span>{text}</span>
+      {action}
+      {target.over && drop ? <DropHint target={drop} name={name} inline /> : null}
+    </section>
+  )
+}
+
 /** Un grupo de «Sin repartidor»: «A domicilio 1», «Por agencia 1 · Olva y Shalom». */
-function Group({ title, extra, list }: { title: string; extra?: string; list: Delivery[] }) {
+function Group({
+  title,
+  extra,
+  list,
+  context,
+}: {
+  title: string
+  extra?: string
+  list: Delivery[]
+  context?: (d: Delivery) => string
+}) {
   if (!list.length) return null
+  // Solo lo que sigue activo en tarjetas; lo ya entregado (sin nada que hacer), una línea.
+  const shown = list.filter(active)
+  const done = list.length - shown.length
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="px-1 pt-1 text-xs font-semibold">
-        {title} <span className="font-normal text-muted-foreground">{list.length}</span>
-        {extra ? <span className="font-normal text-muted-foreground"> · {extra}</span> : null}
+      <h3 className="px-1 pt-2 text-[12.5px] font-bold">
+        {title} <span className="font-medium text-muted-foreground">{shown.length}</span>
+        {extra ? <span className="font-medium text-muted-foreground"> · {extra}</span> : null}
       </h3>
       <ul className="flex flex-col gap-2">
-        {list.map((d) => (
-          <StopCard key={`${d.id}/${d.day}`} d={d} drag />
+        {shown.map((d) => (
+          <StopCard key={`${d.id}/${d.day}`} d={d} drag context={context?.(d)} />
         ))}
       </ul>
+      {done ? (
+        <p className="px-1 text-xs text-muted-foreground">
+          {done} {done === 1 ? "ya entregada" : "ya entregadas"}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -357,20 +417,22 @@ function CourierLine({
       title={c.name}
       fill={wide}
       drop={drop}
-      className="w-[18rem]"
+      dropName={c.name}
+      className={LANE}
+      headClassName={LANE_HEAD}
       head={
-        <div className="flex items-start gap-2.5">
+        <div className="flex items-start gap-3">
           <PersonAvatar
             name={c.name}
             className={cn(
-              "size-9 shrink-0",
+              "size-8 shrink-0",
               state.signal?.tone === "success" && "ring-2 ring-success",
               state.signal?.tone === "warning" && "ring-2 ring-warning",
             )}
           />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-sm font-semibold">{c.name}</span>
-            <span className="truncate text-xs text-muted-foreground">{state.main}</span>
+            <span className="truncate text-[13px] text-muted-foreground">{state.main}</span>
           </span>
           <DoneBar done={column.done} total={column.deliveries.length} />
           {today ? <CourierMenu courier={c} absent={column.absent} onNoShow={onNoShow} /> : null}
@@ -392,26 +454,19 @@ function CourierLine({
     >
       {noShow}
       {folded.length ? (
-        <Collapsible open={open} onOpenChange={setOpen}>
-          <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 rounded-lg px-1 text-sm outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring">
-            <ChevronRight
-              aria-hidden
-              className={cn(
-                "size-4 transition-transform motion-reduce:transition-none",
-                open && "rotate-90",
-              )}
-            />
-            <span aria-hidden className="size-2 rounded-sm bg-success" />
-            {folded.length} {folded.length === 1 ? "entregada" : "entregadas"}
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <ul className="flex flex-col divide-y">
-              {folded.map(({ d, stop }) => (
-                <StopRow key={`${d.id}/${d.day}`} d={d} sub={`Parada ${stop}`} dense />
-              ))}
-            </ul>
-          </CollapsibleContent>
-        </Collapsible>
+        <FoldSection
+          open={open}
+          onOpenChange={setOpen}
+          count={folded.length}
+          title={folded.length === 1 ? "Entregada" : "Entregadas"}
+          dot={STAGE_DOT.done}
+        >
+          <ul className="flex flex-col divide-y">
+            {folded.map(({ d, stop }) => (
+              <StopRow key={`${d.id}/${d.day}`} d={d} sub={`Parada ${stop}`} dense />
+            ))}
+          </ul>
+        </FoldSection>
       ) : null}
       {shown.length ? (
         <ul className="flex flex-col gap-2">

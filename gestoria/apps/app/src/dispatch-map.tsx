@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef } from "react"
 import type { LiveCourier } from "../../api/src/couriers-live"
 import { PinMap } from "./couriers-live"
+import { useDeliverySetup } from "./delivery-settings/data"
 import { type Delivery, needsSomeone } from "./lib/dispatch"
 import { STEP } from "./lib/order-steps"
 import { dayPins } from "./map/day-pins"
+import type { Cover } from "./map/types"
 import { MapBoundary } from "./map/unavailable"
 import { useStoreContext } from "./stores"
 
@@ -11,9 +13,10 @@ const HINT = "Sigue con el panel «Pedidos»: ahí están todas las entregas del
 
 /**
  * El mapa del día (prototipo r5 de Despachos): cada parada que trae su punto, con su número de
- * pedido y su clienta, y hoy los repartidores en la calle. Tocar una parada baja la lista de «Pedidos» hasta ella y
- * la marca; tocarla otra vez la abre. Se baja aparte: sin WebGL2, Leaflet; sin ninguno, se dice y
- * quedan los paneles.
+ * pedido y su clienta, la tienda si confirmó desde dónde despacha y hoy los repartidores en la
+ * calle. Tocar una parada baja la lista de «Pedidos» hasta ella y la marca; tocarla otra vez la
+ * abre. Con un repartidor elegido (`focus`), su ruta resalta y lo demás se atenúa. Lleva «+» y «−».
+ * Se baja aparte: sin WebGL2, Leaflet; sin ninguno, se dice y quedan los paneles.
  */
 export default function DayMap({
   deliveries,
@@ -21,14 +24,29 @@ export default function DayMap({
   marked,
   onStop,
   onCourier,
+  focus = null,
+  compact = false,
+  layout = "",
+  cover,
 }: {
   deliveries: Delivery[]
   live: LiveCourier[]
   marked: string | null
   onStop: (d: Delivery, open: boolean) => void
   onCourier: (courierId: string) => void
+  /** El repartidor cuya ruta se mira. */
+  focus?: string | null
+  /** En el celular: solo la marcada lleva etiqueta. */
+  compact?: boolean
+  /** Lo que ocupa el mapa (paneles abiertos, pedido abierto): al cambiar, vuelve a encuadrar. */
+  layout?: string
+  /** Lo que tapan los cajones que flotan encima, a cada lado (px): se encuadra en lo libre. */
+  cover?: Cover
 }) {
   const { store } = useStoreContext()
+  const setup = useDeliverySetup(store.id)
+  // Sin confirmar, el punto es la plaza de su distrito: no se dibuja una tienda donde no está.
+  const shop = setup.data?.pointConfirmed && setup.data.point ? setup.data.point : null
   // Con el teclado: marcar una parada vuelve a dibujar el mapa; el foco vuelve a esa parada.
   const refocus = useRef<string | null>(null)
   const pins = useMemo(() => {
@@ -44,8 +62,9 @@ export default function DayMap({
         point: d.point,
         title: `${d.number} · ${d.customerName}`,
         step: STEP[d.step].label,
-        label: `${d.number}, ${d.customerName}, ${STEP[d.step].label}${needsSomeone(d) ? ", te toca algo" : ""}${d.id === marked ? ". Tócala otra vez para abrirla" : ""}`,
+        label: `${d.number}, ${d.customerName}, ${STEP[d.step].label}${needsSomeone(d) ? ", te toca algo" : ""}`,
         needsSomeone: needsSomeone(d),
+        courierId: d.courierId,
       })),
       live,
       marked,
@@ -53,28 +72,44 @@ export default function DayMap({
         const d = deliveries.find((x) => x.id === id)
         if (!d) return
         refocus.current = document.activeElement?.closest("[data-stop]") ? id : null
-        // La primera vez la marca en la lista; tocar la marcada la abre.
-        onStop(d, id === marked)
+        // Un toque: la marca en la lista, baja hasta ella y abre su pedido.
+        onStop(d, true)
       },
       onCourier,
       Date.now(),
       time,
+      { focus, compact, store: shop ? { point: shop, name: store.name } : null },
     )
-  }, [deliveries, live, marked, onStop, onCourier, store.timeZone])
+  }, [
+    deliveries,
+    live,
+    marked,
+    onStop,
+    onCourier,
+    store.timeZone,
+    store.name,
+    focus,
+    compact,
+    shop,
+  ])
   // Corre después de que `PinMap` dibujó los puntos nuevos (los efectos del hijo van primero).
   useEffect(() => {
     if (!pins.length || !refocus.current) return
     document.querySelector<HTMLElement>(`[data-stop="${CSS.escape(refocus.current)}"]`)?.focus()
     refocus.current = null
   }, [pins])
-  // Otro día u otros filtros: otras paradas, y el mapa vuelve a encuadrarlas.
+  // Otro día, otros filtros u otra ruta: otras paradas a la vista, y el mapa vuelve a encuadrarlas.
+  // Abrir un pedido o un panel no lo mueve (ver `cover` en `CouriersMap`).
   const frameKey = useMemo(
     () =>
-      deliveries
-        .filter((d) => d.point)
-        .map((d) => d.id)
-        .join(","),
-    [deliveries],
+      [
+        deliveries
+          .filter((d) => d.point && (!focus || d.courierId === focus))
+          .map((d) => d.id)
+          .join(","),
+        layout,
+      ].join("|"),
+    [deliveries, focus, layout],
   )
   return (
     <MapBoundary hint={HINT} className="h-full">
@@ -82,8 +117,10 @@ export default function DayMap({
         storeId={store.id}
         pins={pins}
         frameKey={frameKey}
+        cover={cover}
         label="Mapa de las entregas del día"
         fill
+        controls
       />
     </MapBoundary>
   )

@@ -293,18 +293,15 @@ describe("la tarjeta del pedido", () => {
     renderCard()
     await userEvent.click(screen.getByRole("button", { name: "Elegir repartidor" }))
     const kevin = await screen.findByRole("radio", { name: "Kevin Ramos · 4 entregas" })
-    expect(screen.getByRole("radio", { name: /^Luis Torres/ })).toBeTruthy()
-    expect(screen.getByRole("radio", { name: "Otro: escribe el nombre" })).toBeTruthy()
+    // Solo los repartidores; el resto del equipo se elige en «Otro…», que abre el cajón.
+    expect(screen.queryByRole("radio", { name: /^Luis Torres/ })).toBeNull()
+    expect(screen.getByRole("radio", { name: "Otro…" })).toBeTruthy()
     await userEvent.click(kevin)
     expect(mocks.courierMutate).toHaveBeenCalledWith({
       path: "courier",
       body: { courier: { courierId: "k1" } },
       done: "Listo: lo lleva Kevin Ramos",
     })
-    await userEvent.click(screen.getByRole("radio", { name: /^Luis Torres/ }))
-    expect(mocks.courierMutate).toHaveBeenLastCalledWith(
-      expect.objectContaining({ body: { courier: { userId: "u-luis" } } }),
-    )
   })
 
   it("un pedido de prueba no tiene botones", () => {

@@ -69,3 +69,25 @@ export async function withoutWebGL2(page: Page) {
     })
   })
 }
+
+/**
+ * La caja de una acción del pedido (`ActionSheet` del cajón del pedido), con el título de su
+ * formulario («Facturar el pedido CR-0058») o de la acción («Empacar», «Pasar el pedido CR-0058»)
+ * y sus botones al pie. En Despachos, en escritorio, va al lado del pedido (un `aside`); en lo demás
+ * y en el celular, en su cajón encima (un diálogo; en el celular, el pedido queda escondido).
+ */
+export function actionSheet(page: Page, name: string | RegExp): Locator {
+  const exact = typeof name === "string"
+  return page
+    .getByRole("dialog", { name, exact })
+    .or(page.getByRole("complementary", { name, exact }))
+}
+
+/**
+ * Abre «Más del pedido» (cobro en la puerta, productos, pagos y clienta), plegado al final del
+ * panel del pedido; si ya está abierto, lo deja así.
+ */
+export async function openMore(order: Locator) {
+  const more = order.getByRole("button", { name: /^Más del pedido/ })
+  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click()
+}

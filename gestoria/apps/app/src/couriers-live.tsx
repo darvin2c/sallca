@@ -1,6 +1,8 @@
+import { Button, ButtonGroup } from "@shared/ui"
 import { LoadingState } from "@shared/ui-patterns"
 import { useQuery } from "@tanstack/react-query"
-import { useEffect, useRef, useState } from "react"
+import { Minus, Plus } from "lucide-react"
+import { type CSSProperties, useEffect, useRef, useState } from "react"
 import type { LiveCourier } from "../../api/src/couriers-live"
 import {
   backgroundLoader,
@@ -10,7 +12,7 @@ import {
 } from "./delivery-settings/data"
 import { api } from "./lib/api"
 import { closeMap, type Engine, hasWebGL2, hostIn, openMap } from "./map/open"
-import type { CourierView, Pin } from "./map/types"
+import type { CourierView, Cover, Pin } from "./map/types"
 import { COURIERS_HINT, MapUnavailable } from "./map/unavailable"
 
 /**
@@ -26,6 +28,8 @@ export function PinMap({
   className = "h-72 lg:h-[60vh]",
   fill = false,
   frameKey,
+  cover: covered,
+  controls = false,
 }: {
   storeId: string
   /** Lo que se dibuja; cambiarlo (otra referencia) vuelve a ponerlos. */
@@ -37,6 +41,10 @@ export function PinMap({
   fill?: boolean
   /** Al cambiar (otro día u otros filtros), vuelve a encuadrar; si no, encuadra solo la primera vez. */
   frameKey?: string
+  /** Lo que tapan los cajones encima, a cada lado (px): se encuadra en lo que queda a la vista. */
+  cover?: Cover
+  /** «+» y «−» abajo a la derecha, para acercar sin la rueda ni dos dedos. */
+  controls?: boolean
 }) {
   const container = useRef<HTMLDivElement>(null)
   const view = useRef<CourierView | null>(null)
@@ -86,10 +94,67 @@ export function PinMap({
     if (!engine || !current) return
     current.show(pins)
     if (pins.length && fitted.current !== (frameKey ?? true)) {
-      current.frame(pins.map((pin) => pin.point))
+      current.frame(
+        pins.map((pin) => pin.point),
+        cover.current,
+      )
       fitted.current = frameKey ?? true
     }
   }, [engine, pins, frameKey])
+  // Con `frameKey`, la caja cambia de ancho cuando se abre o se cierra un panel o el pedido (a veces
+  // un cuadro después): al terminar de cambiar, se vuelve a encuadrar en lo que quedó.
+  const points = useRef(pins)
+  points.current = pins
+  const cover = useRef(covered)
+  cover.current = covered
+  useEffect(() => {
+    const el = container.current
+    if (!engine || !el || frameKey === undefined) return
+    let wait = 0
+    let width = el.clientWidth
+    const watch = new ResizeObserver(() => {
+      if (el.clientWidth === width) return
+      width = el.clientWidth
+      clearTimeout(wait)
+      wait = window.setTimeout(() => {
+        const list = points.current
+        if (list.length)
+          view.current?.frame(
+            list.map((pin) => pin.point),
+            cover.current,
+          )
+      }, 120)
+    })
+    watch.observe(el)
+    return () => {
+      clearTimeout(wait)
+      watch.disconnect()
+    }
+  }, [engine, frameKey])
+  // Al abrir o cerrar un pedido o un panel encima, el mapa se queda donde está (no salta ni
+  // parpadea); solo se vuelve a encuadrar si alguna parada quedó tapada.
+  const coverKey = covered ? `${covered.left}/${covered.right}` : ""
+  const lastCover = useRef(coverKey)
+  useEffect(() => {
+    const el = container.current
+    if (!engine || !el || lastCover.current === coverKey) return
+    lastCover.current = coverKey
+    const box = el.getBoundingClientRect()
+    const left = box.left + (cover.current?.left ?? 0)
+    const right = box.right - (cover.current?.right ?? 0)
+    const hidden = [...el.querySelectorAll<HTMLElement>("[data-stop]")].some((pin) => {
+      const r = pin.getBoundingClientRect()
+      const x = r.left + r.width / 2
+      const y = r.top + r.height / 2
+      return x < left || x > right || y < box.top || y > box.bottom
+    })
+    const list = points.current
+    if (hidden && list.length)
+      view.current?.frame(
+        list.map((pin) => pin.point),
+        cover.current,
+      )
+  }, [engine, coverKey])
   if (engine === null) return <MapUnavailable className="self-start" hint={COURIERS_HINT} />
   return (
     <section
@@ -98,7 +163,9 @@ export function PinMap({
       data-map={engine}
     >
       <div
-        className={`relative isolate overflow-hidden ${fill ? "min-h-0 flex-1" : `rounded-lg border ${className}`}`}
+        // Con cajones encima, «+», «−» y la «i» de los datos se corren a lo que queda a la vista.
+        style={{ "--cover-right": `${covered?.right ?? 0}px` } as CSSProperties}
+        className={`relative isolate overflow-hidden [&_.leaflet-bottom.leaflet-right]:right-(--cover-right) [&_.maplibregl-ctrl-bottom-right]:right-(--cover-right) ${fill ? "min-h-0 flex-1" : `rounded-lg border ${className}`}`}
       >
         <div ref={container} className="size-full" />
         {engine ? null : (
@@ -106,6 +173,32 @@ export function PinMap({
             <LoadingState message="Abriendo el mapa" />
           </div>
         )}
+        {engine && controls ? (
+          // Sobre la «i» de los datos del mapa, que va en la esquina.
+          <ButtonGroup
+            orientation="vertical"
+            className="absolute right-[calc(var(--cover-right)+0.75rem)] bottom-10 z-10 shadow-md"
+          >
+            <Button
+              variant="outline"
+              size="icon"
+              className="bg-card touch:size-11"
+              aria-label="Acercar"
+              onClick={() => view.current?.zoom(1)}
+            >
+              <Plus aria-hidden />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              className="bg-card touch:size-11"
+              aria-label="Alejar"
+              onClick={() => view.current?.zoom(-1)}
+            >
+              <Minus aria-hidden />
+            </Button>
+          </ButtonGroup>
+        ) : null}
       </div>
       {engine === "leaflet" ? <OwnBackground storeId={storeId} view={view} /> : null}
     </section>

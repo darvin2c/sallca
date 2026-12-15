@@ -13,6 +13,8 @@ export function courierPins(
   /** «10:40», en la hora de la tienda. */
   time: (iso: string) => string,
   doc: Pick<Document, "createElement"> = document,
+  /** `focus`: el elegido; los demás se atenúan. `quiet`: sin etiqueta (en el celular). */
+  { focus = null, quiet = false }: { focus?: string | null; quiet?: boolean } = {},
 ): Pin[] {
   const pins: Pin[] = []
   for (const row of rows) {
@@ -30,8 +32,10 @@ export function courierPins(
     el.dataset.courier = row.id
     el.dataset.priority = "1"
     const warn = Boolean(row.pausedAt) || silent
+    const dim = Boolean(focus) && focus !== row.id
     el.className = [
-      "group relative flex size-8 items-center justify-center rounded-full border-2 bg-card text-[11px] font-bold shadow hover:z-50 focus-visible:z-50",
+      dim ? "opacity-30 hover:opacity-100 focus-visible:opacity-100" : "",
+      "group relative flex size-8 touch:size-11 items-center justify-center rounded-full border-2 bg-card text-[11px] font-bold shadow hover:z-50 focus-visible:z-50",
       warn ? "border-warning text-warning" : "border-success text-success",
       silent ? "border-dashed" : "",
     ].join(" ")
@@ -42,8 +46,10 @@ export function courierPins(
     label.textContent = `${row.name} · ${seen}`
     label.setAttribute("aria-hidden", "true")
     label.dataset.label = ""
+    if (quiet || dim) label.dataset.quiet = ""
     label.className = [
-      "pointer-events-none absolute top-1/2 left-full ml-2 flex -translate-y-1/2 whitespace-nowrap rounded-md border bg-card/95 px-2 py-0.5 text-xs font-medium shadow-sm",
+      quiet || dim ? "hidden group-hover:flex group-focus-visible:flex" : "flex",
+      "pointer-events-none absolute top-1/2 left-full ml-2 -translate-y-1/2 whitespace-nowrap rounded-md border bg-card/95 px-2 py-0.5 text-xs font-medium shadow-sm",
       warn ? "text-warning" : "text-success",
     ].join(" ")
     el.append(initials, label)

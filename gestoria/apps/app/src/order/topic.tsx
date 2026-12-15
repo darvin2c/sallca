@@ -83,7 +83,8 @@ export function TopicPanel({ topicId }: { topicId: string }) {
           </span>
         </span>
         <span>{topic.reason}</span>
-        {topic.said ? (
+        {/* Lo que escribió va una sola vez: si ya está en «La historia», no se repite aquí. */}
+        {topic.said && !topic.messages.some((m) => m.text.trim() === topic.said?.trim()) ? (
           <span className="rounded-lg bg-muted px-3 py-2 text-[13px] [overflow-wrap:anywhere]">
             <span className="sr-only">{who} escribió: </span>«{topic.said}»
           </span>
@@ -245,7 +246,7 @@ function TopicPhoto({
         expand
       />
       <figcaption className="text-sm">
-        <span className="text-xs text-muted-foreground">Del pedido {number}</span>
+        {/* El número del pedido ya va en la cabecera del cajón. */}
         <b className="block font-medium [overflow-wrap:anywhere]">{name}</b>
       </figcaption>
     </figure>

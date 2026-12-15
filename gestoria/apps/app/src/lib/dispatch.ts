@@ -426,6 +426,8 @@ export function weekRange(monday: string): string {
     new Intl.DateTimeFormat("es-PE", { month: "short", timeZone: "UTC" })
       .format(new Date(`${day}T12:00:00Z`))
       .replace(".", "")
+      // «dic», no «Dic»: ICU lo da con mayúscula en es-PE; en medio de la línea va en minúscula.
+      .toLowerCase()
   const n = (day: string) => Number(day.slice(8))
   return month(monday) === month(end)
     ? `${n(monday)} – ${n(end)} ${month(end)}`

@@ -52,7 +52,7 @@ La mesa corre solo si el usuario la pide. La QA antes de entregar es una sola pa
 
 La administración no lleva voces: la usa el equipo de odentIA, y las voces imitan a la clínica y a sus pacientes. Cómo debe ser lo decide el usuario, en el lienzo o en el pedido. Quien implementa recorre en la pantalla real lo que cambió («Implementar y comprobar» de `odentia-ux`), y la etapa 6 lleva siempre `security-review`, porque la administración ve todas las clínicas. Si el mismo cambio también toca lo que ve la clínica, las voces entran solo para esa parte.
 
-Las voces (`.claude/skills/odentia-qa/references/voces.md`, cada una su subagente en `.claude/agents/`) quedan para la mesa y para las rondas de `odentia-qa`, que pide el usuario. Antes de entregar va solo `voz-pasada`, y una voz más únicamente en el caso que dice la etapa 7.
+Las voces (`.claude/skills/odentia-qa/references/voces.md`, cada una su subagente en `.claude/agents/`) quedan para la mesa y para las rondas de `odentia-qa`, que pide el usuario. Antes de entregar van siempre `voz-pasada` y `voz-ux` (la crítica de diseño y la QA de UX), y una voz más únicamente en el caso que dice la etapa 7.
 
 Un error se explica antes de arreglarlo: qué le pasó a la persona, si es un error y de qué (falló el modelo o falló una regla nuestra), en palabras simples. Si la causa todavía no está comprobada, se dice así. Si afecta a una persona real, se dice primero quién debe avisarle; el agente no le escribe sin permiso. Después se arregla sin esperar respuesta, salvo que el arreglo sea una decisión de producto. Lo que ya está comprobado que es falso se corrige aunque la causa del caso siga en duda.
 
@@ -138,6 +138,8 @@ Corregir lo real y repetir las pruebas de lo que cambió. Lo que se decide no co
 
 Una sola, también en un cambio chico. No va en un cambio interno ni en la administración, que recorre quien implementa (ver «Por dónde entra cada cambio»). Con el cambio ya probado y revisado, se levanta la rama en local (`entorno.sh up <ronda> <sistema>`, de `odentia-qa`) y se lanza **un solo subagente, `voz-pasada`**, con Sonnet en medio. Su ficha trae las direcciones y las cuentas, la lista de lo que cambió y los casos con su criterio: los del lienzo, los del acta o los pasos del error. Recorre solo eso, a 390 y a 1440, con una lista corta que junta lo que antes miraba cada voz (si se entiende, si funciona, los permisos, si cuadra el dinero, si se ve bien y si la Ayuda contesta lo nuevo), y marca cada caso. Tope: 20 minutos y 6 capturas. El PR lista los casos con su resultado.
 
+**Siempre, junto a la pasada, `voz-ux` como crítica de diseño y QA de UX** («Antes de entregar» de «Diseño UX» en `voces.md`), en la misma vuelta y con Sonnet en medio. Su ficha trae lo mismo y, si hay lienzo, su enlace y la lista de sus tableros o pantallas. Con lienzo, lo abre al lado de la app y compara cada pantalla y cada interacción (qué hace cada toque, cada botón y cada panel, a 390 y a 1440): lo que no es como el lienzo es un hallazgo alto, aunque funcione. Además mira que lo mismo se haga con el mismo componente que en el resto de la app (un repartidor, un día, una franja, un formulario), y critica el diseño: jerarquía, ruido, lo que no se entiende. Tope: 25 minutos y 8 capturas. No se pide el sí con un hallazgo alto suyo abierto, ni sin su informe.
+
 Otra voz entra solo si el usuario la pide. Sin pedirla, entra una sola más (clínica o el auditor), y solo cuando el cambio toca de verdad lo clínico o los cobros de una función nueva. Va en la misma vuelta, no después.
 
 Si la demo no levanta en 15 minutos, no se espera: el PR lo lleva como límite y cuentan los recorridos del CI.
@@ -204,6 +206,7 @@ Con todo verde y las pantallas vistas, enviar este resumen y esperar:
 - **Se comprobó:** <pruebas, CI>
 - **Las pantallas:** <cuáles se miraron, a 1440 y 390, con el enlace a «Cómo se ve» del PR>
 - **La QA:** <la pasada: qué encontró, qué se corrigió y qué repitió el verificador en pantalla. En la administración, lo que se recorrió en pantalla>
+- **La crítica de UX:** <si es como el lienzo, pantalla por pantalla; lo que encontró y cómo quedó>
 - **La Ayuda:** <qué se le preguntó y si contestó bien, o por qué no aplica>
 - **No se comprobó:** <lo que falta, sin suavizar>
 - **Agentes:** <resultado frente a la versión anterior, o por qué no aplica>

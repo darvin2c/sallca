@@ -3,6 +3,7 @@ import {
   DetailDrawer,
   ErrorState,
   FILTER_TONE_COLORS,
+  HeaderUtilitiesProvider,
   LoadingState,
   PageNotice,
   ScheduleDropProvider,
@@ -11,6 +12,7 @@ import {
   SearchInput,
   SideDockProvider,
   SideDockSlot,
+  useHeaderUtilities,
   useMediaQuery,
 } from "@shared/ui-patterns"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
@@ -20,6 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { LiveCourier } from "../../api/src/couriers-live"
 import { useLiveCouriers } from "./couriers-live"
 import { CardContext } from "./dispatch-card"
+import { BOARD_HEIGHT } from "./dispatch-columns"
 import { CouriersBoard } from "./dispatch-couriers"
 import { DispatchFilters } from "./dispatch-filters"
 import { MapBoard } from "./dispatch-map-board"
@@ -42,13 +45,12 @@ import {
 } from "./lib/dispatch"
 import { DraftGuard } from "./lib/draft-guard"
 import { HOME_KEY, isCard, longDay, type StoreHome } from "./lib/home"
-import { taskOf } from "./lib/my-turn"
 import { type OrderStep, PATH, STEP } from "./lib/order-steps"
 import { dayName, storeToday } from "./lib/orders"
 import { money } from "./lib/store"
+import { ActionSlot, ActionSlotProvider, DRAWER_PAIR } from "./order/action-slot"
 import {
   destinationText,
-  extraOf,
   OrderDrawerHost,
   useOrderDrawer,
   useOrderDrawerBeside,
@@ -154,6 +156,7 @@ export function DispatchPage() {
   })
   const myTurn = (home.data?.toDo ?? []).filter(isCard)
   const [teToca, setTeToca] = useState(false)
+  const outerUtilities = useHeaderUtilities()
   const teTocaButton = myTurn.length
     ? {
         label: `Te toca · ${myTurn.length}`,
@@ -179,6 +182,26 @@ export function DispatchPage() {
       },
     } as Parameters<typeof navigate>[0])
   const goDay = (next: string) => setSearch({ day: next === today ? undefined : next })
+  // Las teclas 1, 2 y 3 pasan a «Mapa», «Etapas» y «Repartidores» del día (como el prototipo), salvo
+  // al escribir, con una tecla de comando o con una ventana encima.
+  const showKey = useRef(setSearch)
+  showKey.current = setSearch
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const index = ["1", "2", "3"].indexOf(event.key)
+      if (index < 0 || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey)
+        return
+      const el = event.target as HTMLElement | null
+      if (el?.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']"))
+        return
+      if (document.querySelector("[role='dialog'][aria-modal='true'], [role='alertdialog']")) return
+      const value = SHOWS[index]?.value
+      if (!value) return
+      showKey.current({ view: undefined, show: value === "stages" ? undefined : value })
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
 
   const describe = (target: ScheduleDropTarget) =>
     [
@@ -203,7 +226,7 @@ export function DispatchPage() {
     if (orderId && !same)
       drawer.open(orderId, "reschedule", { destination: destinationText(target) })
   }
-  const m = (cents: number) => money(cents, store.currency)
+  const _m = (cents: number) => money(cents, store.currency)
   const can = (permission: string) => store.permissions.includes(permission)
   // Tocar una parada en el mapa: la lista baja hasta ella (sin animación si la persona la quitó) y
   // la marca; el lector lo oye. `open`: además la abre, con lo que toca.
@@ -216,10 +239,7 @@ export function DispatchPage() {
         behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       }),
     )
-    if (open) {
-      const task = d.toDo ? taskOf(d.toDo, m, today) : null
-      drawer.open(d.id, task?.action ?? undefined, extraOf(d.toDo))
-    }
+    if (open) drawer.open(d.id)
   }
   // Al llegar con `?order=` («Ver en Despachos» de la Bandeja): la tarjeta queda marcada y su
   // columna baja hasta ella, en la vista que se abra. Una vez por pedido y vista, cuando ya está.
@@ -268,8 +288,13 @@ export function DispatchPage() {
         aria-label="Cómo ver el día"
         className={cn("group-data-horizontal/tabs:h-11", !wide && "w-full")}
       >
-        {SHOWS.map((s) => (
-          <TabsTrigger key={s.value} value={s.value} className="min-h-9 px-3 touch:min-h-11">
+        {SHOWS.map((s, i) => (
+          <TabsTrigger
+            key={s.value}
+            value={s.value}
+            title={wide ? `Tecla ${i + 1}` : undefined}
+            className="min-h-9 px-4 touch:min-h-11"
+          >
             {s.label}
           </TabsTrigger>
         ))}
@@ -277,6 +302,28 @@ export function DispatchPage() {
     </Tabs>
   ) : null
 
+  // El pedido abierto al lado (escritorio grande, en el día): caben tres columnas enteras.
+  const split = desk && !week && Boolean(openOrder)
+  const rangeTabs = (
+    <Tabs
+      value={week ? "week" : "day"}
+      onValueChange={(v) => setSearch({ view: v === "week" ? "week" : undefined })}
+    >
+      <TabsList
+        aria-label="Día o semana"
+        className={cn(
+          wide ? "ml-1 group-data-horizontal/tabs:h-9" : "group-data-horizontal/tabs:h-11",
+        )}
+      >
+        <TabsTrigger value="day" className="min-h-7 px-2.5 touch:min-h-11">
+          Día
+        </TabsTrigger>
+        <TabsTrigger value="week" className="min-h-7 px-2.5 touch:min-h-11">
+          Semana
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
+  )
   let content = null
   if (data && week)
     content = (
@@ -297,11 +344,13 @@ export function DispatchPage() {
         marked={marked}
         onStop={onStop}
         onCourier={onCourier}
+        orderSlot={desk}
       />
     )
   else if (data && show === "couriers")
-    content = <CouriersBoard data={data} day={day} live={live} wide={wide} />
-  else if (data) content = <StagesBoard deliveries={deliveries} counts={data.stages} wide={wide} />
+    content = <CouriersBoard data={data} day={day} live={live} wide={wide} split={split} />
+  else if (data)
+    content = <StagesBoard deliveries={deliveries} counts={data.stages} wide={wide} split={split} />
 
   return (
     <ScheduleDropProvider
@@ -311,58 +360,72 @@ export function DispatchPage() {
     >
       <CardContext.Provider value={{ openOrder, marked, goingNow, today }}>
         <div className="flex min-w-0 flex-col gap-3">
-          <StoreHeader
-            title="Despachos"
-            subtitle={
-              !wide && teTocaButton ? (
-                <span className="flex items-center justify-between gap-3">
-                  <span>{subtitle}</span>
-                  <Button className="min-h-11 shrink-0 px-4" onClick={teTocaButton.onClick}>
-                    {teTocaButton.icon}
-                    {teTocaButton.label}
-                  </Button>
-                </span>
-              ) : (
-                subtitle
-              )
-            }
-            secondary={wide ? teTocaButton : undefined}
-            menu={[
-              ...(can("settings")
-                ? [
-                    {
-                      label: "Feriados y franjas",
-                      icon: <CalendarClock aria-hidden />,
-                      onSelect: () =>
-                        void navigate({
-                          to: "/s/$id/settings/delivery",
-                          params: { id: store.id },
-                        }),
-                    },
-                  ]
-                : []),
-              ...(can("team.manage")
-                ? [
-                    {
-                      label: "Cupo de cada repartidor",
-                      icon: <UserRound aria-hidden />,
-                      onSelect: () =>
-                        void navigate({ to: "/s/$id/settings/team", params: { id: store.id } }),
-                    },
-                  ]
-                : []),
-            ]}
-          />
+          {/* En el celular, «Te toca · N» va en la fila del título, entre el título y el ⋯ (el
+              prototipo), sin subtítulo; en una ventana ancha, como en toda la tienda. */}
+          <HeaderUtilitiesProvider
+            value={{
+              ...outerUtilities,
+              utilities:
+                !wide && teTocaButton ? (
+                  <>
+                    <Button
+                      variant="secondary"
+                      className="h-11 shrink-0 rounded-full px-3.5"
+                      onClick={teTocaButton.onClick}
+                    >
+                      {teTocaButton.icon}
+                      {teTocaButton.label}
+                    </Button>
+                    {outerUtilities?.utilities}
+                  </>
+                ) : (
+                  outerUtilities?.utilities
+                ),
+            }}
+          >
+            <StoreHeader
+              title="Despachos"
+              subtitle={wide ? subtitle : undefined}
+              secondary={wide ? teTocaButton : undefined}
+              menu={[
+                ...(can("settings")
+                  ? [
+                      {
+                        label: "Feriados y franjas",
+                        icon: <CalendarClock aria-hidden />,
+                        onSelect: () =>
+                          void navigate({
+                            to: "/s/$id/settings/delivery",
+                            params: { id: store.id },
+                          }),
+                      },
+                    ]
+                  : []),
+                ...(can("team.manage")
+                  ? [
+                      {
+                        label: "Cupo de cada repartidor",
+                        icon: <UserRound aria-hidden />,
+                        onSelect: () =>
+                          void navigate({ to: "/s/$id/settings/team", params: { id: store.id } }),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          </HeaderUtilitiesProvider>
           <div className="flex flex-wrap items-center gap-2">
             <div className={cn("flex items-center gap-2", !wide && "w-full")}>
-              <div className="flex min-w-0 flex-1 items-center rounded-full border bg-card">
+              {/* El día con sus flechas y, en una ventana ancha, «Día | Semana» en la misma caja. */}
+              <div className="flex min-w-0 flex-1 items-center gap-0.5 rounded-xl border bg-card pr-1">
                 <ScheduleStepArrow
                   direction={-1}
                   label={week ? "Semana anterior" : "Día anterior"}
                   onStep={() => goDay(addDays(day, week ? -7 : -1))}
+                  className={wide ? "size-9 rounded-lg touch:size-11" : undefined}
                 />
                 <span
-                  className="min-w-0 flex-1 truncate px-1 text-center text-sm font-semibold sm:min-w-36"
+                  className="min-w-0 flex-1 truncate px-1 text-center text-sm font-semibold sm:min-w-32"
                   aria-live="polite"
                 >
                   {week ? weekRange(monday) : dayButton(day, today)}
@@ -371,21 +434,11 @@ export function DispatchPage() {
                   direction={1}
                   label={week ? "Semana siguiente" : "Día siguiente"}
                   onStep={() => goDay(addDays(day, week ? 7 : 1))}
+                  className={wide ? "size-9 rounded-lg touch:size-11" : undefined}
                 />
+                {wide ? rangeTabs : null}
               </div>
-              <Tabs
-                value={week ? "week" : "day"}
-                onValueChange={(v) => setSearch({ view: v === "week" ? "week" : undefined })}
-              >
-                <TabsList aria-label="Día o semana" className="group-data-horizontal/tabs:h-11">
-                  <TabsTrigger value="day" className="min-h-9 px-3 touch:min-h-11">
-                    Día
-                  </TabsTrigger>
-                  <TabsTrigger value="week" className="min-h-9 px-3 touch:min-h-11">
-                    Semana
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
+              {wide ? null : rangeTabs}
             </div>
             {(week ? monday !== mondayOf(today) : !isToday) ? (
               <Button variant="ghost" className="h-9 touch:h-11" onClick={() => goDay(today)}>
@@ -439,13 +492,25 @@ export function DispatchPage() {
           ) : null}
           {content && desk && !week ? (
             // El pedido abierto va pegado a la izquierda (su propia columna lateral); lo demás se
-            // corre. El cajón lo monta esta pantalla: el del armazón se calla mientras tanto.
+            // corre. En «Mapa» va dentro del tablero, a la derecha de «Pedidos» (lienzo `v1`). El
+            // cajón lo monta esta pantalla: el del armazón se calla mientras tanto.
             <SideDockProvider draftGuard={DraftGuard}>
-              <div className="flex min-w-0 items-start gap-3">
-                <SideDockSlot />
-                <div className="min-w-0 flex-1">{content}</div>
-              </div>
-              <OrderDrawerHost inPage />
+              <ActionSlotProvider>
+                <div className="flex min-w-0 items-start gap-3">
+                  {/* Del alto del tablero, no de la ventana: el pie del pedido queda a la vista. */}
+                  {show === "map" ? null : (
+                    <div
+                      className={cn("hidden shrink-0 has-[aside]:flex", DRAWER_PAIR, BOARD_HEIGHT)}
+                    >
+                      {/* [la acción] [el pedido]: dos cajas, cada una con su cierre. */}
+                      <ActionSlot />
+                      <SideDockSlot />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">{content}</div>
+                </div>
+                <OrderDrawerHost inPage />
+              </ActionSlotProvider>
             </SideDockProvider>
           ) : (
             content

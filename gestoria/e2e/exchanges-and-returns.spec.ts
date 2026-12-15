@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { expect, type Page, test } from "@playwright/test"
-import { ACCOUNT, API_PORT, choose, STORE_ID, WEB, type Who } from "./environment"
+import { ACCOUNT, API_PORT, actionSheet, choose, STORE_ID, WEB, type Who } from "./environment"
 
 /**
  * Los cambios y devoluciones con la política de la tienda, en el cajón «pedido + lo que toca»
@@ -211,50 +211,55 @@ test("Andrea pide un cambio en el cajón, se aprueba, llega a la tienda y se rev
   // Entregado no se corrige: en el ⋯, «Pedir un cambio o devolución», en el cajón.
   await page.getByRole("button", { name: "Más opciones", exact: true }).click()
   await page.getByRole("menuitem", { name: "Pedir un cambio o devolución" }).click()
+  // La acción va en su propio cajón, encima del pedido.
   const drawer = page.getByRole("dialog", { name: `Pedido ${order.number}` })
-  await expect(drawer.getByRole("heading", { name: "Pedir un cambio o devolución" })).toBeVisible()
+  const ask = actionSheet(page, "Pedir un cambio o devolución")
+  await expect(ask.getByRole("heading", { name: "Pedir un cambio o devolución" })).toBeVisible()
   // Lo único que llevó ya va marcado; falta por qué, lo que se lleva y cómo vuelve.
-  await expect(drawer.getByRole("checkbox", { name: /Sandalia de vuelta 38/ })).toBeChecked()
+  await expect(ask.getByRole("checkbox", { name: /Sandalia de vuelta 38/ })).toBeChecked()
   // Dos caminos, con lo que pasa en cada uno: se lleva otro o recupera lo que pagó.
-  await expect(drawer.getByRole("radio", { name: "Cambio: se lleva otro" })).toBeVisible()
-  await expect(drawer.getByRole("radio", { name: "Devolución: recupera lo que pagó" })).toBeVisible()
-  await drawer.getByRole("radio", { name: "Le queda chica" }).click()
-  await choose(drawer.getByLabel("Se lleva", { exact: true }), /^Sandalia de vuelta · 39 —/)
-  await drawer.getByRole("radio", { name: "Lo trae a la tienda" }).click()
+  await expect(ask.getByRole("radio", { name: "Cambio: se lleva otro" })).toBeVisible()
+  await expect(ask.getByRole("radio", { name: "Devolución: recupera lo que pagó" })).toBeVisible()
+  await ask.getByRole("radio", { name: "Le queda chica" }).click()
+  await choose(ask.getByLabel("Se lleva", { exact: true }), /^Sandalia de vuelta · 39 —/)
+  await ask.getByRole("radio", { name: "Lo trae a la tienda" }).click()
   // La vista previa con la política, sin guardar nada.
-  const preview = drawer.getByRole("region", { name: "Cómo queda con tu política" })
+  const preview = ask.getByRole("region", { name: "Cómo queda con tu política" })
   await expect(preview.getByText("Dentro de tu política", { exact: true })).toBeVisible()
   await expect(preview.getByText(/^Cambio de Andrea:/)).toBeVisible()
   await noSideScroll(page)
   await shot(page, "vuelta-pedir-escritorio")
-  await drawer.getByRole("button", { name: "Pedir el cambio" }).click()
+  await ask.getByRole("button", { name: "Pedir el cambio" }).click()
 
-  // Queda por aprobar, y el mismo cajón pasa a «Aprobar el cambio» con el aviso a la vista.
-  await expect(drawer.getByRole("heading", { name: "Aprobar el cambio" })).toBeVisible()
-  await expect(drawer.getByRole("region", { name: `Cambio C-${order.number}` })).toContainText(
-    "Cambio por aprobar",
-  )
+  // Queda por aprobar, y el cajón de la acción pasa a «Aprobar el cambio» con el aviso a la vista
+  // (el bloque del cambio queda detrás, en el pedido: lo dice su servidor).
+  const approve = actionSheet(page, "Aprobar el cambio")
+  await expect(approve.getByRole("heading", { name: "Aprobar el cambio" })).toBeVisible()
+  expect((await caseOf(order.id)).stage).toBe("Cambio por aprobar")
   // Lo que vuelve y lo que sale, grandes.
-  await expect(drawer.locator("figure")).toHaveCount(2)
-  await expect(drawer.getByRole("checkbox", { name: "Que Sofi le avise" })).toBeChecked()
-  await expect(drawer.locator("p", { hasText: "Lo que dirá el aviso" })).toBeVisible()
-  await expect(drawer.getByRole("button", { name: /Según tu política/ })).toBeVisible()
+  await expect(approve.locator("figure")).toHaveCount(2)
+  await expect(approve.getByRole("checkbox", { name: "Que Sofi le avise" })).toBeChecked()
+  await expect(approve.locator("p", { hasText: "Lo que dirá el aviso" })).toBeVisible()
+  await expect(approve.getByRole("button", { name: /Según tu política/ })).toBeVisible()
   await noSideScroll(page)
   await shot(page, "vuelta-aprobar-escritorio")
   await page.setViewportSize(PHONE)
-  await expect(drawer.getByRole("button", { name: "Aprobar el cambio" })).toBeVisible()
+  await expect(approve.getByRole("button", { name: "Aprobar el cambio" })).toBeVisible()
   await noSideScroll(page)
   await shot(page, "vuelta-aprobar-telefono")
   await page.setViewportSize(DESKTOP)
-  await drawer.getByRole("button", { name: "Aprobar el cambio" }).click()
+  await approve.getByRole("button", { name: "Aprobar el cambio" }).click()
   await expect(page.getByText("Cambio aprobado. Sigue solo.")).toBeVisible()
   // El cajón sigue abierto con lo que sigue: quién lo mueve, el aviso que quedó y las fotos.
-  const next = drawer.getByRole("region", { name: "Lo que sigue" })
+  const next = approve.getByRole("region", { name: "Lo que sigue" })
   await expect(next).toBeVisible()
   await expect(next.getByText(/sin enviar/i)).toBeVisible()
   await noSideScroll(page)
   await shot(page, "vuelta-aprobado-escritorio")
+  // Escape cierra la acción y el pedido: se vuelve a la página.
   await page.keyboard.press("Escape")
+  await expect(approve).toHaveCount(0)
+  if (await drawer.isVisible()) await page.keyboard.press("Escape")
   await expect(drawer).toHaveCount(0)
   const approved = await caseOf(order.id)
   expect(approved.state).toBe("approved")
@@ -263,13 +268,15 @@ test("Andrea pide un cambio en el cajón, se aprueba, llega a la tienda y se rev
   // Lo trae a la tienda: quien lo recibe toca «Ya llegó». Todavía no entra al stock.
   const main = page.getByRole("main")
   await main.getByRole("button", { name: "Ya llegó" }).click()
-  await expect(drawer.getByRole("heading", { name: "Andrea lo trajo a la tienda" })).toBeVisible()
-  await drawer
+  const arrived = actionSheet(page, "Andrea lo trajo a la tienda")
+  await expect(arrived.getByRole("heading", { name: "Andrea lo trajo a la tienda" })).toBeVisible()
+  await arrived
     .getByLabel("Cómo llegó (opcional)", { exact: true })
     .fill("Con su caja; la suela, despegada")
   await noSideScroll(page)
   await shot(page, "vuelta-ya-llego-escritorio")
-  await drawer.getByRole("button", { name: "Ya llegó" }).click()
+  await arrived.getByRole("button", { name: "Ya llegó" }).click()
+  await expect(arrived).toHaveCount(0)
   await expect(drawer).toHaveCount(0)
   await expect(page.getByText("Anotado: ya está en la tienda. Falta revisarlo.")).toBeVisible()
   expect((await caseOf(order.id)).state).toBe("received")
@@ -277,18 +284,20 @@ test("Andrea pide un cambio en el cajón, se aprueba, llega a la tienda y se rev
   // Revisar: «Dañado» pide su motivo y no vuelve al stock (entra y sale en el kardex).
   const before = (await call("GET", `/variants/${setup.t38}/kardex`)).stock as number
   await main.getByRole("button", { name: "Revisar" }).click()
+  const review = actionSheet(page, `Revisar lo que volvió · ${order.number}`)
   await expect(
-    drawer.getByRole("heading", { name: `Revisar lo que volvió · ${order.number}` }),
+    review.getByRole("heading", { name: `Revisar lo que volvió · ${order.number}` }),
   ).toBeVisible()
-  await drawer.getByRole("radio", { name: "Dañado" }).click()
-  await expect(drawer.getByText(/No vuelve al stock: sale como «dañado»/)).toBeVisible()
-  await drawer.getByRole("button", { name: "Guardar la revisión" }).click()
+  await review.getByRole("radio", { name: "Dañado" }).click()
+  await expect(review.getByText(/No vuelve al stock: sale como «dañado»/)).toBeVisible()
+  await review.getByRole("button", { name: "Guardar la revisión" }).click()
   // Sin motivo no se guarda: se dice en su campo.
-  await expect(drawer.getByText("Escribe el motivo: queda en el kardex")).toBeVisible()
-  await drawer.getByLabel("El motivo", { exact: true }).fill("Suela despegada en el talón")
+  await expect(review.getByText("Escribe el motivo: queda en el kardex")).toBeVisible()
+  await review.getByLabel("El motivo", { exact: true }).fill("Suela despegada en el talón")
   await noSideScroll(page)
   await shot(page, "vuelta-revisar-escritorio")
-  await drawer.getByRole("button", { name: "Guardar la revisión" }).click()
+  await review.getByRole("button", { name: "Guardar la revisión" }).click()
+  await expect(review).toHaveCount(0)
   await expect(drawer).toHaveCount(0)
   await expect(page.getByText("Revisión guardada.")).toBeVisible()
   const kardex = await call("GET", `/variants/${setup.t38}/kardex`)
@@ -335,15 +344,21 @@ test("Daniela devuelve la suya y prefiere su dinero: «Ya lo devolví» la cierr
   await page.setViewportSize(PHONE)
   await page.goto(`${BASE}/orders/${order.id}`)
   await page.getByRole("main").getByRole("button", { name: "Revisar" }).click()
+  // Cada acción va en su propio cajón, encima del pedido.
   const drawer = page.getByRole("dialog", { name: `Pedido ${order.number}` })
-  await expect(drawer.getByText("Daniela recupera S/ 129: anota si eligió saldo a favor o su dinero.")).toBeVisible()
-  await drawer.getByRole("button", { name: "Guardar la revisión" }).click()
-  await expect(drawer.getByText("Elige lo que ella eligió: saldo a favor o su dinero")).toBeVisible()
-  await drawer.getByRole("radio", { name: "Su dinero" }).click()
-  await expect(drawer.getByText(/Después toca devolverle S\/\s129/)).toBeVisible()
+  const review = actionSheet(page, `Revisar lo que volvió · ${order.number}`)
+  await expect(
+    review.getByText("Daniela recupera S/ 129: anota si eligió saldo a favor o su dinero."),
+  ).toBeVisible()
+  await review.getByRole("button", { name: "Guardar la revisión" }).click()
+  await expect(
+    review.getByText("Elige lo que ella eligió: saldo a favor o su dinero"),
+  ).toBeVisible()
+  await review.getByRole("radio", { name: "Su dinero" }).click()
+  await expect(review.getByText(/Después toca devolverle S\/\s129/)).toBeVisible()
   await noSideScroll(page)
   await shot(page, "vuelta-elige-telefono")
-  await drawer.getByRole("button", { name: "Guardar la revisión" }).click()
+  await review.getByRole("button", { name: "Guardar la revisión" }).click()
   await expect(page.getByText("Revisión guardada.")).toBeVisible()
   expect(((await call("GET", `/returns/${asked.id}`)).case as Json).toDo).toMatchObject({
     kind: "refund",
@@ -351,29 +366,33 @@ test("Daniela devuelve la suya y prefiere su dinero: «Ya lo devolví» la cierr
   })
 
   await page.getByRole("main").getByRole("button", { name: "Ya lo devolví" }).click()
-  await expect(drawer.getByRole("heading", { name: "Ya lo devolví" })).toBeVisible()
+  const refund = actionSheet(page, "Ya lo devolví")
+  await expect(refund.getByRole("heading", { name: "Ya lo devolví" })).toBeVisible()
   await expect(
-    drawer.getByText(/Devuélvele S\/\s129 a Daniela por Yape de vueltas desde tu app/),
+    refund.getByText(/Devuélvele S\/\s129 a Daniela por Yape de vueltas desde tu app/),
   ).toBeVisible()
-  await expect(drawer.getByRole("checkbox", { name: "Que Sofi le avise" })).toBeChecked()
+  await expect(refund.getByRole("checkbox", { name: "Que Sofi le avise" })).toBeChecked()
   await noSideScroll(page)
   await shot(page, "vuelta-devolver-telefono")
-  await drawer.getByRole("button", { name: "Ya lo devolví" }).click()
+  await refund.getByRole("button", { name: "Ya lo devolví" }).click()
   await expect(page.getByText(/Listo: S\/\s129 devueltos a Daniela\./)).toBeVisible()
   // El cajón sigue abierto con lo devuelto, por qué medio y quién.
-  const next = drawer.getByRole("region", { name: "Lo que sigue" })
+  const next = refund.getByRole("region", { name: "Lo que sigue" })
   await expect(next.getByRole("heading", { name: "La devolución terminó" })).toBeVisible()
   // La fila de lo devuelto (el aviso que quedó también lo nombra).
   await expect(next.getByText(/^S\/\s129 por Yape de vueltas ·/)).toBeVisible()
   await expect(next.getByText(/te devolvimos S\/\s129/)).toBeVisible()
   await noSideScroll(page)
   await shot(page, "vuelta-devuelto-telefono")
+  // Escape cierra la acción y el pedido: se vuelve a la página.
   await page.keyboard.press("Escape")
+  await expect(refund).toHaveCount(0)
+  if (await drawer.isVisible()) await page.keyboard.press("Escape")
   await expect(drawer).toHaveCount(0)
   const done = (await call("GET", `/returns/${asked.id}`)).case as Json
   expect(done.state).toBe("closed")
-  const refund = (await call("GET", `/orders/${done.exchange.id}`)).order as Json
-  expect(refund.refunds).toContainEqual(
+  const back = (await call("GET", `/orders/${done.exchange.id}`)).order as Json
+  expect(back.refunds).toContainEqual(
     expect.objectContaining({ amountCents: 12900, status: "done" }),
   )
 
@@ -416,24 +435,28 @@ test("un reclamo de «Te toca» se cierra con lo que se resolvió; sin pedido, t
   await lorena.getByRole("button", { name: "Ver el reclamo: Lorena Vuelta" }).click()
   // El cajón del pedido, con el reclamo: el motivo, lo que dijo y su historia.
   const drawer = page.getByRole("dialog", { name: `Pedido ${order.number}` })
-  await expect(drawer.getByRole("heading", { name: "Reclamo de Lorena" })).toBeVisible()
-  await expect(drawer.getByText("La caja llegó aplastada", { exact: true })).toBeVisible()
-  await expect(drawer.getByText("«la caja vino toda chancada»").first()).toBeVisible()
+  const claim = actionSheet(page, "Reclamo de Lorena")
+  await expect(claim.getByRole("heading", { name: "Reclamo de Lorena" })).toBeVisible()
+  await expect(claim.getByText("La caja llegó aplastada", { exact: true })).toBeVisible()
+  await expect(claim.getByText(/la caja vino toda chancada/).first()).toBeVisible()
   // Cerrar pide lo que se resolvió, escrito.
-  await drawer.getByRole("button", { name: "Cerrar el reclamo" }).click()
-  await expect(drawer.getByText(/Escribe lo que se resolvió/)).toBeVisible()
-  await drawer
+  await claim.getByRole("button", { name: "Cerrar el reclamo" }).click()
+  await expect(claim.getByText(/Escribe lo que se resolvió/)).toBeVisible()
+  await claim
     .getByLabel("Lo que se resolvió")
     .fill("Le pedimos disculpas y le mandamos una caja nueva")
   await shot(page, "reclamo-cerrar-escritorio")
-  await drawer.getByRole("button", { name: "Cerrar el reclamo" }).click()
+  await claim.getByRole("button", { name: "Cerrar el reclamo" }).click()
   await expect(page.getByText("Reclamo cerrado.")).toBeVisible()
   // El cajón sigue abierto con el reclamo cerrado: quién y qué se resolvió.
-  await expect(drawer.getByText(/^Cerrado por /)).toBeVisible()
+  await expect(claim.getByText(/^Cerrado por /)).toBeVisible()
   await expect(
-    drawer.getByText(/Le pedimos disculpas y le mandamos una caja nueva/).first(),
+    claim.getByText(/Le pedimos disculpas y le mandamos una caja nueva/).first(),
   ).toBeVisible()
+  // Escape cierra la acción y el pedido: se vuelve a Inicio.
   await page.keyboard.press("Escape")
+  await expect(claim).toHaveCount(0)
+  if (await drawer.isVisible()) await page.keyboard.press("Escape")
   await expect(drawer).toHaveCount(0)
   await expect(lorena).toHaveCount(0)
   expect((await call("GET", `/topics/${withOrder}`)).topic.closed).toMatchObject({

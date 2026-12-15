@@ -155,7 +155,7 @@ export async function seedDemoDispatchWeek(tx: Db, storeId: string): Promise<voi
         .insert(storeCourier)
         .values({
           storeId,
-          name: "Jhon Quispe",
+          name: "Jhon Pérez",
           phone: "+51944202303",
           payCents: 800,
           failedTripPaid: true,

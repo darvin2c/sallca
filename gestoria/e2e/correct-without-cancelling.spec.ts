@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { expect, type Page, test } from "@playwright/test"
-import { ACCOUNT, API_PORT, choose, STORE_ID, surface, WEB, type Who } from "./environment"
+import { ACCOUNT, API_PORT, actionSheet, STORE_ID, surface, WEB, type Who } from "./environment"
 
 /**
  * Un pedido se corrige sin anularlo, en un navegador (lienzo «gestorIA como odentIA», tableros 6
@@ -134,11 +134,15 @@ test("Andrea cambia a la 38 sin anular, pasa a mañana y se deshace su pago", as
   await page.setViewportSize(DESKTOP)
   // La captura y su confirmación, en el cajón del pedido.
   await page.goto(`${BASE}/orders/${order.id}?action=proof`)
+  // La acción va en su propio cajón, encima del pedido: se anota y se confirma ahí.
   const sheet = surface(page, `Pedido ${order.number}`)
-  await expect(sheet).toBeVisible()
-  await sheet.getByLabel("Monto").fill("139")
-  await sheet.getByRole("button", { name: "Anotar la captura" }).click()
-  await sheet.getByRole("button", { name: "Confirmar S/ 139" }).click()
+  const proof = actionSheet(page, "Anotar una captura")
+  await expect(proof).toBeVisible()
+  await proof.getByLabel("Monto").fill("139")
+  await proof.getByRole("button", { name: "Anotar la captura" }).click()
+  await actionSheet(page, "Ver y confirmar el pago")
+    .getByRole("button", { name: "Confirmar S/ 139" })
+    .click()
   await expect(sheet).toHaveCount(0)
   await expect(page.getByText("Pagado", { exact: true }).first()).toBeVisible()
 
@@ -175,32 +179,39 @@ test("Andrea cambia a la 38 sin anular, pasa a mañana y se deshace su pago", as
   // A 390 px: «Pasar a…» mañana, sin anular nada; «Que Sofi le avise» viene marcada.
   await page.setViewportSize(PHONE)
   await page.goto(`${BASE}/orders/${order.id}?action=reschedule`)
-  await expect(
-    sheet.getByRole("heading", { name: `Pasar a… · ${order.number} Andrea Castillo` }),
-  ).toBeVisible()
-  await sheet.getByRole("button", { name: "Mañana", exact: true }).click()
-  await expect(sheet.getByRole("button", { name: "Mañana", exact: true })).toHaveAttribute(
+  // «Pasar a…» abre su caja con las opciones cortas; «Otro día u horario…» trae ahí mismo el
+  // formulario entero.
+  await actionSheet(page, "Pasar a…")
+    .getByRole("button", { name: /^Otro día u horario/ })
+    .click()
+  const move = actionSheet(page, "Otro día u horario")
+  await expect(move).toBeVisible()
+  await move.getByRole("button", { name: "Mañana", exact: true }).click()
+  await expect(move.getByRole("button", { name: "Mañana", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   )
-  await expect(sheet.getByRole("checkbox", { name: "Que Sofi le avise" })).toBeChecked()
-  await expect(sheet.getByText(/ahora sale el/)).toBeVisible()
+  await expect(move.getByRole("checkbox", { name: "Que Sofi le avise" })).toBeChecked()
+  await expect(move.getByText(/ahora sale el/)).toBeVisible()
   await noSideScroll(page)
   await shot(page, "corregir-pasar-a-telefono")
-  await sheet.getByRole("button", { name: "Pasar a mañana" }).click()
+  await move.getByRole("button", { name: /^Pasar a (.+, )?mañana$/ }).click()
+  await expect(move).toHaveCount(0)
   await expect(sheet).toHaveCount(0)
   await expect(page.getByText(/Lo pasó a otro día/)).toBeVisible()
   await expect(page.getByText(/ahora sale el/)).toBeVisible()
 
   // «Deshacer» la confirmación: pide motivo, y el pedido vuelve a esperar su pago.
   await page.getByRole("button", { name: "Deshacer" }).click()
-  await expect(sheet.getByRole("heading", { name: "Deshacer la confirmación" })).toBeVisible()
-  await sheet.getByRole("button", { name: "Deshacer la confirmación" }).click()
-  await expect(sheet.getByText("Escribe el motivo, con al menos 3 letras")).toBeVisible()
-  await sheet.getByLabel("Motivo").fill("Lo confirmé en el pedido equivocado")
+  const undo = actionSheet(page, "Deshacer la confirmación")
+  await expect(undo.getByRole("heading", { name: "Deshacer la confirmación" })).toBeVisible()
+  await undo.getByRole("button", { name: "Deshacer la confirmación" }).click()
+  await expect(undo.getByText("Escribe el motivo, con al menos 3 letras")).toBeVisible()
+  await undo.getByLabel("Motivo").fill("Lo confirmé en el pedido equivocado")
   await noSideScroll(page)
   await shot(page, "corregir-deshacer-telefono")
-  await sheet.getByRole("button", { name: "Deshacer la confirmación" }).click()
+  await undo.getByRole("button", { name: "Deshacer la confirmación" }).click()
+  await expect(undo).toHaveCount(0)
   await expect(sheet).toHaveCount(0)
   await expect(page.getByText(/Te toca: Confirma el Plin de Andrea/).first()).toBeVisible()
   await expect(page.getByText(/Deshizo la confirmación del pago/)).toBeVisible()
@@ -226,7 +237,7 @@ test("Jorge no contestó: «No se entregó» lo pasa a mañana, con su motivo", 
 
   await page.setViewportSize(PHONE)
   await page.goto(`${BASE}/orders/${order.id}?action=not_delivered`)
-  const sheet = surface(page, `Pedido ${order.number}`)
+  const sheet = actionSheet(page, `No se entregó · ${order.number} Jorge Paredes`)
   await expect(
     sheet.getByRole("heading", { name: `No se entregó · ${order.number} Jorge Paredes` }),
   ).toBeVisible()

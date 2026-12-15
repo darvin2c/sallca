@@ -38,6 +38,7 @@ export function OrderPanelColumn({ orderId }: { orderId: string }) {
   const panel = useChatOrder(orderId)
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {panel.sheet}
       <ScrollArea className="min-h-0 flex-1">
         <div className="p-4">{panel.body}</div>
       </ScrollArea>
@@ -115,6 +116,7 @@ export function OrderSheet({
           ) : null}
         </span>
       </header>
+      {panel.sheet}
       <div className="min-h-0 flex-1 overflow-y-auto p-4">{panel.body}</div>
       <div className="border-t bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {panel.footer}

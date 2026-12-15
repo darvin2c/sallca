@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { expect, type Page, test } from "@playwright/test"
-import { ACCOUNT, API_PORT, STORE_ID, surface, WEB, type Who } from "./environment"
+import { ACCOUNT, API_PORT, actionSheet, STORE_ID, surface, WEB, type Who } from "./environment"
 
 /**
  * Inicio y los primeros pasos en un navegador (lienzo «gestorIA como odentIA», tableros 5 y 16),
@@ -238,18 +238,27 @@ test.describe("«Te toca» en Calzados Rosa", () => {
 
     // «Ver y confirmar» abre el cajón del pedido con su captura: nunca se confirma a ciegas.
     await camila.getByRole("button", { name: "Ver y confirmar" }).click()
+    // La acción va en su propio cajón, encima del pedido.
     const sheet = surface(page, /^Pedido \d+$/)
-    await expect(sheet.getByRole("img", { name: "Captura del pago" })).toBeVisible()
+    const confirm = actionSheet(page, "Ver y confirmar el pago")
+    await expect(confirm.getByRole("img", { name: "Captura del pago" })).toBeVisible()
     await shot(page, "inicio-ver-y-confirmar-escritorio")
-    await sheet.getByRole("button", { name: /^Confirmar S\// }).click()
+    await confirm.getByRole("button", { name: /^Confirmar S\// }).click()
+    await expect(confirm).toHaveCount(0)
     await expect(sheet).toHaveCount(0)
     await expect(page.getByText("Pago confirmado. El pedido sigue solo.")).toBeVisible()
     await expect(camila).toHaveCount(0)
 
-    // «Pasar a…» desde Inicio: el mismo formulario de Despachos y Pedidos, en el cajón del pedido.
+    // «Pasar a…» desde Inicio: lo mismo de Despachos y Pedidos, en su caja encima del pedido.
     await martin.getByRole("button", { name: "Pasar a…" }).click()
-    await expect(page.getByRole("heading", { name: /^Pasar a… · \d+ Martín Vega/ })).toBeVisible()
+    const moving = actionSheet(page, "Pasar a…")
+    await expect(moving.getByRole("heading", { name: "Pasar a…", exact: true })).toBeVisible()
+    // Escape cierra sin mover nada y se vuelve a Inicio.
+    const order = surface(page, /^Pedido \d+$/)
     await page.keyboard.press("Escape")
+    await expect(moving).toHaveCount(0)
+    if (await order.isVisible()) await page.keyboard.press("Escape")
+    await expect(order).toHaveCount(0)
 
     await page.setViewportSize(PHONE)
     await page.reload()

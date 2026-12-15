@@ -215,7 +215,8 @@ function Pack({ order }: { order: OrderDetail }) {
         </p>
       ) : null}
       <ActionButtons>
-        {drawer.back ? (
+        {/* En su propia caja la × ya cierra: «Volver» solo donde no la hay. */}
+        {drawer.back && !drawer.setHead ? (
           <Button type="button" variant="outline" onClick={drawer.back}>
             Volver
           </Button>
@@ -509,7 +510,7 @@ function Undo({ order, paymentId }: { order: OrderDetail; paymentId?: string }) 
       title="Deshacer la confirmación"
       description={`${payment.methodName} · ${money(payment.amountCents, order.currency)}. ${
         only
-          ? "El pago vuelve a «Por confirmar» y el pedido espera su payment: lo que salió del stock vuelve hasta que se confirme otra vez."
+          ? "El pago vuelve a «Por confirmar» y el pedido espera su pago: lo que salió del stock vuelve hasta que se confirme otra vez."
           : "El pago vuelve a «Por confirmar» para revisarlo otra vez."
       }`}
       submitLabel="Deshacer la confirmación"
@@ -708,7 +709,8 @@ function PaymentLink({ order }: { order: OrderDetail }) {
       ) : null}
       {link.isPending ? <LoadingState message="Preparando el enlace…" /> : null}
       <ActionButtons>
-        {drawer.back ? (
+        {/* En su propia caja la × ya cierra: «Volver» solo donde no la hay. */}
+        {drawer.back && !drawer.setHead ? (
           <Button type="button" variant="outline" onClick={drawer.back}>
             Volver
           </Button>

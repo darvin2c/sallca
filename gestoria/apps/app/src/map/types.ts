@@ -58,10 +58,19 @@ export interface Pin {
   element: HTMLElement
 }
 
+/** Cuánto tapan los cajones que flotan sobre el mapa, por la izquierda y por la derecha (px). */
+export interface Cover {
+  left: number
+  right: number
+}
+
 export interface CourierView {
   /** Pone estos puntos en vez de los de antes. */
   show(pins: Pin[]): void
-  frame(points: LngLat[]): void
+  /** `cover`: lo que tapan los cajones encima, a cada lado (px); encuadra en lo que queda a la vista. */
+  frame(points: LngLat[], cover?: Cover): void
+  /** «+» y «−» del mapa: acerca o aleja un paso. */
+  zoom(step: 1 | -1): void
   /** Los distritos y las avenidas de la tienda; solo lo usa el que no trae mapa de calles. */
   background(districts: DistrictCollection, lines: LineCollection | null): void
   destroy(): void

@@ -2,7 +2,8 @@
  * Las etiquetas del mapa del día sin pisarse: cada vez que el mapa se mueve se mide la caja de cada
  * una en pantalla y, si choca con otra ya puesta, se oculta y queda solo su pin. Se ponen primero
  * la parada marcada, luego las que tienen algo que te toca y después el resto. Pasar el mouse,
- * enfocar o tocar el pin la muestra encima de todo (las clases de `CROWDED`).
+ * enfocar o tocar el pin la muestra encima de todo (las clases de `CROWDED`). Las que llevan
+ * `data-quiet` ya vienen ocultas y no se tocan.
  */
 
 /** La etiqueta a la vista. */
@@ -41,6 +42,8 @@ export function placeLabels(boxes: { box: Box; priority: number }[]): Set<number
 export function declutter(pins: HTMLElement[]) {
   const labels = pins.flatMap((pin) => {
     const label = pin.querySelector<HTMLElement>("[data-label]")
+    // La callada (en el celular, la que no está marcada) solo se ve al pasar o enfocar su pin.
+    if (label?.hasAttribute("data-quiet")) return []
     return label ? [{ label, priority: Number(pin.dataset.priority ?? 2) }] : []
   })
   // Todas a la vista para medirlas; después se ocultan las que chocan, en la misma vuelta.

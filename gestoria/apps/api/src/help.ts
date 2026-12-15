@@ -1314,8 +1314,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "En Despachos: abre en el día de hoy. Arriba, las flechas cambian de día y «Día | Semana» cambia a la semana entera, un día por columna; tocar un día lo abre. La barra dice cuántas se entregaron de todas las del día.",
           "El día se mira de tres formas: «Etapas», una columna por etapa (Te toca en entregas, Por empacar, Listas para salir, En camino y Entregadas); «Repartidores», una columna por repartidor con sus paradas en orden, primero «Sin repartidor»; y «Mapa», con la lista a la izquierda, los repartidores a la derecha y cada parada que trae su ubicación. Las dos listas del mapa se minimizan para verlo entero.",
-          "Lo que te toca va arriba, en «Te toca en entregas», y no se repite en su etapa: ahí dice «Y 1 más en Te toca». Empacar va en «Por empacar», con su botón.",
-          "Cada repartidor dice dónde va («Va donde Rocío Vega»), cuántas lleva entregadas y si no comparte su ubicación, con «Escribirle». En el mapa, tocar una parada baja la lista hasta ese pedido y lo marca.",
+          "Lo que te toca va arriba, en «Te toca en entregas», y no se repite en su etapa. Empacar va en «Por empacar», con su botón.",
+          "Cada repartidor dice dónde va («Va donde Rocío Vega»), cuántas lleva entregadas y si no comparte su ubicación, con «Escribirle». En el mapa, tocar una parada o su nombre abre su pedido al lado de la lista, y la lista baja hasta él y lo marca.",
           "Cada entrega dice su etapa, con el mismo nombre que en Pedidos. Hoy trae también lo atrasado y lo que no tiene día; lo que espera su pago sale en su día, para verlo venir.",
         ],
         needs: "deliveries",
@@ -1336,7 +1336,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué hace el botón de cada entrega?",
         a: [
           "Cada entrega es una tarjeta: arriba el pedido, abajo lo que toca. Si te toca algo, tiene su botón («Empacar», «Ver y confirmar», «Elegir cómo sale», «Pasar a otro día»); si no, dice qué sigue solo y quién lo hace.",
-          "Tocar la tarjeta o su botón abre el cajón del pedido, donde se confirma: ningún botón cambia algo solo. En la computadora el cajón se abre pegado a la izquierda y las columnas se corren; en el celular, a pantalla completa.",
+          "Tocar la tarjeta abre el pedido; su botón abre además lo que toca hacer, en su propia caja a la izquierda del pedido. Ahí se confirma: ningún botón cambia algo solo. Cada caja se cierra con su ×, y Escape cierra primero la acción. En el celular, primero va la acción, con «Ver el pedido» para ir al pedido.",
           "En el cajón, «Escribirle» lleva a la conversación de la Bandeja donde se vendió, con el pedido a la vista; desde ahí se hace casi todo lo del pedido. Arriba del chat, «Volver a Despachos» te deja en la misma vista y el mismo día. En la Bandeja, el filtro «Te toca en entregas» muestra los chats con un pedido que te toca, con la misma cifra que Despachos. Sale si el pedido tiene chat y tu rol atiende chats.",
           "Si la clienta paga en efectivo y dijo con cuánto, la tarjeta dice «Lleva vuelto de» y cuánto. Lo que no quiso o no pagó dice «Vuelve a la tienda» con el viaje que va a su saldo, y cuando Caja lo recibe, «De vuelta en la tienda».",
         ],
@@ -1368,7 +1368,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo digo quién lleva un pedido?",
         a: [
           "Casi nunca hace falta: el día de la entrega, a las 8 a. m., gestorIA le da cada pedido al repartidor de siempre en esa zona, sin pasar del cupo de cada uno ni dárselo a quien no viene. Si no hay nadie, queda en «Te toca» con «Elegir cómo sale».",
-          "Para cambiarlo, en el cajón del pedido, en ⋯, «Cambiar repartidor»: una persona del equipo o, con «Otro: escribe el nombre», alguien de fuera, que queda para la próxima vez. Lo que se cobre en la puerta queda a nombre de quien lo lleva.",
+          "Para cambiarlo, en el cajón del pedido, en ⋯, «Cambiar repartidor»: toca a uno de los repartidores o, con «Otro…», elige a alguien más del equipo o escribe el nombre de alguien de fuera, que queda para la próxima vez. Lo que se cobre en la puerta queda a nombre de quien lo lleva.",
           "En «Por repartidor», bajo las entregas de cada uno, ves lo que cobra en la puerta y, si ves Caja, lo que ya cobró en efectivo y «Recibí» para recibirle la plata: es lo mismo que en Caja, con la misma cifra y, si no cuadra, la diferencia con su motivo.",
         ],
         needs: "deliveries",
@@ -1410,8 +1410,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "pasar-a",
         q: "¿Cómo paso un pedido a otro día?",
         a: [
-          "En «Repartidores», arrastra la entrega a otro repartidor; en la semana, a otro día. En el celular, mantenla medio segundo antes. Soltarla no mueve nada: se abre su cajón con «Pasar a…» ya lleno, y ahí «Confirmar», «Elegir otro» o «Dejarlo como estaba». Si ese repartidor ya tiene su cupo lleno en esa franja, te lo avisa, pero puedes pasárselo igual.",
-          "Sin arrastrar: toca la entrega y, en ⋯, «Pasar a…». Con el teclado: sobre la entrega, Alt + Intro la levanta, las flechas eligen dónde e Intro la suelta; Escape la deja donde estaba.",
+          "En «Repartidores», arrastra la entrega a otro repartidor; en la semana, a otro día. En el celular, mantenla medio segundo antes. Soltarla no mueve nada: se abre «Pasar a…» ya lleno, y ahí «Confirmar» o «Elegir otro»; con la × queda como estaba. Si ese repartidor ya tiene su cupo lleno en esa franja, te lo avisa, pero puedes pasárselo igual.",
+          "Sin arrastrar: toca la entrega y, en ⋯, «Pasar a…»: elige a quién o qué día, o «Otro día u horario». Con el teclado: sobre la entrega, Alt + Intro la levanta, las flechas eligen dónde e Intro la suelta; Escape la deja donde estaba.",
           "«Que Sofi le avise» viene marcada, con el texto a la vista; si no la marcas, a la clienta no le llega nada. Se puede mientras no sale, y no se anula nada.",
         ],
         needs: "deliveries",

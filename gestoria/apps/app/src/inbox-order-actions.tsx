@@ -356,7 +356,7 @@ function PaymentToConfirm({
 /**
  * «Elegir repartidor» en el chat: las mismas pastillas de «Pasar a…» y «Cambiar repartidor», con
  * cuántas lleva cada uno ese día (hoy, si ya debía salir). Tocar una lo guarda con la misma
- * operación del cajón (`courier`); «Otro: escribe el nombre» abre el cajón para escribirlo.
+ * operación del cajón (`courier`); «Otro…» abre el cajón para escribirlo.
  */
 function CourierPicker({
   id,

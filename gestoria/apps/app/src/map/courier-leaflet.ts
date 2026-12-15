@@ -43,13 +43,22 @@ export function createCouriers(host: HTMLElement): CourierView {
       }
       tidy()
     },
-    frame(points) {
+    frame(points, cover = { left: 0, right: 0 }) {
+      // La caja pudo cambiar de ancho (un panel se abrió o se cerró): se mide antes de encuadrar.
+      map.invalidateSize(false)
+      // En una caja angosta el margen se achica (ver `courier-maplibre.ts`).
+      const { x: full, y: h } = map.getSize()
+      const w = full - cover.left - cover.right
       map.fitBounds(L.latLngBounds(points.map(ll)), {
-        paddingTopLeft: [40, 60],
-        paddingBottomRight: [200, 40],
+        paddingTopLeft: [cover.left + Math.min(40, w * 0.1), Math.min(60, h * 0.15)],
+        paddingBottomRight: [cover.right + Math.min(200, w * 0.5), Math.min(40, h * 0.1)],
         maxZoom: 16,
         animate: false,
       })
+    },
+    zoom(step) {
+      if (step > 0) map.zoomIn()
+      else map.zoomOut()
     },
     background(districts, lines) {
       districtLayer.clearLayers()

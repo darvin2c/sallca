@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { expect, type Page, test } from "@playwright/test"
-import { ACCOUNT, API_PORT, choose, surface, WEB } from "./environment"
+import { ACCOUNT, API_PORT, choose, openMore, surface, WEB } from "./environment"
 
 /**
  * Configuración › Datos de la tienda en un navegador (lienzo aprobado el 28 nov), contra su
@@ -259,10 +259,13 @@ test("con la primera venta: moneda fija, IGV y letras en el pedido, y Reportes",
 
   await page.goto(`/s/${storeId}/orders?order=${order.id}`)
   const sheet = surface(page, "Pedido BN-0001")
+  // El carrito va en «Más del pedido», plegado al final del panel.
+  await openMore(sheet)
   await expect(sheet.getByText("Sin IGV")).toBeVisible()
   await expect(sheet.getByText("IGV (18 %)")).toBeVisible()
   await shot(page, "1440-order-with-tax", false)
   await page.setViewportSize(PHONE)
+  await openMore(surface(page, "Pedido BN-0001"))
   await expect(surface(page, "Pedido BN-0001").getByText("IGV (18 %)")).toBeVisible()
   await shot(page, "390-order-with-tax", false)
 

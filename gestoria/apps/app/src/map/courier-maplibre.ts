@@ -45,15 +45,30 @@ export function createCouriers(host: HTMLElement, onLost: () => void): CourierVi
       marks = pins.map(({ point, element }) => new Marker({ element }).setLngLat(point).addTo(map))
       tidy()
     },
-    frame(points) {
+    frame(points, cover = { left: 0, right: 0 }) {
       const bounds = new LngLatBounds()
       for (const point of points) bounds.extend(point)
+      // La caja pudo cambiar de ancho (un panel se abrió o se cerró): se mide antes de encuadrar.
+      map.resize()
       // A la derecha, el ancho de las etiquetas («0003 · Rocío Vega»): que no se corten.
+      // En una caja angosta (el pedido y su acción abiertos al lado) el margen se achica: si no cabe,
+      // el mapa no se acerca y los puntos quedan uno encima del otro, sin poder tocarlos.
+      const { clientWidth: full, clientHeight: h } = map.getContainer()
+      const w = full - cover.left - cover.right
       map.fitBounds(bounds, {
-        padding: { top: 60, bottom: 40, left: 40, right: 200 },
+        padding: {
+          top: Math.min(60, h * 0.15),
+          bottom: Math.min(40, h * 0.1),
+          left: cover.left + Math.min(40, w * 0.1),
+          right: cover.right + Math.min(200, w * 0.5),
+        },
         maxZoom: 15,
         duration: 0,
       })
+    },
+    zoom(step) {
+      if (step > 0) map.zoomIn()
+      else map.zoomOut()
     },
     // Este ya trae su mapa de calles.
     background() {},

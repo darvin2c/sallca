@@ -1,5 +1,8 @@
 import {
   Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -7,14 +10,24 @@ import {
   DropdownMenuTrigger,
   useIsMobile,
 } from "@shared/ui"
-import { DetailDrawer, ErrorState, LoadingState, SubmitButton } from "@shared/ui-patterns"
+import {
+  DetailDrawer,
+  DetailPanel,
+  ErrorState,
+  LoadingState,
+  SubmitButton,
+  useDockDecision,
+} from "@shared/ui-patterns"
 import { useQuery } from "@tanstack/react-query"
-import { useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router"
+import { Link, useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router"
 import {
   Banknote,
   Bike,
   CalendarClock,
+  ChevronDown,
+  ChevronRight,
   type Clock3,
+  ExternalLink,
   MapPin,
   MessageCircle,
   MoreHorizontal,
@@ -25,23 +38,35 @@ import {
   createContext,
   type FormEvent,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react"
 import { createPortal } from "react-dom"
+import { QuickMove } from "../deliveries"
 import { api } from "../lib/api"
 import type { CardToDo } from "../lib/home"
 import { followText, ORDER_ACTIONS, type OrderAction, taskOf } from "../lib/my-turn"
 import { STEP } from "../lib/order-steps"
-import { dayName, isBack, NOT_SHIPPED, type OrderDetail, storeToday } from "../lib/orders"
+import { dayName, NOT_SHIPPED, type OrderDetail, storeToday } from "../lib/orders"
 import { caseOpen } from "../lib/return-cases"
 import { money } from "../lib/store"
 import { AddressText, Photo, StepBadge } from "../parts"
 import { useStoreContext } from "../stores"
+import {
+  FloatingActionSlot,
+  FloatingActionSlotProvider,
+  PAIR_FITS,
+  useActionSlot,
+  useActionSlotFloating,
+  useMediaQuery,
+} from "./action-slot"
 import { ActionPanel } from "./actions"
+import { type Correction, correctionsOf, menuCorrectionsOf } from "./corrections"
 import { DoorBlock, PickupBlock } from "./door"
 import { InvoiceBlock } from "./invoice"
 import { Balance, Cart, Customer, Origin, showBalance, stamp, TestOrderBody } from "./parts"
@@ -365,105 +390,8 @@ function leavesToday(order: OrderDetail, today: string): boolean {
 
 /* ------------------------------------------------------------------ las correcciones */
 
-export interface Correction {
-  action: OrderAction
-  label: string
-}
-
-/**
- * Las correcciones a mano (decisión 27), según el paso del pedido y lo que puede quien mira: van en
- * el ⋯ de la página y del cajón, y cada una abre su acción en el cajón. El servidor las vuelve a
- * comprobar al confirmar.
- */
-export function correctionsOf(
-  order: OrderDetail,
-  can: (permission: string) => boolean,
-  /** La hora de la tienda: «Deshacer la venta» es solo del mismo día. */
-  timeZone?: string,
-) {
-  const out: Correction[] = []
-  const add = (action: OrderAction, label: string, when: boolean) => {
-    if (when) out.push({ action, label })
-  }
-  const notShipped = NOT_SHIPPED.includes(order.state)
-  const going = order.state === "to_ship" || order.state === "on_the_way"
-  const pickup = order.deliveryType === "OnSitePickup"
-  const parcel = order.deliveryType === "ParcelService"
-  const deliveries = can("deliveries")
-  const exchange = order.exchangeOf !== null
-  // Lo vendido hoy en la caja «Vender» (se cobró y se lo llevó en un paso): se deshace entero, con
-  // su motivo. Lo de otro día va por Cambios y devoluciones.
-  add(
-    "undo_sale",
-    "Deshacer la venta",
-    order.channel === "counter" &&
-      order.state === "delivered" &&
-      timeZone !== undefined &&
-      storeToday(timeZone, new Date(order.createdAt)) === storeToday(timeZone) &&
-      can("payments.confirm"),
-  )
-  add("change", "Cambiar el pedido", notShipped && !exchange && can("sales.handle"))
-  // Entregado no se corrige: se pide un cambio o una devolución, con la política de la tienda.
-  add(
-    "request_return",
-    "Pedir un cambio o devolución",
-    order.state === "delivered" &&
-      !exchange &&
-      !order.test &&
-      order.returnable.length > 0 &&
-      can("sales.handle"),
-  )
-  add("reschedule", "Pasar a…", notShipped && deliveries)
-  add(
-    "courier",
-    order.courierName ? "Cambiar repartidor" : "Elegir repartidor",
-    going && !pickup && !parcel && deliveries,
-  )
-  add("pack", "Empacar", order.state === "to_ship" && !order.packedAt && deliveries)
-  add(
-    "shipped",
-    parcel ? `Anotar el N.º de ${order.agency ?? "la agencia"}` : "Salió",
-    order.state === "to_ship" && !pickup && deliveries,
-  )
-  add("shipping", "Agencia y N.º de envío", order.state === "on_the_way" && parcel && deliveries)
-  add(
-    "delivered",
-    order.balance.dueCents > 0 ? "Cobrar y entregar" : "Marcar entregado",
-    going && deliveries,
-  )
-  add("not_delivered", "No se entregó", order.state === "on_the_way" && deliveries)
-  add("notify", "Avisarle desde tu WhatsApp", going && deliveries)
-  add("link", "Copiar enlace del pedido", order.state === "to_pay" && order.linkConnected)
-  add(
-    "proof",
-    order.payments.length > 0 ? "Anotar otro pago" : "Anotar una captura",
-    order.state !== "cancelled" &&
-      order.state !== "delivered" &&
-      order.balance.dueCents > 0 &&
-      can("sales.handle"),
-  )
-  // La factura de la clienta (lienzo de pasarelas, tablero 14): pedirla si la tienda la da y, con la
-  // pendiente, corregirla o volver a boleta.
-  const invoicing = !order.test && order.state !== "cancelled" && can("sales.handle")
-  add("invoice_request", "Pide factura", invoicing && order.issuesInvoices && !order.invoice)
-  add("invoice_request", "Corregir la factura", invoicing && order.invoice?.status === "pending")
-  add("invoice_drop", "Volver a boleta", invoicing && order.invoice?.status === "pending")
-  // Un pedido con dinero devuelto ya no se anula; uno con un pago, solo quien confirma pagos.
-  add(
-    "cancel",
-    "Anular…",
-    !["delivered", "cancelled"].includes(order.state) &&
-      order.refunds.length === 0 &&
-      (!order.moneyIn || can("payments.confirm")),
-  )
-  // Culqi no dijo si el pago con tarjeta entró: quien confirma pagos dice lo que vio en CulqiPanel.
-  add(
-    "settle_card",
-    "Revisé el pago con tarjeta",
-    order.cardInDoubt !== null && can("payments.confirm"),
-  )
-  return out
-}
+// Qué se puede corregir en cada estado, y qué va en el ⋯: en `./corrections`.
+export { type Correction, correctionsOf }
 
 /* ------------------------------------------------------------------------ el cajón */
 
@@ -481,6 +409,11 @@ interface DrawerContext {
   /** Se cambió de acción dentro del cajón: la nueva lleva el foco a su título. */
   switched: boolean
   setDirty: (dirty: boolean) => void
+  /**
+   * La acción va en su propio cajón (`ActionSheet`): el formulario le pasa su título y su
+   * explicación, y sus botones van al pie de ese cajón.
+   */
+  setHead?: (head: { title: string; description?: string }) => void
 }
 
 const Drawer = createContext<DrawerContext | null>(null)
@@ -559,18 +492,30 @@ export function ActionForm({
     drawer.setDirty(isDirty && !isSubmitting)
   }, [drawer.setDirty, isDirty, isSubmitting])
   useEffect(() => () => drawer.setDirty(false), [drawer.setDirty])
+  // En su propio cajón, el título y la explicación van arriba, en la cabecera de ese cajón.
+  const sheet = drawer.setHead
+  const plain = typeof description === "string" ? description : undefined
+  useEffect(() => {
+    sheet?.({ title, description: plain })
+  }, [sheet, title, plain])
   return (
     <form ref={form} className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
-      <div className="flex flex-col gap-0.5">
-        <h3
-          ref={heading}
-          tabIndex={-1}
-          className="font-heading text-base font-semibold outline-none"
-        >
-          {title}
-        </h3>
-        {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
-      </div>
+      {sheet ? (
+        description && !plain ? (
+          <div className="text-sm text-muted-foreground">{description}</div>
+        ) : null
+      ) : (
+        <div className="flex flex-col gap-0.5">
+          <h3
+            ref={heading}
+            tabIndex={-1}
+            className="font-heading text-base font-semibold outline-none"
+          >
+            {title}
+          </h3>
+          {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+        </div>
+      )}
       {isLoading ? <LoadingState message="Cargando…" /> : children}
       {error ? (
         <p role="alert" className="text-sm text-danger">
@@ -579,7 +524,8 @@ export function ActionForm({
       ) : null}
       {inlineButtons ? null : (
         <ActionButtons>
-          {drawer.back ? (
+          {/* En su propia caja, la × de la cabecera ya cierra sin hacer nada: no hay otro «Cancelar». */}
+          {drawer.back && !sheet ? (
             <Button type="button" variant="outline" onClick={drawer.back}>
               Volver
             </Button>
@@ -670,7 +616,6 @@ function CorrectionsMenu({
  * (`children`) y se confirma. Es la misma en el cajón de Despachos y en la Bandeja.
  */
 function TeToca({
-  order,
   label,
   person,
   text,
@@ -679,7 +624,6 @@ function TeToca({
   menu,
   children,
 }: {
-  order: OrderDetail
   label: string
   person: boolean
   text: string
@@ -712,10 +656,8 @@ function TeToca({
             person ? "border-primary/40 bg-primary-soft/30" : "bg-muted/60",
           )}
         >
-          <div className="flex flex-col gap-1">
-            <p className="font-semibold">{STEP[order.step].label}</p>
-            <p className="text-sm text-muted-foreground">{text}</p>
-          </div>
+          {/* El estado ya va en la pastilla de arriba: aquí solo lo que toca. */}
+          <p className="text-sm">{text}</p>
           {button ? (
             <Button className="min-h-11 w-full" onClick={onOpen}>
               {button}
@@ -741,9 +683,8 @@ function PanelHeader({ order }: { order: OrderDetail }) {
         className="size-16 shrink-0 rounded-xl"
       />
       <div className="flex min-w-0 flex-col items-start gap-1">
-        <h3 className="font-heading text-lg leading-tight font-semibold">
-          {order.number} · {order.customerName}
-        </h3>
+        {/* El número ya va en el título del cajón («Pedido CR-0049»): aquí, la clienta. */}
+        <h3 className="font-heading text-lg leading-tight font-semibold">{order.customerName}</h3>
         {first ? (
           <p className="text-sm text-muted-foreground">
             {first.productName}
@@ -860,8 +801,14 @@ function ComoVa({ order }: { order: OrderDetail }) {
       status: item.status === "done" ? "done" : item.status === "current" ? "current" : "pending",
     }))
   // Las salidas (no se entregó, vuelve a la tienda, anulado) son el paso de ahora, al final.
-  if (!items.some((item) => item.step === order.step))
+  // Lo de antes queda hecho y lo que faltaba no se pinta: un solo «ahora», como en el lienzo.
+  if (!items.some((item) => item.step === order.step)) {
+    const exit = items.findIndex((item) => item.status !== "done")
+    // Lo que se intentó (salió, iba en camino) quedó hecho; una anulación no lo da por hecho.
+    if (exit >= 0 && order.step !== "cancelled") items[exit] = { ...items[exit], status: "done" }
+    items.splice(exit >= 0 ? (order.step === "cancelled" ? exit : exit + 1) : items.length)
     items.push({ step: order.step, status: "current" })
+  }
   return (
     <section aria-label="Cómo va" className="flex flex-col gap-2 border-t pt-4">
       <h3 className="text-sm font-semibold">Cómo va</h3>
@@ -944,8 +891,23 @@ export function useOrderPanel({
   const can = (p: string) => store.permissions.includes(p)
   const detail = useOrder(orderId)
   const drawer = useOrderDrawer()
-  const [buttons, setButtons] = useState<HTMLElement | null>(null)
   const [dirty, setDirty] = useState(false)
+  // «Pasar a…»: «Otro día u horario…» cambia las opciones cortas por el formulario entero.
+  const [moreMove, setMoreMove] = useState(false)
+  // En el celular, con una acción abierta, se ve primero la acción; «Ver el pedido» trae el pedido.
+  const [orderFront, setOrderFront] = useState(false)
+  // En escritorio, con la acción al lado: cerrar el pedido deja la acción sola.
+  const [orderShut, setOrderShut] = useState(false)
+  const isMobile = useIsMobile()
+  const pageSlot = useActionSlot()
+  const floatingSlot = useActionSlotFloating()
+  const beside = Boolean(pageSlot) && !floatingSlot && !isMobile
+  // Otra acción (o ninguna): las dos cajas vuelven a verse.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: se reinicia al cambiar de acción.
+  useEffect(() => {
+    setOrderFront(false)
+    setOrderShut(false)
+  }, [asked])
   // Lo que se abrió primero: al cambiar de acción, la nueva lleva el foco a su título.
   const opened = `${asked ?? ""}-${paymentId ?? ""}-${askedCase ?? ""}-${topicId ?? ""}`
   const first = useRef(opened)
@@ -968,9 +930,10 @@ export function useOrderPanel({
     (order?.toDo?.kind === "return_case" ? order.toDo.caseId : undefined) ??
     order?.cases.find((c) => caseOpen(c.state))?.id
   const corrections = order ? correctionsOf(order, can, store.timeZone) : []
+  // Los botones de cada acción van al pie de su propio cajón (`ActionSheet`), no al del pedido.
   const context: DrawerContext = {
     orderId,
-    buttons,
+    buttons: null,
     // Volver a la caja de «Te toca»; null si la acción abierta es lo que toca y ya se vino de ahí.
     back:
       action && (inChat || action !== task?.action)
@@ -997,70 +960,49 @@ export function useOrderPanel({
   else if (!order) body = <LoadingState message="Cargando pedido" />
   else if (order.test) body = <TestOrderBody order={order} />
   else {
-    const canMove = corrections.some((c) => c.action === "reschedule")
     body = (
       <div className="flex flex-col gap-5">
         <PanelHeader order={order} />
-        <TeToca
-          order={order}
-          label={person ? "Te toca" : (follow?.label ?? "Sigue solo")}
-          person={person}
-          text={task ? task.text : (follow?.text ?? "")}
-          button={task?.action ? task.button : null}
-          onOpen={() =>
-            task?.action
-              ? drawer.switchTo(orderId, task.action, order.toDo ? extraOf(order.toDo) : {})
-              : undefined
-          }
-          menu={
-            <CorrectionsMenu
-              order={order}
-              corrections={corrections}
-              onPick={(next) => drawer.switchTo(orderId, next)}
-              onNoShow={
-                can("deliveries") &&
-                order.courierId &&
-                leavesToday(order, storeToday(store.timeZone))
-                  ? () => drawer.noShow(order.courierId as string)
-                  : undefined
-              }
-            />
-          }
-        >
-          {action ? (
-            <>
-              {/* Lo que vuelve a la tienda dice primero qué pasó, antes de elegir su día. */}
-              {action === "reschedule" && isBack(order) ? <DoorBlock order={order} /> : null}
-              <ActionInView key={`${action}-${destination ? JSON.stringify(destination) : ""}`}>
-                <ActionPanel
-                  // Soltarla otra vez en otro lado vuelve a llenar «Pasar a…» con lo nuevo.
-                  key={`${action}-${paymentId ?? ""}-${caseId ?? ""}-${topic ?? ""}-${action === "reschedule" && destination ? JSON.stringify(destination) : ""}`}
-                  order={order}
-                  action={action}
-                  paymentId={paymentId}
-                  caseId={caseId}
-                  topicId={topic}
-                  chargeId={chargeId}
-                  destination={action === "reschedule" ? destination : undefined}
-                />
-              </ActionInView>
-            </>
-          ) : following && !task ? (
-            <CaseFollowOf caseId={following} order={order} />
-          ) : undefined}
-        </TeToca>
-        {/* Lo de la puerta (el pago al recibir, o qué pasó si no se entregó), con lo que toca. */}
-        {!action || action === "pack" ? (
-          <>
-            <PickupBlock order={order} />
-            <DoorBlock order={order} />
-          </>
-        ) : null}
+        {/* Con su acción abierta en la caja de al lado, «Te toca» no se repite aquí. */}
+        {action ? null : (
+          <TeToca
+            label={person ? "Te toca" : (follow?.label ?? "Sigue solo")}
+            person={person}
+            text={task ? task.text : (follow?.text ?? "")}
+            // Con esa acción ya abierta en su caja, el botón no se repite.
+            button={task?.action && task.action !== action ? task.button : null}
+            onOpen={() => {
+              setOrderFront(false)
+              if (task?.action)
+                drawer.switchTo(orderId, task.action, order.toDo ? extraOf(order.toDo) : {})
+            }}
+            menu={
+              <CorrectionsMenu
+                order={order}
+                corrections={menuCorrectionsOf(corrections, task?.action)}
+                onPick={(next) => {
+                  setOrderFront(false)
+                  drawer.switchTo(orderId, next)
+                }}
+                onNoShow={
+                  can("deliveries") &&
+                  order.courierId &&
+                  leavesToday(order, storeToday(store.timeZone))
+                    ? () => drawer.noShow(order.courierId as string)
+                    : undefined
+                }
+              />
+            }
+          >
+            {!action && following && !task ? (
+              <CaseFollowOf caseId={following} order={order} />
+            ) : undefined}
+          </TeToca>
+        )}
         <PanelFacts
           order={order}
-          onMove={
-            canMove && action !== "reschedule" ? () => drawer.switchTo(orderId, "reschedule") : null
-          }
+          // «Pasar a…» se abre desde «Te toca» o su ⋯: aquí no se repite.
+          onMove={null}
         />
         <ComoVa order={order} />
         <OrderSide order={order} />
@@ -1068,24 +1010,64 @@ export function useOrderPanel({
     )
   }
 
+  // La acción abierta: su propia caja, aparte de la del pedido (al lado en Despachos, encima en lo
+  // demás). «Pasar a…» también: primero las opciones cortas y, con «Otro día u horario…», el
+  // formulario entero en la misma caja.
+  const quick = action === "reschedule" && !moreMove
+  const sheet =
+    order && !order.test && action ? (
+      <ActionSheet
+        key={action}
+        title={
+          action === "reschedule" ? "Pasar a…" : (ACTION_TITLE[action] ?? `Pedido ${order.number}`)
+        }
+        order={order}
+        context={context}
+        isDirty={dirty}
+        // Las opciones de «Pasar a…» llevan sus botones dentro: sin pie vacío.
+        bare={quick}
+        orderShown={isMobile ? orderFront : beside ? !orderShut : true}
+        onShowOrder={() => (isMobile ? setOrderFront(true) : setOrderShut(false))}
+        onClose={() => {
+          setMoreMove(false)
+          // Con el pedido ya cerrado, cerrar la acción cierra todo; si no, se vuelve al pedido.
+          if (beside && orderShut) onClose()
+          else drawer.switchTo(orderId, undefined)
+        }}
+      >
+        {quick ? (
+          <QuickMove
+            key={destination ? JSON.stringify(destination) : "elegir"}
+            order={order}
+            destination={destination}
+            onMore={() => setMoreMove(true)}
+          />
+        ) : (
+          <ActionPanel
+            key={`${action}-${paymentId ?? ""}-${caseId ?? ""}-${topic ?? ""}`}
+            order={order}
+            action={action}
+            paymentId={paymentId}
+            caseId={caseId}
+            topicId={topic}
+            chargeId={chargeId}
+          />
+        )}
+      </ActionSheet>
+    ) : null
+
   const footer =
     order && !order.test ? (
-      <div className="flex w-full flex-col gap-2">
-        {/* Los botones de la acción abierta (confirmar, guardar), fijos al pie. */}
-        <div ref={setButtons} className="w-full empty:hidden" />
-        <div className="flex flex-wrap gap-2 [&>*]:min-h-11 [&>*]:flex-1">
-          {inChat ? <OpenDispatch order={order} /> : <OpenChat order={order} />}
-          {corrections.some((c) => c.action === "change") ? (
-            <Button variant="outline" onClick={() => drawer.switchTo(orderId, "change")}>
-              <Pencil aria-hidden />
-              Cambiar el pedido
-            </Button>
-          ) : null}
-        </div>
+      <div className="flex w-full flex-wrap gap-2 [&>*]:min-h-11 [&>*]:flex-1">
+        {inChat ? <OpenDispatch order={order} /> : <OpenChat order={order} />}
+        {corrections.some((c) => c.action === "change") ? (
+          <Button variant="outline" onClick={() => drawer.switchTo(orderId, "change")}>
+            <Pencil aria-hidden />
+            Cambiar el pedido
+          </Button>
+        ) : null}
       </div>
-    ) : (
-      <div ref={setButtons} className="w-full empty:hidden" />
-    )
+    ) : undefined
 
   return {
     order,
@@ -1093,73 +1075,162 @@ export function useOrderPanel({
     dirty,
     body: <Drawer.Provider value={context}>{body}</Drawer.Provider>,
     footer,
+    sheet,
+    /** Si la caja del pedido se ve: con una acción, en el celular va una a la vez. */
+    orderOpen: !sheet || (isMobile ? orderFront : !(beside && orderShut)),
+    /** Cerrar la caja del pedido: con la acción al lado, la acción se queda; si no, se cierra todo. */
+    closeOrder: (close: () => void) => {
+      if (sheet && beside) setOrderShut(true)
+      // En el celular, cerrar el pedido vuelve a la acción, que sigue abierta.
+      else if (sheet && isMobile && orderFront) setOrderFront(false)
+      else close()
+    },
   }
 }
 
-/** El pedido en el cajón: encima de la pantalla, o al lado en el día de Despachos. */
+/** El título del cajón de una acción que no es un formulario (las demás lo dicen ellas). */
+const ACTION_TITLE: Partial<Record<OrderAction, string>> = {
+  confirm: "Ver y confirmar el pago",
+  pack: "Empacar",
+  topic: "Reclamo",
+}
+
 /**
- * Al abrir una acción, el cajón baja hasta su formulario y pone el foco en su primer campo: con el
- * motivo arriba, el formulario quedaba bajo el pliegue sin ninguna señal. Sin animación si la persona
- * prefiere movimiento reducido. Envuelve al `ActionPanel`; con otra acción se vuelve a montar.
+ * La acción del pedido en su propia caja, aparte de la del pedido, cada una con su cierre:
+ * - En Despachos, en escritorio (`ActionSlot`): una caja al lado, a la izquierda del pedido
+ *   (`DetailPanel`, la misma pieza del detalle al lado). Cerrar el pedido deja la acción; cerrar la
+ *   acción vuelve al pedido.
+ * - En lo demás y en el celular: el cajón de siempre encima (`DetailDrawer`). En el celular se ve
+ *   primero la acción, con «Ver el pedido» arriba para ir al pedido.
+ * El formulario le da su título (`setHead`) y sus botones van al pie de la caja.
  */
-/** La caja que se desplaza alrededor (la del `ScrollArea` del cajón), no la página. */
-function scrollerOf(el: HTMLElement): HTMLElement | null {
-  for (let at = el.parentElement; at && at !== document.body; at = at.parentElement) {
-    const { overflowY } = getComputedStyle(at)
-    if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight)
-      return at
-  }
-  return null
-}
-
-function ActionInView({ children }: { children: ReactNode }) {
-  const mark = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    // Un rato después: el formulario ya está dibujado y el cajón terminó de abrir (y de poner su
-    // foco). Solo se desplaza el cajón, no la página.
-    // Si la persona ya tocó o escribió algo (abrió una lista, por ejemplo), no se le mueve nada ni se
-    // le quita el foco: eso le cerraría lo que abrió.
-    let touched = false
-    const touch = () => {
-      touched = true
-    }
-    for (const kind of ["pointerdown", "keydown"] as const)
-      document.addEventListener(kind, touch, { capture: true, once: true })
-    const timer = window.setTimeout(() => {
-      const form = mark.current
-      if (!form || touched || form.contains(document.activeElement)) return
-      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      const box = scrollerOf(form)
-      if (box) {
-        const seen = box.getBoundingClientRect()
-        const at = form.getBoundingClientRect()
-        // Solo si el formulario empieza fuera de lo que se ve del cajón.
-        if (at.top < seen.top || at.top > seen.bottom - 80)
-          box.scrollTo({
-            top: at.top - seen.top + box.scrollTop - 16,
-            behavior: still ? "auto" : "smooth",
-          })
-      }
-      const field = form.querySelector<HTMLElement>(
-        "input:not([type=hidden]):not([disabled]), select, textarea, [role=radio], [role=combobox], button[aria-pressed]",
-      )
-      const target = field ?? form.querySelector<HTMLElement>("h2, h3, legend")
-      if (target && !field) target.tabIndex = -1
-      target?.focus({ preventScroll: true })
-    }, 300)
-    return () => {
-      window.clearTimeout(timer)
-      for (const kind of ["pointerdown", "keydown"] as const)
-        document.removeEventListener(kind, touch, { capture: true })
-    }
-  }, [])
-  return (
-    <div ref={mark} className="scroll-mt-4">
+function ActionSheet({
+  title,
+  order,
+  context,
+  isDirty,
+  bare = false,
+  orderShown,
+  onShowOrder,
+  onClose,
+  children,
+}: {
+  title: string
+  order: OrderDetail
+  context: DrawerContext
+  isDirty: boolean
+  /** Sin pie: lo que va dentro trae sus propios botones. */
+  bare?: boolean
+  /** Si la caja del pedido está a la vista (si no, la acción ofrece «Ver el pedido»). */
+  orderShown: boolean
+  onShowOrder: () => void
+  onClose: () => void
+  children: ReactNode
+}) {
+  const isMobile = useIsMobile()
+  const slot = useActionSlot()
+  const floating = useActionSlotFloating()
+  const [head, setHead] = useState<{ title: string; description?: string } | null>(null)
+  const [buttons, setButtons] = useState<HTMLElement | null>(null)
+  const inner = useMemo<DrawerContext>(
+    () => ({ ...context, buttons, back: onClose, setHead }),
+    [context, buttons, onClose],
+  )
+  const footer = bare ? undefined : <div ref={setButtons} className="w-full empty:hidden" />
+  const toOrder = orderShown ? null : (
+    <button
+      type="button"
+      onClick={onShowOrder}
+      className="-mt-1 mb-4 flex min-h-11 w-full items-center gap-3 rounded-xl border bg-background px-3 py-2 text-left text-sm outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/40"
+    >
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate font-medium">
+          Pedido {order.number} · {order.customerName}
+        </span>
+        <span className="text-xs text-muted-foreground">Ver el pedido</span>
+      </span>
+      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </button>
+  )
+  // Lo de adentro (el formulario y lo escrito) vive en un nodo propio que se pasa de una caja a la
+  // otra: al cambiar de lugar (al lado, encima, el celular) no se vuelve a armar ni se pierde nada.
+  const [host] = useState(() => {
+    const el = document.createElement("div")
+    el.className = "contents"
+    return el
+  })
+  const mount = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (el && host.parentElement !== el) el.append(host)
+    },
+    [host],
+  )
+  const content = createPortal(
+    <Drawer.Provider value={inner}>
+      {toOrder}
       {children}
-    </div>
+    </Drawer.Provider>,
+    host,
+  )
+  const body = <div ref={mount} className="contents" />
+  if (slot && !isMobile)
+    return (
+      <>
+        {content}
+        {createPortal(
+          <aside
+            aria-label={head?.title ?? title}
+            // Escape en la acción vuelve al pedido: cierra solo esta caja, no el cajón del pedido.
+            onKeyDownCapture={(event) => {
+              if (event.key !== "Escape") return
+              event.stopPropagation()
+              event.nativeEvent.stopImmediatePropagation()
+              onClose()
+            }}
+            className={cn(
+              "flex h-full w-[28rem] shrink-0",
+              // Pegada al cajón del pedido: la misma cara del cajón (`DrawerContent`).
+              floating &&
+                "overflow-hidden rounded-4xl border border-popover bg-popover text-sm text-popover-foreground shadow-xl dark:border-border",
+            )}
+          >
+            <DetailPanel
+              title={head?.title ?? title}
+              description={head?.description}
+              onClose={onClose}
+              isDirty={isDirty}
+              footer={footer}
+              className="w-full rounded-none bg-transparent"
+            >
+              {body}
+            </DetailPanel>
+          </aside>,
+          slot,
+        )}
+      </>
+    )
+  return (
+    <>
+      {content}
+      <DetailDrawer
+        // En el celular, «Ver el pedido» abre el pedido encima: la acción sigue abierta debajo y no
+        // pierde lo escrito.
+        open
+        dock={false}
+        size="lg"
+        onClose={onClose}
+        isDirty={isDirty}
+        title={head?.title ?? title}
+        description={head?.description}
+        footer={footer}
+      >
+        {body}
+      </DetailDrawer>
+    </>
   )
 }
 
+/** El pedido en el cajón: encima de la pantalla, o al lado en el día de Despachos. */
 export function OrderDrawer({
   beside = false,
   narrow = false,
@@ -1174,51 +1245,103 @@ export function OrderDrawer({
   narrow?: boolean
 }) {
   const isMobile = useIsMobile()
-  const panel = useOrderPanel(props)
+  // ¿Va al lado en la página (la fila de Despachos) o encima? Se decide al abrir, igual que el cajón.
+  const docked =
+    useDockDecision(true, { bounds: { initial: 384, min: 320 }, disabled: !beside }) !== null
+  const fits = useMediaQuery(PAIR_FITS)
+  const panelProps = { ...props, beside, narrow }
+  // Encima de la pantalla y con espacio: la acción en su cajón, a la izquierda del pedido.
+  const floating = !docked && !isMobile && fits
   return (
-    <DetailDrawer
-      open
-      // Lo que se confirma aquí se decide antes de seguir: cajón encima de la pantalla, salvo en el
-      // día de Despachos, donde va al lado para seguir viendo lo que viene.
-      dock={beside}
-      size={narrow ? "md" : "lg"}
-      title={panel.order ? `Pedido ${panel.order.number}` : "Pedido"}
-      isLoading={panel.detail.isPending}
-      isDirty={panel.dirty}
-      onClose={props.onClose}
-      // En el celular, a pantalla completa y con «Volver»: nada queda debajo de la barra de abajo.
-      closeLabel={isMobile ? "Volver" : undefined}
-      className={isMobile ? "data-[swipe-axis=y]:[--drawer-content-height:100dvh]" : undefined}
-      footer={panel.footer}
-    >
-      {panel.body}
-    </DetailDrawer>
+    <FloatingActionSlotProvider active={floating}>
+      <OrderDrawerBody {...panelProps} floating={floating} />
+    </FloatingActionSlotProvider>
+  )
+}
+
+function OrderDrawerBody({
+  beside = false,
+  narrow: _narrow = false,
+  floating = false,
+  ...props
+}: OrderPanelProps & { beside?: boolean; narrow?: boolean; floating?: boolean }) {
+  const isMobile = useIsMobile()
+  const panel = useOrderPanel(props)
+  // Sin lugar al lado ni espacio (una ventana angosta): la acción va en su cajón aparte, primero, y
+  // el pedido detrás con «Ver el pedido» (como en el celular).
+  return (
+    <>
+      <DetailDrawer
+        open={panel.orderOpen}
+        // Lo que se confirma aquí se decide antes de seguir: cajón encima de la pantalla, salvo en el
+        // día de Despachos, donde va al lado para seguir viendo lo que viene.
+        dock={beside}
+        // Con su acción al lado, el mismo ancho que en Etapas y el Mapa.
+        size={beside || (floating && panel.sheet) ? "md" : "lg"}
+        title={panel.order ? `Pedido ${panel.order.number}` : "Pedido"}
+        isLoading={panel.detail.isPending}
+        isDirty={panel.dirty}
+        onClose={() => panel.closeOrder(props.onClose)}
+        // En el celular, a pantalla completa y con «Volver»: nada queda debajo de la barra de abajo.
+        closeLabel={isMobile ? "Volver" : undefined}
+        className={isMobile ? "data-[swipe-axis=y]:[--drawer-content-height:100dvh]" : undefined}
+        footer={panel.footer}
+      >
+        {panel.body}
+        {floating ? <FloatingActionSlot /> : null}
+      </DetailDrawer>
+      {panel.sheet}
+    </>
   )
 }
 
 /**
- * Lo demás del pedido, debajo de «Cómo va»: su cambio o devolución (si tiene), el carrito, el saldo,
- * la factura y la clienta.
+ * Lo demás del pedido, debajo de «Cómo va», plegado en «Más del pedido» como en el lienzo (el panel
+ * dice lo de la entrega; esto se abre si se necesita): su cambio o devolución, el carrito, el saldo,
+ * la factura y la clienta, y «Abrir en Pedidos» con la página entera.
  */
 function OrderSide({ order }: { order: OrderDetail }) {
   const drawer = useInDrawer()
+  const { store } = useStoreContext()
   return (
-    <div className="flex flex-col gap-4 border-t pt-4">
-      <CaseBlocks order={order} />
-      <Cart order={order} />
-      {showBalance(order) ? (
-        <Balance
-          order={order}
-          onUndo={(payment) => drawer.go("undo", { payment })}
-          onWaive={(charge) => drawer.go("waive", { charge })}
-          onRefund={() => drawer.go("money_refund")}
+    <Collapsible className="border-t pt-2">
+      <CollapsibleTrigger className="group flex min-h-11 w-full items-center justify-between gap-2 text-sm font-medium">
+        Más del pedido: cobro en la puerta, productos, pagos y clienta
+        <ChevronDown
+          aria-hidden
+          className="size-4 shrink-0 transition-transform group-data-[panel-open]:rotate-180"
         />
-      ) : null}
-      <InvoiceBlock order={order} onIssue={() => drawer.go("invoice")} />
-      <TaxOrder order={order} />
-      <Customer order={order} />
-      <Origin order={order} />
-    </div>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="flex flex-col gap-4 pt-2">
+          {/* Lo de la puerta: el pago al recibir, o lo que pasó si no se entregó. */}
+          <PickupBlock order={order} />
+          <DoorBlock order={order} />
+          <CaseBlocks order={order} />
+          <Cart order={order} />
+          {showBalance(order) ? (
+            <Balance
+              order={order}
+              onUndo={(payment) => drawer.go("undo", { payment })}
+              onWaive={(charge) => drawer.go("waive", { charge })}
+              onRefund={() => drawer.go("money_refund")}
+            />
+          ) : null}
+          <InvoiceBlock order={order} onIssue={() => drawer.go("invoice")} />
+          <TaxOrder order={order} />
+          <Customer order={order} />
+          <Origin order={order} />
+          <Link
+            to="/s/$id/orders/$orderId"
+            params={{ id: store.id, orderId: order.id }}
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Abrir en Pedidos
+            <ExternalLink aria-hidden className="size-4" />
+          </Link>
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
@@ -1296,7 +1419,7 @@ function OpenChat({ order }: { order: OrderDetail }) {
  * tema, su historia y «Cerrar el tema».
  */
 function TopicDrawer({ topicId, onClose }: { topicId: string; onClose: () => void }) {
-  const isMobile = useIsMobile()
+  const _isMobile = useIsMobile()
   const topic = useTopic(topicId).data
   const [buttons, setButtons] = useState<HTMLElement | null>(null)
   const [dirty, setDirty] = useState(false)
@@ -1318,18 +1441,10 @@ function TopicDrawer({ topicId, onClose }: { topicId: string; onClose: () => voi
       description={topic ? topic.reason : undefined}
       isDirty={dirty}
       onClose={onClose}
-      footer={isMobile && !topic?.closed ? <div ref={setButtons} className="w-full" /> : undefined}
+      footer={topic?.closed ? undefined : <div ref={setButtons} className="w-full empty:hidden" />}
     >
       <Drawer.Provider value={context}>
-        <div className="flex flex-col gap-4">
-          <TopicPanel topicId={topicId} />
-          {isMobile ? null : (
-            <div
-              ref={setButtons}
-              className="sticky bottom-0 z-10 border-t bg-card py-3 empty:hidden"
-            />
-          )}
-        </div>
+        <TopicPanel topicId={topicId} />
       </Drawer.Provider>
     </DetailDrawer>
   )
