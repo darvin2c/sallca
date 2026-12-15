@@ -407,6 +407,92 @@ test("el diseño nuevo: Etapas, Repartidores y Mapa, la semana, «Te toca» en e
   await expect(page).toHaveURL(/action=confirm/)
 })
 
+test("«Te toca en entregas · N» de la Bandeja es la columna de Despachos: sus chats, las sin chat y el volver", async ({
+  page,
+}) => {
+  await as("rosa")
+  // Elena sí tiene chat (de la Bandeja) y su Yape espera confirmación; Ana, a mano, no tiene chat.
+  const { conversationId } = (await (
+    await fetch(`${ACCOUNT}/__inbox`, { method: "POST" })
+  ).json()) as { conversationId: string }
+  let elena = { id: "", number: "" }
+  try {
+    const order = (
+      await send("POST", "/orders", {
+        customerName: "Elena de la Bandeja",
+        customerPhone: "+51 987 654 323",
+        channel: "messenger",
+        address: "Jr. Lampa 120, Lima",
+        lines: [{ variantId: setup.variant, quantity: 1 }],
+        deliveryMethodId: setup.reparto,
+        paymentMethodId: setup.yape,
+        deliverOn: setup.today,
+        conversationId,
+      })
+    ).order as Json
+    elena = { id: order.id as string, number: order.number as string }
+    const receipt = new FormData()
+    receipt.set("amountCents", "16900")
+    receipt.set("methodId", setup.yape)
+    await send("POST", `/orders/${elena.id}/receipt`, receipt)
+
+    // La columna de Despachos (Etapas, hoy): cuántas tarjetas tiene «Te toca en entregas».
+    await page.setViewportSize({ width: 1440, height: 850 })
+    await page.goto(`${BASE}/dispatch`)
+    const column = page.getByRole("region", { name: /^Te toca en entregas/ })
+    await expect(column.locator("[data-delivery]").filter({ hasText: elena.number })).toHaveCount(1)
+    await expect(
+      column.locator("[data-delivery]").filter({ hasText: orders.ana.number }),
+    ).toHaveCount(1)
+    const cards = await column.locator("[data-delivery]").count()
+    expect(cards).toBeGreaterThanOrEqual(2)
+
+    // La Bandeja dice el mismo número.
+    await page.goto(`${BASE}/inbox`)
+    const chip = page.getByRole("button", { name: /^Te toca en entregas/ })
+    await expect(chip).toHaveText(`Te toca en entregas · ${cards}`)
+    await expect(chip).toHaveAttribute("aria-pressed", "false")
+    await chip.click()
+    await expect(chip).toHaveAttribute("aria-pressed", "true")
+
+    // Solo los chats de esos pedidos: Elena; los demás pedidos, sin chat, van a Despachos.
+    const chats = page.getByRole("button", { name: /Messenger|WhatsApp/ }).filter({
+      has: page.locator("strong"),
+    })
+    await expect(chats).toHaveCount(1)
+    await expect(chats.first()).toContainText("Elena de la Bandeja")
+    await expect(chats.first()).toContainText(elena.number)
+    const more = page.getByRole("link", {
+      name: `${cards - 1} más sin chat: míralas en Despachos ›`,
+    })
+    await expect(more).toBeVisible()
+
+    // Abrir el chat enseña el pedido de la misma columna.
+    await chats.first().click()
+    await expect(page.getByRole("region", { name: "Mensajes" })).toContainText("sandalias")
+    await expect(page.getByText(elena.number).first()).toBeVisible()
+
+    // El enlace lleva a Despachos.
+    await more.click()
+    await expect(page).toHaveURL(/\/dispatch/)
+    await expect(page.getByRole("heading", { name: "Despachos", level: 1 })).toBeVisible()
+
+    // De Despachos al chat y de vuelta: «Volver a Despachos» deja la pantalla como estaba.
+    await cardOf(page, elena.number)
+      .getByRole("button", { name: /^Abrir: Elena/ })
+      .click()
+    await drawerOf(page, elena.number).getByRole("button", { name: "Escribirle" }).click()
+    await expect(page).toHaveURL(/\/inbox\?.*from=dispatch/)
+    await expect(page.getByRole("region", { name: "Mensajes" })).toContainText("sandalias")
+    await page.getByRole("button", { name: /^Volver a Despachos/ }).click()
+    await expect(page).toHaveURL(/\/dispatch/)
+    await expect(page.getByRole("heading", { name: "Despachos", level: 1 })).toBeVisible()
+  } finally {
+    if (elena.id) await send("POST", `/orders/${elena.id}/cancel`, { reason: "Fin del recorrido" })
+    await fetch(`${ACCOUNT}/__inbox`, { method: "DELETE" })
+  }
+})
+
 test("«Pasar a…» con el teclado, a 390 px: Valeria pasa a mañana, de 9 a 13 h", async ({
   page,
 }) => {
