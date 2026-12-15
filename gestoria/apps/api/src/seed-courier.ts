@@ -12,6 +12,7 @@ import {
   stockMovement,
   store,
   storeCourier,
+  storeDeliveryMethod,
   storeMember,
   storePaymentMethod,
 } from "@gestoria/db"
@@ -21,10 +22,12 @@ import { receiveCash } from "./cash.js"
 import { courierRun } from "./courier-app.js"
 import {
   assignCourier,
+  createOrderIn,
   markDelivered,
   markMissed,
   markShipped,
   nextNumber,
+  orderInput,
   packOrder,
 } from "./orders.js"
 import { storeClockIn } from "./time.js"
@@ -292,62 +295,63 @@ export async function seedDemoCourierStreet(tx: Db, storeId: string): Promise<vo
     .from(storeCourier)
     .where(and(eq(storeCourier.storeId, storeId), eq(storeCourier.userId, DEMO_KEVIN.userId)))
   const [item] = await tx
-    .select({
-      productId: productVariant.productId,
-      variantId: productVariant.id,
-      sku: productVariant.sku,
-      name: product.name,
-    })
+    .select({ id: productVariant.id, values: productVariant.optionValues })
     .from(productVariant)
     .innerJoin(product, eq(product.id, productVariant.productId))
-    .where(and(eq(productVariant.storeId, storeId), eq(product.name, "Zapatilla urbana")))
-    .limit(1)
-  if (!kevin || !item) return
+    .where(and(eq(productVariant.storeId, storeId), eq(product.name, "Mocasín azul")))
+    .then((rows) => rows.filter((row) => row.values.join(" ") === "40"))
+  const [cash] = await tx
+    .select({ id: storePaymentMethod.id })
+    .from(storePaymentMethod)
+    .where(
+      and(
+        eq(storePaymentMethod.storeId, storeId),
+        eq(storePaymentMethod.name, "Efectivo al recibir"),
+      ),
+    )
+  const [reparto] = await tx
+    .select({ id: storeDeliveryMethod.id })
+    .from(storeDeliveryMethod)
+    .where(
+      and(
+        eq(storeDeliveryMethod.storeId, storeId),
+        eq(storeDeliveryMethod.name, "Reparto en Lima"),
+      ),
+    )
+  if (!kevin || !item || !cash || !reparto) return
   const { today } = await storeClockIn(tx, storeId)
-  const [order] = await tx
-    .insert(saleOrder)
-    .values({
-      storeId,
-      number: await nextNumber(tx, storeId),
-      state: "to_ship",
-      channel: "whatsapp",
+  // El pedido nace con la operación de siempre: su variante, su nombre y su precio son los del
+  // catálogo, no un precio escrito a mano. Un mocasín (sin promoción): «Cambiar el pedido» precarga
+  // lo que la caja ofrece hoy por la variante, y con una promoción que llega después (la zapatilla)
+  // el pedido se abriría con otro precio que el que se cobró.
+  const created = await createOrderIn(
+    tx,
+    storeId,
+    lucia.userId,
+    orderInput.parse({
       customerName: "Valeria Núñez",
       customerPhone: "+51 977 204 118",
+      channel: "whatsapp",
       address: "Av. Benavides 1420, Surco",
-      deliveryName: "Reparto en Lima",
-      deliveryType: "DeliveryModeOwnFleet",
-      deliveryZone: "Surco",
-      deliveryListCents: 1000,
-      deliveryCents: 1000,
-      paymentName: "Efectivo",
-      paymentCollection: "on_delivery",
-      itemsAutoCents: 12900,
-      subtotalCents: 12900,
-      totalCents: 13900,
+      lines: [{ variantId: item.id, quantity: 1 }],
+      deliveryMethodId: reparto.id,
+      zone: "Cerca",
+      paymentMethodId: cash.id,
       deliverOn: today,
+    }),
+  )
+  const order = { id: created.id }
+  await tx
+    .update(saleOrder)
+    .set({
+      state: "to_ship",
       slotStart: 9 * 60,
       slotEnd: 13 * 60,
       courierId: kevin.id,
       packedAt: new Date(),
       packedBy: lucia.userId,
-      createdBy: lucia.userId,
     })
-    .returning({ id: saleOrder.id })
-  await tx.insert(saleOrderLine).values({
-    storeId,
-    orderId: order!.id,
-    position: 0,
-    productId: item.productId,
-    variantId: item.variantId,
-    productName: item.name,
-    variantName: "Única",
-    sku: item.sku,
-    quantity: 1,
-    listUnitCents: 12900,
-    autoUnitCents: 12900,
-    floorUnitCents: 12900,
-    unitCents: 12900,
-  })
+    .where(eq(saleOrder.id, order.id))
   // Kiara Soto (`seed-return-cases.ts`): su recojo de hoy a la tarde lo hace Kevin, el de su app (la
   // semilla de las vueltas busca otro «Kevin» y lo deja sin repartidor).
   const trips = await tx
@@ -370,11 +374,11 @@ export async function seedDemoCourierStreet(tx: Db, storeId: string): Promise<vo
     tx,
     DEMO_KEVIN,
     storeId,
-    order!.id,
+    order.id,
     { motive: "no_pago", said: "Dijo que no tenía efectivo en casa", notify: true },
     courierRun(tx, DEMO_KEVIN, storeId, {
       key: randomUUID(),
-      orderId: order!.id,
+      orderId: order.id,
       kind: "not_delivered",
     }),
   )
