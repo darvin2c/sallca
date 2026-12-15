@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useState, useSyncExternalStore } from "react"
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react"
 
 /**
  * Dónde va la caja de la acción cuando el pedido está al lado (Despachos, en escritorio): una caja
@@ -89,13 +89,24 @@ export const DRAWER_PAIR =
 
 /** Si la ventana cumple `query` (y sigue al cambiar de ancho). */
 export function useMediaQuery(query: string): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      const list = matchMedia(query)
-      list.addEventListener("change", listener)
-      return () => list.removeEventListener("change", listener)
-    },
-    () => matchMedia(query).matches,
-    () => false,
+  const [matches, setMatches] = useState(() =>
+    typeof window === "undefined" ? false : matchMedia(query).matches,
   )
+  useEffect(() => {
+    const list = matchMedia(query)
+    setMatches(list.matches)
+    // Un cambio que dura un instante (una captura de pantalla entera, el teclado del celular) no
+    // mueve las cajas: solo cuenta si sigue así un momento después.
+    let wait = 0
+    const change = () => {
+      clearTimeout(wait)
+      wait = window.setTimeout(() => setMatches(matchMedia(query).matches), 250)
+    }
+    list.addEventListener("change", change)
+    return () => {
+      clearTimeout(wait)
+      list.removeEventListener("change", change)
+    }
+  }, [query])
+  return matches
 }

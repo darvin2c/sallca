@@ -1152,8 +1152,9 @@ function ActionSheet({
       <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </button>
   )
-  // Lo de adentro (el formulario y lo escrito) vive en un nodo propio que se pasa de una caja a la
-  // otra: al cambiar de lugar (al lado, encima, el celular) no se vuelve a armar ni se pierde nada.
+  // Al lado (en la página o pegada al pedido que va encima), lo de adentro vive en un nodo propio
+  // que se pasa de un lugar al otro: al cambiar de lugar no se vuelve a armar ni pierde lo escrito.
+  // En su cajón va dentro del cajón, para que un cajón que abra (Cambiar el pedido) sea su hijo.
   const [host] = useState(() => {
     const el = document.createElement("div")
     el.className = "contents"
@@ -1165,13 +1166,13 @@ function ActionSheet({
     },
     [host],
   )
-  const content = createPortal(
+  const inside = (
     <Drawer.Provider value={inner}>
       {toOrder}
       {children}
-    </Drawer.Provider>,
-    host,
+    </Drawer.Provider>
   )
+  const content = createPortal(inside, host)
   const body = <div ref={mount} className="contents" />
   if (slot && !isMobile)
     return (
@@ -1210,23 +1211,20 @@ function ActionSheet({
       </>
     )
   return (
-    <>
-      {content}
-      <DetailDrawer
-        // En el celular, «Ver el pedido» abre el pedido encima: la acción sigue abierta debajo y no
-        // pierde lo escrito.
-        open
-        dock={false}
-        size="lg"
-        onClose={onClose}
-        isDirty={isDirty}
-        title={head?.title ?? title}
-        description={head?.description}
-        footer={footer}
-      >
-        {body}
-      </DetailDrawer>
-    </>
+    <DetailDrawer
+      // En el celular, «Ver el pedido» abre el pedido encima: la acción sigue abierta debajo y no
+      // pierde lo escrito.
+      open
+      dock={false}
+      size="lg"
+      onClose={onClose}
+      isDirty={isDirty}
+      title={head?.title ?? title}
+      description={head?.description}
+      footer={footer}
+    >
+      {inside}
+    </DetailDrawer>
   )
 }
 
