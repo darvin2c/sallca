@@ -238,6 +238,34 @@ interface Row extends Record<string, unknown> {
 export const inDispatchToDo = (d: { toDo: { kind: string } | null }) =>
   d.toDo !== null && d.toDo.kind !== "pack"
 
+/** Las etapas de «Etapas» en Despachos, en orden (las mismas columnas de la pantalla). */
+export const DISPATCH_STAGES = ["todo", "pack", "ready", "out", "done"] as const
+export type DispatchStage = (typeof DISPATCH_STAGES)[number]
+
+/** Dónde va cada paso cuando nada te toca: lo que aún no sale, lo que ya puede salir, la calle y lo hecho. */
+const STAGE_OF_STEP: Record<OrderStep, Exclude<DispatchStage, "todo">> = {
+  to_pay: "pack",
+  to_confirm: "pack",
+  paid: "pack",
+  preparing: "pack",
+  to_ship: "ready",
+  to_pick_up: "ready",
+  not_delivered: "ready",
+  at_store: "ready",
+  on_the_way: "out",
+  returning: "out",
+  delivered: "done",
+  picked_up: "done",
+  cancelled: "done",
+}
+
+/**
+ * La etapa de una entrega, igual que la pantalla: empacar es «Por empacar»; cualquier otra cosa que
+ * te toque, «Te toca en entregas» (`inDispatchToDo`); si nada, la de su paso.
+ */
+export const dispatchStageOf = (d: { toDo: { kind: string } | null; step: OrderStep }) =>
+  d.toDo?.kind === "pack" ? "pack" : d.toDo ? "todo" : STAGE_OF_STEP[d.step]
+
 export async function dispatchBoard(
   appDb: Db,
   person: Person,
@@ -372,6 +400,27 @@ export async function dispatchBoard(
     )
     const toDoBy = new Map<string, OrderToDo>()
     for (const item of toDo) if (!toDoBy.has(item.orderId)) toDoBy.set(item.orderId, item)
+
+    // Cuántas hay en cada columna de «Etapas» y cuántas tienen punto en el mapa: de todo lo que se ve
+    // con los filtros puestos, sin el tope de filas de la lista. En la semana, cada pedido una vez.
+    const lightRows = (await tx.execute<{
+      id: string
+      step: OrderStep
+      address: string | null
+    }>(sql`
+      with ${cand}
+      select distinct o.id, ${stepSql("o", today)} as step, o.address
+      from ${range} join cand o on ${board}
+      where ${where()}`)) as { id: string; step: OrderStep; address: string | null }[]
+    const stages = Object.fromEntries(DISPATCH_STAGES.map((stage) => [stage, 0])) as Record<
+      DispatchStage,
+      number
+    >
+    let withPoint = 0
+    for (const light of lightRows) {
+      stages[dispatchStageOf({ toDo: toDoBy.get(light.id) ?? null, step: light.step })] += 1
+      if (pointInText(light.address ?? "")) withPoint += 1
+    }
 
     const ids = [...new Set(rows.map((row) => row.id))]
     const balances = await balancesIn(tx, ids)
@@ -583,6 +632,10 @@ export async function dispatchBoard(
       deliveries,
       /** Cuántas hay en cada etapa con los demás filtros puestos: la tira. */
       steps,
+      /** Cuántas hay en cada columna de «Etapas», contadas aquí (no se cortan con el tope de la lista). */
+      stages,
+      /** De todas las que se ven, cuántas tienen punto en el mapa. */
+      withPoint,
       /** Cada opción de cada filtro con cuántas verías al elegirla (con lo demás puesto). */
       facets,
       route,

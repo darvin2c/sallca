@@ -110,6 +110,10 @@ export interface DispatchBoard {
   couriers: BoardCourier[]
   deliveries: Delivery[]
   steps: Partial<Record<OrderStep, number>>
+  /** Cuántas hay en cada columna de «Etapas», contadas en el servidor con los filtros puestos. */
+  stages: Record<Stage, number>
+  /** Cuántas de las que se ven tienen punto en el mapa (el servidor las cuenta todas). */
+  withPoint: number
   facets: {
     courier: FacetOption[]
     charge: FacetOption[]

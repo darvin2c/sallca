@@ -54,7 +54,9 @@ export function MapBoard({
   const [couriersOpen, setCouriersOpen] = useState(true)
   const { deliveries } = data
   const columns = stageColumns(deliveries)
-  const withPoint = deliveries.filter((d) => d.point).length
+  // Cuántas hay y cuántas tienen punto: del servidor, que las cuenta todas aunque la lista venga cortada.
+  const { withPoint } = data
+  const total = Object.values(data.stages).reduce((sum, n) => sum + n, 0)
   const map = (
     <Suspense fallback={<LoadingState message="Abriendo el mapa" />}>
       <DayMap
@@ -67,16 +69,16 @@ export function MapBoard({
     </Suspense>
   )
   const strip =
-    deliveries.length && withPoint < deliveries.length ? (
+    total && withPoint < total ? (
       <p className="flex items-start gap-2 border-b px-3 py-2 text-xs text-muted-foreground">
         <MapPin aria-hidden className="mt-px size-3.5 shrink-0" />
         <span>
           <b className="font-semibold text-foreground">
             {withPoint === 0
               ? "Ninguna entrega de este día tiene punto en el mapa."
-              : deliveries.length === 1
+              : total === 1
                 ? "Solo 1 de 1 entrega tiene punto en el mapa."
-                : `Solo ${withPoint} de ${deliveries.length} entregas ${withPoint === 1 ? "tiene" : "tienen"} punto en el mapa.`}
+                : `Solo ${withPoint} de ${total} entregas ${withPoint === 1 ? "tiene" : "tienen"} punto en el mapa.`}
           </b>{" "}
           Las demás tienen la dirección escrita y están en Pedidos.
         </span>

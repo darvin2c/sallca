@@ -38,7 +38,6 @@ import {
   mondayOf,
   onceEach,
   progressOf,
-  stageColumns,
   weekRange,
 } from "./lib/dispatch"
 import { DraftGuard } from "./lib/draft-guard"
@@ -248,7 +247,7 @@ export function DispatchPage() {
   const onCourier = useCallback((id: string) => latest.current.courier(id), [])
 
   const progress = data ? progressOf(data.steps) : null
-  const packCount = stageColumns(deliveries)[1]?.deliveries.length ?? 0
+  const packCount = data?.stages.pack ?? 0
   const when = week ? "esta semana" : isToday ? "hoy" : dayName(day, today)
   const subtitle = progress
     ? `${progress.total} ${progress.total === 1 ? "entrega" : "entregas"} ${when} · ${progress.delivered} ${progress.delivered === 1 ? "entregada" : "entregadas"}`
@@ -302,7 +301,7 @@ export function DispatchPage() {
     )
   else if (data && show === "couriers")
     content = <CouriersBoard data={data} day={day} live={live} wide={wide} />
-  else if (data) content = <StagesBoard deliveries={deliveries} wide={wide} />
+  else if (data) content = <StagesBoard deliveries={deliveries} counts={data.stages} wide={wide} />
 
   return (
     <ScheduleDropProvider

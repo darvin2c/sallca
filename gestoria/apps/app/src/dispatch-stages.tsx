@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { NothingHere, StopCard, StopRow, whoOf } from "./dispatch-card"
 import { BoardColumn, ColumnsFrame } from "./dispatch-columns"
-import { type Delivery, type StageColumn, stageColumns } from "./lib/dispatch"
+import { type Delivery, type Stage, type StageColumn, stageColumns } from "./lib/dispatch"
 
 /**
  * «Etapas» (prototipo r5 de Despachos): «Te toca en entregas» → «Por empacar» → «Listas para salir»
@@ -9,7 +9,16 @@ import { type Delivery, type StageColumn, stageColumns } from "./lib/dispatch"
  * etapa a la vista, y su columna lo nombra («Y 1 más en Te toca: …»). Aquí no se arrastra: el día y
  * quién lo lleva se cambian en «Repartidores», en la semana o con «Pasar a…» del cajón.
  */
-export function StagesBoard({ deliveries, wide }: { deliveries: Delivery[]; wide: boolean }) {
+export function StagesBoard({
+  deliveries,
+  counts,
+  wide,
+}: {
+  deliveries: Delivery[]
+  /** Cuántas hay en cada columna, contadas en el servidor (la lista puede venir cortada). */
+  counts: Record<Stage, number>
+  wide: boolean
+}) {
   const columns = stageColumns(deliveries)
   return (
     <ColumnsFrame wide={wide} fit labels={columns.map((c) => c.title)}>
@@ -17,7 +26,7 @@ export function StagesBoard({ deliveries, wide }: { deliveries: Delivery[]; wide
         <BoardColumn
           key={column.key}
           title={column.title}
-          count={column.deliveries.length}
+          count={counts[column.key]}
           fill={wide}
           below={<Elsewhere column={column} />}
           // Cada una toma su parte del ancho, nunca menos de 208 px: las cinco caben desde 1440.
