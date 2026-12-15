@@ -16,7 +16,7 @@ import { z } from "zod"
 import type { Person } from "./account.js"
 import { linkedChatsIn } from "./conversation-history.js"
 import { conversationRecordsIn, mergeCustomersIn } from "./customers.js"
-import { dispatchBoard, inDispatchToDo } from "./dispatch.js"
+import { inDispatchToDo, todayBoardIdsIn } from "./dispatch.js"
 import { toDoIn } from "./home.js"
 import { stepSql } from "./order-steps.js"
 import { logEvent } from "./orders.js"
@@ -150,7 +150,7 @@ export async function inbox(db: Db, person: Person, storeId: string, search = ""
     // El pedido de cada chat con su etapa y lo que le toca a quien mira: lo mismo que Despachos
     // (`toDoIn`, `stepSql`), sin otra cuenta. Un chat con varios pedidos enseña el que pide algo, si
     // no el que sigue abierto y, si no, el último.
-    const { today } = await storeClockIn(tx, storeId)
+    const { today, timeZone } = await storeClockIn(tx, storeId)
     type OrderToDo = Extract<Awaited<ReturnType<typeof toDoIn>>[number], { orderId: string }>
     const toDoBy = new Map<string, OrderToDo>()
     for (const item of await toDoIn(tx, storeId, role, today, "pedidos"))
@@ -197,20 +197,21 @@ export async function inbox(db: Db, person: Person, storeId: string, search = ""
       .select({ lostAt: storeWhatsapp.lostAt })
       .from(storeWhatsapp)
       .where(eq(storeWhatsapp.storeId, storeId))
-    // «Te toca en entregas»: la cifra de Despachos hoy (`dispatchBoard` e `inDispatchToDo`), no
-    // lo cargado en la lista. Sin permiso de repartir no hay cifra.
+    // «Te toca en entregas»: la cifra de Despachos hoy, con la misma regla (`inDispatchToDo`) sobre
+    // los pedidos de su tablero de hoy (`todayBoardIdsIn`), no lo cargado en la lista. Sin permiso
+    // de repartir no hay cifra (null): la pantalla usa entonces lo que trae cada chat.
     let toDoCount: number | null = null
     let toDoWithoutChat = 0
-    let toDoOrderIds: string[] = []
+    let toDoOrderIds: string[] | null = null
     if (can(role, "deliveries")) {
-      const board = await dispatchBoard(db, person, storeId, {}).catch(() => null)
-      if (board) {
-        const due = board.deliveries.filter(inDispatchToDo)
-        const withChat = new Set(ordered.map((o) => o.id))
-        toDoCount = due.length
-        toDoOrderIds = due.map((d) => d.id)
-        toDoWithoutChat = due.filter((d) => !withChat.has(d.id)).length
-      }
+      const onBoard = await todayBoardIdsIn(tx, storeId, today, timeZone)
+      const due = [...toDoBy.values()].filter(
+        (item) => onBoard.has(item.orderId) && inDispatchToDo({ toDo: item }),
+      )
+      const withChat = new Set(ordered.map((o) => o.id))
+      toDoCount = due.length
+      toDoOrderIds = due.map((item) => item.orderId)
+      toDoWithoutChat = due.filter((item) => !withChat.has(item.orderId)).length
     }
     return {
       toDoCount,

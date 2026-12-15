@@ -25,6 +25,7 @@ export function PinMap({
   label,
   className = "h-72 lg:h-[60vh]",
   fill = false,
+  frameKey,
 }: {
   storeId: string
   /** Lo que se dibuja; cambiarlo (otra referencia) vuelve a ponerlos. */
@@ -34,10 +35,12 @@ export function PinMap({
   className?: string
   /** Ocupa todo el alto de donde está (el mapa del día, entre sus dos paneles). */
   fill?: boolean
+  /** Al cambiar (otro día u otros filtros), vuelve a encuadrar; si no, encuadra solo la primera vez. */
+  frameKey?: string
 }) {
   const container = useRef<HTMLDivElement>(null)
   const view = useRef<CourierView | null>(null)
-  const fitted = useRef(false)
+  const fitted = useRef<string | boolean>(false)
   // `undefined`: abriéndose; `null`: no se pudo con ninguno.
   const [engine, setEngine] = useState<Engine | null | undefined>(undefined)
   // El equipo le quitó WebGL2 a MapLibre: se vuelve a abrir sin él, con el mismo elegido.
@@ -82,11 +85,11 @@ export function PinMap({
     const current = view.current
     if (!engine || !current) return
     current.show(pins)
-    if (pins.length && !fitted.current) {
+    if (pins.length && fitted.current !== (frameKey ?? true)) {
       current.frame(pins.map((pin) => pin.point))
-      fitted.current = true
+      fitted.current = frameKey ?? true
     }
-  }, [engine, pins])
+  }, [engine, pins, frameKey])
   if (engine === null) return <MapUnavailable className="self-start" hint={COURIERS_HINT} />
   return (
     <section

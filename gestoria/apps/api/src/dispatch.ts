@@ -158,6 +158,19 @@ function candidatesSql(storeId: string, from: string, to: string, timeZone: stri
 export const onBoard = (storeId: string, day: string, today: string, timeZone: string) =>
   onBoardAt(storeId, sql`${day}::date`, today, timeZone)
 
+/**
+ * Los pedidos del tablero de hoy (con lo atrasado), solo sus ids: lo que la Bandeja necesita para
+ * contar «Te toca en entregas» igual que Despachos sin armar el tablero entero en cada recarga.
+ */
+export async function todayBoardIdsIn(tx: Db, storeId: string, today: string, timeZone: string) {
+  const rows = (await tx.execute<{ id: string }>(sql`
+    with ${candidatesSql(storeId, today, today, timeZone)}
+    select distinct o.id::text as id
+    from (select ${today}::date as day) d
+    join cand o on ${onBoardAt(storeId, sql`d.day::date`, today, timeZone)}`)) as { id: string }[]
+  return new Set(rows.map((row) => row.id))
+}
+
 /** Los filtros que se cuentan por opción, cada uno con su expresión sobre `o`. */
 type Facet = "courier" | "charge" | "zone" | "step" | "how"
 const FACETS: Facet[] = ["courier", "charge", "zone", "step", "how"]

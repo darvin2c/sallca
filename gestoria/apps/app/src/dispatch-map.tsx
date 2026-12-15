@@ -67,9 +67,24 @@ export default function DayMap({
     document.querySelector<HTMLElement>(`[data-stop="${CSS.escape(refocus.current)}"]`)?.focus()
     refocus.current = null
   }, [pins])
+  // Otro día u otros filtros: otras paradas, y el mapa vuelve a encuadrarlas.
+  const frameKey = useMemo(
+    () =>
+      deliveries
+        .filter((d) => d.point)
+        .map((d) => d.id)
+        .join(","),
+    [deliveries],
+  )
   return (
     <MapBoundary hint={HINT} className="h-full">
-      <PinMap storeId={store.id} pins={pins} label="Mapa de las entregas del día" fill />
+      <PinMap
+        storeId={store.id}
+        pins={pins}
+        frameKey={frameKey}
+        label="Mapa de las entregas del día"
+        fill
+      />
     </MapBoundary>
   )
 }

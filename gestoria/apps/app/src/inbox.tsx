@@ -73,6 +73,7 @@ import { ReplyingTo, replyExtras } from "./inbox-replying"
 import { CustomerPanel } from "./inbox-side"
 import { messageDomId, Thread, type ThreadMark } from "./inbox-thread"
 import { api } from "./lib/api"
+import { dispatchSearch } from "./lib/dispatch"
 import { taskOf } from "./lib/my-turn"
 import { STEP } from "./lib/order-steps"
 import { dayName, storeToday } from "./lib/orders"
@@ -97,22 +98,22 @@ const BACK_TO: Record<string, { name: string; to: string }> = {
 }
 
 /**
- * Dónde se quedó Despachos, dicho corto: «Repartidores, hoy». Sale de su dirección (`view`, `sort`,
- * `day`), la que se guarda en `?back=` al abrir el chat desde un pedido.
+ * Dónde se quedó Despachos, dicho corto: «Repartidores, hoy». Sale de su dirección (`view`, `show`,
+ * `day`; las viejas, `sort` y `center`, con `dispatchSearch`), la que se guarda en `?back=` al abrir
+ * el chat desde un pedido.
  */
 export function dispatchWords(search: string, timeZone: string): string | null {
   if (!search) return null
-  const params = new URLSearchParams(search)
-  const view = params.get("view")
+  const now = dispatchSearch(Object.fromEntries(new URLSearchParams(search)))
   const place =
-    view === "week"
+    now.view === "week"
       ? "La semana"
-      : view === "street"
-        ? "En la calle"
-        : params.get("sort") === "courier"
+      : now.show === "map"
+        ? "Mapa"
+        : now.show === "couriers"
           ? "Repartidores"
-          : "Por franja"
-  const day = params.get("day")
+          : "Etapas"
+  const day = now.day
   const today = storeToday(timeZone)
   return `${place}, ${day ? dayName(day, today).replace(/\.$/, "") : "hoy"}`
 }
@@ -182,7 +183,7 @@ function Inbox() {
         whatsappLostAt?: string | null
         toDoCount?: number | null
         toDoWithoutChat?: number
-        toDoOrderIds?: string[]
+        toDoOrderIds?: string[] | null
       }>(`${base}/inbox`),
     refetchInterval: 4000,
   })

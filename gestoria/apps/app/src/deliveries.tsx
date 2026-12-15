@@ -31,7 +31,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 import { CircleAlert, Plus, Trash2 } from "lucide-react"
-import { type ReactNode, useId, useState } from "react"
+import { type ReactNode, useEffect, useId, useState } from "react"
 import { z } from "zod"
 import { MoneyInput } from "./fields"
 import { api } from "./lib/api"
@@ -1348,6 +1348,14 @@ function MoveForm({
   // la caja de «Te toca», con Confirmar, «Elegir otro» y «Dejarlo como estaba».
   const [editing, setEditing] = useState(!destination && !proposedDay)
   const confirming = !editing && !choose
+  // Si el servidor rechaza lo propuesto (un repartidor que ese día no viene, por ejemplo), el error
+  // es de un campo que en la caja no se ve: se vuelve a los campos para que se lea y se elija otro.
+  const fieldFailed = useStore(form.store, (s) =>
+    Object.values(s.fieldMeta).some((meta) => (meta?.errors?.length ?? 0) > 0),
+  )
+  useEffect(() => {
+    if (confirming && fieldFailed) setEditing(true)
+  }, [confirming, fieldFailed])
   const courierName =
     chosen === "" || chosen === NEW
       ? null
