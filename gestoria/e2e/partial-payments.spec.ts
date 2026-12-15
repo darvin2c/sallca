@@ -121,7 +121,7 @@ test("Diana paga en partes: S/ 80 por Yape y S/ 37 en efectivo al recibir", asyn
   await page.setViewportSize(DESKTOP)
   // La captura se anota en el cajón del pedido (su ⋯, «Anotar una captura»).
   await page.goto(`${BASE}/orders/${order.id}?action=proof`)
-  const sheet = surface(page, new RegExp(`^Diana Flores · ${order.number}$`))
+  const sheet = surface(page, `Pedido ${order.number}`)
   await expect(sheet).toBeVisible()
   await expect(sheet.getByText("Si paga una parte, anota lo que pagó.")).toBeVisible()
   // Otros recorridos dejan otros medios en la tienda: el adelanto va por Yape.
