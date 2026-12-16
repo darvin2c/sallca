@@ -12,7 +12,14 @@ import type { NotExchanged } from "./return-policy"
 
 export type CaseKind = "exchange" | "return"
 export type CaseState = "requested" | "approved" | "rejected" | "received" | "reviewed" | "closed"
-export type CaseMotive = "too_small" | "too_big" | "fault" | "unwanted" | "other_model" | "color"
+export type CaseMotive =
+  | "too_small"
+  | "too_big"
+  | "fault"
+  | "unwanted"
+  | "other_model"
+  | "color"
+  | "wrong_item"
 export type CaseWay = "pickup" | "store" | "agency"
 export type CaseOutcome = "sellable" | "damaged" | "warranty"
 /** Lo que le toca a una persona en un caso: el nombre de su acción en el cajón del pedido. */
@@ -224,6 +231,7 @@ export const MOTIVE_OPTIONS = [
   option("too_small", "Le queda chica"),
   option("too_big", "Le queda grande"),
   option("fault", "Vino fallado"),
+  option("wrong_item", "Le llegó otro producto"),
   option("unwanted", "Ya no lo quiere"),
   option("other_model", "Prefiere otro modelo"),
   option("color", "Prefiere otro color"),
@@ -464,7 +472,7 @@ export function requestBody(values: {
     motive: values.motive,
     said: values.said.trim() || null,
     notChangeable:
-      values.motive !== "fault" && values.notChangeable && values.notChangeable !== "no"
+      values.motive !== "fault" && values.motive !== "wrong_item" && values.notChangeable && values.notChangeable !== "no"
         ? (values.notChangeable as NotExchanged)
         : null,
     returns: values.back

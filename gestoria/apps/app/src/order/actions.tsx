@@ -12,6 +12,7 @@ import {
 } from "../deliveries"
 import { MoneyInput } from "../fields"
 import { api } from "../lib/api"
+import { firstName } from "../lib/home"
 import type { OrderAction } from "../lib/my-turn"
 import type { OrderDetail } from "../lib/orders"
 import { money, moneyInput, readMoney } from "../lib/store"
@@ -22,7 +23,7 @@ import { ConfirmPayment } from "./confirm"
 import { PaysWith, WaiveCharge } from "./door"
 import { ActionButtons, ActionForm, type Destination, useInDrawer } from "./drawer"
 import { Invoice, InvoiceDrop, InvoiceRequest } from "./invoice"
-import { NOTICE_HELP, NOTICE_LABEL, NoticeField } from "./notice"
+import { NOTICE_HELP, NOTICE_LABEL, NoticeField, useNoticePreview } from "./notice"
 import { CaseAction, RequestCase } from "./return-case"
 import { TopicPanel } from "./topic"
 
@@ -485,17 +486,19 @@ function Undo({ order, paymentId }: { order: OrderDetail; paymentId?: string }) 
   const payment = order.payments.find((p) => p.id === paymentId)
   const action = useDeliveryAction(order.id, drawer.done)
   const form = useAppForm({
-    defaultValues: { reason: "" },
-    validators: { onSubmit: reasonSchema },
+    defaultValues: { reason: "", notify: true },
+    validators: { onSubmit: reasonSchema.extend({ notify: z.boolean() }) },
     onSubmit: async ({ value }) => {
       await action.mutateAsync({
         path: `payments/${paymentId}/undo`,
-        body: { reason: value.reason.trim() },
+        body: { reason: value.reason.trim(), notify: value.notify },
         done: "Confirmación deshecha: el pago queda por confirmar",
       })
     },
   })
   const surface = useFormSurface(form)
+  // Ya recibió «pago confirmado»: que sepa que se revisa otra vez (se ve antes y se puede no enviar).
+  const preview = useNoticePreview({ order: order.id }, { type: "undo" })
   if (!payment)
     return (
       <p className="text-sm text-muted-foreground">
@@ -529,6 +532,9 @@ function Undo({ order, paymentId }: { order: OrderDetail; paymentId?: string }) 
             description="Queda escrito en el pedido, con tu nombre."
           />
         )}
+      </form.AppField>
+      <form.AppField name="notify">
+        {(field) => <NoticeField field={field} preview={preview} />}
       </form.AppField>
     </ActionForm>
   )
@@ -662,7 +668,10 @@ function Receipt({ order }: { order: OrderDetail }) {
 
 /* ---------------------------------------------------------------------- el link de pago */
 
-/** «Copiar enlace del pedido»: se crea al confirmar y se copia para pegarlo en la conversación. */
+/**
+ * «Enviarle el enlace del pedido»: al crearlo (o cambiarlo) el servidor ya se lo envía a la clienta
+ * por su chat (`orderLink`); aquí se dice así, y se puede copiar después sin volver a enviarlo.
+ */
 function PaymentLink({ order }: { order: OrderDetail }) {
   const { store } = useStoreContext()
   const drawer = useInDrawer()
@@ -674,6 +683,7 @@ function PaymentLink({ order }: { order: OrderDetail }) {
         { method: "POST" },
       ),
     onSuccess: async () => {
+      toast.success(`Enlace enviado a ${firstName(order.customerName) || "la clienta"} por su chat.`)
       await queryClient.invalidateQueries({ queryKey: ["pedido", store.id, order.id] })
     },
   })
@@ -681,7 +691,7 @@ function PaymentLink({ order }: { order: OrderDetail }) {
   const copy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text)
-      toast.success("Enlace copiado. Pégalo en la conversación con la clienta.")
+      toast.success("Enlace copiado.")
     } catch {
       toast.error("No se pudo copiar: selecciona el enlace y cópialo.")
     }
@@ -692,7 +702,10 @@ function PaymentLink({ order }: { order: OrderDetail }) {
         <h3 className="font-heading text-base font-semibold">Pago en línea</h3>
         <p className="text-sm text-muted-foreground">
           Por {money(order.totalCents, order.currency)}. Es la página de su pedido: cuando pague en
-          línea, el pedido pasa a pagado solo.
+          línea, el pedido pasa a pagado solo.{" "}
+          {url
+            ? "Ya se lo enviamos por su chat. «Cambiar el enlace» le envía uno nuevo y el de antes deja de servir."
+            : "Al tocar el botón se lo enviamos por su chat."}
         </p>
       </div>
       {url ? (
@@ -738,7 +751,7 @@ function PaymentLink({ order }: { order: OrderDetail }) {
             disabled={link.isPending || order.priceExpired}
             onClick={() => link.mutate(false)}
           >
-            Copiar enlace del pedido
+            Enviarle el enlace del pedido
           </Button>
         )}
       </ActionButtons>

@@ -1225,7 +1225,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "link-de-pago",
         q: "¿Cómo le mando un link de pago?",
         a: [
-          "En el pedido por pagar, en el menú ⋯, «Copiar enlace del pedido»: es la página de su pedido en tu vitrina, donde paga en línea con tu pasarela. Pégalo en la conversación. Cuando paga, el pedido pasa a pagado solo.",
+          "En el pedido por pagar, en el menú ⋯, «Enviarle el enlace del pedido»: es la página de su pedido en tu vitrina, donde paga en línea con tu pasarela, y se la enviamos por su chat. «Cambiar el enlace» le envía uno nuevo y el de antes deja de servir. Cuando paga, el pedido pasa a pagado solo.",
           "Si no aparece el botón, falta conectar Mercado Pago en Ajustes, en Integraciones, o venció el precio acordado.",
         ],
         needs: "sales.handle",
@@ -1246,7 +1246,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "deshacer-pago",
         q: "Confirmé un pago por error, ¿cómo lo deshago?",
         a: [
-          "En el pedido, en «El saldo y los pagos», «Deshacer» en ese pago: el cajón muestra su captura y pide el motivo. El pago vuelve a «Por confirmar» y el motivo queda escrito en el pedido. Si era lo único que había pagado y el pedido todavía no sale, el pedido vuelve a esperar su pago y lo que salió del stock vuelve.",
+          "En el pedido, en «El saldo y los pagos», «Deshacer» en ese pago: el cajón muestra su captura y pide el motivo. El pago vuelve a «Por confirmar» y el motivo queda escrito en el pedido. Como ya le llegó «pago confirmado», viene marcada «Que Sofi le avise»: le pide revisar su pago y enviar la captura otra vez; si lo desmarcas, no le escribe. Si era lo único que había pagado y el pedido todavía no sale, el pedido vuelve a esperar su pago y lo que salió del stock vuelve.",
           "Se deshace la confirmación de una captura. Lo que llegó por el link o se cobró en la puerta no se deshace, ni el pago de un pedido entregado.",
         ],
         needs: "payments.confirm",
@@ -1275,7 +1275,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo hago un cambio o una devolución de un pedido entregado?",
         a: [
           "En el pedido entregado, en el menú ⋯, «Pedir un cambio o devolución»: lo que vuelve y por qué, lo que se lleva (otra talla u otro producto) y cómo vuelve (lo recoge el repartidor, lo trae a la tienda o lo manda por una empresa de envíos). Antes de pedirlo ves qué dice tu política, con sus números, y lo que Sofi le diría. «Pedir el cambio» o «Pedir la devolución» lo deja por aprobar; el entregado no cambia su total ni su pago.",
-          "Para aprobarlo, «Aprobar el cambio» o «Aprobar la devolución», con el día del recojo: sale un pedido nuevo, enlazado al entregado, y en un cambio el repartidor lleva lo nuevo y recoge lo otro en el mismo viaje. Si está fuera de tu política, «Decidir»: «Sí, esta vez» o «No», siempre con el motivo escrito.",
+          "Para aprobarlo, «Aprobar el cambio» o «Aprobar la devolución», con el día del recojo: sale un pedido nuevo, enlazado al entregado, y en un cambio el repartidor lleva lo nuevo y recoge lo otro en el mismo viaje. Si cumple tu política pero no quieres hacerlo, «No aprobarlo», con el motivo escrito: el motivo queda en el pedido y a la clienta solo le llega el aviso, que ves antes. Si está fuera de tu política, «Decidir»: «Sí, esta vez» o «No», siempre con el motivo escrito. Si le llegó otro producto, talla o color, el motivo es «Le llegó otro producto»: cuenta como una falla de la tienda, no contra tu plazo.",
           "Cuando llega lo que trae a la tienda o por agencia, «Ya llegó» (el recojo lo marca el viaje). Después, revisa cada cosa: «Se puede vender» vuelve a tu stock; «Dañado» y «Garantía con el proveedor» entran y salen en el mismo paso, con su motivo, y no se venden. «Guardar la revisión».",
           "Si vuelve dinero: con Yape, Plin o efectivo, devuélvelo desde tu app y toca «Ya lo devolví»; si pagó por el enlace de pago, «Aprobar la devolución» lo devuelve la pasarela. Si no se sabe si salió, queda en duda: míralo en tu panel y toca «Ya salió», o vuelve a pedirla. Si tu política deja saldo a favor, queda en su ficha y se descuenta solo de su próxima compra.",
           "Cada paso deja un aviso para la clienta con «Que Sofi le avise», marcada y con el texto a la vista: desmárcala si no quieres que le quede. Lo que te toca de cada caso está en «Te toca» de Inicio y de Pedidos, y en la vista «Cambios y devoluciones».",
@@ -1298,7 +1298,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "Sofi me pasó un reclamo, ¿qué hago?",
         a: [
           "Un reclamo que Sofi anota (vino algo mal, no le llegó, la atendieron mal) aparece en «Te toca» con su motivo. Ábrelo: ves lo que dijo, la conversación y su pedido. La conversación sigue con Sofi, y lo que la clienta vuelva a preguntar se suma al reclamo.",
-          "Para resolverlo, en «Para resolverlo»: «Escribirle a» y su nombre te deja en su chat, y si el pedido ya se entregó, «Pedir un cambio o una devolución» lo arma con tu política. «Todavía no» lo deja abierto: sigue en «Te toca». Cuando ya esté resuelto, escribe lo que se hizo y toca «Cerrar el reclamo»: queda con tu nombre. Sofi no cierra reclamos.",
+          "Para resolverlo, en «Para resolverlo»: «Escribirle a» y su nombre te deja en su chat, y si el pedido ya se entregó, «Pedir un cambio o una devolución» lo arma con tu política. Si todavía no, cierra la ventana: sigue abierto en «Te toca». Cuando ya esté resuelto, en «Cuando ya esté resuelto» escribe lo que se hizo y toca «Cerrar el reclamo»: queda con tu nombre. Sofi no cierra reclamos.",
         ],
         needs: "sales.handle",
         screen: "pedidos",
@@ -1367,7 +1367,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "salio-entregado",
         q: "¿Cómo marco que un pedido salió o llegó?",
         a: [
-          "Toca la entrega y, en el cajón, en ⋯: «Salió» lo pasa a «En camino» y «Marcar entregado» lo cierra cuando llega. Si lo recogen en la tienda, va directo a entregado.",
+          "Toca la entrega y, en el cajón, en ⋯: «Salió» lo pasa a «En camino» y «Marcar entregado» lo cierra cuando llega. En los dos ves el aviso a la clienta (que va en camino, que se entregó) con «Que Sofi le avise» marcada: se lo enviamos al tocar el botón, y si lo desmarcas no le llega. Si lo recogen en la tienda, va directo a entregado.",
           "Si nadie marcó «Salió», al marcar entregado quedan las dos, con la misma hora.",
         ],
         needs: "deliveries",
@@ -1452,7 +1452,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué hago si un repartidor no viene?",
         a: [
           "En Entregas, en «Repartidores», en el ⋯ de su nombre: «no viene hoy» (también en el ⋯ del cajón de una de sus entregas). Arriba de su columna, gestorIA propone cómo repartir sus entregas de hoy: a otro con lugar lo que cabe y lo demás al día siguiente que repartes, en la misma franja, nunca a un feriado.",
-          "Revísalo («Ver cada entrega») y toca «Hacerlo así»: antes no se mueve nada; «Cancelar» lo deja como estaba. «Que Sofi le avise» viene marcada para las que cambian de día. Si al final vino, en el mismo ⋯, «Sí vino».",
+          "Revísalo («Ver cada entrega») y toca «Mover las entregas así»: antes no se mueve nada; «Cancelar» lo deja como estaba. «Que Sofi le avise» viene marcada para las que cambian de día. Si al final vino, en el mismo ⋯, «Sí vino».",
         ],
         needs: "deliveries",
         screen: "despachos",

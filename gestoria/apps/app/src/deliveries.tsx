@@ -72,7 +72,13 @@ import {
   readMoney,
 } from "./lib/store"
 import { ActionForm, type Destination, useInDrawer } from "./order/drawer"
-import { NOTICE_HELP, NOTICE_LABEL, NoticeText, useNoticePreview } from "./order/notice"
+import {
+  NOTICE_HELP,
+  NOTICE_LABEL,
+  NoticeField,
+  NoticeText,
+  useNoticePreview,
+} from "./order/notice"
 import { FactList, FactRow, ReceiptCheckNote, ReceiptImage, shrinkPhoto } from "./parts"
 import { useStoreContext } from "./stores"
 
@@ -679,10 +685,16 @@ function ShipDialog({
       agency: target.agency ? (known ? target.agency : NEW) : "",
       otherAgency: known ? "" : (target.agency ?? ""),
       tracking: target.tracking ?? "",
+      notify: true,
     },
     validators: {
       onSubmit: z
-        .object({ agency: z.string(), otherAgency: z.string(), tracking: z.string() })
+        .object({
+          agency: z.string(),
+          otherAgency: z.string(),
+          tracking: z.string(),
+          notify: z.boolean(),
+        })
         .superRefine((value, ctx) => {
           // Después, se anota al menos una de las dos cosas.
           if (later && !chosenAgency(value) && !value.tracking.trim())
@@ -696,7 +708,11 @@ function ShipDialog({
     onSubmit: async ({ value }) => {
       await action.mutateAsync({
         path: later ? "shipping" : "shipped",
-        body: { agency: parcel ? chosenAgency(value) : "", tracking: value.tracking },
+        body: {
+          agency: parcel ? chosenAgency(value) : "",
+          tracking: value.tracking,
+          ...(later ? {} : { notify: value.notify }),
+        },
         done: later ? "Envío anotado" : "En camino",
       })
     },
@@ -706,6 +722,18 @@ function ShipDialog({
       key === "agency" && form.state.values.agency === NEW ? "otherAgency" : undefined,
   })
   const otherAgency = useStore(form.store, (s) => s.values.agency) === NEW
+  const shipValues = useStore(form.store, (s) => s.values)
+  // «Va en camino»: lo que le llega, con la agencia y el número que se anotan (no al corregirlos).
+  const shipPreview = useNoticePreview(
+    { order: target.id },
+    later
+      ? null
+      : {
+          type: "shipped",
+          agency: parcel ? chosenAgency(shipValues) || null : null,
+          tracking: shipValues.tracking.trim() || null,
+        },
+  )
   // Por agencia no se envía sin el total pagado (el servidor también lo rechaza: `NOT_PAID`).
   const unpaid = parcel && !later && !target.balance.paid
   const missing =
@@ -761,6 +789,11 @@ function ShipDialog({
             />
           )}
         </form.AppField>
+        {later ? null : (
+          <form.AppField name="notify">
+            {(field) => <NoticeField field={field} preview={shipPreview} />}
+          </form.AppField>
+        )}
       </FieldGroup>
     </ActionForm>
   )
@@ -809,6 +842,7 @@ function DeliverDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
         target.change?.paysWithCents && target.change.paysWithCents >= due
           ? moneyInput(target.change.paysWithCents, cur)
           : "",
+      notify: true,
     },
     validators: {
       onSubmit: z
@@ -816,6 +850,7 @@ function DeliverDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
           lines: z.array(z.object({ key: z.number(), methodId: z.string(), amount: z.string() })),
           voucher: z.custom<File | null>(),
           tendered: z.string(),
+          notify: z.boolean(),
         })
         .superRefine((value, ctx) => {
           // Sin todo el pago no se entrega: lo anotado es justo lo que falta, sin el vuelto.
@@ -836,9 +871,12 @@ function DeliverDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
     },
     onSubmit: async ({ value }) => {
       const tendered = cashOnly(value.lines) ? readMoney(value.tendered, cur) : null
-      const body = charge
-        ? { payments: filledOf(value.lines), ...(tendered ? { tenderedCents: tendered } : {}) }
-        : {}
+      const body = {
+        notify: value.notify,
+        ...(charge
+          ? { payments: filledOf(value.lines), ...(tendered ? { tenderedCents: tendered } : {}) }
+          : {}),
+      }
       if (charge && value.voucher) {
         const data = new FormData()
         data.set("datos", JSON.stringify(body))
@@ -863,6 +901,7 @@ function DeliverDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
   const card = filledOf(lines).some(
     (line) => methods.find((m) => m.id === line.methodId)?.typeCode === "48",
   )
+  const deliverPreview = useNoticePreview({ order: target.id }, { type: "delivered" })
 
   return (
     <ActionForm
@@ -1036,6 +1075,12 @@ function DeliverDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
           </p>
         </FieldGroup>
       ) : null}
+      {/* «Fue entregado»: se ve antes y se puede no enviar (con lo que falta pagar, no se entrega). */}
+      {pending > 0 ? null : (
+        <form.AppField name="notify">
+          {(field) => <NoticeField field={field} preview={deliverPreview} />}
+        </form.AppField>
+      )}
     </ActionForm>
   )
 }

@@ -434,7 +434,7 @@ test("con el mouse y el teclado, a 1440 px: el cajón al lado en el día y encim
   await noSideScroll(page)
 })
 
-test("«Jhon no viene hoy» se propone sobre su columna y nada se mueve antes de «Hacerlo así»", async ({
+test("«Jhon no viene hoy» se propone sobre su columna y nada se mueve antes de «Mover las entregas así»", async ({
   page,
 }) => {
   await as("rosa")
@@ -472,14 +472,14 @@ test("«Jhon no viene hoy» se propone sobre su columna y nada se mueve antes de
     )
       await page.getByRole("button", { name: "Columna siguiente" }).click()
     await ask()
-    await expect(proposal.getByRole("button", { name: "Hacerlo así" })).toBeInViewport()
+    await expect(proposal.getByRole("button", { name: "Mover las entregas así" })).toBeInViewport()
     await noSideScroll(page)
     await shot(page, "no-viene-en-la-columna-390")
     await proposal.getByRole("button", { name: "Cancelar" }).click()
     await page.setViewportSize(WIDE)
-    // «Hacerlo así» anota que no viene y reparte lo suyo como se vio.
+    // «Mover las entregas así» anota que no viene y reparte lo suyo como se vio.
     await ask()
-    await proposal.getByRole("button", { name: "Hacerlo así" }).click()
+    await proposal.getByRole("button", { name: "Mover las entregas así" }).click()
     await expect(page.getByText(/^Listo: /).first()).toBeVisible()
     await expect(proposal).toHaveCount(0)
     expect(await courierOf(orders.monica.id)).not.toBe("Jhon")

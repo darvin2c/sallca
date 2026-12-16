@@ -1,5 +1,11 @@
 import { Button, cn, toast } from "@shared/ui"
-import { ErrorState, LoadingState, useAppForm, useFormSurface } from "@shared/ui-patterns"
+import {
+  ErrorState,
+  LoadingState,
+  SubmitButton,
+  useAppForm,
+  useFormSurface,
+} from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useRouterState } from "@tanstack/react-router"
 import { Bot, MessageCircle, Sparkles, UserRound } from "lucide-react"
@@ -222,8 +228,8 @@ function CloseTopic({ topic, who, history }: { topic: Topic; who: string; histor
           : "Sigue en «Te toca» hasta que lo cierres, y Sofi sigue contestando."
       }
       submitLabel="Cerrar el reclamo"
-      // Resolverlo lleva su tiempo: salir sin cerrarlo no pierde nada, el reclamo sigue abierto.
-      secondaryAction={{ label: "Todavía no", onClick: drawer.done }}
+      // Un solo botón, dentro de «Cuando ya esté resuelto»: al pie, junto a otro, se confundían.
+      inlineButtons
     >
       {history}
       {/* Primero se resuelve, con lo que ya hay; cerrarlo es lo último (lienzo de la Bandeja). */}
@@ -242,20 +248,33 @@ function CloseTopic({ topic, who, history }: { topic: Topic; who: string; histor
           ) : null}
         </div>
         <p className="text-xs text-muted-foreground">
-          Cuando ya esté resuelto, escribe lo que se hizo y ciérralo.
+          Si todavía no, cierra esta ventana con la ×: el reclamo sigue abierto en «Te toca».
         </p>
       </section>
-      <form.AppField name="resolution">
-        {(field) => (
-          <field.TextareaField
-            label="Lo que se resolvió"
-            rows={3}
-            maxLength={300}
-            placeholder="Por ejemplo: le cambiamos la caja y le pedimos disculpas"
-            description="Queda escrito en el reclamo, con tu nombre."
-          />
-        )}
-      </form.AppField>
+      <section
+        aria-label="Cuando ya esté resuelto"
+        className="flex flex-col gap-3 rounded-xl border p-3"
+      >
+        <h4 className="text-sm font-semibold">Cuando ya esté resuelto</h4>
+        <form.AppField name="resolution">
+          {(field) => (
+            <field.TextareaField
+              label="Lo que se resolvió"
+              rows={3}
+              maxLength={300}
+              placeholder="Por ejemplo: le cambiamos la caja y le pedimos disculpas"
+              description="Queda escrito en el reclamo, con tu nombre."
+            />
+          )}
+        </form.AppField>
+        <form.Subscribe selector={(state) => state.isSubmitting}>
+          {(pending) => (
+            <SubmitButton type="submit" pending={pending} className="min-h-11 w-full">
+              Cerrar el reclamo
+            </SubmitButton>
+          )}
+        </form.Subscribe>
+      </section>
     </ActionForm>
   )
 }

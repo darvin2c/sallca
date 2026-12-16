@@ -1,4 +1,3 @@
-import { joinByVariant } from "./pricing.js"
 import {
   type CaseLine,
   customerCredit,
@@ -88,6 +87,16 @@ import { linkStateIn, linkTokenIn } from "./payment-gateway.js"
 import { LINK_REVOKED, type LinkRefund } from "./payment-link.js"
 import { can, type StoreSeat } from "./permissions.js"
 import {
+  basisOf,
+  missingOf,
+  pagesFailed,
+  pagesWriting,
+  type pageTextInput,
+  policyBasisIn,
+  policyFacts,
+} from "./policy-pages.js"
+import { joinByVariant } from "./pricing.js"
+import {
   type CaseFacts,
   caseRuleOf,
   checkPolicy,
@@ -96,37 +105,28 @@ import {
   listOf,
   lowerFirst,
   MOTIVE_NAMES,
-  type PolicyCheck,
   noteProblem,
+  type PolicyCheck,
   policyColumns,
   type policyInput,
   policyLines,
   policyProblem,
   type policySaveInput,
   proposalFor,
+  type ReturnPolicy,
   type ReturnRule,
   returnFromStored,
-  type rulesInput,
   reviewedWith,
-  soldRuleOf,
+  type rulesInput,
   type StoreWays,
-  strictest,
-  type ReturnPolicy,
   sofiWords,
+  soldRuleOf,
+  strictest,
   type WordsContext,
 } from "./return-policy.js"
+import { returnRulesIn, soldRulesIn } from "./return-rules.js"
 import { openSecret } from "./secrets.js"
 import { DEFAULT_CHOICES } from "./sofi/options.js"
-import { returnRulesIn, soldRulesIn } from "./return-rules.js"
-import {
-  basisOf,
-  missingOf,
-  type pageTextInput,
-  pagesFailed,
-  pagesWriting,
-  policyBasisIn,
-  policyFacts,
-} from "./policy-pages.js"
 import { recordReturn } from "./stock.js"
 import { creditExpiry, creditWords, leaveCreditIn } from "./store-credit.js"
 import { inStore, StoreError } from "./stores.js"
@@ -1677,8 +1677,8 @@ function toDoText(
         ? `Lo de ${n} llega por ${kase.agency ?? "agencia"}${kase.tracking ? ` (N.º ${kase.tracking})` : ""}: anótalo con «Ya llegó» cuando llegue.`
         : `${n} trae ${items || "lo que vuelve"} a la tienda: anótalo con «Ya llegó» cuando llegue.`
     case "review":
-      return kase.motive === "fault"
-        ? `Revisa lo que volvió de ${n}${items ? `: ${items}` : ""}. Vino por falla.`
+      return kase.motive === "fault" || kase.motive === "wrong_item"
+        ? `Revisa lo que volvió de ${n}${items ? `: ${items}` : ""}. ${kase.motive === "fault" ? "Vino por falla." : "Le llegó otro producto."}`
         : `Revisa lo que volvió de ${n}${items ? `: ${items}` : ""}. Lo que se puede vender vuelve a tu stock.`
     case "refund": {
       const money = formatMoney(overCents, currency)

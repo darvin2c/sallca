@@ -410,12 +410,15 @@ const agency = z
   .transform((value) => value.replace(/\s+/g, " ") || null)
 
 /** «Salió»: por agencia, con cuál y su número de envío, que también se puede anotar después. */
-export const shipInput = z.object({ tracking, agency })
+/** «Salió»: el envío por agencia y si se le avisa a la clienta (viene marcado; se ve antes). */
+export const shipInput = z.object({ tracking, agency, notify: z.boolean().default(true) })
 
 /** El envío por agencia de un pedido que sale o ya salió: la agencia y su número de envío. */
 export const shippingInput = z.object({ tracking, agency })
 
 export const deliverInput = z.object({
+  /** «Que Sofi le avise» que se entregó: viene marcado, y el texto se ve antes. */
+  notify: z.boolean().default(true),
   /** Si falta cobrar: lo que cobró en la puerta, con un solo medio. */
   collectedCents: cents.nullable().default(null),
   /**
@@ -547,7 +550,11 @@ export const sentByYouInput = z.object({
 })
 
 /** «Deshacer» la confirmación de un pago, con motivo escrito. */
-export const undoInput = z.object({ reason })
+/**
+ * «Deshacer la confirmación»: con su motivo y, si se marca, el aviso a la clienta de que su pago no
+ * se pudo confirmar (el mismo de «No coincide»). Sin marcar no se le escribe, como antes.
+ */
+export const undoInput = z.object({ reason, notify: z.boolean().default(false) })
 
 /** Con cuánto paga en efectivo al recibir (para el vuelto); null: ya no se sabe. */
 export const paysWithInput = z.object({
@@ -3507,6 +3514,10 @@ export const noticePreviewInput = z.discriminatedUnion("type", [
     motive: z.enum(MISSED_MOTIVES),
     deliverOn: dateOnly.optional(),
   }),
+  // «Salió», «Entregado» y «Deshacer la confirmación»: el aviso que saldría, antes de enviarlo.
+  z.object({ type: z.literal("shipped"), tracking, agency }),
+  z.object({ type: z.literal("delivered") }),
+  z.object({ type: z.literal("undo") }),
 ])
 
 /**
@@ -3555,7 +3566,10 @@ export async function noticePreview(
   // Ver cómo quedaría una revisión es de quien revisa pagos; pasar a otro día o «No se entregó», de
   // quien entrega.
   const needs =
-    input.type === "reschedule" || input.type === "not_delivered"
+    input.type === "reschedule" ||
+    input.type === "not_delivered" ||
+    input.type === "shipped" ||
+    input.type === "delivered"
       ? "deliveries"
       : "payments.confirm"
   return inStore(appDb, person, storeId, needs, async (tx) => {
@@ -3576,6 +3590,25 @@ export async function noticePreview(
         paid: false,
         pendingCents: 0,
       }
+    }
+    if (input.type === "shipped" || input.type === "delivered" || input.type === "undo") {
+      // El texto de verdad; el link para seguir la entrega se crea al salir, así que aquí se
+      // nombra sin inventarlo.
+      const text =
+        input.type === "shipped"
+          ? noticeText(order, currency, "on_the_way", {
+              ...shippingOf(order, input),
+              url:
+                order.courierId && order.deliveryType !== "ParcelService"
+                  ? "(su enlace, que se crea al salir)"
+                  : undefined,
+            })
+          : noticeText(
+              order,
+              currency,
+              input.type === "delivered" ? "delivered" : "payment_mismatch",
+            )
+      return { text, rest: null, paid: false, pendingCents: 0 }
     }
     if (input.type === "not_delivered") {
       const back = input.motive !== "no_estaba"
@@ -3805,6 +3838,10 @@ export async function undoPayment(
       ...(back > 0 ? { returnedStock: back } : {}),
       ...(restLink ? { previousLink: true } : {}),
     })
+    if (input.notify) {
+      const { currency } = await storeRow(tx, storeId)
+      await notifyCustomer(tx, order, person.userId, currency, "payment_mismatch")
+    }
     return orderDetailIn(tx, storeId, orderId)
   })
 }
@@ -3827,7 +3864,7 @@ export async function markShipped(
   person: Person,
   storeId: string,
   orderId: string,
-  input: z.infer<typeof shipInput>,
+  input: Omit<z.infer<typeof shipInput>, "notify"> & { notify?: boolean },
   run: StoreRun = teamRun(appDb, person, storeId, "deliveries"),
 ) {
   return run(async (tx) => {
@@ -3862,10 +3899,11 @@ export async function markShipped(
       tracking: shipping.tracking,
       ...(shipping.agency ? { agency: shipping.agency } : {}),
     })
-    await notifyCustomer(tx, order, person.userId, currency, "on_the_way", {
-      ...shipping,
-      url: deliveryKey ? trackingURL(deliveryKey) : undefined,
-    })
+    if (input.notify ?? true)
+      await notifyCustomer(tx, order, person.userId, currency, "on_the_way", {
+        ...shipping,
+        url: deliveryKey ? trackingURL(deliveryKey) : undefined,
+      })
     return orderDetailIn(tx, storeId, orderId)
   })
 }
@@ -3874,7 +3912,9 @@ export async function markShipped(
 type DoorPayment = { methodId: string | null; amountCents: number }
 
 /** Lo que se cobró en la puerta: varios medios, o el monto y el medio de antes (uno solo). */
-function doorPaymentsOf(input: z.infer<typeof deliverInput>): DoorPayment[] {
+function doorPaymentsOf(
+  input: Omit<z.infer<typeof deliverInput>, "notify"> & { notify?: boolean },
+): DoorPayment[] {
   if (input.payments.length > 0) return input.payments
   return input.collectedCents
     ? [{ methodId: input.methodId, amountCents: input.collectedCents }]
@@ -3943,14 +3983,18 @@ export async function markDelivered(
   person: Person,
   storeId: string,
   orderId: string,
-  input: z.infer<typeof deliverInput>,
+  input: Omit<z.infer<typeof deliverInput>, "notify"> & { notify?: boolean },
   voucher: { photo: Uint8Array; type: PhotoType } | null = null,
   files: Storage | null = null,
   run: StoreRun = teamRun(appDb, person, storeId, "deliveries"),
 ) {
   // La foto del voucher va al bucket de las clientas (ADR 0246): sin él no se sube.
   if (voucher && !files) throw new MediaOff()
-  return run((tx) => markDeliveredIn(tx, person, storeId, orderId, input, voucher, files))
+  return run((tx) =>
+    markDeliveredIn(tx, person, storeId, orderId, input, voucher, files, {
+      notify: input.notify ?? true,
+    }),
+  )
 }
 
 /**
@@ -3962,7 +4006,7 @@ export async function markDeliveredIn(
   person: Person,
   storeId: string,
   orderId: string,
-  input: z.infer<typeof deliverInput>,
+  input: Omit<z.infer<typeof deliverInput>, "notify"> & { notify?: boolean },
   voucher: { photo: Uint8Array; type: PhotoType } | null,
   files: Storage | null,
   { notify = true }: { notify?: boolean } = {},

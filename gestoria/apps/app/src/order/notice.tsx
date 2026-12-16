@@ -22,6 +22,9 @@ export type NoticeAsk =
       motive: MissedMotive
       deliverOn?: string
     }
+  | { type: "shipped"; tracking?: string | null; agency?: string | null }
+  | { type: "delivered" }
+  | { type: "undo" }
 
 export interface NoticePreview {
   text: string | null

@@ -267,6 +267,7 @@ export const MOTIVE_NAMES: Record<ReturnMotive, string> = {
   unwanted: "Ya no lo quiere",
   other_model: "Prefiere otro modelo",
   color: "Prefiere otro color",
+  wrong_item: "Le llegó otro producto",
 }
 
 /** Lo que dice cada regla, con las mismas palabras de la política. */
@@ -339,7 +340,10 @@ export const ruleInput = z
   .object({
     target: z.enum(["category", "product", "on_sale", "group"]),
     category: optionalText(60),
-    productId: z.uuid("Elige el producto").nullish().transform((v) => v ?? null),
+    productId: z
+      .uuid("Elige el producto")
+      .nullish()
+      .transform((v) => v ?? null),
     groupKey: z
       .enum(NOT_EXCHANGED)
       .nullish()
@@ -633,12 +637,10 @@ const WAY_ALLOWED: Record<ReturnWay, keyof ReturnPolicy> = {
  * se ofrece si no hay stock. Es la única cuenta: la usan Sofi, «Te toca» y la página del caso.
  * `adopted` falso: la tienda todavía no tocó «Usar esta política» y nada se promete.
  */
-export function checkPolicy(
-  policy: ReturnPolicy,
-  facts: CaseFacts,
-  adopted = true,
-): PolicyCheck {
-  const fault = facts.motive === "fault"
+export function checkPolicy(policy: ReturnPolicy, facts: CaseFacts, adopted = true): PolicyCheck {
+  // Lo que la tienda mandó mal (otro producto, talla o color) se trata como una falla: no cuenta
+  // contra el plazo ni las reglas, y el envío lo paga la tienda.
+  const fault = facts.motive === "fault" || facts.motive === "wrong_item"
   const rule = fault ? null : (facts.rule ?? null)
   const ruleDays = rule?.kind === "days" ? rule.days : null
   const canCredit = facts.hasCustomer
@@ -657,7 +659,8 @@ export function checkPolicy(
   else if (!fault) {
     if (facts.wants === "original_method" && refundOpen) line = "refund"
     else if (facts.wants === "store_credit" && creditOpen) line = "credit"
-    else if (creditOpen && refundOpen) line = facts.wants === "original_method" ? "refund" : "credit"
+    else if (creditOpen && refundOpen)
+      line = facts.wants === "original_method" ? "refund" : "credit"
     else if (creditOpen) line = "credit"
     else if (refundOpen) line = "refund"
     // Pidió su dinero y lo que vale es el saldo a favor: Sofi le dice que el dinero no.
@@ -683,8 +686,7 @@ export function checkPolicy(
   let feeCents = 0
   if (fault) storePays = policy.faultShipping === "store"
   else if (facts.kind === "exchange") {
-    storePays =
-      policy.exchangeCost === "free" || policy.exchangeCost === "fee" || firstFree
+    storePays = policy.exchangeCost === "free" || policy.exchangeCost === "fee" || firstFree
     if (policy.exchangeCost === "fee" && !firstFree)
       feeCents = facts.way === "store" && !policy.exchangeFeeAtStore ? 0 : policy.exchangeFeeCents
   } else storePays = policy.returnPickup === "store"
@@ -891,7 +893,8 @@ function exchangeCostText(policy: ReturnPolicy, known: ShippingKnown): string {
   if (policy.exchangeCost === "free") return "**Cambiar es gratis**: el envío lo ponemos nosotros."
   if (policy.exchangeCost === "fee") {
     const fee = `**${money(policy.exchangeFeeCents)}**`
-    const store = policy.atStore && !policy.exchangeFeeAtStore ? " Si lo traes a la tienda, no pagas nada." : ""
+    const store =
+      policy.atStore && !policy.exchangeFeeAtStore ? " Si lo traes a la tienda, no pagas nada." : ""
     return free > 0
       ? `${first} ${fromNext} cada cambio cuesta ${fee}; no pagas envío aparte.${store}`
       : `Cada cambio cuesta ${fee}; no pagas envío aparte.${store}`
@@ -1153,8 +1156,7 @@ const NO_STOCK_WORDS: Record<NoStockOffer, string> = {
 function outsideWords(policy: ReturnPolicy, check: PolicyCheck, ctx: WordsContext): string {
   const n = firstName(ctx.customerName)
   const code = check.outside?.code
-  if (code === "no_policy")
-    return `Gracias, ${n}. Lo consulto con la tienda y te aviso por aquí.`
+  if (code === "no_policy") return `Gracias, ${n}. Lo consulto con la tienda y te aviso por aquí.`
   if (code === "fault_review")
     return `Qué pena, ${n}. Gracias por avisarnos. Una persona de la tienda lo revisa y te responde por aquí.`
   // Lo que sí da la tienda, con las palabras de su política (tablero 06, chats 6 y 10).
@@ -1214,7 +1216,10 @@ export function sofiWords(policy: ReturnPolicy, check: PolicyCheck, ctx: WordsCo
   // Sin stock no se promete el viaje ni el costo de algo que no hay: ofrece lo que da la política.
   if (check.noStock) {
     parts.push(
-      `No me queda lo que pediste. Te puedo ofrecer ${listOf(check.noStock.map((o) => NO_STOCK_WORDS[o]), "o")}. ¿Qué prefieres?`,
+      `No me queda lo que pediste. Te puedo ofrecer ${listOf(
+        check.noStock.map((o) => NO_STOCK_WORDS[o]),
+        "o",
+      )}. ¿Qué prefieres?`,
     )
     return parts.join(" ")
   }
@@ -1245,14 +1250,21 @@ export function sofiWords(policy: ReturnPolicy, check: PolicyCheck, ctx: WordsCo
     const head = `Lo nuevo cuesta ${money(cheaper)} menos${fee > 0 ? ` y el cambio cuesta ${money(fee)}` : ""}`
     if (check.dueCents > 0)
       parts.push(`${head}: te mando tu enlace de pago por ${money(check.dueCents)}.`)
-    else if (keep) parts.push(`${head}: ${fee > 0 ? "lo que sobra" : "esa diferencia"} no se devuelve.`)
+    else if (keep)
+      parts.push(`${head}: ${fee > 0 ? "lo que sobra" : "esa diferencia"} no se devuelve.`)
     else parts.push(`${head}.`)
     if (!keep && check.moneyCents > 0) parts.push(moneyWords())
   } else if (check.moneyCents > 0) parts.push(moneyWords())
   else if (check.differenceCents === 0 && ctx.takes) parts.push("Cuesta lo mismo.")
   if (fee > 0 && check.differenceCents === 0 && check.dueCents > 0)
     parts.push(`El cambio cuesta ${money(fee)}: lo pagas en tu enlace de pago.`)
-  else if (ctx.takes && !check.fault && check.shippingCents === 0 && fee === 0 && check.differenceCents <= 0)
+  else if (
+    ctx.takes &&
+    !check.fault &&
+    check.shippingCents === 0 &&
+    fee === 0 &&
+    check.differenceCents <= 0
+  )
     parts.push(
       check.line === "exchange" && policy.exchangeCost !== "free"
         ? "Es tu primer cambio de este pedido: es gratis."

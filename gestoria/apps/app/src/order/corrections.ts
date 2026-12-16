@@ -81,7 +81,7 @@ export function correctionsOf(
   )
   add("not_delivered", "No se entregó", order.state === "on_the_way" && deliveries)
   add("notify", "Avisarle desde tu WhatsApp", ready && !returning && deliveries)
-  add("link", "Copiar enlace del pedido", order.state === "to_pay" && order.linkConnected)
+  add("link", "Enviarle el enlace del pedido", order.state === "to_pay" && order.linkConnected)
   add(
     "proof",
     order.payments.length > 0 ? "Anotar otro pago" : "Anotar una captura",

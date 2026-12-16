@@ -340,7 +340,7 @@ export function WaiveCharge({ order, chargeId }: { order: OrderDetail; chargeId?
     <ActionForm
       {...surface}
       title="Perdonar el cargo del viaje"
-      description="Deja de cobrarse. El cargo queda en el pedido, con tu nombre, la hora y tu motivo."
+      description="Deja de cobrarse y no se puede volver a cobrar después. El cargo queda en el pedido, con tu nombre, la hora y tu motivo."
       submitLabel={chosen ? `Perdonar ${money(chosen.amountCents, cur)}` : "Perdonar"}
       submitDisabled={open.length === 0}
     >

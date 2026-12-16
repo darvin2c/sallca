@@ -62,7 +62,7 @@ export const RETURN_SCHEMAS = {
     reason: z
       .enum(RETURN_MOTIVES)
       .describe(
-        "too_small, too_big, fault (vino fallado), unwanted, other_model o color, según lo que dijo",
+        "too_small, too_big, fault (vino fallado), wrong_item (le llegó otro producto, talla o color que no pidió), unwanted, other_model o color (prefiere otro), según lo que dijo",
       ),
     quote,
     returns: z.array(caseLine).min(1).max(10).describe("Lo que devuelve, de lo que llevó"),

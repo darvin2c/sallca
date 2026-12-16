@@ -5614,6 +5614,8 @@ export const RETURN_MOTIVES = [
   "unwanted",
   "other_model",
   "color",
+  // Le llegó otro producto, talla o color: el error es de la tienda, y cuenta como una falla.
+  "wrong_item",
 ] as const
 export type ReturnMotive = (typeof RETURN_MOTIVES)[number]
 /**
