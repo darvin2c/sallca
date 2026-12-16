@@ -1722,7 +1722,14 @@ describe("cambiar de talla o de color conserva el precio con que se vendió", ()
     const { order, promo } = await expiredAfterSale(p.id, 7120, () => place(p.small, 1, new Date()))
     const result = await change(order.id, [{ variantId: p.big, quantity: 1 }])
     // La pantalla muestra lo mismo que se guarda: el precio de la línea y con cuánto se vendió.
-    expect(result.lines).toEqual([{ variantId: p.big, amountCents: 7120, soldUnitCents: 7120 }])
+    expect(result.lines).toEqual([
+      {
+        variantId: p.big,
+        quantity: 1,
+        parts: [{ quantity: 1, unitCents: 7120 }],
+        soldUnitCents: 7120,
+      },
+    ])
     const [line, ...more] = await linesOf(order.id)
     expect(more).toHaveLength(0)
     expect(line).toMatchObject({
@@ -1749,7 +1756,12 @@ describe("cambiar de talla o de color conserva el precio con que se vendió", ()
   it("si se lleva más de la talla nueva, lo de más va al precio de hoy", async () => {
     const p = await twoSizes("Zapatilla más", 8900)
     const { order } = await expiredAfterSale(p.id, 7120, () => place(p.small, 1, new Date()))
-    await change(order.id, [{ variantId: p.big, quantity: 2 }])
+    const result = await change(order.id, [{ variantId: p.big, quantity: 2 }])
+    // La pantalla recibe las dos partes, no un promedio.
+    expect(result.lines[0]?.parts).toEqual([
+      { quantity: 1, unitCents: 7120 },
+      { quantity: 1, unitCents: 8900 },
+    ])
     const lines = await linesOf(order.id)
     expect(lines.map((l) => [l.quantity, l.unitCents])).toEqual([
       [1, 7120],
@@ -1769,9 +1781,32 @@ describe("cambiar de talla o de color conserva el precio con que se vendió", ()
     const p = await twoSizes("Zapatilla a mano", 8900)
     const { order } = await expiredAfterSale(p.id, 7120, () => place(p.small, 1, new Date()))
     const result = await change(order.id, [{ variantId: p.small, quantity: 1, unitCents: 8900 }])
-    expect(result.lines).toEqual([{ variantId: p.small, amountCents: 8900, soldUnitCents: 7120 }])
+    // Cobra el de hoy, y la pantalla sabe con cuánto se vendió para poder volver.
+    expect(result.lines).toEqual([
+      {
+        variantId: p.small,
+        quantity: 1,
+        parts: [{ quantity: 1, unitCents: 8900 }],
+        soldUnitCents: 7120,
+      },
+    ])
     const [line] = await linesOf(order.id)
     expect(line).toMatchObject({ variantId: p.small, unitCents: 8900, promotionId: null })
+  })
+
+  it("volver al precio acordado de la venta lo cobra a ese precio, no al de lista", async () => {
+    const p = await twoSizes("Zapatilla volver", 8900, [null, null], 7000)
+    const order = await place(p.small, 1, new Date(), {
+      lines: [{ variantId: p.small, quantity: 1, unitCents: 8000 }],
+    })
+    // «Volver a S/ 80, el de la venta» manda el precio de la venta.
+    // Se cobra a S/ 80 (la vista previa y lo guardado), no al precio de lista.
+    const out = await change(order.id, [
+      { variantId: p.small, quantity: 1, unitCents: 8000 },
+    ]).catch((error: unknown) => error)
+    expect((out as { lines: { parts: unknown }[] }).lines[0]?.parts).toEqual([
+      { quantity: 1, unitCents: 8000 },
+    ])
   })
 
   it("un regalo no hereda el precio de la talla que sale", async () => {

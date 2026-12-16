@@ -602,6 +602,8 @@ interface Priced {
    * cuando se cambia un pedido (`priceOrder`); al anotarlo es una línea por cada una escrita.
    */
   lineOf: number[]
+  /** Cuántas unidades de cada línea escrita conservan lo anotado (al cambiar un pedido). */
+  keptUnits: number[]
 }
 
 /**
@@ -989,6 +991,7 @@ async function priceOrder(
         requested.set(l.promotionId, (requested.get(l.promotionId) ?? 0) + l.quantity)
   const lines: QuoteLine[] = []
   const lineOf: number[] = []
+  const keptUnits = input.lines.map(() => 0)
   input.lines.forEach((line, i) => {
     const row = byId.get(line.variantId)
     if (!row) {
@@ -1012,6 +1015,7 @@ async function priceOrder(
     const kept = keptOf[i] ?? []
     const wasLines = options.frozen?.get(line.variantId) ?? []
     const keptQuantity = kept.reduce((total, l) => total + l.quantity, 0)
+    keptUnits[i] = keptQuantity
     const add = (quoted: QuoteLine) => {
       lines.push(quoted)
       lineOf.push(i)
@@ -1143,6 +1147,7 @@ async function priceOrder(
     ok: true,
     priced: {
       lineOf,
+      keptUnits,
       quote: result.quote,
       variants: new Map(
         rows.map((row) => [
@@ -4418,18 +4423,27 @@ export async function changeOrderIn(
     order.priceExpiresAt.getTime() <= now.getTime()
   )
     changes.push("el precio acordado vale 24 horas más")
-  // Cada línea de la pantalla: lo que cuesta con el cambio y el precio por unidad con que se vendió
-  // (el de la talla que sale, si cambió de talla); null si es nueva en el pedido.
-  const amounts = input.lines.map(() => 0)
+  // Cada línea de la pantalla: sus partes (una variante puede ir a dos precios) y el precio por unidad
+  // con que se vendió, mientras lo conserve o si la persona eligió cobrar el de hoy (para volver);
+  // null si es nueva en el pedido o se volvió a cotizar a hoy.
+  const parts = input.lines.map(() => [] as { quantity: number; unitCents: number }[])
   q.lines.forEach((priced, j) => {
-    const at = lineOf[j]!
-    amounts[at] = (amounts[at] ?? 0) + priced.unitCents * priced.quantity
+    parts[lineOf[j]!]?.push({ quantity: priced.quantity, unitCents: priced.unitCents })
   })
-  const priceLines: PriceLine[] = input.lines.map((line, i) => ({
-    variantId: line.variantId,
-    amountCents: amounts[i] ?? 0,
-    soldUnitCents: line.gift ? null : (withSwaps.get(line.variantId)?.[0]?.unitCents ?? null),
-  }))
+  const priceLines: PriceLine[] = input.lines.map((line, i) => {
+    const was = withSwaps.get(line.variantId)
+    const chosenToday =
+      line.unitCents !== null &&
+      Boolean(was?.length) &&
+      line.unitCents > Math.max(...(was ?? []).map((l) => l.autoUnitCents))
+    const keeps = (result.priced.keptUnits[i] ?? 0) > 0 || chosenToday
+    return {
+      variantId: line.variantId,
+      quantity: line.quantity,
+      parts: parts[i] ?? [],
+      soldUnitCents: line.gift || !keeps ? null : (was?.[0]?.unitCents ?? null),
+    }
+  })
   if (changes.length === 0) throw new NoChange(totalCents, priceLines)
   // Lo separado no se alarga al cambiar (lienzo de pasarelas, decisión 26): el reloj sigue el de
   // cuando se anotó, aunque el precio acordado se renueve. Y lo nuevo tiene que estar libre: si no
@@ -4579,7 +4593,9 @@ type ChangeResult = Awaited<ReturnType<typeof changeOrderIn>>
 /** Lo que muestra «Cambiar el pedido» de cada línea: lo que cuesta y con cuánto se vendió. */
 interface PriceLine {
   variantId: string
-  amountCents: number
+  quantity: number
+  /** Cuántas unidades van a cada precio: una sola parte, salvo que lo añadido vaya a otro precio. */
+  parts: { quantity: number; unitCents: number }[]
   soldUnitCents: number | null
 }
 
