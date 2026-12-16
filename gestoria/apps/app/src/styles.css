@@ -38,7 +38,7 @@
 ),
 [data-slot="questionnaire-input"]:not(:focus-visible):not([aria-invalid="true"]),
 [data-slot="input-group"]:not(:focus-within):not(:has([aria-invalid="true"])) {
-  border-color: color-mix(in oklab, var(--foreground) 16%, transparent);
+  border-color: color-mix(in oklab, var(--foreground) 30%, transparent);
 }
 /* La caja de escribir: esquinas como las de las tarjetas, no de píldora. Sin sombra propia: el
  * anillo de foco y el de error de Tailwind también van en `box-shadow`. */
@@ -51,7 +51,7 @@
   [data-slot="checkbox"][data-checked]
 ) {
   background-color: var(--primary-soft);
-  border-color: var(--primary);
+  border-color: color-mix(in oklab, var(--primary) 45%, transparent);
 }
 
 /*
