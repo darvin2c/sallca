@@ -336,7 +336,8 @@ test("la conversación que Sofi no atendió espera a una persona, con su motivo"
   // Inicio la cuenta para la Bandeja, que la dibujará con «Abrir Bandeja»: mientras no existe, no
   // se dibuja una línea sin su botón (tablero 5).
   const inicio = page.waitForResponse((r) => r.url().endsWith(`/api/stores/${STORE_ID}/home`))
-  await page.goto(BASE)
+  // Lo que espera de la tienda va en «Tu tienda», en la Bandeja.
+  await page.goto(`${BASE}/inbox?view=store`)
   const home = (await (await inicio).json()) as {
     waiting: { chats: { customer: string | null; reason: string | null }[] }
   }
@@ -345,12 +346,12 @@ test("la conversación que Sofi no atendió espera a una persona, con su motivo"
       expect.objectContaining({ customer: "Carla", reason: "Sofi está apagada" }),
     ]),
   )
-  await expect(page.getByRole("heading", { name: "Te toca" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Te toca en la tienda" })).toBeVisible()
   await noSideScroll(page)
   await shot(page, "inicio-escritorio")
   await page.setViewportSize(PHONE)
   await page.reload()
-  await expect(page.getByRole("heading", { name: "Te toca" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Te toca en la tienda" })).toBeVisible()
   await noSideScroll(page)
   await shot(page, "inicio-telefono")
 })
