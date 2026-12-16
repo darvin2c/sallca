@@ -1298,7 +1298,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "Sofi me pasó un reclamo, ¿qué hago?",
         a: [
           "Un reclamo que Sofi anota (vino algo mal, no le llegó, la atendieron mal) aparece en «Te toca» con su motivo. Ábrelo: ves lo que dijo, la conversación y su pedido. La conversación sigue con Sofi, y lo que la clienta vuelva a preguntar se suma al reclamo.",
-          "Cuando lo resuelvas, «Cerrar el reclamo» con lo que se resolvió: queda con tu nombre. Sofi no cierra reclamos.",
+          "Para resolverlo, en «Para resolverlo»: «Escribirle a» y su nombre te deja en su chat, y si el pedido ya se entregó, «Pedir un cambio o una devolución» lo arma con tu política. «Todavía no» lo deja abierto: sigue en «Te toca». Cuando ya esté resuelto, escribe lo que se hizo y toca «Cerrar el reclamo»: queda con tu nombre. Sofi no cierra reclamos.",
         ],
         needs: "sales.handle",
         screen: "pedidos",

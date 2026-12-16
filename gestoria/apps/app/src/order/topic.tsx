@@ -1,4 +1,4 @@
-import { cn, toast } from "@shared/ui"
+import { Button, cn, toast } from "@shared/ui"
 import { ErrorState, LoadingState, useAppForm, useFormSurface } from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Bot, MessageCircle, Sparkles, UserRound } from "lucide-react"
@@ -10,7 +10,7 @@ import { firstName } from "../lib/home"
 import { TOPIC_KEY, type Topic } from "../lib/return-cases"
 import { Photo } from "../parts"
 import { useStoreContext } from "../stores"
-import { ActionForm, useOrder } from "./drawer"
+import { ActionForm, useInDrawer, useOrder } from "./drawer"
 import { stamp } from "./parts"
 
 /**
@@ -193,18 +193,41 @@ function CloseTopic({ topic, who, history }: { topic: Topic; who: string; histor
     },
   })
   const surface = useFormSurface(form)
+  const drawer = useInDrawer()
+  // Un cambio o una devolución se piden de un pedido entregado (la misma acción del ⋯).
+  const order = useOrder(topic.order?.id ?? "", { enabled: Boolean(topic.order) }).data
+  const returnable = Boolean(topic.order && order?.state === "delivered")
   return (
     <ActionForm
       {...surface}
       title={`Reclamo de ${who}`}
       description={
         topic.order
-          ? `Del pedido ${topic.order.number}. Sofi sigue contestando; lo cierras tú con lo que se resolvió.`
-          : "Sofi sigue contestando; lo cierras tú con lo que se resolvió."
+          ? `Del pedido ${topic.order.number}. Sigue en «Te toca» hasta que lo cierres, y Sofi sigue contestando.`
+          : "Sigue en «Te toca» hasta que lo cierres, y Sofi sigue contestando."
       }
       submitLabel="Cerrar el reclamo"
+      // Resolverlo lleva su tiempo: salir sin cerrarlo no pierde nada, el reclamo sigue abierto.
+      secondaryAction={{ label: "Todavía no", onClick: drawer.done }}
     >
       {history}
+      {/* Primero se resuelve, con lo que ya hay; cerrarlo es lo último (lienzo de la Bandeja). */}
+      <section aria-label="Para resolverlo" className="flex flex-col gap-2">
+        <h4 className="text-sm font-semibold">Para resolverlo</h4>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={drawer.done}>
+            Escribirle a {who}
+          </Button>
+          {returnable ? (
+            <Button type="button" variant="outline" onClick={() => drawer.go("request_return")}>
+              Pedir un cambio o una devolución
+            </Button>
+          ) : null}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Cuando ya esté resuelto, escribe lo que se hizo y ciérralo.
+        </p>
+      </section>
       <form.AppField name="resolution">
         {(field) => (
           <field.TextareaField
