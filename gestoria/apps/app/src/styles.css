@@ -50,6 +50,14 @@
   background-color: var(--card);
   border-color: var(--border);
 }
+/* «Te toca» en una tarjeta de tarea: el color de la tienda en suave, como la tarjeta «Te toca» del
+ * pedido, y no el beige de aviso. */
+[data-task-card-open] ~ div.bg-warning-soft\/60 {
+  background-color: color-mix(in oklab, var(--primary-soft) 60%, transparent);
+}
+[data-task-card-open] ~ div .text-warning {
+  color: var(--primary);
+}
 /* La opción elegida, con el color de la tienda en suave y no en gris. */
 [data-slot="field-label"]:has(> [data-slot="field"]):has(
   [data-slot="radio-group-item"][data-checked],
