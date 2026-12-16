@@ -645,7 +645,7 @@ function TeToca({
         <div
           className={cn(
             "rounded-2xl border p-4",
-            person ? "border-primary/40 bg-primary-soft/30" : "bg-muted/60",
+            person ? "border-transparent bg-primary-soft/50" : "bg-muted/60",
           )}
         >
           {children}
@@ -654,7 +654,7 @@ function TeToca({
         <div
           className={cn(
             "flex flex-col gap-3 rounded-2xl border p-4",
-            person ? "border-primary/40 bg-primary-soft/30" : "bg-muted/60",
+            person ? "border-transparent bg-primary-soft/50" : "bg-muted/60",
           )}
         >
           {/* El estado ya va en la pastilla de arriba: aquí solo lo que toca. */}

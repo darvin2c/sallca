@@ -245,7 +245,7 @@ function PaymentToConfirm({
   return (
     <section
       aria-label="Pago por confirmar"
-      className="flex flex-col gap-2.5 rounded-lg border border-warning/40 bg-warning-soft p-3"
+      className="flex flex-col gap-2.5 rounded-lg bg-warning-soft p-3"
     >
       <h4 className="text-xs font-semibold tracking-wide text-warning uppercase">
         Pago por confirmar

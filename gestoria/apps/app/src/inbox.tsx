@@ -843,10 +843,10 @@ function Inbox() {
             ) : waitingMarks.length ? (
               <button
                 type="button"
-                className="flex min-h-11 items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-left text-sm outline-none hover:bg-warning/15 focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
+                className="flex min-h-11 items-center gap-2 rounded-xl bg-muted px-3 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
                 onClick={() => goTo(waitingMarks[0]?.anchor)}
               >
-                <span aria-hidden className="size-2 shrink-0 rounded-[2px] bg-warning" />
+                <span aria-hidden className="size-2 shrink-0 rounded-full bg-primary" />
                 <span className="min-w-0 flex-1 font-medium">
                   {waitingMarks.length === 1
                     ? "1 mensaje espera tu respuesta"
@@ -857,7 +857,7 @@ function Inbox() {
             ) : null}
             {!chat.closedAt && !chat.canReply ? (
               // Un solo aviso, con su porqué y su salida (como la Bandeja de las clínicas).
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-sm">
+              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted px-3 py-2.5 text-sm">
                 <p className="min-w-0 flex-1 text-pretty">
                   {chat.channel === "web"
                     ? "Escribió en el chat de tu tienda en línea: desde aquí no se le responde. La conversación sigue por tu WhatsApp."
@@ -885,7 +885,7 @@ function Inbox() {
               </p>
             ) : null}
             {canWrite && outsideWindow ? (
-              <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+              <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl bg-muted px-3 py-2 text-sm">
                 <p className="min-w-[min(100%,16rem)] flex-1 text-pretty">
                   {chat.channel === "whatsapp"
                     ? "Pasaron 24 horas desde su último mensaje. Elige un mensaje aprobado para escribirle."
@@ -1313,7 +1313,7 @@ function ChatRow({
           className={cn(
             "line-clamp-2 text-xs",
             marked || paid || (waiting && chat.reason)
-              ? "font-medium text-warning"
+              ? "font-medium text-foreground"
               : "text-muted-foreground",
           )}
         >

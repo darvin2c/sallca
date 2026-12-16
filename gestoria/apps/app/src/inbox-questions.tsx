@@ -96,9 +96,9 @@ export function ChatQuestions({
             key={line.ids.join()}
             type="button"
             onClick={() => onPick(line)}
-            className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-1.5 text-left text-[13px] outline-none hover:bg-warning/15 focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
+            className="flex min-h-11 w-full items-center gap-2 rounded-xl bg-muted px-3 py-1.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
           >
-            <span aria-hidden className="size-2 shrink-0 rounded-[2px] bg-warning" />
+            <span aria-hidden className="size-2 shrink-0 rounded-full bg-primary" />
             <span className="min-w-0 flex-1 truncate">
               <b className="font-semibold">Pregunta para ti:</b> «{line.question}» · {line.product}
               {others.length ? (

@@ -257,7 +257,7 @@ function NowRow({
     else panel.open("orders", order.id)
   }
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3">
+    <div className="flex flex-col gap-2 rounded-lg bg-warning-soft p-3">
       <div className="flex flex-col">
         <span className="text-sm font-semibold">
           Pedido {summary.number} ·{" "}

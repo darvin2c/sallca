@@ -10,6 +10,46 @@
  */
 
 /*
+ * Los campos de gestorIA van sin relleno gris (pedido del dueño, 16 dic 2026): fondo del panel y el
+ * borde común (`border-input-border`, 3:1). Solo aquí, sin tocar `@shared/ui` ni las clínicas.
+ * No se cambia `--input`: también pinta la pista de los interruptores y los deslizadores. Va fuera
+ * de las capas de Tailwind para ganarle al relleno por defecto; quien pasa otro fondo
+ * (`bg-transparent`) ya no lleva `bg-input/50` (tailwind-merge) y queda como lo pidió.
+ */
+.bg-input\/50,
+[data-slot="input-group"],
+[data-slot="command-input-wrapper"],
+[data-slot="checkbox"]:not([data-checked]),
+[data-slot="radio-group-item"]:not([data-checked]),
+[data-slot="questionnaire-choice-indicator"] {
+  background-color: var(--background);
+}
+/*
+ * Los campos donde se escribe o se elige, con borde suave en vez del gris oscuro común (pedido del
+ * dueño, 16 dic 2026: «bordes duros… no se ve armónico»). Desviación consciente del 3:1 de
+ * `border-input-border` (WCAG 1.4.11): cada campo lleva su etiqueta, su texto de ayuda o su botón,
+ * y al enfocarlo vuelve el borde y el anillo del color de la tienda. Las casillas y las opciones
+ * redondas conservan el borde común: sin él no se ven.
+ */
+[data-slot="input"]:not(:focus-visible):not([aria-invalid="true"]),
+[data-slot="textarea"]:not(:focus-visible):not([aria-invalid="true"]),
+[data-slot="select-trigger"]:not(:focus-visible):not([aria-invalid="true"]),
+[data-slot="combobox-chips"]:not(:focus-within),
+[data-slot="input-group"]:not(:focus-within):not(:has([aria-invalid="true"])) {
+  border-color: color-mix(in oklab, var(--foreground) 16%, transparent);
+}
+/* La caja de escribir: esquinas como las de las tarjetas, no de píldora, y una sombra leve. */
+[data-slot="input-group"]:has(textarea) {
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+/* La opción elegida, con el color de la tienda en suave y no en gris. */
+[data-slot="field-label"]:has([data-checked]) {
+  background-color: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+/*
  * La ficha del producto (prototipo aprobado, `prototipo/estilos.css`): solo el movimiento y los
  * estados que lo común no tiene (la cuadrícula de variantes, la barra del margen). Los colores
  * salen de los tokens. Con «reducir movimiento», todo queda quieto.
