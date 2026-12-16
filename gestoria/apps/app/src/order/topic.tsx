@@ -1,6 +1,7 @@
 import { Button, cn, toast } from "@shared/ui"
 import { ErrorState, LoadingState, useAppForm, useFormSurface } from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useNavigate, useRouterState } from "@tanstack/react-router"
 import { Bot, MessageCircle, Sparkles, UserRound } from "lucide-react"
 import { type ReactNode, useEffect, useRef } from "react"
 import { z } from "zod"
@@ -197,6 +198,20 @@ function CloseTopic({ topic, who, history }: { topic: Topic; who: string; histor
   // Un cambio o una devolución se piden de un pedido entregado (la misma acción del ⋯).
   const order = useOrder(topic.order?.id ?? "", { enabled: Boolean(topic.order) }).data
   const returnable = Boolean(topic.order && order?.state === "delivered")
+  // «Escribirle»: en la Bandeja, se cierra el reclamo y se queda en la caja de escribir de su chat;
+  // en otra pantalla, se abre su chat en la Bandeja.
+  const navigate = useNavigate()
+  const inInbox = useRouterState({ select: (s) => s.location.pathname.endsWith("/inbox") })
+  const chat = order?.chatId ?? null
+  const writeToHer = () => {
+    if (!chat) return
+    if (inInbox) {
+      drawer.done()
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Respuesta"]')?.focus(),
+      )
+    } else void navigate({ to: "/s/$id/inbox", params: { id: store.id }, search: { chat } })
+  }
   return (
     <ActionForm
       {...surface}
@@ -215,9 +230,11 @@ function CloseTopic({ topic, who, history }: { topic: Topic; who: string; histor
       <section aria-label="Para resolverlo" className="flex flex-col gap-2">
         <h4 className="text-sm font-semibold">Para resolverlo</h4>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={drawer.done}>
-            Escribirle a {who}
-          </Button>
+          {chat ? (
+            <Button type="button" variant="outline" onClick={writeToHer}>
+              Escribirle a {who}
+            </Button>
+          ) : null}
           {returnable ? (
             <Button type="button" variant="outline" onClick={() => drawer.go("request_return")}>
               Pedir un cambio o una devolución

@@ -317,9 +317,9 @@ function Cancel({ order }: { order: OrderDetail }) {
                   owes && value.how === "done"
                     ? { methodId: value.methodId || proposed?.id || null }
                     : null,
-                notify: value.notify,
               }
             : {}),
+          notify: value.notify,
         },
         done: `Pedido ${order.number} anulado`,
       })
@@ -338,7 +338,7 @@ function Cancel({ order }: { order: OrderDetail }) {
           methodName: values.how === "done" ? (chosen?.name ?? null) : null,
         },
       }),
-    enabled: order.moneyIn,
+    // También sin pago: el aviso de la anulación se ve antes de enviarse, y se puede no enviar.
     placeholderData: keepPreviousData,
   })
   const plan = preview.data
@@ -455,20 +455,21 @@ function Cancel({ order }: { order: OrderDetail }) {
                 )}
               </>
             ) : null}
-            <form.AppField name="notify">
-              {(field) => (
-                <NoticeField
-                  field={field}
-                  preview={{
-                    data: settled ? { text: plan.notice } : undefined,
-                    isPlaceholderData: preview.isPlaceholderData,
-                    isError: preview.isError,
-                  }}
-                />
-              )}
-            </form.AppField>
           </>
         ) : null}
+        {/* Con pago o sin él, la anulación le avisa: el texto se ve y se puede no enviar. */}
+        <form.AppField name="notify">
+          {(field) => (
+            <NoticeField
+              field={field}
+              preview={{
+                data: settled && plan ? { text: plan.notice } : undefined,
+                isPlaceholderData: preview.isPlaceholderData,
+                isError: preview.isError,
+              }}
+            />
+          )}
+        </form.AppField>
       </FieldGroup>
     </ActionForm>
   )
@@ -910,7 +911,9 @@ const NIUBIZ_PORTAL = "https://comercio.niubiz.com.pe/"
 const settleSchema = z
   .object({
     provider: z.enum(["culqi", "niubiz"]),
-    outcome: z.enum(["not_charged", "charged"]),
+    // Sin elegir de entrada: «No entró» deja pagar otra vez, y guardarlo sin mirar el panel
+    // podría cobrarle dos veces.
+    outcome: z.enum(["not_charged", "charged"], { message: "Elige lo que viste en el panel" }),
     chargeRef: z.string().trim(),
     reason: z.string().trim().min(3, "Escribe lo que viste, con al menos 3 letras"),
   })
@@ -952,7 +955,7 @@ function SettleCard({ order }: { order: OrderDetail }) {
   const form = useAppForm({
     defaultValues: {
       provider: (doubt?.provider ?? "culqi") as "culqi" | "niubiz",
-      outcome: "not_charged",
+      outcome: "" as "" | "not_charged" | "charged",
       chargeRef: "",
       reason: "",
     },
