@@ -241,7 +241,7 @@ function QuestionMark({ mark }: { mark: ThreadMark }) {
     <div
       className={cn(
         "flex w-full max-w-[min(100%,40rem)] flex-col gap-2 rounded-xl bg-muted px-3 py-2.5 text-[13px] text-foreground",
-        mark.active && "ring-2 ring-primary/30",
+        mark.active && "ring-2 ring-primary",
       )}
     >
       <p className="flex items-start gap-2.5 text-pretty">
@@ -323,7 +323,7 @@ function InboxMessage({
         className={cn(
           "gap-1 px-3.5 py-2 shadow-xs",
           fromCustomer && "rounded-2xl rounded-bl-md border bg-card",
-                    asked?.active && "ring-2 ring-primary/30",
+          asked?.active && "ring-2 ring-primary",
           bySofi &&
             "group-[.is-user]:rounded-2xl group-[.is-user]:rounded-br-md group-[.is-user]:bg-agent-soft",
           m.author === "person" &&
