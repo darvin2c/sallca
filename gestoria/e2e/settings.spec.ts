@@ -107,7 +107,7 @@ test("Ajustes abre en «Lo que falta», con sus grupos y cada parte en una líne
   await noSideScroll(page)
   await shot(page, "configuracion-escritorio")
   // Una línea abre su parte.
-  await parts.getByRole("link", { name: /^Entregas/ }).click()
+  await parts.getByRole("link", { name: /^Formas de entrega/ }).click()
   await expect(page).toHaveURL(/\/settings\/delivery$/)
   // La dirección de antes (en español, de cuando Cobros estaba en el menú) lleva a su lugar nuevo.
   await page.goto(`/s/${STORE_ID}/pagos-y-entregas`)

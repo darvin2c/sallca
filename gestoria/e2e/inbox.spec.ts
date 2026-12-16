@@ -32,7 +32,7 @@ test("Ventas abre el chat, revisa el pedido en el celular y devuelve la atenció
     .getByRole("button", { name: /Carla.*WhatsApp/ })
     .first()
     .click()
-  await page.getByRole("button", { name: /Elena de la Bandeja.*Messenger/ }).click()
+  await page.getByRole("button", { name: /Elena de la Bandeja/ }).click()
   await expect(page.getByRole("textbox", { name: "Respuesta" })).toHaveValue(
     "Sí, Elena. ¿Qué talla buscas?",
   )
