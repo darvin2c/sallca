@@ -234,7 +234,7 @@ test.describe("«Te toca» en Calzados Rosa", () => {
     await noSideScroll(page)
     await shot(page, "tu-tienda-escritorio")
     await page.setViewportSize(PHONE)
-    await page.reload()
+    await page.goto(`/s/${STORE_ID}/inbox?view=store`)
     await expect(figures).toBeVisible()
     await noSideScroll(page)
     await shot(page, "tu-tienda-telefono")

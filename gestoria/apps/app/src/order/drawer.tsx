@@ -637,35 +637,34 @@ function TeToca({
   children?: ReactNode
 }) {
   return (
-    <section aria-label={label} className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">{label}</h3>
+    // Una sola tarjeta, como en el lienzo de la Bandeja: «Te toca» arriba, lo que toca y su botón.
+    <section
+      aria-label={label}
+      className={cn(
+        "flex flex-col gap-3 rounded-2xl border p-4",
+        person ? "border-primary/25 bg-primary-soft/60" : "bg-card",
+      )}
+    >
+      <div className="-my-1 flex items-center justify-between gap-2">
+        <h3
+          className={cn(
+            "text-xs font-bold tracking-wide uppercase",
+            person ? "text-primary" : "text-muted-foreground",
+          )}
+        >
+          {label}
+        </h3>
         {menu}
       </div>
-      {children ? (
-        <div
-          className={cn(
-            "rounded-2xl border p-4",
-            person ? "border-transparent bg-primary-soft/50" : "bg-muted/60",
-          )}
-        >
-          {children}
-        </div>
-      ) : (
-        <div
-          className={cn(
-            "flex flex-col gap-3 rounded-2xl border p-4",
-            person ? "border-transparent bg-primary-soft/50" : "bg-muted/60",
-          )}
-        >
-          {/* El estado ya va en la pastilla de arriba: aquí solo lo que toca. */}
+      {children ?? (
+        <>
           <p className="text-sm">{text}</p>
           {button ? (
             <Button className="min-h-11 w-full" onClick={onOpen}>
               {button}
             </Button>
           ) : null}
-        </div>
+        </>
       )}
     </section>
   )
@@ -833,7 +832,7 @@ function ComoVa({ order }: { order: OrderDetail }) {
   )
   const label = exit ? STEP[exit.step].label : nowItem ? STEP[nowItem.step].label : phases[at]?.name
   return (
-    <section aria-label="Cómo va" className="flex flex-col gap-2 rounded-2xl border p-3.5">
+    <section aria-label="Cómo va" className="flex flex-col gap-2 rounded-2xl border bg-card p-3.5">
       <h3 className="text-sm font-semibold">
         Paso {at + 1} de {phases.length} · {label}
       </h3>
@@ -1023,7 +1022,6 @@ export function useOrderPanel({
   else {
     body = (
       <div className="flex flex-col gap-5">
-        <PanelHeader order={order} />
         {/* Los pasos, arriba (lienzo de la Bandeja): en qué va el pedido antes de lo que toca. */}
         <ComoVa order={order} />
         {/* Con su acción abierta en la caja de al lado, «Te toca» no se repite aquí. */}
@@ -1062,13 +1060,22 @@ export function useOrderPanel({
             ) : undefined}
           </TeToca>
         )}
-        <PanelFacts
-          order={order}
-          // «Pasar a…» se abre desde «Te toca» o su ⋯: aquí no se repite.
-          onMove={null}
-        />
-        {/* Lo que lleva y cuánto es, a la vista (lienzo de la Bandeja); lo demás, plegado. */}
-        <Cart order={order} />
+        {/* «Pedido», en su tarjeta como en el lienzo de la Bandeja: en qué paso va, lo que lleva
+            y cuánto es, cuándo y cómo llega; lo demás, plegado debajo. */}
+        <section aria-label="Pedido" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-heading text-base font-semibold">Pedido {order.number}</h3>
+            <StepBadge step={order.step} />
+          </div>
+          <Cart order={order} bare />
+          <div className="border-t pt-3">
+            <PanelFacts
+              order={order}
+              // «Pasar a…» se abre desde «Te toca» o su ⋯: aquí no se repite.
+              onMove={null}
+            />
+          </div>
+        </section>
         <OrderSide order={order} />
       </div>
     )

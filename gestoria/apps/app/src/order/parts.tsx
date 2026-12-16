@@ -283,13 +283,19 @@ export function Steps({ order, compact = false }: { order: OrderDetail; compact?
 
 /* -------------------------------------------------------------------------- el carrito */
 
-export function Cart({ order }: { order: OrderDetail }) {
+/** El carrito en su tarjeta, o suelto dentro de otra (la tarjeta «Pedido» de la Bandeja). */
+function CartFrame({ bare, children }: { bare: boolean; children: ReactNode }) {
+  if (bare) return <div className="flex flex-col gap-2">{children}</div>
+  return <Block title="El carrito">{children}</Block>
+}
+
+export function Cart({ order, bare = false }: { order: OrderDetail; bare?: boolean }) {
   const { store } = useStoreContext()
   const cur = order.currency
   const exchange = order.exchangeOf !== null
   const absorbed = order.deliveryListCents - order.deliveryCents
   return (
-    <Block title="El carrito">
+    <CartFrame bare={bare}>
       <ul className="-my-1 flex flex-col divide-y">
         {order.lines.map((line) => (
           <li key={line.id} className="flex items-center gap-3 py-2.5 text-sm">
@@ -381,7 +387,7 @@ export function Cart({ order }: { order: OrderDetail }) {
           </span>
         </p>
       ) : null}
-    </Block>
+    </CartFrame>
   )
 }
 

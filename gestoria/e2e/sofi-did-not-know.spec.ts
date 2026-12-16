@@ -117,8 +117,8 @@ test("Sofi no supo: «Te toca» en una línea, se responde una vez y queda en la
 
     // «Te toca»: una sola línea para las dos, con su único botón.
     await page.setViewportSize(DESKTOP)
-    await page.goto(BASE)
-    const toDo = page.getByRole("region", { name: "Te toca" })
+    await page.goto(`${BASE}/inbox?view=store`)
+    const toDo = page.getByRole("region", { name: "Te toca en la tienda" })
     const line = toDo.getByRole("listitem").filter({ hasText: "«¿Destiñe al lavarla?»" })
     await expect(line).toHaveCount(1)
     await expect(line.getByText(/Carla y Valeria esperan/)).toBeVisible()

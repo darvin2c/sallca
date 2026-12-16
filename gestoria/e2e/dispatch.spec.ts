@@ -480,7 +480,7 @@ test("«Te toca» de la Bandeja trae el chat de un pedido de Entregas, las sin c
     // Abrir el chat enseña el pedido de la misma columna.
     await chats.first().click()
     await expect(page.getByRole("region", { name: "Mensajes" })).toContainText("sandalias")
-    await expect(page.getByText(elena.number).first()).toBeVisible()
+    await expect(page.getByRole("region", { name: "Cómo va" })).toContainText("Paga")
 
     // El enlace lleva a Despachos.
     await more.click()

@@ -668,9 +668,10 @@ function Inbox() {
           type="button"
           aria-current={selected === STORE_ROW}
           onClick={() => open(STORE_ROW)}
-          className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring aria-current:bg-muted"
+          // En su tarjeta, como en el lienzo: no es una clienta más de la lista.
+          className="flex w-full items-center gap-3 rounded-xl border p-2.5 text-left outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring aria-current:border-primary/25 aria-current:bg-primary-soft/60"
         >
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-soft-foreground">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-soft-foreground">
             <Store className="size-5" aria-hidden />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
@@ -1164,7 +1165,7 @@ function Inbox() {
   const showOrder = Boolean(chat && shownOrderId && sideTab === "order")
   const customerSide = (
     <ScrollArea className="min-h-0 flex-1">
-      <div className="p-4">
+      <div className={cn("p-4", desktop && "mt-3 rounded-2xl border bg-card")}>
         {side ?? (
           <p className="pt-8 text-center text-sm text-muted-foreground">
             Aquí verás a la clienta y sus pedidos.
@@ -1178,7 +1179,7 @@ function Inbox() {
       <Tabs
         value={sideTab}
         onValueChange={(next) => setSideTab(next as "order" | "customer")}
-        className="border-b p-2"
+        className={desktop ? "" : "border-b p-2"}
       >
         <TabsList aria-label="Pedido y clienta" className="grid h-auto w-full grid-cols-2">
           <TabsTrigger value="order" className="min-h-11 sm:min-h-9">
@@ -1298,7 +1299,8 @@ function Inbox() {
               <>
                 <ResizableHandle withHandle className={GAP} />
                 <ResizablePanel id="ficha" defaultSize="22rem" minSize="18rem" maxSize="36rem">
-                  <div className={CARD}>{sideColumn}</div>
+                  {/* Sin tarjeta propia: sus partes son tarjetas sobre el fondo (lienzo de la Bandeja). */}
+                  <div className="h-full min-h-0 overflow-hidden">{sideColumn}</div>
                 </ResizablePanel>
               </>
             ) : null}
@@ -1370,7 +1372,7 @@ function ChatRow({
       type="button"
       aria-current={current}
       onClick={onOpen}
-      className="flex w-full items-start gap-3 rounded-xl p-2.5 text-left outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring aria-current:bg-muted"
+      className="flex w-full items-start gap-3 rounded-xl border border-transparent p-2.5 text-left outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring aria-current:border-primary/25 aria-current:bg-primary-soft/60"
     >
       <Avatar size="lg" className="mt-0.5">
         <AvatarFallback className="bg-muted font-semibold">
@@ -1396,7 +1398,7 @@ function ChatRow({
             {STEP[order.step].label}: {task.button}
           </span>
         ) : marked || paid || (waiting && chat.reason) ? (
-          <span className="truncate text-sm font-medium">
+          <span className="truncate text-sm font-semibold text-primary">
             {marked
               ? marked === 1
                 ? "1 mensaje para ti"
@@ -1420,7 +1422,10 @@ function ChatRow({
             <>
               {channels[chat.channel]}
               {chat.closedAt ? " · Cerrado" : ""}
-              {chat.preview ? ` · ${chat.preview}` : ""}
+              {/* Lo último que se dijo, solo si no hay nada que hacer: la fila dice primero lo que toca. */}
+              {chat.preview && !task && !marked && !paid && !(waiting && chat.reason)
+                ? ` · ${chat.preview}`
+                : ""}
             </>
           )}
         </span>

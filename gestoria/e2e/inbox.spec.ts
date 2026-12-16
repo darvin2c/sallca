@@ -23,8 +23,9 @@ test("Ventas abre el chat, revisa el pedido en el celular y devuelve la atenció
     .first()
     .click()
   await expect(page.getByRole("region", { name: "Mensajes" })).toContainText("sandalias")
-  // Quién atiende se cambia en la caja de escribir: «Sofi atiende» pasa a «Atiendes tú».
-  await page.getByRole("button", { name: "Sofi atiende" }).click()
+  // Quién atiende se cambia en la caja de escribir: Elena pidió una persona («Atiende el
+  // equipo»); tocarlo lo deja a su cargo, «Atiendes tú».
+  await page.getByRole("button", { name: "Atiende el equipo" }).click()
   await expect(page.getByRole("button", { name: "Atiendes tú" })).toBeVisible()
   await page.getByRole("textbox", { name: "Respuesta" }).fill("Sí, Elena. ¿Qué talla buscas?")
   await page

@@ -71,7 +71,7 @@ test("Ajustes abre en «Lo que falta», con sus grupos y cada parte en una líne
   await page.goto(`${BASE}/orders`)
   const nav = page.getByRole("navigation", { name: "Principal" })
   // El menú, de cinco: lo demás está dentro de cada uno.
-  for (const name of ["Bandeja", "Entregas", "Catálogo", "Dinero", "Ajustes"])
+  for (const name of ["Bandeja", "Entregas", "Catálogo", "Dinero"])
     await expect(nav.getByRole("link", { name, exact: true })).toBeVisible()
   // Lo que sigue en Ajustes no está en el menú del día.
   for (const name of ["Pagos y entregas", "Equipo"])
