@@ -28,7 +28,7 @@ import {
   storeMember,
 } from "@gestoria/db"
 import { startTestDb, type TestDb } from "@gestoria/db/testing"
-import { eq, sql } from "drizzle-orm"
+import { asc, eq, sql } from "drizzle-orm"
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { createApp } from "./app.js"
@@ -1647,5 +1647,177 @@ describe("una variante en dos líneas del pedido: lo anotado y lo añadido a otr
       sql`select quantity from stock_movement where reference = 'Pedido de prueba dos líneas'`,
     )
     expect([...moved].map((m) => Number(m.quantity))).toEqual([2])
+  })
+})
+
+describe("cambiar de talla o de color conserva el precio con que se vendió", () => {
+  /** Un producto con dos tallas, con stock en las dos; `prices` les pone precio propio. */
+  async function twoSizes(
+    name: string,
+    listPriceCents: number,
+    prices: [number | null, number | null] = [null, null],
+    minPriceCents: number | null = null,
+  ) {
+    const made = await call("rosa", "POST", `${base}/products`, {
+      name,
+      listPriceCents,
+      minPriceCents,
+      options: [{ name: "Talla", values: ["37", "38"] }],
+    })
+    expect(made.status, JSON.stringify(made.json)).toBe(201)
+    const id = made.json.product.id as string
+    const detail = await call("rosa", "GET", `${base}/products/${id}`)
+    const [a, b] = detail.json.product.variants as { id: string }[]
+    for (const [v, price] of [
+      [a!, prices[0]],
+      [b!, prices[1]],
+    ] as const) {
+      await call("rosa", "POST", `${base}/variants/${v.id}/movements`, {
+        kind: "entry",
+        quantity: 10,
+      })
+      if (price !== null)
+        await db.ownerDb
+          .update(productVariant)
+          .set({ priceCents: price })
+          .where(eq(productVariant.id, v.id))
+    }
+    return { id, small: a!.id, big: b!.id }
+  }
+  /** Una promoción de precio que vence enseguida: lo vendido quedó a `value`. */
+  async function expiredAfterSale(
+    productId: string,
+    value: number,
+    sell: () => Promise<{ id: string }>,
+  ) {
+    const promo = (
+      await createPromo({ name: `Oferta ${value}`, kind: "price", value, items: [{ productId }] })
+    ).json.promotion
+    const order = await sell()
+    await db.ownerDb
+      .update(promotion)
+      .set({ endsAt: new Date(Date.now() - 60_000), startsAt: new Date(Date.now() - 2 * HOUR) })
+      .where(eq(promotion.id, promo.id))
+    return { order, promo }
+  }
+  const change = (orderId: string, lines: Json[]) =>
+    db.ownerDb.transaction((tx) =>
+      changeOrderIn(
+        tx as unknown as Db,
+        storeId,
+        "u-rosa",
+        orderId,
+        changeInput.parse({ lines, deliveryMethodId }),
+      ),
+    )
+  const linesOf = (orderId: string) =>
+    db.ownerDb
+      .select()
+      .from(saleOrderLine)
+      .where(eq(saleOrderLine.orderId, orderId))
+      .orderBy(asc(saleOrderLine.position))
+
+  it("de la 37 a la 38 con la oferta vencida: la 38 va al precio y con la oferta con que se vendió", async () => {
+    const p = await twoSizes("Zapatilla talla", 8900)
+    const { order, promo } = await expiredAfterSale(p.id, 7120, () => place(p.small, 1, new Date()))
+    const result = await change(order.id, [{ variantId: p.big, quantity: 1 }])
+    // La pantalla muestra lo mismo que se guarda: el precio de la línea y con cuánto se vendió.
+    expect(result.lines).toEqual([
+      {
+        variantId: p.big,
+        quantity: 1,
+        parts: [{ quantity: 1, unitCents: 7120 }],
+        soldUnitCents: 7120,
+      },
+    ])
+    const [line, ...more] = await linesOf(order.id)
+    expect(more).toHaveLength(0)
+    expect(line).toMatchObject({
+      variantId: p.big,
+      quantity: 1,
+      autoUnitCents: 7120,
+      unitCents: 7120,
+      promotionId: promo.id,
+    })
+    const [row] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, order.id))
+    expect(row!.totalCents).toBe(7120 + 1000)
+  })
+
+  it("con un precio acordado, la talla nueva lo conserva", async () => {
+    const p = await twoSizes("Zapatilla acordada", 8900, [null, null], 7000)
+    const order = await place(p.small, 1, new Date(), {
+      lines: [{ variantId: p.small, quantity: 1, unitCents: 8000 }],
+    })
+    await change(order.id, [{ variantId: p.big, quantity: 1 }])
+    const [line] = await linesOf(order.id)
+    expect(line).toMatchObject({ variantId: p.big, unitCents: 8000 })
+  })
+
+  it("si se lleva más de la talla nueva, lo de más va al precio de hoy", async () => {
+    const p = await twoSizes("Zapatilla más", 8900)
+    const { order } = await expiredAfterSale(p.id, 7120, () => place(p.small, 1, new Date()))
+    const result = await change(order.id, [{ variantId: p.big, quantity: 2 }])
+    // La pantalla recibe las dos partes, no un promedio.
+    expect(result.lines[0]?.parts).toEqual([
+      { quantity: 1, unitCents: 7120 },
+      { quantity: 1, unitCents: 8900 },
+    ])
+    const lines = await linesOf(order.id)
+    expect(lines.map((l) => [l.quantity, l.unitCents])).toEqual([
+      [1, 7120],
+      [1, 8900],
+    ])
+  })
+
+  it("una talla que hoy tiene otro precio va a su precio de hoy", async () => {
+    const p = await twoSizes("Zapatilla precio propio", 8900, [null, 9900])
+    const { order } = await expiredAfterSale(p.id, 7120, () => place(p.small, 1, new Date()))
+    await change(order.id, [{ variantId: p.big, quantity: 1 }])
+    const [line] = await linesOf(order.id)
+    expect(line).toMatchObject({ variantId: p.big, unitCents: 9900, promotionId: null })
+  })
+
+  it("escribir a mano el precio de hoy en lo ya vendido lo cobra a ese precio", async () => {
+    const p = await twoSizes("Zapatilla a mano", 8900)
+    const { order } = await expiredAfterSale(p.id, 7120, () => place(p.small, 1, new Date()))
+    const result = await change(order.id, [{ variantId: p.small, quantity: 1, unitCents: 8900 }])
+    // Cobra el de hoy, y la pantalla sabe con cuánto se vendió para poder volver.
+    expect(result.lines).toEqual([
+      {
+        variantId: p.small,
+        quantity: 1,
+        parts: [{ quantity: 1, unitCents: 8900 }],
+        soldUnitCents: 7120,
+      },
+    ])
+    const [line] = await linesOf(order.id)
+    expect(line).toMatchObject({ variantId: p.small, unitCents: 8900, promotionId: null })
+  })
+
+  it("volver al precio acordado de la venta lo cobra a ese precio, no al de lista", async () => {
+    const p = await twoSizes("Zapatilla volver", 8900, [null, null], 7000)
+    const order = await place(p.small, 1, new Date(), {
+      lines: [{ variantId: p.small, quantity: 1, unitCents: 8000 }],
+    })
+    // «Volver a S/ 80, el de la venta» manda el precio de la venta.
+    // Se cobra a S/ 80 (la vista previa y lo guardado), no al precio de lista.
+    const out = await change(order.id, [
+      { variantId: p.small, quantity: 1, unitCents: 8000 },
+    ]).catch((error: unknown) => error)
+    expect((out as { lines: { parts: unknown }[] }).lines[0]?.parts).toEqual([
+      { quantity: 1, unitCents: 8000 },
+    ])
+  })
+
+  it("un regalo no hereda el precio de la talla que sale", async () => {
+    const p = await twoSizes("Zapatilla regalo", 8900)
+    const { order } = await expiredAfterSale(p.id, 7120, () => place(p.small, 1, new Date()))
+    const other = await newProduct("Bota regalo", 30000, { minPriceCents: 10000 })
+    await change(order.id, [
+      { variantId: p.big, quantity: 1, gift: true },
+      { variantId: other.variantId, quantity: 1 },
+    ])
+    const gift = (await linesOf(order.id)).find((l) => l.variantId === p.big)
+    expect(gift).toMatchObject({ gift: true, promotionId: null })
   })
 })

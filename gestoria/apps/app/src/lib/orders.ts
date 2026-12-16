@@ -586,6 +586,18 @@ export interface ChangePreview {
   notice: string | null
   /** Se paga al recibir y con el cambio ya no cumple la regla de la tienda: la regla (avisa). */
   onDeliveryWarning?: string | null
+  /**
+   * Cada línea como quedaría: lo que cuesta y el precio por unidad con que se vendió (el de la talla
+   * que sale, si cambió de talla); null si es nueva en el pedido.
+   */
+  lines?: {
+    variantId: string
+    quantity: number
+    /** Cuántas unidades van a cada precio (dos partes si lo añadido va a otro precio). */
+    parts: { quantity: number; unitCents: number }[]
+    /** Con cuánto se vendió, mientras lo conserve; null si es nueva o se cotizó otra vez a hoy. */
+    soldUnitCents: number | null
+  }[]
 }
 
 /**

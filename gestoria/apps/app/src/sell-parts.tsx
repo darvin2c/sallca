@@ -317,6 +317,8 @@ export function TicketLine({
   variant,
   product,
   unitCents,
+  soldUnitCents = null,
+  parts,
   currency,
   max,
   onQuantity,
@@ -326,6 +328,13 @@ export function TicketLine({
   variant: Variant
   product: CounterProduct | undefined
   unitCents: number
+  /**
+   * Al cambiar un pedido: el precio por unidad con que se vendió. Lo ya vendido lo conserva; si hoy
+   * cuesta más, la línea ofrece cobrar el de hoy.
+   */
+  soldUnitCents?: number | null
+  /** Al cambiar un pedido: cuántas unidades van a cada precio, si van a más de uno. */
+  parts?: { quantity: number; unitCents: number }[]
   currency: string
   /** Lo más que se puede llevar: el stock en la tienda; sin tope si se vende sin stock. */
   max: number
@@ -341,7 +350,12 @@ export function TicketLine({
   const photo = (color && product?.colorPhotos[color]) || product?.photoId || null
   const negotiable = floor < auto
   const offers = negotiable ? [...new Set([auto, Math.round((auto + floor) / 20) * 10, floor])] : []
-  const rebated = !line.gift && unitCents < auto
+  // Vendido más barato que hoy (una oferta que ya terminó): conserva su precio, o se cobra el de hoy.
+  const cheaperSold = !line.gift && soldUnitCents !== null && soldUnitCents < auto
+  const atToday = cheaperSold && line.unitCents !== null && line.unitCents > soldUnitCents
+  const atSale = cheaperSold && !atToday
+  const split = (parts?.length ?? 0) > 1
+  const rebated = !line.gift && !atSale && !split && unitCents < auto
   const typedCents = moneyOrNull(typed, currency)
   const typedProblem =
     typed.trim() === ""
@@ -353,7 +367,9 @@ export function TicketLine({
           : null
   function applyTyped() {
     if (typedCents == null || typedProblem) return
-    onChange({ unitCents: typedCents >= auto ? null : typedCents })
+    onChange({
+      unitCents: typedCents >= auto ? (cheaperSold ? auto : null) : typedCents,
+    })
     setTyped("")
     setEditing(false)
   }
@@ -385,13 +401,19 @@ export function TicketLine({
           <span className={cn("text-xs", rebated ? "text-primary" : "text-muted-foreground")}>
             {line.gift
               ? "sale del margen"
-              : rebated
-                ? `rebajado de ${money(auto, currency)}`
-                : line.quantity > 1
-                  ? `${line.quantity} × ${money(unitCents, currency)}`
-                  : negotiable
-                    ? "toca para rebajar"
-                    : ""}
+              : split
+                ? (parts ?? [])
+                    .map((p) => `${p.quantity} × ${money(p.unitCents, currency)}`)
+                    .join(" + ")
+                : atSale
+                  ? "precio de la venta"
+                  : rebated
+                    ? `rebajado de ${money(auto, currency)}`
+                    : line.quantity > 1
+                      ? `${line.quantity} × ${money(unitCents, currency)}`
+                      : negotiable
+                        ? "toca para rebajar"
+                        : ""}
           </span>
         </button>
       </div>
@@ -419,6 +441,17 @@ export function TicketLine({
           </button>
         </div>
         <span className="flex-1" />
+        {cheaperSold ? (
+          <button
+            type="button"
+            className="min-h-11 text-xs font-medium text-primary hover:underline"
+            onClick={() => onChange({ unitCents: atSale ? auto : soldUnitCents })}
+          >
+            {atSale
+              ? `Cobrar ${money(auto, currency)}, el de hoy`
+              : `Volver a ${money(soldUnitCents ?? auto, currency)}, el de la venta`}
+          </button>
+        ) : null}
         <button
           type="button"
           className="min-h-11 text-xs text-muted-foreground hover:text-foreground"
@@ -442,7 +475,7 @@ export function TicketLine({
                 type="button"
                 aria-pressed={unitCents === cents}
                 onClick={() => {
-                  onChange({ unitCents: cents === auto ? null : cents })
+                  onChange({ unitCents: cents === auto && !cheaperSold ? null : cents })
                   setEditing(false)
                 }}
                 className={cn(

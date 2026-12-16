@@ -1255,6 +1255,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "En el pedido, en el menú ⋯, «Cambiar el pedido»: se abre la caja de «Vender» con lo que ya lleva. Sumas otra talla o producto desde las fotos, quitas con «−», tocas el precio para rebajarlo y, en «Siguiente: la entrega», cambias la entrega, la dirección o el día (en «Más opciones»), y «Guardar cambios». Es el mismo pedido, con su número y sus pagos: antes de guardar ves el total nuevo y lo que falta cobrar, y lo que cambió queda en su historia. Lo que ya salió del stock se mueve solo.",
           "Se cambia mientras no sale. Si la talla nueva no tiene stock, se guarda igual y no sale hasta que entre. Si sobra de lo que pagó, queda anotado para ver si se devuelve.",
+          "Lo ya vendido conserva el precio de la venta, aunque la oferta haya terminado, y también si cambias la talla o el color del mismo producto (si cuestan lo mismo). Lo que sumas va al precio de hoy. Si quieres cobrar el de hoy, la línea tiene un botón para cobrarlo.",
           "Si ya no va, en el menú ⋯, «Anular…»: escribe el motivo y «Anular el pedido». Un pedido pagado lo anula solo quien puede confirmar pagos, y la devolución del dinero se hace fuera de gestorIA. Un pedido entregado ya no se anula: si la clienta quiere otra talla o devolverlo, en su menú ⋯, «Pedir un cambio o devolución».",
         ],
         needs: "sales.handle",

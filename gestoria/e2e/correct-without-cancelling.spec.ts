@@ -59,7 +59,7 @@ async function call(method: string, path: string, body?: unknown): Promise<Json>
 
 test.describe.configure({ mode: "serial" })
 
-const setup = { plin: "", efectivo: "", reparto: "", t37: "", t38: "" }
+const setup = { plin: "", efectivo: "", reparto: "", t37: "", t38: "", sandalia: "" }
 /** Los pedidos de este recorrido: se anulan al final, para no sumar a lo que miran los demás. */
 const made: string[] = []
 
@@ -107,6 +107,7 @@ test.beforeAll(async () => {
       options: [{ name: "Talla", values: ["37", "38"] }],
     })
   ).product.id as string
+  setup.sandalia = product
   const variants = (await call("GET", `/products/${product}`)).product.variants as Json[]
   setup.t37 = variants.find((v) => v.optionValues[0] === "37")?.id
   setup.t38 = variants.find((v) => v.optionValues[0] === "38")?.id
@@ -217,6 +218,73 @@ test("Andrea cambia a la 38 sin anular, pasa a mañana y se deshace su pago", as
   await expect(page.getByText(/Deshizo la confirmación del pago/)).toBeVisible()
   await noSideScroll(page)
   await shot(page, "corregir-deshecho-telefono")
+})
+
+test("Lucía compró en oferta y pide la 38 cuando ya terminó: conserva su precio, o se le cobra el de hoy", async ({
+  page,
+}) => {
+  await as("rosa")
+  // La sandalia en oferta a S/ 99 (hoy S/ 129) + envío S/ 10 = S/ 109; después la oferta termina.
+  const promo = (
+    await call("POST", "/promotions", {
+      name: "Sandalias a 99",
+      kind: "price",
+      value: 9900,
+      minQuantity: 1,
+      startsAt: new Date(Date.now() - 3_600_000).toISOString(),
+      endsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      items: [{ productId: setup.sandalia }],
+    })
+  ).promotion as Json
+  const order = (
+    await call("POST", "/orders", {
+      customerName: "Lucía Ramos",
+      customerPhone: "+51 987 220 333",
+      channel: "whatsapp",
+      address: "Av. Primavera 456, Surco",
+      lines: [{ variantId: setup.t37, quantity: 1 }],
+      deliveryMethodId: setup.reparto,
+      zone: "Surco",
+      paymentMethodId: setup.plin,
+    })
+  ).order as Json
+  made.push(order.id)
+  expect(order.totalCents).toBe(10900)
+  await call("POST", `/promotions/${promo.id}/end`)
+
+  await page.setViewportSize(DESKTOP)
+  await page.goto(`${BASE}/orders/${order.id}?action=change`)
+  const edit = surface(page, `Cambiar el pedido ${order.number}`)
+  await expect(edit).toBeVisible()
+  // Lo vendido sigue a S/ 99 aunque la oferta terminó, y lo dice.
+  await expect(edit.getByText("precio de la venta")).toBeVisible()
+  await expect(edit.getByRole("button", { name: /^Precio de Sandalia beige: S\/ 99/ })).toBeVisible()
+  // Otra talla del mismo producto: la 38 se queda con el precio de la venta.
+  await edit.getByRole("button", { name: /^Sandalia beige, / }).click()
+  await edit.getByRole("button", { name: /talla 38, quedan/ }).click()
+  await edit.getByRole("button", { name: "Uno menos de Sandalia beige" }).first().click()
+  await expect(edit.getByText("S/ 109", { exact: true })).toBeVisible()
+  await expect(edit.getByText("precio de la venta")).toBeVisible()
+  await shot(page, "corregir-precio-venta-escritorio")
+  // Cobrar el de hoy, a la vista y reversible.
+  await edit.getByRole("button", { name: "Cobrar S/ 129, el de hoy" }).click()
+  await expect(edit.getByText("S/ 139", { exact: true })).toBeVisible()
+  await edit.getByRole("button", { name: "Volver a S/ 99, el de la venta" }).click()
+  await expect(edit.getByText("S/ 109", { exact: true })).toBeVisible()
+  await edit.getByRole("button", { name: "Siguiente: la entrega" }).click()
+  await edit.getByRole("button", { name: "Guardar cambios" }).click()
+  await expect(edit).toHaveCount(0)
+  const saved = (await call("GET", `/orders/${order.id}`)).order as Json
+  expect(saved.totalCents).toBe(10900)
+  expect(saved.lines.map((l: Json) => [l.variantId, l.unitCents])).toEqual([[setup.t38, 9900]])
+  // En el celular, al abrirlo otra vez, la 38 sigue a S/ 99 y lo dice; sin cambios no se guarda.
+  await page.setViewportSize(PHONE)
+  await page.goto(`${BASE}/orders/${order.id}?action=change`)
+  await edit.getByRole("button", { name: /^Ver 1/ }).click()
+  await expect(edit.getByText("precio de la venta")).toBeVisible()
+  await expect(edit.getByRole("button", { name: "Cobrar S/ 129, el de hoy" })).toBeVisible()
+  await noSideScroll(page)
+  await shot(page, "corregir-precio-venta-telefono")
 })
 
 test("Jorge no contestó: «No se entregó» lo pasa a mañana, con su motivo", async ({ page }) => {

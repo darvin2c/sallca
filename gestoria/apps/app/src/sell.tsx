@@ -589,10 +589,17 @@ export function Caja({
   })
   const q = quoteBody && !editing ? quote.data?.quote : undefined
   const change = quoteBody && editing ? preview.data : undefined
-  const unitOf = (l: Line, i: number) =>
-    l.gift
-      ? 0
-      : (l.unitCents ?? q?.lines[i]?.unitCents ?? variantOf(l.variantId)?.autoUnitCents ?? 0)
+  // Al cambiar, el precio de cada línea es el del servidor: lo ya vendido va al precio de la venta.
+  // Mientras se calcula otra cantidad, la vista previa anterior no sirve para el total de la línea.
+  const priceOf = (l: Line) =>
+    change?.lines?.find((p) => p.variantId === l.variantId && p.quantity === l.quantity) ?? null
+  const unitOf = (l: Line, i: number) => {
+    if (l.gift) return 0
+    const changed = priceOf(l)
+    if (changed?.parts.length)
+      return changed.parts.reduce((n, p) => n + p.unitCents * p.quantity, 0) / l.quantity
+    return l.unitCents ?? q?.lines[i]?.unitCents ?? variantOf(l.variantId)?.autoUnitCents ?? 0
+  }
   const estimate = lines.reduce((n, l, i) => n + unitOf(l, i) * l.quantity, 0)
   const total = (editing ? change?.totalCents : q?.totalCents) ?? estimate
   const fields = (editing ? change?.fields : quote.data?.fields) ?? {}
@@ -861,7 +868,9 @@ export function Caja({
                 ? "Elige cómo paga"
                 : paysWith === undefined
                   ? "Revisa con cuánto paga: escribe un monto, como 300"
-                  : null
+                  : editing && change && change.totalCents !== null && !change.changes.length
+                    ? "Todavía no cambiaste nada"
+                    : null
     : noPickup
       ? "Enciende «Recojo en la tienda»"
       : !method
@@ -1159,6 +1168,8 @@ export function Caja({
                 variant={v}
                 product={products.find((p) => p.id === v.productId)}
                 unitCents={unitOf(l, i)}
+                soldUnitCents={editing ? (priceOf(l)?.soldUnitCents ?? null) : null}
+                parts={editing ? priceOf(l)?.parts : undefined}
                 currency={cur}
                 max={maxOf(v)}
                 onQuantity={(n) => setQuantity(l.variantId, n)}

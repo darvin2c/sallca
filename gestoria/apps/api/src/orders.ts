@@ -602,6 +602,8 @@ interface Priced {
    * cuando se cambia un pedido (`priceOrder`); al anotarlo es una línea por cada una escrita.
    */
   lineOf: number[]
+  /** Cuántas unidades de cada línea escrita conservan lo anotado (al cambiar un pedido). */
+  keptUnits: number[]
 }
 
 /**
@@ -867,6 +869,49 @@ export interface FrozenLine {
   unitCents: number
   promotionId: string | null
   promotionName: string | null
+  /** Viene de otra talla o color del mismo producto que sale del pedido (`inheritSwaps`). */
+  inherited?: boolean
+}
+
+/**
+ * Cambiar de talla o de color: la variante que entra, de un producto que ya iba en el pedido, toma
+ * lo anotado de la que sale (su precio, su promoción y su precio acordado) hasta esa cantidad; lo
+ * demás va al precio de hoy. Solo si hoy las dos tienen el mismo precio de lista: una talla que
+ * cuesta distinto va a su precio. Los regalos no heredan ni dejan herencia.
+ */
+export function inheritSwaps(
+  lines: { variantId: string; quantity: number; gift: boolean }[],
+  frozen: Map<string, FrozenLine[]>,
+  variants: Map<string, { productId: string; priceCents: number | null }>,
+): Map<string, FrozenLine[]> {
+  const staying = new Set(lines.map((l) => l.variantId))
+  // Lo anotado de cada variante que sale, en el orden del pedido; se va gastando.
+  const pool = [...frozen]
+    .filter(([id]) => !staying.has(id))
+    .map(([id, list]) => ({ id, list: list.map((l) => ({ ...l })) }))
+  const out = new Map(frozen)
+  for (const line of lines) {
+    if (line.gift || frozen.has(line.variantId)) continue
+    const entering = variants.get(line.variantId)
+    if (!entering) continue
+    let need = line.quantity
+    const took: FrozenLine[] = []
+    for (const leaving of pool) {
+      const was = variants.get(leaving.id)
+      if (!was || was.productId !== entering.productId || was.priceCents !== entering.priceCents)
+        continue
+      for (const l of leaving.list) {
+        const take = Math.min(need, l.quantity)
+        if (take <= 0) continue
+        took.push({ ...l, quantity: take, inherited: true })
+        l.quantity -= take
+        need -= take
+      }
+      if (need === 0) break
+    }
+    if (took.length) out.set(line.variantId, took)
+  }
+  return out
 }
 
 /**
@@ -924,6 +969,9 @@ async function priceOrder(
     const row = byId.get(line.variantId)
     const was = options.frozen?.get(line.variantId)
     if (!row || !was?.length || line.gift) return null
+    // Un precio escrito por encima de lo anotado es cobrar el de hoy: la línea se cotiza otra vez.
+    if (line.unitCents !== null && line.unitCents > Math.max(...was.map((l) => l.autoUnitCents)))
+      return null
     const wasQuantity = was.reduce((total, l) => total + l.quantity, 0)
     const added = Math.max(0, line.quantity - wasQuantity)
     if ((bought.get(row.productId) ?? 0) - added > was[0]!.productQuantity) return null
@@ -943,6 +991,7 @@ async function priceOrder(
         requested.set(l.promotionId, (requested.get(l.promotionId) ?? 0) + l.quantity)
   const lines: QuoteLine[] = []
   const lineOf: number[] = []
+  const keptUnits = input.lines.map(() => 0)
   input.lines.forEach((line, i) => {
     const row = byId.get(line.variantId)
     if (!row) {
@@ -966,6 +1015,7 @@ async function priceOrder(
     const kept = keptOf[i] ?? []
     const wasLines = options.frozen?.get(line.variantId) ?? []
     const keptQuantity = kept.reduce((total, l) => total + l.quantity, 0)
+    keptUnits[i] = keptQuantity
     const add = (quoted: QuoteLine) => {
       lines.push(quoted)
       lineOf.push(i)
@@ -982,7 +1032,12 @@ async function priceOrder(
         listUnitCents: row.pricing.listUnitCents,
         autoUnitCents: k.autoUnitCents,
         floorUnitCents: floorOf(pricing, k.autoUnitCents),
-        unitCents: wasLines.length > 1 ? k.unitCents : line.unitCents,
+        // La talla que entra trae el precio acordado de la que sale, salvo que se escriba otro.
+        unitCents: k.inherited
+          ? (line.unitCents ?? k.unitCents)
+          : wasLines.length > 1
+            ? k.unitCents
+            : line.unitCents,
         gift: line.gift,
         offers: row.offers,
       }),
@@ -1092,6 +1147,7 @@ async function priceOrder(
     ok: true,
     priced: {
       lineOf,
+      keptUnits,
       quote: result.quote,
       variants: new Map(
         rows.map((row) => [
@@ -1461,9 +1517,14 @@ export async function createOrderIn(
   // «En la tienda» es lo cobrado y entregado en la caja (`sellAtCounter`): ningún otro camino lo
   // marca así, porque Despachos no lo cuenta y se deshace el mismo día.
   if ((input.channel === "counter") !== Boolean(options.counter))
-    throw new StoreError(400, "VALIDATION_ERROR", "Lo que se vende en la tienda se cobra en «Vender»", {
-      channel: "Elige por dónde llegó",
-    })
+    throw new StoreError(
+      400,
+      "VALIDATION_ERROR",
+      "Lo que se vende en la tienda se cobra en «Vender»",
+      {
+        channel: "Elige por dónde llegó",
+      },
+    )
   await lockOrderNumbers(tx, storeId, options.test ?? false)
   const now = options.now ?? new Date()
   const today = options.today ?? (await todayIn(tx, storeId, now))
@@ -4204,6 +4265,18 @@ export async function changeOrderIn(
     })
     frozen.set(line.variantId, list)
   }
+  const swapIds = [
+    ...new Set([...input.lines.map((l) => l.variantId), ...before.map((l) => l.variantId)]),
+  ]
+  const swapRows = await tx
+    .select({
+      id: productVariant.id,
+      productId: productVariant.productId,
+      priceCents: productVariant.priceCents,
+    })
+    .from(productVariant)
+    .where(and(eq(productVariant.storeId, storeId), inArray(productVariant.id, swapIds)))
+  const withSwaps = inheritSwaps(input.lines, frozen, new Map(swapRows.map((r) => [r.id, r])))
   const result = await priceOrder(
     tx,
     storeId,
@@ -4221,7 +4294,7 @@ export async function changeOrderIn(
     today,
     { collection: order.paymentCollection },
     false,
-    { now, exceptOrderId: orderId, frozen },
+    { now, exceptOrderId: orderId, frozen: withSwaps },
   )
   if (!result.ok)
     throw new StoreError(
@@ -4350,7 +4423,28 @@ export async function changeOrderIn(
     order.priceExpiresAt.getTime() <= now.getTime()
   )
     changes.push("el precio acordado vale 24 horas más")
-  if (changes.length === 0) throw new StoreError(409, "NO_CHANGE", "No cambiaste nada del pedido")
+  // Cada línea de la pantalla: sus partes (una variante puede ir a dos precios) y el precio por unidad
+  // con que se vendió, mientras lo conserve o si la persona eligió cobrar el de hoy (para volver);
+  // null si es nueva en el pedido o se volvió a cotizar a hoy.
+  const parts = input.lines.map(() => [] as { quantity: number; unitCents: number }[])
+  q.lines.forEach((priced, j) => {
+    parts[lineOf[j]!]?.push({ quantity: priced.quantity, unitCents: priced.unitCents })
+  })
+  const priceLines: PriceLine[] = input.lines.map((line, i) => {
+    const was = withSwaps.get(line.variantId)
+    const chosenToday =
+      line.unitCents !== null &&
+      Boolean(was?.length) &&
+      line.unitCents > Math.max(...(was ?? []).map((l) => l.autoUnitCents))
+    const keeps = (result.priced.keptUnits[i] ?? 0) > 0 || chosenToday
+    return {
+      variantId: line.variantId,
+      quantity: line.quantity,
+      parts: parts[i] ?? [],
+      soldUnitCents: line.gift || !keeps ? null : (was?.[0]?.unitCents ?? null),
+    }
+  })
+  if (changes.length === 0) throw new NoChange(totalCents, priceLines)
   // Lo separado no se alarga al cambiar (lienzo de pasarelas, decisión 26): el reloj sigue el de
   // cuando se anotó, aunque el precio acordado se renueve. Y lo nuevo tiene que estar libre: si no
   // hay la talla o el color nuevo (lo separado por otros pedidos no cuenta como libre), no se cambia.
@@ -4474,6 +4568,7 @@ export async function changeOrderIn(
     totalCents: totalCents as number | null,
     balance,
     notice,
+    lines: priceLines,
     /** Al recibir fuera de la regla de la tienda con el cambio: la regla (avisa, no frena). */
     onDeliveryWarning: onDelivery && !onDelivery.ok ? onDelivery.rule : null,
   }
@@ -4494,6 +4589,28 @@ export async function changeOrder(
 }
 
 type ChangeResult = Awaited<ReturnType<typeof changeOrderIn>>
+
+/** Lo que muestra «Cambiar el pedido» de cada línea: lo que cuesta y con cuánto se vendió. */
+interface PriceLine {
+  variantId: string
+  quantity: number
+  /** Cuántas unidades van a cada precio: una sola parte, salvo que lo añadido vaya a otro precio. */
+  parts: { quantity: number; unitCents: number }[]
+  soldUnitCents: number | null
+}
+
+/**
+ * Nada cambió: no se guarda, pero la vista previa igual muestra el total y el precio de cada línea
+ * (si no, la pantalla mostraría el precio de hoy del catálogo en vez del de la venta).
+ */
+class NoChange extends StoreError {
+  constructor(
+    readonly totalCents: number,
+    readonly lines: PriceLine[],
+  ) {
+    super(409, "NO_CHANGE", "No cambiaste nada del pedido")
+  }
+}
 
 /** Lo que corre la vista previa y se deshace: no guarda nada. */
 class PreviewDone extends Error {
@@ -4535,9 +4652,12 @@ export async function previewChange(
         balance: null,
         onDeliveryWarning: null,
         notice: null,
+        lines: [],
       }
       if (error instanceof StoreError && error.code === "VALIDATION_ERROR")
         return { ...nothing, fields: error.fields ?? {} }
+      if (error instanceof NoChange)
+        return { ...nothing, totalCents: error.totalCents, lines: error.lines, fields: {} }
       if (error instanceof StoreError && error.code === "NO_CHANGE")
         return { ...nothing, fields: {} }
       throw error
