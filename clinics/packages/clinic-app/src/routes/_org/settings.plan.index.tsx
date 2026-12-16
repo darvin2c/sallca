@@ -6,7 +6,7 @@
  * se puede ver el plan y registrar el comprobante.
  */
 import { Button } from "@shared/ui"
-import { EmptyState, ErrorState, PageHeader, submitErrorMessage, SkeletonRegion } from "@shared/ui-patterns"
+import { ConfirmDialog, EmptyState, ErrorState, PageHeader, submitErrorMessage, SkeletonRegion } from "@shared/ui-patterns"
 import { seesBilling } from "@clinics/auth/permissions"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, getRouteApi, useNavigate } from "@tanstack/react-router"
@@ -109,6 +109,7 @@ function PlanContent() {
   const navigate = useNavigate()
   const [planMessage, setPlanMessage] = useState<string | null>(null)
   const [capOpen, setCapOpen] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
   const orgParam = `orgId=${encodeURIComponent(organizationId)}`
 
   const terms = useSaasTerms().data
@@ -183,6 +184,24 @@ function PlanContent() {
       refresh()
     },
     onError: () => setPlanMessage("No se pudo cambiar el plan."),
+  })
+
+  // Cancelar el plan: se cobra solo lo ya usado sobre el crédito (lo decide el servidor).
+  const cancelPlan = useMutation({
+    mutationFn: () =>
+      apiFetch<{ data: { lastChargeId: string | null } }>("/api/account/billing/cancel", {
+        method: "POST",
+        body: JSON.stringify({ orgId: organizationId }),
+      }).then((res) => res.data),
+    onSuccess: (result) => {
+      setCancelOpen(false)
+      setPlanMessage(
+        result.lastChargeId
+          ? "Cancelaste el plan. Lo que tus agentes usaron por encima del crédito va en un último cargo; no habrá más cobros. Te enviamos la confirmación por correo."
+          : "Cancelaste el plan. No habrá más cobros. Te enviamos la confirmación por correo.",
+      )
+      refresh()
+    },
   })
 
   const header = <PageHeader title="Plan y pagos" subtitle={clinicLine} />
@@ -333,7 +352,7 @@ function PlanContent() {
                 <PlanOffer
                   key={plan.code}
                   plan={plan}
-                  current={summary.plan?.code === plan.code}
+                  current={summary.plan?.code === plan.code && summary.status !== "cancelada"}
                   switching={summary.plan !== null && summary.plan.code !== plan.code}
                   trialing={summary.status === "prueba"}
                   consumption={consumption.data ?? null}
@@ -414,6 +433,42 @@ function PlanContent() {
           </ul>
         )}
       </section>
+
+      {!summary.isDemo && summary.status !== "cancelada" && summary.status !== "sin_suscripcion" ? (
+        <section aria-labelledby="cancelar" className="flex flex-col gap-2 rounded-xl border p-4">
+          <h2 id="cancelar" className="text-base font-semibold">
+            Cancelar el plan
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {summary.status === "prueba"
+              ? "Si cancelas durante la prueba no se cobra nada."
+              : "Se cobra solo lo que tus agentes ya usaron por encima del crédito de este mes. No hay más cuotas."}{" "}
+            La clínica queda en solo lectura y no se pierde ningún dato.
+          </p>
+          <Button variant="outline" className="self-start" onClick={() => setCancelOpen(true)}>
+            Cancelar el plan
+          </Button>
+        </section>
+      ) : null}
+      <ConfirmDialog
+        open={cancelOpen}
+        title="¿Cancelar el plan?"
+        description={`${
+          summary.status === "prueba"
+            ? "Tu prueba termina hoy y no se cobra nada."
+            : "Se cobra solo lo que tus agentes ya usaron este mes por encima del crédito, si pasaron de él. No se cobra la cuota de este mes ni ninguna otra."
+        }${summary.outstandingByCurrency.length > 0 ? " Lo que ya debes sigue pendiente." : ""} La clínica queda en solo lectura, con todos sus datos. Para volver, eliges un plan aquí.`}
+        confirmLabel="Cancelar el plan"
+        cancelLabel="Seguir con el plan"
+        variant="destructive"
+        pending={cancelPlan.isPending}
+        error={cancelPlan.error ? submitErrorMessage(cancelPlan.error) : null}
+        onConfirm={() => cancelPlan.mutate()}
+        onClose={() => {
+          setCancelOpen(false)
+          cancelPlan.reset()
+        }}
+      />
     </div>
   )
 }

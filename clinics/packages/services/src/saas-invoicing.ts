@@ -96,13 +96,13 @@ async function issueCycleCharge(
   tx: Db,
   sub: typeof saasSubscription.$inferSelect,
   plan: typeof saasPlan.$inferSelect,
-  input: { periodStart: Date; periodEnd: Date; until: Date; final: boolean; now: Date },
+  input: { periodStart: Date; periodEnd: Date; until: Date; final: boolean; now: Date; cancel?: boolean },
 ): Promise<string | null> {
   const orgId = sub.organizationId
   // La cuenta de una app que es otro sistema: sin clínica, con su país y sus palabras (ADR 0211).
   // Una clínica tiene su perfil: solo sin él se mira la cuenta.
   const external = (await hasOrgProfile(tx, orgId)) ? null : await externalAccountOf(tx, orgId)
-  const dedupeKey = `ciclo:${input.periodStart.toISOString()}:${input.final ? "final" : "mitad"}`
+  const dedupeKey = `ciclo:${input.periodStart.toISOString()}:${input.cancel ? "cancelacion" : input.final ? "final" : "mitad"}`
   const [existing] = await tx
     .select({ id: saasCharge.id })
     .from(saasCharge)
@@ -244,6 +244,32 @@ async function issueCycleCharge(
     metadata: { final: input.final, subtotalCents: subtotal, taxCents: taxAmount, actions: charged.length },
   })
   return charge.id
+}
+
+/**
+ * El último cargo al cancelar el plan: solo lo que los agentes ya usaron por
+ * encima del crédito del mes en curso, hasta hoy. Sin cuota ni mes siguiente
+ * (decisión del dueño, 16 dic 2026). Sin nada que pasó del crédito, no hay cargo.
+ * Idempotente por mes. Con owner: la clínica no escribe sus líneas ni sus acciones.
+ */
+export async function issueCancellationCharge(
+  tx: Db,
+  sub: typeof saasSubscription.$inferSelect,
+  now: Date,
+): Promise<string | null> {
+  // También en pausa o en solo lectura: lo usado antes de eso sigue sin cobrarse.
+  if (sub.isDemo || !sub.activatedAt || !sub.planId || !sub.currentPeriodStart || !sub.currentPeriodEnd) return null
+  const [plan] = await tx.select().from(saasPlan).where(eq(saasPlan.id, sub.planId)).limit(1)
+  if (!plan) return null
+  const until = now < sub.currentPeriodEnd ? now : sub.currentPeriodEnd
+  return issueCycleCharge(tx, sub, plan, {
+    periodStart: sub.currentPeriodStart,
+    periodEnd: sub.currentPeriodEnd,
+    until,
+    final: false,
+    now,
+    cancel: true,
+  })
 }
 
 /**
