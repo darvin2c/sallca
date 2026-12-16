@@ -894,8 +894,7 @@ function DeliverDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
         <FieldGroup className="gap-3">
           {methods.length === 0 && !options.isPending ? (
             <p className="text-sm text-warning">
-              La tienda no tiene un medio para cobrar al recibir. Agrégalo en Configuración, en
-              Cobros.
+              La tienda no tiene un medio para cobrar al recibir. Agrégalo en Ajustes, en Cobros.
             </p>
           ) : null}
           <form.AppField name="lines" mode="array">

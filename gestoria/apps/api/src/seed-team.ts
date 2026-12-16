@@ -2,7 +2,7 @@ import { type Db, storeCourier, storeInvitation } from "@gestoria/db"
 import { and, eq, isNull, sql } from "drizzle-orm"
 
 /**
- * Equipo y repartidores de Calzados Rosa (lienzo «gestorIA · Configuración, de nuevo», tablero 9):
+ * Equipo y repartidores de Calzados Rosa (lienzo «gestorIA · Ajustes, de nuevo», tablero 9):
  * Kevin, el repartidor de fuera, con su celular y S/ 8 por entrega; Lucía, del equipo, reparte sin
  * pago por entrega; y la invitación de Carla, ya enviada por WhatsApp. Va después de Despachos,
  * que crea a los dos repartidores. Se puede correr otra vez: solo deja los datos así.

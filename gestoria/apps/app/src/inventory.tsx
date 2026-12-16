@@ -31,19 +31,13 @@ import { useNavigate, useSearch } from "@tanstack/react-router"
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table"
 import { ArrowLeftRight, Download, Plus } from "lucide-react"
 import { useId, useMemo, useRef, useState } from "react"
-import { MoneyInput } from "./fields"
 import { CATALOG_KEY, useCatalog } from "./catalog"
+import { MoneyInput } from "./fields"
 import { api } from "./lib/api"
 import { HOME_KEY } from "./lib/home"
 import { when } from "./lib/orders"
 import type { Sheet, SheetVariant } from "./lib/product"
-import {
-  MOVEMENT_NAMES,
-  money,
-  readMoney,
-  type StoreMovement,
-  variantName,
-} from "./lib/store"
+import { MOVEMENT_NAMES, money, readMoney, type StoreMovement, variantName } from "./lib/store"
 import { download } from "./parts"
 import { PRODUCT_KEY } from "./product/details"
 import { StoreHeader, useStoreContext } from "./stores"
@@ -61,22 +55,26 @@ export type MovementKind = "entry" | "adjustment" | "cost_correction"
 export const MOVEMENTS_KEY = (storeId: string) => ["movimientos", storeId]
 
 /** Las dos pestañas del catálogo: lo que vendes y lo que entra y sale. */
-export function CatalogTabs({ value }: { value: "products" | "inventory" }) {
+export function CatalogTabs({ value }: { value: "products" | "inventory" | "promotions" }) {
   const { store } = useStoreContext()
   const navigate = useNavigate()
+  // Promociones vive en Catálogo (lienzo de la Bandeja: cinco entradas en el menú).
+  const paths = {
+    products: "/s/$id/catalog",
+    inventory: "/s/$id/catalog/inventory",
+    promotions: "/s/$id/promotions",
+  } as const
   return (
     <ViewTabs
       label="Qué ver del catálogo"
       value={value}
       onValueChange={(next) =>
-        void navigate({
-          to: next === "inventory" ? "/s/$id/catalog/inventory" : "/s/$id/catalog",
-          params: { id: store.id },
-        })
+        void navigate({ to: paths[next as keyof typeof paths], params: { id: store.id } })
       }
       options={[
         { value: "products", label: "Productos" },
         { value: "inventory", label: "Inventario" },
+        { value: "promotions", label: "Promociones" },
       ]}
     />
   )
@@ -403,7 +401,6 @@ export function InventoryPage() {
     </>
   )
 }
-
 
 const WHAT: Record<MovementKind, { label: string; says: string; submit: string; done: string }> = {
   entry: {
@@ -767,13 +764,17 @@ export function MovementDrawer({
                             {(field) => (
                               <field.Control
                                 label={nameOf(v)}
-                                description={v.costCents !== null ? `Ahora ${fmt(v.costCents)}` : "Sin costo"}
+                                description={
+                                  v.costCents !== null ? `Ahora ${fmt(v.costCents)}` : "Sin costo"
+                                }
                               >
                                 {(control) => (
                                   <MoneyInput
                                     control={control}
                                     currency={store.currency}
-                                    placeholder={v.costCents !== null ? String(v.costCents / 100) : undefined}
+                                    placeholder={
+                                      v.costCents !== null ? String(v.costCents / 100) : undefined
+                                    }
                                     value={field.state.value ?? ""}
                                     onChange={(text) => field.handleChange(moneyText(text))}
                                   />

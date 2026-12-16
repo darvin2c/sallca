@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test"
 import { ACCOUNT, API_PORT, choose, openMore, surface, WEB } from "./environment"
 
 /**
- * Configuración › Datos de la tienda en un navegador (lienzo aprobado el 28 nov), contra su
+ * Ajustes › Datos de la tienda en un navegador (lienzo aprobado el 28 nov), contra su
  * servidor y su base de verdad, en una tienda nueva: Nora abre Brillo Natural y desde el celular
  * dice que no tiene RUC, después lo pone (con su error en la última cifra), elige su régimen, pone
  * las letras y su contacto y cambia la moneda mientras no vende. Con su primera venta, en la
@@ -288,7 +288,7 @@ test("con la primera venta: moneda fija, IGV y letras en el pedido, y Reportes",
 test("el buscador lleva a Datos de la tienda y la consola no dio errores", async ({ page }) => {
   await page.setViewportSize(DESKTOP)
   await page.goto(`/s/${storeId}/settings`)
-  const search = page.getByRole("combobox", { name: "Buscar en Configuración" }).first()
+  const search = page.getByRole("combobox", { name: "Buscar en Ajustes" }).first()
   await search.fill("ruc")
   await expect(
     page.getByRole("option", { name: /RUC, razón social y dirección fiscal/ }),

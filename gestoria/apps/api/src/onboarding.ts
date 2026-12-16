@@ -39,7 +39,7 @@ export const SKIPPABLE_STEPS: readonly SetupStep[] = ["sofi", "team"]
 
 /**
  * Los pasos que no frenan la venta: con o sin equipo se vende. Se muestran, pero no se cuentan
- * como falta (ni en Inicio ni en «Lo que falta» de Configuración) y no impiden que la lista quede
+ * como falta (ni en Inicio ni en «Lo que falta» de Ajustes) y no impiden que la lista quede
  * lista.
  */
 const NOT_SELLING_STEPS: readonly SetupStep[] = ["team"]
@@ -135,7 +135,7 @@ export function setupFinished(steps: readonly SetupStepView[]): boolean {
 /**
  * Los medios de pago encendidos con los que se cobra, y la pasarela si está conectada (solo con
  * qué: sus llaves no salen de aquí). Un link de pago sin pasarela no cobra: no viene. Lo leen los
- * primeros pasos, «Lo que falta» de Configuración (`configOverview`) y Sofi (lo que ofrece y el
+ * primeros pasos, «Lo que falta» de Ajustes (`configOverview`) y Sofi (lo que ofrece y el
  * medio que elige), así cuentan lo mismo. Vienen enteros: quien responde al navegador elige qué
  * manda (nunca los datos de cobro).
  */
@@ -174,7 +174,7 @@ export async function chargingPaymentsIn(tx: Db, storeId: string) {
 
 /**
  * Lo guardado en cada apartado que marca los pasos. También lo lee «Lo que falta» de
- * Configuración (`settings.ts`): las dos listas miran lo mismo y no lo vuelven a contar.
+ * Ajustes (`settings.ts`): las dos listas miran lo mismo y no lo vuelven a contar.
  */
 export async function setupFactsIn(tx: Db, storeId: string, now: Date): Promise<SetupFacts> {
   const [shop] = await tx

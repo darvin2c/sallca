@@ -56,7 +56,7 @@ import { StoreHeader, useCurrencies, useStoreContext } from "./stores"
 import { useZones, zoneLabel } from "./time"
 
 /**
- * Configuración › Datos de la tienda (lienzo aprobado el 28 nov 2026): cinco grupos cortos (tu
+ * Ajustes › Datos de la tienda (lienzo aprobado el 28 nov 2026): cinco grupos cortos (tu
  * negocio, impuestos, moneda, contacto y pedidos) y un solo «Guardar». Nada de lo nuevo es
  * obligatorio. Las reglas las decide el servidor (`apps/api/src/store-details.ts`); la pantalla
  * avisa mientras se escribe con las mismas (`store-rules.ts`). La dirección del local vive en

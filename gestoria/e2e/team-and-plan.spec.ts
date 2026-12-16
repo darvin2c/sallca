@@ -5,7 +5,7 @@ import { ACCOUNT, STORE_ID, surface, type Who } from "./environment"
 
 /**
  * Equipo y repartidores, Plan y pagos y la tarjeta de los avisos (lienzo «gestorIA ·
- * Configuración, de nuevo», tableros 9, 10 y 11), contra su servidor y su base de verdad:
+ * Ajustes, de nuevo», tableros 9, 10 y 11), contra su servidor y su base de verdad:
  * - Invitar al equipo con nombre, celular, correo y rol; «Enviar por WhatsApp» abre el WhatsApp con
  *   el mensaje y la lista dice «Enviada por ti por WhatsApp», nunca que llegó.
  * - Agregar a un repartidor con lo que se le paga por entrega; cambiar su pago y sacarlo.

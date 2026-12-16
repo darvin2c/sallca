@@ -56,5 +56,9 @@ function toggleList(text: string, start: number, end: number): Edit {
   const all = lines.every((l) => /^-\s/.test(l))
   const edited = lines.map((l) => (all ? l.replace(/^-\s+/, "") : /^-\s/.test(l) ? l : `- ${l}`))
   const block = edited.join("\n")
-  return { text: text.slice(0, from) + block + text.slice(to), start: from, end: from + block.length }
+  return {
+    text: text.slice(0, from) + block + text.slice(to),
+    start: from,
+    end: from + block.length,
+  }
 }

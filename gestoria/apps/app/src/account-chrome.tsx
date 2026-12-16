@@ -82,7 +82,9 @@ export function StaffEntryCard() {
       <ShieldCheck className="size-5 shrink-0" aria-hidden />
       <div className="min-w-0">
         <p className="font-medium">Administración</p>
-        <p className="text-sm text-muted-foreground">Clientes de todas las apps, cobros y soporte</p>
+        <p className="text-sm text-muted-foreground">
+          Clientes de todas las apps, cobros y soporte
+        </p>
       </div>
     </a>
   )

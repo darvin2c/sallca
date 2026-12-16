@@ -525,7 +525,7 @@ describe("la Ayuda: la misma Ariadna, y cada uno ve solo sus casos (ADR 0221 y 0
       attached: { screen: "Pedidos", role: "Ventas", clinic: "Calzados Rosa", version: null },
     })
     expect(screen.json.data.suggestions).toHaveLength(3)
-    // De Configuración, Ventas no tiene nada que hacer: no se le sugiere.
+    // De Ajustes, Ventas no tiene nada que hacer: no se le sugiere.
     const settings = encodeURIComponent(`/s/${storeId}/settings/brand`)
     const brand = await call("lucia", "GET", `/api/stores/${storeId}/help/screen?path=${settings}`)
     expect(brand.json.data).toMatchObject({ title: "Tu marca", suggestions: [] })

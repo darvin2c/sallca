@@ -172,7 +172,7 @@ export function RulesDrawer({
           {(field) => (
             <field.Group
               legend={<span id={tripId}>Si la clienta no está</span>}
-              description="Sofi se lo dice a la clienta antes de pagar. En Despachos, «No se entregó» te recuerda tu regla."
+              description="Sofi se lo dice a la clienta antes de pagar. En Entregas, «No se entregó» te recuerda tu regla."
             >
               {(control) => (
                 <RadioChips

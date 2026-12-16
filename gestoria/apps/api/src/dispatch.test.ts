@@ -138,7 +138,7 @@ afterAll(async () => {
 const board = async (day = today, who: Who = "lucia") =>
   (await call(who, "GET", `${base}/dispatch?day=${day}`)).json
 
-describe("las franjas (Configuración › Formas de entrega y zonas)", () => {
+describe("las franjas (Ajustes › Formas de entrega y zonas)", () => {
   it("son opcionales, las cambia quien cambia la configuración y salen en orden", async () => {
     expect((await call("lucia", "PATCH", `${base}/time-slots`, { slots: [MORNING] })).status).toBe(
       403,

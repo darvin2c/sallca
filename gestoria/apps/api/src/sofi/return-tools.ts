@@ -172,7 +172,7 @@ export async function readPolicy(ctx: SofiToolContext) {
 
 /**
  * El pedido concreto de cambio o devolución: lo deja armado según la política (decisión 17). Con la
- * casilla de Configuración › Sofi marcada (como viene), lo aprueba una persona; desmarcada, Sofi lo
+ * casilla de Ajustes › Sofi marcada (como viene), lo aprueba una persona; desmarcada, Sofi lo
  * aprueba sola solo si está dentro de la política, es un cambio con stock y cuesta lo mismo. Lo que
  * le dice a la clienta es la frase fija de la evaluación.
  */

@@ -54,7 +54,7 @@ import { ClientTestDrawer, TEST_DRAWER_FULL } from "./product/try"
 import { StoreHeader, useStoreContext } from "./stores"
 
 /**
- * «Sofi» (tablero 8 de «gestorIA · Configuración, de nuevo», y lienzo «gestorIA · Sofi, solo lo
+ * «Sofi» (tablero 8 de «gestorIA · Ajustes, de nuevo», y lienzo «gestorIA · Sofi, solo lo
  * suyo»; ADR 0234). La tienda elige, no escribe instrucciones: cómo habla (con un ejemplo de cada
  * tono), qué puede ofrecer para cerrar y cuándo le pasa el chat. «Lo que sabe» muestra todo lo de
  * cara a la clienta que Sofi lee, por de dónde sale, y lo que falta para vender; cada cosa se
@@ -1060,7 +1060,7 @@ type FitNote = KnowledgeView["fitNotes"][number]
 const SHOWN_DELIVERIES = 3
 
 const MISSING_NAMES: Record<SofiMissing, string> = {
-  delivery: "Entregas",
+  delivery: "Formas de entrega",
   payment: "Cobros",
   hours: "Horario",
   policy: "Cambios y devoluciones",

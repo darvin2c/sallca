@@ -138,12 +138,7 @@ export function PhotoStart({
         </p>
       </div>
       <div className="grid w-full max-w-sm grid-cols-2 gap-2">
-        <Button
-          type="button"
-          className="max-sm:min-h-11"
-          disabled={disabled}
-          onClick={onCamera}
-        >
+        <Button type="button" className="max-sm:min-h-11" disabled={disabled} onClick={onCamera}>
           <Camera aria-hidden />
           Tomar foto
         </Button>

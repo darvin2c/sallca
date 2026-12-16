@@ -7,7 +7,7 @@ import { ACCOUNT, STORE_ID, type Who } from "./environment"
  * Los avisos al celular en un navegador (lienzo «gestorIA como odentIA», tablero 15), contra su
  * servidor y su base de verdad:
  * - En Inicio, la tarjeta «Recibe los avisos en este celular», con «Ahora no» que se recuerda.
- * - Configuración › Avisos al celular: Ventas elige entre lo que su rol resuelve (sin «Lo de
+ * - Ajustes › Avisos al celular: Ventas elige entre lo que su rol resuelve (sin «Lo de
  *   dinero»), con el teclado, y lo elegido queda guardado; el Dueño ve además «Lo de dinero».
  * - «Activar en este celular» y «Apagar en este celular» llegan al servidor.
  *

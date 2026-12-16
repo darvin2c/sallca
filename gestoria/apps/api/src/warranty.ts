@@ -4,7 +4,7 @@ import { z } from "zod"
 
 /**
  * La garantía, una sola cuenta (lienzo de productos, tablero 04; decisión D5). La tienda pone la suya
- * en Configuración › Cambios y devoluciones y cada producto puede decir «la de la tienda», otra
+ * en Ajustes › Cambios y devoluciones y cada producto puede decir «la de la tienda», otra
  * propia o «sin garantía». La que vale para un producto sale de `resolveWarranty`; la que vale para
  * un reclamo es la copiada en la línea vendida (`sale_order_line.warranty`). Sofi, la vitrina, la
  * ficha y la revisión de un reclamo usan las mismas palabras.

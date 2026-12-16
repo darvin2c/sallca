@@ -119,15 +119,10 @@ test("Clientes: una persona dice que es la misma clienta, la ficha junta todo y 
   await as("rosa")
   const next = await prepare()
   await page.setViewportSize(DESKTOP)
-  await page.goto(`${BASE}/customers`)
-
-  // Clientes está en el menú del día, después de Pedidos.
-  const nav = page.getByRole("navigation", { name: "Principal" })
-  await expect(nav.getByRole("link", { name: "Clientes" })).toBeVisible()
-  const links = await nav.getByRole("link").allTextContents()
-  expect(links.findIndex((t) => t.includes("Clientes"))).toBe(
-    links.findIndex((t) => t.includes("Pedidos")) + 1,
-  )
+  // Las clientas se abren desde «Tu tienda», en la Bandeja: ya no están en el menú.
+  await page.goto(`${BASE}/inbox?view=store`)
+  await page.getByRole("link", { name: "Todas las clientas" }).click()
+  await expect(page).toHaveURL(`${BASE}/customers`)
   const list = page.getByRole("region", { name: "Clientas" })
   await expect(list.getByRole("link", { name: /Mariela Ríos/ })).toHaveCount(2)
   // El mismo nombre no une: solo sugiere, y no frena ninguna venta.

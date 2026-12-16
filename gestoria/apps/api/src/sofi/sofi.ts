@@ -440,7 +440,7 @@ async function load(
       .from(storeDeliveryMethod)
       .where(and(eq(storeDeliveryMethod.storeId, storeId), eq(storeDeliveryMethod.isActive, true)))
       .orderBy(asc(storeDeliveryMethod.createdAt))
-    // Lo que ofrece: los mismos medios con que se cobra que cuenta Configuración. El link, solo si
+    // Lo que ofrece: los mismos medios con que se cobra que cuenta Ajustes. El link, solo si
     // la pasarela cobra de verdad (no en modo prueba ni sin permiso).
     const linked = chargesOrders(await linkStateIn(tx, storeId))
     const payments = (await chargingPaymentsIn(tx, storeId)).payments

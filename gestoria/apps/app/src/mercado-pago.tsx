@@ -14,12 +14,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Check, CircleDashed, ExternalLink, KeyRound } from "lucide-react"
 import { type ReactNode, useRef, useState } from "react"
 import { z } from "zod"
+import { GatewaySwitchNotice } from "./gateway-switch"
 import { IntegrationsCrumb } from "./integrations-crumb"
 import { ApiError, api } from "./lib/api"
 import { when } from "./lib/orders"
 import type { LinkStatus } from "./lib/payment-methods"
 import { fractionDigits, money } from "./lib/store"
-import { GatewaySwitchNotice } from "./gateway-switch"
 import { StoreHeader, useStoreContext } from "./stores"
 
 const LINK_KEY = (storeId: string) => ["link-de-pago", storeId]

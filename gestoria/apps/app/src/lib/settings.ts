@@ -12,7 +12,7 @@ import {
 } from "./store"
 
 /**
- * Configuración, al pie del menú (lienzo «gestorIA · Configuración, de nuevo», tablero 3): abre con
+ * Ajustes, al pie del menú (lienzo «gestorIA · Ajustes, de nuevo», tablero 3): abre con
  * «Lo que falta» y sigue en grupos con nombres de tarea (tu tienda, vender, conexiones, tu equipo,
  * para ti, tu cuenta). Cada apartado lo ve quien puede cambiarlo (`needs`, de
  * `apps/api/src/permissions.ts`): Ventas no ve lo que no puede tocar. Soporte de gestorIA, que solo
@@ -25,6 +25,7 @@ export type ConfigSectionId =
   | "datos"
   | "marca"
   | "sofi"
+  | "argos"
   | "pagos"
   | "entregas"
   | "politica"
@@ -51,8 +52,8 @@ export interface ConfigGroup {
 export const CONFIG_PATH = "/settings"
 
 /**
- * Donde abre Configuración: lo que falta para vender y cómo está cada parte. Es la raíz: así el
- * menú marca Configuración en cualquiera de sus partes. «Datos de la tienda», que estaba aquí,
+ * Donde abre Ajustes: lo que falta para vender y cómo está cada parte. Es la raíz: así el
+ * menú marca Ajustes en cualquiera de sus partes. «Datos de la tienda», que estaba aquí,
  * pasó a `/settings/details`.
  */
 export const CONFIG_HOME_PATH = CONFIG_PATH
@@ -79,12 +80,20 @@ const SECTIONS: Record<ConfigSectionId, ConfigSection> = {
     needs: "settings",
     support: true,
   },
-  // Fuera de los grupos de Configuración; conserva su acceso para el resumen y el buscador.
+  // Los agentes, en Ajustes (lienzo de la Bandeja): sus reglas aquí; lo que piden, en la Bandeja.
   sofi: {
     id: "sofi",
     label: "Sofi",
     path: "/sofi",
     needs: "settings",
+    support: false,
+  },
+  // Argos (ADR 0240): para quien decide las campañas (`reports.view`), como su entrada de antes.
+  argos: {
+    id: "argos",
+    label: "Argos",
+    path: "/argos",
+    needs: "reports.view",
     support: false,
   },
   pagos: {
@@ -96,7 +105,7 @@ const SECTIONS: Record<ConfigSectionId, ConfigSection> = {
   },
   entregas: {
     id: "entregas",
-    label: "Entregas",
+    label: "Formas de entrega",
     path: `${CONFIG_PATH}/delivery`,
     needs: "settings",
     support: true,
@@ -156,6 +165,7 @@ export const CONFIG_GROUPS: readonly ConfigGroup[] = [
   { label: "Tu tienda", items: [SECTIONS.datos, SECTIONS.marca] },
   { label: "Vender", items: [SECTIONS.pagos, SECTIONS.entregas, SECTIONS.politica] },
   { label: "Conexiones", items: INTEGRATIONS_READY ? [SECTIONS.integraciones] : [] },
+  { label: "Tus agentes", items: [SECTIONS.sofi, SECTIONS.argos] },
   { label: "Tu equipo", items: [SECTIONS.equipo] },
   { label: "Para ti", items: [SECTIONS.avisos] },
   { label: "Tu cuenta gestorIA", items: [SECTIONS.plan] },
@@ -175,7 +185,7 @@ export function configGroupsFor(store: Seat): ConfigGroup[] {
   })).filter((group) => group.items.length > 0)
 }
 
-/** Donde abre Configuración para quien está: «Lo que falta» o, si no la ve, lo primero suyo. */
+/** Donde abre Ajustes para quien está: «Lo que falta» o, si no la ve, lo primero suyo. */
 export function configEntryFor(store: Seat): ConfigSection | null {
   return configGroupsFor(store)[0]?.items[0] ?? null
 }
@@ -191,14 +201,14 @@ export function notYoursText(
 ): { title: string; description: string } {
   if (!section)
     return {
-      title: "Esta parte no está en Configuración",
-      description: "Puede que la dirección esté mal escrita. Elige lo que buscas en Configuración.",
+      title: "Esta parte no está en Ajustes",
+      description: "Puede que la dirección esté mal escrita. Elige lo que buscas en Ajustes.",
     }
   if (store.role === "support")
     return {
       title: "Soporte de gestorIA no mira esta parte",
       description:
-        "Mientras la tienda te deja entrar, miras lo que está en Configuración, sin cambiar nada.",
+        "Mientras la tienda te deja entrar, miras lo que está en Ajustes, sin cambiar nada.",
     }
   if (section.needs === "plan")
     return {
@@ -233,7 +243,10 @@ export function configSectionOf(path: string): ConfigSection | null {
       ? SECTIONS.integraciones.path
       : path
   return (
-    CONFIG_GROUPS.flatMap((group) => group.items).find((item) => item.path === sectionPath) ?? null
+    CONFIG_GROUPS.flatMap((group) => group.items)
+      // Sofi y Argos se abren desde Ajustes, pero son sus propias páginas, fuera de `/settings`.
+      .filter((item) => item.path.startsWith(CONFIG_PATH))
+      .find((item) => item.path === sectionPath) ?? null
   )
 }
 
@@ -248,7 +261,7 @@ export function sectionById(id: ConfigSectionId): ConfigSection {
  */
 
 /**
- * La cuenta de «Lo que falta» de Configuración («3 de 5 listas»). «Lo que falta» del menú lleva
+ * La cuenta de «Lo que falta» de Ajustes («3 de 5 listas»). «Lo que falta» del menú lleva
  * solo los pasos básicos del tablero 09 (`lib/setup-checklist.ts`). Sale de los pasos del servidor
  * (`setupSteps`): hecho o saltado está listo; lo de «Muy pronto» y lo que no frena la venta
  * (`sells`: invitar al equipo) no cuentan.
@@ -744,7 +757,7 @@ export function shortCurrency(code: string): string {
 }
 
 /*
- * El buscador de Configuración (tablero 3): no es el de Ctrl+K. Encuentra cada parte por lo que
+ * El buscador de Ajustes (tablero 3): no es el de Ctrl+K. Encuentra cada parte por lo que
  * hay dentro, con las palabras de quien vende («yape», «shalom», «envío gratis»), y los nombres
  * que la tienda guardó (sus medios, sus formas de entrega, su equipo y sus repartidores). Cada
  * resultado dice dónde está y lleva ahí.
@@ -822,7 +835,15 @@ export const SEARCH_INDEX: readonly SearchEntry[] = [
   {
     text: "Cuándo te deja un mensaje y tu horario",
     section: "sofi",
-    terms: ["horario", "persona", "pasa", "pasar el chat", "molesta", "fuera de horario", "domingo"],
+    terms: [
+      "horario",
+      "persona",
+      "pasa",
+      "pasar el chat",
+      "molesta",
+      "fuera de horario",
+      "domingo",
+    ],
   },
   {
     text: "Lo que sabe Sofi",
@@ -1064,7 +1085,7 @@ export interface SearchResult {
 /**
  * Lo que coincide con lo escrito, en las partes que ve quien está: cada palabra escrita tiene que
  * empezar alguna palabra del resultado o de sus términos. Primero lo que se llama igual y lo que empieza igual; después,
- * el resto en el orden de Configuración. Sin repetir el mismo texto en la misma parte.
+ * el resto en el orden de Ajustes. Sin repetir el mismo texto en la misma parte.
  */
 export function searchConfig(
   query: string,

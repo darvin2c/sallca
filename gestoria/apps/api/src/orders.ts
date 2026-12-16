@@ -5598,13 +5598,13 @@ export async function createPaymentLinkWith(
       throw new StoreError(
         409,
         "LINK_NOT_CONNECTED",
-        "La tienda todavía no conectó una pasarela para cobrar en línea. Se conecta en Configuración › Integraciones.",
+        "La tienda todavía no conectó una pasarela para cobrar en línea. Se conecta en Ajustes › Integraciones.",
       )
     if (!link.usable)
       throw new StoreError(
         409,
         "LINK_NOT_CONNECTED",
-        "Mercado Pago ya no deja cobrar con la cuenta de la tienda: vuelve a conectarla en Configuración › Integraciones › Mercado Pago.",
+        "Mercado Pago ya no deja cobrar con la cuenta de la tienda: vuelve a conectarla en Ajustes › Integraciones › Mercado Pago.",
       )
     // En modo prueba el dinero es de prueba: un pedido de verdad nunca se cobra así.
     if (link.mode !== "live")

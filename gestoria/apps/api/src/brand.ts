@@ -150,7 +150,7 @@ function checkedImage(kind: StoreImageKind, bytes: Uint8Array) {
 }
 
 /**
- * «Guardar» de Tu marca (tablero 04 del lienzo «gestorIA · Configuración, de nuevo»): el nombre
+ * «Guardar» de Tu marca (tablero 04 del lienzo «gestorIA · Ajustes, de nuevo»): el nombre
  * que ve la clienta, el color, el nombre del link, el logo y la portada, todo de una vez. Si algo
  * no se puede (el link ya es de otra tienda), no se guarda nada: nunca queda un logo nuevo con el
  * link de antes. El nombre del link de antes se queda con la tienda: nadie más lo toma. Volver a

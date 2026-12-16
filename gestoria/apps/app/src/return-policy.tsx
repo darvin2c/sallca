@@ -265,7 +265,7 @@ function useSavePolicy() {
   }
 }
 
-/** Lo guardado se ve al momento aquí, en el resumen de Configuración y en lo que sabe Sofi. */
+/** Lo guardado se ve al momento aquí, en el resumen de Ajustes y en lo que sabe Sofi. */
 function afterSave(queryClient: QueryClient, storeId: string, result: PolicyScreen) {
   queryClient.setQueryData(policyKey(storeId), result)
   void queryClient.invalidateQueries({ queryKey: ["configuracion-resumen", storeId] })

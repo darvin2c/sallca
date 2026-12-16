@@ -36,7 +36,7 @@ import { resolveWarranty, storeWarrantyIn } from "./warranty.js"
  * (`missingOf`), nunca se inventa.
  */
 
-/** Cómo se llama cada página en la tienda y en Configuración. */
+/** Cómo se llama cada página en la tienda y en Ajustes. */
 export const POLICY_PAGES = ["returns", "warranty"] as const
 export type PolicyPage = (typeof POLICY_PAGES)[number]
 
@@ -410,8 +410,8 @@ export const pagesWriting = (storeId: string) => writing.has(storeId)
 
 /**
  * Vuelve a escribir las páginas si la política cambió y el texto es de la IA (el que corrigió la
- * persona no se pisa: se le avisa en Configuración). Corre fuera de cualquier transacción, con la
- * base del sistema (`ownerDb`): lo llama la tienda en línea o Configuración al leer, y guardar la
+ * persona no se pisa: se le avisa en Ajustes). Corre fuera de cualquier transacción, con la
+ * base del sistema (`ownerDb`): lo llama la tienda en línea o Ajustes al leer, y guardar la
  * política. Si mientras escribía la política volvió a cambiar, no guarda: lo hará la siguiente vuelta.
  */
 export async function refreshPages(

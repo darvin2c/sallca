@@ -11,7 +11,7 @@ import { StoreError } from "./stores.js"
  * primero es Mercado Pago (Checkout Pro).
  *
  * La tienda conecta su cuenta entrando a ella (OAuth 2.0 con PKCE, RFC 7636; lienzo «gestorIA ·
- * Configuración, de nuevo», tablero 6), y el token se renueva con su `refresh_token` antes de vencer;
+ * Ajustes, de nuevo», tablero 6), y el token se renueva con su `refresh_token` antes de vencer;
  * o pega el Access Token de su propia aplicación en el proveedor (`payment-gateway.ts`, ADR 0232).
  *
  * Un aviso del proveedor nunca se cree por lo que trae: solo dice qué pago mirar. El estado, el
@@ -151,7 +151,7 @@ function revokedError(): StoreError {
   return new StoreError(
     409,
     LINK_REVOKED,
-    "Mercado Pago ya no reconoce la cuenta de la tienda. Vuelve a conectarla en Configuración › Integraciones › Mercado Pago.",
+    "Mercado Pago ya no reconoce la cuenta de la tienda. Vuelve a conectarla en Ajustes › Integraciones › Mercado Pago.",
   )
 }
 

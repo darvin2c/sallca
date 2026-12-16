@@ -29,7 +29,7 @@ import {
 import { StoreHeader, useStoreContext } from "./stores"
 
 /**
- * Configuración › Integraciones › WhatsApp (lienzo «Conectar WhatsApp, Instagram y Messenger»,
+ * Ajustes › Integraciones › WhatsApp (lienzo «Conectar WhatsApp, Instagram y Messenger»,
  * tablero 04): primero se dice qué número se conecta y después un solo botón, «Conectar con
  * Facebook»; lo demás se elige en la ventana de Meta. Con tu propia app de Meta es otro camino
  * (`OwnAppPage`). La clave se guarda cifrada y no vuelve. Lo cambia quien tiene `settings` (Dueño y

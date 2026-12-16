@@ -1127,7 +1127,7 @@ export interface WordsContext {
   pickup: { courier: string | null; day: string | null; slot: string | null } | null
   /** Por una empresa de envíos: cuál (si se sabe). */
   agency: string | null
-  /** La casilla de Configuración › Sofi: marcada, una persona lo confirma. */
+  /** La casilla de Ajustes › Sofi: marcada, una persona lo confirma. */
   personApproves: boolean
 }
 

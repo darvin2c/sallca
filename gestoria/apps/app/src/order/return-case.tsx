@@ -61,8 +61,8 @@ import {
   requestBody,
   viaOf,
   WANTS_OPTIONS,
-  warrantyWords,
   WAY_OPTIONS,
+  warrantyWords,
 } from "../lib/return-cases"
 import { NOT_EXCHANGED_OPTIONS } from "../lib/return-policy"
 import { sectionById, seesSection } from "../lib/settings"

@@ -1,5 +1,5 @@
 /**
- * Equipo y repartidores (lienzo «gestorIA · Configuración, de nuevo», tablero 9; ADR 0235), contra
+ * Equipo y repartidores (lienzo «gestorIA · Ajustes, de nuevo», tablero 9; ADR 0235), contra
  * una base real y un token firmado como el de la cuenta: la invitación con nombre y celular que se
  * envía por WhatsApp (queda «enviada», nunca entregada), y los repartidores con su pago por entrega,
  * que solo ven y cambian el Dueño y el Administrador. «Sacar» deja sin repartidor lo que no salió.

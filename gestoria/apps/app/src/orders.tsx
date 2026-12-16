@@ -63,7 +63,7 @@ import { StoreHeader, useStoreContext } from "./stores"
  * fila abre la página del pedido; el botón de una fila abre el cajón, donde se confirma.
  *
  * Las etapas, los filtros y cuántos hay en cada uno los cuenta el servidor (`listOrders`, con las
- * definiciones de `apps/api/src/order-steps.ts` que usa también Despachos). La pantalla no cuenta nada.
+ * definiciones de `apps/api/src/order-steps.ts` que usa también Entregas). La pantalla no cuenta nada.
  * «Anotar un pedido» es para la venta que llega por otro lado.
  */
 
@@ -384,7 +384,7 @@ export function OrdersPage() {
       }
     : undefined
   const subtitle = views ? `${views.open} abiertos · ${count("day", "today") ?? 0} salen hoy` : null
-  // La política de cambios y devoluciones, para quien la puede cambiar (Configuración › Vender).
+  // La política de cambios y devoluciones, para quien la puede cambiar (Ajustes › Vender).
   const policy = sectionById("politica")
 
   return (
@@ -412,7 +412,7 @@ export function OrdersPage() {
         secondary={isMobile ? undefined : teTocaButton}
         menu={[
           {
-            label: "Ir a Despachos",
+            label: "Ir a Entregas",
             icon: <Truck aria-hidden />,
             onSelect: () => void navigate({ to: "/s/$id/dispatch", params: { id: store.id } }),
           },

@@ -65,7 +65,7 @@ function useTestId(storeId: string, productId: string) {
     key,
     id: read(),
   }))
-  // Otro producto (el selector de Configuración): su propia prueba.
+  // Otro producto (el selector de Ajustes): su propia prueba.
   const id = state.key === key ? state.id : read()
   const save = (next: string | null) => {
     setState({ key, id: next })
@@ -132,9 +132,9 @@ export interface ClientTestProps {
   edit: boolean
   /** Lleva al dato de la ficha del que salió una respuesta (o a «Lo que Sofi no supo»). */
   onGo: (target: string) => void
-  /** Más ideas de lo que podría escribir la clienta (Configuración: cambios, una persona). */
+  /** Más ideas de lo que podría escribir la clienta (Ajustes: cambios, una persona). */
   extraQuick?: string[]
-  /** El alto del celular: lo decide quien lo muestra (el cajón de la ficha o Configuración). */
+  /** El alto del celular: lo decide quien lo muestra (el cajón de la ficha o Ajustes). */
   phoneClassName: string
   /**
    * En el cajón del teléfono: todo en una fila arriba y el chat sin su cabecera, para que la

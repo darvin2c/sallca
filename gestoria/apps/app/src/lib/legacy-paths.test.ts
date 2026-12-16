@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { currentPath } from "./legacy-paths"
 
 describe("las direcciones de antes llevan a las de ahora", () => {
-  it("Sofi sale de Configuración y conserva parámetros y ancla sin redirigir en bucle", () => {
+  it("Sofi sale de Ajustes y conserva parámetros y ancla sin redirigir en bucle", () => {
     expect(currentPath("/s/abc/settings/sofi?view=learned#prueba")).toBe(
       "/s/abc/sofi?view=learned#prueba",
     )
@@ -25,7 +25,7 @@ describe("las direcciones de antes llevan a las de ahora", () => {
     expect(currentPath("/tiendas/abc/configuracion/avisos")).toBe("/s/abc/settings/notifications")
     expect(currentPath("/tiendas/nueva")).toBe("/s/new")
   })
-  it("lo que se mudó a Configuración, la cuenta, la invitación y la vuelta de Mercado Pago", () => {
+  it("lo que se mudó a Ajustes, la cuenta, la invitación y la vuelta de Mercado Pago", () => {
     expect(currentPath("/tiendas/abc/equipo")).toBe("/s/abc/settings/team")
     expect(currentPath("/tiendas/abc/pagos-y-entregas")).toBe("/s/abc/settings/payment-methods")
     expect(currentPath("/s/abc/pagos-y-entregas")).toBe("/s/abc/settings/payment-methods")

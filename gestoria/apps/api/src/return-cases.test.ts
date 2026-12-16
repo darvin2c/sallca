@@ -267,7 +267,7 @@ describe("la política de la tienda", () => {
       "return",
       "fault",
     ])
-    // Ventas no ve Configuración.
+    // Ventas no ve Ajustes.
     expect((await call("lucia", "GET", `${base}/return-policy`)).status).toBe(403)
     const policy = { ...screen.json.policy, exchangeDays: 15, returnMoney: "choice" }
     const preview = await call("rosa", "POST", `${base}/return-policy/preview`, policy)

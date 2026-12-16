@@ -37,8 +37,12 @@ async function as(who: Who) {
 test("el Dueño ve las cuatro pestañas de Argos y pausa una campaña", async ({ page }) => {
   await as("rosa")
   await page.setViewportSize(DESKTOP)
-  await page.goto(`${WEB}/s/${STORE_ID}/reports`)
-  await page.getByRole("link", { name: "Argos", exact: true }).click()
+  // Argos se abre desde Ajustes, en «Tus agentes».
+  await page.goto(`${WEB}/s/${STORE_ID}/settings`)
+  await page
+    .getByRole("navigation", { name: "Ajustes" })
+    .getByRole("link", { name: "Argos", exact: true })
+    .click()
   await expect(page).toHaveURL(ARGOS)
   await expect(page.getByRole("heading", { name: "Argos", level: 1 })).toBeVisible()
   const tabs = page.getByRole("tablist", { name: "Qué ver de Argos" })

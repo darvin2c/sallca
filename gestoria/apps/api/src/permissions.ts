@@ -29,7 +29,7 @@ import type { StoreRole } from "@gestoria/db"
  * la agencia. No es un rol del equipo: es el lugar «Reparto», de quien es repartidor de la tienda
  * con su cuenta (`store_courier.user_id`), del equipo o de fuera; la base le deja ver solo lo suyo
  * (`0111_reglas_gestoria_reparto.sql`). Nadie del equipo lo tiene por su rol.
- * «payments.view» es mirar Configuración › Cobros sin cambiar nada (las tres formas de cobrar y la
+ * «payments.view» es mirar Ajustes › Cobros sin cambiar nada (las tres formas de cobrar y la
  * política de pago al recibir): Dueño, Administrador, Ventas y Soporte de gestorIA.
  * Soporte no es del equipo: no.
  */

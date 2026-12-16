@@ -8,11 +8,11 @@ import {
   EMPTY_FORM,
   fillFromProposals,
   fillStock,
-  readinessBody,
   missingWords,
   pendingOf,
   proposalCounts,
   proposalsOf,
+  readinessBody,
   totalStock,
 } from "./new-product"
 import type { IndustryTemplate } from "./product"

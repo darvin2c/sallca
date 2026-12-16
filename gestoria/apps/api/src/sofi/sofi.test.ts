@@ -1230,7 +1230,7 @@ describe("lo que pone el dueño y lo que ve cada rol", () => {
     const id = await newTest()
     await write(id, "Hola", say("¡Hola! ¿En qué te ayudo?"))
     // Ventas atiende y soporte solo mira: los dos entran a la tienda, pero ninguno ve
-    // Configuración ni lo que Sofi tiene puesto.
+    // Ajustes ni lo que Sofi tiene puesto.
     for (const who of ["lucia", "soporte"] as const) {
       expect((await call(who, "GET", `${base}/catalog`)).status).toBe(200)
       for (const [method, path] of [
@@ -1287,7 +1287,7 @@ describe("lo que pone el dueño y lo que ve cada rol", () => {
   })
 
   it("Ventas no prueba a Sofi, no la configura ni ve Reportes", async () => {
-    // «Probar a Sofi» vive en Configuración: es de quien la ajusta.
+    // «Probar a Sofi» vive en Ajustes: es de quien la ajusta.
     expect((await call("lucia", "POST", `${base}/sofi/tests`)).status).toBe(403)
     const test = await call("rosa", "POST", `${base}/sofi/tests`)
     const written = await call(

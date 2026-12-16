@@ -22,7 +22,7 @@ import { MediaOff } from "./media.js"
 import { inStore, StoreError } from "./stores.js"
 
 /**
- * Cobros (lienzos «gestorIA · Configuración, de nuevo», tablero 6, y «gestorIA · Cobros sin país»;
+ * Cobros (lienzos «gestorIA · Ajustes, de nuevo», tablero 6, y «gestorIA · Cobros sin país»;
  * ADR 0232): cada forma de cobro por su tipo y con sus datos, sin atarse a un país. La billetera
  * con el nombre que escribe la tienda, su celular (E.164, de cualquier país) o su alias, su
  * titular y su QR; la transferencia con su banco escrito, su cuenta y su código interbancario, que

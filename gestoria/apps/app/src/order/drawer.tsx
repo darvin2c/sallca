@@ -1,4 +1,5 @@
 import {
+  Badge,
   Button,
   Collapsible,
   CollapsibleContent,
@@ -77,10 +78,10 @@ import { TopicPanel, useTopic } from "./topic"
 
 /**
  * El cajón «pedido + lo que toca» (lienzo de Pedidos, decisiones 12, 13 y 30): UNO para toda la
- * app. Lo abren la lista y su «Te toca · N», la página del pedido y su ⋯, Inicio y Despachos.
+ * app. Lo abren la lista y su «Te toca · N», la página del pedido y su ⋯, Inicio y Entregas.
  * Ningún botón actúa en un toque: cada uno abre este cajón y aquí se confirma, con el pedido a la
  * vista. Cada acción llama a la operación de siempre del pedido (`apps/api/src/pedidos.ts`, la
- * misma de Despachos y de Sofi): el cajón no repite reglas ni recalcula el saldo.
+ * misma de Entregas y de Sofi): el cajón no repite reglas ni recalcula el saldo.
  *
  * - Se abre desde cualquier pantalla de la tienda con `useOrderDrawer().open(id, acción?)`, que
  *   lo deja en la dirección (`?order=…&action=…`): «Atrás» lo cierra y al cerrarlo se vuelve a
@@ -118,7 +119,7 @@ export interface OrderDrawerSearch {
   /** El cargo del viaje que se perdona (el de su renglón en el saldo). */
   charge?: string
   /**
-   * Adónde se soltó la entrega en Despachos: «Pasar a…» ya lleno (`día~franja~repartidor`, lo que
+   * Adónde se soltó la entrega en Entregas: «Pasar a…» ya lleno (`día~franja~repartidor`, lo que
    * no se dice queda como está; `parseDestination`).
    */
   destination?: string
@@ -202,8 +203,8 @@ export function extraOf(item: CardToDo | null): Extra {
 }
 
 /**
- * En «El día» de Despachos, en una ventana ancha, el cajón va en la columna lateral y el día pasa a
- * una columna (decisión 15 del lienzo de Despachos); en las demás pantallas, encima. La pantalla lo
+ * En «El día» de Entregas, en una ventana ancha, el cajón va en la columna lateral y el día pasa a
+ * una columna (decisión 15 del lienzo de Entregas); en las demás pantallas, encima. La pantalla lo
  * pide mientras está montada (`useOrderDrawerBeside`), sin pisar a otra.
  */
 const beside = {
@@ -235,8 +236,8 @@ function useBeside(): boolean {
 }
 
 /**
- * El día de Despachos en escritorio pone el cajón pegado a su lista, como una extensión de ella, y
- * el mapa o los repartidores se corren a la derecha (propuesta UX de Despachos, entrega 1): la
+ * El día de Entregas en escritorio pone el cajón pegado a su lista, como una extensión de ella, y
+ * el mapa o los repartidores se corren a la derecha (propuesta UX de Entregas, entrega 1): la
  * pantalla monta su propio `OrderDrawerHost inPage` dentro de su columna, y el del armazón se calla
  * mientras tanto. Lo demás del cajón (la dirección, «Atrás», las acciones) es el mismo.
  */
@@ -366,7 +367,7 @@ export function OrderDrawerHost({ inPage: here = false }: { inPage?: boolean }) 
   return (
     <OrderDrawer
       // El cajón decide al abrirse si va al lado o encima: si la pantalla lo pide después (al
-      // cargar Despachos con un pedido abierto, o al pasar de la semana al día), se abre de nuevo.
+      // cargar Entregas con un pedido abierto, o al pasar de la semana al día), se abre de nuevo.
       key={`${orderId}-${docked ? "lado" : "encima"}`}
       orderId={orderId}
       action={search.action}
@@ -614,7 +615,7 @@ function CorrectionsMenu({
 /**
  * «Te toca»: la caja de lo que espera a quien mira, con su único botón («Pasar a…», «Ver y
  * confirmar»…); sin nada que hacer, «Sigue solo». Al tocar el botón, la acción se abre aquí mismo
- * (`children`) y se confirma. Es la misma en el cajón de Despachos y en la Bandeja.
+ * (`children`) y se confirma. Es la misma en el cajón de Entregas y en la Bandeja.
  */
 function TeToca({
   label,
@@ -794,7 +795,7 @@ function PanelFacts({ order, onMove }: { order: OrderDetail; onMove: (() => void
   )
 }
 
-/** «Cómo va»: los pasos del pedido, en vertical, con las mismas etiquetas de etapa que Despachos. */
+/** «Cómo va»: los pasos del pedido, en una barra, con las mismas etiquetas de etapa que Entregas. */
 function ComoVa({ order }: { order: OrderDetail }) {
   const items: { step: OrderDetail["step"]; status: "done" | "current" | "pending" }[] =
     order.path.map((item) => ({
@@ -810,39 +811,64 @@ function ComoVa({ order }: { order: OrderDetail }) {
     items.splice(exit >= 0 ? (order.step === "cancelled" ? exit : exit + 1) : items.length)
     items.push({ step: order.step, status: "current" })
   }
+  // A lo ancho, en las cinco partes del lienzo de la Bandeja: Pide, Paga, Empacar, Sale y
+  // Entregado. Cada paso del servidor (`order.path`) cae en su parte; un pedido contra entrega paga
+  // al final, y una salida (no se entregó, anulado) se dice aparte, como su paso de ahora.
+  const phases = PHASES.filter(
+    (phase) => phase.id === "pide" || items.some((i) => phaseOf(i.step) === phase.id),
+  )
+  const exit = items.find((item) => item.status === "current" && !phaseOf(item.step))
+  const nowItem = items.find((item) => item.status === "current")
+  const nowPhase = nowItem ? phaseOf(nowItem.step) : null
+  const states = phases.map((phase) => {
+    if (phase.id === "pide") return "done" as const
+    const mine = items.filter((item) => phaseOf(item.step) === phase.id)
+    if (mine.some((item) => item.status === "current")) return "current" as const
+    if (mine.length && mine.every((item) => item.status === "done")) return "done" as const
+    return "pending" as const
+  })
+  const at = Math.max(
+    states.lastIndexOf("current"),
+    exit || !nowPhase ? states.lastIndexOf("done") : -1,
+  )
+  const label = exit ? STEP[exit.step].label : nowItem ? STEP[nowItem.step].label : phases[at]?.name
   return (
-    <section aria-label="Cómo va" className="flex flex-col gap-2 border-t pt-4">
-      <h3 className="text-sm font-semibold">Cómo va</h3>
-      <ol className="flex flex-col">
-        {items.map((item, index) => (
+    <section aria-label="Cómo va" className="flex flex-col gap-2 rounded-2xl border p-3.5">
+      <h3 className="text-sm font-semibold">
+        Paso {at + 1} de {phases.length} · {label}
+      </h3>
+      <ol
+        className="grid gap-1"
+        style={{ gridTemplateColumns: `repeat(${phases.length}, minmax(0, 1fr))` }}
+      >
+        {phases.map((phase, index) => (
           <li
-            key={item.step}
-            aria-current={item.status === "current" ? "step" : undefined}
-            className="relative flex items-center gap-3 py-1.5 text-sm"
+            key={phase.id}
+            aria-current={states[index] === "current" ? "step" : undefined}
+            className="flex min-w-0 flex-col gap-1.5"
           >
-            {index < items.length - 1 ? (
-              <span aria-hidden className="absolute top-5 left-[0.4rem] h-full w-px bg-border" />
-            ) : null}
             <span
               aria-hidden
               className={cn(
-                "z-10 size-[0.9rem] shrink-0 rounded-full border-2",
-                item.status === "done" && "border-success bg-success",
-                item.status === "current" && "border-primary bg-primary",
-                item.status === "pending" && "border-muted-foreground/40 bg-background",
+                "h-1.5 rounded-full",
+                states[index] === "done" && "bg-primary",
+                states[index] === "current" && "bg-primary/50",
+                states[index] === "pending" && "bg-muted",
               )}
             />
             <span
               className={cn(
-                item.status === "current" && "font-semibold text-primary",
-                item.status === "pending" && "text-muted-foreground",
+                "truncate text-xs",
+                states[index] === "current"
+                  ? "font-semibold text-foreground"
+                  : "text-muted-foreground",
               )}
             >
-              {STEP[item.step].label}
+              {phase.name}
               <span className="sr-only">
-                {item.status === "done"
+                {states[index] === "done"
                   ? ": hecho"
-                  : item.status === "current"
+                  : states[index] === "current"
                     ? ": ahora"
                     : ": falta"}
               </span>
@@ -850,8 +876,42 @@ function ComoVa({ order }: { order: OrderDetail }) {
           </li>
         ))}
       </ol>
+      {exit ? (
+        <Badge variant={STEP[exit.step].tone} className="self-start">
+          {STEP[exit.step].label}
+        </Badge>
+      ) : null}
     </section>
   )
+}
+
+/** Las cinco partes de un pedido en la Bandeja (su lienzo), y en cuál cae cada paso del servidor. */
+const PHASES = [
+  { id: "pide", name: "Pide" },
+  { id: "paga", name: "Paga" },
+  { id: "empacar", name: "Empacar" },
+  { id: "sale", name: "Sale" },
+  { id: "entregado", name: "Entregado" },
+] as const
+
+function phaseOf(step: OrderDetail["step"]): (typeof PHASES)[number]["id"] | null {
+  switch (step) {
+    case "to_pay":
+    case "to_confirm":
+      return "paga"
+    case "paid":
+    case "preparing":
+      return "empacar"
+    case "to_ship":
+    case "on_the_way":
+    case "to_pick_up":
+      return "sale"
+    case "delivered":
+    case "picked_up":
+      return "entregado"
+    default:
+      return null
+  }
 }
 
 export interface OrderPanelProps {
@@ -862,19 +922,19 @@ export interface OrderPanelProps {
   topicId?: string
   chargeId?: string
   next?: OrderAction
-  /** Soltada en Despachos: «Pasar a…» ya lleno con adónde se soltó. */
+  /** Soltada en Entregas: «Pasar a…» ya lleno con adónde se soltó. */
   destination?: Destination
   /** Terminado (o cerrado): el cajón se cierra; la Bandeja deja la acción y sigue en el pedido. */
   onClose: () => void
-  /** En la Bandeja: sin «Escribirle» (ya está en el chat), con «Ver en Despachos» y siempre «Volver». */
+  /** En la Bandeja: sin «Escribirle» (ya está en el chat), con «Ver en Entregas» y siempre «Volver». */
   inChat?: boolean
 }
 
 /**
  * El pedido con lo que toca, UNA sola pieza (decisión del rediseño de Entregas): el cajón de
- * Despachos y el costado de la Bandeja la usan igual. Devuelve sus partes: el cuerpo (encabezado,
+ * Entregas y el costado de la Bandeja la usan igual. Devuelve sus partes: el cuerpo (encabezado,
  * «Te toca», datos de la entrega, «Cómo va» y lo demás del pedido) y el pie (los botones de la acción,
- * «Escribirle» o «Ver en Despachos» y «Cambiar el pedido»); quien la monta pone el marco.
+ * «Escribirle» o «Ver en Entregas» y «Cambiar el pedido»); quien la monta pone el marco.
  */
 export function useOrderPanel({
   orderId,
@@ -964,6 +1024,8 @@ export function useOrderPanel({
     body = (
       <div className="flex flex-col gap-5">
         <PanelHeader order={order} />
+        {/* Los pasos, arriba (lienzo de la Bandeja): en qué va el pedido antes de lo que toca. */}
+        <ComoVa order={order} />
         {/* Con su acción abierta en la caja de al lado, «Te toca» no se repite aquí. */}
         {action ? null : (
           <TeToca
@@ -1005,13 +1067,14 @@ export function useOrderPanel({
           // «Pasar a…» se abre desde «Te toca» o su ⋯: aquí no se repite.
           onMove={null}
         />
-        <ComoVa order={order} />
+        {/* Lo que lleva y cuánto es, a la vista (lienzo de la Bandeja); lo demás, plegado. */}
+        <Cart order={order} />
         <OrderSide order={order} />
       </div>
     )
   }
 
-  // La acción abierta: su propia caja, aparte de la del pedido (al lado en Despachos, encima en lo
+  // La acción abierta: su propia caja, aparte de la del pedido (al lado en Entregas, encima en lo
   // demás). «Pasar a…» también: primero las opciones cortas y, con «Otro día u horario…», el
   // formulario entero en la misma caja.
   const quick = action === "reschedule" && !moreMove
@@ -1098,7 +1161,7 @@ const ACTION_TITLE: Partial<Record<OrderAction, string>> = {
 
 /**
  * La acción del pedido en su propia caja, aparte de la del pedido, cada una con su cierre:
- * - En Despachos, en escritorio (`ActionSlot`): una caja al lado, a la izquierda del pedido
+ * - En Entregas, en escritorio (`ActionSlot`): una caja al lado, a la izquierda del pedido
  *   (`DetailPanel`, la misma pieza del detalle al lado). Cerrar el pedido deja la acción; cerrar la
  *   acción vuelve al pedido.
  * - En lo demás y en el celular: el cajón de siempre encima (`DetailDrawer`). En el celular se ve
@@ -1229,22 +1292,22 @@ function ActionSheet({
   )
 }
 
-/** El pedido en el cajón: encima de la pantalla, o al lado en el día de Despachos. */
+/** El pedido en el cajón: encima de la pantalla, o al lado en el día de Entregas. */
 export function OrderDrawer({
   beside = false,
   narrow = false,
   ...props
 }: OrderPanelProps & {
-  /** En la columna lateral (el día de Despachos, en una ventana ancha); si no, encima. */
+  /** En la columna lateral (el día de Entregas, en una ventana ancha); si no, encima. */
   beside?: boolean
   /**
-   * Pegado a la lista del día de Despachos en escritorio grande: abre angosto (se ensancha
+   * Pegado a la lista del día de Entregas en escritorio grande: abre angosto (se ensancha
    * arrastrando su borde) para que al centro sigan cabiendo «Repartidores» o el mapa.
    */
   narrow?: boolean
 }) {
   const isMobile = useNarrow()
-  // ¿Va al lado en la página (la fila de Despachos) o encima? Se decide al abrir, igual que el cajón.
+  // ¿Va al lado en la página (la fila de Entregas) o encima? Se decide al abrir, igual que el cajón.
   const docked =
     useDockDecision(true, { bounds: { initial: 384, min: 320 }, disabled: !beside }) !== null
   const fits = useMediaQuery(PAIR_FITS)
@@ -1273,7 +1336,7 @@ function OrderDrawerBody({
       <DetailDrawer
         open={panel.orderOpen}
         // Lo que se confirma aquí se decide antes de seguir: cajón encima de la pantalla, salvo en el
-        // día de Despachos, donde va al lado para seguir viendo lo que viene.
+        // día de Entregas, donde va al lado para seguir viendo lo que viene.
         dock={beside}
         // Con su acción al lado, el mismo ancho que en Etapas y el Mapa.
         size={beside || (floating && panel.sheet) ? "md" : "lg"}
@@ -1308,7 +1371,7 @@ function OrderSide({ order }: { order: OrderDetail }) {
   return (
     <Collapsible className="border-t pt-2">
       <CollapsibleTrigger className="group flex min-h-11 w-full items-center justify-between gap-2 text-sm font-medium">
-        Más del pedido: cobro en la puerta, productos, pagos y clienta
+        Más del pedido: cobro en la puerta, pagos, factura y clienta
         <ChevronDown
           aria-hidden
           className="size-4 shrink-0 transition-transform group-data-[panel-open]:rotate-180"
@@ -1320,7 +1383,6 @@ function OrderSide({ order }: { order: OrderDetail }) {
           <PickupBlock order={order} />
           <DoorBlock order={order} />
           <CaseBlocks order={order} />
-          <Cart order={order} />
           {showBalance(order) ? (
             <Balance
               order={order}
@@ -1348,7 +1410,7 @@ function OrderSide({ order }: { order: OrderDetail }) {
 }
 
 /**
- * «Ver en Despachos»: el pedido marcado en su día. Solo en la Bandeja y a quien reparte
+ * «Ver en Entregas»: el pedido marcado en su día. Solo en la Bandeja y a quien reparte
  * (`deliveries`), con un pedido que todavía no se anuló.
  */
 function OpenDispatch({ order }: { order: OrderDetail }) {
@@ -1367,12 +1429,12 @@ function OpenDispatch({ order }: { order: OrderDetail }) {
       }
     >
       <Truck aria-hidden />
-      Ver en Despachos
+      Ver en Entregas
     </Button>
   )
 }
 
-/** De qué pantalla se sale a la Bandeja, para que ella diga «Volver a Despachos». */
+/** De qué pantalla se sale a la Bandeja, para que ella diga «Volver a Entregas». */
 const FROM: [RegExp, string][] = [
   [/\/dispatch$/, "dispatch"],
   [/\/orders(\/[^/]+)?$/, "orders"],
@@ -1397,7 +1459,7 @@ function OpenChat({ order }: { order: OrderDetail }) {
   if (!chat || !store.permissions.includes("sales.handle") || path.endsWith("/inbox")) return null
   const from = FROM.find(([pattern]) => pattern.test(path))?.[1]
   // La dirección de donde sale (vista, día, filtros y este pedido abierto), para que la Bandeja
-  // vuelva exactamente ahí: «Volver a Despachos · Repartidores, hoy».
+  // vuelva exactamente ahí: «Volver a Entregas · Repartidores, hoy».
   const back = router.state.location.searchStr.replace(/^\?/, "")
   return (
     <Button

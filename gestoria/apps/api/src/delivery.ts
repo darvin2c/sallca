@@ -36,7 +36,7 @@ import { inStore, StoreError } from "./stores.js"
 import { addDays, dayIn, storeClockIn, weekdayOf } from "./time.js"
 
 /**
- * Entregas por distrito (lienzo «gestorIA · Configuración, de nuevo», tablero 7; ADR 0233). Las
+ * Entregas por distrito (lienzo «gestorIA · Ajustes, de nuevo», tablero 7; ADR 0233). Las
  * formas de entrega siguen siendo `DeliveryMethod` de Schema.org; lo nuevo:
  *
  * - Cada zona del reparto guarda sus distritos por su código UBIGEO del INEI (`districts.ts`):
@@ -697,7 +697,7 @@ const pointInput = z
 
 export const deliveryRulesInput = z.object({ failedTrip: z.enum(FAILED_TRIPS).optional() }).strict()
 
-/** Quién paga el viaje fallido (decisión 6 del lienzo de Configuración). */
+/** Quién paga el viaje fallido (decisión 6 del lienzo de Ajustes). */
 export async function setDeliveryRules(
   appDb: Db,
   person: Person,

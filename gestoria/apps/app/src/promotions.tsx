@@ -3,6 +3,7 @@ import { ConfirmDialog, EmptyState, ErrorState, LoadingState, ViewTabs } from "@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronRight, Pencil, Plus, Square, Tags } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
+import { CatalogTabs } from "./inventory"
 import { api } from "./lib/api"
 import {
   daysWindow,
@@ -221,6 +222,7 @@ export function PromotionsPage() {
             : undefined
         }
       />
+      <CatalogTabs value="promotions" />
       <ViewTabs
         label="Qué promociones ver"
         value={tab}

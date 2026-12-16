@@ -241,7 +241,7 @@ export const inboxAction = z.discriminatedUnion("action", [
     replyTo: z.uuid().optional(),
     /**
      * «Que Sofi lo sepa para todas»: además de enviar, la pregunta y esta respuesta quedan en «Lo
-     * que sabe». Solo con un mensaje que Sofi no supo responder y con permiso de Configuración.
+     * que sabe». Solo con un mensaje que Sofi no supo responder y con permiso de Ajustes.
      */
     teachSofi: z.boolean().optional(),
     template: z

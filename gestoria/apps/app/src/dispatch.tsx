@@ -60,13 +60,13 @@ import { ToDoCards } from "./orders"
 import { StoreHeader, useStoreContext } from "./stores"
 
 /**
- * Despachos (prototipo r5 aprobado; lienzo de Despachos y ADR 0245 y 0259): qué sale cada día, en qué
+ * Entregas (prototipo r5 aprobado; lienzo de Entregas y ADR 0245 y 0259): qué sale cada día, en qué
  * etapa va y quién lo lleva.
  *
  * - Arriba, el día (o la semana) con sus flechas, «Día | Semana», el buscador y un solo «Filtros»;
  *   en el día, también cómo mirarlo: «Mapa · Etapas · Repartidores». Debajo, la barra de lo
  *   entregado. Todo queda en la dirección (`dispatchSearch`), también el pedido abierto: «Volver a
- *   Despachos» desde la Bandeja la deja igual.
+ *   Entregas» desde la Bandeja la deja igual.
  * - Cada pedido aparece una sola vez por vista; si algo te toca, en «Te toca en entregas».
  * - Tocar una entrega o su botón abre el cajón común del pedido con lo que toca; en escritorio grande,
  *   pegado a la izquierda, y las columnas se corren sin apretarse.
@@ -241,7 +241,7 @@ export function DispatchPage() {
     )
     if (open) drawer.open(d.id)
   }
-  // Al llegar con `?order=` («Ver en Despachos» de la Bandeja): la tarjeta queda marcada y su
+  // Al llegar con `?order=` («Ver en Entregas» de la Bandeja): la tarjeta queda marcada y su
   // columna baja hasta ella, en la vista que se abra. Una vez por pedido y vista, cuando ya está.
   const reached = useRef("")
   useEffect(() => {
@@ -384,7 +384,7 @@ export function DispatchPage() {
             }}
           >
             <StoreHeader
-              title="Despachos"
+              title="Entregas"
               subtitle={wide ? subtitle : undefined}
               secondary={wide ? teTocaButton : undefined}
               menu={[

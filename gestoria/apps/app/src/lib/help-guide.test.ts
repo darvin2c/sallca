@@ -42,7 +42,11 @@ function section(name: string, end: RegExp): string {
 
 describe("lo que la guía de la Ayuda cita de esta app", () => {
   it("cada texto entre «» de sus respuestas está en la pantalla de hoy", () => {
-    const screens = [...Object.values(web), ...Object.values(courier), ...Object.values(storefront)].join("\n")
+    const screens = [
+      ...Object.values(web),
+      ...Object.values(courier),
+      ...Object.values(storefront),
+    ].join("\n")
     const quoted = [...section("HELP_GUIDE", /\r?\n\]\r?\n/).matchAll(/«([^»]+)»/g)].map(
       ([, text]) => text as string,
     )

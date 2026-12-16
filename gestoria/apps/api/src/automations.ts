@@ -944,7 +944,7 @@ export async function runOrderRound(
   }
   run.collected = await collectPendingRests(ownerDb, link, now)
   run.collected += await finishUnfinishedRests(ownerDb, now)
-  // Los cambios que Sofi aprobó sola (con la casilla de Configuración › Sofi desmarcada): gestorIA
+  // Los cambios que Sofi aprobó sola (con la casilla de Ajustes › Sofi desmarcada): gestorIA
   // arma su pedido, una vez por caso (`return-cases.ts`).
   run.exchanges = await openAgentExchangesIn(ownerDb, now)
   // Lo que Sofi armó y pagó entero el saldo a favor de la clienta.

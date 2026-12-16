@@ -8,7 +8,7 @@ import { CONFIG_PATH } from "./settings"
  * decisiones A, B y C):
  * - A: los 5 pasos esenciales («Crear tu tienda», «Sube tu primer producto», «Cómo cobras y
  *   entregas», «Conecta tu WhatsApp» y «Tu RUC, o dime que aún no»). «Tu marca» no frena ventas y
- *   sigue en Configuración.
+ *   sigue en Ajustes.
  * - B: en computadora vive solo en el espacio libre del menú lateral; en el celular, arriba en
  *   Inicio.
  * - C: «Conecta tu WhatsApp» solo aparece cuando la conexión con WhatsApp esté lista

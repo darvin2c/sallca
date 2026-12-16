@@ -1,5 +1,5 @@
 /**
- * Lo de «Tu marca» que se calcula en la pantalla (lienzo «gestorIA · Configuración, de nuevo»,
+ * Lo de «Tu marca» que se calcula en la pantalla (lienzo «gestorIA · Ajustes, de nuevo»,
  * tablero 04).
  * Qué nombres del link valen lo decide el servidor (`apps/api/src/brand.ts`); aquí solo se escribe
  * como se guarda, para que nadie tenga que saber quitar una tilde.

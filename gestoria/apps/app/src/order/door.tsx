@@ -142,8 +142,8 @@ export function DoorBlock({ order }: { order: OrderDetail }) {
       <p className="flex items-start gap-2 rounded-xl bg-success-soft px-3 py-2.5 text-sm">
         <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
         <span>
-          <b>Era al recibir y pagó antes en línea.</b> {order.courierName ?? "Quien lo lleva"} ya
-          no cobra en la puerta.
+          <b>Era al recibir y pagó antes en línea.</b> {order.courierName ?? "Quien lo lleva"} ya no
+          cobra en la puerta.
         </span>
       </p>
     )

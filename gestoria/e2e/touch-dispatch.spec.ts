@@ -211,7 +211,7 @@ test("con el dedo, a 390 px: flechas, columnas, mantener y soltar, y cada botón
   const page = await context.newPage()
   const cdp = await context.newCDPSession(page)
   await page.goto(`${WEB}${BASE}/dispatch`)
-  await expect(page.getByRole("heading", { name: "Despachos", level: 1 })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Entregas", level: 1 })).toBeVisible()
   await expect(page.getByText(/^Hoy, /)).toBeVisible()
   await noSideScroll(page)
   await shot(page, "tactil-dia-390")
@@ -243,7 +243,7 @@ test("con el dedo, a 390 px: flechas, columnas, mantener y soltar, y cada botón
   await expect(where).toContainText("1 de 5")
   const first = await center(page.getByRole("region", { name: /^Te toca en entregas/ }))
   await swipe(cdp, { x: PHONE.width - 30, y: first.y }, { x: 30, y: first.y })
-  await page.getByRole("heading", { name: "Despachos", level: 1 }).tap()
+  await page.getByRole("heading", { name: "Entregas", level: 1 }).tap()
   await expect(where).toContainText("2 de 5")
 
   // Mantener una entrega en «Repartidores» y soltarla en la columna de al lado, que asoma: se abre
@@ -361,7 +361,7 @@ test("con el mouse y el teclado, a 1440 px: el cajón al lado en el día y encim
   await as("rosa")
   await page.setViewportSize(WIDE)
   await page.goto(`${BASE}/dispatch`)
-  await expect(page.getByRole("heading", { name: "Despachos", level: 1 })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Entregas", level: 1 })).toBeVisible()
   // Tocar una tarjeta: el cajón va en la columna lateral y el día sigue a la vista.
   await cardOf(page, orders.brenda.number)
     .getByRole("button", { name: /^Abrir: Brenda Táctil/ })

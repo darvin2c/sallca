@@ -151,7 +151,7 @@ test("Rosa agrega a Kevin desde su tienda con el código de «Mi QR»", async ({
   await shot(page, "reparto-agregar-quien-es-390")
   await form.getByRole("button", { name: "Agregar", exact: true }).click()
   await expect(
-    page.getByText("Agregaste a Kevin Rojas. Ya lo puedes elegir en Despachos."),
+    page.getByText("Agregaste a Kevin Rojas. Ya lo puedes elegir en Entregas."),
   ).toBeVisible()
   await expect(couriers.getByRole("listitem").filter({ hasText: "Kevin Rojas" })).toContainText(
     "Usa gestorIA Reparto · Moto Honda roja · 1234-5A",

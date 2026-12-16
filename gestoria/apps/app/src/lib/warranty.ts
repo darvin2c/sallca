@@ -100,7 +100,11 @@ export function warrantyShort(value: unknown): string {
  * la tienda no escogió).
  */
 export function storeWarrantyDetail(
-  policy: { warranty: "custom" | "none"; warrantyDuration: string | null; warrantyCovers: string | null },
+  policy: {
+    warranty: "custom" | "none"
+    warrantyDuration: string | null
+    warrantyCovers: string | null
+  },
   saved: boolean,
 ): string | null {
   if (!saved || policy.warranty !== "custom") return null

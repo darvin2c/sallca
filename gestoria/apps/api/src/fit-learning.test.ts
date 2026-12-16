@@ -345,7 +345,7 @@ describe("lo que propone gestorIA de la horma", () => {
     expect((await knows()).fits).toEqual([
       expect.objectContaining({ name: "Mocasín azul", returned: 4, delivered: 10 }),
     ])
-    // Configuración lo dice con su punto, y Reportes lo muestra junto a sus motivos.
+    // Ajustes lo dice con su punto, y Reportes lo muestra junto a sus motivos.
     const overview = await call("rosa", "GET", `${base}/settings/summary`)
     expect(overview.json.sofi).toMatchObject({ toReview: 1 })
     const report = await call("rosa", "GET", `${base}/reports?periodo=mes`)

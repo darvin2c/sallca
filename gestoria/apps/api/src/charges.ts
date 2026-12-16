@@ -12,7 +12,7 @@ import { alias } from "drizzle-orm/pg-core"
 
 /**
  * El cargo del viaje que no se entregó (lienzo de Pedidos, tablero 12; decisión 8; dinero). Si la
- * regla de la tienda (`store.failed_trip`, la de Entregas y de Configuración › Cobros) dice que el
+ * regla de la tienda (`store.failed_trip`, la de Entregas y de Ajustes › Cobros) dice que el
  * viaje lo paga la clienta, «No se entregó» deja un cargo en el pedido (`order_charge`): el precio
  * del envío de ese viaje, sin lo que se le haya rebajado. Entra al saldo único (`order_balance`):
  * falta cobrarlo y se cobra si lo quiere otro día, en la puerta o con su link. Si el pedido se anula,

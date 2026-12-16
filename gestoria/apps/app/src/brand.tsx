@@ -67,7 +67,7 @@ import { FormSection, Photo, shrinkPhoto, UnsavedBar } from "./parts"
 import { StoreHeader, useStoreContext } from "./stores"
 
 /**
- * Configuración › Tu marca (lienzo «gestorIA · Configuración, de nuevo», tablero 04): el logo, el
+ * Ajustes › Tu marca (lienzo «gestorIA · Ajustes, de nuevo», tablero 04): el logo, el
  * color, la portada, el nombre que ve la clienta y el link, con la vista previa grande de lo que
  * ve la clienta al lado.
  *

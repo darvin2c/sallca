@@ -3,7 +3,7 @@ import { useMemo } from "react"
 /**
  * «Hora de la tienda» (lienzo «gestorIA como odentIA», tableros 3 y 10): con ella se cuentan
  * «hoy», «mañana», los reportes y las promociones, la misma para todo el equipo aunque alguien
- * esté en otro país. Se elige en Configuración › Datos de la tienda (`settings.tsx`).
+ * esté en otro país. Se elige en Ajustes › Datos de la tienda (`settings.tsx`).
  */
 
 /**

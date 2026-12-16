@@ -89,7 +89,7 @@ const FAILED_TRIP_SAID: Record<FailedTrip, string> = {
   store: "Si no hay nadie para recibir, la tienda asume el viaje que se repite.",
 }
 
-/** La regla como la eligió la tienda (Configuración). */
+/** La regla como la eligió la tienda (Ajustes). */
 const FAILED_TRIP_RULE: Record<FailedTrip, string> = {
   first_store: "La primera vez lo asumo yo; el siguiente viaje lo paga ella",
   customer: "Cada viaje lo paga ella",

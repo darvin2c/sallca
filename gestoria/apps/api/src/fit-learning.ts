@@ -17,7 +17,7 @@ import { inStore, StoreError } from "./stores.js"
 /**
  * «Lo que aprende gestorIA» (lienzo de Pedidos, tablero 10): cuenta los motivos de los cambios y
  * las devoluciones. Reportes muestra la tasa de cada producto con sus motivos y, si un producto
- * vuelve seguido porque le queda chico o grande, gestorIA lo propone en Configuración › Sofi › «Lo
+ * vuelve seguido porque le queda chico o grande, gestorIA lo propone en Ajustes › Sofi › «Lo
  * que aprendió»: «¿Que Sofi lo diga al ofrecerlo?». Nada se agrega solo (ADR 0234): lo aprueba una
  * persona (`configuracion`) y Sofi dice una frase fija de aquí (`FIT_WORDS`), nunca una que escriba
  * la tienda. La propuesta no se guarda: se calcula; lo decidido queda en `product_fit_note`.

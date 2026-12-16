@@ -801,7 +801,7 @@ function soldWarrantyDays(
   return days.length ? Math.min(...days) : null
 }
 
-/** Si la tienda tiene marcada la casilla de Configuración › Sofi (como viene). */
+/** Si la tienda tiene marcada la casilla de Ajustes › Sofi (como viene). */
 async function personApprovesIn(tx: Db, storeId: string): Promise<boolean> {
   const [row] = await tx
     .select({ on: storeAgent.handoffReturns })
@@ -1907,7 +1907,7 @@ async function openExchangeIn(
     throw new StoreError(
       409,
       "NO_DELIVERY",
-      "Enciende una forma de entrega para el recojo en Configuración › Entregas.",
+      "Enciende una forma de entrega para el recojo en Ajustes › Entregas.",
     )
   const created = await createExchangeIn(
     tx,
@@ -1985,7 +1985,7 @@ export async function decideCaseIn(
 }
 
 /**
- * Sofi aprueba sola (decisión 17), solo con la casilla de Configuración › Sofi desmarcada y si
+ * Sofi aprueba sola (decisión 17), solo con la casilla de Ajustes › Sofi desmarcada y si
  * `agentMayApprove`: lo acordado queda en el caso y el pedido del cambio lo arma gestorIA en su
  * vuelta (`openAgentExchangesIn`), porque la base no deja que Sofi arme cambios ni mueva el stock.
  */

@@ -70,10 +70,10 @@ function useConfigOverview(store: MyStore) {
 }
 
 /**
- * Configuración (lienzo «gestorIA · Configuración, de nuevo», tablero 3): abre con «Lo que falta»
+ * Ajustes (lienzo «gestorIA · Ajustes, de nuevo», tablero 3): abre con «Lo que falta»
  * y sigue en grupos con nombres de tarea, a la izquierda, con el buscador encima. En el teléfono
  * no hay barra de secciones: la portada es el índice, una parte por pantalla, y cada parte vuelve
- * a ella con «Configuración». Cada apartado lo ve quien puede cambiarlo (`lib/settings.ts`): a
+ * a ella con «Ajustes». Cada apartado lo ve quien puede cambiarlo (`lib/settings.ts`): a
  * quien abre uno que no es suyo se le dice, sin mostrarlo.
  */
 export function ConfigFrame({ children }: { children: ReactNode }) {
@@ -109,7 +109,7 @@ export function ConfigFrame({ children }: { children: ReactNode }) {
       children
     ) : (
       <>
-        <StoreHeader title="Configuración" />
+        <StoreHeader title="Ajustes" />
         <EmptyState icon={Settings} title={notYours.title} description={notYours.description} />
       </>
     )
@@ -137,7 +137,7 @@ export function ConfigFrame({ children }: { children: ReactNode }) {
         </div>
       ) : null}
       <SectionNav
-        label="Configuración"
+        label="Ajustes"
         groups={groups}
         items={[]}
         pathname={pathname}
@@ -157,7 +157,7 @@ export function ConfigFrame({ children }: { children: ReactNode }) {
               className="-mb-3 inline-flex min-h-11 w-fit items-center gap-1 rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 lg:hidden"
             >
               <ChevronLeft aria-hidden className="size-4" />
-              Configuración
+              Ajustes
             </Link>
           ) : null}
           {content}
@@ -169,7 +169,7 @@ export function ConfigFrame({ children }: { children: ReactNode }) {
 }
 
 /**
- * El buscador propio de Configuración (no el de Ctrl+K): encuentra cada parte por lo que hay
+ * El buscador propio de Ajustes (no el de Ctrl+K): encuentra cada parte por lo que hay
  * dentro («yape», «shalom», «envío gratis») y por los nombres que guardó la tienda. Es el cuadro
  * combinado común (`Combobox`, patrón «combobox» de WAI-ARIA): las flechas recorren los
  * resultados, Enter abre el elegido y Escape cierra la lista. Cada resultado dice dónde está.
@@ -193,7 +193,7 @@ export function ConfigSearch({
   return (
     <div className={cn("relative", className)}>
       <label htmlFor={`${id}-buscar`} className="sr-only">
-        Buscar en Configuración
+        Buscar en Ajustes
       </label>
       <Combobox
         items={results}
@@ -234,16 +234,16 @@ export function ConfigSearch({
           <ComboboxInput
             id={`${id}-buscar`}
             className="w-full [&_input]:pl-9"
-            placeholder="Buscar en Configuración"
+            placeholder="Buscar en Ajustes"
             autoComplete="off"
             showTrigger={false}
           />
         </div>
-        <ComboboxContent aria-label="Resultados en Configuración">
+        <ComboboxContent aria-label="Resultados en Ajustes">
           <ComboboxEmpty>
             No encontramos «{query.trim()}». Prueba con otra palabra, como «yape» o «envío».
           </ComboboxEmpty>
-          <ComboboxList aria-label="Resultados en Configuración">
+          <ComboboxList aria-label="Resultados en Ajustes">
             {(result: SearchResult) => (
               <ComboboxItem
                 key={`${result.section.id}-${result.text}`}
@@ -266,16 +266,16 @@ export function ConfigSearch({
 }
 
 /**
- * «Lo que falta» (tablero 3), donde abre Configuración: arriba, la lista corta de lo que falta
+ * «Lo que falta» (tablero 3), donde abre Ajustes: arriba, la lista corta de lo que falta
  * para vender, cada cosa con su botón; debajo, cada parte en una línea con cómo está y un punto
- * en la que tiene algo pendiente. En el teléfono, esas líneas son el índice de Configuración.
+ * en la que tiene algo pendiente. En el teléfono, esas líneas son el índice de Ajustes.
  */
 export function ConfigHomePage() {
   const { store } = useStoreContext()
   const overview = useConfigOverview(store)
   return (
     <>
-      <StoreHeader title="Configuración" />
+      <StoreHeader title="Ajustes" />
       <ConfigSearch store={store} overview={overview.data} className="lg:hidden" />
       {overview.isPending ? (
         <SkeletonRegion message="Cargando lo que falta" className="flex flex-col gap-6">
@@ -401,7 +401,7 @@ function ToDoCard({ store, overview }: { store: MyStore; overview: ConfigOvervie
 
 /**
  * Cada parte en una línea, por grupo: cómo está y, con texto y su punto, lo que tiene pendiente.
- * En el teléfono es el índice de Configuración: cada fila abre su parte.
+ * En el teléfono es el índice de Ajustes: cada fila abre su parte.
  */
 function PartsIndex({
   store,

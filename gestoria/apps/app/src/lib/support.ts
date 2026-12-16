@@ -92,8 +92,7 @@ export function supportLine(
     .filter(Boolean)
     .join(" ")
   const line = (title: string) => ({ title, detail: detail || null })
-  if (row.status === "requested")
-    return line(`${who} pide mirar tu tienda ${row.minutes} minutos`)
+  if (row.status === "requested") return line(`${who} pide mirar tu tienda ${row.minutes} minutos`)
   if (row.status === "active" && row.expiresAt)
     return line(
       row.usedAt

@@ -18,6 +18,7 @@ import { type ArgosBoard, type StoreReport, usd } from "./lib/sofi"
 import { money } from "./lib/store"
 import { toUrl } from "./lib/url-params"
 import { Row } from "./order/parts"
+import { MoneyTabs } from "./page-tabs"
 import type { PromotionProfitData } from "./promotion-profit"
 import { StoreHeader, useStoreContext } from "./stores"
 
@@ -27,7 +28,7 @@ import { StoreHeader, useStoreContext } from "./stores"
  * pagos, el kardex y las conversaciones; los pedidos de prueba no cuentan. «Cambios y
  * devoluciones» dice, de lo entregado en el periodo, cuánto se pidió cambiar o devolver y por qué
  * vuelve cada producto (tablero 10 de Pedidos); lo
- * que gestorIA propone de la horma se decide en Configuración › Sofi › «Lo que aprendió».
+ * que gestorIA propone de la horma se decide en Ajustes › Sofi › «Lo que aprendió».
  */
 
 type Period = StoreReport["period"]
@@ -77,6 +78,7 @@ function ReportsView() {
   return (
     <>
       <StoreHeader title="Reportes" subtitle="Cómo va la tienda." />
+      <MoneyTabs value="reports" />
       <Argos />
       <ViewTabs
         label="Qué periodo ver"
@@ -478,10 +480,15 @@ function Argos() {
           </h2>
           <p className="text-sm text-muted-foreground">
             Lo de rutina se lo encarga a Sofi sin preguntar. Lo delicado te lo trae a{" "}
-            <Link className="underline" to="/s/$id" params={{ id: store.id }}>
-              Inicio
+            <Link
+              className="underline"
+              to="/s/$id/inbox"
+              params={{ id: store.id }}
+              search={{ view: "store" }}
+            >
+              la Bandeja
             </Link>
-            , en «Te toca».
+            , en «Tu tienda».
           </p>
         </div>
       </div>

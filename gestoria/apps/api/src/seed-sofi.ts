@@ -356,7 +356,7 @@ async function markForPerson(tx: Db, storeId: string, conversationId: string, re
 
 /**
  * Lo que eligió Calzados Rosa para Sofi, «Lo que sabe» y «Lo que aprendió» (tablero 8 de
- * «gestorIA · Configuración, de nuevo»; ADR 0234): el horario de su equipo, tres respuestas y lo
+ * «gestorIA · Ajustes, de nuevo»; ADR 0234): el horario de su equipo, tres respuestas y lo
  * que clientas de verdad preguntaron sin respuesta (cada una en su conversación, con Sofi pasando
  * el chat). Se agrega una vez: si la tienda ya tiene «Lo que sabe», no lo toca.
  */

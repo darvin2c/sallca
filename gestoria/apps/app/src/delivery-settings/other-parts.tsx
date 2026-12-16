@@ -362,7 +362,7 @@ export function OtherParts({
           className="@3xl:col-span-2"
         >
           <p className="-mt-1 text-sm text-muted-foreground">
-            Cada zona elige las suyas. En Despachos, cada día se ordena por franja; un pedido sin
+            Cada zona elige las suyas. En Entregas, cada día se ordena por franja; un pedido sin
             franja sale igual.
           </p>
           {setup.slots.length === 0 ? (
@@ -388,7 +388,7 @@ export function OtherParts({
                         ? `Vale en ${listText(inZones.map((z) => z.name))}`
                         : zones.length
                           ? "Ninguna zona la ofrece"
-                          : "Para los pedidos de Despachos"}
+                          : "Para los pedidos de Entregas"}
                     </span>
                   </li>
                 )

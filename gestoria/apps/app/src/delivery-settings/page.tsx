@@ -21,7 +21,7 @@ import { TryAddress } from "./try-address"
 import { type Opened, ProposalStep, Start, Zones } from "./zones"
 
 /**
- * Configuración › Entregas, con el mapa de OpenStreetMap (lienzo «Entregas con un mapa real»,
+ * Ajustes › Formas de entrega, con el mapa de OpenStreetMap (lienzo «Entregas con un mapa real»,
  * aprobado el 28 nov 2026). Se empieza por el punto de despacho; gestorIA propone cuatro zonas por
  * cercanía y la persona confirma. Después, el mapa con la lista, «Probar una dirección», lo que dice
  * Sofi y lo demás de Entregas, cada parte en su cajón. Lo cambia quien tiene `configuracion`;
@@ -37,7 +37,7 @@ export function DeliveriesPage() {
   return (
     <>
       <StoreHeader
-        title="Entregas"
+        title="Formas de entrega"
         subtitle="Cómo llega el pedido, cuánto cuesta y cuándo. Lo que apagues, Sofi deja de ofrecerlo."
       />
       {setup.isError ? (

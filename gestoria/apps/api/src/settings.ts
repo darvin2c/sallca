@@ -420,7 +420,7 @@ export async function deleteDelivery(appDb: Db, person: Person, storeId: string,
 }
 
 /**
- * «Lo que falta para vender», donde abre Configuración (lienzo «gestorIA · Configuración, de
+ * «Lo que falta para vender», donde abre Ajustes (lienzo «gestorIA · Ajustes, de
  * nuevo», tablero 3): lo guardado en cada apartado, para que la pantalla diga en una línea cómo
  * está cada parte y qué falta. Nada se marca a mano: son los mismos datos que los primeros pasos
  * de Inicio (`setupFactsIn`), más lo de cada apartado. Lo que todavía no existe (los chats, la
@@ -429,7 +429,7 @@ export async function deleteDelivery(appDb: Db, person: Person, storeId: string,
  * Lo ve quien configura la tienda (`configuracion`) y soporte, que solo mira: a soporte no le
  * llegan Sofi ni el plan (no los mira) y a nadie le llegan costos, llaves ni los datos de cobro
  * (números de cuenta, celulares): solo nombres y estados. El plan, solo a quien tiene `plan`, con
- * lo último que se supo de la administración (sin preguntarle: abrir Configuración no la espera).
+ * lo último que se supo de la administración (sin preguntarle: abrir Ajustes no la espera).
  */
 export async function configOverview(appDb: Db, person: Person, storeId: string, now = new Date()) {
   return inStore(appDb, person, storeId, "store.view", async (tx, seat) => {

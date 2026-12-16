@@ -20,6 +20,7 @@ import { DISPATCH_KEY } from "./lib/dispatch"
 import { firstName, HOME_KEY } from "./lib/home"
 import { dayName, nextDay, storeToday, when } from "./lib/orders"
 import { money, moneyInput, readMoney } from "./lib/store"
+import { MoneyTabs } from "./page-tabs"
 import { FactList, FactRow } from "./parts"
 import { StoreHeader, useStoreContext } from "./stores"
 
@@ -27,7 +28,7 @@ import { StoreHeader, useStoreContext } from "./stores"
  * Caja (entrega 3 del lienzo «gestorIA como odentIA», tableros 4, 6 y 23): solo la caja del día,
  * sin turnos ni cierres. Lo cobrado por medio, lo que falta cobrar en las entregas del día y el
  * efectivo que trae cada repartidor, que se recibe con «Recibí». Las cifras son las mismas de
- * Reportes y de Despachos: las calcula el servidor en un solo lugar.
+ * Reportes y de Entregas: las calcula el servidor en un solo lugar.
  */
 
 function previousDay(day: string): string {
@@ -47,7 +48,7 @@ export function CashPage() {
         <EmptyState
           icon={Banknote}
           title="Caja la ven el Dueño y el Administrador"
-          description="Lo que tú atiendes está en Pedidos y en Despachos."
+          description="Lo que tú atiendes está en Pedidos y en Entregas."
           actionLabel="Ir a Pedidos"
           onAction={() => void navigate({ to: "/s/$id/orders", params: { id: store.id } })}
         />
@@ -71,6 +72,7 @@ function CashView() {
   return (
     <>
       <StoreHeader title="Caja" subtitle="Lo cobrado del día y el efectivo de cada repartidor." />
+      <MoneyTabs value="cash" />
       <nav aria-label="Día de la caja" className="flex items-center gap-2">
         <Button
           variant="outline"
@@ -124,8 +126,8 @@ function CashView() {
                 {data.due.orders === 0
                   ? "Nada: lo que sale está pagado."
                   : data.due.orders === 1
-                    ? "En 1 entrega, la misma cifra que dice «Cobrar» en Despachos."
-                    : `En ${data.due.orders} entregas, la misma cifra que dice «Cobrar» en Despachos.`}
+                    ? "En 1 entrega, la misma cifra que dice «Cobrar» en Entregas."
+                    : `En ${data.due.orders} entregas, la misma cifra que dice «Cobrar» en Entregas.`}
               </p>
             </Card>
           </div>
@@ -294,7 +296,7 @@ const OTHER = "otro"
  * quien recibe, con la hora; lo que trae de vuelta queda «De vuelta en la tienda». Va siempre en un
  * cajón aparte (`dock={false}`): lo recibido solo se agrega, no se deshace.
  *
- * Queda lista para que Despachos la abra desde «Por repartidor», con el grupo de Caja.
+ * Queda lista para que Entregas la abra desde «Por repartidor», con el grupo de Caja.
  */
 export function ReceiveCashDrawer({
   group,

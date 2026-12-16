@@ -12,7 +12,7 @@ import { MAX_ORDER_CENTS, type Quote } from "../pricing.js"
 import { addDays, dayIn, startOfDay, weekdayOf } from "../time.js"
 
 /**
- * Lo que la tienda elige para Sofi (tablero 8 de «gestorIA · Configuración, de nuevo»; ADR 0234):
+ * Lo que la tienda elige para Sofi (tablero 8 de «gestorIA · Ajustes, de nuevo»; ADR 0234):
  * cómo habla, qué puede ofrecer, cuándo pasa el chat a una persona y el horario del equipo. Cada
  * opción tiene su frase fija, escrita aquí: la tienda elige, nunca le escribe instrucciones. Lo que
  * el modelo recibe de cada opción es esa frase; lo que puede ofrecer lo frena además cotizar
@@ -282,7 +282,7 @@ export function teamNow(
 /* ----------------------------------------------------- los cambios y las devoluciones */
 
 /**
- * Lo que dice la casilla de Configuración › Sofi a Sofi (decisión 17 del lienzo de Pedidos), con su
+ * Lo que dice la casilla de Ajustes › Sofi a Sofi (decisión 17 del lienzo de Pedidos), con su
  * frase fija. Marcada (como viene), una persona aprueba; desmarcada, Sofi aprueba sola lo que está
  * dentro de la política, es un cambio con stock y cuesta lo mismo. Revisar lo que volvió y devolver
  * el dinero siempre lo hace una persona. En los dos casos el caso es un tema: Sofi sigue contestando.

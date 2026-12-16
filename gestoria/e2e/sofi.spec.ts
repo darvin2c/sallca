@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test"
 import { ACCOUNT, API_PORT, STORE_ID, surface, WEB, type Who } from "./environment"
 
 /**
- * Sofi en Configuración (tablero 8 de «gestorIA · Configuración, de nuevo»; ADR 0234), contra su
+ * Sofi en Ajustes (tablero 8 de «gestorIA · Ajustes, de nuevo»; ADR 0234), contra su
  * servidor y su base de verdad, con el modelo de desarrollo (responde por reglas, sin la red):
  * - Cómo habla se elige con un ejemplo de cada tono, y la prueba dice «Por qué» con lo elegido.
  *   La prueba es la de la clienta (el chat, la vitrina y el pago de prueba), con un producto que se

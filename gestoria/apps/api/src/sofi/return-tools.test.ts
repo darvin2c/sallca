@@ -2,7 +2,7 @@
  * Sofi y los cambios, las devoluciones y los reclamos (lienzo de Pedidos, decisiones 16, 17, 22 y
  * 26), contra una base real y con sus herramientas de verdad, sin modelo: cita la política con frases
  * fijas, deja el cambio armado como un tema sin pasar la conversación, ofrece en el orden de la
- * política si no hay stock, la casilla de Configuración › Sofi decide quién aprueba, anota un reclamo
+ * política si no hay stock, la casilla de Ajustes › Sofi decide quién aprueba, anota un reclamo
  * como un tema y suma al tema lo que la clienta pregunta. Lo que dice Sofi lo mide `eval:sofi`.
  */
 import { randomUUID } from "node:crypto"

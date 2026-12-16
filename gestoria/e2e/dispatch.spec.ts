@@ -238,7 +238,7 @@ test("el día por etapas: lo que te toca, lo que no se entregó en su franja, lo
   await as("rosa")
   await page.setViewportSize(DESKTOP)
   await page.goto(`${BASE}/dispatch`)
-  await expect(page.getByRole("heading", { name: "Despachos", level: 1 })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Entregas", level: 1 })).toBeVisible()
   // Hoy, en la fila de arriba, con «Día | Semana» y las vistas «Mapa · Etapas · Repartidores»;
   // Etapas es la de siempre.
   await expect(page.getByText(/^Hoy, /)).toBeVisible()
@@ -329,7 +329,7 @@ test("el día por etapas: lo que te toca, lo que no se entregó en su franja, lo
   await as("lucia")
   await page.setViewportSize(DESKTOP)
   await page.reload()
-  await expect(page.getByRole("heading", { name: "Despachos", level: 1 })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Entregas", level: 1 })).toBeVisible()
   await expect(page.getByRole("link", { name: "Caja" })).toHaveCount(0)
 })
 
@@ -425,7 +425,7 @@ test("el diseño nuevo: Etapas, Repartidores y Mapa, la semana, «Te toca» en e
   await expect(page).toHaveURL(/action=confirm/)
 })
 
-test("«Te toca en entregas · N» de la Bandeja es la columna de Despachos: sus chats, las sin chat y el volver", async ({
+test("«Te toca» de la Bandeja trae el chat de un pedido de Entregas, las sin chat y el volver", async ({
   page,
 }) => {
   await as("rosa")
@@ -467,24 +467,14 @@ test("«Te toca en entregas · N» de la Bandeja es la columna de Despachos: sus
     const cards = await column.locator("[data-delivery]").count()
     expect(cards).toBeGreaterThanOrEqual(2)
 
-    // La Bandeja dice el mismo número.
+    // En la Bandeja, «Te toca» trae el chat de Eliana con su paso y lo que toca; los pedidos sin
+    // chat se cuentan abajo, con el enlace a Entregas.
     await page.goto(`${BASE}/inbox`)
-    const chip = page.getByRole("button", { name: /^Te toca en entregas/ })
-    await expect(chip).toHaveText(`Te toca en entregas · ${cards}`)
-    await expect(chip).toHaveAttribute("aria-pressed", "false")
-    await chip.click()
-    await expect(chip).toHaveAttribute("aria-pressed", "true")
-
-    // Solo los chats de esos pedidos: Eliana; los demás pedidos, sin chat, van a Despachos.
-    const chats = page.getByRole("button", { name: /Messenger|WhatsApp/ }).filter({
-      has: page.locator("strong"),
-    })
+    await expect(page.getByRole("tab", { name: /^Te toca/ })).toHaveAttribute("aria-selected", "true")
+    const chats = page.getByRole("button", { name: /Eliana de Entregas/ })
     await expect(chats).toHaveCount(1)
-    await expect(chats.first()).toContainText("Eliana de Entregas")
-    await expect(chats.first()).toContainText(elena.number)
-    const more = page.getByRole("link", {
-      name: `${cards - 1} más sin chat: míralas en Despachos ›`,
-    })
+    await expect(chats.first()).toContainText("Pago por confirmar: Ver y confirmar")
+    const more = page.getByRole("link", { name: /más sin chat: míralas en Entregas ›$/ })
     await expect(more).toBeVisible()
 
     // Abrir el chat enseña el pedido de la misma columna.
@@ -495,18 +485,18 @@ test("«Te toca en entregas · N» de la Bandeja es la columna de Despachos: sus
     // El enlace lleva a Despachos.
     await more.click()
     await expect(page).toHaveURL(/\/dispatch/)
-    await expect(page.getByRole("heading", { name: "Despachos", level: 1 })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Entregas", level: 1 })).toBeVisible()
 
-    // De Despachos al chat y de vuelta: «Volver a Despachos» deja la pantalla como estaba.
+    // De Despachos al chat y de vuelta: «Volver a Entregas» deja la pantalla como estaba.
     await cardOf(page, elena.number)
       .getByRole("button", { name: /^Abrir: Eliana/ })
       .click()
     await drawerOf(page, elena.number).getByRole("button", { name: "Escribirle" }).click()
     await expect(page).toHaveURL(/\/inbox\?.*from=dispatch/)
     await expect(page.getByRole("region", { name: "Mensajes" })).toContainText("sandalias")
-    await page.getByRole("button", { name: /^Volver a Despachos/ }).click()
+    await page.getByRole("button", { name: /^Volver a Entregas/ }).click()
     await expect(page).toHaveURL(/\/dispatch/)
-    await expect(page.getByRole("heading", { name: "Despachos", level: 1 })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Entregas", level: 1 })).toBeVisible()
   } finally {
     if (elena.id) await send("POST", `/orders/${elena.id}/cancel`, { reason: "Fin del recorrido" })
     await fetch(`${ACCOUNT}/__inbox`, { method: "DELETE" })

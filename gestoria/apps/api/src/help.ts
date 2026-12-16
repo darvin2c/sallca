@@ -25,15 +25,24 @@ export const HELP_SCREENS = {
     path: "/inbox",
     opens: "sales.handle",
     purpose:
-      "Leer y contestar los chats de la tienda, ver quién atiende y revisar el pedido junto a la conversación.",
-    terms: ["bandeja", "chats", "atender yo", "devolver a sofi"],
+      "El inicio de la tienda: cada clienta en su fila con el paso de su pedido y lo que te toca, «Tu tienda» con lo que no es de una clienta, el chat con su caja de escribir y, al lado, su pedido y su ficha.",
+    terms: [
+      "bandeja",
+      "chats",
+      "te toca",
+      "todos",
+      "tu tienda",
+      "atender yo",
+      "atiendes tú",
+      "devolver a sofi",
+    ],
   },
   inicio: {
-    label: "Inicio",
+    label: "Tu tienda",
     path: "/",
     opens: "sales.handle",
     purpose:
-      "Lo que toca hacer hoy en la tienda, con las cifras del día, y los primeros pasos de una tienda que empieza.",
+      "La primera fila de la Bandeja: lo de la tienda que no es de una sola clienta (el efectivo por recibir, reponer, lo que Sofi no supo, una clienta repetida, lo que Argos espera) y los primeros pasos de una tienda que empieza.",
     terms: [
       "inicio",
       "hoy",
@@ -66,7 +75,7 @@ export const HELP_SCREENS = {
     ],
   },
   despachos: {
-    label: "Despachos",
+    label: "Entregas",
     path: "/dispatch",
     opens: "deliveries",
     purpose:
@@ -332,14 +341,14 @@ export const HELP_SCREENS = {
       "recuperar clientas",
     ],
   },
-  // Configuración, al pie del menú: abre en «Lo que falta» y cada apartado lo abre quien puede
+  // Ajustes, al pie del menú: abre en «Lo que falta» y cada apartado lo abre quien puede
   // cambiarlo.
   configuracion: {
     label: "Lo que falta",
     path: "/settings",
     opens: "settings",
     purpose:
-      "La entrada de Configuración: lo que falta para vender, cada cosa con su botón, cómo está cada parte y el buscador de Configuración.",
+      "La entrada de Ajustes: lo que falta para vender, cada cosa con su botón, cómo está cada parte y el buscador de Ajustes.",
     terms: ["configuración", "lo que falta", "qué me falta", "ajustes", "buscar en configuración"],
   },
   datos: {
@@ -767,7 +776,7 @@ export interface HelpFaq {
   screen: HelpScreen
   /**
    * Se sugiere solo a quien NO tiene `needs`: la pregunta es por qué no puede (como Ventas en
-   * Configuración). Su respuesta lleva a quién pedírselo (`restrictionFor`).
+   * Ajustes). Su respuesta lleva a quién pedírselo (`restrictionFor`).
    */
   forWhoCannot?: true
 }
@@ -807,7 +816,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué veo en un chat de WhatsApp?",
         a: [
           "Cada cosa se ve como lo que es: el carrusel que mandó Sofi con sus productos y precios, la lista para elegir talla o zona, el botón «Ver mi pedido», «Tocó» con lo que la clienta tocó, su ubicación con «Abrir en el mapa» y el carrito de WhatsApp con sus productos y lo que se agotó. La ubicación queda en su pedido con reparto que todavía no sale, y debajo dice en cuál; el carrito que todavía no es pedido trae «Anotar este carrito».",
-          "Encima de la caja tienes atajos, en WhatsApp, Instagram y Messenger: «Enviarle el enlace de su pedido» le manda la página de su pedido (si el chat tiene uno) y «Pedirle el pago» le escribe lo que falta pagar con esa misma página, donde elige entre las formas de cobro que configuraste (solo sale si un pedido del chat debe algo). Solo en WhatsApp está «Pedir ubicación», con el botón para que la clienta la envíe con un toque. Al usarlos, el chat queda a tu cargo. Ahí mismo dice hasta cuándo puedes escribirle sin un mensaje aprobado.",
+          "En la caja de escribir, el «+» junta lo que haces con la clienta: «Vender» abre la caja de «Vender» al lado del chat, con ella elegida; «Pedirle el pago» le escribe lo que falta pagar con la página de su pedido, donde elige entre las formas de cobro que configuraste (solo sale si un pedido del chat debe algo); «Enviarle el enlace de su pedido» le manda esa página (si el chat tiene uno); «Pedirle la ubicación», solo en WhatsApp, le manda el botón para enviarla con un toque, y «Mensaje aprobado» abre los de WhatsApp. Al usarlos, el chat queda a tu cargo. Arriba de la caja dice hasta cuándo puedes escribirle sin un mensaje aprobado.",
           "Pasadas 24 horas desde su último mensaje, WhatsApp solo deja escribirle con un mensaje aprobado: toca «Elegir mensaje aprobado», elige uno y llena sus datos viendo «Así le llega»; pasa a la caja para que lo revises y lo envíes. Si lleva el botón del pedido, abre la página del último pedido del chat. Si WhatsApp está desconectado, arriba de la Bandeja lo dice: quien conectó el número lo vuelve a conectar.",
         ],
         needs: "sales.handle",
@@ -829,8 +838,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "attend-chat",
         q: "¿Cómo atiendo un chat sin que Sofi responda a la vez?",
         a: [
-          "En Bandeja, abre el chat y elige «Atender yo». Si escribes una respuesta, el chat también queda a tu cargo. «Devolver a Sofi» le deja atender los siguientes mensajes. Al cambiar de chat, el texto que estabas escribiendo queda como borrador.",
-          "En la caja, Enter envía y Mayús+Enter baja de línea. Con el clip adjuntas una foto, un audio o un documento: al responder sale primero el archivo y después el texto. Con el micrófono dictas la respuesta en Chrome. Las fotos y los audios de la clienta se ven y se escuchan en el chat sin abrirlos aparte.",
+          "En Bandeja, abre el chat y, en la caja de escribir, toca «Sofi atiende»: cambia a «Atiendes tú» y Sofi deja de responder en ese chat. Si escribes una respuesta, el chat también queda a tu cargo. Tócalo otra vez para devolvérselo a Sofi. Un chat cerrado se vuelve a abrir con «Atender yo», arriba. Al cambiar de chat, el texto que estabas escribiendo queda como borrador.",
+          "En la caja, Enter envía (o la flecha) y Mayús+Enter baja de línea. Con el clip adjuntas una foto, un audio o un documento: al responder sale primero el archivo y después el texto. Con el micrófono dictas la respuesta en Chrome. Las fotos y los audios de la clienta se ven y se escuchan en el chat sin abrirlos aparte.",
           "En el celular, abre «Clienta y pedido» para revisar la captura y confirmar el pago o marcar «No coincide». Si un envío figura en duda, revisa el chat en el canal antes de escribir de nuevo.",
         ],
         needs: "sales.handle",
@@ -853,15 +862,15 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
   },
   {
     id: "inicio",
-    title: "Inicio",
+    title: "Tu tienda",
     faqs: [
       {
         id: "te-toca",
         q: "¿Qué me toca hacer hoy?",
         a: [
-          "En Inicio, «Te toca», primero: cada pedido que necesita a una persona va en una tarjeta, con lo que toca y su botón: «Ver y confirmar» un Yape o Plin, «Empacar» lo que sale, «Elegir cómo sale» si gestorIA no encontró un repartidor libre, «Pasar a…» lo que no se entregó o anotar el número de envío de la agencia. La tarjeta y su botón abren el pedido con lo que toca, y ahí se confirma.",
-          "Debajo, dos fichas que quizá son la misma clienta se miran con «Comparar»; lo que Sofi no supo de un producto, con «Responder»; lo que se acabó y alguien pidió, con «Registrar una entrada», y el efectivo cobrado en la puerta que nadie recibió todavía, con «Ir a Caja» (lo ve quien ve Caja). Lo que gestorIA o Sofi hacen solas no aparece en «Te toca»: lo ves en el seguimiento de cada pedido.",
-          "Después van las cifras del día, con la hora de la tienda: «Cobrado hoy», «Por confirmar», «Falta cobrar» y «Sale hoy», que abre Despachos. Lo que está por confirmar no se suma a lo que falta cobrar. Los montos del día los ve quien puede ver Reportes; quien atiende ve lo que le toca, sin los totales.",
+          "La tienda abre en la Bandeja. En «Te toca» está cada clienta que necesita a una persona, en su fila, con el paso de su pedido y lo que toca: «Ver y confirmar» un Yape o Plin, «Empacar» lo que sale, «Elegir cómo sale» si gestorIA no encontró un repartidor libre, «Pasar a…» lo que no se entregó o anotar el número de envío de la agencia. También sale ahí quien te dejó un mensaje. Al abrir la fila ves su chat y, al lado, su pedido con lo que toca y su botón; ahí se confirma.",
+          "Arriba de la lista, «Tu tienda» junta lo que no es de una sola clienta: dos fichas que quizá son la misma clienta («Comparar»), lo que Sofi no supo de un producto («Responder»), lo que se acabó y alguien pidió («Registrar una entrada»), el efectivo cobrado en la puerta que nadie recibió todavía («Ir a Caja», para quien ve Caja) y lo que Argos espera. Lo que gestorIA o Sofi hacen solas no aparece en «Te toca»: lo ves en el seguimiento de cada pedido.",
+          "En «Todos» están todos los chats, también los que Sofi atiende sola y los cerrados. Las cifras del día están en Dinero, para quien puede ver Caja o Reportes.",
         ],
         needs: "sales.handle",
         screen: "inicio",
@@ -870,7 +879,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "primeros-pasos",
         q: "Acabo de crear mi tienda, ¿qué me falta para vender?",
         a: [
-          "En computadora lo ves en el menú de la izquierda, en «Lo que falta» (lo puedes comprimir a una línea o volver a abrir cuando quieras); en el celular sale arriba en Inicio, en «Lo que falta para vender». Cada paso abre su apartado con una línea corta arriba que te recuerda qué toca hacer.",
+          "En computadora lo ves en el menú de la izquierda, en «Lo que falta» (lo puedes comprimir a una línea o volver a abrir cuando quieras); en el celular sale en la Bandeja, en «Tu tienda», en «Lo que falta para vender». Cada paso abre su apartado con una línea corta arriba que te recuerda qué toca hacer.",
           "Los pasos se marcan solos apenas guardas en cada apartado: nadie los marca a mano. Puedes vender sin terminarlos y, cuando no queda ninguno pendiente, el bloque desaparece y te avisa «Tu tienda está lista para vender».",
         ],
         needs: "settings",
@@ -930,7 +939,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo elijo cómo habla Sofi y qué puede ofrecer?",
         a: [
           "En el menú, en Tus agentes, en Sofi, cada parte tiene su «Cambiar». En «Cómo habla» eliges su tono viendo un ejemplo de cada uno (cercana, amable y formal o directa), si trata de tú o de usted, los emojis y cómo se presenta. En «Qué ofrece» marcas lo que puede ofrecer para cerrar: envío gratis, un descuento, un regalo o una rebaja si lleva dos.",
-          "En «Cuándo te deja un mensaje» eliges si te deja el mensaje marcado cuando la clienta está molesta o cuando el pedido pasa de un monto (Sofi nunca se calla: sigue contestando lo demás), quién aprueba los cambios dentro de tu política (una persona o Sofi) y qué hace fuera de tu horario de atención: sigue vendiendo o espera a una persona. El horario se cambia en Configuración, en Datos de la tienda. Con «Pausar» deja de atender y tus chats esperan a una persona; en pausa, ese botón dice «Encender» y la vuelve a poner a atender. Guardar un cambio no la enciende ni la pausa. Si otra persona cambió a Sofi mientras tenías un «Cambiar» abierto, al guardar te lo dice: ciérralo y vuelve a abrirlo para ver lo nuevo.",
+          "En «Cuándo te deja un mensaje» eliges si te deja el mensaje marcado cuando la clienta está molesta o cuando el pedido pasa de un monto (Sofi nunca se calla: sigue contestando lo demás), quién aprueba los cambios dentro de tu política (una persona o Sofi) y qué hace fuera de tu horario de atención: sigue vendiendo o espera a una persona. El horario se cambia en Ajustes, en Datos de la tienda. Con «Pausar» deja de atender y tus chats esperan a una persona; en pausa, ese botón dice «Encender» y la vuelve a poner a atender. Guardar un cambio no la enciende ni la pausa. Si otra persona cambió a Sofi mientras tenías un «Cambiar» abierto, al guardar te lo dice: ciérralo y vuelve a abrirlo para ver lo nuevo.",
           "Lo que no se elige: ofrece una sola vez, a cambio de pagar en 24 horas (o en las horas de separado de tu tienda, si son menos), nunca baja del mínimo de cada producto y con pago al recibir no hay oferta.",
         ],
         needs: "settings",
@@ -940,7 +949,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "politica-de-cambios",
         q: "¿Cómo pongo mi política de cambios y devoluciones?",
         a: [
-          "En Configuración, en «Cambios y devoluciones». En «Si se arrepiente» hay dos tarjetas, cada una con su interruptor de sí o no: «Cambio», cuando se lleva otro producto (otra talla, color o modelo), y «Devolución», cuando devuelve el producto y recupera lo que pagó. Debajo, «Cómo lo devuelve» y «Productos con otra regla». Aparte, en «Garantía», la de la tienda, para lo que le llegó fallado. Al final, la «Nota para tu clienta».",
+          "En Ajustes, en «Cambios y devoluciones». En «Si se arrepiente» hay dos tarjetas, cada una con su interruptor de sí o no: «Cambio», cuando se lleva otro producto (otra talla, color o modelo), y «Devolución», cuando devuelve el producto y recupera lo que pagó. Debajo, «Cómo lo devuelve» y «Productos con otra regla». Aparte, en «Garantía», la de la tienda, para lo que le llegó fallado. Al final, la «Nota para tu clienta».",
           "Viene la recomendada para lo que vendes. Encender o apagar una tarjeta vale al momento, con lo que tenías elegido, y el aviso dice qué quedó, con «Deshacer». Apagada, «Editar» igual la abre y «Guardar y encender» guarda lo que elijas. En «Cambio» eliges hasta cuándo, cuánto le cuesta a ella y qué pasa si lo nuevo cuesta más o menos; en «Devolución», hasta cuándo, cómo recupera lo que pagó y quién paga el recojo. «Así lo leerá tu clienta» cambia mientras eliges.",
           "Hasta que toques «Usar esta política», Sofi no promete cambios ni devoluciones y tu tienda en línea no muestra nada de cambios. Desde entonces, tu clienta lee lo mismo en tu tienda en línea, el carrito, su pedido y con Sofi. Los cambios ya aprobados no cambian.",
           "«Productos con otra regla»: con «Agregar una regla» eliges a quién (una categoría, un producto o «Lo que se vendió en oferta») y cuál: «Ni cambio ni devolución», «Solo cambio» u «Otro plazo», que vale para el cambio y la devolución que tengas encendidos. Cada regla es una fila con su «Editar», donde también está «Quitar la regla». «✦ Mejorar» ordena tu nota con IA; si la nota promete algo que tu política no da, te avisa y no se muestra.",
@@ -953,7 +962,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "garantia",
         q: "¿Cómo pongo la garantía?",
         a: [
-          "La de la tienda se pone una sola vez en Configuración, en «Cambios y devoluciones», en «Garantía», con «Editar»: Sin garantía, 7 días, 30 días, 3 meses, 6 meses, 1 año u «Otro» (un número en días, meses o años). Con «Qué cubre» (opcional) escribes lo que cubre, como «Fallas de fábrica»: tu clienta y Sofi lo leen con tus palabras. Si le llegó fallado, eliges qué le ofreces: cambiárselo o devolverle su dinero (elige ella), solo cambiárselo, o que lo revise una persona de tu equipo. Vale para todos tus productos, aunque no aceptes cambios ni devoluciones.",
+          "La de la tienda se pone una sola vez en Ajustes, en «Cambios y devoluciones», en «Garantía», con «Editar»: Sin garantía, 7 días, 30 días, 3 meses, 6 meses, 1 año u «Otro» (un número en días, meses o años). Con «Qué cubre» (opcional) escribes lo que cubre, como «Fallas de fábrica»: tu clienta y Sofi lo leen con tus palabras. Si le llegó fallado, eliges qué le ofreces: cambiárselo o devolverle su dinero (elige ella), solo cambiárselo, o que lo revise una persona de tu equipo. Vale para todos tus productos, aunque no aceptes cambios ni devoluciones.",
           "Un producto puede tener otra: en su ficha, en «Datos», la línea «Garantía» dice la de la tienda. Tócala para elegir «Otra para este producto» (con su plazo y lo que cubre) o «Sin garantía». Cambiarla queda en «Quién cambió qué».",
           "La garantía que vale para un producto es la suya o, si dice «La de la tienda», la de la tienda: una sola cuenta. Sofi la dice tal cual y nunca promete otra cosa; en tu vitrina sale «Garantía: 18 meses». Mientras no elijas la garantía de la tienda, nada se afirma: la vitrina no muestra la línea, Sofi dice que lo consulta contigo y el pedido no copia ninguna. Cada pedido guarda la garantía con que se vendió: si la cambias después, no cambia lo ya vendido, y un reclamo por falla se revisa con ella.",
         ],
@@ -974,7 +983,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "horario-de-atencion",
         q: "¿Dónde pongo el horario de atención?",
         a: [
-          "En Configuración, en Datos de la tienda, en «Contacto»: enciende «Horario de atención» y elige los días y las horas. Sofi lo usa para decir cuándo responde una persona, y «Lo que sabe» lo muestra.",
+          "En Ajustes, en Datos de la tienda, en «Contacto»: enciende «Horario de atención» y elige los días y las horas. Sofi lo usa para decir cuándo responde una persona, y «Lo que sabe» lo muestra.",
           "Qué hace Sofi fuera de ese horario (sigue vendiendo o espera a una persona) se elige en Tus agentes, en Sofi, «Cuándo te deja un mensaje». No es el horario en que Sofi le escribe primero a una clienta: ese está en Argos, en «Reglas», «Horario para escribir primero».",
         ],
         needs: "settings",
@@ -1067,7 +1076,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "cajon-pedido",
         q: "¿Dónde confirmo lo que toca con un pedido?",
         a: [
-          "En su cajón, que abren los botones de Inicio, de Pedidos, de la página del pedido y de Despachos: a la izquierda el pedido y a la derecha lo que toca, con su imagen grande (la captura del pago, lo que va en el paquete). En el celular, primero lo que toca y los botones abajo. Ningún botón cambia algo sin que lo confirmes ahí.",
+          "En su cajón, que abren los botones de la Bandeja, de Pedidos, de la página del pedido y de Entregas: a la izquierda el pedido y a la derecha lo que toca, con su imagen grande (la captura del pago, lo que va en el paquete). En el celular, primero lo que toca y los botones abajo. Ningún botón cambia algo sin que lo confirmes ahí.",
           "Al confirmar un pago, cambiar el pedido o pasarlo a otro día, «Que Sofi le avise» viene marcada y muestra el texto del aviso; si la desmarcas, a la clienta no le llega nada. Mientras WhatsApp no esté conectado, el aviso queda escrito en el pedido, sin enviar.",
         ],
         needs: "sales.handle",
@@ -1167,7 +1176,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "Anulé un pedido que ya estaba pagado, ¿qué pasa con el dinero?",
         a: [
           "Al tocar «Anular el pedido», el cajón dice cuánto pagó y cuánto falta devolver. Si ya se lo devolviste, elige «Ya se lo devolví» y con qué (Yape, Plin, transferencia o la pasarela, desde su panel): queda anotado. Si no, «Se lo devuelvo después»: queda en «Te toca» con «Anotar la devolución» hasta que lo anotes. gestorIA no mueve el dinero: lo devuelves tú.",
-          "Si era al recibir con adelanto y no lo quiso o no pagó, tu regla del adelanto (Configuración, Cobros) dice cuánto te quedas; esta vez puedes «Devolverle todo esta vez». Con «Que Sofi le avise», a la clienta le queda el aviso con lo devuelto. Reportes resta lo devuelto de lo cobrado.",
+          "Si era al recibir con adelanto y no lo quiso o no pagó, tu regla del adelanto (Ajustes, Cobros) dice cuánto te quedas; esta vez puedes «Devolverle todo esta vez». Con «Que Sofi le avise», a la clienta le queda el aviso con lo devuelto. Reportes resta lo devuelto de lo cobrado.",
         ],
         needs: "payments.confirm",
         screen: "pedidos",
@@ -1217,7 +1226,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo le mando un link de pago?",
         a: [
           "En el pedido por pagar, en el menú ⋯, «Copiar enlace del pedido»: es la página de su pedido en tu vitrina, donde paga en línea con tu pasarela. Pégalo en la conversación. Cuando paga, el pedido pasa a pagado solo.",
-          "Si no aparece el botón, falta conectar Mercado Pago en Configuración, en Integraciones, o venció el precio acordado.",
+          "Si no aparece el botón, falta conectar Mercado Pago en Ajustes, en Integraciones, o venció el precio acordado.",
         ],
         needs: "sales.handle",
         screen: "pedidos",
@@ -1226,7 +1235,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "cobrar-al-recibir",
         q: "¿Cómo anoto lo que cobré al entregar?",
         a: [
-          "En Despachos, «Cobrar y entregar» (en el pedido, en el menú ⋯, también «Cobrar y entregar»): con qué te pagaron (efectivo o el POS de la tienda, pidiendo primero la foto del voucher; si no puedes tomarla, puedes entregar igual y queda marcado «Sin foto del voucher» para revisarlo en Caja) y cuánto. Si pagó una parte con cada medio, «Agregar otro medio».",
+          "En Entregas, «Cobrar y entregar» (en el pedido, en el menú ⋯, también «Cobrar y entregar»): con qué te pagaron (efectivo o el POS de la tienda, pidiendo primero la foto del voucher; si no puedes tomarla, puedes entregar igual y queda marcado «Sin foto del voucher» para revisarlo en Caja) y cuánto. Si pagó una parte con cada medio, «Agregar otro medio».",
           "En efectivo, «Recibí (opcional)» viene lleno con lo que dijo que paga: lo cobrado es lo que faltaba y el vuelto queda en su historia.",
           "Sin pago confirmado no se entrega: lo cobrado tiene que ser todo lo que falta, sin el vuelto. Si pagó con una billetera al número de la tienda, anota su captura en el pedido; si ya la mandó, al entregar ves la captura y «Ver y confirmar» en el mismo cajón. Lo cobrado queda a nombre de quien llevó el pedido y, el efectivo, por recibir en Caja.",
         ],
@@ -1313,7 +1322,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "despachos",
         q: "¿Dónde veo qué sale cada día y quién lo lleva?",
         a: [
-          "En Despachos: abre en el día de hoy. Arriba, las flechas cambian de día y «Día | Semana» cambia a la semana entera, un día por columna; tocar un día lo abre. La barra dice cuántas se entregaron de todas las del día.",
+          "En Entregas: abre en el día de hoy. Arriba, las flechas cambian de día y «Día | Semana» cambia a la semana entera, un día por columna; tocar un día lo abre. La barra dice cuántas se entregaron de todas las del día.",
           "El día se mira de tres formas: «Etapas», una columna por etapa (Te toca en entregas, Por empacar, Listas para salir, En camino y Entregadas); «Repartidores», una columna por repartidor con sus paradas en orden, primero «Sin repartidor»; y «Mapa», con la lista a la izquierda, los repartidores a la derecha y cada parada que trae su ubicación. Las dos listas del mapa se minimizan para verlo entero.",
           "Lo que te toca va arriba, en «Te toca en entregas», y no se repite en su etapa. Empacar va en «Por empacar», con su botón.",
           "Cada repartidor dice dónde va («Va donde Rocío Vega»), cuántas lleva entregadas y si no comparte su ubicación, con «Escribirle». En el mapa, tocar una parada o su nombre abre su pedido al lado de la lista, y la lista baja hasta él y lo marca.",
@@ -1338,7 +1347,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "Cada entrega es una tarjeta: arriba el pedido, abajo lo que toca. Si te toca algo, tiene su botón («Empacar», «Ver y confirmar», «Elegir cómo sale», «Pasar a otro día»); si no, dice qué sigue solo y quién lo hace.",
           "Tocar la tarjeta abre el pedido; su botón abre además lo que toca hacer, en su propia caja a la izquierda del pedido. Ahí se confirma: ningún botón cambia algo solo. Cada caja se cierra con su ×, y Escape cierra primero la acción. En el celular, primero va la acción, con «Ver el pedido» para ir al pedido.",
-          "En el cajón, «Escribirle» lleva a la conversación de la Bandeja donde se vendió, con el pedido a la vista; desde ahí se hace casi todo lo del pedido. Arriba del chat, «Volver a Despachos» te deja en la misma vista y el mismo día. En la Bandeja, el filtro «Te toca en entregas» muestra los chats con un pedido que te toca, con la misma cifra que Despachos. Sale si el pedido tiene chat y tu rol atiende chats.",
+          "En el cajón, «Escribirle» lleva a la conversación de la Bandeja donde se vendió, con el pedido a la vista; desde ahí se hace casi todo lo del pedido. Arriba del chat, «Volver a Entregas» te deja en la misma vista y el mismo día. En la Bandeja, el filtro «Te toca en entregas» muestra los chats con un pedido que te toca, con la misma cifra que Entregas. Sale si el pedido tiene chat y tu rol atiende chats.",
           "Si la clienta paga en efectivo y dijo con cuánto, la tarjeta dice «Lleva vuelto de» y cuánto. Lo que no quiso o no pagó dice «Vuelve a la tienda» con el viaje que va a su saldo, y cuando Caja lo recibe, «De vuelta en la tienda».",
         ],
         needs: "deliveries",
@@ -1402,7 +1411,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
           "En el cajón del pedido en camino, en ⋯, «No se entregó»: elige qué pasó, «No estaba», «No quiso recibirlo» o «No pagó en la puerta». Antes de confirmar ves lo que pasa con el pedido y con el viaje; nada se anula y lo pagado sigue pagado.",
           "Si no estaba, eliges por qué, cuándo va, en qué franja y quién lo lleva: el pedido dice «No se entregó» hasta ese día y, ese día, vuelve a «Preparando». Si no lo quiso o no pagó, vuelve a la tienda con quien lo llevaba (puedes anotar lo que dijo): dice «Vuelve a la tienda» y, cuando Caja lo recibe, «De vuelta en la tienda». Si lo quiere otro día, «Pasar a…»; si no, se anula.",
           "Con «Que Sofi le avise», ves el texto antes de confirmar: le dice cuándo va o le pregunta si lo quiere otro día. Si tu regla dice que el viaje lo paga la clienta, queda como un cargo en su saldo, y el aviso lo dice.",
-          "Hasta que vuelva a salir, aparece primero en Despachos, en «No se entregó», con su motivo y lo que hay que cobrar.",
+          "Hasta que vuelva a salir, aparece primero en Entregas, en «No se entregó», con su motivo y lo que hay que cobrar.",
         ],
         needs: "deliveries",
         screen: "despachos",
@@ -1422,7 +1431,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "feriado",
         q: "¿Cómo marco un feriado?",
         a: [
-          "En Configuración › Entregas, en «Feriados»: el día y su nombre. Ese día la tienda no reparte: Sofi no lo ofrece y gestorIA no le asigna repartidor. En Despachos el día dice «Feriado».",
+          "En Ajustes › Formas de entrega, en «Feriados»: el día y su nombre. Ese día la tienda no reparte: Sofi no lo ofrece y gestorIA no le asigna repartidor. En Entregas el día dice «Feriado».",
           "Lo que ya salía ese día queda en «Te toca» con «Pasar a otro día», con el primer día que repartes ya propuesto. Nada se mueve solo.",
         ],
         needs: "settings",
@@ -1432,7 +1441,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "franja-llena",
         q: "¿Qué pasa si una franja se llena?",
         a: [
-          "En Configuración › Equipo y repartidores, cada repartidor puede tener su cupo: cuántas entregas lleva como mucho en una franja. Cuando todos los que salen ese día tienen su cupo, la franja dice «Llena». Sin cupo, no hay aviso.",
+          "En Ajustes › Equipo y repartidores, cada repartidor puede tener su cupo: cuántas entregas lleva como mucho en una franja. Cuando todos los que salen ese día tienen su cupo, la franja dice «Llena». Sin cupo, no hay aviso.",
           "Avisa, no prohíbe: al pasarle una más, «Pasar a…» te dice cuántas lleva cada uno. gestorIA no le asigna sola a quien ya tiene su cupo.",
         ],
         needs: "deliveries",
@@ -1442,7 +1451,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "no-viene",
         q: "¿Qué hago si un repartidor no viene?",
         a: [
-          "En Despachos, en «Repartidores», en el ⋯ de su nombre: «no viene hoy» (también en el ⋯ del cajón de una de sus entregas). Arriba de su columna, gestorIA propone cómo repartir sus entregas de hoy: a otro con lugar lo que cabe y lo demás al día siguiente que repartes, en la misma franja, nunca a un feriado.",
+          "En Entregas, en «Repartidores», en el ⋯ de su nombre: «no viene hoy» (también en el ⋯ del cajón de una de sus entregas). Arriba de su columna, gestorIA propone cómo repartir sus entregas de hoy: a otro con lugar lo que cabe y lo demás al día siguiente que repartes, en la misma franja, nunca a un feriado.",
           "Revísalo («Ver cada entrega») y toca «Hacerlo así»: antes no se mueve nada; «Cancelar» lo deja como estaba. «Que Sofi le avise» viene marcada para las que cambian de día. Si al final vino, en el mismo ⋯, «Sí vino».",
         ],
         needs: "deliveries",
@@ -1796,7 +1805,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué es un mensaje marcado en la Bandeja y cómo lo respondo?",
         a: [
           "Sofi nunca se calla. Lo que no puede responder ella (la clienta pide hablar con una persona, un reclamo, algo que no sabe o lo que elegiste en «Cuándo te deja un mensaje») queda marcado en ese mensaje de la clienta, y Sofi le dice que eso se lo responde una persona del equipo y sigue contestando lo demás. Un mismo chat puede tener varios mensajes marcados.",
-          "El chat pasa a «Te esperan» y en la lista dice «1 mensaje para ti». Al abrirlo, cada mensaje marcado trae su «Responder»: tócalo y escribe. Tu respuesta sale citando ese mensaje (en WhatsApp, Instagram y Messenger la clienta la ve como respuesta a lo que escribió) y el mensaje se desmarca. Si lo marcado es algo que Sofi no supo, y puedes configurar la tienda, la caja trae la casilla «Que Sofi lo sepa para todas» (marcada): además de enviar, tu respuesta queda en Sofi › «Lo que sabe» con la pregunta de la clienta, y ahí la cambias o la quitas; si no la quieres, desmárcala. Responder lo marcado no le quita el chat a Sofi; para atender tú todo el chat está «Atender yo». Si ya lo resolviste por otro lado, «Ya está resuelto» lo desmarca sin escribirle (te pide confirmarlo, por si fue un clic sin querer), y «Cerrar chat» desmarca todo lo del chat.",
+          "El chat pasa a «Te toca» y en la lista dice «1 mensaje para ti». Al abrirlo, cada mensaje marcado trae su «Responder»: tócalo y escribe. Tu respuesta sale citando ese mensaje (en WhatsApp, Instagram y Messenger la clienta la ve como respuesta a lo que escribió) y el mensaje se desmarca. Si lo marcado es algo que Sofi no supo, y puedes configurar la tienda, la caja trae la casilla «Que Sofi lo sepa para todas» (marcada): además de enviar, tu respuesta queda en Sofi › «Lo que sabe» con la pregunta de la clienta, y ahí la cambias o la quitas; si no la quieres, desmárcala. Responder lo marcado no le quita el chat a Sofi; para atender tú todo el chat está «Atender yo». Si ya lo resolviste por otro lado, «Ya está resuelto» lo desmarca sin escribirle (te pide confirmarlo, por si fue un clic sin querer), y «Cerrar chat» desmarca todo lo del chat.",
           "Lo que Sofi no sabe de un producto se marca igual, pero su «Responder» abre «Respuesta para la ficha»: lo respondes una vez, Sofi se lo dice a cada clienta que lo preguntó, citando su mensaje, y puede quedar en la ficha.",
         ],
         needs: "sales.handle",
@@ -1829,7 +1838,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "probar-no-es-venta",
         q: "¿Un pedido de prueba entra a Pedidos o mueve el stock?",
         a: [
-          "No. La prueba no es una venta: no se cobra, no mueve el stock, no se entrega y a nadie se le avisa. Su pedido no entra a Pedidos, Despachos, Inicio ni Clientes, y no cuenta en Caja, Reportes ni Argos.",
+          "No. La prueba no es una venta: no se cobra, no mueve el stock, no se entrega y a nadie se le avisa. Su pedido no entra a Pedidos, Entregas, la Bandeja ni Clientes, y no cuenta en Caja, Reportes ni Argos.",
           "Lleva su propia numeración de prueba: no gasta el número de un pedido de verdad. Lo ves solo en la prueba, en el carrito y en «Sigue tu pedido» de la vitrina.",
         ],
         needs: "settings",
@@ -1925,11 +1934,11 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
     faqs: [
       {
         id: "configuracion",
-        q: "¿Dónde se ajusta la tienda y por qué hay quien no ve Configuración?",
+        q: "¿Dónde se ajusta la tienda y por qué hay quien no ve Ajustes?",
         a: [
-          "En Configuración, al pie del menú, por tareas: «Tu tienda» (los datos de la tienda y Tu marca), «Vender» (Sofi, Cobros y Entregas), «Tu equipo» (Equipo y repartidores), «Para ti» (tus avisos al celular) y «Tu cuenta gestorIA» (el plan). Se ajusta una vez y lo usan las demás pantallas.",
-          "Cada apartado lo ve quien puede cambiarlo. Quien atiende sin cambiar la configuración, al abrir Configuración llega directo a sus avisos al celular: no ve el equipo ni «Probar a Sofi», y sigue vendiendo con lo que ahí se puso.",
-          "En el celular, Configuración es una lista: cada parte se abre en su pantalla y «Configuración», arriba, vuelve a la lista.",
+          "En Ajustes, al pie del menú, por tareas: «Tu tienda» (los datos de la tienda y Tu marca), «Vender» (Sofi, Cobros y Entregas), «Tu equipo» (Equipo y repartidores), «Para ti» (tus avisos al celular) y «Tu cuenta gestorIA» (el plan). Se ajusta una vez y lo usan las demás pantallas.",
+          "Cada apartado lo ve quien puede cambiarlo. Quien atiende sin cambiar la configuración, al abrir Ajustes llega directo a sus avisos al celular: no ve el equipo ni «Probar a Sofi», y sigue vendiendo con lo que ahí se puso.",
+          "En el celular, Ajustes es una lista: cada parte se abre en su pantalla y «Ajustes», arriba, vuelve a la lista.",
         ],
         needs: "settings",
         screen: "configuracion",
@@ -1938,7 +1947,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "lo-que-falta",
         q: "¿Qué me falta para vender y cómo está cada parte?",
         a: [
-          "Configuración abre en «Lo que falta»: arriba, lo que falta para vender, cada cosa con su botón para hacerla (como «Probar a Sofi»); lo que ya está lleva su ✓. Se marca solo con lo que guardas en cada parte: nadie lo marca a mano. Aquí está todo lo que conviene revisar; «Lo que falta» del menú (y de Inicio en el celular) lleva solo los pasos básicos para empezar a vender, por eso puede contar distinto.",
+          "Ajustes abre en «Lo que falta»: arriba, lo que falta para vender, cada cosa con su botón para hacerla (como «Probar a Sofi»); lo que ya está lleva su ✓. Se marca solo con lo que guardas en cada parte: nadie lo marca a mano. Aquí está todo lo que conviene revisar; «Lo que falta» del menú (y de Inicio en el celular) lleva solo los pasos básicos para empezar a vender, por eso puede contar distinto.",
           "Debajo, en «Para vender más», lo que ayuda pero no frena la venta, como tu logo o «Conectar pasarela» para cobrar en línea: no se cuenta como falta. Cuando no falta nada, lo dice en una línea.",
           "Debajo, en «Cómo está cada parte», cada parte dice en una línea cómo está, y la que tiene algo pendiente lleva un punto y lo dice, como «Sin probar» o «Por pagar». Toca la línea para abrirla.",
         ],
@@ -1947,9 +1956,9 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
       },
       {
         id: "configuracion-sin-permiso",
-        q: "¿Por qué en Configuración solo veo Cobros y mis avisos?",
+        q: "¿Por qué en Ajustes solo veo Cobros y mis avisos?",
         a: [
-          "En Configuración puedes mirar Cobros (solo lectura, para saber con qué cobra la tienda) y elegir tus avisos al celular.",
+          "En Ajustes puedes mirar Cobros (solo lectura, para saber con qué cobra la tienda) y elegir tus avisos al celular.",
           "Los datos de la tienda, Tu marca, Sofi, Cobros, Entregas y el equipo los cambia quien configura la tienda. Tú sigues atendiendo y vendiendo con lo que ahí se puso; si algo hay que cambiar, pídeselo.",
         ],
         needs: "settings",
@@ -1960,7 +1969,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "buscar-en-configuracion",
         q: "No encuentro dónde se cambia algo, ¿cómo lo busco?",
         a: [
-          "Arriba de la lista de Configuración, en «Buscar en Configuración», escribe con tus palabras: «yape», «shalom», «envío gratis», «horario» o el nombre de alguien de tu equipo. Cada resultado dice en qué parte está; con las flechas eliges y con Enter lo abres.",
+          "Arriba de la lista de Ajustes, en «Buscar en Ajustes», escribe con tus palabras: «yape», «shalom», «envío gratis», «horario» o el nombre de alguien de tu equipo. Cada resultado dice en qué parte está; con las flechas eliges y con Enter lo abres.",
         ],
         needs: "settings",
         screen: "configuracion",
@@ -1969,7 +1978,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "hora-de-la-tienda",
         q: "¿Cómo cambio el nombre o la hora de la tienda?",
         a: [
-          "En Configuración, en Datos de la tienda: el nombre, el país y la «Hora de la tienda», con la que se cuentan «hoy», «mañana», los reportes y las promociones para todo el equipo. Lo que cambies se guarda con «Guardar».",
+          "En Ajustes, en Datos de la tienda: el nombre, el país y la «Hora de la tienda», con la que se cuentan «hoy», «mañana», los reportes y las promociones para todo el equipo. Lo que cambies se guarda con «Guardar».",
         ],
         needs: "settings",
         screen: "datos",
@@ -1978,7 +1987,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "ruc-to-sell",
         q: "¿Necesito RUC para vender?",
         a: [
-          "No. Puedes vender sin RUC: no cuenta como algo que falte para vender. En Configuración, en Datos de la tienda, en «Impuestos», toca «Todavía no tengo RUC», o «Sí, tengo RUC» y escribe sus 11 cifras: se revisan mientras escribes. Si lo pones, elige también tu régimen y guarda con «Guardar».",
+          "No. Puedes vender sin RUC: no cuenta como algo que falte para vender. En Ajustes, en Datos de la tienda, en «Impuestos», toca «Todavía no tengo RUC», o «Sí, tengo RUC» y escribe sus 11 cifras: se revisan mientras escribes. Si lo pones, elige también tu régimen y guarda con «Guardar».",
           "La razón social y la dirección fiscal son opcionales: no salen en tu tienda ni se las mostramos a tus clientas. Por ahora gestorIA no emite boletas ni facturas.",
         ],
         needs: "settings",
@@ -2038,7 +2047,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "tu-marca",
         q: "¿Cómo pongo mi logo y el color de mi marca?",
         a: [
-          "En Configuración, en Tu marca: suelta tu logo en el recuadro o pégalo con Ctrl + V; si aún no tienes logo, también lo eliges con «Elegir imagen», y si ya tienes uno, lo cambias con «Cambiar». Con «Ajustar» lo recortas. Salen los colores de tu logo: toca uno, o usa «Otro color». Cualquier color vale; si no se lee bien, te lo dice y los botones usan un tono más oscuro.",
+          "En Ajustes, en Tu marca: suelta tu logo en el recuadro o pégalo con Ctrl + V; si aún no tienes logo, también lo eliges con «Elegir imagen», y si ya tienes uno, lo cambias con «Cambiar». Con «Ajustar» lo recortas. Salen los colores de tu logo: toca uno, o usa «Otro color». Cualquier color vale; si no se lee bien, te lo dice y los botones usan un tono más oscuro.",
           "También pones la portada, el nombre que ve la clienta y tu link, sin tildes ni espacios: al escribirlo te dice si está libre. Al lado (en el celular, «Ver cómo queda») ves cómo lo verá tu clienta. Nada se guarda hasta «Guardar»; si sales antes, te pregunta.",
         ],
         needs: "settings",
@@ -2077,7 +2086,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "medios-de-pago",
         q: "¿Cómo agrego mi billetera (Yape, Plin…) o una cuenta para transferencias?",
         a: [
-          "En Configuración, en Cobros, tienes las tres formas de cobrar en orden: «En línea» (se confirma solo), «Con captura» (lo confirma una persona) y «Al recibir» (lo anota quien entrega). Toca «Agregar forma de pago» y elige primero el tipo: «Billetera», «Transferencia», «Efectivo», «Tarjeta con tu POS» u «Otra». La billetera pide su nombre, que escribes tú como lo conocen tus clientas (Yape, Plin o la que uses, en cualquier país), tu celular con el código de su país o tu alias, a nombre de quién está y tu QR (lo sueltas o lo pegas con Ctrl+V). Tu QR queda guardado: Sofi lo enviará cuando el chat por WhatsApp esté conectado. La transferencia pide tu banco, que también escribes, la cuenta y el «Código interbancario (opcional)»: si tu tienda es del Perú es el CCI y se revisa con sus dígitos de control; en otro país se guarda como lo escribes. Para cambiar una, «Editar» en su fila.",
+          "En Ajustes, en Cobros, tienes las tres formas de cobrar en orden: «En línea» (se confirma solo), «Con captura» (lo confirma una persona) y «Al recibir» (lo anota quien entrega). Toca «Agregar forma de pago» y elige primero el tipo: «Billetera», «Transferencia», «Efectivo», «Tarjeta con tu POS» u «Otra». La billetera pide su nombre, que escribes tú como lo conocen tus clientas (Yape, Plin o la que uses, en cualquier país), tu celular con el código de su país o tu alias, a nombre de quién está y tu QR (lo sueltas o lo pegas con Ctrl+V). Tu QR queda guardado: Sofi lo enviará cuando el chat por WhatsApp esté conectado. La transferencia pide tu banco, que también escribes, la cuenta y el «Código interbancario (opcional)»: si tu tienda es del Perú es el CCI y se revisa con sus dígitos de control; en otro país se guarda como lo escribes. Para cambiar una, «Editar» en su fila.",
           "Si tu pasarela también cobra esa billetera en línea, Cobros te avisa que Sofi ofrece primero el pago en línea en tu vitrina y tu número queda de respaldo. Quien solo tiene permiso para mirar Cobros ve qué está encendido o apagado, sin cambiarlo.",
         ],
         needs: "settings",
@@ -2087,7 +2096,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "cambiar-medio-de-pago",
         q: "¿Qué hago si cambia el número o el titular de mi Yape o de mi cuenta?",
         a: [
-          "Puedes editarlo siempre: en Configuración, en Cobros, «Editar» en su fila, cambias el celular, el alias, la cuenta o a nombre de quién está, y «Guardar». Si solo te equivocaste al escribirlo, eso basta.",
+          "Puedes editarlo siempre: en Ajustes, en Cobros, «Editar» en su fila, cambias el celular, el alias, la cuenta o a nombre de quién está, y «Guardar». Si solo te equivocaste al escribirlo, eso basta.",
           "Cada pago guarda a nombre de quién estaba tu medio cuando se anotó: al confirmar un pago de antes, «A nombre de» muestra la cuenta a la que se pagó de verdad, aunque después lo edites. Si cambió el número o el titular y ese medio ya tiene ventas, el cajón te sugiere crear un medio nuevo y apagar el anterior con su interruptor; es una sugerencia, tú decides. Sofi ofrece solo los medios encendidos.",
         ],
         needs: "settings",
@@ -2097,9 +2106,9 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "pago-al-recibir",
         q: "¿Cómo decido dónde y hasta cuánto se paga al recibir?",
         a: [
-          "En Configuración, en Cobros, en el bloque 3 «Al recibir»: enciendes o apagas «Aceptar pago al recibir», eliges «Con qué se paga en la puerta» (efectivo, tarjeta con tu POS y cada billetera del bloque 2, con su nombre y su número; si no tienes ninguna, «Agregar billetera») y tocas «Configurar reglas» para el monto máximo, si pides adelantar antes de salir (el envío, la mitad o «Un porcentaje», en línea o con captura), si es solo para clientas con compras anteriores y qué pasa con el adelanto si no lo recibe o no paga: «Cubre el viaje y le devuelves el resto», «Te lo quedas» o «Se lo devuelves todo».",
+          "En Ajustes, en Cobros, en el bloque 3 «Al recibir»: enciendes o apagas «Aceptar pago al recibir», eliges «Con qué se paga en la puerta» (efectivo, tarjeta con tu POS y cada billetera del bloque 2, con su nombre y su número; si no tienes ninguna, «Agregar billetera») y tocas «Configurar reglas» para el monto máximo, si pides adelantar antes de salir (el envío, la mitad o «Un porcentaje», en línea o con captura), si es solo para clientas con compras anteriores y qué pasa con el adelanto si no lo recibe o no paga: «Cubre el viaje y le devuelves el resto», «Te lo quedas» o «Se lo devuelves todo».",
           "Las zonas donde se cobra al recibir, el pago al recoger en tienda y quién paga el viaje que no se entregó se cambian en Entregas («Cambiar en Entregas»); por agencia nunca se cobra al recibir. En «Configurar reglas», «Así lo dice Sofi con estas reglas» muestra lo que diría mientras cambias algo. Nada cambia hasta «Guardar reglas».",
-          "Con el POS, la app del repartidor y Despachos piden primero la foto del voucher; si no se puede tomar, se entrega igual y Caja ve «Sin foto del voucher» para revisarlo con el POS. Si el viaje lo paga la clienta, cuando no lo recibe o no paga queda como cargo en su saldo; quien confirma pagos puede perdonarlo con su motivo.",
+          "Con el POS, la app del repartidor y Entregas piden primero la foto del voucher; si no se puede tomar, se entrega igual y Caja ve «Sin foto del voucher» para revisarlo con el POS. Si el viaje lo paga la clienta, cuando no lo recibe o no paga queda como cargo en su saldo; quien confirma pagos puede perdonarlo con su motivo.",
         ],
         needs: "settings",
         screen: "pagos",
@@ -2108,7 +2117,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "formas-de-entrega",
         q: "¿Cómo pongo el costo del envío por zona?",
         a: [
-          "En Configuración, en Entregas. Primero «¿Desde dónde despachas?»: «Usar mi ubicación», tocas el mapa o eliges tu distrito, y «Proponer mis zonas». gestorIA mide la distancia de tu punto a la plaza de cada distrito de tu ciudad y propone cuatro zonas (Cerca, Media, Lejos y Muy lejos) con precios de partida que cambias; lo que queda más lejos va en «No entrego ahí». Revisas y tocas «Confirmar mis zonas». Si en tu ciudad no tenemos los distritos, las zonas son por distancia (hasta cuántos km de tu tienda).",
+          "En Ajustes, en Formas de entrega. Primero «¿Desde dónde despachas?»: «Usar mi ubicación», tocas el mapa o eliges tu distrito, y «Proponer mis zonas». gestorIA mide la distancia de tu punto a la plaza de cada distrito de tu ciudad y propone cuatro zonas (Cerca, Media, Lejos y Muy lejos) con precios de partida que cambias; lo que queda más lejos va en «No entrego ahí». Revisas y tocas «Confirmar mis zonas». Si en tu ciudad no tenemos los distritos, las zonas son por distancia (hasta cuántos km de tu tienda).",
           "En un equipo antiguo verás un mapa sencillo con tus zonas por color. Si tampoco se puede mostrar, usa la lista de distritos. Después, un distrito se cambia de zona tocándolo en el mapa o en «Distritos» (con el buscador): eliges su zona y el botón dice el precio. Cada zona, tocándola en la lista: su precio, cuándo llega (hoy antes de una hora, al día siguiente o en días fijos) y sus franjas. En «Reglas», desde qué compra es gratis y en qué zonas vale, quién paga si la clienta no está y dónde se paga al recibir. «Ver en el mapa» pinta el mapa por precio, pago al recibir o envío gratis. Un distrito está en una sola zona; «Mover mi punto» vuelve a proponer.",
           "El recojo y la agencia van en sus tarjetas, cada una con «Editar» y su cajón: ahí la enciendes o la apagas. A una clienta de provincia, Sofi le nombra tus agencias, le dice lo que cobras por llevarlo y quién paga el flete, y le pide la ciudad, la agencia de destino y el nombre y DNI de quien recoge. Las franjas, en «Franjas de entrega», «Agregar franja» y en qué zonas vale cada una. Son opcionales: un pedido sin franja sale igual. Cada cajón dice «Así lo dirá Sofi» antes de guardar.",
         ],
@@ -2119,7 +2128,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "probar-direccion",
         q: "¿Cómo pruebo una dirección para saber cuánto cobrar el envío?",
         a: [
-          "En Configuración, en Entregas, «Probar una dirección»: pegas el link de Google Maps que te mandó la clienta (también los cortos) o sus coordenadas y tocas «Probar». Sale su distrito, la zona, el precio y cuándo llega, con su punto en el mapa: es la misma cuenta que usa Sofi. Si el distrito no es el que ella dice, «¿No es ese distrito?» lo corrige para esa prueba; los límites del mapa son referenciales. «Abrir en Google Maps» es solo un enlace.",
+          "En Ajustes, en Formas de entrega, «Probar una dirección»: pegas el link de Google Maps que te mandó la clienta (también los cortos) o sus coordenadas y tocas «Probar». Sale su distrito, la zona, el precio y cuándo llega, con su punto en el mapa: es la misma cuenta que usa Sofi. Si el distrito no es el que ella dice, «¿No es ese distrito?» lo corrige para esa prueba; los límites del mapa son referenciales. «Abrir en Google Maps» es solo un enlace.",
           "En «Así lo dice Sofi» ves lo que respondería a ocho preguntas de entregas (el precio, cuándo llega, el envío gratis, el pago al recibir, si no está, el recojo, la agencia y donde no entregas), o a la que escribas. «Por qué» dice de qué ajuste sale y «Cambiar» lo abre ahí mismo. Es una vista previa: no se envía nada a nadie.",
         ],
         needs: "settings",
@@ -2129,8 +2138,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "integraciones",
         q: "¿Dónde veo las cuentas conectadas de mi tienda?",
         a: [
-          "En Configuración, en Integraciones. Arriba, «Tus chats con clientas»: WhatsApp, Instagram y Messenger siempre a la vista, cada uno con su estado y un solo botón («Conectar», «Ver» o «Volver a conectar») que lleva a su página. Debajo, la pasarela con que cobras en línea. «Agregar conexión» abre las pasarelas (Mercado Pago, Culqi, Izipay y Niubiz), cada una con los países donde cobra. Instagram se conecta sin página de Facebook. El dueño o un administrador conecta y cambia.",
-          "El estado viene de la conexión: Falta un paso (falta el pago de prueba), Modo prueba, Conectado, Revisar conexión o Se cayó. Si no se pudo consultar, reintenta: eso no significa que se haya caído. Las agencias siguen en Entregas y Despachos.",
+          "En Ajustes, en Integraciones. Arriba, «Tus chats con clientas»: WhatsApp, Instagram y Messenger siempre a la vista, cada uno con su estado y un solo botón («Conectar», «Ver» o «Volver a conectar») que lleva a su página. Debajo, la pasarela con que cobras en línea. «Agregar conexión» abre las pasarelas (Mercado Pago, Culqi, Izipay y Niubiz), cada una con los países donde cobra. Instagram se conecta sin página de Facebook. El dueño o un administrador conecta y cambia.",
+          "El estado viene de la conexión: Falta un paso (falta el pago de prueba), Modo prueba, Conectado, Revisar conexión o Se cayó. Si no se pudo consultar, reintenta: eso no significa que se haya caído. Las agencias siguen en Entregas y Entregas.",
         ],
         needs: "settings",
         screen: "integraciones",
@@ -2150,7 +2159,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "habilitar-facturas",
         q: "¿Cómo habilito las facturas?",
         a: [
-          "En Configuración, entra en Integraciones y abre «Boletas y facturas». En «Qué emites», enciende «Facturas» si tu régimen lo permite.",
+          "En Ajustes, entra en Integraciones y abre «Boletas y facturas». En «Qué emites», enciende «Facturas» si tu régimen lo permite.",
           "En «Tus claves de SUNAT», sube el certificado y completa el usuario secundario SOL. Toca «Guardar y revisar». La primera venta nueva confirma las claves.",
         ],
         needs: "settings",
@@ -2160,7 +2169,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "culqi",
         q: "¿Cómo conecto Culqi?",
         a: [
-          "En Configuración, en Integraciones, toca «Conectar» en Culqi. En CulqiPanel abre Desarrollo › API Keys y copia dos llaves: la pública (empieza con pk_) y la secreta (toca «Ver» y copia la que empieza con sk_). Las pegas en gestorIA y tocas «Probar y guardar»: gestorIA pregunta a Culqi si la llave secreta sirve y las guarda cifradas. Nunca se vuelven a mostrar enteras.",
+          "En Ajustes, en Integraciones, toca «Conectar» en Culqi. En CulqiPanel abre Desarrollo › API Keys y copia dos llaves: la pública (empieza con pk_) y la secreta (toca «Ver» y copia la que empieza con sk_). Las pegas en gestorIA y tocas «Probar y guardar»: gestorIA pregunta a Culqi si la llave secreta sirve y las guarda cifradas. Nunca se vuelven a mostrar enteras.",
           "Prueba o de verdad lo dicen las llaves: las que llevan «test» son de prueba y las que llevan «live», de verdad. Empieza en modo prueba: «Probar con S/ 1» abre la ventana de Culqi, pagas con su tarjeta de prueba y ves cómo queda pagado solo, sin cobrar dinero de verdad. Cuando te guste, «Cobrar de verdad» y pegas las llaves de producción.",
           "Culqi cobra con lo que enciendas en «Formas de pago»: tarjeta, Yape, billeteras con QR (como Plin), banca móvil, agentes y cuotas. Con billeteras, banca móvil, agentes y cuotas la clienta termina el pago en su app o en el agente, y gestorIA le pregunta a Culqi si entró. Si Culqi no responde si un pago entró, no se cobra otra vez: el pedido lo dice en su seguimiento y lo revisas en CulqiPanel. Si queda en duda, en el pedido, en el menú ⋯, toca «Revisé el pago con tarjeta» y di lo que viste en CulqiPanel: si no entró, la clienta puede volver a pagar; si entró, escribe el número del cargo y queda anotado. Lo que cobra Culqi lo ves en su página de tarifas: gestorIA no lo calcula. Si Culqi deja de reconocer tu llave (por ejemplo, la renovaste), la fila dice «Se cayó»: toca «Volver a conectar».",
         ],
@@ -2171,7 +2180,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "izipay",
         q: "¿Cómo conecto Izipay?",
         a: [
-          "En Configuración, en Integraciones, toca «Conectar» en Izipay. En tu panel de Izipay abre Desarrolladores › Claves y copia cuatro datos: el «Código de comercio», la «Clave API» (la del nuevo botón de pagos), la «Clave Hash» y la «Clave pública». Los pegas en gestorIA y tocas «Probar y guardar»: gestorIA le pregunta a Izipay si sirven y guarda las claves cifradas. Nunca se vuelven a mostrar enteras.",
+          "En Ajustes, en Integraciones, toca «Conectar» en Izipay. En tu panel de Izipay abre Desarrolladores › Claves y copia cuatro datos: el «Código de comercio», la «Clave API» (la del nuevo botón de pagos), la «Clave Hash» y la «Clave pública». Los pegas en gestorIA y tocas «Probar y guardar»: gestorIA le pregunta a Izipay si sirven y guarda las claves cifradas. Nunca se vuelven a mostrar enteras.",
           "Primero elige «Prueba» y usa el panel de pruebas (sandbox-panel.izipay.pe). «Probar con S/ 1» abre la ventana de Izipay, pagas con su tarjeta de prueba y ves cómo queda pagado solo, sin cobrar dinero de verdad. Cuando te guste, «Cobrar de verdad» y pegas los datos del panel de producción (panel.izipay.pe).",
           "Izipay cobra con lo que enciendas en «Formas de pago»: tarjeta, Yape, QR (billeteras), Plin y Apple Pay. Enciende solo las que tu cuenta de Izipay tiene activadas; siempre queda al menos una encendida.",
           "No hay link de Izipay: la clienta toca «Pagar ahora» en la página de su pedido de tu web y la ventana de Izipay se abre ahí mismo. Por eso Izipay cobra solo si tu tienda tiene su link en Tu marca. Si Izipay deja de reconocer tus claves, la fila dice «Se cayó»: toca «Volver a conectar». Lo que cobra Izipay lo ves en «Ver las tarifas de Izipay»: gestorIA no lo calcula.",
@@ -2183,7 +2192,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "niubiz",
         q: "¿Cómo conecto Niubiz?",
         a: [
-          "En Configuración, en Integraciones, toca «Conectar» en Niubiz. Escribe los tres datos que te entregó Niubiz: el código de comercio (9 números), el usuario y la contraseña de la API. Tocas «Probar y guardar»: gestorIA le pregunta a Niubiz si sirven y guarda la contraseña cifrada. Nunca se vuelve a mostrar.",
+          "En Ajustes, en Integraciones, toca «Conectar» en Niubiz. Escribe los tres datos que te entregó Niubiz: el código de comercio (9 números), el usuario y la contraseña de la API. Tocas «Probar y guardar»: gestorIA le pregunta a Niubiz si sirven y guarda la contraseña cifrada. Nunca se vuelve a mostrar.",
           "Primero elige «Prueba» con los datos del ambiente de pruebas de Niubiz. «Probar con S/ 1» abre la ventana de Niubiz y pagas con su tarjeta de prueba, sin cobrar dinero de verdad. Cuando te guste, «Cobrar de verdad» con los datos de producción.",
           "Con Niubiz no hay interruptores de formas de pago: las enciende Niubiz en tu contrato. La tarjeta funciona sola: Niubiz responde al cobrar y gestorIA revisa el monto y la moneda. Yape, Plin, el QR y las cuotas aparecen si tu contrato las tiene y pasan por la misma aprobación. PagoEfectivo no funciona con gestorIA: Niubiz no deja comprobar ese pago, así que pídele a Niubiz que lo quite de tu ventana.",
           "Si se corta al cobrar, Niubiz no deja consultar el pago: el pedido queda «en duda» y lo revisas en el portal de Niubiz con «Revisé el pago con tarjeta». No hay link de Niubiz: la clienta toca «Pagar ahora» en la página de su pedido de tu web y la ventana se abre ahí mismo. Lo que cobra Niubiz te lo da en tu contrato: gestorIA no lo calcula.",
@@ -2195,7 +2204,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "mercado-pago",
         q: "¿Cómo conecto Mercado Pago?",
         a: [
-          "En Configuración, en Integraciones, «Agregar conexión» y Mercado Pago (o su fila en «Conectado», si ya la tienes). Si ves «Conectar con Mercado Pago», entras con la cuenta de la tienda y das permiso, sin copiar ninguna clave. Si prefieres usar tus propias claves, toca «¿Prefieres usar tus propias claves?»; si ese botón no está, es «Conectar con mis claves». De las dos formas, el dinero de cada link llega directo a tu cuenta.",
+          "En Ajustes, en Integraciones, «Agregar conexión» y Mercado Pago (o su fila en «Conectado», si ya la tienes). Si ves «Conectar con Mercado Pago», entras con la cuenta de la tienda y das permiso, sin copiar ninguna clave. Si prefieres usar tus propias claves, toca «¿Prefieres usar tus propias claves?»; si ese botón no está, es «Conectar con mis claves». De las dos formas, el dinero de cada link llega directo a tu cuenta.",
           "Con tus claves: en tu panel de Mercado Pago Developers abres «Tus integraciones», eliges tu aplicación (si no tienes, la creas con el nombre de tu tienda), en «Credenciales» eliges «Prueba» y copias el «Access Token», no la «Public Key». Lo pegas en gestorIA, tocas «Probar» para ver de qué cuenta es y después «Conectar en modo prueba». Se guarda cifrado y no se vuelve a mostrar; no configuras nada más en tu panel.",
           "Empieza en modo prueba: «Probar con S/ 1» crea un link que pagas con la tarjeta de prueba de Mercado Pago, y ves cómo queda pagado solo. En modo prueba ningún pedido se cobra por link. Cuando te guste, «Cobrar de verdad»: entrando a tu cuenta, vuelve a pedir el permiso; con tus claves, pide el «Access Token» de «Producción» (el de prueba no sirve ahí).",
           "Si Mercado Pago deja de reconocer la conexión (quitaste el permiso, cambiaste tus claves o borraste tu aplicación), la página de Mercado Pago dice «Se cayó» y los pedidos se cobran a tu número o al recibir: toca «Volver a conectar». Si lo desconectas, los links ya enviados dejan de confirmarse solos: esos pagos los revisas tú.",
@@ -2207,7 +2216,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "whatsapp",
         q: "¿Cómo conecto el WhatsApp de mi tienda?",
         a: [
-          "En Configuración, en Integraciones, abre WhatsApp. Primero eliges qué número conectas: el WhatsApp Business de tu celular (viene marcado) o «Un número nuevo», un chip o un fijo que no usa WhatsApp, al que le llega un código por SMS o llamada. Con el celular, en «Lo que cambia en tu celular» ves que sigues usando tu app con el mismo número, que lo que escribas ahí también se ve en la Bandeja y que tus chats de antes se quedan en tu celular. Si tu número está en el WhatsApp normal, pásalo antes a WhatsApp Business.",
+          "En Ajustes, en Integraciones, abre WhatsApp. Primero eliges qué número conectas: el WhatsApp Business de tu celular (viene marcado) o «Un número nuevo», un chip o un fijo que no usa WhatsApp, al que le llega un código por SMS o llamada. Con el celular, en «Lo que cambia en tu celular» ves que sigues usando tu app con el mismo número, que lo que escribas ahí también se ve en la Bandeja y que tus chats de antes se quedan en tu celular. Si tu número está en el WhatsApp normal, pásalo antes a WhatsApp Business.",
           "Toca «Conectar con Facebook»: se abre la ventana de Meta encima de gestorIA. Entras con tu Facebook, eliges tu negocio y el número de tu tienda, y Meta te guía con lo que sigue. Si cierras la ventana sin querer, «Abrir la ventana otra vez». Al terminar, la página pasa sola a «Conectado» y dice cómo probarlo: escríbele a tu número desde otro celular. gestorIA nunca ve tu contraseña.",
           "Si el botón dice «Muy pronto», Meta aún no lo habilita: usa «Conectar con tu propia app de Meta», abajo.",
           "Conectado, la página dice si Sofi está encendida (se enciende para toda la tienda y responde también a tus clientas de siempre) y «Pausar Sofi» o «Encender Sofi» lo cambia ahí mismo. Pasadas las 24 horas, Meta cobra cada aviso del pedido y pide un medio de pago.",
@@ -2221,7 +2230,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "instagram",
         q: "¿Cómo conecto el Instagram de mi tienda?",
         a: [
-          "En Configuración, en Integraciones, abre Instagram. No necesitas página de Facebook. Antes del botón, revisa en tu Instagram que la cuenta sea profesional (de empresa o de creador; si es personal, se cambia gratis en Configuración › Tipo de cuenta) y que esté encendido «Permitir acceso a los mensajes» (Configuración › Mensajes y respuestas a historias › Controles de mensajes › Herramientas conectadas). Si falta, Instagram conecta pero no manda los mensajes.",
+          "En Ajustes, en Integraciones, abre Instagram. No necesitas página de Facebook. Antes del botón, revisa en tu Instagram que la cuenta sea profesional (de empresa o de creador; si es personal, se cambia gratis en Ajustes › Tipo de cuenta) y que esté encendido «Permitir acceso a los mensajes» (Ajustes › Mensajes y respuestas a historias › Controles de mensajes › Herramientas conectadas). Si falta, Instagram conecta pero no manda los mensajes.",
           "Toca «Conectar con Instagram», entra con tu Facebook o tu Instagram, marca solo la cuenta de Instagram de la tienda y permite lo que te pide. Vuelves a la misma página, ya conectada, con cómo probarlo: escríbele desde otra cuenta de Instagram. La conexión no vence. Si algo no se pudo, la página lo dice con el motivo y el siguiente paso.",
           "Si el botón dice «Muy pronto», Meta aún no lo habilita: usa «Conectar con tu propia app de Meta», abajo.",
           "Conectada, también ves quién la conectó y cuándo, si Sofi responde por Instagram («Pausar Sofi» o «Encender Sofi») y «Desconectar», que pide confirmación: lo que ya llegó se queda y puedes volver a conectarla. Si se cae, arriba dice qué pasó y «Volver a conectar».",
@@ -2233,7 +2242,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "messenger",
         q: "¿Cómo conecto la página de Facebook de mi tienda (Messenger)?",
         a: [
-          "En Configuración, en Integraciones, abre Messenger. Tienes que ser administradora de la página. Toca «Conectar con Facebook», marca la página de tu tienda y acepta todo lo que te pide: si quitas un permiso, Facebook no conecta nada. ¿No tienes página? No hace falta crearla: puedes vender por WhatsApp e Instagram.",
+          "En Ajustes, en Integraciones, abre Messenger. Tienes que ser administradora de la página. Toca «Conectar con Facebook», marca la página de tu tienda y acepta todo lo que te pide: si quitas un permiso, Facebook no conecta nada. ¿No tienes página? No hace falta crearla: puedes vender por WhatsApp e Instagram.",
           "Si el botón dice «Muy pronto», Meta aún no lo habilita: usa «Conectar con tu propia app de Meta», abajo.",
           "Al volver, eliges «¿Cuál es la página de tu tienda?»: una tienda tiene una sola página. Una página que ya está en otra tienda se ve pero no se puede elegir. Si la página tiene un Instagram unido y aún no conectaste el tuyo, viene marcado «Conectar también» con «Recomendado» y puedes desmarcarlo. Toca «Conectar esta página».",
           "Conectada, en «Lo que dejaste hacer a gestorIA» ves qué permisos tiene: recibir mensajes, publicar tus promociones («Permitir publicar» lo pide aparte, y si dices que no, los mensajes siguen igual) y anunciar, donde eliges la cuenta de anuncios de una lista. «Cambiar de página» vuelve a abrir Facebook y «Desconectar» pide confirmación.",
@@ -2325,7 +2334,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "avisos-al-celular",
         q: "¿Cómo me entero de un pago o de una entrega aunque gestorIA esté cerrada?",
         a: [
-          "Instala gestorIA en tu celular y activa los avisos: en Inicio, la tarjeta «Recibe los avisos en este celular» te guía, o en Configuración, en Avisos al celular, «Activar en este celular». No cuesta nada. En iPhone, primero agrégala a la pantalla de inicio desde Safari y ábrela desde ese ícono.",
+          "Instala gestorIA en tu celular y activa los avisos: en la Bandeja, en «Tu tienda», la tarjeta «Recibe los avisos en este celular» te guía, o en Ajustes, en Avisos al celular, «Activar en este celular». No cuesta nada. En iPhone, primero agrégala a la pantalla de inicio desde Safari y ábrela desde ese ícono.",
           "Te llega lo que tu rol puede resolver: los pagos por confirmar, los chats que esperan a una persona, lo que Sofi no supo de un producto, lo que no se entregó, cuando otra persona del equipo agrega a un repartidor (si gestionas el equipo), si el WhatsApp de la tienda se desconecta (si puedes volver a conectarlo) y, si lo eliges, los pedidos que armó Sofi; a quien ve Reportes, también lo de dinero. Cada aviso abre lo que toca resolver, y el siguiente del mismo tipo reemplaza al anterior.",
           "En Avisos al celular eliges qué te llega, y vale en todos tus celulares. «Apagar en este celular» los apaga solo en ese celular; al cerrar sesión también se apagan en él.",
         ],
@@ -2336,7 +2345,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "invitar",
         q: "¿Cómo invito a alguien a mi equipo?",
         a: [
-          "En Configuración, en Equipo y repartidores, «Invitar»: su nombre, su celular, el correo con el que entrará y su rol; cada rol dice lo que puede hacer. «Crear la invitación» y después «Enviar por WhatsApp»: se abre el WhatsApp de tu celular con el mensaje escrito y lo envías tú. En la lista dice quién la envió por WhatsApp: gestorIA no sabe si le llegó.",
+          "En Ajustes, en Equipo y repartidores, «Invitar»: su nombre, su celular, el correo con el que entrará y su rol; cada rol dice lo que puede hacer. «Crear la invitación» y después «Enviar por WhatsApp»: se abre el WhatsApp de tu celular con el mensaje escrito y lo envías tú. En la lista dice quién la envió por WhatsApp: gestorIA no sabe si le llegó.",
           "Entra solo con la cuenta de ese correo: el link solo no basta. La invitación vence en 7 días; si venció, «Invitar otra vez». Si un dato estaba mal, «Corregir»: se abre con sus datos puestos y, al crear la nueva, la anterior queda anulada. Para que ya no sirva, «Anular» y confírmalo.",
           "Para cambiar el rol de alguien o quitarlo del equipo, tócalo en la lista: cada rol dice lo que puede hacer. A quien tiene el plan solo lo cambia o lo quita alguien con su mismo rol, y la tienda nunca se queda sin quien tiene el plan.",
         ],
@@ -2347,10 +2356,10 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "repartidores",
         q: "¿Cómo sumo a un repartidor y anoto lo que le pago?",
         a: [
-          "Con su app, gestorIA Reparto, y en persona: en Configuración, en Equipo y repartidores, «Agregar repartidor» y escanea su QR. Si no usa la app, ahí mismo «Anotar sin app»: su nombre, su celular, «Le pagas por entrega» y qué pasa «Si la clienta no estaba». Desde ese momento lo eliges al despachar, en Despachos. Para anotar o cambiar el pago de quien agregaste con su QR, tócalo en la lista.",
-          "Si quieres, su «Cupo por franja»: cuántas entregas lleva como mucho en una franja. Despachos avisa cuando la franja se llena y gestorIA no le asigna sola una más; tú sí puedes, si hace falta.",
+          "Con su app, gestorIA Reparto, y en persona: en Ajustes, en Equipo y repartidores, «Agregar repartidor» y escanea su QR. Si no usa la app, ahí mismo «Anotar sin app»: su nombre, su celular, «Le pagas por entrega» y qué pasa «Si la clienta no estaba». Desde ese momento lo eliges al despachar, en Entregas. Para anotar o cambiar el pago de quien agregaste con su QR, tócalo en la lista.",
+          "Si quieres, su «Cupo por franja»: cuántas entregas lleva como mucho en una franja. Entregas avisa cuando la franja se llena y gestorIA no le asigna sola una más; tú sí puedes, si hace falta.",
           "Lo que le pagas por entrega es para que sepas cuánto le debes: gestorIA no le paga ni lo descuenta de nada. Quien es de tu equipo y ya llevó un pedido también aparece, con su pago si se lo anotas.",
-          "Para que deje de repartir, tócalo en la lista y «Sacar»: lo que tenía asignado y todavía no salió queda sin repartidor en Despachos; lo que llevó y cobró sigue con su nombre.",
+          "Para que deje de repartir, tócalo en la lista y «Sacar»: lo que tenía asignado y todavía no salió queda sin repartidor en Entregas; lo que llevó y cobró sigue con su nombre.",
         ],
         needs: "team.manage",
         screen: "equipo",
@@ -2359,9 +2368,9 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "reparto",
         q: "¿Cómo agrego a un repartidor con gestorIA Reparto y qué ve en su app?",
         a: [
-          "Con él delante: en su app toca «Mostrar mi QR». Tú, en Configuración, en Equipo y repartidores, «Agregar repartidor» y «Escanear con la cámara»; sin cámara, escribe el código que sale debajo de su QR. «Ver quién es» muestra su nombre y su foto, y «Agregar» lo suma: él no tiene que aceptar nada. El código vence en pocos minutos y sirve una vez; tras muchos intentos seguidos hay que esperar unos minutos. No se invita por correo, link ni WhatsApp.",
+          "Con él delante: en su app toca «Mostrar mi QR». Tú, en Ajustes, en Equipo y repartidores, «Agregar repartidor» y «Escanear con la cámara»; sin cámara, escribe el código que sale debajo de su QR. «Ver quién es» muestra su nombre y su foto, y «Agregar» lo suma: él no tiene que aceptar nada. El código vence en pocos minutos y sirve una vez; tras muchos intentos seguidos hay que esperar unos minutos. No se invita por correo, link ni WhatsApp.",
           "Si ya lo tenías anotado sin app, usa «Escanear su QR» en su fila, o elígelo en «¿Ya lo tenías anotado?»: queda con su pago y sus entregas. Le llega el aviso de que lo agregaste, si tiene los avisos activos, y puede salir de tu tienda desde su app. Si lo sacas, deja de ver lo de tu tienda al instante.",
-          "En su app ve solo lo que le asignas, de hoy y de mañana, y cada tienda por separado: ninguna sabe para qué otras reparte. Marca cuando sale, cobra en la puerta (con el link de la clienta, en efectivo, con el POS y la foto del voucher, o con una billetera al número de tu tienda, que confirmas en «Te toca» mientras él espera en la puerta) y entrega: sin pago confirmado no puede entregar. Es lo mismo que marcar en Despachos, a su nombre.",
+          "En su app ve solo lo que le asignas, de hoy y de mañana, y cada tienda por separado: ninguna sabe para qué otras reparte. Marca cuando sale, cobra en la puerta (con el link de la clienta, en efectivo, con el POS y la foto del voucher, o con una billetera al número de tu tienda, que confirmas en «Te toca» mientras él espera en la puerta) y entrega: sin pago confirmado no puede entregar. Es lo mismo que marcar en Entregas, a su nombre.",
         ],
         needs: "team.manage",
         screen: "equipo",
@@ -2392,7 +2401,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo prendo o apago los avisos?",
         a: [
           "El repartidor, en gestorIA Reparto: la pestaña Yo, abajo, y el interruptor de «Avisos de entregas». La primera vez el celular pregunta si permite los avisos: dice que sí. Con ese mismo interruptor los apaga, y al salir de su cuenta también se apagan en ese celular.",
-          "Le avisa cuando le asignas entregas (el aviso dice cuántas y para qué día, y junta las de un mismo día en uno solo), le cambias una o se la quitas. A ti, en tu celular, te avisa con su nombre cuando otra persona del equipo lo agrega: lo prendes o apagas en Configuración, en Avisos al celular, en Repartidores que se unen. Si algún aviso no sale, la entrega queda igual en su lista.",
+          "Le avisa cuando le asignas entregas (el aviso dice cuántas y para qué día, y junta las de un mismo día en uno solo), le cambias una o se la quitas. A ti, en tu celular, te avisa con su nombre cuando otra persona del equipo lo agrega: lo prendes o apagas en Ajustes, en Avisos al celular, en Repartidores que se unen. Si algún aviso no sale, la entrega queda igual en su lista.",
         ],
         needs: "team.manage",
         screen: "equipo",
@@ -2411,8 +2420,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "reparto-no-entrego",
         q: "¿Qué pasa si el repartidor no pudo entregar y lo marca en su app?",
         a: [
-          "En la pantalla de la entrega, arriba a la derecha, toca «No se entregó» (en un recojo, «No se pudo recoger»): elige qué pasó, con los mismos motivos de Despachos (no estaba, no quiso recibirlo, no pagó en la puerta), y puede escribir una nota. Antes de confirmar ve qué pasa: si no estaba, el pedido vuelve a salir mañana; si no lo quiso o no pagó, vuelve a la tienda con él y Caja lo recibe con su plata.",
-          "El viaje lo dice tu regla de Cobros: si la paga la clienta, ve el cargo antes de confirmar y queda en el pedido. Es lo mismo que «No se entregó» en Despachos, a su nombre, y de ahí lo pasas a otro día o lo anulas.",
+          "En la pantalla de la entrega, arriba a la derecha, toca «No se entregó» (en un recojo, «No se pudo recoger»): elige qué pasó, con los mismos motivos de Entregas (no estaba, no quiso recibirlo, no pagó en la puerta), y puede escribir una nota. Antes de confirmar ve qué pasa: si no estaba, el pedido vuelve a salir mañana; si no lo quiso o no pagó, vuelve a la tienda con él y Caja lo recibe con su plata.",
+          "El viaje lo dice tu regla de Cobros: si la paga la clienta, ve el cargo antes de confirmar y queda en el pedido. Es lo mismo que «No se entregó» en Entregas, a su nombre, y de ahí lo pasas a otro día o lo anulas.",
         ],
         needs: "team.manage",
         screen: "equipo",
@@ -2422,7 +2431,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo cobra el repartidor en la puerta, y qué es el vuelto que ve?",
         a: [
           "Si el pedido se paga al recibir, la pantalla de cobro le dice cuánto cobrar: lo que falta por pagar, menos el adelanto que la clienta todavía no pagó con su link. Elige cómo pagó (efectivo, con el POS o con una de las billeteras de la tienda, cada una con su nombre) y, si es efectivo, toca con cuánto le pagó («Justo», dos montos con billetes comunes, u «Otro» para escribirlo) y ve en grande cuánto dar de vuelto. Si Sofi ya supo con cuánto paga, parte de ahí.",
-          "Antes de salir, en «Revisar y salir», donde confirma que sale con sus pedidos (marcar cada paquete es opcional), le dice cuánto sencillo llevar para esos vueltos. Cobrar y entregar es la misma operación de Despachos: nada se entrega sin pago confirmado, y lo que no sale de la tienda por agencia nunca se cobra al recibir.",
+          "Antes de salir, en «Revisar y salir», donde confirma que sale con sus pedidos (marcar cada paquete es opcional), le dice cuánto sencillo llevar para esos vueltos. Cobrar y entregar es la misma operación de Entregas: nada se entrega sin pago confirmado, y lo que no sale de la tienda por agencia nunca se cobra al recibir.",
         ],
         needs: "team.manage",
         screen: "equipo",
@@ -2442,7 +2451,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué ve soporte cuando lo dejo entrar y cómo sé si entró?",
         a: [
           "Soporte de gestorIA entra solo si lo dejan entrar, y por los minutos que pidió, que empiezan cuando lo dejan entrar. Ve tu tienda, tu catálogo sin costos y tu equipo (nombres, correos y roles). No ve tus pedidos ni tus conversaciones, y no cambia nada. Solo el equipo de gestorIA puede pedirlo.",
-          "Cuando soporte pide mirar tu tienda, lo ves una sola vez en la franja de arriba, en cualquier pantalla: «Revisar» te lleva a Configuración, en Equipo y repartidores, donde respondes «Dejar entrar» o «No». Mientras mira, la franja lo dice hasta que termina.",
+          "Cuando soporte pide mirar tu tienda, lo ves una sola vez en la franja de arriba, en cualquier pantalla: «Revisar» te lleva a Ajustes, en Equipo y repartidores, donde respondes «Dejar entrar» o «No». Mientras mira, la franja lo dice hasta que termina.",
           "En Equipo y repartidores ves también quién miró, desde qué hora, quién lo dejó entrar y cómo terminó. Mientras mira, «Sacar ahora» lo saca al momento.",
         ],
         needs: "team.manage",
@@ -2454,7 +2463,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "En Caja, en «Efectivo por recibir»: lo que cobró en efectivo cada repartidor (y lo cobrado en la tienda), pedido por pedido, y lo que trae de vuelta porque no lo quisieron recibir o no pagaron. Al recibirlo, «Recibir»: ves lo que cobró en efectivo, con POS y con billetera (esos dos van a la cuenta: no te los entrega), lo que tendría que entregar, lo que le queda por entregar y lo que trae de vuelta.",
           "En «Contaste» escribes lo que te entregó. Si no cuadra, eliges el motivo (o escribes otro): la diferencia (falta o sobra) queda anotada a su nombre, con tu nombre y la hora. Lo que trajo de vuelta queda «De vuelta en la tienda».",
-          "Caja también dice lo cobrado del día por medio, la misma cifra de Reportes, y lo que falta cobrar en las entregas del día, lo mismo que dice Despachos.",
+          "Caja también dice lo cobrado del día por medio, la misma cifra de Reportes, y lo que falta cobrar en las entregas del día, lo mismo que dice Entregas.",
         ],
         needs: "cash",
         screen: "caja",
@@ -2484,7 +2493,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "plan",
         q: "¿Dónde veo mi plan y lo que se me cobró?",
         a: [
-          "En Configuración, en «Plan y pagos» (también se abre desde el nombre de la tienda, arriba en el menú): primero, lo que tienes por pagar y cuándo vence, o «Nada por pagar». Si tienes algo por pagar, ahí mismo está «Subir comprobante»; si no aparece, avísanos que pagaste escribiendo a soporte desde la «Ayuda», arriba. Debajo, tu plan, cuánto usaste de tu saldo y cuánto te queda, tu tope y cuándo cierra tu mes. Más abajo, lo que se te cobró y pagaste antes.",
+          "En Ajustes, en «Plan y pagos» (también se abre desde el nombre de la tienda, arriba en el menú): primero, lo que tienes por pagar y cuándo vence, o «Nada por pagar». Si tienes algo por pagar, ahí mismo está «Subir comprobante»; si no aparece, avísanos que pagaste escribiendo a soporte desde la «Ayuda», arriba. Debajo, tu plan, cuánto usaste de tu saldo y cuánto te queda, tu tope y cuándo cierra tu mes. Más abajo, lo que se te cobró y pagaste antes.",
           "Para cambiar tu tope, «Pedir otro tope» (o «Pedir un tope», si no tienes): se abre la Ayuda con tu mensaje a soporte de gestorIA ya escrito, lo completas y lo envías. Para preguntar por un cobro, escribe a soporte desde la «Ayuda», arriba en cualquier pantalla. En «Plan y pagos» ves las respuestas de toda la tienda.",
         ],
         needs: "plan",
@@ -2765,8 +2774,8 @@ export function helpTopics(): HelpGuideTopic[] {
       id: key,
       path: screen.path,
       title: screen.label,
-      // Los apartados de Configuración cuelgan de ella en el menú.
-      parent: screen.path.startsWith("/settings") ? "Configuración" : null,
+      // Los apartados de Ajustes cuelgan de ella en el menú.
+      parent: screen.path.startsWith("/settings") ? "Ajustes" : null,
       purpose: screen.purpose,
       terms: [...screen.terms],
       faqs: FAQS.filter((faq) => faq.screen === key).map((faq) => ({

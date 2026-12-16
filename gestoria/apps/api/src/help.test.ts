@@ -112,7 +112,7 @@ describe("la guía", () => {
     expect(guide.find((topic) => topic.id === "marca")).toMatchObject({
       path: "/settings/brand",
       title: "Tu marca",
-      parent: "Configuración",
+      parent: "Ajustes",
     })
     expect(guide.find((topic) => topic.id === "pedidos")?.parent).toBeNull()
     // Los párrafos van unidos, tal cual.
@@ -133,7 +133,7 @@ describe("la pantalla donde está", () => {
     expect(helpScreenOf("/catalog")).toBe("catalogo")
     // La ficha de un producto tiene su pantalla, con sus preguntas.
     expect(helpScreenOf("/catalog/prod-1")).toBe("producto")
-    // Configuración abre en «Lo que falta»; Datos de la tienda tiene su ruta.
+    // Ajustes abre en «Lo que falta»; Datos de la tienda tiene su ruta.
     expect(helpScreenOf("/settings")).toBe("configuracion")
     expect(helpScreenOf("/settings/details")).toBe("datos")
     expect(helpScreenOf("/settings/brand")).toBe("marca")
@@ -183,7 +183,7 @@ describe("la pantalla donde está", () => {
     // A Ventas no le dice que no puede usar el simulador.
     expect(helpAnswerFor("sales", STORE, "faq:simulador")?.restriction).toBeNull()
     expect(helpScreenView("sales", "/")).toEqual({
-      title: "Inicio",
+      title: "Tu tienda",
       suggestions: ["¿Qué me toca hacer hoy?", "¿Cómo cambio de tienda o creo otra tienda?"],
     })
     // Soporte solo mira: nada de pedidos que hacer.
@@ -227,8 +227,8 @@ describe("la pantalla donde está", () => {
     })
   })
 
-  it("a quien no configura la tienda le explica por qué en Configuración solo ve Cobros y sus avisos", () => {
-    const why = "¿Por qué en Configuración solo veo Cobros y mis avisos?"
+  it("a quien no configura la tienda le explica por qué en Ajustes solo ve Cobros y sus avisos", () => {
+    const why = "¿Por qué en Ajustes solo veo Cobros y mis avisos?"
     expect(helpScreenView("sales", "/settings/notifications").suggestions).toContain(why)
     // A quien sí la configura no se le pregunta.
     expect(helpScreenView("owner", "/settings/notifications").suggestions).not.toContain(why)

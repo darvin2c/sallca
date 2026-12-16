@@ -251,7 +251,7 @@ function PairingConfirm({
         { method: "POST", body: { code, courierId: value.courierId || null } },
       )
       await onAdded()
-      toast.success(`Agregaste a ${added.courier.name}. Ya lo puedes elegir en Despachos.`)
+      toast.success(`Agregaste a ${added.courier.name}. Ya lo puedes elegir en Entregas.`)
       onClose()
     },
   })
