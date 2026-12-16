@@ -45,6 +45,11 @@
 [data-slot="input-group"]:has(textarea) {
   border-radius: 1rem;
 }
+/* Los botones secundarios, blancos con borde fino como en el lienzo, y no rellenos de gris. */
+[data-slot="button"].bg-secondary:not(:hover):not([aria-expanded="true"]) {
+  background-color: var(--card);
+  border-color: var(--border);
+}
 /* La opción elegida, con el color de la tienda en suave y no en gris. */
 [data-slot="field-label"]:has(> [data-slot="field"]):has(
   [data-slot="radio-group-item"][data-checked],

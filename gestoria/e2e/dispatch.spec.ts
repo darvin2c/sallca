@@ -597,7 +597,7 @@ test("«Salió», «Cobrar y entregar» y «Recibí» en Caja, con la diferencia
   await expect(drawerOf(page, orders.valeria.number)).toHaveCount(0)
 
   await page.goto(`${BASE}/cash`)
-  await expect(page.getByRole("heading", { name: "Caja", level: 1 })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Dinero", level: 1 })).toBeVisible()
   const kevin = page.getByRole("listitem").filter({ hasText: "Kevin · te entrega S/ 169" })
   await expect(kevin).toContainText(`${orders.valeria.number} · Valeria Soto`)
   await shot(page, "caja-por-recibir-escritorio")

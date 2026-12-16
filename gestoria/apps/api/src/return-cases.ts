@@ -1677,8 +1677,8 @@ function toDoText(
         ? `Lo de ${n} llega por ${kase.agency ?? "agencia"}${kase.tracking ? ` (N.º ${kase.tracking})` : ""}: anótalo con «Ya llegó» cuando llegue.`
         : `${n} trae ${items || "lo que vuelve"} a la tienda: anótalo con «Ya llegó» cuando llegue.`
     case "review":
-      return kase.motive === "fault" || kase.motive === "wrong_item"
-        ? `Revisa lo que volvió de ${n}${items ? `: ${items}` : ""}. ${kase.motive === "fault" ? "Vino por falla." : "Le llegó otro producto."}`
+      return kase.motive === "fault"
+        ? `Revisa lo que volvió de ${n}${items ? `: ${items}` : ""}. Vino por falla.`
         : `Revisa lo que volvió de ${n}${items ? `: ${items}` : ""}. Lo que se puede vender vuelve a tu stock.`
     case "refund": {
       const money = formatMoney(overCents, currency)

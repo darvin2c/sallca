@@ -44,7 +44,7 @@ export function CashPage() {
   if (!store.permissions.includes("cash"))
     return (
       <>
-        <StoreHeader title="Caja" />
+        <StoreHeader title="Dinero" />
         <EmptyState
           icon={Banknote}
           title="Caja la ven el Dueño y el Administrador"
@@ -71,7 +71,10 @@ function CashView() {
   const cur = store.currency
   return (
     <>
-      <StoreHeader title="Caja" subtitle="Lo cobrado del día y el efectivo de cada repartidor." />
+      <StoreHeader
+        title="Dinero"
+        subtitle="Caja: lo cobrado del día y el efectivo de cada repartidor."
+      />
       <MoneyTabs value="cash" />
       <nav aria-label="Día de la caja" className="flex items-center gap-2">
         <Button

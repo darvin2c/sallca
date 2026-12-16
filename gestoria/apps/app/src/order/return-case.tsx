@@ -1441,7 +1441,7 @@ export function RequestCase({ order }: { order: OrderDetail }) {
               </field.Control>
             )}
           </form.AppField>
-        ) : values.motive ? (
+        ) : values.motive && values.motive !== "wrong_item" ? (
           <form.AppField name="notChangeable">
             {(field) => (
               <field.SelectField

@@ -1304,6 +1304,7 @@ type Notice =
   | "link"
   | "payment_confirmed"
   | "payment_mismatch"
+  | "payment_review"
   | "on_the_way"
   | "delivered"
   | "cancelled"
@@ -1424,6 +1425,8 @@ export function noticeText(
           ? `Recibimos tu pago del pedido ${n}. ¡Gracias!`
           : `Recibimos tu pago del pedido ${n}. ¡Gracias! Te avisamos cuando salga.`,
     payment_mismatch: `No pudimos confirmar el pago de tu pedido ${n}. ¿Puedes revisarlo y enviarnos la captura otra vez?`,
+    // Al deshacer una confirmación la captura sigue ahí: no se le pide otra, solo se le dice.
+    payment_review: `Estamos revisando otra vez el pago de tu pedido ${n}. Te avisamos apenas esté confirmado.`,
     on_the_way: `Tu pedido ${n} va en camino${extra.agency ? ` por ${extra.agency}` : ""}.${extra.tracking ? ` Número de envío: ${extra.tracking}.` : ""}${extra.url ? ` Sigue tu entrega: ${extra.url}` : ""}`,
     delivered: `Tu pedido ${n} fue entregado. ¡Gracias por tu compra!`,
     cancelled: extra.text ?? `Tu pedido ${n} fue anulado. Si es un error, escríbenos.`,
@@ -3603,11 +3606,7 @@ export async function noticePreview(
                   ? "(su enlace, que se crea al salir)"
                   : undefined,
             })
-          : noticeText(
-              order,
-              currency,
-              input.type === "delivered" ? "delivered" : "payment_mismatch",
-            )
+          : noticeText(order, currency, input.type === "delivered" ? "delivered" : "payment_review")
       return { text, rest: null, paid: false, pendingCents: 0 }
     }
     if (input.type === "not_delivered") {
@@ -3840,7 +3839,7 @@ export async function undoPayment(
     })
     if (input.notify) {
       const { currency } = await storeRow(tx, storeId)
-      await notifyCustomer(tx, order, person.userId, currency, "payment_mismatch")
+      await notifyCustomer(tx, order, person.userId, currency, "payment_review")
     }
     return orderDetailIn(tx, storeId, orderId)
   })

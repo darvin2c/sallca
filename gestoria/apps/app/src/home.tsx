@@ -23,6 +23,7 @@ import {
   argosLines,
   argosWaitingText,
   byWhen,
+  type CardToDo,
   HOME_KEY,
   isCard,
   type StoreHome,
@@ -166,7 +167,9 @@ function ToDo({
   })
   // Lo de un pedido y los reclamos van en tarjetas de dos filas que abren su cajón; lo demás, en su
   // línea.
-  const orders = cards ? items.filter(isCard) : []
+  // En «Tu tienda» (`cards` falso) lo de un pedido va en la fila de su clienta; un reclamo sin pedido
+  // no tiene fila, y se queda aquí.
+  const orders = items.filter(isCard).filter((item) => cards || storeLevel(item))
   const groups = byWhen(items.filter((item) => !isCard(item)))
   if (argos.length > 0 && !groups.some((group) => group.when === "today")) {
     const at = groups.findIndex((group) => group.when === "no_rush")
@@ -519,10 +522,23 @@ export function useStorePending() {
     queryFn: () => api<StoreHome>(`/api/stores/${store.id}/home`),
     refetchInterval: 60_000,
   })
+  // Los comprobantes por revisar, con la misma consulta de «Te toca en la tienda».
+  const tax = useQuery({
+    queryKey: ["tax-attention", store.id],
+    enabled: store.country === "PE" && store.permissions.includes("sales.handle"),
+    queryFn: () => api<{ items: unknown[] }>(`/api/stores/${store.id}/home/tax-attention`),
+    refetchInterval: 30_000,
+  })
   const argos = argosLines(home.data?.waiting.argos)
-  const count = (home.data?.toDo.filter((item) => !isCard(item)).length ?? 0) + argos.length
+  const count =
+    (home.data?.toDo.filter((item) => !isCard(item) || storeLevel(item)).length ?? 0) +
+    argos.length +
+    (tax.data?.items.length ?? 0)
   return { home, argos, count }
 }
+
+/** Un reclamo que no es de un pedido: no tiene fila de clienta en la Bandeja. */
+const storeLevel = (item: CardToDo) => item.kind === "topic" && item.orderId === null
 
 /** Un día sin nada que contar: sin pendientes, sin cobros ni salidas. */
 function quietDay(data: StoreHome, argos: unknown[]) {

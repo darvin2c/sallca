@@ -51,7 +51,7 @@ export function ReportsPage() {
   if (!store.permissions.includes("reports.view"))
     return (
       <>
-        <StoreHeader title="Reportes" />
+        <StoreHeader title="Dinero" />
         <EmptyState
           icon={BarChart3}
           title="Reportes lo ven el Dueño y el Administrador"
@@ -77,7 +77,7 @@ function ReportsView() {
   const r = report.data
   return (
     <>
-      <StoreHeader title="Reportes" subtitle="Cómo va la tienda." />
+      <StoreHeader title="Dinero" subtitle="Reportes: cómo va la tienda." />
       <MoneyTabs value="reports" />
       <Argos />
       <ViewTabs

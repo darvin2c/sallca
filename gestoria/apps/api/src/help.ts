@@ -35,6 +35,8 @@ export const HELP_SCREENS = {
       "atender yo",
       "atiendes tú",
       "devolver a sofi",
+      "reclamo",
+      "cerrar el reclamo",
     ],
   },
   inicio: {
@@ -870,7 +872,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "La tienda abre en la Bandeja. En «Te toca» está cada clienta que necesita a una persona, en su fila, con el paso de su pedido y lo que toca: «Ver y confirmar» un Yape o Plin, «Empacar» lo que sale, «Elegir cómo sale» si gestorIA no encontró un repartidor libre, «Pasar a…» lo que no se entregó o anotar el número de envío de la agencia. También sale ahí quien te dejó un mensaje. Al abrir la fila ves su chat y, al lado, su pedido con lo que toca y su botón; ahí se confirma.",
           "Arriba de la lista, «Tu tienda» junta lo que no es de una sola clienta: dos fichas que quizá son la misma clienta («Comparar»), lo que Sofi no supo de un producto («Responder»), lo que se acabó y alguien pidió («Registrar una entrada»), el efectivo cobrado en la puerta que nadie recibió todavía («Ir a Caja», para quien ve Caja) y lo que Argos espera. Lo que gestorIA o Sofi hacen solas no aparece en «Te toca»: lo ves en el seguimiento de cada pedido.",
-          "En «Todos» están todos los chats, también los que Sofi atiende sola y los cerrados. Las cifras del día están en Dinero, para quien puede ver Caja o Reportes.",
+          "En «Todos» están todos los chats, también los que Sofi atiende sola y los cerrados. Las cifras de hoy están en «Tu tienda», arriba de la lista, para quien puede ver Caja o Reportes; el detalle, en Dinero.",
         ],
         needs: "sales.handle",
         screen: "inicio",
@@ -1246,7 +1248,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "deshacer-pago",
         q: "Confirmé un pago por error, ¿cómo lo deshago?",
         a: [
-          "En el pedido, en «El saldo y los pagos», «Deshacer» en ese pago: el cajón muestra su captura y pide el motivo. El pago vuelve a «Por confirmar» y el motivo queda escrito en el pedido. Como ya le llegó «pago confirmado», viene marcada «Que Sofi le avise»: le pide revisar su pago y enviar la captura otra vez; si lo desmarcas, no le escribe. Si era lo único que había pagado y el pedido todavía no sale, el pedido vuelve a esperar su pago y lo que salió del stock vuelve.",
+          "En el pedido, en «El saldo y los pagos», «Deshacer» en ese pago: el cajón muestra su captura y pide el motivo. El pago vuelve a «Por confirmar» y el motivo queda escrito en el pedido. Como ya le llegó «pago confirmado», viene marcada «Que Sofi le avise»: le dice que están revisando otra vez su pago, sin pedirle otra captura; si lo desmarcas, no le escribe. Si era lo único que había pagado y el pedido todavía no sale, el pedido vuelve a esperar su pago y lo que salió del stock vuelve.",
           "Se deshace la confirmación de una captura. Lo que llegó por el link o se cobró en la puerta no se deshace, ni el pago de un pedido entregado.",
         ],
         needs: "payments.confirm",
@@ -1275,7 +1277,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo hago un cambio o una devolución de un pedido entregado?",
         a: [
           "En el pedido entregado, en el menú ⋯, «Pedir un cambio o devolución»: lo que vuelve y por qué, lo que se lleva (otra talla u otro producto) y cómo vuelve (lo recoge el repartidor, lo trae a la tienda o lo manda por una empresa de envíos). Antes de pedirlo ves qué dice tu política, con sus números, y lo que Sofi le diría. «Pedir el cambio» o «Pedir la devolución» lo deja por aprobar; el entregado no cambia su total ni su pago.",
-          "Para aprobarlo, «Aprobar el cambio» o «Aprobar la devolución», con el día del recojo: sale un pedido nuevo, enlazado al entregado, y en un cambio el repartidor lleva lo nuevo y recoge lo otro en el mismo viaje. Si cumple tu política pero no quieres hacerlo, «No aprobarlo», con el motivo escrito: el motivo queda en el pedido y a la clienta solo le llega el aviso, que ves antes. Si está fuera de tu política, «Decidir»: «Sí, esta vez» o «No», siempre con el motivo escrito. Si le llegó otro producto, talla o color, el motivo es «Le llegó otro producto»: cuenta como una falla de la tienda, no contra tu plazo.",
+          "Para aprobarlo, «Aprobar el cambio» o «Aprobar la devolución», con el día del recojo: sale un pedido nuevo, enlazado al entregado, y en un cambio el repartidor lleva lo nuevo y recoge lo otro en el mismo viaje. Si no quieres hacerlo, «No aprobarlo», con el motivo escrito; el aviso a la clienta lo ves antes. Si está fuera de tu política, «Decidir»: «Sí, esta vez» o «No», con el motivo. Con «Le llegó otro producto», el envío lo pone la tienda.",
           "Cuando llega lo que trae a la tienda o por agencia, «Ya llegó» (el recojo lo marca el viaje). Después, revisa cada cosa: «Se puede vender» vuelve a tu stock; «Dañado» y «Garantía con el proveedor» entran y salen en el mismo paso, con su motivo, y no se venden. «Guardar la revisión».",
           "Si vuelve dinero: con Yape, Plin o efectivo, devuélvelo desde tu app y toca «Ya lo devolví»; si pagó por el enlace de pago, «Aprobar la devolución» lo devuelve la pasarela. Si no se sabe si salió, queda en duda: míralo en tu panel y toca «Ya salió», o vuelve a pedirla. Si tu política deja saldo a favor, queda en su ficha y se descuenta solo de su próxima compra.",
           "Cada paso deja un aviso para la clienta con «Que Sofi le avise», marcada y con el texto a la vista: desmárcala si no quieres que le quede. Lo que te toca de cada caso está en «Te toca» de Inicio y de Pedidos, y en la vista «Cambios y devoluciones».",
@@ -1295,13 +1297,13 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
       },
       {
         id: "reclamo-tema",
-        q: "Sofi me pasó un reclamo, ¿qué hago?",
+        q: "Sofi me pasó un reclamo, ¿qué hago y cómo lo cierro?",
         a: [
           "Un reclamo que Sofi anota (vino algo mal, no le llegó, la atendieron mal) aparece en «Te toca» con su motivo. Ábrelo: ves lo que dijo, la conversación y su pedido. La conversación sigue con Sofi, y lo que la clienta vuelva a preguntar se suma al reclamo.",
           "Para resolverlo, en «Para resolverlo»: «Escribirle a» y su nombre te deja en su chat, y si el pedido ya se entregó, «Pedir un cambio o una devolución» lo arma con tu política. Si todavía no, cierra la ventana: sigue abierto en «Te toca». Cuando ya esté resuelto, en «Cuando ya esté resuelto» escribe lo que se hizo y toca «Cerrar el reclamo»: queda con tu nombre. Sofi no cierra reclamos.",
         ],
         needs: "sales.handle",
-        screen: "pedidos",
+        screen: "inbox",
       },
       {
         id: "precio-vencido",
@@ -2230,7 +2232,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "instagram",
         q: "¿Cómo conecto el Instagram de mi tienda?",
         a: [
-          "En Ajustes, en Integraciones, abre Instagram. No necesitas página de Facebook. Antes del botón, revisa en tu Instagram que la cuenta sea profesional (de empresa o de creador; si es personal, se cambia gratis en Ajustes › Tipo de cuenta) y que esté encendido «Permitir acceso a los mensajes» (Ajustes › Mensajes y respuestas a historias › Controles de mensajes › Herramientas conectadas). Si falta, Instagram conecta pero no manda los mensajes.",
+          "En Ajustes, en Integraciones, abre Instagram. No necesitas página de Facebook. Antes del botón, revisa en tu Instagram que la cuenta sea profesional (de empresa o de creador; si es personal, se cambia gratis en Configuración › Tipo de cuenta) y que esté encendido «Permitir acceso a los mensajes» (Configuración › Mensajes y respuestas a historias › Controles de mensajes › Herramientas conectadas). Si falta, Instagram conecta pero no manda los mensajes.",
           "Toca «Conectar con Instagram», entra con tu Facebook o tu Instagram, marca solo la cuenta de Instagram de la tienda y permite lo que te pide. Vuelves a la misma página, ya conectada, con cómo probarlo: escríbele desde otra cuenta de Instagram. La conexión no vence. Si algo no se pudo, la página lo dice con el motivo y el siguiente paso.",
           "Si el botón dice «Muy pronto», Meta aún no lo habilita: usa «Conectar con tu propia app de Meta», abajo.",
           "Conectada, también ves quién la conectó y cuándo, si Sofi responde por Instagram («Pausar Sofi» o «Encender Sofi») y «Desconectar», que pide confirmación: lo que ya llegó se queda y puedes volver a conectarla. Si se cae, arriba dice qué pasó y «Volver a conectar».",

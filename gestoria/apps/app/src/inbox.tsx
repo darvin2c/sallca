@@ -159,6 +159,11 @@ function Inbox() {
   const [selected, select] = useState<string | null>(() =>
     typeof raw.chat === "string" ? raw.chat : raw.view === "store" ? STORE_ROW : null,
   )
+  // Un `?chat=` nuevo con la Bandeja ya abierta (desde «Escribirle a» de un reclamo) abre ese chat.
+  const urlChat = typeof raw.chat === "string" ? raw.chat : null
+  useEffect(() => {
+    if (urlChat) select(urlChat)
+  }, [urlChat])
   const storePending = useStorePending()
   const [sheet, setSheet] = useState(false)
   // El pedido del costado: el que se abrió (`?order=`, desde la ficha o una acción) o el del chat.
@@ -258,11 +263,10 @@ function Inbox() {
   const matches = (row: Chat) => !needle || Boolean(found.data?.has(row.id))
   // «Te toca»: los chats con un mensaje para una persona o que atiende el equipo, y los de un pedido
   // que espera algo de quien mira (lo dice el servidor: `order.toDo`, el mismo dato de Entregas).
+  // Un chat abierto entra con cualquier cosa por hacer en su pedido (pagos, empacar, un reclamo);
+  // uno cerrado, solo si su pedido está en lo de hoy de Entregas.
   const toDoOf = (row: Chat) =>
-    Boolean(
-      row.order?.toDo &&
-        (list.data?.toDoOrderIds ? list.data.toDoOrderIds.includes(row.order.id) : !row.closedAt),
-    )
+    Boolean(row.order?.toDo && (!row.closedAt || list.data?.toDoOrderIds?.includes(row.order.id)))
   const inView = (row: Chat, v: View) => v === "todos" || groupOf(row) === "Te toca" || toDoOf(row)
   const rowsOf = (v: View) => {
     const rows = firstOfCustomer(

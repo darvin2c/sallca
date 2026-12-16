@@ -638,10 +638,12 @@ const WAY_ALLOWED: Record<ReturnWay, keyof ReturnPolicy> = {
  * `adopted` falso: la tienda todavía no tocó «Usar esta política» y nada se promete.
  */
 export function checkPolicy(policy: ReturnPolicy, facts: CaseFacts, adopted = true): PolicyCheck {
-  // Lo que la tienda mandó mal (otro producto, talla o color) se trata como una falla: no cuenta
-  // contra el plazo ni las reglas, y el envío lo paga la tienda.
-  const fault = facts.motive === "fault" || facts.motive === "wrong_item"
-  const rule = fault ? null : (facts.rule ?? null)
+  const fault = facts.motive === "fault"
+  // Lo que la tienda mandó mal (otro producto, talla o color): vale el plazo de siempre, pero no las
+  // reglas de lo que no se cambia, y el envío y el monto por cambio los pone la tienda. No es una
+  // falla: no pasa por la garantía.
+  const storeError = facts.motive === "wrong_item"
+  const rule = fault || storeError ? null : (facts.rule ?? null)
   const ruleDays = rule?.kind === "days" ? rule.days : null
   const canCredit = facts.hasCustomer
   // Una devolución sin falla: saldo a favor o su dinero, según lo que da la tienda, la regla y el plazo.
@@ -685,6 +687,7 @@ export function checkPolicy(policy: ReturnPolicy, facts: CaseFacts, adopted = tr
   let storePays: boolean
   let feeCents = 0
   if (fault) storePays = policy.faultShipping === "store"
+  else if (storeError) storePays = true
   else if (facts.kind === "exchange") {
     storePays = policy.exchangeCost === "free" || policy.exchangeCost === "fee" || firstFree
     if (policy.exchangeCost === "fee" && !firstFree)

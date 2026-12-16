@@ -532,7 +532,7 @@ function NotConnectedSocial({
               </span>
               <span>
                 <b>Tu cuenta es profesional.</b> De empresa o de creador. Si es personal, cámbiala
-                gratis en Ajustes › Tipo de cuenta.
+                gratis en Configuración › Tipo de cuenta.
               </span>
             </li>
             <li className="flex gap-2">
@@ -540,8 +540,9 @@ function NotConnectedSocial({
                 2
               </span>
               <span>
-                <b>Permite el acceso a tus mensajes.</b> Ajustes › Mensajes y respuestas a historias
-                › Controles de mensajes › Herramientas conectadas › enciende {ALLOW_MESSAGES}.
+                <b>Permite el acceso a tus mensajes.</b> Configuración › Mensajes y respuestas a
+                historias › Controles de mensajes › Herramientas conectadas › enciende{" "}
+                {ALLOW_MESSAGES}.
               </span>
             </li>
           </ol>
@@ -1133,7 +1134,7 @@ const appShape = z.object({
     .trim()
     .regex(
       /^[A-Za-z0-9]{32}$/,
-      "Esa clave secreta no está completa: tiene 32 letras y números. Cópiala de nuevo desde Ajustes › Básica.",
+      "Esa clave secreta no está completa: tiene 32 letras y números. Cópiala de nuevo desde Configuración › Básica.",
     ),
 })
 
@@ -1154,20 +1155,20 @@ const OPEN_META = "https://developers.facebook.com/apps/"
 const HOW_TO: Record<MetaChannel, { webhook: string; step4: string }> = {
   whatsapp: {
     webhook:
-      "En tu app: WhatsApp › Ajustes › Webhook › Editar. Pega los dos, toca «Verificar y guardar» y activa «messages».",
+      "En tu app: WhatsApp › Configuración › Webhook › Editar. Pega los dos, toca «Verificar y guardar» y activa «messages».",
     step4: "",
   },
   messenger: {
     webhook:
-      "En tu app: Messenger › Ajustes › Webhooks › Agregar. Pega los dos, toca «Verificar y guardar» y suscribe tu página a «messages».",
+      "En tu app: Messenger › Configuración › Webhooks › Agregar. Pega los dos, toca «Verificar y guardar» y suscribe tu página a «messages».",
     step4:
-      "Es la clave de tu página, de las que no vencen: en Ajustes del negocio › Usuarios del sistema, con tu página asignada. Genera la clave, elige tu app y «Nunca».",
+      "Es la clave de tu página, de las que no vencen: en Configuración del negocio › Usuarios del sistema, con tu página asignada. Genera la clave, elige tu app y «Nunca».",
   },
   instagram: {
     webhook:
-      "En tu app: Instagram › Ajustes › Webhooks › Agregar. Pega los dos, toca «Verificar y guardar» y activa «messages».",
+      "En tu app: Instagram › Configuración › Webhooks › Agregar. Pega los dos, toca «Verificar y guardar» y activa «messages».",
     step4:
-      "Con tu propia app, Instagram usa la página unida a tu Instagram. Pega la clave de esa página, de las que no vencen: Ajustes del negocio › Usuarios del sistema, con tu página asignada. Genera la clave, elige tu app y «Nunca».",
+      "Con tu propia app, Instagram usa la página unida a tu Instagram. Pega la clave de esa página, de las que no vencen: Configuración del negocio › Usuarios del sistema, con tu página asignada. Genera la clave, elige tu app y «Nunca».",
   },
 }
 
@@ -1310,8 +1311,8 @@ export function OwnAppPage({ channel }: { channel: MetaChannel }) {
             }
           >
             <Where>
-              En tu app: Ajustes de la app › Básica. El identificador está arriba; la clave secreta,
-              con «Mostrar».
+              En tu app: Configuración de la app › Básica. El identificador está arriba; la clave
+              secreta, con «Mostrar».
             </Where>
           </Step>
           <Step
@@ -1355,9 +1356,9 @@ export function OwnAppPage({ channel }: { channel: MetaChannel }) {
             {channel === "whatsapp" ? (
               <>
                 <Where>
-                  En tu app: WhatsApp › Ajustes de la API, debajo de tu número. La clave que no
-                  vence: Ajustes del negocio › Usuarios del sistema › Generar clave. Elige tu app,
-                  «Nunca» y los dos permisos de WhatsApp.
+                  En tu app: WhatsApp › Configuración de la API, debajo de tu número. La clave que
+                  no vence: Configuración del negocio › Usuarios del sistema › Generar clave. Elige
+                  tu app, «Nunca» y los dos permisos de WhatsApp.
                 </Where>
                 <p className="text-muted-foreground">
                   Si la clave vence, gestorIA lo dice antes de guardar. No se guarda nada hasta que
@@ -1539,7 +1540,7 @@ function AppDrawer({
       {...surface}
       open
       title="Los datos de tu app"
-      description="Los copias de «Ajustes de la app › Básica» en Meta. La clave secreta se guarda cifrada y no se vuelve a mostrar."
+      description="Los copias de «Configuración de la app › Básica» en Meta. La clave secreta se guarda cifrada y no se vuelve a mostrar."
       onClose={onClose}
       submitLabel="Guardar"
     >
@@ -1623,7 +1624,7 @@ function ChannelKeysDrawer({
                   label="Identificador del número"
                   inputMode="numeric"
                   autoComplete="off"
-                  description="En tu app: WhatsApp › Ajustes de la API, debajo de tu número."
+                  description="En tu app: WhatsApp › Configuración de la API, debajo de tu número."
                 />
               )}
             </form.AppField>
@@ -1647,7 +1648,7 @@ function ChannelKeysDrawer({
               autoComplete="new-password"
               spellCheck={false}
               inputClassName="font-mono text-xs"
-              description="En Ajustes del negocio › Usuarios del sistema › Generar clave. Elige tu app y «Nunca»."
+              description="En Configuración del negocio › Usuarios del sistema › Generar clave. Elige tu app y «Nunca»."
             />
           )}
         </form.AppField>

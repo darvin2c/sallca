@@ -204,19 +204,23 @@ function CloseTopic({ topic, who, history }: { topic: Topic; who: string; histor
   // Un cambio o una devolución se piden de un pedido entregado (la misma acción del ⋯).
   const order = useOrder(topic.order?.id ?? "", { enabled: Boolean(topic.order) }).data
   const returnable = Boolean(topic.order && order?.state === "delivered")
-  // «Escribirle»: en la Bandeja, se cierra el reclamo y se queda en la caja de escribir de su chat;
-  // en otra pantalla, se abre su chat en la Bandeja.
+  // «Escribirle»: abre su chat en la Bandeja; si ya estaba en la Bandeja, cierra esta ventana (el
+  // reclamo sigue abierto) y deja el cursor en la caja de escribir.
   const navigate = useNavigate()
   const inInbox = useRouterState({ select: (s) => s.location.pathname.endsWith("/inbox") })
   const chat = order?.chatId ?? null
   const writeToHer = () => {
     if (!chat) return
+    // Siempre su chat, aunque en la Bandeja estuviera abierto el de otra clienta.
+    void navigate({ to: "/s/$id/inbox", params: { id: store.id }, search: { chat } })
     if (inInbox) {
       drawer.done()
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Respuesta"]')?.focus(),
+      window.setTimeout(
+        () =>
+          document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Respuesta"]')?.focus(),
+        300,
       )
-    } else void navigate({ to: "/s/$id/inbox", params: { id: store.id }, search: { chat } })
+    }
   }
   return (
     <ActionForm
