@@ -633,20 +633,19 @@ function Inbox() {
             <InputGroupInput
               type="search"
               aria-label="Buscar chats"
-              placeholder="Buscar cliente, teléfono o pedido"
+              placeholder="Buscar cliente o pedido"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
           </InputGroup>
           {sells ? (
+            // Con su nombre: un «+» solo no dice qué agrega.
             <Button
-              size="icon"
-              aria-label="Nueva venta"
-              title="Nueva venta"
-              className="size-11 shrink-0 sm:size-9"
+              className="min-h-11 shrink-0 rounded-full sm:min-h-9"
               render={<Link to="/s/$id/sell" params={{ id: store.id }} />}
             >
-              <Plus aria-hidden />
+              <ShoppingCart aria-hidden />
+              Vender
             </Button>
           ) : null}
         </div>
@@ -697,7 +696,7 @@ function Inbox() {
         ) : list.isError ? (
           <ErrorState error={list.error} onRetry={() => void list.refetch()} />
         ) : attentions.length || (view === "toca" && withoutChat > 0) ? (
-          <ul className="flex flex-col p-1.5">
+          <ul className="flex flex-col gap-0.5 py-1.5 pr-3.5 pl-2">
             {attentions.map((row) => (
               <li key={row.id}>
                 <ChatRow
@@ -1165,7 +1164,7 @@ function Inbox() {
   const showOrder = Boolean(chat && shownOrderId && sideTab === "order")
   const customerSide = (
     <ScrollArea className="min-h-0 flex-1">
-      <div className={cn("p-4", desktop && "mt-3 rounded-2xl border bg-card")}>
+      <div className={cn("p-4", desktop && "mt-3 mr-3 rounded-2xl border bg-card")}>
         {side ?? (
           <p className="pt-8 text-center text-sm text-muted-foreground">
             Aquí verás a la clienta y sus pedidos.

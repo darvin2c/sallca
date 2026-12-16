@@ -830,11 +830,22 @@ function ComoVa({ order }: { order: OrderDetail }) {
     states.lastIndexOf("current"),
     exit || !nowPhase ? states.lastIndexOf("done") : -1,
   )
-  const label = exit ? STEP[exit.step].label : nowItem ? STEP[nowItem.step].label : phases[at]?.name
+  const label = exit ? STEP[exit.step].label : nowItem ? STEP[nowItem.step].label : null
+  const finished = !exit && !nowItem && states.every((state) => state === "done")
+  const pickup = order.deliveryType === "OnSitePickup"
+  const nameOf = (phase: (typeof PHASES)[number]) =>
+    phase.id === "sale" && pickup ? "Recojo" : phase.name
   return (
     <section aria-label="Cómo va" className="flex flex-col gap-2 rounded-2xl border bg-card p-3.5">
+      {/* Lo que pasa ahora, en palabras: el paso del servidor; terminado, que ya se entregó. */}
       <h3 className="text-sm font-semibold">
-        Paso {at + 1} de {phases.length} · {label}
+        {finished
+          ? `Listo: ${STEP[order.step].label.toLowerCase()}`
+          : `Ahora: ${label ?? nameOf(phases[at] ?? PHASES[0])}`}
+        <span className="font-normal text-muted-foreground">
+          {" "}
+          · paso {at + 1} de {phases.length}
+        </span>
       </h3>
       <ol
         className="grid gap-1"
@@ -863,7 +874,8 @@ function ComoVa({ order }: { order: OrderDetail }) {
                   : "text-muted-foreground",
               )}
             >
-              {phase.name}
+              {states[index] === "done" ? "✓ " : ""}
+              {nameOf(phase)}
               <span className="sr-only">
                 {states[index] === "done"
                   ? ": hecho"
@@ -885,12 +897,14 @@ function ComoVa({ order }: { order: OrderDetail }) {
 }
 
 /** Las cinco partes de un pedido en la Bandeja (su lienzo), y en cuál cae cada paso del servidor. */
+// Todos con la misma forma (lo que pasa con el pedido), para leerse de corrido: Pedido, Pago,
+// Empaque, Envío (o Recojo, si lo recoge en la tienda) y Entrega.
 const PHASES = [
-  { id: "pide", name: "Pide" },
-  { id: "paga", name: "Paga" },
-  { id: "empacar", name: "Empacar" },
-  { id: "sale", name: "Sale" },
-  { id: "entregado", name: "Entregado" },
+  { id: "pide", name: "Pedido" },
+  { id: "paga", name: "Pago" },
+  { id: "empacar", name: "Empaque" },
+  { id: "sale", name: "Envío" },
+  { id: "entregado", name: "Entrega" },
 ] as const
 
 function phaseOf(step: OrderDetail["step"]): (typeof PHASES)[number]["id"] | null {
