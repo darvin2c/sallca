@@ -865,7 +865,9 @@ export function Caja({
                 ? "Elige cómo paga"
                 : paysWith === undefined
                   ? "Revisa con cuánto paga: escribe un monto, como 300"
-                  : null
+                  : editing && change && change.totalCents !== null && !change.changes.length
+                    ? "Todavía no cambiaste nada"
+                    : null
     : noPickup
       ? "Enciende «Recojo en la tienda»"
       : !method

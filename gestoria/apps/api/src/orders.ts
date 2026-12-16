@@ -4418,7 +4418,19 @@ export async function changeOrderIn(
     order.priceExpiresAt.getTime() <= now.getTime()
   )
     changes.push("el precio acordado vale 24 horas más")
-  if (changes.length === 0) throw new StoreError(409, "NO_CHANGE", "No cambiaste nada del pedido")
+  // Cada línea de la pantalla: lo que cuesta con el cambio y el precio por unidad con que se vendió
+  // (el de la talla que sale, si cambió de talla); null si es nueva en el pedido.
+  const amounts = input.lines.map(() => 0)
+  q.lines.forEach((priced, j) => {
+    const at = lineOf[j]!
+    amounts[at] = (amounts[at] ?? 0) + priced.unitCents * priced.quantity
+  })
+  const priceLines: PriceLine[] = input.lines.map((line, i) => ({
+    variantId: line.variantId,
+    amountCents: amounts[i] ?? 0,
+    soldUnitCents: line.gift ? null : (withSwaps.get(line.variantId)?.[0]?.unitCents ?? null),
+  }))
+  if (changes.length === 0) throw new NoChange(totalCents, priceLines)
   // Lo separado no se alarga al cambiar (lienzo de pasarelas, decisión 26): el reloj sigue el de
   // cuando se anotó, aunque el precio acordado se renueve. Y lo nuevo tiene que estar libre: si no
   // hay la talla o el color nuevo (lo separado por otros pedidos no cuenta como libre), no se cambia.
@@ -4536,18 +4548,6 @@ export async function changeOrderIn(
           dueCents: balance.dueCents,
         })
       : null
-  // Cada línea de la pantalla: lo que cuesta con el cambio y el precio por unidad con que se vendió
-  // (el de la talla que sale, si cambió de talla); null si es nueva en el pedido.
-  const amounts = input.lines.map(() => 0)
-  q.lines.forEach((priced, j) => {
-    const at = lineOf[j]!
-    amounts[at] = (amounts[at] ?? 0) + priced.unitCents * priced.quantity
-  })
-  const priceLines = input.lines.map((line, i) => ({
-    variantId: line.variantId,
-    amountCents: amounts[i] ?? 0,
-    soldUnitCents: line.gift ? null : (withSwaps.get(line.variantId)?.[0]?.unitCents ?? null),
-  }))
   return {
     changes,
     stockPending,
@@ -4575,6 +4575,26 @@ export async function changeOrder(
 }
 
 type ChangeResult = Awaited<ReturnType<typeof changeOrderIn>>
+
+/** Lo que muestra «Cambiar el pedido» de cada línea: lo que cuesta y con cuánto se vendió. */
+interface PriceLine {
+  variantId: string
+  amountCents: number
+  soldUnitCents: number | null
+}
+
+/**
+ * Nada cambió: no se guarda, pero la vista previa igual muestra el total y el precio de cada línea
+ * (si no, la pantalla mostraría el precio de hoy del catálogo en vez del de la venta).
+ */
+class NoChange extends StoreError {
+  constructor(
+    readonly totalCents: number,
+    readonly lines: PriceLine[],
+  ) {
+    super(409, "NO_CHANGE", "No cambiaste nada del pedido")
+  }
+}
 
 /** Lo que corre la vista previa y se deshace: no guarda nada. */
 class PreviewDone extends Error {
@@ -4620,6 +4640,8 @@ export async function previewChange(
       }
       if (error instanceof StoreError && error.code === "VALIDATION_ERROR")
         return { ...nothing, fields: error.fields ?? {} }
+      if (error instanceof NoChange)
+        return { ...nothing, totalCents: error.totalCents, lines: error.lines, fields: {} }
       if (error instanceof StoreError && error.code === "NO_CHANGE")
         return { ...nothing, fields: {} }
       throw error
