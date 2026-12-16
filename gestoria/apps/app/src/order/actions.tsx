@@ -11,6 +11,7 @@ import {
   usePaymentMethodsFor,
 } from "../deliveries"
 import { MoneyInput } from "../fields"
+import { actionDone, actionName } from "../lib/action-words"
 import { api } from "../lib/api"
 import { firstName } from "../lib/home"
 import type { OrderAction } from "../lib/my-turn"
@@ -61,13 +62,7 @@ export function ActionPanel({
     case "pack":
       return <Pack order={order} />
     case "courier":
-      return (
-        <DeliveryStepForm
-          target={order}
-          step={order.toDo?.kind === "courier" ? "elegir" : "courier"}
-          onClose={drawer.done}
-        />
-      )
+      return <DeliveryStepForm target={order} step="courier" onClose={drawer.done} />
     case "reschedule":
       return (
         <DeliveryStepForm
@@ -139,13 +134,14 @@ function Gone({ text }: { text: string }) {
 
 /* ------------------------------------------------------------------------------ empacar */
 
-/** Con quién sale, para «Listo: se lo di a…». */
+/** A quién pasa al empacarlo, dicho junto al botón «Empacar». */
 function handedTo(order: OrderDetail): string {
-  if (order.deliveryType === "OnSitePickup") return "Listo: lo dejé para que lo recoja"
-  if (order.deliveryType === "ParcelService") return `Listo para ${order.agency ?? "la agencia"}`
+  if (order.deliveryType === "OnSitePickup") return "Queda listo para que lo recoja."
+  if (order.deliveryType === "ParcelService")
+    return `Queda listo para ${order.agency ?? "la agencia"}.`
   return order.courierName
-    ? `Listo: se lo di a ${order.courierName}`
-    : "Listo: se lo di al repartidor"
+    ? `Queda anotado que se lo diste a ${order.courierName}.`
+    : "Queda anotado que se lo diste al repartidor."
 }
 
 /**
@@ -157,18 +153,13 @@ function Pack({ order }: { order: OrderDetail }) {
   const drawer = useInDrawer()
   const undo = useDeliveryAction(order.id)
   const pack = useDeliveryAction(order.id, () => {
-    toast.success(
-      order.deliveryType === "DeliveryModeOwnFleet" && order.courierName
-        ? `Listo: lo tiene ${order.courierName}. Sigue solo.`
-        : `Pedido ${order.number} empacado.`,
-      {
-        action: {
-          label: "Deshacer",
-          onClick: () =>
-            undo.mutate({ path: "packed/undo", done: "Deshecho: vuelve a «Preparando»" }),
-        },
+    toast.success(actionDone("pack"), {
+      action: {
+        label: "Deshacer",
+        onClick: () =>
+          undo.mutate({ path: "packed/undo", done: "Deshecho: vuelve a «Preparando»" }),
       },
-    )
+    })
     drawer.done()
   })
   const lines = order.lines.filter((line) => !line.gift || order.lines.length === 1)
@@ -176,7 +167,6 @@ function Pack({ order }: { order: OrderDetail }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-0.5">
-        <h3 className="font-heading text-base font-semibold">Va en el paquete</h3>
         <p className="text-sm text-muted-foreground">
           {units} {units === 1 ? "producto" : "productos"}. Míralos antes de cerrar la caja.
         </p>
@@ -210,6 +200,7 @@ function Pack({ order }: { order: OrderDetail }) {
           {money(order.balance.dueCents, order.currency)} en la puerta.
         </p>
       ) : null}
+      <p className="text-sm text-muted-foreground">{handedTo(order)}</p>
       {pack.isError ? (
         <p role="alert" className="text-sm text-danger">
           {pack.error.message}
@@ -229,7 +220,7 @@ function Pack({ order }: { order: OrderDetail }) {
           aria-busy={pack.isPending}
           onClick={() => pack.mutate({ path: "packed" })}
         >
-          {handedTo(order)}
+          {actionName("pack")}
         </Button>
       </ActionButtons>
     </div>
@@ -322,7 +313,7 @@ function Cancel({ order }: { order: OrderDetail }) {
             : {}),
           notify: value.notify,
         },
-        done: `Pedido ${order.number} anulado`,
+        done: actionDone("cancel"),
       })
     },
   })
@@ -350,13 +341,13 @@ function Cancel({ order }: { order: OrderDetail }) {
       {...surface}
       isLoading={order.moneyIn && preview.isPending}
       submitDisabled={order.moneyIn && !settled}
-      title={`Anular el pedido ${order.number}`}
+      title={actionName("cancel")}
       description={
         order.moneyIn
           ? "Ya pagó: el stock vuelve y lo separado se libera. gestorIA no mueve el dinero: lo devuelves tú desde tu app y aquí lo anotas."
           : "Lo que salió del stock vuelve con su movimiento, y lo separado se libera."
       }
-      submitLabel="Anular el pedido"
+      submitLabel={actionName("cancel")}
     >
       <FieldGroup>
         <form.AppField name="reason">
@@ -492,7 +483,7 @@ function Undo({ order, paymentId }: { order: OrderDetail; paymentId?: string }) 
       await action.mutateAsync({
         path: `payments/${paymentId}/undo`,
         body: { reason: value.reason.trim(), notify: value.notify },
-        done: "Confirmación deshecha: el pago queda por confirmar",
+        done: actionDone("undo"),
       })
     },
   })
@@ -511,13 +502,13 @@ function Undo({ order, paymentId }: { order: OrderDetail; paymentId?: string }) 
   return (
     <ActionForm
       {...surface}
-      title="Deshacer la confirmación"
+      title={actionName("undo")}
       description={`${payment.methodName} · ${money(payment.amountCents, order.currency)}. ${
         only
           ? "El pago vuelve a «Por confirmar» y el pedido espera su pago: lo que salió del stock vuelve hasta que se confirme otra vez."
           : "El pago vuelve a «Por confirmar» para revisarlo otra vez."
       }`}
-      submitLabel="Deshacer la confirmación"
+      submitLabel={actionName("undo")}
     >
       {payment.hasPhoto ? (
         <ReceiptImage storeId={store.id} orderId={order.id} paymentId={payment.id} size="large" />
@@ -587,7 +578,7 @@ function Receipt({ order }: { order: OrderDetail }) {
       const saved = await save.mutateAsync({
         path: "receipt",
         form: data,
-        done: "Captura anotada: queda por confirmar",
+        done: actionDone("proof"),
       })
       await queryClient.invalidateQueries({ queryKey: ["pedido", store.id, order.id] })
       // Anotada, lo que toca es confirmarla: quien puede, sigue en «Ver y confirmar» con esa.
@@ -604,9 +595,9 @@ function Receipt({ order }: { order: OrderDetail }) {
     <ActionForm
       {...surface}
       isLoading={isPending}
-      title={order.payments.length > 0 ? "Anotar otro pago" : "Anotar una captura"}
+      title={actionName("proof")}
       description="Lo que se ve en la captura. Alguien que puede confirmar pagos revisa la cuenta de la tienda y lo confirma."
-      submitLabel="Anotar la captura"
+      submitLabel={actionName("proof")}
     >
       <FieldGroup>
         {methods.length > 1 ? (
@@ -669,7 +660,7 @@ function Receipt({ order }: { order: OrderDetail }) {
 /* ---------------------------------------------------------------------- el link de pago */
 
 /**
- * «Enviarle el enlace del pedido»: al crearlo (o cambiarlo) el servidor ya se lo envía a la clienta
+ * «Enviarle el enlace de pago»: al crearlo (o cambiarlo) el servidor ya se lo envía a la clienta
  * por su chat (`orderLink`); aquí se dice así, y se puede copiar después sin volver a enviarlo.
  */
 function PaymentLink({ order }: { order: OrderDetail }) {
@@ -683,7 +674,7 @@ function PaymentLink({ order }: { order: OrderDetail }) {
         { method: "POST" },
       ),
     onSuccess: async () => {
-      toast.success(`Enlace enviado a ${firstName(order.customerName) || "la clienta"} por su chat.`)
+      toast.success(actionDone("link"))
       await queryClient.invalidateQueries({ queryKey: ["pedido", store.id, order.id] })
     },
   })
@@ -751,7 +742,7 @@ function PaymentLink({ order }: { order: OrderDetail }) {
             disabled={link.isPending || order.priceExpired}
             onClick={() => link.mutate(false)}
           >
-            Enviarle el enlace del pedido
+            {actionName("link")}
           </Button>
         )}
       </ActionButtons>
@@ -799,7 +790,7 @@ function RefundOrder({ order }: { order: OrderDetail }) {
           methodId: value.methodId || proposed || null,
           notify: value.notify,
         },
-        done: "Devolución anotada",
+        done: actionDone("money_refund"),
       })
     },
   })
@@ -810,9 +801,9 @@ function RefundOrder({ order }: { order: OrderDetail }) {
     <ActionForm
       {...surface}
       isLoading={isPending}
-      title="Anotar la devolución"
+      title={actionName("money_refund")}
       description={`gestorIA no mueve el dinero: anota lo que devolviste${chosenName ? ` desde tu app de ${chosenName}` : ""}. Queda con tu nombre.`}
-      submitLabel="Anotar la devolución"
+      submitLabel={actionName("money_refund")}
     >
       <FieldGroup>
         <form.AppField name="amount">
@@ -870,7 +861,7 @@ export function UndoSale({ order, onDone }: { order: OrderDetail; onDone?: () =>
       await action.mutateAsync({
         path: "undo-sale",
         body: { reason: value.reason.trim(), methodId: value.methodId || proposed?.id || null },
-        done: `Venta ${order.number} deshecha`,
+        done: actionDone("undo_sale"),
       })
     },
   })
@@ -880,9 +871,9 @@ export function UndoSale({ order, onDone }: { order: OrderDetail; onDone?: () =>
     <ActionForm
       {...surface}
       isLoading={isPending}
-      title={`Deshacer la venta ${order.number}`}
+      title={actionName("undo_sale")}
       description={`Lo vendido vuelve al stock y se anota que le devolviste ${money(paid, order.currency)}. Queda con tu nombre.`}
-      submitLabel="Deshacer la venta"
+      submitLabel={actionName("undo_sale")}
     >
       <FieldGroup>
         <form.AppField name="reason">
@@ -981,9 +972,7 @@ function SettleCard({ order }: { order: OrderDetail }) {
         reason: value.reason.trim(),
       })
       await refreshOrderViews(queryClient, store.id, [order.id])
-      toast.success(
-        charged ? "Listo: el pago quedó anotado" : "Listo: el pedido se puede pagar otra vez",
-      )
+      toast.success(actionDone("settle_card"))
       drawer.done()
     },
   })
@@ -994,13 +983,13 @@ function SettleCard({ order }: { order: OrderDetail }) {
   return (
     <ActionForm
       {...surface}
-      title="Revisé el pago con tarjeta"
+      title={actionName("settle_card")}
       description={
         niubiz
           ? `Niubiz no respondió si este pago de ${money(doubt.amountCents, order.currency)} entró. Entra al portal de Niubiz y búscalo por ${doubt.purchaseNumber ? `el número de compra ${doubt.purchaseNumber} (o por la hora y el monto)` : "la hora y el monto"}.`
           : `Culqi no respondió si este pago de ${money(doubt.amountCents, order.currency)} entró. Entra a CulqiPanel › Transacciones y búscalo por la hora y el monto.`
       }
-      submitLabel="Guardar lo que vi"
+      submitLabel={actionName("settle_card")}
     >
       <FieldGroup>
         <a

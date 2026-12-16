@@ -4,12 +4,18 @@ import { useQueries, useQuery } from "@tanstack/react-query"
 import { ChevronLeft, ChevronRight, type LucideIcon, Package } from "lucide-react"
 import { createContext, type ReactNode, type Ref, useEffect, useRef, useState } from "react"
 import { type OrderChat, OrderList } from "./customer-sections"
-import { OrderQuickActions, quickActionsOf, useAskPayment } from "./inbox-order-actions"
 import { api } from "./lib/api"
 import type { CustomerDetail } from "./lib/customers"
-import { type Balance, type OrderDetail, type OrderState, stateName } from "./lib/orders"
+import { taskOf } from "./lib/my-turn"
+import {
+  type Balance,
+  type OrderDetail,
+  type OrderState,
+  stateName,
+  storeToday,
+} from "./lib/orders"
 import { money } from "./lib/store"
-import { ORDER_KEY, useOrderDrawer } from "./order/drawer"
+import { extraOf, ORDER_KEY, useOrderDrawer } from "./order/drawer"
 import { useStoreContext } from "./stores"
 
 /**
@@ -148,41 +154,6 @@ export function PanelDetail({
   )
 }
 
-/** Lo que el pedido espera de la persona, con el único botón que corresponde a su estado. */
-export type Waiting = {
-  kind: "review" | "ask" | "note" | "courier"
-  text: string
-  button: string
-}
-
-/**
- * Qué espera un pedido, o nada: la captura por confirmar, el pago que se le pide, el repartidor
- * que falta. Sale de `quickActionsOf`, con los mismos permisos que mira el cajón.
- */
-export function nowOf(
-  order: OrderDetail,
-  can: (permission: string) => boolean,
-  chat: OrderChat,
-): Waiting | null {
-  if (order.test || order.state === "cancelled") return null
-  const actions = quickActionsOf(order, can, chat)
-  if (actions.confirm?.paymentId) {
-    const payment = order.payments.find((p) => p.id === actions.confirm?.paymentId)
-    return {
-      kind: "review",
-      text: `Llegó su ${payment?.methodName ?? "pago"} · por confirmar`,
-      button: "Revisar el pago",
-    }
-  }
-  if (order.state === "to_pay") {
-    if (actions.askPayment) return { kind: "ask", text: "Por pagar", button: "Pedirle el pago" }
-    if (actions.confirm) return { kind: "note", text: "Por pagar", button: "Anotar un pago" }
-  }
-  if (order.state === "to_ship" && actions.courier && !order.courierName)
-    return { kind: "courier", text: "Sin repartidor", button: actions.courier }
-  return null
-}
-
 export type OrderSummary = {
   id: string
   number: string
@@ -193,18 +164,18 @@ export type OrderSummary = {
   balance: Balance
 }
 
-/** «Ahora»: cada pedido que espera algo de la persona, resaltado y con su botón. */
+/**
+ * «Ahora»: cada pedido que espera algo de quien mira, con lo mismo que su «Te toca» (`taskOf`): el
+ * mismo texto y el mismo botón, que abre la misma ventana del pedido.
+ */
 export function NowSection({
   orders,
-  chat,
-  panel,
 }: {
   orders: OrderSummary[]
-  chat: OrderChat
-  panel: Panel
+  chat?: OrderChat
+  panel?: Panel
 }) {
   const { store } = useStoreContext()
-  const can = (permission: string) => store.permissions.includes(permission)
   const details = useQueries({
     queries: orders.map((order) => ({
       queryKey: ORDER_KEY(store.id, order.id),
@@ -214,72 +185,54 @@ export function NowSection({
   })
   const rows = orders.flatMap((summary, index) => {
     const detail = details[index]?.data
-    const waiting = detail ? nowOf(detail, can, chat) : null
-    return detail && waiting ? [{ summary, detail, waiting }] : []
+    return detail?.toDo && !detail.test ? [{ summary, detail }] : []
   })
   if (rows.length === 0) return null
   return (
     <section aria-label="Ahora" className="flex flex-col gap-2">
       <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Ahora</h3>
-      {rows.map(({ summary, detail, waiting }) => (
-        <NowRow
+      {rows.map(({ summary, detail }) => (
+        <div
           key={summary.id}
-          summary={summary}
-          order={detail}
-          waiting={waiting}
-          chat={chat}
-          panel={panel}
-        />
+          className="flex flex-col gap-2 rounded-xl border border-primary/25 bg-primary-soft/60 p-3"
+        >
+          <span className="text-sm font-semibold">
+            Pedido {summary.number} ·{" "}
+            <span className="tabular-nums">
+              {money(summary.totalCents, summary.currency ?? store.currency)}
+            </span>
+          </span>
+          <OrderTask order={detail} />
+        </div>
       ))}
     </section>
   )
 }
 
-function NowRow({
-  summary,
-  order,
-  waiting,
-  chat,
-  panel,
-}: {
-  summary: OrderSummary
-  order: OrderDetail
-  waiting: Waiting
-  chat: OrderChat
-  panel: Panel
-}) {
+/** Lo que toca en un pedido, con su único botón: lo mismo que «Te toca» del panel del pedido. */
+function OrderTask({ order }: { order: OrderDetail }) {
   const { store } = useStoreContext()
   const drawer = useOrderDrawer()
-  const ask = useAskPayment(order.id, chat.id)
-  const onClick = () => {
-    if (waiting.kind === "ask") ask.mutate()
-    else if (waiting.kind === "note") drawer.open(order.id, "proof")
-    else panel.open("orders", order.id)
-  }
+  if (!order.toDo) return null
+  const task = taskOf(
+    order.toDo,
+    (cents) => money(cents, order.currency ?? store.currency),
+    storeToday(store.timeZone),
+  )
   return (
-    <div className="flex flex-col gap-2 rounded-lg bg-warning-soft p-3">
-      <div className="flex flex-col">
-        <span className="text-sm font-semibold">
-          Pedido {summary.number} ·{" "}
-          <span className="tabular-nums">
-            {money(summary.totalCents, summary.currency ?? store.currency)}
-          </span>
-        </span>
-        <span className="text-sm text-muted-foreground">{waiting.text}</span>
-      </div>
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-muted-foreground">{task.text}</p>
       <Button
         size="sm"
         className="min-h-11 self-start sm:min-h-8"
-        disabled={ask.isPending}
-        onClick={onClick}
+        onClick={() =>
+          task.action
+            ? drawer.open(order.id, task.action, extraOf(order.toDo))
+            : drawer.open(order.id)
+        }
       >
-        {waiting.kind === "ask" && ask.isPending ? "Enviando…" : waiting.button}
+        {task.button}
       </Button>
-      {ask.isError ? (
-        <p role="alert" className="text-xs text-destructive">
-          {ask.error.message}
-        </p>
-      ) : null}
     </div>
   )
 }
@@ -369,10 +322,7 @@ function OrderCard({
   }, [focused])
   const state = stateName(summary)
   const settled = summary.state === "delivered" && summary.balance.dueCents === 0
-  const can = (permission: string) => store.permissions.includes(permission)
-  // La captura por confirmar la muestra su bloque, con todo lo que hay que ver: no se repite aquí.
-  const inBlock = detail.data ? quickActionsOf(detail.data, can, chat).confirm?.paymentId : null
-  const payments = detail.data?.payments.filter((p) => p.id !== inBlock) ?? []
+  const payments = detail.data?.payments ?? []
   return (
     <article
       ref={card}
@@ -425,7 +375,7 @@ function OrderCard({
               ))}
             </ul>
           ) : null}
-          <OrderQuickActions orderId={summary.id} chat={chat} />
+          <OrderTask order={detail.data} />
         </>
       )}
     </article>

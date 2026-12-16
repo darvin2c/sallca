@@ -18,7 +18,7 @@ import {
  * - El día por etapas: «Te toca en entregas» (Ana, con su pago por confirmar), «Por empacar» por
  *   franja (Jorge, que no se entregó, con su motivo y su cobro; Valeria, de 14 a 18 h) y lo demás.
  *   Cada pedido una sola vez por vista; los filtros, «Repartidores», «Mapa» y la semana.
- * - «Pasar a…» con el teclado y a 390 px, desde el ⋯ del cajón: Valeria pasa a mañana.
+ * - «Cambiar el día» con el teclado y a 390 px, desde el ⋯ del cajón: Valeria pasa a mañana.
  * - «Salió» y «Cobrar y entregar» desde el cajón: lo cobrado en efectivo queda a nombre de Kevin y
  *   en Caja se recibe con «Recibí», con la diferencia escrita.
  * - El Yape de Ana se confirma en el mismo paso de entregar: sin pago confirmado no se entrega.
@@ -268,9 +268,9 @@ test("el día por etapas: lo que te toca, lo que no se entregó en su franja, lo
   const ana = todo.locator("[data-delivery]").filter({ hasText: orders.ana.number })
   // El cobro lo dice el nombre de la tarjeta (ya no se pinta en ella; el cajón lo muestra).
   await expect(ana.getByRole("button", { name: /Por confirmar S\/ 169/ })).toBeVisible()
-  await expect(ana.getByRole("button", { name: "Ver y confirmar: Ana Torres" })).toBeVisible()
+  await expect(ana.getByRole("button", { name: "Confirmar el pago: Ana Torres" })).toBeVisible()
   // Jorge no se entregó: su nuevo día es hoy y lo que toca es empacarlo otra vez, con su motivo,
-  // su repartidor y su cobro; «Pasar a…» sigue en el ⋯ del cajón.
+  // su repartidor y su cobro; «Cambiar el día» sigue en el ⋯ del cajón.
   const jorge = pack.locator("[data-delivery]").filter({ hasText: orders.jorge.number })
   // Ya se prepara otra vez: lo de antes va en gris, «Antes no se entregó: No contestó».
   await expect(jorge).toContainText("Antes no se entregó: No contestó")
@@ -409,7 +409,7 @@ test("el diseño nuevo: Etapas, Repartidores y Mapa, la semana, «Te toca» en e
   const toDo = drawer.getByRole("region", { name: "Te toca" })
   await expect(toDo).toBeVisible()
   // La caja dice qué pasa y tiene un solo botón; el formulario se abre aparte.
-  await expect(toDo.getByRole("button", { name: /^Ver y confirmar/ })).toBeVisible()
+  await expect(toDo.getByRole("button", { name: /^Confirmar el pago/ })).toBeVisible()
   // Sin chat de venta (el pedido se anotó a mano), «Escribirle» no aparece; «Cambiar el pedido», sí.
   await expect(drawer.getByRole("button", { name: "Escribirle" })).toHaveCount(0)
   await expect(drawer.getByRole("button", { name: "Cambiar el pedido" })).toBeVisible()
@@ -419,9 +419,13 @@ test("el diseño nuevo: Etapas, Repartidores y Mapa, la semana, «Te toca» en e
   await page.goto(`${BASE}/dispatch?order=${orders.ana.id}`)
   const box = drawerOf(page, orders.ana.number).getByRole("region", { name: "Te toca" })
   await expect(box).toContainText("Confirma el Yape a la tienda de Ana")
-  await expect(page.getByRole("button", { name: "Confirmar S/ 169", exact: true })).toHaveCount(0)
-  await box.getByRole("button", { name: "Ver y confirmar" }).click()
-  await expect(page.getByRole("button", { name: "Confirmar S/ 169", exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: "Confirmar el pago · S/ 169", exact: true }),
+  ).toHaveCount(0)
+  await box.getByRole("button", { name: "Confirmar el pago" }).click()
+  await expect(
+    page.getByRole("button", { name: "Confirmar el pago · S/ 169", exact: true }),
+  ).toBeVisible()
   await expect(page).toHaveURL(/action=confirm/)
 })
 
@@ -470,10 +474,13 @@ test("«Te toca» de la Bandeja trae el chat de un pedido de Entregas, las sin c
     // En la Bandeja, «Te toca» trae el chat de Eliana con su paso y lo que toca; los pedidos sin
     // chat se cuentan abajo, con el enlace a Entregas.
     await page.goto(`${BASE}/inbox`)
-    await expect(page.getByRole("tab", { name: /^Te toca/ })).toHaveAttribute("aria-selected", "true")
+    await expect(page.getByRole("tab", { name: /^Te toca/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    )
     const chats = page.getByRole("button", { name: /Eliana de Entregas/ })
     await expect(chats).toHaveCount(1)
-    await expect(chats.first()).toContainText("Pago por confirmar: Ver y confirmar")
+    await expect(chats.first()).toContainText("Pago por confirmar: Confirmar el pago")
     const more = page.getByRole("link", { name: /más sin chat: míralas en Entregas ›$/ })
     await expect(more).toBeVisible()
 
@@ -503,7 +510,7 @@ test("«Te toca» de la Bandeja trae el chat de un pedido de Entregas, las sin c
   }
 })
 
-test("«Pasar a…» con el teclado, a 390 px: Valeria pasa a mañana, de 9 a 13 h", async ({
+test("«Cambiar el día» con el teclado, a 390 px: Valeria pasa a mañana, de 9 a 13 h", async ({
   page,
 }) => {
   await as("rosa")
@@ -513,7 +520,7 @@ test("«Pasar a…» con el teclado, a 390 px: Valeria pasa a mañana, de 9 a 13
   await valeria.getByRole("button", { name: /^Abrir: Valeria Soto/ }).focus()
   await page.keyboard.press("Enter")
   // Tocar la tarjeta abre su cajón sin acción: «Te toca» dice lo que toca (empacar) con su botón;
-  // «Pasar a…» está en su ⋯.
+  // «Cambiar el día» está en su ⋯.
   const drawer = drawerOf(page, orders.valeria.number)
   const toca = drawer.getByRole("region", { name: "Te toca" })
   await expect(toca.getByRole("button", { name: "Empacar", exact: true })).toBeVisible()
@@ -522,15 +529,15 @@ test("«Pasar a…» con el teclado, a 390 px: Valeria pasa a mañana, de 9 a 13
   })
   await more.focus()
   await page.keyboard.press("Enter")
-  const item = page.getByRole("menuitem", { name: "Pasar a…", exact: true })
+  const item = page.getByRole("menuitem", { name: "Cambiar el día", exact: true })
   await expect(item).toBeVisible()
   await item.press("Enter")
-  // «Pasar a…» abre su caja con las opciones cortas; otra franja va en «Otro día u horario…», que
+  // «Cambiar el día» abre su caja con las opciones cortas; otra franja va en «Elegir otro día», que
   // trae ahí mismo el formulario entero.
-  const quick = actionSheet(page, "Pasar a…")
-  await expect(quick.getByRole("heading", { name: "Pasar a…", exact: true })).toBeVisible()
-  await quick.getByRole("button", { name: /^Otro día u horario/ }).press("Enter")
-  const move = actionSheet(page, "Otro día u horario")
+  const quick = actionSheet(page, "Cambiar el día")
+  await expect(quick.getByRole("heading", { name: "Cambiar el día", exact: true })).toBeVisible()
+  await quick.getByRole("button", { name: /^Elegir otro día/ }).press("Enter")
+  const move = actionSheet(page, "Cambiar el día")
   await expect(move).toBeVisible()
   await move.getByRole("button", { name: "Mañana", exact: true }).press("Enter")
   await expect(move.getByRole("button", { name: "Mañana", exact: true })).toHaveAttribute(
@@ -543,7 +550,7 @@ test("«Pasar a…» con el teclado, a 390 px: Valeria pasa a mañana, de 9 a 13
   await expect(move.getByRole("checkbox", { name: "Que Sofi le avise" })).toBeChecked()
   await noSideScroll(page)
   await shot(page, "despachos-pasar-a-telefono")
-  await move.getByRole("button", { name: /^Pasar a (Kevin, )?mañana,? 9–13 h$/ }).press("Enter")
+  await move.getByRole("button", { name: "Cambiar el día", exact: true }).press("Enter")
   await expect(move).toHaveCount(0)
   await expect(drawer).toHaveCount(0)
   await expect(
@@ -573,26 +580,27 @@ test("«Salió», «Cobrar y entregar» y «Recibí» en Caja, con la diferencia
   await valeria.getByRole("button", { name: /^Abrir: Valeria Soto/ }).click()
   await fromMenu(page, orders.valeria.number, "Salió")
   // Cada acción va en su propio cajón, encima del pedido.
-  const ship = actionSheet(page, `El pedido ${orders.valeria.number} salió`)
-  await expect(ship).toContainText(`El pedido ${orders.valeria.number} salió`)
+  // Se llama igual que el botón que la abrió.
+  const ship = actionSheet(page, "Salió")
+  await expect(ship.getByRole("heading", { name: "Salió", exact: true })).toBeVisible()
   await ship.getByRole("button", { name: "Salió", exact: true }).click()
   await expect(ship).toHaveCount(0)
   await expect(drawerOf(page, orders.valeria.number)).toHaveCount(0)
   await expect(valeria.getByText("En camino")).toBeVisible()
   await valeria.getByRole("button", { name: /^Abrir: Valeria Soto/ }).click()
-  await fromMenu(page, orders.valeria.number, "Cobrar y entregar")
-  const deliver = actionSheet(page, "Cobrar S/ 169 y entregar")
-  await expect(deliver.getByRole("heading", { name: "Cobrar S/ 169 y entregar" })).toBeVisible()
+  await fromMenu(page, orders.valeria.number, "Entregar")
+  const deliver = actionSheet(page, "Entregar")
+  await expect(deliver.getByRole("heading", { name: "Entregar", exact: true })).toBeVisible()
   await expect(deliver.getByLabel("Cobraste")).toHaveValue("169")
   await expect(deliver.getByText("Suma S/ 169: es lo que falta.")).toBeVisible()
   // Menos de lo que falta no se entrega.
   await deliver.getByLabel("Cobraste").fill("150")
   await expect(deliver.getByText("Faltan S/ 19: sin todo el pago no se entrega.")).toBeVisible()
-  await deliver.getByRole("button", { name: "Cobré S/ 150 y entregué" }).click()
+  await deliver.getByRole("button", { name: "Entregar · cobré S/ 150" }).click()
   await expect(deliver.getByText("Lo cobrado tiene que sumar S/ 169.")).toBeVisible()
   await deliver.getByLabel("Cobraste").fill("169")
   await shot(page, "despachos-cobrar-escritorio")
-  await deliver.getByRole("button", { name: "Cobré S/ 169 y entregué" }).click()
+  await deliver.getByRole("button", { name: "Entregar · cobré S/ 169" }).click()
   await expect(deliver).toHaveCount(0)
   await expect(drawerOf(page, orders.valeria.number)).toHaveCount(0)
 
@@ -636,25 +644,19 @@ test("el Yape de Ana se confirma en el mismo paso de entregar", async ({ page })
   await page.goto(`${BASE}/dispatch`)
   const ana = cardOf(page, orders.ana.number)
   await ana.getByRole("button", { name: /^Abrir: Ana Torres/ }).click()
-  await fromMenu(page, orders.ana.number, "Marcar entregado")
-  // El cajón de la acción cambia de título con su paso: antes de entregar, el pago y «llegó».
-  const deliver = actionSheet(
-    page,
-    new RegExp(
-      `^(Antes de entregar · ${orders.ana.number}|Ver y confirmar el pago|El pedido ${orders.ana.number} llegó)$`,
-    ),
-  )
-  await expect(deliver).toContainText(`Antes de entregar · ${orders.ana.number}`)
+  await fromMenu(page, orders.ana.number, "Entregar")
+  // Antes de entregar, el pago por confirmar, en el mismo cajón.
+  const deliver = actionSheet(page, /^(Entregar|Confirmar el pago)$/)
   await expect(deliver).toContainText("Yape a la tienda · S/ 169")
-  await expect(deliver.getByRole("button", { name: "Entregado" })).toBeDisabled()
+  await expect(deliver.getByRole("button", { name: "Entregar", exact: true })).toBeDisabled()
   await noSideScroll(page)
   await shot(page, "despachos-confirmar-pago-telefono")
-  // Se confirma con «Ver y confirmar», en el mismo cajón: la captura y lo que llegó. Confirmado,
+  // Se confirma con «Confirmar el pago», en el mismo cajón: la captura y lo que llegó. Confirmado,
   // el cajón vuelve a «Entregado».
-  await deliver.getByRole("button", { name: "Ver y confirmar" }).click()
-  await deliver.getByRole("button", { name: "Confirmar S/ 169" }).click()
-  await expect(deliver).toContainText(`El pedido ${orders.ana.number} llegó`)
-  await deliver.getByRole("button", { name: "Entregado" }).click()
+  await deliver.getByRole("button", { name: "Confirmar el pago" }).click()
+  await deliver.getByRole("button", { name: "Confirmar el pago · S/ 169" }).click()
+  await expect(deliver.getByRole("button", { name: "Entregar", exact: true })).toBeEnabled()
+  await deliver.getByRole("button", { name: "Entregar", exact: true }).click()
   await expect(deliver).toHaveCount(0)
   await expect(drawerOf(page, orders.ana.number)).toHaveCount(0)
   // Entregada, pasa a su columna, en una línea (el cobro ya no se pinta en ella: quedó confirmado).

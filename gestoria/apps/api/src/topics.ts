@@ -6,6 +6,7 @@ import {
   saleOrder,
   saleOrderLine,
 } from "@gestoria/db"
+import { NOT_KNOWN_PREFIX } from "./sofi/knowledge.js"
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "./account.js"
@@ -144,6 +145,10 @@ export interface TopicToDo {
   when: "today"
   topicId: string
   orderId: string | null
+  /** El chat donde se anotó: lo que Sofi no supo se responde ahí. */
+  conversationId: string
+  /** «Sofi no lo sabe: …»: una pregunta que se responde (y se le enseña), no un reclamo. */
+  question: boolean
   number: string | null
   customer: string | null
   reason: string
@@ -166,6 +171,7 @@ export async function topicsToDoIn(
       said: conversationTopic.said,
       createdAt: conversationTopic.createdAt,
       orderId: conversationTopic.orderId,
+      conversationId: conversationTopic.conversationId,
       number: saleOrder.code,
       orderCustomer: saleOrder.customerName,
       chatCustomer: conversation.customerName,
@@ -201,6 +207,8 @@ export async function topicsToDoIn(
       when: "today" as const,
       topicId: r.id,
       orderId: r.orderId,
+      conversationId: r.conversationId,
+      question: r.reason.startsWith(NOT_KNOWN_PREFIX),
       number: r.number,
       customer: r.orderCustomer ?? r.chatCustomer ?? null,
       reason: r.reason,

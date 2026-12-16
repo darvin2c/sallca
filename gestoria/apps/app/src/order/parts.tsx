@@ -22,6 +22,7 @@ import {
   UserRound,
 } from "lucide-react"
 import type { ReactNode } from "react"
+import { actionName } from "../lib/action-words"
 import { receiptWords } from "../lib/message-delivery"
 import { followText, taskOf } from "../lib/my-turn"
 import { STEP } from "../lib/order-steps"
@@ -477,7 +478,7 @@ export function Balance({
   order: OrderDetail
   /** «Deshacer» un pago: abre el cajón con su captura y su motivo. */
   onUndo: (paymentId: string) => void
-  /** «Perdonar el cargo» del viaje de ese renglón: abre el cajón con su motivo (dinero). */
+  /** «Perdonar el cargo del viaje» de ese renglón: abre el cajón con su motivo (dinero). */
   onWaive: (chargeId: string) => void
   /** «Anotar la devolución» de lo que sobra: abre el cajón con su monto y su medio. */
   onRefund: () => void
@@ -635,7 +636,7 @@ export function Balance({
       {refundable(order, (p) => store.permissions.includes(p)) ? (
         <Button variant="outline" className="min-h-11 self-start sm:min-h-9" onClick={onRefund}>
           <HandCoins aria-hidden />
-          Anotar la devolución
+          {actionName("money_refund")}
         </Button>
       ) : null}
       {cancelled ? null : (
@@ -658,7 +659,7 @@ export function Balance({
 
 /**
  * Los cargos del pedido en el saldo (como el prototipo): el viaje que no se entregó con su cifra y
- * quién lo paga; si se perdonó, quién, cuándo y por qué. «Perdonar el cargo» abre su acción en el
+ * quién lo paga; si se perdonó, quién, cuándo y por qué. «Perdonar el cargo del viaje» abre su acción en el
  * cajón.
  */
 function ChargeLines({
@@ -699,7 +700,7 @@ function ChargeLines({
               className="min-h-11 sm:min-h-8"
               onClick={() => onWaive(c.id)}
             >
-              Perdonar el cargo
+              {actionName("waive")}
             </Button>
           ) : null}
         </li>

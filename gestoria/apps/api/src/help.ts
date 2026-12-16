@@ -828,7 +828,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "message-action",
         q: "¿Cómo confirmo un pago desde el chat?",
         a: [
-          "Debajo de un mensaje sale su acción. Si la foto de la clienta es la captura anotada en un pago de ese chat, sale en ámbar el monto, el pedido y «por confirmar», con «Confirmar pago» (si puedes confirmar pagos): abre la ficha al lado del chat (en el celular, encima) en «Pedidos», con la captura, el medio, el monto, la operación, a nombre de quién está tu medio de pago y si coincide con lo que debe. Eliges «Sí, llegó» o «No coincide»; «Que Sofi le avise» viene marcada y muestra el aviso. Sin WhatsApp conectado, el aviso queda escrito en el pedido. Ya confirmado, sale en gris «Pago confirmado», quién y a qué hora, con «Ver pedido». Si Sofi anotó un pedido, sale en gris su número, su total y «Ver pedido».",
+          "Debajo de un mensaje sale su acción. Si la foto de la clienta es la captura anotada en un pago de ese chat, sale el monto, el pedido y «por confirmar», con «Confirmar el pago» (si puedes confirmar pagos): abre la misma ventana que «Te toca» del pedido, con la captura, el medio, el monto, la operación, a nombre de quién está tu medio de pago y si coincide con lo que debe. Ahí confirmas o tocas «No coincide»; «Que Sofi le avise» viene marcada y muestra el aviso. Ya confirmado, sale en gris «Pago confirmado», quién y a qué hora, con «Ver pedido». Si Sofi anotó un pedido, sale en gris su número, su total y «Ver pedido».",
           "Bajo un carrito de WhatsApp que todavía no es pedido sale cuántos productos trae, con «Anotar este carrito»: abre la caja de «Vender» al lado del chat, con sus productos ya puestos en «La venta» y el canal del chat. Lo que no está en tu catálogo o ya no se puede vender queda arriba, marcado, para que toques el que es en las fotos. Al guardarlo, pasa a gris: el número del pedido, «anotado de este carrito» y «Ver pedido». El botón sale si la clienta tiene su ficha y si después no se anotó otro pedido en ese chat.",
           "Cuando la clienta manda su ubicación, gestorIA la agrega a la dirección de su pedido con reparto que no salió, si no trae ya un punto del mapa. Si la mandó antes del pedido, se usa al anotarlo (con reparto propio y de la última semana). Debajo sale en gris «Ubicación guardada en» ese pedido, con «Ver pedido».",
           "Solo se enlaza lo que ya está unido: la captura se reconoce porque es la misma imagen que se anotó en el pago, el pedido de un carrito porque se anotó desde ese carrito (queda en la historia del pedido) y la ubicación porque gestorIA la guardó en ese pedido; nunca por lo que dice el texto. La captura funciona igual en WhatsApp, Instagram y Messenger; el carrito y la ubicación son de WhatsApp.",
@@ -851,10 +851,10 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "sell-from-chat",
         q: "¿Cómo le vendo sin salir del chat?",
         a: [
-          "Al lado del chat (en el celular, en «Clienta y pedido») está la ficha de la clienta: arriba, lo que es (su grupo, desde cuándo es clienta y su zona) y lo que debe. Si algún pedido espera algo de ti, sale primero en «Ahora», resaltado, con un solo botón: «Revisar el pago», «Pedirle el pago», «Anotar un pago» o «Elegir repartidor».",
+          "Al lado del chat (en el celular, en «Clienta y pedido») está la ficha de la clienta: arriba, lo que es (su grupo, desde cuándo es clienta y su zona) y lo que debe. Si algún pedido espera algo de ti, sale primero en «Ahora», resaltado, con un solo botón: «Confirmar el pago», «Pedirle el pago», «Anotar un pago» o «Elegir repartidor».",
           "Debajo hay una lista: «Pedidos», «Lo que sabemos», «Lo que Argos sabe y calcula», «Todas sus compras», «Cuándo se le puede escribir», «Sus campañas» e «Historia», cada una con lo principal en una línea. Al tocar una se abre en el mismo panel, con «Volver» arriba; nada se despliega hacia abajo. Al cambiar de chat, el panel vuelve a la lista.",
-          "«Anotarle un pedido» y, si ya compró, «Repetir el último» están al final de la lista: abren la caja de «Vender» al lado del chat, sin taparlo, con el canal del chat ya marcado. «Anotar este carrito», bajo un carrito de WhatsApp, la abre con sus productos ya puestos.",
-          "En «Pedidos» están los de este chat y, en «Anteriores», los demás de la clienta. Cada pedido tiene sus botones según cómo va: por pagar, «Pedirle el pago» (le escribe por el chat el monto y cómo pagar con las formas de cobro de tu tienda) y «Anotar un pago»; con una captura por confirmar, el bloque «Pago por confirmar» con la imagen (se abre grande con un toque), el medio, el monto, la operación, cuándo llegó y si coincide con lo que debe, y los botones «Sí, llegó» y «No coincide» (lo ve quien confirma pagos); por salir con tu reparto, «Elegir repartidor» o «Cambiar repartidor», con cuántas entregas lleva cada uno ese día (lo ve quien maneja las entregas); y entregado, «Cambio o devolución» cuando se puede cambiar o devolver.",
+          "«Vender» y, si ya compró, «Repetir el último» están al final de la lista: abren la caja de «Vender» al lado del chat, sin taparlo, con el canal del chat ya marcado. «Anotar este carrito», bajo un carrito de WhatsApp, la abre con sus productos ya puestos.",
+          "En «Pedidos» están los de este chat y, en «Anteriores», los demás de la clienta. Si un pedido espera algo de ti, sale lo mismo que en su «Te toca», con el mismo botón, que abre la misma ventana: «Confirmar el pago», «Empacar», «Elegir repartidor», «Cambiar el día», «Entregar»… Lo que es del chat (pedirle el pago o la ubicación, el enlace de su pedido) está en el «+» de la caja de escribir.",
           "El pedido y lo que anotas se abren encima, sin achicar el chat ni la ficha: ahí confirmas lo que toca, como en Pedidos.",
         ],
         needs: "sales.handle",
@@ -870,7 +870,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "te-toca",
         q: "¿Qué me toca hacer hoy?",
         a: [
-          "La tienda abre en la Bandeja. En «Te toca» está cada clienta que necesita a una persona, en su fila, con el paso de su pedido y lo que toca: «Ver y confirmar» un Yape o Plin, «Empacar» lo que sale, «Elegir cómo sale» si gestorIA no encontró un repartidor libre, «Pasar a…» lo que no se entregó o anotar el número de envío de la agencia. También sale ahí quien te dejó un mensaje. Al abrir la fila ves su chat y, al lado, su pedido con lo que toca y su botón; ahí se confirma.",
+          "La tienda abre en la Bandeja. En «Te toca» está cada clienta que necesita a una persona, en su fila, con el paso de su pedido y lo que toca: «Confirmar el pago» un Yape o Plin, «Empacar» lo que sale, «Elegir repartidor» si gestorIA no encontró un repartidor libre, «Cambiar el día» lo que no se entregó o anotar el número de envío de la agencia. También sale ahí quien te dejó un mensaje. Al abrir la fila ves su chat y, al lado, su pedido con lo que toca y su botón; ahí se confirma.",
           "Arriba de la lista, «Tu tienda» junta lo que no es de una sola clienta: dos fichas que quizá son la misma clienta («Comparar»), lo que Sofi no supo de un producto («Responder»), lo que se acabó y alguien pidió («Registrar una entrada»), el efectivo cobrado en la puerta que nadie recibió todavía («Ir a Caja», para quien ve Caja) y lo que Argos espera. Lo que gestorIA o Sofi hacen solas no aparece en «Te toca»: lo ves en el seguimiento de cada pedido.",
           "En «Todos» están todos los chats, también los que Sofi atiende sola y los cerrados. Las cifras de hoy están en «Tu tienda», arriba de la lista, para quien puede ver Caja o Reportes; el detalle, en Dinero.",
         ],
@@ -1088,7 +1088,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "empacar",
         q: "¿Cómo marco que ya empaqué un pedido?",
         a: [
-          "Con «Empacar», en «Te toca» o en el pedido: el cajón muestra lo que va en el paquete, con la foto de cada producto. «Listo: se lo di a» y el nombre del repartidor (o listo para la agencia, o para que lo recoja) lo pasa a «Por salir».",
+          "Con «Empacar», en «Te toca» o en el pedido: el cajón muestra lo que va en el paquete, con la foto de cada producto. «Empacar» lo pasa a «Por salir».",
           "El aviso trae «Deshacer», por si te adelantaste: vuelve a «Preparando».",
         ],
         needs: "deliveries",
@@ -1109,7 +1109,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "vender-para-enviar",
         q: "¿Cómo anoto rápido un pedido para enviar?",
         a: [
-          "En «Vender», «Para enviar»: arma lo que lleva con las fotos y toca «Siguiente: la entrega»; ahí escribes su nombre, eliges cómo le llega (y la zona) y cómo paga, y tocas «Anotar pedido». Si todavía no tienes la dirección, se guarda igual y el pedido dice «Falta la dirección».",
+          "En «Vender», «Para enviar»: arma lo que lleva con las fotos y toca «Siguiente: la entrega»; ahí escribes su nombre, eliges cómo le llega (y la zona) y cómo paga, y tocas «Vender». Si todavía no tienes la dirección, se guarda igual y el pedido dice «Falta la dirección».",
           "Al guardar ves cómo te paga (tu Yape o tu cuenta) y «Copiar el resumen» para pegárselo en el chat.",
         ],
         needs: "sales.handle",
@@ -1119,7 +1119,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "anotar-pedido",
         q: "¿Cómo anoto una venta que me llegó por otro lado?",
         a: [
-          "En Pedidos, «Anotar un pedido»: se abre la misma caja de «Vender». Escribes su nombre, tocas las fotos y eliges la talla; en «Siguiente: la entrega», cómo le llega (también «Recojo en la tienda» si lo recoge después), la dirección y cómo paga, y «Anotar pedido». Se arma con los mismos precios y límites que usa Sofi, y ves el total antes de guardarlo. El día de entrega, la rebaja del envío y la nota están en «Más opciones».",
+          "En Pedidos, «Vender»: se abre la misma caja de «Vender». Escribes su nombre, tocas las fotos y eliges la talla; en «Siguiente: la entrega», cómo le llega (también «Recojo en la tienda» si lo recoge después), la dirección y cómo paga, y «Vender». Se arma con los mismos precios y límites que usa Sofi, y ves el total antes de guardarlo. El día de entrega, la rebaja del envío y la nota están en «Más opciones».",
           "Si paga al recibir y algo de tu regla no se cumple (la zona, el monto o que sea su primera compra), lo ves al elegir el medio de pago: puedes seguir igual y queda en su historia. Por agencia no se ofrece pagar al recibir. En efectivo, «¿Con cuánto paga?», en «Más opciones», deja el vuelto listo para quien lo entrega.",
         ],
         needs: "sales.handle",
@@ -1145,7 +1145,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "perdonar-cargo",
         q: "¿Cómo dejo de cobrar el viaje que no se entregó?",
         a: [
-          "En el pedido, en «El saldo y los pagos», junto a «El viaje que no se entregó», «Perdonar el cargo»: escribe por qué (siempre) y confírmalo. Lo hace quien confirma pagos.",
+          "En el pedido, en «El saldo y los pagos», junto a «El viaje que no se entregó», «Perdonar el cargo del viaje»: escribe por qué (siempre) y confírmalo. Lo hace quien confirma pagos.",
           "Deja de cobrarse, pero no se borra: el cargo queda en el pedido, tachado, con quién lo perdonó, cuándo y por qué, y su historia lo dice. Si ya lo había pagado, lo pagado de más queda a su favor en el saldo.",
         ],
         needs: "payments.confirm",
@@ -1155,7 +1155,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "pago-por-confirmar",
         q: "¿Por qué un pedido dice «Pago por confirmar»?",
         a: [
-          "Porque llegó la captura de un pago y falta que alguien la revise. Ábrelo con «Ver y confirmar», en «Te toca» o en la lista de Pedidos: la captura grande junto a lo que pide el pedido. Mira tu app y escribe en «¿Cuánto llegó?» lo que entró.",
+          "Porque llegó la captura de un pago y falta que alguien la revise. Ábrelo con «Confirmar el pago», en «Te toca» o en la lista de Pedidos: la captura grande junto a lo que pide el pedido. Mira tu app y escribe en «¿Cuánto llegó?» lo que entró.",
           "Se confirma lo que llegó. Si no alcanza para el pedido, lo que falta queda en el saldo y Sofi deja el aviso para cobrárselo a la clienta, con su link o por el mismo medio (sin enviar mientras WhatsApp no esté conectado); si el pedido se paga al recibir, se cobra al entregar. Si no entró, «No coincide» con su motivo: el pedido vuelve a «Por pagar» y el motivo queda escrito en el pedido.",
         ],
         needs: "payments.confirm",
@@ -1217,7 +1217,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "anotar-captura",
         q: "El cliente me mandó la captura, ¿dónde la anoto?",
         a: [
-          "En el pedido, en el menú ⋯, «Anotar una captura»: el monto que se ve, el número de operación y la imagen o el PDF, si lo tienes. Queda por confirmar hasta que alguien revise la cuenta de la tienda.",
+          "En el pedido, en el menú ⋯, «Anotar un pago»: el monto que se ve, el número de operación y la imagen o el PDF, si lo tienes. Queda por confirmar hasta que alguien revise la cuenta de la tienda.",
           "La clienta también puede subirla en la página de su pedido: llega al mismo sitio, por confirmar. Un pago así solo lo confirma una persona.",
         ],
         needs: "sales.handle",
@@ -1227,7 +1227,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "link-de-pago",
         q: "¿Cómo le mando un link de pago?",
         a: [
-          "En el pedido por pagar, en el menú ⋯, «Enviarle el enlace del pedido»: es la página de su pedido en tu vitrina, donde paga en línea con tu pasarela, y se la enviamos por su chat. «Cambiar el enlace» le envía uno nuevo y el de antes deja de servir. Cuando paga, el pedido pasa a pagado solo.",
+          "En el pedido por pagar, en el menú ⋯, «Enviarle el enlace de pago»: es la página de su pedido en tu vitrina, donde paga en línea con tu pasarela, y se la enviamos por su chat. «Cambiar el enlace» le envía uno nuevo y el de antes deja de servir. Cuando paga, el pedido pasa a pagado solo.",
           "Si no aparece el botón, falta conectar Mercado Pago en Ajustes, en Integraciones, o venció el precio acordado.",
         ],
         needs: "sales.handle",
@@ -1237,9 +1237,9 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "cobrar-al-recibir",
         q: "¿Cómo anoto lo que cobré al entregar?",
         a: [
-          "En Entregas, «Cobrar y entregar» (en el pedido, en el menú ⋯, también «Cobrar y entregar»): con qué te pagaron (efectivo o el POS de la tienda, pidiendo primero la foto del voucher; si no puedes tomarla, puedes entregar igual y queda marcado «Sin foto del voucher» para revisarlo en Caja) y cuánto. Si pagó una parte con cada medio, «Agregar otro medio».",
+          "En Entregas, «Entregar» (en el pedido, en el menú ⋯, también «Entregar»): con qué te pagaron (efectivo o el POS de la tienda, pidiendo primero la foto del voucher; si no puedes tomarla, puedes entregar igual y queda marcado «Sin foto del voucher» para revisarlo en Caja) y cuánto. Si pagó una parte con cada medio, «Agregar otro medio».",
           "En efectivo, «Recibí (opcional)» viene lleno con lo que dijo que paga: lo cobrado es lo que faltaba y el vuelto queda en su historia.",
-          "Sin pago confirmado no se entrega: lo cobrado tiene que ser todo lo que falta, sin el vuelto. Si pagó con una billetera al número de la tienda, anota su captura en el pedido; si ya la mandó, al entregar ves la captura y «Ver y confirmar» en el mismo cajón. Lo cobrado queda a nombre de quien llevó el pedido y, el efectivo, por recibir en Caja.",
+          "Sin pago confirmado no se entrega: lo cobrado tiene que ser todo lo que falta, sin el vuelto. Si pagó con una billetera al número de la tienda, anota su captura en el pedido; si ya la mandó, al entregar ves la captura y «Confirmar el pago» en el mismo cajón. Lo cobrado queda a nombre de quien llevó el pedido y, el efectivo, por recibir en Caja.",
         ],
         needs: "deliveries",
         screen: "despachos",
@@ -1267,7 +1267,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
           "En el pedido, en el menú ⋯, «Cambiar el pedido»: se abre la caja de «Vender» con lo que ya lleva. Sumas otra talla o producto desde las fotos, quitas con «−», tocas el precio para rebajarlo y, en «Siguiente: la entrega», cambias la entrega, la dirección o el día (en «Más opciones»), y «Guardar cambios». Es el mismo pedido, con su número y sus pagos: antes de guardar ves el total nuevo y lo que falta cobrar, y lo que cambió queda en su historia. Lo que ya salió del stock se mueve solo.",
           "Se cambia mientras no sale. Si la talla nueva no tiene stock, se guarda igual y no sale hasta que entre. Si sobra de lo que pagó, queda anotado para ver si se devuelve.",
           "Lo ya vendido conserva el precio de la venta, aunque la oferta haya terminado, y también si cambias la talla o el color del mismo producto (si cuestan lo mismo). Lo que sumas va al precio de hoy. Si quieres cobrar el de hoy, la línea tiene un botón para cobrarlo.",
-          "Si ya no va, en el menú ⋯, «Anular…»: escribe el motivo y «Anular el pedido». Un pedido pagado lo anula solo quien puede confirmar pagos, y la devolución del dinero se hace fuera de gestorIA. Un pedido entregado ya no se anula: si la clienta quiere otra talla o devolverlo, en su menú ⋯, «Pedir un cambio o devolución».",
+          "Si ya no va, en el menú ⋯, «Anular el pedido»: escribe el motivo y «Anular el pedido». Un pedido pagado lo anula solo quien puede confirmar pagos, y la devolución del dinero se hace fuera de gestorIA. Un pedido entregado ya no se anula: si la clienta quiere otra talla o devolverlo, en su menú ⋯, «Pedir un cambio o una devolución».",
         ],
         needs: "sales.handle",
         screen: "pedidos",
@@ -1276,8 +1276,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "cambio-devolucion",
         q: "¿Cómo hago un cambio o una devolución de un pedido entregado?",
         a: [
-          "En el pedido entregado, en el menú ⋯, «Pedir un cambio o devolución»: lo que vuelve y por qué, lo que se lleva (otra talla u otro producto) y cómo vuelve (lo recoge el repartidor, lo trae a la tienda o lo manda por una empresa de envíos). Antes de pedirlo ves qué dice tu política, con sus números, y lo que Sofi le diría. «Pedir el cambio» o «Pedir la devolución» lo deja por aprobar; el entregado no cambia su total ni su pago.",
-          "Para aprobarlo, «Aprobar el cambio» o «Aprobar la devolución», con el día del recojo: sale un pedido nuevo, enlazado al entregado, y en un cambio el repartidor lleva lo nuevo y recoge lo otro en el mismo viaje. Si no quieres hacerlo, «No aprobarlo», con el motivo escrito; el aviso a la clienta lo ves antes. Si está fuera de tu política, «Decidir»: «Sí, esta vez» o «No», con el motivo. Con «Le llegó otro producto», el envío lo pone la tienda.",
+          "En el pedido entregado, en el menú ⋯, «Pedir un cambio o una devolución»: lo que vuelve y por qué, lo que se lleva (otra talla u otro producto) y cómo vuelve (lo recoge el repartidor, lo trae a la tienda o lo manda por una empresa de envíos). Antes de pedirlo ves qué dice tu política, con sus números, y lo que Sofi le diría. «Pedir el cambio» o «Pedir la devolución» lo deja por aprobar; el entregado no cambia su total ni su pago.",
+          "Para aprobarlo, «Aprobar el cambio» o «Aprobar la devolución», con el día del recojo: sale un pedido nuevo, enlazado al entregado, y en un cambio el repartidor lleva lo nuevo y recoge lo otro en el mismo viaje. Si no quieres hacerlo, «Rechazar el cambio», con el motivo escrito; el aviso a la clienta lo ves antes. Si está fuera de tu política, «Decidir»: «Sí, esta vez» o «No», con el motivo. Con «Le llegó otro producto», el envío lo pone la tienda.",
           "Cuando llega lo que trae a la tienda o por agencia, «Ya llegó» (el recojo lo marca el viaje). Después, revisa cada cosa: «Se puede vender» vuelve a tu stock; «Dañado» y «Garantía con el proveedor» entran y salen en el mismo paso, con su motivo, y no se venden. «Guardar la revisión».",
           "Si vuelve dinero: con Yape, Plin o efectivo, devuélvelo desde tu app y toca «Ya lo devolví»; si pagó por el enlace de pago, «Aprobar la devolución» lo devuelve la pasarela. Si no se sabe si salió, queda en duda: míralo en tu panel y toca «Ya salió», o vuelve a pedirla. Si tu política deja saldo a favor, queda en su ficha y se descuenta solo de su próxima compra.",
           "Cada paso deja un aviso para la clienta con «Que Sofi le avise», marcada y con el texto a la vista: desmárcala si no quieres que le quede. Lo que te toca de cada caso está en «Te toca» de Inicio y de Pedidos, y en la vista «Cambios y devoluciones».",
@@ -1347,7 +1347,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "despachos-tarjeta",
         q: "¿Qué hace el botón de cada entrega?",
         a: [
-          "Cada entrega es una tarjeta: arriba el pedido, abajo lo que toca. Si te toca algo, tiene su botón («Empacar», «Ver y confirmar», «Elegir cómo sale», «Pasar a otro día»); si no, dice qué sigue solo y quién lo hace.",
+          "Cada entrega es una tarjeta: arriba el pedido, abajo lo que toca. Si te toca algo, tiene su botón («Empacar», «Confirmar el pago», «Elegir repartidor», «Cambiar el día»); si no, dice qué sigue solo y quién lo hace.",
           "Tocar la tarjeta abre el pedido; su botón abre además lo que toca hacer, en su propia caja a la izquierda del pedido. Ahí se confirma: ningún botón cambia algo solo. Cada caja se cierra con su ×, y Escape cierra primero la acción. En el celular, primero va la acción, con «Ver el pedido» para ir al pedido.",
           "En el cajón, «Escribirle» lleva a la conversación de la Bandeja donde se vendió, con el pedido a la vista; desde ahí se hace casi todo lo del pedido. Arriba del chat, «Volver a Entregas» te deja en la misma vista y el mismo día. En la Bandeja, el filtro «Te toca en entregas» muestra los chats con un pedido que te toca, con la misma cifra que Entregas. Sale si el pedido tiene chat y tu rol atiende chats.",
           "Si la clienta paga en efectivo y dijo con cuánto, la tarjeta dice «Lleva vuelto de» y cuánto. Lo que no quiso o no pagó dice «Vuelve a la tienda» con el viaje que va a su saldo, y cuando Caja lo recibe, «De vuelta en la tienda».",
@@ -1360,7 +1360,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo veo los cambios y las devoluciones que hay que recoger?",
         a: [
           "Un cambio o una devolución aprobados son una parada más del día, en el orden de su repartidor: la devolución dice «Por recoger» y lo que se recoge; el cambio, «Lleva una y recoge otra». Tócala para ver qué se recoge, por qué, lo que hace en la puerta y lo que lleva.",
-          "Para cambiar el día del recojo, arrástrala a otro día o usa «Pasar a…» en su cajón: se mueve el recojo, no la entrega que ya se hizo.",
+          "Para cambiar el día del recojo, arrástrala a otro día o usa «Cambiar el día» en su cajón: se mueve el recojo, no la entrega que ya se hizo.",
         ],
         needs: "deliveries",
         screen: "despachos",
@@ -1369,7 +1369,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "salio-entregado",
         q: "¿Cómo marco que un pedido salió o llegó?",
         a: [
-          "Toca la entrega y, en el cajón, en ⋯: «Salió» lo pasa a «En camino» y «Marcar entregado» lo cierra cuando llega. En los dos ves el aviso a la clienta (que va en camino, que se entregó) con «Que Sofi le avise» marcada: se lo enviamos al tocar el botón, y si lo desmarcas no le llega. Si lo recogen en la tienda, va directo a entregado.",
+          "Toca la entrega y, en el cajón, en ⋯: «Salió» lo pasa a «En camino» y «Entregar» lo cierra cuando llega. En los dos ves el aviso a la clienta (que va en camino, que se entregó) con «Que Sofi le avise» marcada: se lo enviamos al tocar el botón, y si lo desmarcas no le llega. Si lo recogen en la tienda, va directo a entregado.",
           "Si nadie marcó «Salió», al marcar entregado quedan las dos, con la misma hora.",
         ],
         needs: "deliveries",
@@ -1379,8 +1379,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "repartidor",
         q: "¿Cómo digo quién lleva un pedido?",
         a: [
-          "Casi nunca hace falta: el día de la entrega, a las 8 a. m., gestorIA le da cada pedido al repartidor de siempre en esa zona, sin pasar del cupo de cada uno ni dárselo a quien no viene. Si no hay nadie, queda en «Te toca» con «Elegir cómo sale».",
-          "Para cambiarlo, en el cajón del pedido, en ⋯, «Cambiar repartidor»: toca a uno de los repartidores o, con «Otro…», elige a alguien más del equipo o escribe el nombre de alguien de fuera, que queda para la próxima vez. Lo que se cobre en la puerta queda a nombre de quien lo lleva.",
+          "Casi nunca hace falta: el día de la entrega, a las 8 a. m., gestorIA le da cada pedido al repartidor de siempre en esa zona, sin pasar del cupo de cada uno ni dárselo a quien no viene. Si no hay nadie, queda en «Te toca» con «Elegir repartidor».",
+          "Para cambiarlo, en el cajón del pedido, en ⋯, «Elegir repartidor»: toca a uno de los repartidores o, con «Otro…», elige a alguien más del equipo o escribe el nombre de alguien de fuera, que queda para la próxima vez. Lo que se cobre en la puerta queda a nombre de quien lo lleva.",
           "En «Por repartidor», bajo las entregas de cada uno, ves lo que cobra en la puerta y, si ves Caja, lo que ya cobró en efectivo y «Recibí» para recibirle la plata: es lo mismo que en Caja, con la misma cifra y, si no cuadra, la diferencia con su motivo.",
         ],
         needs: "deliveries",
@@ -1411,7 +1411,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué hago si un pedido volvió sin entregar?",
         a: [
           "En el cajón del pedido en camino, en ⋯, «No se entregó»: elige qué pasó, «No estaba», «No quiso recibirlo» o «No pagó en la puerta». Antes de confirmar ves lo que pasa con el pedido y con el viaje; nada se anula y lo pagado sigue pagado.",
-          "Si no estaba, eliges por qué, cuándo va, en qué franja y quién lo lleva: el pedido dice «No se entregó» hasta ese día y, ese día, vuelve a «Preparando». Si no lo quiso o no pagó, vuelve a la tienda con quien lo llevaba (puedes anotar lo que dijo): dice «Vuelve a la tienda» y, cuando Caja lo recibe, «De vuelta en la tienda». Si lo quiere otro día, «Pasar a…»; si no, se anula.",
+          "Si no estaba, eliges por qué, cuándo va, en qué franja y quién lo lleva: el pedido dice «No se entregó» hasta ese día y, ese día, vuelve a «Preparando». Si no lo quiso o no pagó, vuelve a la tienda con quien lo llevaba (puedes anotar lo que dijo): dice «Vuelve a la tienda» y, cuando Caja lo recibe, «De vuelta en la tienda». Si lo quiere otro día, «Cambiar el día»; si no, se anula.",
           "Con «Que Sofi le avise», ves el texto antes de confirmar: le dice cuándo va o le pregunta si lo quiere otro día. Si tu regla dice que el viaje lo paga la clienta, queda como un cargo en su saldo, y el aviso lo dice.",
           "Hasta que vuelva a salir, aparece primero en Entregas, en «No se entregó», con su motivo y lo que hay que cobrar.",
         ],
@@ -1422,8 +1422,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "pasar-a",
         q: "¿Cómo paso un pedido a otro día?",
         a: [
-          "En «Repartidores», arrastra la entrega a otro repartidor; en la semana, a otro día. En el celular, mantenla medio segundo antes. Soltarla no mueve nada: se abre «Pasar a…» ya lleno, y ahí «Confirmar» o «Elegir otro»; con la × queda como estaba. Si ese repartidor ya tiene su cupo lleno en esa franja, te lo avisa, pero puedes pasárselo igual.",
-          "Sin arrastrar: toca la entrega y, en ⋯, «Pasar a…»: elige a quién o qué día, o «Otro día u horario». Con el teclado: sobre la entrega, Alt + Intro la levanta, las flechas eligen dónde e Intro la suelta; Escape la deja donde estaba.",
+          "En «Repartidores», arrastra la entrega a otro repartidor; en la semana, a otro día. En el celular, mantenla medio segundo antes. Soltarla no mueve nada: se abre «Cambiar el día» ya lleno, y ahí «Confirmar» o «Elegir otro»; con la × queda como estaba. Si ese repartidor ya tiene su cupo lleno en esa franja, te lo avisa, pero puedes pasárselo igual.",
+          "Sin arrastrar: toca la entrega y, en ⋯, «Cambiar el día»: elige a quién o qué día, o «Elegir otro día». Con el teclado: sobre la entrega, Alt + Intro la levanta, las flechas eligen dónde e Intro la suelta; Escape la deja donde estaba.",
           "«Que Sofi le avise» viene marcada, con el texto a la vista; si no la marcas, a la clienta no le llega nada. Se puede mientras no sale, y no se anula nada.",
         ],
         needs: "deliveries",
@@ -1434,7 +1434,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo marco un feriado?",
         a: [
           "En Ajustes › Formas de entrega, en «Feriados»: el día y su nombre. Ese día la tienda no reparte: Sofi no lo ofrece y gestorIA no le asigna repartidor. En Entregas el día dice «Feriado».",
-          "Lo que ya salía ese día queda en «Te toca» con «Pasar a otro día», con el primer día que repartes ya propuesto. Nada se mueve solo.",
+          "Lo que ya salía ese día queda en «Te toca» con «Cambiar el día», con el primer día que repartes ya propuesto. Nada se mueve solo.",
         ],
         needs: "settings",
         screen: "entregas",
@@ -1444,7 +1444,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué pasa si una franja se llena?",
         a: [
           "En Ajustes › Equipo y repartidores, cada repartidor puede tener su cupo: cuántas entregas lleva como mucho en una franja. Cuando todos los que salen ese día tienen su cupo, la franja dice «Llena». Sin cupo, no hay aviso.",
-          "Avisa, no prohíbe: al pasarle una más, «Pasar a…» te dice cuántas lleva cada uno. gestorIA no le asigna sola a quien ya tiene su cupo.",
+          "Avisa, no prohíbe: al pasarle una más, «Cambiar el día» te dice cuántas lleva cada uno. gestorIA no le asigna sola a quien ya tiene su cupo.",
         ],
         needs: "deliveries",
         screen: "despachos",
@@ -1807,7 +1807,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué es un mensaje marcado en la Bandeja y cómo lo respondo?",
         a: [
           "Sofi nunca se calla. Lo que no puede responder ella (la clienta pide hablar con una persona, un reclamo, algo que no sabe o lo que elegiste en «Cuándo te deja un mensaje») queda marcado en ese mensaje de la clienta, y Sofi le dice que eso se lo responde una persona del equipo y sigue contestando lo demás. Un mismo chat puede tener varios mensajes marcados.",
-          "El chat pasa a «Te toca» y en la lista dice «1 mensaje para ti». Al abrirlo, cada mensaje marcado trae su «Responder»: tócalo y escribe. Tu respuesta sale citando ese mensaje (en WhatsApp, Instagram y Messenger la clienta la ve como respuesta a lo que escribió) y el mensaje se desmarca. Si lo marcado es algo que Sofi no supo, y puedes configurar la tienda, la caja trae la casilla «Que Sofi lo sepa para todas» (marcada): además de enviar, tu respuesta queda en Sofi › «Lo que sabe» con la pregunta de la clienta, y ahí la cambias o la quitas; si no la quieres, desmárcala. Responder lo marcado no le quita el chat a Sofi; para atender tú todo el chat está «Atender yo». Si ya lo resolviste por otro lado, «Ya está resuelto» lo desmarca sin escribirle (te pide confirmarlo, por si fue un clic sin querer), y «Cerrar chat» desmarca todo lo del chat.",
+          "El chat pasa a «Te toca» y en la lista dice «1 mensaje para ti». Al abrirlo, cada mensaje marcado trae su «Responder»: tócalo y escribe. Tu respuesta sale citando ese mensaje (en WhatsApp, Instagram y Messenger la clienta la ve como respuesta a lo que escribió) y el mensaje se desmarca. Si lo marcado es algo que Sofi no supo, y puedes configurar la tienda, la caja trae la casilla «Que Sofi lo sepa para todas» (marcada): además de enviar, tu respuesta queda en Sofi › «Lo que sabe» con la pregunta de la clienta, y ahí la cambias o la quitas; si no la quieres, desmárcala. Responder lo marcado no le quita el chat a Sofi; para atender tú todo el chat está «Atender yo». Un reclamo lleva «Ver el reclamo», el mismo botón de su «Te toca»: ahí se resuelve y se cierra. «Cerrar chat» desmarca todo lo del chat.",
           "Lo que Sofi no sabe de un producto se marca igual, pero su «Responder» abre «Respuesta para la ficha»: lo respondes una vez, Sofi se lo dice a cada clienta que lo preguntó, citando su mensaje, y puede quedar en la ficha.",
         ],
         needs: "sales.handle",
@@ -2173,7 +2173,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "En Ajustes, en Integraciones, toca «Conectar» en Culqi. En CulqiPanel abre Desarrollo › API Keys y copia dos llaves: la pública (empieza con pk_) y la secreta (toca «Ver» y copia la que empieza con sk_). Las pegas en gestorIA y tocas «Probar y guardar»: gestorIA pregunta a Culqi si la llave secreta sirve y las guarda cifradas. Nunca se vuelven a mostrar enteras.",
           "Prueba o de verdad lo dicen las llaves: las que llevan «test» son de prueba y las que llevan «live», de verdad. Empieza en modo prueba: «Probar con S/ 1» abre la ventana de Culqi, pagas con su tarjeta de prueba y ves cómo queda pagado solo, sin cobrar dinero de verdad. Cuando te guste, «Cobrar de verdad» y pegas las llaves de producción.",
-          "Culqi cobra con lo que enciendas en «Formas de pago»: tarjeta, Yape, billeteras con QR (como Plin), banca móvil, agentes y cuotas. Con billeteras, banca móvil, agentes y cuotas la clienta termina el pago en su app o en el agente, y gestorIA le pregunta a Culqi si entró. Si Culqi no responde si un pago entró, no se cobra otra vez: el pedido lo dice en su seguimiento y lo revisas en CulqiPanel. Si queda en duda, en el pedido, en el menú ⋯, toca «Revisé el pago con tarjeta» y di lo que viste en CulqiPanel: si no entró, la clienta puede volver a pagar; si entró, escribe el número del cargo y queda anotado. Lo que cobra Culqi lo ves en su página de tarifas: gestorIA no lo calcula. Si Culqi deja de reconocer tu llave (por ejemplo, la renovaste), la fila dice «Se cayó»: toca «Volver a conectar».",
+          "Culqi cobra con lo que enciendas en «Formas de pago»: tarjeta, Yape, billeteras con QR (como Plin), banca móvil, agentes y cuotas. Con billeteras, banca móvil, agentes y cuotas la clienta termina el pago en su app o en el agente, y gestorIA le pregunta a Culqi si entró. Si Culqi no responde si un pago entró, no se cobra otra vez: el pedido lo dice en su seguimiento y lo revisas en CulqiPanel. Si queda en duda, en el pedido, en el menú ⋯, toca «Revisar el pago con tarjeta» y di lo que viste en CulqiPanel: si no entró, la clienta puede volver a pagar; si entró, escribe el número del cargo y queda anotado. Lo que cobra Culqi lo ves en su página de tarifas: gestorIA no lo calcula. Si Culqi deja de reconocer tu llave (por ejemplo, la renovaste), la fila dice «Se cayó»: toca «Volver a conectar».",
         ],
         needs: "settings",
         screen: "culqi",
@@ -2197,7 +2197,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
           "En Ajustes, en Integraciones, toca «Conectar» en Niubiz. Escribe los tres datos que te entregó Niubiz: el código de comercio (9 números), el usuario y la contraseña de la API. Tocas «Probar y guardar»: gestorIA le pregunta a Niubiz si sirven y guarda la contraseña cifrada. Nunca se vuelve a mostrar.",
           "Primero elige «Prueba» con los datos del ambiente de pruebas de Niubiz. «Probar con S/ 1» abre la ventana de Niubiz y pagas con su tarjeta de prueba, sin cobrar dinero de verdad. Cuando te guste, «Cobrar de verdad» con los datos de producción.",
           "Con Niubiz no hay interruptores de formas de pago: las enciende Niubiz en tu contrato. La tarjeta funciona sola: Niubiz responde al cobrar y gestorIA revisa el monto y la moneda. Yape, Plin, el QR y las cuotas aparecen si tu contrato las tiene y pasan por la misma aprobación. PagoEfectivo no funciona con gestorIA: Niubiz no deja comprobar ese pago, así que pídele a Niubiz que lo quite de tu ventana.",
-          "Si se corta al cobrar, Niubiz no deja consultar el pago: el pedido queda «en duda» y lo revisas en el portal de Niubiz con «Revisé el pago con tarjeta». No hay link de Niubiz: la clienta toca «Pagar ahora» en la página de su pedido de tu web y la ventana se abre ahí mismo. Lo que cobra Niubiz te lo da en tu contrato: gestorIA no lo calcula.",
+          "Si se corta al cobrar, Niubiz no deja consultar el pago: el pedido queda «en duda» y lo revisas en el portal de Niubiz con «Revisar el pago con tarjeta». No hay link de Niubiz: la clienta toca «Pagar ahora» en la página de su pedido de tu web y la ventana se abre ahí mismo. Lo que cobra Niubiz te lo da en tu contrato: gestorIA no lo calcula.",
         ],
         needs: "settings",
         screen: "niubiz",

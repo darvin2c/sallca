@@ -49,6 +49,7 @@ import {
 } from "react"
 import { createPortal } from "react-dom"
 import { QuickMove } from "../deliveries"
+import { actionName } from "../lib/action-words"
 import { api } from "../lib/api"
 import type { CardToDo } from "../lib/home"
 import { followText, ORDER_ACTIONS, type OrderAction, taskOf } from "../lib/my-turn"
@@ -304,10 +305,25 @@ export function useOrderDrawer() {
      * reclamo); un reclamo sin pedido, solo con el tema.
      */
     openItem: (item: CardToDo, action: OrderAction | undefined) => {
-      if (item.orderId) open(item.orderId, action, extraOf(item))
+      // Lo que Sofi no supo se responde en su chat, en la Bandeja.
+      if (item.kind === "topic" && item.question)
+        void navigate({
+          to: "/s/$id/inbox",
+          params: (previous: Record<string, string>) => previous,
+          search: { chat: item.conversationId },
+        } as unknown as Parameters<typeof navigate>[0])
+      else if (item.orderId) open(item.orderId, action, extraOf(item))
       else if (item.kind === "topic") {
         openedHere = true
         go({ topic: item.topicId }, false)
+      }
+    },
+    /** Un reclamo (de un pedido o no): la misma ventana que abre su «Te toca». */
+    openTopic: (topicId: string, orderId: string | null | undefined) => {
+      if (orderId) open(orderId, "topic", { topic: topicId })
+      else {
+        openedHere = true
+        go({ topic: topicId }, false)
       }
     },
     /** Quita el pedido y lo que pedía de la dirección, sin otro paso en el historial (cambiar de chat). */
@@ -1096,7 +1112,7 @@ export function useOrderPanel({
   }
 
   // La acción abierta: su propia caja, aparte de la del pedido (al lado en Entregas, encima en lo
-  // demás). «Pasar a…» también: primero las opciones cortas y, con «Otro día u horario…», el
+  // demás). «Cambiar el día» también: primero las opciones cortas y, con «Elegir otro día», el
   // formulario entero en la misma caja.
   const quick = action === "reschedule" && !moreMove
   const sheet =
@@ -1104,7 +1120,11 @@ export function useOrderPanel({
       <ActionSheet
         key={action}
         title={
-          action === "reschedule" ? "Pasar a…" : (ACTION_TITLE[action] ?? `Pedido ${order.number}`)
+          action === "topic"
+            ? order.customerName
+              ? `Reclamo de ${order.customerName.split(" ")[0]}`
+              : "Reclamo"
+            : actionName(action)
         }
         order={order}
         context={context}
@@ -1148,7 +1168,7 @@ export function useOrderPanel({
         {corrections.some((c) => c.action === "change") ? (
           <Button variant="outline" onClick={() => drawer.switchTo(orderId, "change")}>
             <Pencil aria-hidden />
-            Cambiar el pedido
+            {actionName("change")}
           </Button>
         ) : null}
       </div>
@@ -1174,11 +1194,6 @@ export function useOrderPanel({
 }
 
 /** El título del cajón de una acción que no es un formulario (las demás lo dicen ellas). */
-const ACTION_TITLE: Partial<Record<OrderAction, string>> = {
-  confirm: "Ver y confirmar el pago",
-  pack: "Empacar",
-  topic: "Reclamo",
-}
 
 /**
  * La acción del pedido en su propia caja, aparte de la del pedido, cada una con su cierre:
@@ -1508,6 +1523,8 @@ function TopicDrawer({ topicId, onClose }: { topicId: string; onClose: () => voi
   const topic = useTopic(topicId).data
   const [buttons, setButtons] = useState<HTMLElement | null>(null)
   const [dirty, setDirty] = useState(false)
+  // El título lo da el formulario (`setHead`), una sola vez: la cabecera no repite el suyo.
+  const [head, setHead] = useState<{ title: string; description?: string } | null>(null)
   const context: DrawerContext = {
     orderId: null,
     buttons,
@@ -1516,14 +1533,17 @@ function TopicDrawer({ topicId, onClose }: { topicId: string; onClose: () => voi
     done: onClose,
     switched: false,
     setDirty,
+    setHead,
   }
   return (
     <DetailDrawer
       open
       dock={false}
       size="lg"
-      title={topic?.customer ? `Reclamo · ${topic.customer}` : "Reclamo"}
-      description={topic ? topic.reason : undefined}
+      title={
+        head?.title ?? (topic?.customer ? `Reclamo de ${topic.customer.split(" ")[0]}` : "Reclamo")
+      }
+      description={head?.description}
       isDirty={dirty}
       onClose={onClose}
       footer={topic?.closed ? undefined : <div ref={setButtons} className="w-full empty:hidden" />}

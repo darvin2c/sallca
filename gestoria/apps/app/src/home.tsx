@@ -14,6 +14,7 @@ import { type ReactNode, useId, useState } from "react"
 import { z } from "zod"
 import { SimilarQueue } from "./customer-sections"
 import { namesOf } from "./inbox-questions"
+import { ANSWER } from "./lib/action-words"
 import { api } from "./lib/api"
 import { LINK_DOMAIN } from "./lib/brand"
 import { fromWhom } from "./lib/cash"
@@ -167,8 +168,8 @@ function ToDo({
   })
   // Lo de un pedido y los reclamos van en tarjetas de dos filas que abren su cajón; lo demás, en su
   // línea.
-  // En «Tu tienda» (`cards` falso) lo de un pedido va en la fila de su clienta; un reclamo sin pedido
-  // no tiene fila, y se queda aquí.
+  // En «Tu tienda» (`cards` falso) lo de un pedido va en la fila de su clienta; los reclamos se
+  // quedan aquí.
   const orders = items.filter(isCard).filter((item) => cards || storeLevel(item))
   const groups = byWhen(items.filter((item) => !isCard(item)))
   if (argos.length > 0 && !groups.some((group) => group.when === "today")) {
@@ -326,7 +327,7 @@ function ToDoLine({
       )
       action = (
         <Button size="sm" variant="outline" onClick={() => onAnswer(item)}>
-          {item.proposed ? "Revisar y guardar" : "Responder"}
+          {item.proposed ? "Revisar y guardar" : ANSWER}
         </Button>
       )
       break
@@ -444,7 +445,7 @@ function AnswerQuestion({
       title={proposal ? "Guardar en la ficha" : "Responder lo que Sofi no supo"}
       description={`«${item.question}» · ${item.product}`}
       onClose={onClose}
-      submitLabel={proposal ? "Guardar en la ficha" : "Responder"}
+      submitLabel={proposal ? "Guardar en la ficha" : ANSWER}
     >
       <FieldGroup className="gap-5">
         <form.AppField name="answer">
@@ -538,7 +539,9 @@ export function useStorePending() {
 }
 
 /** Un reclamo que no es de un pedido: no tiene fila de clienta en la Bandeja. */
-const storeLevel = (item: CardToDo) => item.kind === "topic" && item.orderId === null
+// Un reclamo se queda en «Tu tienda» aunque tenga pedido: su chat puede no estar en la lista (lo
+// lleva Sofi o ya se cerró) y no debe perderse.
+const storeLevel = (item: CardToDo) => item.kind === "topic"
 
 /** Un día sin nada que contar: sin pendientes, sin cobros ni salidas. */
 function quietDay(data: StoreHome, argos: unknown[]) {

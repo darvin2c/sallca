@@ -19,6 +19,7 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
+  toast,
 } from "@shared/ui"
 import {
   ConfirmDialog,
@@ -73,6 +74,7 @@ import { type ComposerAction, ReplyForm, TemplatesDrawer } from "./inbox-reply"
 import { ReplyingTo, replyExtras } from "./inbox-replying"
 import { CustomerPanel } from "./inbox-side"
 import { messageDomId, Thread, type ThreadMark } from "./inbox-thread"
+import { actionName, CHAT_SHORTCUTS, SELL } from "./lib/action-words"
 import { api } from "./lib/api"
 import { dispatchSearch } from "./lib/dispatch"
 import { taskOf } from "./lib/my-turn"
@@ -178,8 +180,6 @@ function Inbox() {
   // La pregunta de Sofi que se está respondiendo, en el chat donde se tocó.
   const [answering, setAnswering] = useState<{ chatId: string; line: WaitingLine } | null>(null)
   // El mensaje de la clienta que se está respondiendo: la respuesta sale citándolo.
-  // «Ya está resuelto» desmarca sin escribirle: se confirma para que un clic sin querer no lo pierda.
-  const [resolving, setResolving] = useState<{ chatId: string; messageId: string } | null>(null)
   // «Que Sofi lo sepa para todas»: va marcada al responder lo que Sofi no supo.
   const [teach, setTeach] = useState(true)
   const [replying, setReplying] = useState<{
@@ -316,7 +316,10 @@ function Inbox() {
           ...(input.orderId ? { orderId: input.orderId } : {}),
         },
       }),
-    onSuccess: (_, input) => refresh(input.chatId),
+    onSuccess: (_, input) => {
+      toast.success(CHAT_SHORTCUTS[input.kind].done)
+      return refresh(input.chatId)
+    },
   })
   const action = useMutation({
     mutationFn: (input: { chatId: string; action: string; messageId?: string }) =>
@@ -487,27 +490,34 @@ function Inbox() {
       store.permissions.includes("settings") &&
       thread.data?.topics?.some((t) => t.messageId === replyingHere.messageId && t.teachable),
   )
+  const NOT_KNOWN = "Sofi no lo sabe:"
   // «¿Dan boleta?» ya cierra la frase: el punto va solo si le falta.
   const sentence = (text: string) => (/[.?!…]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`)
   const topicMarks: ThreadMark[] = (thread.data?.topics ?? []).map((topic) => ({
     id: topic.id,
     at: topic.createdAt,
     anchor: topic.messageId ?? undefined,
-    active: Boolean(topic.messageId && replying?.messageId === topic.messageId),
-    ...(topic.messageId && canAnswer(topic.messageId)
-      ? { onAnswer: () => replyTo(topic.messageId!) }
-      : {}),
-    ...(topic.messageId && chat
-      ? {
-          onResolve: () => {
-            const source = messages.find((m) => m.id === topic.messageId)?.sourceChatId ?? chat.id
-            setResolving({ chatId: source, messageId: topic.messageId! })
-          },
+    ...(topic.reason.startsWith(NOT_KNOWN)
+      ? // Lo que Sofi no supo: «Responder», como en «Te toca» y «Tu tienda».
+        {
+          active: Boolean(topic.messageId && replying?.messageId === topic.messageId),
+          ...(topic.messageId && canAnswer(topic.messageId)
+            ? { onAnswer: () => replyTo(topic.messageId!) }
+            : {}),
         }
-      : {}),
+      : // Un reclamo: el mismo botón de su «Te toca», que abre su ventana (ahí se resuelve y se
+        // cierra). Para escribirle, la caja está debajo.
+        {
+          active: false,
+          openLabel: actionName("topic"),
+          onOpen: () => orderDrawer.openTopic(topic.id, topic.orderId),
+        }),
     text: (
       <>
-        <b className="font-semibold">Para ti.</b> {sentence(topic.reason)}{" "}
+        <b className="font-semibold">
+          {topic.reason.startsWith(NOT_KNOWN) ? "Pregunta para ti." : "Reclamo."}
+        </b>{" "}
+        {sentence(topic.reason.replace(/^Sofi no lo sabe:\s*/, ""))}{" "}
         {chat?.handler === "sofi" ? "Sofi sigue con lo demás." : "Este chat lo atiende el equipo."}
       </>
     ),
@@ -558,7 +568,7 @@ function Inbox() {
         ...(sells && chat.customerId && openCajaFor
           ? [
               {
-                label: "Vender",
+                label: SELL,
                 icon: <ShoppingCart className="size-4" aria-hidden />,
                 onSelect: () =>
                   openCajaFor({
@@ -578,8 +588,8 @@ function Inbox() {
               {
                 label:
                   sendable.length > 1
-                    ? `Pedirle el pago del pedido ${toCharge.number}`
-                    : "Pedirle el pago",
+                    ? `${CHAT_SHORTCUTS.payment.name} del pedido ${toCharge.number}`
+                    : CHAT_SHORTCUTS.payment.name,
                 icon: <Banknote className="size-4" aria-hidden />,
                 disabled: shortcut.isPending,
                 onSelect: () =>
@@ -590,7 +600,7 @@ function Inbox() {
         ...(!outsideWindow && chat.channel === "whatsapp"
           ? [
               {
-                label: "Pedirle la ubicación",
+                label: CHAT_SHORTCUTS.location.name,
                 icon: <MapPin className="size-4" aria-hidden />,
                 disabled: shortcut.isPending,
                 onSelect: () => shortcut.mutate({ chatId: chat.id, kind: "location" }),
@@ -602,8 +612,8 @@ function Inbox() {
               {
                 label:
                   orderToSend === true
-                    ? "Enviarle el enlace de su pedido"
-                    : `Enviarle el enlace de su pedido ${orderToSend}`,
+                    ? CHAT_SHORTCUTS.order.name
+                    : `${CHAT_SHORTCUTS.order.name} ${orderToSend}`,
                 icon: <Send className="size-4" aria-hidden />,
                 disabled: shortcut.isPending,
                 onSelect: () => shortcut.mutate({ chatId: chat.id, kind: "order" }),
@@ -687,8 +697,8 @@ function Inbox() {
             >
               {storePending.count
                 ? storePending.count === 1
-                  ? "1 cosa sin cliente te toca"
-                  : `${storePending.count} cosas sin cliente te tocan`
+                  ? "1 cosa de la tienda te toca"
+                  : `${storePending.count} cosas de la tienda te tocan`
                 : "Todo al día"}
             </span>
           </span>
@@ -1103,21 +1113,6 @@ function Inbox() {
           </>
         )}
       </div>
-      <ConfirmDialog
-        open={resolving !== null}
-        title="¿Ya está resuelto?"
-        description="El mensaje deja de estar marcado y no se le escribe nada a la clienta. Si quieres responderle, usa «Responder»."
-        confirmLabel="Sí, ya está resuelto"
-        pending={action.isPending}
-        onConfirm={() => {
-          if (!resolving) return
-          action.mutate(
-            { ...resolving, action: "resolve" },
-            { onSettled: () => setResolving(null) },
-          )
-        }}
-        onClose={() => setResolving(null)}
-      />
       {chat.channel === "whatsapp" && canWrite ? (
         <TemplatesDrawer
           key={`templates-${chat.id}`}
@@ -1165,7 +1160,8 @@ function Inbox() {
   )
   // El pedido que se ve: el abierto o el del chat. Sin pedido, la ficha de la clienta, como siempre.
   const shownOrderId = urlOrder ?? chat?.order?.id ?? null
-  const showOrder = Boolean(chat && shownOrderId && sideTab === "order")
+  // Sin chat (en «Tu tienda»), el pedido que se abrió también se ve: un reclamo, un aviso de la tienda.
+  const showOrder = Boolean(shownOrderId && sideTab === "order" && (chat || urlOrder))
   const customerSide = (
     <ScrollArea className="min-h-0 flex-1">
       <div className={cn("p-4", desktop && "mt-3 mr-3 rounded-2xl border bg-card")}>

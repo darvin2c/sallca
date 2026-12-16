@@ -8,7 +8,7 @@ import { ACCOUNT, API_PORT, actionSheet, STORE_ID, surface, WEB, type Who } from
  * y 7), contra su servidor y su base de verdad:
  * - Andrea pagó su sandalia 37 por Plin y pide la 38, con entrega en otra zona: «Cambiar» en el
  *   mismo pedido muestra el total nuevo, lo pagado y lo que falta antes de guardar; después
- *   «Pasar a…» mañana y «Deshacer» la confirmación del pago, con su motivo.
+ *   «Cambiar el día» mañana y «Deshacer» la confirmación del pago, con su motivo.
  * - Jorge no contestó: «No se entregó» lo pasa a mañana, con su motivo; ese día vuelve a «Preparando».
  * Cada pantalla en escritorio y a 390 px, sin desborde. Las capturas van a `gestoria/e2e/capturas/`.
  */
@@ -137,12 +137,12 @@ test("Andrea cambia a la 38 sin anular, pasa a mañana y se deshace su pago", as
   await page.goto(`${BASE}/orders/${order.id}?action=proof`)
   // La acción va en su propio cajón, encima del pedido: se anota y se confirma ahí.
   const sheet = surface(page, `Pedido ${order.number}`)
-  const proof = actionSheet(page, "Anotar una captura")
+  const proof = actionSheet(page, "Anotar un pago")
   await expect(proof).toBeVisible()
   await proof.getByLabel("Monto").fill("139")
-  await proof.getByRole("button", { name: "Anotar la captura" }).click()
-  await actionSheet(page, "Ver y confirmar el pago")
-    .getByRole("button", { name: "Confirmar S/ 139" })
+  await proof.getByRole("button", { name: "Anotar un pago" }).click()
+  await actionSheet(page, "Confirmar el pago")
+    .getByRole("button", { name: "Confirmar el pago · S/ 139" })
     .click()
   await expect(sheet).toHaveCount(0)
   await expect(page.getByText("Pagado", { exact: true }).first()).toBeVisible()
@@ -177,15 +177,15 @@ test("Andrea cambia a la 38 sin anular, pasa a mañana y se deshace su pago", as
   await expect(page.getByText(/Cambió el pedido · .*Sandalia beige 37 → 38/)).toBeVisible()
   await shot(page, "corregir-cambiado-escritorio")
 
-  // A 390 px: «Pasar a…» mañana, sin anular nada; «Que Sofi le avise» viene marcada.
+  // A 390 px: «Cambiar el día» mañana, sin anular nada; «Que Sofi le avise» viene marcada.
   await page.setViewportSize(PHONE)
   await page.goto(`${BASE}/orders/${order.id}?action=reschedule`)
-  // «Pasar a…» abre su caja con las opciones cortas; «Otro día u horario…» trae ahí mismo el
+  // «Cambiar el día» abre su caja con las opciones cortas; «Elegir otro día» trae ahí mismo el
   // formulario entero.
-  await actionSheet(page, "Pasar a…")
-    .getByRole("button", { name: /^Otro día u horario/ })
+  await actionSheet(page, "Cambiar el día")
+    .getByRole("button", { name: /^Elegir otro día/ })
     .click()
-  const move = actionSheet(page, "Otro día u horario")
+  const move = actionSheet(page, "Cambiar el día")
   await expect(move).toBeVisible()
   await move.getByRole("button", { name: "Mañana", exact: true }).click()
   await expect(move.getByRole("button", { name: "Mañana", exact: true })).toHaveAttribute(
@@ -196,7 +196,7 @@ test("Andrea cambia a la 38 sin anular, pasa a mañana y se deshace su pago", as
   await expect(move.getByText(/ahora sale el/)).toBeVisible()
   await noSideScroll(page)
   await shot(page, "corregir-pasar-a-telefono")
-  await move.getByRole("button", { name: /^Pasar a (.+, )?mañana$/ }).click()
+  await move.getByRole("button", { name: "Cambiar el día", exact: true }).click()
   await expect(move).toHaveCount(0)
   await expect(sheet).toHaveCount(0)
   await expect(page.getByText(/Lo pasó a otro día/)).toBeVisible()
@@ -258,7 +258,9 @@ test("Lucía compró en oferta y pide la 38 cuando ya terminó: conserva su prec
   await expect(edit).toBeVisible()
   // Lo vendido sigue a S/ 99 aunque la oferta terminó, y lo dice.
   await expect(edit.getByText("precio de la venta")).toBeVisible()
-  await expect(edit.getByRole("button", { name: /^Precio de Sandalia beige: S\/ 99/ })).toBeVisible()
+  await expect(
+    edit.getByRole("button", { name: /^Precio de Sandalia beige: S\/ 99/ }),
+  ).toBeVisible()
   // Otra talla del mismo producto: la 38 se queda con el precio de la venta.
   await edit.getByRole("button", { name: /^Sandalia beige, / }).click()
   await edit.getByRole("button", { name: /talla 38, quedan/ }).click()
@@ -305,10 +307,8 @@ test("Jorge no contestó: «No se entregó» lo pasa a mañana, con su motivo", 
 
   await page.setViewportSize(PHONE)
   await page.goto(`${BASE}/orders/${order.id}?action=not_delivered`)
-  const sheet = actionSheet(page, `No se entregó · ${order.number} Jorge Paredes`)
-  await expect(
-    sheet.getByRole("heading", { name: `No se entregó · ${order.number} Jorge Paredes` }),
-  ).toBeVisible()
+  const sheet = actionSheet(page, "No se entregó")
+  await expect(sheet.getByRole("heading", { name: "No se entregó", exact: true })).toBeVisible()
   await expect(sheet.getByRole("radio", { name: "No contestó" })).toBeChecked()
   await expect(sheet.getByRole("button", { name: "Mañana", exact: true })).toHaveAttribute(
     "aria-pressed",
@@ -316,7 +316,7 @@ test("Jorge no contestó: «No se entregó» lo pasa a mañana, con su motivo", 
   )
   await noSideScroll(page)
   await shot(page, "corregir-no-se-entrego-telefono")
-  await sheet.getByRole("button", { name: "Sale mañana" }).click()
+  await sheet.getByRole("button", { name: "No se entregó", exact: true }).click()
   await expect(sheet).toHaveCount(0)
   // Su paso arriba y la línea del seguimiento: «No se entregó» hasta su nuevo día.
   await expect(page.getByText("No se entregó", { exact: true }).first()).toBeVisible()

@@ -36,7 +36,7 @@ import {
 import { type ReactNode, useContext, useEffect, useState } from "react"
 import { AnnotateCartContext } from "./inbox-cart"
 import { type Chat, channels, dayWords } from "./inbox-chat"
-import { ReviewPaymentContext } from "./inbox-panel"
+import { ANSWER, actionName } from "./lib/action-words"
 import { api } from "./lib/api"
 import { receiptWords } from "./lib/message-delivery"
 import type { ConversationMessage, ConversationView, WhatsAppBit } from "./lib/sofi"
@@ -58,8 +58,9 @@ export type ThreadMark = {
   /** Se está respondiendo ahora: el mensaje y la marca se ven activos. */
   active?: boolean
   onAnswer?: () => void
-  /** «Ya está resuelto»: se desmarca sin escribirle (lo resolvieron por otro lado). */
-  onResolve?: () => void
+  /** Abre su ventana (un reclamo): el mismo botón que su «Te toca». */
+  onOpen?: () => void
+  openLabel?: string
 }
 
 /** El id del mensaje en la página, para llevar la vista a la pregunta que se responde. */
@@ -248,16 +249,11 @@ function QuestionMark({ mark }: { mark: ThreadMark }) {
         <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
         <span className="min-w-0 flex-1">{mark.text}</span>
       </p>
-      {mark.onAnswer || mark.onResolve ? (
+      {mark.onAnswer || mark.onOpen ? (
         <div className="flex flex-wrap justify-end gap-2">
-          {mark.onResolve ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="min-h-11 sm:min-h-8"
-              onClick={mark.onResolve}
-            >
-              Ya está resuelto
+          {mark.onOpen ? (
+            <Button size="sm" className="min-h-11 sm:min-h-8" onClick={mark.onOpen}>
+              {mark.openLabel}
             </Button>
           ) : null}
           {mark.onAnswer ? (
@@ -268,7 +264,7 @@ function QuestionMark({ mark }: { mark: ThreadMark }) {
               aria-pressed={mark.active}
               onClick={mark.onAnswer}
             >
-              {mark.active ? "Respondiendo abajo" : "Responder"}
+              {mark.active ? "Respondiendo abajo" : ANSWER}
             </Button>
           ) : null}
         </div>
@@ -406,7 +402,6 @@ function PaymentStrip({
   currency: string
 }) {
   const drawer = useOrderDrawer()
-  const review = useContext(ReviewPaymentContext)
   const amount = money(payment.amountCents, currency)
   if (payment.status === "to_confirm")
     return (
@@ -423,13 +418,12 @@ function PaymentStrip({
             <Button
               size="sm"
               className="min-h-11 sm:min-h-8"
+              // La misma ventana de «Confirmar el pago» que abre «Te toca» del pedido.
               onClick={() =>
-                review
-                  ? review(payment.orderId)
-                  : drawer.open(payment.orderId, "confirm", { payment: payment.paymentId })
+                drawer.open(payment.orderId, "confirm", { payment: payment.paymentId })
               }
             >
-              Confirmar pago
+              {actionName("confirm")}
             </Button>
           </div>
         ) : null}

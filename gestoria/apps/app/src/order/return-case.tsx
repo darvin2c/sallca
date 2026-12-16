@@ -27,6 +27,7 @@ import { ChevronDown, Plus, RotateCcw, ScrollText, Sparkles, Trash2 } from "luci
 import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { z } from "zod"
 import { DayField, refreshOrderViews, usePaymentMethodsFor } from "../deliveries"
+import { actionName } from "../lib/action-words"
 import { ApiError, api } from "../lib/api"
 import { firstName } from "../lib/home"
 import {
@@ -505,7 +506,10 @@ function ApproveForm({
         kase.path[0]?.done?.name === "Sofi" ? "Sofi lo dejó listo según tu política." : undefined
       }
       submitLabel={approveLabel}
-      secondaryAction={{ label: "No aprobarlo", onClick: onReject }}
+      secondaryAction={{
+        label: kase.kind === "exchange" ? "Rechazar el cambio" : "Rechazar la devolución",
+        onClick: onReject,
+      }}
     >
       <CaseImages kase={kase} />
       <Problems kase={kase} />
@@ -540,7 +544,7 @@ const rejectSchema = z.object({
   notify: z.boolean(),
 })
 
-/** «No aprobarlo»: el caso queda «No se hizo», con el motivo escrito y el aviso a la clienta. */
+/** «Rechazar el cambio» o «Rechazar la devolución»: el caso queda «No se hizo», con el motivo escrito y el aviso a la clienta. */
 function Reject({
   kase,
   onDone,
@@ -568,9 +572,9 @@ function Reject({
   return (
     <ActionForm
       {...surface}
-      title={kase.kind === "exchange" ? "No aprobar el cambio" : "No aprobar la devolución"}
+      title={kase.kind === "exchange" ? "Rechazar el cambio" : "Rechazar la devolución"}
       description="Cumple tu política, pero decides que no. Queda anotado con tu nombre y el motivo."
-      submitLabel={kase.kind === "exchange" ? "No hacer el cambio" : "No hacer la devolución"}
+      submitLabel={kase.kind === "exchange" ? "Rechazar el cambio" : "Rechazar la devolución"}
       secondaryAction={{ label: "Volver a aprobar", onClick: onBack }}
       focusTitle
     >
@@ -1350,7 +1354,7 @@ export function RequestCase({ order }: { order: OrderDetail }) {
     <ActionForm
       {...surface}
       isLoading={sellable.isPending && values.kind === "exchange"}
-      title="Pedir un cambio o devolución"
+      title={actionName("request_return")}
       description={`Del pedido entregado ${order.number}: no se toca. Lo que se lleva va en un pedido nuevo, enlazado a este.`}
       submitLabel={
         byWarranty

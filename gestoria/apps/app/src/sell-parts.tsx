@@ -557,7 +557,9 @@ export function NoPickup({ canSettings }: { canSettings: boolean }) {
   const navigate = useNavigate()
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-warning-soft p-3 text-sm text-warning">
-      <p>Para cobrar en la tienda, enciende «Recojo en la tienda» en Ajustes › Formas de entrega.</p>
+      <p>
+        Para cobrar en la tienda, enciende «Recojo en la tienda» en Ajustes › Formas de entrega.
+      </p>
       {canSettings ? (
         <Button
           size="sm"

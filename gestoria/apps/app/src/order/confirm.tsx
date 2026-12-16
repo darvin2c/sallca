@@ -7,6 +7,7 @@ import { useId, useRef, useState } from "react"
 import { z } from "zod"
 import { useDeliveryAction } from "../deliveries"
 import { MoneyInput } from "../fields"
+import { actionName } from "../lib/action-words"
 import { ApiError, api } from "../lib/api"
 import type { OrderDetail } from "../lib/orders"
 import { money, moneyInput, readMoney } from "../lib/store"
@@ -286,10 +287,10 @@ function Confirm({
       toast.success(
         balance.dueCents > 0
           ? asked
-            ? `Confirmado. Los ${m(balance.dueCents)} que faltan quedan en el saldo, con el aviso de Sofi para cobrarlos.`
+            ? `Pago confirmado. Los ${m(balance.dueCents)} que faltan quedan en el saldo, con el aviso de Sofi para cobrarlos.`
             : order.paymentCollection === "on_delivery"
-              ? `Confirmado. Faltan ${m(balance.dueCents)}: se cobran al entregar.`
-              : `Confirmado. Faltan ${m(balance.dueCents)}: quedan en el saldo.`
+              ? `Pago confirmado. Faltan ${m(balance.dueCents)}: se cobran al entregar.`
+              : `Pago confirmado. Faltan ${m(balance.dueCents)}: quedan en el saldo.`
           : balance.paid
             ? "Pago confirmado. El pedido sigue solo."
             : "Pago confirmado.",
@@ -330,13 +331,13 @@ function Confirm({
   return (
     <ActionForm
       {...surface}
-      title="Ver y confirmar el pago"
+      title={actionName("confirm")}
       submitLabel={
         repeated
           ? "Sí llegó, confirmar de nuevo"
           : expired
             ? `Aceptarlo a ese precio · ${m(received)}`
-            : `Confirmar ${m(received)}`
+            : `${actionName("confirm")} · ${m(received)}`
       }
       error={repeated ?? surface.error}
       secondaryAction={
@@ -453,7 +454,7 @@ function Mismatch({
       {...surface}
       title="No coincide"
       description="La captura queda guardada con tu motivo. Si el pedido esperaba este pago, vuelve a «Por pagar» y lo separado sigue separado un día más."
-      submitLabel="Guardar: no coincide"
+      submitLabel="No coincide"
       secondaryAction={{ label: "Volver a confirmar", onClick: onBack }}
       focusTitle={focusTitle}
     >

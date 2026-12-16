@@ -805,8 +805,10 @@ async function viewIn(
       balance: balances.get(o.id) ?? unpaidBalance(o.totalCents),
     })),
     // «teachable»: lo que Sofi no supo y quien responde puede enseñarle a Sofi (Ajustes).
+    // Con su pedido: la marca del chat abre la misma ventana del reclamo que «Te toca».
     topics: topics.map(({ orderId, ...topic }) => ({
       ...topic,
+      orderId,
       teachable: can(role, "settings") && isTeachableTopic({ reason: topic.reason, orderId }),
     })),
     consentNotes: consents.map((c) => ({

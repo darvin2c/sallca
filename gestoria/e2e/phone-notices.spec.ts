@@ -81,7 +81,8 @@ test("en Inicio, la tarjeta para recibir los avisos; «Ahora no» se recuerda", 
   await as("lucia")
   await fakePush(context, "lucia")
   await page.setViewportSize(DESKTOP)
-  await page.goto(BASE)
+  // La tarjeta va en «Tu tienda», en la Bandeja.
+  await page.goto(`${BASE}/inbox?view=store`)
   const card = page.getByRole("region", { name: "Recibe los avisos en este celular" })
   await expect(card).toBeVisible()
   await expect(
@@ -95,7 +96,7 @@ test("en Inicio, la tarjeta para recibir los avisos; «Ahora no» se recuerda", 
   await card.getByRole("button", { name: "Ahora no" }).click()
   await expect(card).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole("heading", { name: /Lucía/, level: 1 })).toBeVisible()
+  await expect(page.getByText("Te toca en la tienda", { exact: true })).toBeVisible()
   await expect(page.getByRole("region", { name: "Recibe los avisos en este celular" })).toHaveCount(
     0,
   )
@@ -138,7 +139,7 @@ test("Ventas elige qué le llega, con el teclado, y lo activa y apaga en este ce
   await shot(page, "avisos-configuracion-telefono")
   // Con los avisos activados, Inicio ya no ofrece la tarjeta.
   await page.goto(BASE)
-  await expect(page.getByRole("heading", { name: /Lucía/, level: 1 })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Bandeja", level: 1 })).toBeVisible()
   await expect(page.getByRole("region", { name: "Recibe los avisos en este celular" })).toHaveCount(
     0,
   )

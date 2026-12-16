@@ -27,6 +27,7 @@ import {
   UserRound,
 } from "lucide-react"
 import { useEffect, useId, useMemo, useState } from "react"
+import { SELL } from "./lib/action-words"
 import { api } from "./lib/api"
 import { CUSTOMERS_KEY, type CustomerList, channelsText, purchasesText } from "./lib/customers"
 import type { CardToDo, OrderToDo, TopicToDo } from "./lib/home"
@@ -405,7 +406,7 @@ export function OrdersPage() {
           )
         }
         primary={{
-          label: "Anotar un pedido",
+          label: SELL,
           icon: <Plus aria-hidden />,
           onClick: () => setAdding(true),
         }}

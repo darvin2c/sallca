@@ -30,6 +30,7 @@ import {
   PanelItem,
   type PanelView,
 } from "./inbox-panel"
+import { SELL } from "./lib/action-words"
 import { api } from "./lib/api"
 import {
   addressParts,
@@ -401,7 +402,7 @@ function CustomerFicha({
           onClick={sheets.newOrder}
         >
           <Plus aria-hidden />
-          Anotarle un pedido
+          {SELL}
         </Button>
         {c.repeat ? (
           <Button

@@ -472,7 +472,10 @@ export function requestBody(values: {
     motive: values.motive,
     said: values.said.trim() || null,
     notChangeable:
-      values.motive !== "fault" && values.motive !== "wrong_item" && values.notChangeable && values.notChangeable !== "no"
+      values.motive !== "fault" &&
+      values.motive !== "wrong_item" &&
+      values.notChangeable &&
+      values.notChangeable !== "no"
         ? (values.notChangeable as NotExchanged)
         : null,
     returns: values.back

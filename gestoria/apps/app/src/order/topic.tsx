@@ -12,6 +12,7 @@ import { Bot, MessageCircle, Sparkles, UserRound } from "lucide-react"
 import { type ReactNode, useEffect, useRef } from "react"
 import { z } from "zod"
 import { refreshOrderViews } from "../deliveries"
+import { actionName } from "../lib/action-words"
 import { api } from "../lib/api"
 import { firstName } from "../lib/home"
 import { TOPIC_KEY, type Topic } from "../lib/return-cases"
@@ -208,7 +209,8 @@ function CloseTopic({ topic, who, history }: { topic: Topic; who: string; histor
   // reclamo sigue abierto) y deja el cursor en la caja de escribir.
   const navigate = useNavigate()
   const inInbox = useRouterState({ select: (s) => s.location.pathname.endsWith("/inbox") })
-  const chat = order?.chatId ?? null
+  // Su chat: el del pedido o, sin pedido, el de la conversación donde se anotó.
+  const chat = order?.chatId ?? topic.conversationId ?? null
   const writeToHer = () => {
     if (!chat) return
     // Siempre su chat, aunque en la Bandeja estuviera abierto el de otra clienta.
@@ -247,7 +249,7 @@ function CloseTopic({ topic, who, history }: { topic: Topic; who: string; histor
           ) : null}
           {returnable ? (
             <Button type="button" variant="outline" onClick={() => drawer.go("request_return")}>
-              Pedir un cambio o una devolución
+              {actionName("request_return")}
             </Button>
           ) : null}
         </div>

@@ -123,7 +123,7 @@ test("Diana paga en partes: S/ 80 por Yape y S/ 37 en efectivo al recibir", asyn
   await page.goto(`${BASE}/orders/${order.id}?action=proof`)
   // Cada acción va en su propio cajón, encima del pedido.
   const sheet = surface(page, `Pedido ${order.number}`)
-  const proof = actionSheet(page, "Anotar una captura")
+  const proof = actionSheet(page, "Anotar un pago")
   await expect(proof).toBeVisible()
   await expect(proof.getByText("Si paga una parte, anota lo que pagó.")).toBeVisible()
   // Otros recorridos dejan otros medios en la tienda: el adelanto va por Yape.
@@ -133,10 +133,10 @@ test("Diana paga en partes: S/ 80 por Yape y S/ 37 en efectivo al recibir", asyn
     await page.getByRole("option", { name: "Yape", exact: true }).first().click()
   }
   await proof.getByLabel("Monto").fill("80")
-  await proof.getByRole("button", { name: "Anotar la captura" }).click()
+  await proof.getByRole("button", { name: "Anotar un pago" }).click()
 
-  // Anotada, el cajón de la acción pasa a «Ver y confirmar»: es una parte, no un «Pago doble».
-  const pay = actionSheet(page, "Ver y confirmar el pago")
+  // Anotada, el cajón de la acción pasa a «Confirmar el pago»: es una parte, no un «Pago doble».
+  const pay = actionSheet(page, "Confirmar el pago")
   await expect(pay.getByText("¿Cuánto llegó?")).toBeVisible()
   // Es una parte: «Faltarían S/ 37», dicho una vez.
   await expect(pay.getByText("Faltarían", { exact: true })).toBeVisible()
@@ -147,7 +147,7 @@ test("Diana paga en partes: S/ 80 por Yape y S/ 37 en efectivo al recibir", asyn
     pay.getByText("Se confirma lo que llegó. Lo que falta se cobra al entregar."),
   ).toBeVisible()
   await shot(page, "pago-en-partes-por-confirmar-escritorio")
-  await pay.getByRole("button", { name: "Confirmar S/ 80" }).click()
+  await pay.getByRole("button", { name: "Confirmar el pago · S/ 80" }).click()
   await expect(pay).toHaveCount(0)
   await expect(sheet).toHaveCount(0)
   await expect(page.getByText("Confirmado. Faltan S/ 37: se cobran al entregar.")).toBeVisible()
@@ -178,15 +178,15 @@ test("Diana paga en partes: S/ 80 por Yape y S/ 37 en efectivo al recibir", asyn
   // Al entregar se cobra lo que falta, ya escrito, con su medio: en el cajón del pedido.
   await page.setViewportSize(PHONE)
   await page.goto(`${BASE}/orders/${order.id}?action=delivered`)
-  const deliver = actionSheet(page, "Cobrar S/ 37 y entregar")
-  await expect(deliver.getByRole("heading", { name: "Cobrar S/ 37 y entregar" })).toBeVisible()
+  const deliver = actionSheet(page, "Entregar")
+  await expect(deliver.getByRole("heading", { name: "Entregar", exact: true })).toBeVisible()
   await expect(deliver.getByLabel("Cobraste")).toHaveValue("37")
   await expect(deliver.getByText("Falta cobrar S/ 37 de S/ 117.")).toBeVisible()
   await expect(deliver.getByLabel("Medio")).toHaveText("Efectivo al recibir")
   await expect(deliver.getByText("Suma S/ 37: es lo que falta.")).toBeVisible()
   await noSideScroll(page)
   await shot(page, "pago-en-partes-entregar-telefono")
-  await deliver.getByRole("button", { name: "Cobré S/ 37 y entregué" }).click()
+  await deliver.getByRole("button", { name: "Entregar · cobré S/ 37" }).click()
   await expect(deliver).toHaveCount(0)
   await expect(sheet).toHaveCount(0)
   await expect(page.getByText("Efectivo al recibir · S/ 37")).toBeVisible()

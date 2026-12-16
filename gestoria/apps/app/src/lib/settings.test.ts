@@ -444,7 +444,10 @@ describe("el buscador de Ajustes", () => {
     )
     // Lo que se llama igual va primero.
     expect(find("yape")[0]).toBe("Yape › Cobros")
-    expect(find("shalom")).toEqual(["Shalom › Formas de entrega", "Envío por agencia › Formas de entrega"])
+    expect(find("shalom")).toEqual([
+      "Shalom › Formas de entrega",
+      "Envío por agencia › Formas de entrega",
+    ])
     expect(find("envío gratis")[0]).toBe("Envío gratis y descuento del envío › Formas de entrega")
     expect(find("google maps")).toEqual(["Probar una dirección › Formas de entrega"])
     expect(find("punto de despacho")).toEqual(["Desde dónde despachas › Formas de entrega"])

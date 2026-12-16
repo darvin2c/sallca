@@ -94,27 +94,27 @@ const payment = (over: Partial<NonNullable<ConversationMessage["payment"]>> = {}
 })
 
 describe("lo que se hace debajo de un mensaje de la Bandeja", () => {
-  it("una captura por confirmar dice el monto y el pedido, y «Confirmar pago» abre ese pago", async () => {
+  it("una captura por confirmar dice el monto y el pedido, y «Confirmar el pago» abre ese pago", async () => {
     show([message({ payment: payment() })])
     expect(screen.getByText("por confirmar")).toBeTruthy()
     expect(screen.getByText(/Pago de/).textContent).toContain("S/")
     expect(screen.getByText(/CR-0012/)).toBeTruthy()
-    await userEvent.click(screen.getByRole("button", { name: "Confirmar pago" }))
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar el pago" }))
     expect(mocks.open).toHaveBeenCalledWith("o1", "confirm", { payment: "p1" })
   })
 
-  it("en la Bandeja, «Confirmar pago» abre la ficha en ese pedido, no el cajón", async () => {
+  it("en la Bandeja, «Confirmar el pago» abre la misma ventana que «Te toca»", async () => {
     const review = vi.fn()
     show([message({ payment: payment() })], review)
-    await userEvent.click(screen.getByRole("button", { name: "Confirmar pago" }))
-    expect(review).toHaveBeenCalledWith("o1")
-    expect(mocks.open).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar el pago" }))
+    expect(review).not.toHaveBeenCalled()
+    expect(mocks.open).toHaveBeenCalledWith("o1", "confirm", { payment: "p1" })
   })
 
   it("sin permiso para confirmar, el hecho sale y el botón no", () => {
     show([message({ payment: payment({ canConfirm: false }) })])
     expect(screen.getByText("por confirmar")).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "Confirmar pago" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Confirmar el pago" })).toBeNull()
   })
 
   it("un pago confirmado va en gris, con quién y a qué hora, y su pedido a un toque", async () => {
@@ -128,7 +128,7 @@ describe("lo que se hace debajo de un mensaje de la Bandeja", () => {
       }),
     ])
     expect(screen.getByText(/Pago confirmado por Lucía Torres · /)).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "Confirmar pago" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Confirmar el pago" })).toBeNull()
     await userEvent.click(screen.getByRole("button", { name: "Ver pedido CR-0012" }))
     expect(mocks.open).toHaveBeenCalledWith("o1")
   })

@@ -210,11 +210,11 @@ test("Andrea pide un cambio en el cajón, se aprueba, llega a la tienda y se rev
 
   // Entregado no se corrige: en el ⋯, «Pedir un cambio o devolución», en el cajón.
   await page.getByRole("button", { name: "Más opciones", exact: true }).click()
-  await page.getByRole("menuitem", { name: "Pedir un cambio o devolución" }).click()
+  await page.getByRole("menuitem", { name: "Pedir un cambio o una devolución" }).click()
   // La acción va en su propio cajón, encima del pedido.
   const drawer = page.getByRole("dialog", { name: `Pedido ${order.number}` })
-  const ask = actionSheet(page, "Pedir un cambio o devolución")
-  await expect(ask.getByRole("heading", { name: "Pedir un cambio o devolución" })).toBeVisible()
+  const ask = actionSheet(page, "Pedir un cambio o una devolución")
+  await expect(ask.getByRole("heading", { name: "Pedir un cambio o una devolución" })).toBeVisible()
   // Lo único que llevó ya va marcado; falta por qué, lo que se lleva y cómo vuelve.
   await expect(ask.getByRole("checkbox", { name: /Sandalia de vuelta 38/ })).toBeChecked()
   // Dos caminos, con lo que pasa en cada uno: se lleva otro o recupera lo que pagó.
@@ -244,11 +244,13 @@ test("Andrea pide un cambio en el cajón, se aprueba, llega a la tienda y se rev
   await noSideScroll(page)
   await shot(page, "vuelta-aprobar-escritorio")
   await page.setViewportSize(PHONE)
-  await expect(approve.getByRole("button", { name: "Aprobar el cambio" })).toBeVisible()
+  await expect(
+    approve.getByRole("button", { name: "Aprobar el cambio", exact: true }),
+  ).toBeVisible()
   await noSideScroll(page)
   await shot(page, "vuelta-aprobar-telefono")
   await page.setViewportSize(DESKTOP)
-  await approve.getByRole("button", { name: "Aprobar el cambio" }).click()
+  await approve.getByRole("button", { name: "Aprobar el cambio", exact: true }).click()
   await expect(page.getByText("Cambio aprobado. Sigue solo.")).toBeVisible()
   // El cajón sigue abierto con lo que sigue: quién lo mueve, el aviso que quedó y las fotos.
   const next = approve.getByRole("region", { name: "Lo que sigue" })
@@ -424,7 +426,8 @@ test("un reclamo de «Te toca» se cierra con lo que se resolvió; sin pedido, t
   })
 
   await page.setViewportSize(DESKTOP)
-  await page.goto(BASE)
+  // Los reclamos van en «Tu tienda», en la Bandeja, aunque tengan pedido.
+  await page.goto(`${BASE}/inbox?view=store`)
   const toDo = page.getByRole("region", { name: "Te toca" })
   const lorena = toDo.getByRole("listitem").filter({ hasText: "Lorena Vuelta" })
   await expect(lorena).toContainText(
@@ -468,7 +471,7 @@ test("un reclamo de «Te toca» se cierra con lo que se resolvió; sin pedido, t
   await page.reload()
   const rocio = toDo.getByRole("listitem").filter({ hasText: "Rocío Sinpedido" })
   await rocio.getByRole("button", { name: "Ver el reclamo: Rocío Sinpedido" }).click()
-  const topic = page.getByRole("dialog", { name: "Reclamo · Rocío Sinpedido" })
+  const topic = page.getByRole("dialog", { name: "Reclamo de Rocío" })
   await expect(topic.getByText("Nadie le contestó ayer").first()).toBeVisible()
   await topic.getByLabel("Lo que se resolvió").fill("Rosa la llamó y le respondió")
   await noSideScroll(page)

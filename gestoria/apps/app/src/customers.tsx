@@ -43,6 +43,7 @@ import {
   useCustomerSheets,
   WhatWeKnow,
 } from "./customer-sections"
+import { SELL } from "./lib/action-words"
 import { api } from "./lib/api"
 import {
   CUSTOMER_KEY,
@@ -669,7 +670,7 @@ function CustomerCard({ customer }: { customer: CustomerDetail }) {
   const computed = customer.computed ?? null
   const campaigns = customer.campaigns ?? null
   const order = {
-    label: customer.repeat ? "Repetir pedido" : "Anotar un pedido",
+    label: customer.repeat ? "Repetir pedido" : SELL,
     icon: customer.repeat ? <Repeat aria-hidden /> : <Plus aria-hidden />,
     onClick: sheets.order,
   }

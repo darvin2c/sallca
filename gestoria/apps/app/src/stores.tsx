@@ -900,11 +900,12 @@ export function StoreLayout() {
   if (me.isPending) return <Opening message="Abriendo tu tienda…" />
   if (me.isError) return <OpeningFailed error={me.error} onRetry={() => void me.refetch()} />
   if (!store) return <NotYours me={me.data} id={id} />
-  // Quien solo mira (soporte) entra por el catálogo: Inicio, los pedidos y las clientas no son suyos.
+  // Quien solo mira (soporte) entra por el catálogo: la Bandeja, los pedidos y las clientas no son suyos.
   const inside = pathname.slice(`/s/${id}`.length).replace(/\/$/, "")
   if (
     !store.permissions.includes("sales.handle") &&
     (inside === "" ||
+      inside === "/inbox" ||
       inside === "/orders" ||
       inside.startsWith("/customers") ||
       inside === "/dispatch" ||

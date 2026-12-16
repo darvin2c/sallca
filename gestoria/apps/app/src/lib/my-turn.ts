@@ -1,3 +1,4 @@
+import { ANSWER, actionName } from "./action-words"
 import { type CardToDo, firstName } from "./home"
 import { dayName, type OrderDetail } from "./orders"
 import type { ReturnCase } from "./return-cases"
@@ -95,9 +96,6 @@ export interface Task {
 
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? name
 
-/** «Olva» de «Olva Courier»: el nombre corto de la agencia, para el botón. */
-const shortAgency = (agency: string | null) => agency?.trim().split(/\s+/)[0] ?? "la agencia"
-
 /** Lo que toca hacer con ese pedido (o ese reclamo), en una frase, con su botón. */
 export function taskOf(item: CardToDo, money: (cents: number) => string, today: string): Task {
   // «mié, 9 dic» sin el punto de la abreviatura: va en medio o al final de una frase («… dic..»).
@@ -116,7 +114,7 @@ export function taskOf(item: CardToDo, money: (cents: number) => string, today: 
           text:
             late +
             `${who} pagó ${money(item.amountCents)} por un pedido que venció: acéptalo a ese precio o devuélvelo.`,
-          button: "Ver y decidir",
+          button: actionName("confirm"),
           action: "confirm",
         }
       return {
@@ -129,7 +127,7 @@ export function taskOf(item: CardToDo, money: (cents: number) => string, today: 
               : exact
                 ? `Confirma el ${item.method} de ${who}${item.confirmedCents > 0 ? " por lo que faltaba" : ""}: mira tu app y confirma lo que llegó.`
                 : `Confirma el ${item.method} de ${who}: la captura dice ${money(item.amountCents)} y el pedido es ${money(item.totalCents)}${item.confirmedCents > 0 ? `; ya pagó ${money(item.confirmedCents)}` : ""}.`),
-        button: "Ver y confirmar",
+        button: actionName("confirm"),
         action: "confirm",
       }
     }
@@ -141,31 +139,31 @@ export function taskOf(item: CardToDo, money: (cents: number) => string, today: 
             : item.deliveryType === "ParcelService"
               ? `Empácalo para ${item.agency ?? "la agencia"}.`
               : `Empácalo: sale ${day(item.deliverOn)}${item.slot ? ` de ${item.slot}` : ""}${item.courier ? ` con ${item.courier}` : ""}.`,
-        button: "Empacar",
+        button: actionName("pack"),
         action: "pack",
       }
     case "shipping":
       return {
         text: `Déjalo en ${item.agency ?? "la agencia"} y anota su número de envío.`,
-        button: `Anotar el N.º de ${shortAgency(item.agency)}`,
+        button: actionName("shipped"),
         action: "shipped",
       }
     case "courier":
       return {
         text: `Sale ${day(item.deliverOn)}${item.zone ? ` a ${item.zone}` : ""}${item.slot ? `, ${item.slot}` : ""}, y gestorIA no encontró un repartidor libre: otro repartidor, otra franja u otro día.`,
-        button: "Elegir cómo sale",
+        button: actionName("courier"),
         action: "courier",
       }
     case "not_delivered":
       return {
         text: `No se entregó${item.reason ? ` («${item.reason}»)` : ""}${item.deliverOn ? `: sale ${day(item.deliverOn)}` : ""}. Elige cuándo va.`,
-        button: "Pasar a…",
+        button: actionName("reschedule"),
         action: "reschedule",
       }
     case "holiday":
       return {
         text: `Quedó en un feriado (${item.holiday}): pásalo a otro día. El primero que repartes es ${day(item.openDay)}.`,
-        button: "Pasar a otro día",
+        button: actionName("reschedule"),
         action: "reschedule",
       }
     case "refund_due":
@@ -173,13 +171,13 @@ export function taskOf(item: CardToDo, money: (cents: number) => string, today: 
         text: item.cancelled
           ? `Se anuló con ${money(item.cents)} pagado: devuélveselo a ${first(item.customer)} y anota con qué.`
           : `${first(item.customer)} pagó ${money(item.cents)} de más: devuélveselo y anota con qué.`,
-        button: "Anotar la devolución",
+        button: actionName("money_refund"),
         action: "money_refund",
       }
     case "invoice":
       return {
         text: "Falta facturar: copia sus datos, factura en tu sistema y sube el PDF.",
-        button: "Facturar",
+        button: actionName("invoice"),
         action: "invoice",
       }
     case "stock":
@@ -192,9 +190,16 @@ export function taskOf(item: CardToDo, money: (cents: number) => string, today: 
     case "return_case":
       return { text: item.text, button: item.label, action: item.step }
     case "topic":
+      // Lo que Sofi no supo se responde en su chat (y se le enseña): no es un reclamo.
+      if (item.question)
+        return {
+          text: `Sofi no supo${item.customer ? ` qué decirle a ${first(item.customer)}` : ""}: «${item.reason.replace(/^Sofi no lo sabe:\s*/, "")}». Respóndele en su chat.`,
+          button: ANSWER,
+          action: null,
+        }
       return {
         text: `Reclamo${item.customer ? ` de ${first(item.customer)}` : ""}${item.number ? ` (pedido ${item.number})` : ""}: ${item.reason.replace(/\.$/, "")}.${item.said ? ` «${item.said}»` : ""} Míralo y ciérralo con lo que se resolvió.`,
-        button: "Ver el reclamo",
+        button: actionName("topic"),
         action: "topic",
       }
   }

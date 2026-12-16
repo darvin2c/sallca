@@ -488,7 +488,7 @@ function MethodsPanel({ methods }: { methods: NiubizStatus["methods"] }) {
       </ul>
       <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm">
         Si se corta al cobrar: Niubiz no deja consultar un pago. El pedido queda "en duda" y lo
-        revisas en el portal de Niubiz (comercio.niubiz.com.pe) con "Revisé el pago con tarjeta".
+        revisas en el portal de Niubiz (comercio.niubiz.com.pe) con «Revisar el pago con tarjeta».
       </p>
       <p className="text-sm text-muted-foreground">
         Tarifas: Niubiz no publica una página de tarifas; te las da en tu contrato.
