@@ -285,6 +285,20 @@ function PlanContent() {
       ) : null}
 
       <SubscriptionStatusCard summary={summary} />
+      {/* Cancelada con un plan que la lista de abajo no ofrece para activar (precios garantizados o
+          un plan especial): volver con el mismo plan, con su botón aquí. */}
+      {summary.status === "cancelada" &&
+      summary.plan &&
+      (summary.guaranteedUntil ||
+        (plans.data && !plans.data.some((plan) => plan.code === summary.plan?.code && (plan.isDefault || plans.data.length === 1)))) ? (
+        <Button
+          className="self-start"
+          disabled={choosePlan.isPending}
+          onClick={() => summary.plan && choosePlan.mutate(summary.plan.code)}
+        >
+          {choosePlan.isPending ? "Volviendo…" : `Volver al plan ${summary.plan.name}`}
+        </Button>
+      ) : null}
       {consumption.isPending ? (
         <SkeletonRegion message="Cargando lo que hicieron tus agentes…">
           <PlanConsumptionSkeleton />

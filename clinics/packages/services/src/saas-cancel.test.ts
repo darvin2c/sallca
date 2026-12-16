@@ -180,6 +180,22 @@ describe("cancelar el plan", () => {
     expect(await noticesOf(orgId, "plan_cancelado")).toHaveLength(1)
   })
 
+  it("si el mes ya terminó y el reloj no lo cerró, ese mes sale completo y el último cargo es solo de lo nuevo", async () => {
+    const start = new Date("2026-10-05T15:00:00Z")
+    const end = new Date("2026-11-05T15:00:00Z")
+    const { orgId, owner } = await clinic({ activatedAt: start, currentPeriodStart: start, currentPeriodEnd: end })
+    await action(orgId, new Date("2026-10-06T15:00:00Z"))
+    await cancelSaasSubscription(ownerDb, orgId, owner, { now: new Date("2026-11-06T12:00:00Z") })
+    const charges = await chargesOf(orgId)
+    expect(charges).toHaveLength(1)
+    const lines = await linesOf(charges[0]?.id ?? "")
+    expect(lines.map((line) => line.kind)).toContain("cuota")
+    expect(charges[0]?.periodStart).toEqual(start)
+    // Cerrar después no vuelve a cobrar ese mes ni el siguiente.
+    await closeSaasPeriods(ownerDb, new Date("2027-01-06T12:00:00Z"))
+    expect(await chargesOf(orgId)).toHaveLength(1)
+  })
+
   it("la demo no se cancela", async () => {
     const { orgId, owner } = await clinic({ isDemo: true })
     await expect(cancelSaasSubscription(ownerDb, orgId, owner)).rejects.toMatchObject({

@@ -254,9 +254,16 @@ async function issueCycleCharge(
  */
 export async function issueCancellationCharge(
   tx: Db,
-  sub: typeof saasSubscription.$inferSelect,
+  listed: typeof saasSubscription.$inferSelect,
   now: Date,
 ): Promise<string | null> {
+  // Un mes que ya terminó y el reloj aún no cerró se cierra antes, con su cuota: ese mes se usó entero.
+  // La fila ya está bloqueada por quien cancela.
+  let sub = listed
+  if (await closeOnePeriod(tx, sub, now)) {
+    const [fresh] = await tx.select().from(saasSubscription).where(eq(saasSubscription.organizationId, sub.organizationId)).limit(1)
+    if (fresh) sub = fresh
+  }
   // También en pausa o en solo lectura: lo usado antes de eso sigue sin cobrarse.
   if (sub.isDemo || !sub.activatedAt || !sub.planId || !sub.currentPeriodStart || !sub.currentPeriodEnd) return null
   const [plan] = await tx.select().from(saasPlan).where(eq(saasPlan.id, sub.planId)).limit(1)
@@ -285,10 +292,29 @@ export async function closeSaasPeriods(tx: Db, now = new Date()): Promise<{ issu
     .where(and(isNotNull(saasSubscription.activatedAt), isNotNull(saasSubscription.planId), inArray(saasSubscription.status, ["activa", "gracia"])))
     .orderBy(asc(saasSubscription.organizationId))
   let issued = 0
-  for (const sub of subs) {
-    if (!chargeable(sub) || !sub.currentPeriodStart || !sub.currentPeriodEnd || !sub.planId) continue
-    const [plan] = await tx.select().from(saasPlan).where(eq(saasPlan.id, sub.planId)).limit(1)
-    if (!plan) continue
+  for (const listed of subs) {
+    // Cada clínica en su transacción, con su fila bloqueada y leída otra vez: una cancelación
+    // en ese mismo instante (que también la bloquea) no cobra lo mismo por otro lado.
+    issued += await tx.transaction(async (one) => {
+      const [sub] = await one
+        .select()
+        .from(saasSubscription)
+        .where(eq(saasSubscription.organizationId, listed.organizationId))
+        .for("update")
+        .limit(1)
+      return sub ? closeOnePeriod(one, sub, now) : 0
+    })
+  }
+  return { issued }
+}
+
+/** Cierra los tramos vencidos de una clínica cuya fila ya está bloqueada. */
+async function closeOnePeriod(tx: Db, sub: typeof saasSubscription.$inferSelect, now: Date): Promise<number> {
+  let issued = 0
+  if (!chargeable(sub) || !sub.currentPeriodStart || !sub.currentPeriodEnd || !sub.planId) return 0
+  const [plan] = await tx.select().from(saasPlan).where(eq(saasPlan.id, sub.planId)).limit(1)
+  if (!plan) return 0
+  {
     let start = sub.currentPeriodStart
     let end = sub.currentPeriodEnd
     if (sub.billingCycle === "quincenal") {
@@ -308,7 +334,7 @@ export async function closeSaasPeriods(tx: Db, now = new Date()): Promise<{ issu
         .where(eq(saasSubscription.organizationId, sub.organizationId))
     }
   }
-  return { issued }
+  return issued
 }
 
 /** Líneas de un cargo, en su orden, para la clínica y la administración. */
