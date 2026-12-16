@@ -867,6 +867,49 @@ export interface FrozenLine {
   unitCents: number
   promotionId: string | null
   promotionName: string | null
+  /** Viene de otra talla o color del mismo producto que sale del pedido (`inheritSwaps`). */
+  inherited?: boolean
+}
+
+/**
+ * Cambiar de talla o de color: la variante que entra, de un producto que ya iba en el pedido, toma
+ * lo anotado de la que sale (su precio, su promoción y su precio acordado) hasta esa cantidad; lo
+ * demás va al precio de hoy. Solo si hoy las dos tienen el mismo precio de lista: una talla que
+ * cuesta distinto va a su precio. Los regalos no heredan ni dejan herencia.
+ */
+export function inheritSwaps(
+  lines: { variantId: string; quantity: number; gift: boolean }[],
+  frozen: Map<string, FrozenLine[]>,
+  variants: Map<string, { productId: string; priceCents: number | null }>,
+): Map<string, FrozenLine[]> {
+  const staying = new Set(lines.map((l) => l.variantId))
+  // Lo anotado de cada variante que sale, en el orden del pedido; se va gastando.
+  const pool = [...frozen]
+    .filter(([id]) => !staying.has(id))
+    .map(([id, list]) => ({ id, list: list.map((l) => ({ ...l })) }))
+  const out = new Map(frozen)
+  for (const line of lines) {
+    if (line.gift || frozen.has(line.variantId)) continue
+    const entering = variants.get(line.variantId)
+    if (!entering) continue
+    let need = line.quantity
+    const took: FrozenLine[] = []
+    for (const leaving of pool) {
+      const was = variants.get(leaving.id)
+      if (!was || was.productId !== entering.productId || was.priceCents !== entering.priceCents)
+        continue
+      for (const l of leaving.list) {
+        const take = Math.min(need, l.quantity)
+        if (take <= 0) continue
+        took.push({ ...l, quantity: take, inherited: true })
+        l.quantity -= take
+        need -= take
+      }
+      if (need === 0) break
+    }
+    if (took.length) out.set(line.variantId, took)
+  }
+  return out
 }
 
 /**
@@ -924,6 +967,9 @@ async function priceOrder(
     const row = byId.get(line.variantId)
     const was = options.frozen?.get(line.variantId)
     if (!row || !was?.length || line.gift) return null
+    // Un precio escrito por encima de lo anotado es cobrar el de hoy: la línea se cotiza otra vez.
+    if (line.unitCents !== null && line.unitCents > Math.max(...was.map((l) => l.autoUnitCents)))
+      return null
     const wasQuantity = was.reduce((total, l) => total + l.quantity, 0)
     const added = Math.max(0, line.quantity - wasQuantity)
     if ((bought.get(row.productId) ?? 0) - added > was[0]!.productQuantity) return null
@@ -982,7 +1028,12 @@ async function priceOrder(
         listUnitCents: row.pricing.listUnitCents,
         autoUnitCents: k.autoUnitCents,
         floorUnitCents: floorOf(pricing, k.autoUnitCents),
-        unitCents: wasLines.length > 1 ? k.unitCents : line.unitCents,
+        // La talla que entra trae el precio acordado de la que sale, salvo que se escriba otro.
+        unitCents: k.inherited
+          ? (line.unitCents ?? k.unitCents)
+          : wasLines.length > 1
+            ? k.unitCents
+            : line.unitCents,
         gift: line.gift,
         offers: row.offers,
       }),
@@ -1461,9 +1512,14 @@ export async function createOrderIn(
   // «En la tienda» es lo cobrado y entregado en la caja (`sellAtCounter`): ningún otro camino lo
   // marca así, porque Despachos no lo cuenta y se deshace el mismo día.
   if ((input.channel === "counter") !== Boolean(options.counter))
-    throw new StoreError(400, "VALIDATION_ERROR", "Lo que se vende en la tienda se cobra en «Vender»", {
-      channel: "Elige por dónde llegó",
-    })
+    throw new StoreError(
+      400,
+      "VALIDATION_ERROR",
+      "Lo que se vende en la tienda se cobra en «Vender»",
+      {
+        channel: "Elige por dónde llegó",
+      },
+    )
   await lockOrderNumbers(tx, storeId, options.test ?? false)
   const now = options.now ?? new Date()
   const today = options.today ?? (await todayIn(tx, storeId, now))
@@ -4204,6 +4260,18 @@ export async function changeOrderIn(
     })
     frozen.set(line.variantId, list)
   }
+  const swapIds = [
+    ...new Set([...input.lines.map((l) => l.variantId), ...before.map((l) => l.variantId)]),
+  ]
+  const swapRows = await tx
+    .select({
+      id: productVariant.id,
+      productId: productVariant.productId,
+      priceCents: productVariant.priceCents,
+    })
+    .from(productVariant)
+    .where(and(eq(productVariant.storeId, storeId), inArray(productVariant.id, swapIds)))
+  const withSwaps = inheritSwaps(input.lines, frozen, new Map(swapRows.map((r) => [r.id, r])))
   const result = await priceOrder(
     tx,
     storeId,
@@ -4221,7 +4289,7 @@ export async function changeOrderIn(
     today,
     { collection: order.paymentCollection },
     false,
-    { now, exceptOrderId: orderId, frozen },
+    { now, exceptOrderId: orderId, frozen: withSwaps },
   )
   if (!result.ok)
     throw new StoreError(
@@ -4468,12 +4536,25 @@ export async function changeOrderIn(
           dueCents: balance.dueCents,
         })
       : null
+  // Cada línea de la pantalla: lo que cuesta con el cambio y el precio por unidad con que se vendió
+  // (el de la talla que sale, si cambió de talla); null si es nueva en el pedido.
+  const amounts = input.lines.map(() => 0)
+  q.lines.forEach((priced, j) => {
+    const at = lineOf[j]!
+    amounts[at] = (amounts[at] ?? 0) + priced.unitCents * priced.quantity
+  })
+  const priceLines = input.lines.map((line, i) => ({
+    variantId: line.variantId,
+    amountCents: amounts[i] ?? 0,
+    soldUnitCents: line.gift ? null : (withSwaps.get(line.variantId)?.[0]?.unitCents ?? null),
+  }))
   return {
     changes,
     stockPending,
     totalCents: totalCents as number | null,
     balance,
     notice,
+    lines: priceLines,
     /** Al recibir fuera de la regla de la tienda con el cambio: la regla (avisa, no frena). */
     onDeliveryWarning: onDelivery && !onDelivery.ok ? onDelivery.rule : null,
   }
@@ -4535,6 +4616,7 @@ export async function previewChange(
         balance: null,
         onDeliveryWarning: null,
         notice: null,
+        lines: [],
       }
       if (error instanceof StoreError && error.code === "VALIDATION_ERROR")
         return { ...nothing, fields: error.fields ?? {} }
