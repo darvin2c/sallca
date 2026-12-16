@@ -541,7 +541,8 @@ export function useStorePending() {
 /** Un reclamo que no es de un pedido: no tiene fila de clienta en la Bandeja. */
 // Un reclamo se queda en «Tu tienda» aunque tenga pedido: su chat puede no estar en la lista (lo
 // lleva Sofi o ya se cerró) y no debe perderse.
-const storeLevel = (item: CardToDo) => item.kind === "topic"
+// Lo que Sofi no supo, no: se responde en su chat, que ya está en la lista.
+const storeLevel = (item: CardToDo) => item.kind === "topic" && !item.question
 
 /** Un día sin nada que contar: sin pendientes, sin cobros ni salidas. */
 function quietDay(data: StoreHome, argos: unknown[]) {

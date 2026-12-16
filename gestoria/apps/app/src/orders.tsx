@@ -657,17 +657,19 @@ function TopicCard({
   onOpen: (item: CardToDo, action: OrderAction | undefined) => void
 }) {
   const { store } = useStoreContext()
-  const title = item.customer ?? "Reclamo"
+  // Lo que Sofi no supo es una pregunta para responder en su chat, no un reclamo.
+  const kind = item.question ? "Pregunta" : "Reclamo"
+  const title = item.customer ?? kind
   return (
     <TaskCard
       title={title}
       reference={item.number ?? undefined}
       media={<Photo storeId={store.id} photoId={item.photoId} alt="" className="size-12" />}
-      status={<Badge variant="warning">Reclamo</Badge>}
-      details={[item.reason]}
+      status={<Badge variant="warning">{kind}</Badge>}
+      details={[item.question ? item.reason.replace(/^Sofi no lo sabe:\s*/, "") : item.reason]}
       task={task.text}
       actionLabel={task.button}
-      label={`Reclamo de ${title}${item.number ? `, pedido ${item.number}` : ""}`}
+      label={`${kind} de ${title}${item.number ? `, pedido ${item.number}` : ""}`}
       onOpen={() => onOpen(item, task.action ?? undefined)}
     />
   )
