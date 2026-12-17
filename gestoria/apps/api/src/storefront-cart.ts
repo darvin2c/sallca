@@ -14,7 +14,6 @@ import {
   storefrontCart,
   storefrontCartOrder,
   storeLink,
-  storePaymentMethod,
 } from "@gestoria/db"
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 import { z } from "zod"
@@ -40,12 +39,11 @@ import {
   variantPrices,
 } from "./orders.js"
 import { autoUnit, autoUnitCents, freeByPolicy } from "./pricing.js"
-import { COLLECTION_RANK } from "./settings.js"
 import { agencyOf, documentOf, pickupLine } from "./sofi/tools.js"
 import { holdHoursIn } from "./stock-holds.js"
-import { FEW, flashEndsText } from "./storefront.js"
+import { FEW, flashEndsText, storefrontPaymentsIn } from "./storefront.js"
 import { StoreError } from "./stores.js"
-import { addDays, storeClockIn } from "./time.js"
+import { addDays, momentWords, storeClockIn } from "./time.js"
 
 /**
  * El carrito de la vitrina pública (`/public/stores/:link/carts`): guardado en la base, sin cuenta.
@@ -540,27 +538,6 @@ function zoneKindOf(method: typeof storeDeliveryMethod.$inferSelect) {
   return !byKm && method.zones.some((z) => z.districts?.length) ? "district" : "zone"
 }
 
-async function paymentMethodsIn(tx: Db, storeId: string) {
-  return (
-    await tx
-      .select({
-        id: storePaymentMethod.id,
-        name: storePaymentMethod.name,
-        kind: storePaymentMethod.kind,
-        collection: storePaymentMethod.collection,
-        phone: storePaymentMethod.phone,
-        alias: storePaymentMethod.alias,
-        holder: storePaymentMethod.holder,
-        cci: storePaymentMethod.cci,
-        accountNumber: storePaymentMethod.accountNumber,
-        details: storePaymentMethod.details,
-      })
-      .from(storePaymentMethod)
-      .where(and(eq(storePaymentMethod.storeId, storeId), eq(storePaymentMethod.isActive, true)))
-      .orderBy(asc(storePaymentMethod.createdAt))
-  ).sort((a, b) => COLLECTION_RANK[a.collection] - COLLECTION_RANK[b.collection])
-}
-
 function orderInputOf(
   cart: CartRow,
   resolved: Awaited<ReturnType<typeof resolveDeliveryIn>>,
@@ -645,14 +622,14 @@ async function previewQuoteIn(
 async function viewIn(deps: StorefrontCartDeps, tx: Db, storeId: string, cart: CartRow) {
   const now = deps.now?.() ?? new Date()
   const { currency } = await storeRow(tx, storeId)
-  const today = await todayIn(tx, storeId, now)
+  const { today, timeZone } = await storeClockIn(tx, storeId, now)
   const { rows, pending, consumed } = await cartOrdersIn(tx, storeId, cart)
   const chosen = consumed ? [] : cart.lines
   // Con un pedido por pagar, lo suyo ya está separado: el stock no se vuelve a revisar contra él.
   const lines = (await checkLinesIn(tx, storeId, chosen, now)).map((line) =>
     pending && line.problem?.code !== "unavailable" ? { ...line, problem: null } : line,
   )
-  const payments = await paymentMethodsIn(tx, storeId)
+  const payments = await storefrontPaymentsIn(tx, storeId, now)
   const methods = await tx
     .select()
     .from(storeDeliveryMethod)
@@ -699,7 +676,12 @@ async function viewIn(deps: StorefrontCartDeps, tx: Db, storeId: string, cart: C
               })
             : null
           quote = {
-            onDeliveryAdvanceCents: door?.check.ok ? door.check.advanceCents : null,
+            onDeliveryAdvanceCents:
+              door?.check.ok &&
+              (door.check.advanceCents === 0 ||
+                payments.some((p) => p.collection !== "on_delivery"))
+                ? door.check.advanceCents
+                : null,
             subtotalCents: result.quote.subtotalCents,
             deliveryCents: result.quote.deliveryCents,
             totalCents: result.quote.totalCents,
@@ -776,6 +758,7 @@ async function viewIn(deps: StorefrontCartDeps, tx: Db, storeId: string, cart: C
       // «Pagar ahora» va solo si se pidió con el link o hay un adelanto por pagar con él.
       paysOnline: o.paymentCollection === "link" || o.advanceCents > 0,
       heldUntil: o.heldUntil,
+      heldUntilText: o.heldUntil ? momentWords(timeZone, o.heldUntil, now) : null,
       lines: orderLines.map((l) => ({ ...l })),
       canAbandon: !(await abandonBlockIn(tx, o, now)),
       url:
@@ -1103,7 +1086,7 @@ export async function quoteCart(
           eq(storeDeliveryMethod.isActive, true),
         ),
       )
-    const payments = await paymentMethodsIn(tx, storeId)
+    const payments = await storefrontPaymentsIn(tx, storeId, now)
     return {
       quote: await previewQuoteIn(
         tx,
@@ -1176,6 +1159,9 @@ export async function orderCart(
     const first = Object.values(fields)[0]
     if (first) throw new StoreError(409, "CART_UNAVAILABLE", first, fields)
     const resolved = await resolveDeliveryIn(tx, storeId, cart.delivery, today)
+    const payments = await storefrontPaymentsIn(tx, storeId, now)
+    if (!payments.some((p) => p.id === input.paymentMethodId))
+      throw cartChanged("Esa forma de pago ya no está disponible. Elige otra.")
     const order = orderInputOf(cart, resolved, input.paymentMethodId, input.paysWithCents ?? null)
     // D12: el precio lo pone el servidor al pedir. Si lo que la clienta tenía a la vista ya no vale
     // (terminó la oferta, se acabaron las unidades), se le muestra el nuevo total antes de pedir.
@@ -1212,6 +1198,8 @@ export async function orderCart(
       throw error
     }
     // Si solo cambió el adelanto, también se revierte toda la transacción antes de responder.
+    if (created.advanceCents > 0 && !payments.some((p) => p.collection !== "on_delivery"))
+      throw cartChanged("No se puede pagar el adelanto en este momento. Revisa cómo quieres pagar.")
     if (input.seenAdvanceCents != null && created.advanceCents !== input.seenAdvanceCents)
       throw cartChanged("Cambió el adelanto. Revisa cómo quieres pagar.")
     await tx

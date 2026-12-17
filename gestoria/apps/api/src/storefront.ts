@@ -30,10 +30,11 @@ import {
   shownMediaIn,
 } from "./media.js"
 import { variantPrices } from "./orders.js"
+import { chargesOrders, linkStateIn } from "./payment-gateway.js"
+import { basisOf, policyBasisIn, policyFacts, shownPages } from "./policy-pages.js"
 import { autoUnit, autoUnitCents } from "./pricing.js"
 import { promotionStateOf } from "./promotions.js"
 import { returnPolicyIn } from "./return-cases.js"
-import { basisOf, policyBasisIn, policyFacts, shownPages } from "./policy-pages.js"
 import { customerPolicy, customerWarranty, ruleWords } from "./return-policy.js"
 import { soldRulesIn } from "./return-rules.js"
 import { COLLECTION_RANK } from "./settings.js"
@@ -130,6 +131,32 @@ export interface ShowcaseVariant {
   tiers: { minQuantity: number; unitCents: number }[]
 }
 
+/** La vitrina y el pedido solo ofrecen el cobro en línea que acepta la pasarela de la tienda. */
+export async function storefrontPaymentsIn(tx: Db, storeId: string, now = new Date()) {
+  const methods = (
+    await tx
+      .select({
+        id: storePaymentMethod.id,
+        name: storePaymentMethod.name,
+        kind: storePaymentMethod.kind,
+        collection: storePaymentMethod.collection,
+        phone: storePaymentMethod.phone,
+        alias: storePaymentMethod.alias,
+        holder: storePaymentMethod.holder,
+        cci: storePaymentMethod.cci,
+        accountNumber: storePaymentMethod.accountNumber,
+        details: storePaymentMethod.details,
+      })
+      .from(storePaymentMethod)
+      .where(and(eq(storePaymentMethod.storeId, storeId), eq(storePaymentMethod.isActive, true)))
+      .orderBy(asc(storePaymentMethod.createdAt))
+  ).sort((a, b) => COLLECTION_RANK[a.collection] - COLLECTION_RANK[b.collection])
+  return !methods.some((m) => m.collection === "link") ||
+    chargesOrders(await linkStateIn(tx, storeId, now))
+    ? methods
+    : methods.filter((m) => m.collection !== "link")
+}
+
 /**
  * La tienda como la ve la clienta, en el catálogo y en la página de un producto: su marca, cómo
  * llega, cómo paga y cómo escribirle. El logo y la portada son del bucket de la tienda; sin
@@ -174,19 +201,7 @@ export async function storefrontStoreIn(
     .from(storeDeliveryMethod)
     .where(and(eq(storeDeliveryMethod.storeId, storeId), eq(storeDeliveryMethod.isActive, true)))
     .orderBy(asc(storeDeliveryMethod.createdAt))
-  // En el orden en que cobra Sofi: link, captura y al final al recibir.
-  const payments = (
-    await db
-      .select({
-        id: storePaymentMethod.id,
-        name: storePaymentMethod.name,
-        kind: storePaymentMethod.kind,
-        collection: storePaymentMethod.collection,
-      })
-      .from(storePaymentMethod)
-      .where(and(eq(storePaymentMethod.storeId, storeId), eq(storePaymentMethod.isActive, true)))
-      .orderBy(asc(storePaymentMethod.createdAt))
-  ).sort((a, b) => COLLECTION_RANK[a.collection] - COLLECTION_RANK[b.collection])
+  const payments = await storefrontPaymentsIn(db, storeId)
   // La política solo se muestra desde que la tienda toca «Usar esta política»: antes, nada se promete.
   const policy = await returnPolicyIn(db, storeId)
   const returns = policy.adopted
@@ -198,7 +213,10 @@ export async function storefrontStoreIn(
   const facts = basis ? policyFacts(basis) : null
   const policyPages = basis && facts ? shownPages(basis.pageText, facts) : null
   const pagesStale =
-    !!basis && !!facts && basis.pageText?.by !== "person" && basis.pageText?.basis !== basisOf(facts)
+    !!basis &&
+    !!facts &&
+    basis.pageText?.by !== "person" &&
+    basis.pageText?.basis !== basisOf(facts)
   const categoryRows = await db
     .select({ category: product.category })
     .from(product)
@@ -788,7 +806,10 @@ async function productWarrantyIn(
 ) {
   const policy = await returnPolicyIn(db, storeId)
   if (!policy.adopted) return null
-  const [shop] = await db.select({ currency: store.currency }).from(store).where(eq(store.id, storeId))
+  const [shop] = await db
+    .select({ currency: store.currency })
+    .from(store)
+    .where(eq(store.id, storeId))
   return customerWarranty(
     policy.policy,
     row.name,

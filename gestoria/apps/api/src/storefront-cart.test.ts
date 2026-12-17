@@ -18,6 +18,7 @@ import {
   storeLink,
   storeMember,
   storeOnDeliveryPolicy,
+  storePaymentLink,
 } from "@gestoria/db"
 import { startTestDb, type TestDb } from "@gestoria/db/testing"
 import { and, eq, gte } from "drizzle-orm"
@@ -246,6 +247,12 @@ describe("pedir", () => {
       /^https:\/\/calzadosrosa\.gestoria24\.com\/order\/[\w-]{22}$/,
     )
     expect(again.json.cart.order.url).toBe(json.cart.order.url)
+    const page = await call(
+      "GET",
+      `/public/stores/calzadosrosa/orders/${new URL(json.cart.order.url).pathname.split("/").pop()}`,
+    )
+    expect(page.json.heldUntilText).toContain("a las")
+    expect(page.json.heldUntilText).toBe(json.cart.order.heldUntilText)
     const links = await db.ownerDb
       .select()
       .from(storefrontCartOrder)
@@ -593,6 +600,77 @@ describe("día de entrega y cotización en servidor", () => {
     )
     expect(holiday.status).toBe(400)
   })
+})
+
+it("la vitrina solo ofrece una pasarela que cobra pedidos y comprueba de nuevo al confirmar", async () => {
+  const link = await call("POST", `${base}/payment-methods`, {
+    name: "Pago en línea",
+    typeCode: "48",
+    collection: "link",
+  })
+  expect(link.status).toBe(201)
+  const variantId = (await product("Zapatilla para pago en línea", { "36": 2 }))["36"]!
+  const cart = await newCart()
+  await call(
+    "PUT",
+    `${cart.path}/lines`,
+    { version: 1, lines: [{ variantId, quantity: 1 }] },
+    cart.key,
+  )
+  await call(
+    "PUT",
+    `${cart.path}/delivery`,
+    { version: 2, deliveryMethodId, ...DELIVERY },
+    cart.key,
+  )
+  const methods = async () =>
+    ((await call("GET", cart.path, undefined, cart.key)).json.options.payments as Json[]).map(
+      (p) => p.collection,
+    )
+  const catalog = async () =>
+    ((await call("GET", "/storefront/calzadosrosa")).json.store.payNow as Json[]).map((p) => p.id)
+  expect(await methods()).toEqual(["proof"])
+  expect(await catalog()).not.toContain(link.json.method.id)
+  await db.ownerDb.insert(storePaymentLink).values({
+    storeId,
+    provider: "mercadopago",
+    connectedBy: "u-rosa",
+    mode: "test",
+    accessTokenEnc: "prueba",
+    hint: "1234",
+  })
+  await db.ownerDb
+    .update(store)
+    .set({ paymentProvider: "mercadopago" })
+    .where(eq(store.id, storeId))
+  expect(await methods()).toEqual(["proof"])
+  await db.ownerDb
+    .update(storePaymentLink)
+    .set({ mode: "live" })
+    .where(eq(storePaymentLink.storeId, storeId))
+  expect(await methods()).toEqual(["link", "proof"])
+  expect(await catalog()).toContain(link.json.method.id)
+  await db.ownerDb
+    .update(storePaymentLink)
+    .set({ revokedAt: new Date() })
+    .where(eq(storePaymentLink.storeId, storeId))
+  const confirm = (id: string) =>
+    call("POST", `${cart.path}/orders`, { version: 3, paymentMethodId: id }, cart.key)
+  expect((await confirm(link.json.method.id)).status).toBe(409)
+  expect(await available(variantId)).toBe(2)
+  const placed = await confirm(paymentMethodId)
+  expect(placed.status).toBe(201)
+  const order = placed.json.cart.order
+  const path = `/public/stores/calzadosrosa/orders/${new URL(order.url).pathname.split("/").pop()}`
+  const summary = (await call("GET", path)).json
+  expect(summary).toMatchObject({ canPayOnline: false, manualMethods: [{ id: paymentMethodId }] })
+  await db.ownerDb
+    .update(storePaymentLink)
+    .set({ revokedAt: null })
+    .where(eq(storePaymentLink.storeId, storeId))
+  expect((await call("GET", path)).json.canPayOnline).toBe(true)
+  await db.ownerDb.update(store).set({ paymentProvider: null }).where(eq(store.id, storeId))
+  await db.ownerDb.delete(storePaymentLink).where(eq(storePaymentLink.storeId, storeId))
 })
 
 it("al recibir sin adelanto, el pedido queda por enviar y tiene un solo enlace de su tienda", async () => {
