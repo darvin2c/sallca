@@ -1,18 +1,10 @@
 import { money } from "@gestoria/app/money"
 import { brandStyle, SofiOrb } from "@gestoria/app/storefront/frames"
-import type { Showcase } from "@gestoria/app/storefront/lib"
-import {
-  VpFooter,
-  VpHeader,
-  VpSheet,
-  VpSofiBubble,
-  VpWhatsAppIcon,
-} from "@gestoria/app/storefront/product"
-import type { CustomerPolicy } from "@gestoria/app/storefront/lib"
+import type { CustomerPolicy, Showcase } from "@gestoria/app/storefront/lib"
+import { VpFooter, VpHeader, VpSheet, VpSofiBubble } from "@gestoria/app/storefront/product"
 import { CustomerReturns } from "@gestoria/app/storefront/returns"
 import { ShoppingBag } from "lucide-react"
 import { type ChangeEvent, useEffect, useRef, useState } from "react"
-import { homeHref } from "../lib/catalog"
 import { request } from "../lib/events"
 import { InvoiceSheet } from "./cart/CartSheets"
 import { openWhatsApp } from "./useStorefront"
@@ -107,11 +99,13 @@ export interface PublicOrderSummary {
   paymentName?: string | null
   paymentCollection?: string
   heldUntil: string | null
+  heldUntilText: string | null
   paid: boolean
   confirmedCents?: number
   pendingCents?: number
   dueCents: number
   payNowCents: number
+  canPayOnline: boolean
   invoice?: PublicOrderInvoice
   proofs?: PublicOrderProof[]
   manualMethods?: ManualMethodInfo[]
@@ -119,24 +113,6 @@ export interface PublicOrderSummary {
 
 function cn(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ")
-}
-
-function untilWords(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return "pronto"
-  const now = new Date()
-  const sameDay = date.toDateString() === now.toDateString()
-  const tomorrow = new Date(now)
-  tomorrow.setDate(now.getDate() + 1)
-  const isTomorrow = date.toDateString() === tomorrow.toDateString()
-  const time = new Intl.DateTimeFormat("es-PE", {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date)
-  if (sameDay) return `hoy ${time}`
-  if (isTomorrow) return `mañana ${time}`
-  const day = new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "short" }).format(date)
-  return `${day} ${time}`
 }
 
 function formatDay(on: string | null): string | null {
@@ -231,17 +207,21 @@ function ManualProofSheet({
   }
 
   return (
-    <VpSheet title={methods.length > 1 ? "Pagar y subir captura" : chosen.name} onClose={onClose}>
+    <VpSheet
+      title={methods.length > 1 ? "Pagar y subir comprobante" : chosen.name}
+      onClose={onClose}
+      busy={uploading}
+    >
       {methods.length > 1 ? (
-        <div className="chips2" role="radiogroup" aria-label="Medio manual">
+        <fieldset className="chips2" aria-label="Forma de pago">
           {methods.map((item) => {
             const on = item.id === chosen.id
             return (
               <button
                 key={item.id}
                 type="button"
-                role="radio"
-                aria-checked={on}
+                aria-pressed={on}
+                disabled={uploading}
                 className={cn(on && "on")}
                 onClick={() => {
                   setSelectedId(item.id)
@@ -253,7 +233,7 @@ function ManualProofSheet({
               </button>
             )
           })}
-        </div>
+        </fieldset>
       ) : null}
 
       <div className="nuevo">
@@ -291,12 +271,26 @@ function ManualProofSheet({
         <button
           type="button"
           className="vp-btn line"
-          onClick={() => {
-            navigator.clipboard?.writeText(copyTarget).catch(() => {})
-            setCopied(true)
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(copyTarget)
+              setCopied(true)
+              setError(null)
+            } catch {
+              setCopied(false)
+              setError("No pudimos copiar. Selecciona el número de arriba para copiarlo.")
+            }
           }}
         >
-          {copied ? "Copiado ✓" : isBank ? "Copiar la cuenta" : "Copiar el número"}
+          {copied
+            ? "Copiado ✓"
+            : isBank
+              ? chosen.cci
+                ? `Copiar ${codeLabel(chosen.cci)}`
+                : "Copiar la cuenta"
+              : chosen.phone
+                ? "Copiar el número"
+                : "Copiar el alias"}
         </button>
       ) : null}
 
@@ -320,7 +314,7 @@ function ManualProofSheet({
         disabled={uploading}
         onClick={() => fileInput.current?.click()}
       >
-        {uploading ? "Subiendo tu captura…" : "Subir mi captura"}
+        {uploading ? "Subiendo comprobante…" : "Subir comprobante"}
       </button>
     </VpSheet>
   )
@@ -364,17 +358,16 @@ export function OrderPageView({
   const [manualOpenId, setManualOpenId] = useState<string | null>(null)
   const [lessWarning, setLessWarning] = useState(false)
   const [startingPay, setStartingPay] = useState(false)
-  const [search, setSearch] = useState("")
   // Desde el pedido, WhatsApp abre con su número de pedido ya escrito (sin el carrito).
   const orderWhatsApp = () =>
     void openWhatsApp(storeObj, `Hola, es sobre mi pedido ${summary.code}.`, { withCart: false })
 
-  // Abrir hoja manual si llega con `?manual=<id>` desde «Otras formas de pagar» del carrito.
+  // Desde la confirmación, se abre una vez el medio elegido si sigue activo.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const manual = params.get("manual")
-    if (manual && summary.manualMethods?.length && summary.state === "to_pay" && !summary.paid) {
-      setManualOpenId(manual)
+    if (manual) {
+      if (summary.manualMethods?.some((m) => m.id === manual)) setManualOpenId(manual)
       params.delete("manual")
       const q = params.toString()
       window.history.replaceState(
@@ -383,7 +376,7 @@ export function OrderPageView({
         q ? `${window.location.pathname}?${q}` : window.location.pathname,
       )
     }
-  }, [summary.manualMethods, summary.paid, summary.state])
+  }, [summary.manualMethods])
 
   const m = (cents: number) => money(cents, summary.shop.currency)
   const subtotal =
@@ -422,8 +415,6 @@ export function OrderPageView({
   const handlePaySubmit = () => {
     setTimeout(() => setStartingPay(true), 0)
   }
-
-  const totalUnits = summary.lines.reduce((s, l) => s + l.quantity, 0)
 
   const headerSubtitle = isConfirmingGateway
     ? "Confirmando tu pago"
@@ -485,14 +476,15 @@ export function OrderPageView({
 
   // Cambios y devoluciones va con lo que pidió, completa (tablero 06, 3).
   const returnsBox = summary.returns ? (
-    <div className="vp-box">
+    <details className="vp-box sf-returns">
+      <summary>Cambios, devoluciones y garantía</summary>
       <CustomerReturns
         policy={summary.returns}
         open
         returnsHref="/returns"
         warrantyHref="/warranty"
       />
-    </div>
+    </details>
   ) : null
 
   const itemsBox = (
@@ -516,7 +508,7 @@ export function OrderPageView({
             <div>
               <b>{line.name}</b>
               <p className="vp-muted">
-                {[line.variant, line.quantity === 1 ? "1 par" : `${line.quantity} unidades`]
+                {[line.variant, line.quantity === 1 ? "1 unidad" : `${line.quantity} unidades`]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
@@ -708,13 +700,7 @@ export function OrderPageView({
     ) : null
   ) : null
 
-  // Pasos verticales de seguimiento («Sigue tu pedido», `vitrina.src.html` línea 491)
-  const paymentStepLabel = summary.paid
-    ? "Pagado"
-    : confirmedCents > 0 && summary.dueCents > 0
-      ? `Adelanto pagado · falta ${m(summary.dueCents)}`
-      : `${summary.delivery.type === "OnSitePickup" ? "Pagas al recoger" : "Pagas al recibir"} · ${m(summary.dueCents)}`
-
+  // El estado del pago se muestra con el importe. La entrega avanza por separado.
   const transitStepLabel =
     summary.delivery.type === "OnSitePickup"
       ? "Listo para recoger"
@@ -722,22 +708,65 @@ export function OrderPageView({
         ? "En la agencia"
         : "En camino"
 
-  const trackingSteps = [
-    "Confirmado",
-    paymentStepLabel,
-    "Preparando",
-    transitStepLabel,
-    "Entregado",
-  ]
+  const trackingSteps = ["Confirmado", "Preparando", transitStepLabel, "Entregado"]
   const currentStepIndex =
-    summary.state === "delivered" ? 5 : summary.state === "on_the_way" ? 3 : 2
+    summary.state === "delivered" ? 3 : summary.state === "on_the_way" ? 2 : 1
 
-  const showPayBar =
+  const awaitingPayment =
     !isConfirmingGateway &&
     !inReview &&
     !proofRejected &&
     !isConfirmedOrder &&
     summary.state === "to_pay"
+
+  const payable = !expired && (awaitingPayment || proofRejected)
+  const manual = payable ? manualMethods[0] : null
+  const online = payable && summary.canPayOnline
+  const showPayBar = awaitingPayment && (expired || Boolean(manual) || online)
+  const preferProof = manual && (proofRejected || !online || summary.paymentCollection === "proof")
+  const actions = (bar: boolean) => {
+    const onlineButton = online ? (
+      <form method="post" className="sf-online" onSubmit={handlePaySubmit}>
+        <button type="submit" className={cn("vp-btn", Boolean(preferProof) && "line")}>
+          Pagar en línea{!bar && !preferProof ? ` · ${m(summary.payNowCents)}` : ""}
+        </button>
+      </form>
+    ) : null
+    const proofButton = manual ? (
+      <button
+        type="button"
+        className={cn("vp-btn", !preferProof && "line")}
+        onClick={() => setManualOpenId(manual.id)}
+      >
+        {proofRejected
+          ? "Subir otro comprobante"
+          : manualMethods.length === 1 || summary.paymentCollection === "proof"
+            ? `Pagar con ${manual.name}`
+            : "Subir comprobante"}
+      </button>
+    ) : null
+    if (!manual && !online)
+      return expired ? (
+        <a className="vp-btn line" href="/">
+          Volver a la tienda
+        </a>
+      ) : (
+        <p className="vp-muted">
+          El pago por esta página no está disponible. Consulta con la tienda.
+        </p>
+      )
+    return preferProof ? (
+      <>
+        {proofButton}
+        {onlineButton}
+      </>
+    ) : (
+      <>
+        {onlineButton}
+        {proofButton}
+      </>
+    )
+  }
 
   return (
     <div
@@ -748,20 +777,11 @@ export function OrderPageView({
         <VpHeader
           store={storeObj}
           subtitle={headerSubtitle}
-          categories={storeObj.categories}
           homeHref="/"
-          categoryHref={(c) => homeHref({ category: c })}
-          searchQuery={search}
-          onSearch={(q) => {
-            setSearch(q)
-            if (q.trim().length >= 2) window.location.assign(homeHref({ q: q.trim() }))
-          }}
+          checkout
           sofiContext={showPayBar ? "¿Dudas antes de pagar?" : "Pregúntame"}
           sofiMood={isConfirmedOrder ? "happy" : "attentive"}
           onChat={openSofi}
-          cartCount={isConfirmedOrder ? 0 : totalUnits}
-          cartTotalCents={isConfirmedOrder ? null : summary.totalCents}
-          onOpenCart={() => window.location.assign("/?cart=1")}
         />
 
         <main className={cn("vp-main co", showPayBar && "pagando")}>
@@ -788,9 +808,7 @@ export function OrderPageView({
                   <h1>Pedido anulado</h1>
                   <p>Este pedido ya no está activo. Puedes armar uno nuevo en la tienda.</p>
                 </div>
-                <VpSofiBubble>
-                  Si quieres volver a pedir o consultar tu talla, aquí estoy.
-                </VpSofiBubble>
+                <VpSofiBubble>Si quieres volver a pedir, te ayudo a elegir.</VpSofiBubble>
               </div>
               <div className="vp-col">
                 <section className="vp-box">
@@ -808,21 +826,21 @@ export function OrderPageView({
             <>
               <div className="vp-col">
                 <div className="estado wait">
-                  <h1>Recibimos tu captura</h1>
+                  <h1>Recibimos tu comprobante</h1>
                   <p>
                     {isAdvance ? `Adelanto de ${m(pendingCents || summary.payNowCents)}. ` : ""}
-                    {summary.shop.name} la revisa y te avisamos por WhatsApp.
+                    El pago está pendiente de confirmación.
                   </p>
                 </div>
                 {showLessWarning ? (
                   <div className="cambio" role="status">
-                    En tu captura parece verse un monto menor a{" "}
+                    El monto del comprobante parece menor a{" "}
                     {m(lastProof?.amountCents ?? summary.payNowCents)}. Puede que hayamos leído mal:
                     una persona de la tienda la revisa igual, o puedes escribirle a Sofi.
                   </div>
                 ) : null}
                 <VpSofiBubble>
-                  Tu pedido queda separado mientras el equipo confirma tu captura.
+                  Tu pedido sigue separado. Aquí verás la respuesta de {summary.shop.name}.
                 </VpSofiBubble>
               </div>
               <div className="vp-col">
@@ -830,7 +848,7 @@ export function OrderPageView({
                 {orderItemsBox}
                 {deliveryBox}
                 <button type="button" className="vp-btn line" onClick={openSofi}>
-                  Escríbele a Sofi
+                  Pregúntale a Sofi
                 </button>
               </div>
             </>
@@ -839,7 +857,7 @@ export function OrderPageView({
               <div className="vp-col">
                 <div className="estado wait">
                   <h1>No pudimos confirmar tu pago</h1>
-                  <p>«No llegó a la cuenta». Revisa y sube otra captura.</p>
+                  <p>La tienda indicó que el pago no llegó a su cuenta.</p>
                 </div>
                 {message ? (
                   <p className="aviso warn" role="alert">
@@ -849,22 +867,10 @@ export function OrderPageView({
               </div>
               <div className="vp-col">
                 <section className="vp-box">
-                  {manualMethods.length > 0 ? (
-                    <button
-                      type="button"
-                      className="vp-btn"
-                      onClick={() => setManualOpenId(manualMethods[0]!.id)}
-                    >
-                      Subir otra captura
-                    </button>
-                  ) : null}
-                  {!expired ? (
-                    <form method="post" onSubmit={handlePaySubmit}>
-                      <button type="submit" className="vp-btn line">
-                        Pagar en línea
-                      </button>
-                    </form>
-                  ) : null}
+                  {actions(false)}
+                  <button type="button" className="vp-link" onClick={openSofi}>
+                    Pregúntale a Sofi
+                  </button>
                 </section>
                 {orderItemsBox}
               </div>
@@ -883,27 +889,26 @@ export function OrderPageView({
                   </p>
                 </div>
 
-                <VpSofiBubble mood="happy">
-                  ¡Listo! Te aviso por WhatsApp cuando salga tu pedido.
-                </VpSofiBubble>
+                <VpSofiBubble mood="happy">Guarda esta página para seguir tu pedido.</VpSofiBubble>
 
                 <section className="vp-box" aria-label="Cómo va tu pedido">
                   <h2>Sigue tu pedido</h2>
-                  <div>
+                  <ol className="m-0 list-none p-0">
                     {trackingSteps.map((step, idx) => (
-                      <div
+                      <li
                         key={step}
+                        aria-current={idx === currentStepIndex ? "step" : undefined}
                         className={cn(
                           "paso",
-                          idx < currentStepIndex && "done",
-                          idx === currentStepIndex && "now",
+                          (idx < currentStepIndex || summary.state === "delivered") && "done",
+                          idx === currentStepIndex && summary.state !== "delivered" && "now",
                         )}
                       >
                         <i aria-hidden="true" />
                         {step}
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ol>
                 </section>
               </div>
 
@@ -912,7 +917,7 @@ export function OrderPageView({
                 {deliveryBox}
                 {orderItemsBox}
                 <button type="button" className="vp-btn line" onClick={openSofi}>
-                  Escríbele a Sofi
+                  Pregúntale a Sofi
                 </button>
               </div>
             </>
@@ -926,12 +931,12 @@ export function OrderPageView({
                 <div className="pad saludo">
                   <h1>{summary.name ? `${summary.name}, revisa y paga` : "Revisa y paga"}</h1>
                 </div>
-                {summary.heldUntil ? (
+                {summary.heldUntilText ? (
                   <p className="reloj">
                     ⏱{" "}
                     {expired
                       ? "El separado venció"
-                      : `Te lo separamos hasta ${untilWords(summary.heldUntil)}`}
+                      : `Te lo separamos hasta ${summary.heldUntilText}`}
                   </p>
                 ) : null}
                 {message ? (
@@ -945,7 +950,7 @@ export function OrderPageView({
               </div>
 
               <div className="vp-col">
-                <section className="vp-box">
+                <section className={cn("vp-box", showPayBar && "solo")}>
                   <div className="solo resumen-pago">
                     <h2>Total a pagar</h2>
                     {summaryRows}
@@ -969,48 +974,27 @@ export function OrderPageView({
                     ) : null}
                   </div>
 
-                  {!expired ? (
-                    <form method="post" className="solo" onSubmit={handlePaySubmit}>
-                      <button type="submit" className="vp-btn">
-                        Pagar ahora · {m(summary.payNowCents)}
-                      </button>
-                    </form>
-                  ) : null}
-
-                  {manualMethods.length > 0 && !expired ? (
-                    <div className="solo vp-col">
-                      <p className="vp-muted" style={{ textAlign: "center" }}>
-                        Tarjeta o billetera, en línea
-                      </p>
-                      <button
-                        type="button"
-                        className="vp-btn line"
-                        onClick={() => setManualOpenId(manualMethods[0]!.id)}
-                      >
-                        Otras formas de pagar
-                      </button>
-                    </div>
-                  ) : null}
-
-                  <button type="button" className="vp-link" onClick={openSofi}>
-                    ¿Dudas? Pregúntale a Sofi
-                  </button>
-
-                  <button type="button" className="vp-link wa-link" onClick={orderWhatsApp}>
-                    <VpWhatsAppIcon size={18} />
-                    Escribir por WhatsApp
-                  </button>
+                  <div className={cn("vp-col", showPayBar && "solo")}>
+                    {actions(false)}
+                    <button type="button" className="vp-link" onClick={openSofi}>
+                      Pregúntale a Sofi
+                    </button>
+                  </div>
                 </section>
               </div>
             </>
           )}
         </main>
 
-        <VpFooter store={storeObj} onWhatsApp={orderWhatsApp} />
+        <VpFooter
+          store={storeObj}
+          policyLinks
+          onWhatsApp={storeObj.contact.some((c) => c.id === "whatsapp") ? orderWhatsApp : undefined}
+        />
       </div>
 
       {showPayBar ? (
-        <div className="vp-bar">
+        <div className="vp-bar sf-pay-bar">
           <button
             type="button"
             className="sofi-tap salta"
@@ -1023,26 +1007,7 @@ export function OrderPageView({
             <small>{isAdvance ? "Adelanto" : "Total"}</small>
             <b className="disp">{m(summary.payNowCents)}</b>
           </span>
-          {!expired ? (
-            <form method="post" style={{ flex: 1, display: "flex" }} onSubmit={handlePaySubmit}>
-              <button type="submit" className="vp-btn">
-                Pagar ahora
-              </button>
-            </form>
-          ) : (
-            <a className="vp-btn line" href="/">
-              Volver a la tienda
-            </a>
-          )}
-          {manualMethods.length > 0 && !expired ? (
-            <button
-              type="button"
-              className="vp-link otras-bar"
-              onClick={() => setManualOpenId(manualMethods[0]!.id)}
-            >
-              Tarjeta o billetera · <u>otras formas de pagar</u>
-            </button>
-          ) : null}
+          {actions(true)}
         </div>
       ) : null}
 
@@ -1089,7 +1054,7 @@ export function OrderPageView({
         />
       ) : null}
 
-      {manualOpenId && manualMethods.length > 0 ? (
+      {manualOpenId && manual ? (
         <ManualProofSheet
           token={token}
           methods={manualMethods}
@@ -1102,7 +1067,7 @@ export function OrderPageView({
             setProofs(nextProofs)
             setLessWarning(looksLess)
             setManualOpenId(null)
-            window.scrollTo({ top: 0, behavior: "smooth" })
+            window.scrollTo(0, 0)
           }}
         />
       ) : null}

@@ -296,6 +296,17 @@ describe("la página del producto en la vitrina", () => {
     expect(tierFor(p, { color: "negra", size: "35" })).toBeNull()
   })
 
+  it("la cantidad muestra el tramo cotizado por el servidor para esa variante", () => {
+    const p = page()
+    const choice = { color: "negra", size: "38" }
+    const variant = variantOf(p, choice)!
+    variant.tiers.push({ minQuantity: 5, unitCents: 10000 })
+    expect(shownPrice(p, choice, 2)?.priceCents).toBe(11000)
+    expect(shownPrice(p, choice, 5)?.priceCents).toBe(10000)
+    expect(shownPrice(p, choice, 1)?.priceCents).toBe(11900)
+    expect(shownPrice(p, { ...choice, size: "35" }, 5)?.priceCents).toBe(9030)
+  })
+
   it("el reloj de lo acordado", () => {
     expect(clock(86_399_000)).toBe("23:59:59")
     expect(clock(-5)).toBe("00:00:00")

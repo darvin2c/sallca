@@ -7,6 +7,7 @@ import {
   type CartView,
   countOf,
   linesOf,
+  type PaymentOption,
   totalOf,
 } from "../../lib/cart"
 import { type CartState, EVENTS } from "../../lib/events"
@@ -168,22 +169,31 @@ export function useCart(link: string) {
   )
 
   const saveDelivery = useCallback(
-    (delivery: CartDelivery) =>
-      change("Calculando el total…", () => put("delivery", delivery)),
+    (delivery: CartDelivery) => change("Calculando el total…", () => put("delivery", delivery)),
     [change, put],
   )
 
   const order = useCallback(
-    (paymentMethodId: string, paysWithCents: number | null) =>
-      change("Anotando tu pedido…", () =>
-        // D12: el total que ve ahora; si una oferta cambió antes de pedir, el servidor no pide a ciegas.
-        put("orders", {
-          paymentMethodId,
+    (payment: PaymentOption, paysWithCents: number | null) => {
+      // Congelar lo que vio al confirmar, incluso si se actualiza el carrito mientras espera turno.
+      const seen = view?.cart
+      return change("Confirmando tu pedido…", async () => {
+        if (!seen?.quote || latest.current?.cart.version !== seen.version)
+          throw {
+            code: "CART_CHANGED",
+            message: "Cambió tu carrito. Revisa el total.",
+            fields: {},
+          } satisfies Problem
+        await put("orders", {
+          paymentMethodId: payment.id,
           paysWithCents,
-          seenTotalCents: latest.current?.cart.quote?.totalCents ?? null,
-        }),
-      ),
-    [change, put],
+          seenTotalCents: seen.quote.totalCents,
+          seenAdvanceCents:
+            payment.collection === "on_delivery" ? seen.quote.onDeliveryAdvanceCents : null,
+        })
+      })
+    },
+    [change, put, view],
   )
 
   const abandon = useCallback(

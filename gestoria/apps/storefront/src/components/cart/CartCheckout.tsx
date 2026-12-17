@@ -7,12 +7,12 @@ import {
   VpFooter,
   VpFreeBar,
   VpHeader,
+  VpSheet,
   VpSofiBubble,
-  VpWhatsAppIcon,
 } from "@gestoria/app/storefront/product"
 import { CustomerReturns, returnsInBrief } from "@gestoria/app/storefront/returns"
 import { ShoppingBag } from "lucide-react"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import {
   type Cart,
   type CartDelivery,
@@ -22,14 +22,14 @@ import {
   countOf,
   type DeliveryOption,
   freeNoteOf,
-  holdWords,
   hoursText,
   orderPath,
   type PaymentOption,
+  paymentOptions,
   placePriceText,
+  productQuantity,
   setQuantity,
 } from "../../lib/cart"
-import { homeHref } from "../../lib/catalog"
 import {
   type AddDetail,
   type AddedResultDetail,
@@ -40,14 +40,7 @@ import {
 } from "../../lib/events"
 import { type InvoiceDraft, readInvoiceDraft, writeInvoiceDraft } from "../../lib/invoice"
 import { openWhatsApp, whatsappMessage } from "../useStorefront"
-import {
-  type AbandonReason,
-  ChangeItemSheet,
-  InvoiceSheet,
-  OtherPaymentsSheet,
-  RescueSheet,
-  WhyLeaveSheet,
-} from "./CartSheets"
+import { ChangeItemSheet, InvoiceSheet, PaymentSheet } from "./CartSheets"
 import { PlacePicker } from "./PlacePicker"
 import { useCart } from "./useCart"
 import "./cart.css"
@@ -142,24 +135,6 @@ function startPayment(path: string) {
   document.body.append(form)
   form.submit()
   form.remove()
-}
-
-function untilWords(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return "pronto"
-  const now = new Date()
-  const sameDay = date.toDateString() === now.toDateString()
-  const tomorrow = new Date(now)
-  tomorrow.setDate(now.getDate() + 1)
-  const isTomorrow = date.toDateString() === tomorrow.toDateString()
-  const time = new Intl.DateTimeFormat("es-PE", {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date)
-  if (sameDay) return `hoy ${time}`
-  if (isTomorrow) return `mañana ${time}`
-  const day = new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "short" }).format(date)
-  return `${day} ${time}`
 }
 
 function dayWords(
@@ -282,6 +257,18 @@ const FIELD_DOM_ID: Record<MissingFieldKey, string> = {
   pickupDocument: "d-dni",
 }
 
+const FIELD_HINT: Record<MissingFieldKey, string> = {
+  customerName: "Escribe tu nombre, con dos letras como mínimo.",
+  customerPhone: "Escribe tu número de celular.",
+  district: "Elige tu distrito de la lista.",
+  zone: "Elige tu zona de la lista.",
+  address: "Incluye la calle y el número de tu dirección.",
+  agency: "Indica la agencia de envío.",
+  destination: "Escribe la ciudad de destino.",
+  pickupName: "Escribe el nombre de quien recoge.",
+  pickupDocument: "Escribe el DNI o carné de quien recoge.",
+}
+
 function firstMissingField(
   form: CartDelivery,
   method: DeliveryOption | undefined,
@@ -320,22 +307,24 @@ export function maskPhone(phone: string): string {
 /**
  * El carrito de la tienda es el checkout (tablero 16 y `vitrina.src.html`): página completa de dos
  * columnas en computadora y una columna con barra fija en celular, con cambio de talla/color,
- * entrega con día y franja, factura, rescate «Ya no lo quiero» y pago.
+ * entrega con día y franja, factura y pago.
  */
 export function CartCheckout({ store }: { store: Showcase["store"] }) {
   const link = store.link ?? ""
   const cart = useCart(link)
   const [open, setOpen] = useState(false)
-  const [released, setReleased] = useState(false)
   const [editingDelivery, setEditingDelivery] = useState(false)
-  const [aviso, setAviso] = useState("")
+  const [notice, setNotice] = useState("")
+  const message = useRef<HTMLParagraphElement>(null)
   const [missingField, setMissingField] = useState<MissingFieldKey | null>(null)
   const [changingLine, setChangingLine] = useState<CartLineView | null>(null)
-  const [leaveStep, setLeaveStep] = useState<"why" | { rescue: AbandonReason } | null>(null)
+  const [cancelOpen, setCancelOpen] = useState(false)
   const [invoiceOpen, setInvoiceOpen] = useState(false)
   const [invoiceDraft, setInvoiceDraft] = useState<InvoiceDraft | null>(null)
-  const [otherPayOpen, setOtherPayOpen] = useState<{ initialMethodId?: string | null } | null>(null)
-  const [search, setSearch] = useState("")
+  const [paymentOpen, setPaymentOpen] = useState(false)
+  const [finishing, setFinishing] = useState(false)
+  const returnTo = useRef<{ scroll: number; element: HTMLElement | null } | null>(null)
+  const surface = useRef<HTMLDivElement>(null)
   const [localDone, setLocalDone] = useState<{ code: string; onDelivery: boolean } | null>(null)
   const [form, setForm] = useState<CartDelivery>(EMPTY_DELIVERY)
   const [previewQuote, setPreviewQuote] = useState<CartPreviewQuote | null>(null)
@@ -352,6 +341,11 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     [data?.lines, data?.order?.lines],
   )
   const pages = useProducts(productIds)
+  const editingPage = changingLine?.productId ? pages[changingLine.productId] : undefined
+  const changePage = useMemo(
+    () => (changingLine ? withLineStock(editingPage, changingLine) : undefined),
+    [changingLine, editingPage],
+  )
 
   // Inicializar ?cart=1 y factura guardada en esta sesión.
   useEffect(() => {
@@ -361,42 +355,64 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     const onPop = () => {
       const p = new URLSearchParams(window.location.search)
       setOpen(p.has("cart"))
+      setPaymentOpen(false)
+      setFinishing(false)
+      setCancelOpen(false)
+      setInvoiceOpen(false)
+      setChangingLine(null)
     }
+    const back = (event: PageTransitionEvent) => {
+      if (event.persisted) setFinishing(false)
+    }
+    window.addEventListener("pageshow", back)
     window.addEventListener("popstate", onPop)
-    return () => window.removeEventListener("popstate", onPop)
+    return () => {
+      window.removeEventListener("pageshow", back)
+      window.removeEventListener("popstate", onPop)
+    }
   }, [link])
 
-  // Ocultar la portada/producto de fondo mientras el carrito a pantalla completa está abierto.
-  useEffect(() => {
-    document.documentElement.classList.toggle("cart-open", open)
+  // La vuelta conserva la posición y el foco, incluso al entrar por la hoja de «Agregado».
+  useLayoutEffect(() => {
+    if (!open) return
+    const root = document.documentElement
+    const previous = document.activeElement
+    const target = previous instanceof HTMLElement && previous !== document.body ? previous : null
+    const back = returnTo.current ?? { scroll: window.scrollY, element: target }
+    if (target?.isConnected && !target.closest("dialog")) back.element = target
+    root.classList.add("cart-open")
+    window.scrollTo(0, 0)
+    surface.current?.focus({ preventScroll: true })
     return () => {
-      document.documentElement.classList.remove("cart-open")
+      root.classList.remove("cart-open")
+      window.scrollTo(0, back.scroll)
+      back.element?.focus({ preventScroll: true })
+      returnTo.current = null
     }
   }, [open])
 
   const openCart = useCallback(() => {
-    setReleased(false)
-    setOpen(true)
     const url = new URL(window.location.href)
     if (!url.searchParams.has("cart")) {
+      returnTo.current = {
+        scroll: window.scrollY,
+        element: document.activeElement as HTMLElement | null,
+      }
       url.searchParams.set("cart", "1")
-      window.history.pushState(null, "", `${url.pathname}?${url.searchParams.toString()}`)
+      window.history.pushState({ fromStore: true }, "", url)
     }
-    window.scrollTo(0, 0)
+    setOpen(true)
   }, [])
 
   const closeCart = useCallback(() => {
-    setOpen(false)
-    setLeaveStep(null)
-    setChangingLine(null)
-    setOtherPayOpen(null)
-    const url = new URL(window.location.href)
-    if (url.searchParams.has("cart")) {
-      url.searchParams.delete("cart")
-      const q = url.searchParams.toString()
-      window.history.pushState(null, "", q ? `${url.pathname}?${q}` : url.pathname)
+    if (window.history.state?.fromStore) {
+      window.history.back()
+      return
     }
-    window.scrollTo(0, 0)
+    const url = new URL(window.location.href)
+    url.searchParams.delete("cart")
+    window.history.replaceState(null, "", url)
+    setOpen(false)
   }, [])
 
   // Sincronizar formulario de entrega con el borrador o lo que ya guardó el carrito, sin pisar una edición abierta.
@@ -427,17 +443,38 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       base.deliverOn && options.days?.some((d) => d.date === base.deliverOn) ? base.deliverOn : null
     const defaultDay = validBaseDay ?? options.days?.[0]?.date ?? null
     const defaultSlot =
-      base.slot ??
+      (options.slots?.some((s) => s.start === base.slot?.start && s.end === base.slot?.end)
+        ? base.slot
+        : null) ??
       (options.slots && options.slots.length > 0
         ? {
             start: (options.slots[1] ?? options.slots[0])!.start,
             end: (options.slots[1] ?? options.slots[0])!.end,
           }
         : null)
+    const agencies = chosenMethod?.agencies ?? []
+    const agency =
+      agencies.length === 1
+        ? agencies[0]!
+        : agencies.length && !agencies.includes(base.agency)
+          ? ""
+          : base.agency
+    if (
+      saved &&
+      (draft ||
+        chosenMethod?.id !== saved.deliveryMethodId ||
+        defaultDistrict !== saved.district ||
+        defaultZone !== saved.zone ||
+        (chosenMethod?.type === "ParcelService"
+          ? agency !== saved.agency
+          : (saved.deliverOn && !validBaseDay) || (saved.slot && defaultSlot !== saved.slot)))
+    )
+      setEditingDelivery(true)
     setForm((prev) => ({
       ...EMPTY_DELIVERY,
       ...base,
       deliveryMethodId: chosenMethod?.id ?? prev.deliveryMethodId,
+      agency,
       district: defaultDistrict,
       zone: defaultZone,
       deliverOn: defaultDay,
@@ -470,6 +507,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       setPreviewQuote(null)
       return
     }
+    setPreviewQuote(null)
     const def = data?.defaultQuote
     if (
       def &&
@@ -569,7 +607,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       looking,
     })
     void openWhatsApp(store, message).then((error) => {
-      if (error) setAviso(error)
+      if (error) setNotice(error)
     })
   }
 
@@ -606,6 +644,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       cartOpen: open,
       holdHours,
       heldUntil,
+      heldUntilText: data?.order?.heldUntilText ?? null,
       customerName:
         data?.order?.customerName || data?.delivery?.customerName?.split(/\s+/)[0] || null,
       orderCode: data?.order?.code ?? null,
@@ -636,36 +675,35 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     storeFree,
   ])
 
+  const adding = useRef(false)
   // Escuchar eventos `add`, `cart` y `whatsapp`.
   useEffect(() => {
     const onAdd = (event: Event) => {
       const detail = (event as CustomEvent<AddDetail>).detail
       if (detail?.store !== link) return
       event.preventDefault()
+      if (adding.current) return
+      adding.current = true
       void (async () => {
         const ok = await add({ variantId: detail.variantId, quantity: detail.quantity })
         const now = cart.latest.current
         const prob = cart.lastProblem.current
-        if (!ok && prob?.code === "ORDER_OPEN") {
-          openCart()
-          return
-        }
-        if (detail.openCart) {
-          openCart()
-          return
-        }
+        adding.current = false
+        const showCart = Boolean(detail.openCart || prob?.code === "ORDER_OPEN")
+        const line = now?.cart.lines.find((l) => l.variantId === detail.variantId)
         const sub = now?.cart.subtotalCents ?? null
         const addedDetail: AddedResultDetail = {
           store: link,
           ok,
-          productName: detail.productName,
-          size: detail.size,
+          openCart: showCart,
+          productName: line?.productName ?? detail.productName,
+          variantName: line?.variantName ?? null,
+          quantity: line?.quantity ?? detail.quantity,
           totalCents:
             now?.cart.order?.totalCents ??
             now?.cart.quote?.totalCents ??
             now?.cart.defaultQuote?.totalCents ??
             sub,
-          holdHours: now?.options.holdHours ?? store.holdHours ?? 24,
           deliveryPending: deliveryPendingOf(now?.cart ?? null),
           free: viewFreeNote(now?.cart ?? null, storeFree),
           problem: ok ? null : (prob?.message ?? "No pudimos agregar ese producto."),
@@ -673,6 +711,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         window.dispatchEvent(
           new CustomEvent<AddedResultDetail>(EVENTS.added, { detail: addedDetail }),
         )
+        if (showCart) openCart()
       })()
     }
     const onCart = (event: Event) => {
@@ -684,7 +723,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         return
       }
       clearProblem()
-      setAviso("")
+      setNotice("")
       openCart()
       void refresh()
     }
@@ -718,9 +757,17 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     link,
     openCart,
     refresh,
-    store.holdHours,
     storeFree,
   ])
+
+  // Al cerrar una hoja, el aviso del servidor puede quedar varias pantallas más arriba.
+  const problem =
+    cart.problem?.message ?? (data?.delivery && !editingDelivery ? data.problem : null)
+  const showProblem = !paymentOpen && !cancelOpen && !changingLine && !missingField
+  useEffect(() => {
+    if (open && showProblem && (notice || problem))
+      message.current?.scrollIntoView({ block: "nearest" })
+  }, [open, showProblem, notice, problem])
 
   if (!open) return null
 
@@ -759,7 +806,6 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   const totalCents = pending
     ? pending.totalCents
     : (activeQuote?.totalCents ?? data?.subtotalCents ?? null)
-  const payNowCents = pending ? pending.advanceCents || pending.totalCents : totalCents
   // Sin el distrito o la zona, el total todavía no lleva el envío: se dice, no se esconde.
   const totalText =
     totalCents === null
@@ -797,21 +843,16 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         ? `Envío a ${placeName}`
         : (method?.name ?? "Envío")
 
-  const linkMethod = options?.payments.find((p) => p.collection === "link")
-  const primaryPayment = linkMethod ?? options?.payments[0]
-  const otherMethods =
-    options?.payments.filter((p) =>
-      linkMethod ? p.collection !== "link" : p.id !== primaryPayment?.id,
-    ) ?? []
-  const hasOnDelivery = Boolean(options?.payments.some((p) => p.collection === "on_delivery"))
-  const onlineNames = linkMethod ? "Tarjeta o billetera" : (primaryPayment?.name ?? "Pago")
-
+  const methods = paymentOptions(options?.payments ?? [], data?.quote ?? null)
+  const hasPayment = Boolean(options?.payments.length)
+  const canOrder = Boolean(method && hasPayment)
+  const pendingPath = orderPath(pending?.url ?? null)
   const firstName =
     pending?.customerName ||
     (form.customerName.trim() ? form.customerName.trim().split(/\s+/)[0] : "")
 
-  const busy = cart.busy !== null
-  const deliverySaved = Boolean(data?.delivery && !editingDelivery)
+  const busy = cart.busy !== null || finishing
+  const deliverySaved = Boolean(data?.delivery && data.quote && !editingDelivery)
   const days = options?.days ?? []
   const slots = options?.slots ?? []
 
@@ -824,18 +865,8 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     setForm(next)
     keepDraft(link, next)
     setMissingField(null)
-    if (aviso.startsWith("Completa")) setAviso("")
+    setNotice("")
     clearProblem()
-  }
-
-  const updateSavedSchedule = async (patch: Partial<CartDelivery>) => {
-    if (!method) return
-    const next: CartDelivery = { ...form, ...patch }
-    setForm(next)
-    if (data?.delivery && !firstMissingField(next, method)) {
-      const ok = await cart.saveDelivery(payloadOf(next, method))
-      if (ok) keepDraft(link, null)
-    }
   }
 
   const openSofi = (prompt?: string) => {
@@ -866,7 +897,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         const err = (await res.json().catch(() => null)) as {
           error?: { message?: string }
         } | null
-        setAviso(
+        setNotice(
           err?.error?.message ??
             "No pudimos guardar los datos de tu factura. Revisa el RUC e inténtalo de nuevo.",
         )
@@ -875,72 +906,93 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       writeInvoiceDraft(link, null)
       return true
     } catch {
-      setAviso("No pudimos guardar los datos de tu factura. Inténtalo en un momento.")
+      setNotice("No pudimos guardar los datos de tu factura. Inténtalo en un momento.")
       return false
     }
   }
 
-  const validateBeforePay = (): boolean => {
-    if (pending) return true
+  const fieldError = (key: MissingFieldKey) =>
+    missingField === key ? cart.problem?.fields[key] || FIELD_HINT[key] : undefined
+  const feedback = (key: MissingFieldKey) =>
+    fieldError(key) ? (
+      <span className="mal" id="d-error" role="alert">
+        {fieldError(key)}
+      </span>
+    ) : null
+  const validation = (key: MissingFieldKey) =>
+    missingField === key
+      ? { className: "falta", "aria-invalid": true, "aria-describedby": "d-error" }
+      : {}
+
+  const focusField = (field: MissingFieldKey) => {
+    setMissingField(field)
+    setEditingDelivery(true)
+    requestAnimationFrame(() => {
+      const el = document.getElementById(FIELD_DOM_ID[field])
+      el?.focus({ preventScroll: true })
+      el?.scrollIntoView({ block: "center" })
+    })
+  }
+
+  // Una sola entrada al pago. Guardar la entrega nunca confirma el pedido.
+  const choosePayment = async () => {
+    if (busy) return
+    clearProblem()
+    setNotice("")
+    if (pending) {
+      if (!pendingPath) return openSofi()
+      setFinishing(true)
+      if (await saveInvoiceToOrder(pendingPath, invoiceDraft)) window.location.assign(pendingPath)
+      else setFinishing(false)
+      return
+    }
+    if (!method || !hasPayment) return openSofi()
     const missing = firstMissingField(form, method)
     if (missing) {
-      setOtherPayOpen(null)
-      setEditingDelivery(true)
-      setMissingField(missing)
-      setAviso("Completa lo marcado para enviar tu pedido.")
-      requestAnimationFrame(() => {
-        const el = document.getElementById(FIELD_DOM_ID[missing])
-        if (el) {
-          el.scrollIntoView({ behavior: "smooth", block: "center" })
-          el.focus()
-        }
-      })
-      return false
+      focusField(missing)
+      return
     }
-    return true
+    if (!deliverySaved || !data?.quote) {
+      if (!(await cart.saveDelivery(payloadOf(form, method)))) {
+        const field = Object.keys(cart.lastProblem.current?.fields ?? {})[0] as MissingFieldKey
+        if (Object.hasOwn(FIELD_DOM_ID, field)) focusField(field)
+        return
+      }
+      keepDraft(link, null)
+      setEditingDelivery(false)
+    }
+    const current = cart.latest.current
+    const quote = current?.cart.quote
+    if (!quote || !paymentOptions(current.options.payments, quote).length) {
+      setNotice(
+        current?.cart.problem ??
+          "No hay formas de pago para esta entrega. Elige otra o pregúntale a Sofi.",
+      )
+      setEditingDelivery(true)
+      return
+    }
+    setPaymentOpen(true)
   }
 
-  const placeWithPayment = async (payment: PaymentOption, paysWithCents: number | null = null) => {
-    if (busy) return
-    if (pending) {
-      const path = orderPath(pending.url)
-      if (!path) {
-        setOtherPayOpen(null)
-        setAviso("Este pedido lo anotó la tienda en el chat: sigue con Sofi o por WhatsApp.")
-        return
-      }
-      if (!(await saveInvoiceToOrder(path, invoiceDraft))) return
-      if (payment.collection === "link" && pending.paysOnline) {
-        startPayment(path)
-        return
-      }
-      window.location.assign(
-        payment.collection === "proof" ? `${path}?manual=${encodeURIComponent(payment.id)}` : path,
-      )
+  const placeWithPayment = async (payment: PaymentOption, paysWithCents: number | null) => {
+    if (busy || pending || !data?.quote) return
+    setFinishing(true)
+    if (!(await cart.order(payment, paysWithCents))) {
+      setFinishing(false)
+      if (cart.lastProblem.current?.code === "CART_CHANGED" || !cart.latest.current?.cart.quote)
+        setPaymentOpen(false)
       return
     }
-    if (!method) return
-    if (!validateBeforePay()) return
-
-    const payload = payloadOf(form, method)
-    const savedOk = await cart.saveDelivery(payload)
-    if (!savedOk) {
-      const fieldKeys = Object.keys(cart.lastProblem.current?.fields ?? {}) as MissingFieldKey[]
-      if (fieldKeys[0] && FIELD_DOM_ID[fieldKeys[0]]) setMissingField(fieldKeys[0])
-      return
-    }
-    keepDraft(link, null)
-    setEditingDelivery(false)
-
-    const orderedOk = await cart.order(payment.id, paysWithCents)
-    if (!orderedOk) return
-    setOtherPayOpen(null)
+    setPaymentOpen(false)
 
     const now = cart.latest.current
     const createdUrl = now?.cart.order?.url ?? now?.cart.orders[0]?.url ?? null
     const path = orderPath(createdUrl)
     if (path) {
-      if (!(await saveInvoiceToOrder(path, invoiceDraft))) return
+      if (!(await saveInvoiceToOrder(path, invoiceDraft))) {
+        setFinishing(false)
+        return
+      }
       if (payment.collection === "link") {
         startPayment(path)
         return
@@ -953,6 +1005,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       return
     }
 
+    setFinishing(false)
     const latestOrder = now?.cart.order ?? now?.cart.orders[0]
     if (latestOrder) {
       setLocalDone({
@@ -962,25 +1015,28 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     }
   }
 
-  const handlePayNow = () => {
-    if (!primaryPayment) return
-    if (!validateBeforePay()) return
-    void placeWithPayment(primaryPayment, null)
-  }
-
-  const handleOtherMethods = (preselectId?: string | null) => {
-    if (!validateBeforePay()) return
-    setOtherPayOpen({ initialMethodId: preselectId ?? null })
-  }
-
   const hasItems = Boolean(pending ? pending.lines.length : data?.lines.length)
-  const activeHeldUntil = pending ? pending.heldUntil : null
+  const activeHeldUntil = pending?.heldUntilText
   const expired = Boolean(pending?.heldUntil && Date.parse(pending.heldUntil) <= Date.now())
-  const headerSubtitle = released
-    ? "Tu carrito"
-    : pending
-      ? `Pedido ${pending.code} · por pagar`
-      : "Tu carrito"
+  const headerSubtitle = pending ? "Por pagar" : ""
+  const missing = !pending && firstMissingField(form, method)
+  const needsHelp = pending ? !pendingPath : !canOrder
+  const actionLabel =
+    cart.busy ??
+    (finishing
+      ? "Un momento…"
+      : needsHelp
+        ? "Pregúntale a Sofi"
+        : pending
+          ? "Ver pedido"
+          : missing
+            ? "Completar entrega"
+            : "Elegir pago")
+  const action = (
+    <button type="button" className="vp-btn" disabled={busy} onClick={choosePayment}>
+      {actionLabel}
+    </button>
+  )
 
   const summaryRows = (
     <>
@@ -1013,38 +1069,19 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
 
   return (
     <div
-      className={cn("vv vp flow", hasItems && !released && !localDone && "con-barra")}
+      ref={surface}
+      tabIndex={-1}
+      className={cn("vv vp flow sf-checkout", hasItems && !localDone && "con-barra")}
       style={brandStyle(store.color)}
     >
       <div className="tienda">
         <VpHeader
           store={store}
           subtitle={headerSubtitle}
-          categories={store.categories ?? []}
           homeHref="/"
-          onGoHome={closeCart}
-          categoryHref={(c) => homeHref({ category: c })}
-          onSelectCategory={(c) => {
-            if (window.location.pathname === "/") {
-              closeCart()
-              window.location.assign(homeHref({ category: c }))
-            } else {
-              window.location.assign(homeHref({ category: c }))
-            }
-          }}
-          searchQuery={search}
-          onSearch={(q) => {
-            setSearch(q)
-            if (q.trim().length >= 2) {
-              closeCart()
-              window.location.assign(homeHref({ q: q.trim() }))
-            }
-          }}
-          sofiContext={released || localDone ? "Pregúntame" : "¿Dudas antes de pagar?"}
+          checkout
+          sofiContext="Te ayudo con tu pedido"
           onChat={() => openSofi()}
-          cartCount={count}
-          cartTotalCents={totalCents}
-          onOpenCart={() => window.scrollTo({ top: 0, behavior: "smooth" })}
         />
 
         {!cart.loaded ? (
@@ -1081,7 +1118,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                   {localDone.onDelivery ? " Pagas al recibir." : ""}
                 </p>
               </div>
-              <VpSofiBubble mood="happy">¡Listo! Te avisamos cuando salga tu pedido.</VpSofiBubble>
+              <VpSofiBubble mood="happy">Guarda el número para consultar tu pedido.</VpSofiBubble>
             </div>
             <div className="vp-col">
               <section className="vp-box">
@@ -1101,41 +1138,14 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
               </section>
             </div>
           </main>
-        ) : released ? (
-          <main className="vp-main co">
-            <div className="vp-col">
-              <div className="estado wait">
-                <h1>Listo, lo liberamos</h1>
-                <p>No se cobró nada. Tu carrito queda guardado por si cambias de opinión.</p>
-              </div>
-              <VpSofiBubble>
-                Cuando quieras volver, aquí estoy. Te escribo si llega tu talla o hay una oferta 😉
-              </VpSofiBubble>
-            </div>
-            <div className="vp-col">
-              <section className="vp-box">
-                <button
-                  type="button"
-                  className="vp-btn"
-                  onClick={() => {
-                    setReleased(false)
-                    window.scrollTo(0, 0)
-                  }}
-                >
-                  Volver a mi carrito
-                </button>
-                <button type="button" className="vp-btn line" onClick={closeCart}>
-                  Ver otros productos
-                </button>
-              </section>
-            </div>
-          </main>
         ) : !hasItems ? (
           <main className="vp-main">
             <div className="vacio">
               <SofiOrb size={84} />
               <h1>Tu carrito está vacío</h1>
-              <p className="vp-muted">Mira el estante o pídele a Sofi que te ayude a elegir.</p>
+              <p className="vp-muted">
+                Explora los productos o pídele a Sofi que te ayude a elegir.
+              </p>
               <button type="button" className="vp-btn" onClick={closeCart}>
                 Ver productos
               </button>
@@ -1178,30 +1188,22 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
               </button>
 
               <div className="pad saludo">
-                <h1>{firstName ? `${firstName}, revisa y paga` : "Revisa y paga"}</h1>
+                <h1>{pending ? `Pedido ${pending.code}` : "Tu carrito"}</h1>
               </div>
 
               {activeHeldUntil ? (
                 <p className="reloj">
-                  ⏱{" "}
-                  {expired
-                    ? "El separado venció"
-                    : `Te lo separamos hasta ${untilWords(activeHeldUntil)}`}
-                </p>
-              ) : !pending && hasItems && holdHours > 0 ? (
-                // Antes de pedir no hay nada separado: se dice lo que pasará al pedir.
-                <p className="reloj">⏱ Al pedir, te lo separamos {holdWords(holdHours)}</p>
-              ) : null}
-
-              {aviso ? (
-                <p className="aviso" role="status">
-                  {aviso}
+                  ⏱ {expired ? "El separado venció" : `Te lo separamos hasta ${activeHeldUntil}`}
                 </p>
               ) : null}
 
-              {cart.problem && !otherPayOpen ? (
-                <p className="aviso warn" role="alert">
-                  {cart.problem.message}
+              {showProblem && (problem || notice) ? (
+                <p
+                  ref={message}
+                  className={cn("aviso", Boolean(problem) && "warn")}
+                  role={problem ? "alert" : "status"}
+                >
+                  {problem || notice}
                 </p>
               ) : null}
 
@@ -1217,21 +1219,12 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
               {/* Caja 1: Productos del carrito / pedido */}
               <section className="vp-box">
                 <div className="cab">
-                  <h2>
-                    {(pending ? pending.lines.length : data!.lines.length) === 1
-                      ? "Tu pedido"
-                      : `Tus ${pending ? pending.lines.length : data!.lines.length} productos`}
-                  </h2>
-                  {!pending ? (
-                    <button type="button" className="edit" onClick={closeCart}>
-                      + Agregar
-                    </button>
-                  ) : null}
+                  <h2>{count === 1 ? "1 producto" : `${count} productos`}</h2>
                 </div>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   {pending
-                    ? pending.lines.map((line, idx) => {
+                    ? pending.lines.map((line) => {
                         const matching = line.variantId
                           ? data?.lines.find((x) => x.variantId === line.variantId)
                           : data?.lines.find((x) => x.productName === line.productName)
@@ -1246,7 +1239,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                           : null
                         return (
                           <div
-                            key={`${line.productName}-${line.variantName}-${idx}`}
+                            key={varId ?? `${line.productName}-${line.variantName}`}
                             className="vp-it"
                           >
                             {photo ? (
@@ -1280,11 +1273,11 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                           ? mediaFor(page, v?.color ?? null).photos[0]?.thumbnail
                           : null
                         const detailParts = [
-                          v?.color ?? null,
+                          v?.size ? v.color : null,
                           v?.size
                             ? `${page?.product.columnLabel ?? "Talla"} ${v.size}`
                             : line.variantName,
-                          line.quantity === 1 ? "1 par" : `${line.quantity} unidades`,
+                          line.quantity === 1 ? null : `${line.quantity} unidades`,
                         ].filter(Boolean)
                         return (
                           <div key={line.variantId} className="vp-it">
@@ -1331,13 +1324,16 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                 {/* El titular y los otros dos sí o no; la política entera, al tocar (tablero 06, 2). */}
                 {store.returns ? (
                   <div className="vp-col" style={{ gap: 4, fontSize: 14 }}>
-                    {store.returns.headline ? <b>↺ {store.returns.headline}</b> : null}
-                    <span className="vp-muted">{returnsInBrief(store.returns)}</span>
                     <details>
                       <summary style={{ minHeight: 44, cursor: "pointer", alignContent: "center" }}>
-                        Ver cambios y devoluciones
+                        {store.returns.headline ?? "Cambios y devoluciones"}
                       </summary>
-                      <CustomerReturns policy={store.returns} returnsHref="/returns" warrantyHref="/warranty" />
+                      <span className="vp-muted">{returnsInBrief(store.returns)}</span>
+                      <CustomerReturns
+                        policy={store.returns}
+                        returnsHref="/returns"
+                        warrantyHref="/warranty"
+                      />
                     </details>
                   </div>
                 ) : null}
@@ -1348,16 +1344,6 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                 <section className="vp-box">
                   <div className="cab">
                     <h2>Entrega</h2>
-                    {pending.canAbandon ? (
-                      <button
-                        type="button"
-                        className="edit"
-                        disabled={busy}
-                        onClick={() => void cart.abandon(pending.id)}
-                      >
-                        Cambiar
-                      </button>
-                    ) : null}
                   </div>
                   <p>
                     <b>
@@ -1392,47 +1378,22 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                       className="edit"
                       onClick={() => {
                         setEditingDelivery(true)
-                        setTimeout(() => document.getElementById("d-calle")?.focus(), 40)
+                        requestAnimationFrame(() => document.getElementById("d-nombre")?.focus())
                       }}
                     >
                       Cambiar
                     </button>
                   </div>
-                  {days.length > 0 && method.type !== "ParcelService" ? (
-                    <>
-                      <p className="vp-muted">¿Qué día?</p>
-                      <div className="chips2">
-                        {days.map((d) => (
-                          <button
-                            key={d.date}
-                            type="button"
-                            className={cn(form.deliverOn === d.date && "on")}
-                            onClick={() => void updateSavedSchedule({ deliverOn: d.date })}
-                          >
-                            {d.label}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  ) : null}
-                  {slots.length > 0 && method.type !== "ParcelService" ? (
-                    <div className="chips2">
-                      {slots.map((s) => {
-                        const on = form.slot?.start === s.start && form.slot?.end === s.end
-                        return (
-                          <button
-                            key={`${s.start}-${s.end}`}
-                            type="button"
-                            className={cn(on && "on")}
-                            onClick={() =>
-                              void updateSavedSchedule({ slot: { start: s.start, end: s.end } })
-                            }
-                          >
-                            {s.label}
-                          </button>
-                        )
-                      })}
-                    </div>
+                  {method.type !== "ParcelService" && form.deliverOn ? (
+                    <p>
+                      {[
+                        dayWords(form.deliverOn, days),
+                        slots.find((s) => s.start === form.slot?.start && s.end === form.slot?.end)
+                          ?.label,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
                   ) : null}
                   <p>
                     {form.customerName}
@@ -1453,41 +1414,23 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                   </p>
                 </section>
               ) : (
-                <section className="vp-box" id="datosBox">
-                  <div className="cab">
-                    <h2>¿A quién y dónde?</h2>
-                    {data?.delivery ? (
-                      <button
-                        type="button"
-                        className="edit"
-                        disabled={busy}
-                        onClick={async () => {
-                          if (!validateBeforePay()) return
-                          if (await cart.saveDelivery(payloadOf(form, method))) {
-                            keepDraft(link, null)
-                            setEditingDelivery(false)
-                          }
-                        }}
-                      >
-                        Guardar
-                      </button>
-                    ) : null}
-                  </div>
-
+                <fieldset className="vp-box" id="datosBox" disabled={busy}>
+                  <h2>Entrega</h2>
                   {orderableDeliveries.length > 1 ? (
-                    <div className="chips2" role="radiogroup" aria-label="Forma de entrega">
+                    <fieldset className="chips2" aria-label="Forma de entrega">
                       {orderableDeliveries.map((d) => {
                         const on = d.id === method.id
                         return (
                           <button
                             key={d.id}
                             type="button"
-                            role="radio"
-                            aria-checked={on}
+                            aria-pressed={on}
                             className={cn(on && "on")}
                             onClick={() =>
+                              !on &&
                               updateForm({
                                 deliveryMethodId: d.id,
+                                agency: d.agencies.length === 1 ? d.agencies[0]! : "",
                                 district: null,
                                 zone: null,
                               })
@@ -1497,7 +1440,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                           </button>
                         )
                       })}
-                    </div>
+                    </fieldset>
                   ) : null}
 
                   {method.type === "OnSitePickup" &&
@@ -1515,11 +1458,12 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                       id="d-nombre"
                       autoComplete="name"
                       maxLength={120}
-                      placeholder="Nombre y apellido"
-                      className={cn(missingField === "customerName" && "falta")}
+                      placeholder="Ej. Sara Pérez"
+                      {...validation("customerName")}
                       value={form.customerName}
                       onChange={(e) => updateForm({ customerName: e.target.value })}
                     />
+                    {feedback("customerName")}
                   </label>
 
                   <label className="vp-field" htmlFor="d-cel">
@@ -1530,11 +1474,12 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                       inputMode="tel"
                       autoComplete="tel"
                       maxLength={30}
-                      placeholder="9 dígitos"
-                      className={cn(missingField === "customerPhone" && "falta")}
+                      placeholder="Número de celular"
+                      {...validation("customerPhone")}
                       value={form.customerPhone}
                       onChange={(e) => updateForm({ customerPhone: e.target.value })}
                     />
+                    {feedback("customerPhone")}
                   </label>
 
                   {method.zoneBy === "district" ? (
@@ -1543,7 +1488,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                       label="Distrito"
                       sorted
                       placeholder="Escribe tu distrito"
-                      invalid={missingField === "district"}
+                      error={fieldError("district")}
                       value={form.district}
                       onChange={(district) => updateForm({ district })}
                       options={districts.map((d) => ({
@@ -1559,7 +1504,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                       id="d-zona"
                       label="Distrito / Zona"
                       placeholder="Escribe tu zona"
-                      invalid={missingField === "zone"}
+                      error={fieldError("zone")}
                       value={form.zone}
                       onChange={(zone) => updateForm({ zone })}
                       options={method.zones.map((z) => ({
@@ -1577,7 +1522,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                         {method.agencies.length > 0 ? (
                           <select
                             id="d-agencia"
-                            className={cn(missingField === "agency" && "falta")}
+                            {...validation("agency")}
                             value={form.agency}
                             onChange={(e) => updateForm({ agency: e.target.value })}
                           >
@@ -1593,11 +1538,12 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                             id="d-agencia"
                             maxLength={60}
                             placeholder="Ej. Shalom"
-                            className={cn(missingField === "agency" && "falta")}
+                            {...validation("agency")}
                             value={form.agency}
                             onChange={(e) => updateForm({ agency: e.target.value })}
                           />
                         )}
+                        {feedback("agency")}
                       </label>
                       <label className="vp-field" htmlFor="d-destino">
                         Ciudad de destino
@@ -1606,10 +1552,11 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                           maxLength={80}
                           autoComplete="address-level2"
                           placeholder="Ej. Trujillo"
-                          className={cn(missingField === "destination" && "falta")}
+                          {...validation("destination")}
                           value={form.destination}
                           onChange={(e) => updateForm({ destination: e.target.value })}
                         />
+                        {feedback("destination")}
                       </label>
                       <label className="vp-field" htmlFor="d-recoge">
                         Quién recoge
@@ -1617,21 +1564,23 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                           id="d-recoge"
                           maxLength={80}
                           placeholder="Nombre completo"
-                          className={cn(missingField === "pickupName" && "falta")}
+                          {...validation("pickupName")}
                           value={form.pickupName}
                           onChange={(e) => updateForm({ pickupName: e.target.value })}
                         />
+                        {feedback("pickupName")}
                       </label>
                       <label className="vp-field" htmlFor="d-dni">
                         DNI o carné de extranjería
                         <input
                           id="d-dni"
                           maxLength={20}
-                          placeholder="8 números"
-                          className={cn(missingField === "pickupDocument" && "falta")}
+                          placeholder="Número de documento"
+                          {...validation("pickupDocument")}
                           value={form.pickupDocument}
                           onChange={(e) => updateForm({ pickupDocument: e.target.value })}
                         />
+                        {feedback("pickupDocument")}
                       </label>
                     </>
                   ) : method.type !== "OnSitePickup" ? (
@@ -1642,32 +1591,41 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                         autoComplete="street-address"
                         maxLength={240}
                         placeholder="Av., número"
-                        className={cn(missingField === "address" && "falta")}
+                        {...validation("address")}
                         value={form.address}
                         onChange={(e) => updateForm({ address: e.target.value })}
                       />
+                      {feedback("address")}
                     </label>
                   ) : null}
 
-                  <label className="vp-field" htmlFor="d-ref">
-                    Referencia (opcional)
-                    <input
-                      id="d-ref"
-                      maxLength={500}
-                      placeholder="Portón negro, frente al parque"
-                      value={form.notes}
-                      onChange={(e) => updateForm({ notes: e.target.value })}
-                    />
-                  </label>
+                  <details className="sf-notes" open={form.notes ? true : undefined}>
+                    <summary>Agregar una referencia o nota (opcional)</summary>
+                    <label className="vp-field" htmlFor="d-ref">
+                      Referencia o nota
+                      <input
+                        id="d-ref"
+                        maxLength={500}
+                        placeholder={
+                          method.type === "OnSitePickup"
+                            ? "Nota para la tienda"
+                            : "Ej. Frente al parque"
+                        }
+                        value={form.notes}
+                        onChange={(e) => updateForm({ notes: e.target.value })}
+                      />
+                    </label>
+                  </details>
 
                   {days.length > 0 && method.type !== "ParcelService" ? (
                     <>
-                      <p className="vp-muted">¿Qué día?</p>
+                      <p className="vp-muted">Día de entrega</p>
                       <div className="chips2">
                         {days.map((d) => (
                           <button
                             key={d.date}
                             type="button"
+                            aria-pressed={form.deliverOn === d.date}
                             className={cn(form.deliverOn === d.date && "on")}
                             onClick={() => updateForm({ deliverOn: d.date })}
                           >
@@ -1679,7 +1637,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                   ) : null}
 
                   {slots.length > 0 && method.type !== "ParcelService" ? (
-                    <div className="chips2">
+                    <fieldset className="chips2" aria-label="Horario de entrega">
                       {slots.map((s) => {
                         const on = form.slot?.start === s.start && form.slot?.end === s.end
                         return (
@@ -1687,15 +1645,16 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                             key={`${s.start}-${s.end}`}
                             type="button"
                             className={cn(on && "on")}
+                            aria-pressed={on}
                             onClick={() => updateForm({ slot: { start: s.start, end: s.end } })}
                           >
                             {s.label}
                           </button>
                         )
                       })}
-                    </div>
+                    </fieldset>
                   ) : null}
-                </section>
+                </fieldset>
               )}
 
               {/* Caja 3: Factura opcional si la tienda da factura */}
@@ -1742,7 +1701,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
             </div>
 
             {/* Columna derecha (sticky en computadora) */}
-            <div className="vp-col">
+            <div className={cn("vp-col", !pending?.canAbandon && "solo")}>
               <section className="vp-box">
                 <div className="solo resumen-pago">
                   <h2>Total a pagar</h2>
@@ -1753,55 +1712,21 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                   </div>
                 </div>
 
-                {primaryPayment ? (
-                  <button
-                    type="button"
-                    className="vp-btn solo"
-                    disabled={busy || expired}
-                    onClick={handlePayNow}
-                  >
-                    {cart.busy ??
-                      `Pagar ahora${payNowCents !== null ? ` · ${m(payNowCents)}` : ""}`}
-                  </button>
-                ) : null}
+                <div className="solo vp-col">
+                  {needsHelp ? (
+                    <p className="vp-muted">Coordina este pedido con la tienda.</p>
+                  ) : null}
+                  {action}
+                </div>
 
-                {otherMethods.length > 0 ? (
-                  <div className="solo vp-col">
-                    <p className="vp-muted" style={{ textAlign: "center" }}>
-                      {onlineNames}
-                    </p>
-                    <button
-                      type="button"
-                      className="vp-btn line"
-                      disabled={busy}
-                      onClick={() => handleOtherMethods(null)}
-                    >
-                      Otras formas de pagar
-                    </button>
-                  </div>
-                ) : null}
-
-                <button type="button" className="vp-link" onClick={() => openSofi()}>
-                  ¿Dudas? Pregúntale a Sofi
-                </button>
-
-                <button
-                  type="button"
-                  className="vp-link wa-link"
-                  onClick={() => startWhatsApp.current(null)}
-                >
-                  <VpWhatsAppIcon size={18} />
-                  {data?.fromWhatsapp ? "Seguir por WhatsApp" : "Prefiero pedir por WhatsApp"}
-                </button>
-
-                {!pending || pending.canAbandon ? (
+                {pending?.canAbandon ? (
                   <button
                     type="button"
                     className="vp-link"
-                    style={{ color: "var(--ink2)", fontWeight: 600 }}
-                    onClick={() => setLeaveStep("why")}
+                    disabled={busy}
+                    onClick={() => setCancelOpen(true)}
                   >
-                    Ya no lo quiero
+                    Anular pedido
                   </button>
                 ) : null}
               </section>
@@ -1809,12 +1734,20 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
           </main>
         )}
 
-        <VpFooter store={store} onWhatsApp={() => startWhatsApp.current(null)} />
+        <VpFooter
+          store={store}
+          policyLinks
+          onWhatsApp={
+            store.contact.some((c) => c.id === "whatsapp") || data?.fromWhatsapp
+              ? () => startWhatsApp.current(null)
+              : undefined
+          }
+        />
       </div>
 
       {/* Barra fija inferior en celular cuando hay carrito activo */}
-      {hasItems && !released && !localDone ? (
-        <div className="vp-bar">
+      {hasItems && !localDone ? (
+        <section className="vp-bar" aria-label="Total y siguiente paso">
           <button
             type="button"
             className="sofi-tap salta"
@@ -1823,59 +1756,36 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
           >
             <SofiOrb size={46} />
           </button>
-          <span className="tot">
-            <small>Total</small>
-            <b className="disp">{totalText}</b>
+          <span className="tot" aria-live="polite">
+            <small>{deliveryCents === null ? "Subtotal" : "Total"}</small>
+            <b className="disp">{totalCents == null ? "—" : m(totalCents)}</b>
           </span>
-          <button
-            type="button"
-            className="vp-btn"
-            disabled={busy || expired || !primaryPayment}
-            onClick={handlePayNow}
-          >
-            {cart.busy ?? "Pagar ahora"}
-          </button>
-          {otherMethods.length > 0 ? (
-            <button
-              type="button"
-              className="vp-link otras-bar"
-              onClick={() => handleOtherMethods(null)}
-            >
-              {onlineNames} · <u>otras formas de pagar</u>
-            </button>
-          ) : null}
-        </div>
+          {action}
+        </section>
       ) : null}
 
       {/* Hoja «Cambiar» producto */}
       {changingLine ? (
         <ChangeItemSheet
           line={changingLine}
-          page={withLineStock(
-            changingLine.productId ? pages[changingLine.productId] : undefined,
-            changingLine,
+          otherUnits={Math.max(
+            0,
+            productQuantity(data?.lines, changingLine.productId) - changingLine.quantity,
           )}
+          error={cart.problem?.message}
+          page={changePage}
           currency={currency}
           busy={busy}
           onClose={() => setChangingLine(null)}
           onChat={() => openSofi()}
           onSave={async (toVariantId, nextQty) => {
             const fromVariantId = changingLine.variantId
-            const ok = await cart.edit((lines) => {
-              const moved = changeVariant(lines, fromVariantId, toVariantId)
-              return setQuantity(moved, toVariantId, nextQty)
-            })
+            const ok = await cart.edit((lines) =>
+              changeVariant(lines, fromVariantId, toVariantId, nextQty),
+            )
             if (ok) {
               setChangingLine(null)
-              const nowTotal =
-                cart.latest.current?.cart.quote?.totalCents ??
-                cart.latest.current?.cart.subtotalCents ??
-                null
-              setAviso(
-                nowTotal !== null
-                  ? `✓ Cambio guardado. Tu total es ${m(nowTotal)}`
-                  : "✓ Cambio guardado.",
-              )
+              setNotice("Cambio guardado.")
             }
           }}
           onRemove={async () => {
@@ -1883,60 +1793,45 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
             const ok = await cart.edit((lines) => setQuantity(lines, fromVariantId, 0))
             if (ok) {
               setChangingLine(null)
-              const nextCart = cart.latest.current?.cart ?? null
-              const nowTotal = nextCart?.quote?.totalCents ?? nextCart?.subtotalCents ?? null
-              setAviso(
-                nextCart?.lines.length && nowTotal !== null
-                  ? `Quitamos ese producto. Tu total es ${m(nowTotal)}`
-                  : "",
-              )
+              setNotice("Quitamos ese producto.")
             }
           }}
         />
       ) : null}
 
-      {/* Hojas de rescate «Ya no lo quiero» */}
-      {leaveStep === "why" ? (
-        <WhyLeaveSheet
-          onClose={() => setLeaveStep(null)}
-          onSelect={(reason) => setLeaveStep({ rescue: reason })}
-        />
-      ) : leaveStep && "rescue" in leaveStep ? (
-        <RescueSheet
-          reason={leaveStep.rescue}
-          hasOnDelivery={hasOnDelivery}
-          untilText={activeHeldUntil ? untilWords(activeHeldUntil) : null}
-          returnHeadline={store.returnHeadline}
-          busy={busy}
-          onClose={() => setLeaveStep(null)}
-          onAction={(act) => {
-            setLeaveStep(null)
-            if (act === "on_delivery") {
-              const cod = options?.payments.find((p) => p.collection === "on_delivery")
-              handleOtherMethods(cod?.id ?? null)
-            } else if (act === "catalog") {
-              closeCart()
-            } else if (act === "sofi") {
-              openSofi("No sé qué talla elegir")
-            }
-          }}
-          onRelease={async () => {
-            if (pending) {
-              if (!pending.canAbandon) {
-                setLeaveStep(null)
-                setAviso(
-                  "Este pedido tiene un pago en curso o lo anotó la tienda: escríbele a Sofi para cambiarlo.",
+      {cancelOpen && pending?.canAbandon ? (
+        <VpSheet title={`¿Anular el pedido ${pending.code}?`} onClose={() => setCancelOpen(false)}>
+          <p>Los productos seguirán en tu carrito, pero dejarán de estar separados para ti.</p>
+          {cart.problem ? (
+            <p className="mal" role="alert">
+              {cart.problem.message}
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className="vp-btn"
+            disabled={busy}
+            onClick={() => setCancelOpen(false)}
+          >
+            Conservar pedido
+          </button>
+          <button
+            type="button"
+            className="vp-link"
+            disabled={busy}
+            onClick={async () => {
+              if (await cart.abandon(pending.id)) {
+                setCancelOpen(false)
+                setNotice(
+                  "Pedido anulado. Puedes cambiar los productos o la entrega y volver a pedir.",
                 )
-                return
+                window.scrollTo(0, 0)
               }
-              const ok = await cart.abandon(pending.id)
-              if (!ok) return
-            }
-            setLeaveStep(null)
-            setReleased(true)
-            window.scrollTo(0, 0)
-          }}
-        />
+            }}
+          >
+            Anular pedido
+          </button>
+        </VpSheet>
       ) : null}
 
       {/* Hoja «Datos para tu factura» */}
@@ -1952,17 +1847,17 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         />
       ) : null}
 
-      {/* Hoja «Otras formas de pagar» */}
-      {otherPayOpen && otherMethods.length > 0 ? (
-        <OtherPaymentsSheet
-          methods={otherMethods}
-          initialMethodId={otherPayOpen.initialMethodId}
-          deliveryType={method?.type}
+      {paymentOpen && !pending && data?.quote && methods.length > 0 ? (
+        <PaymentSheet
+          methods={methods}
+          pickup={method?.type === "OnSitePickup"}
+          totalCents={data.quote.totalCents}
+          advanceCents={data.quote.onDeliveryAdvanceCents ?? null}
           currency={currency}
           busy={busy}
           error={cart.problem?.message ?? null}
           onClose={() => {
-            setOtherPayOpen(null)
+            setPaymentOpen(false)
             clearProblem()
           }}
           onConfirm={(chosen, paysWithCents) => {

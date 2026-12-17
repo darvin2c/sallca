@@ -22,7 +22,7 @@ export function PlacePicker({
   placeholder,
   options,
   value,
-  invalid,
+  error,
   sorted = false,
   onChange,
 }: {
@@ -31,7 +31,7 @@ export function PlacePicker({
   placeholder: string
   options: PlaceOption[]
   value: string | null
-  invalid?: boolean
+  error?: string
   /** Por nombre (los distritos); si no, en el orden que dio la tienda (las zonas, de cerca a lejos). */
   sorted?: boolean
   onChange: (value: string | null) => void
@@ -41,7 +41,7 @@ export function PlacePicker({
   const [text, setText] = useState(chosen?.name ?? "")
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
-  const listRef = useRef<HTMLUListElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
 
   // Si cambia lo elegido desde fuera (un borrador, otra forma de entrega), el texto lo sigue.
   useEffect(() => {
@@ -76,11 +76,28 @@ export function PlacePicker({
     setText(chosen?.name ?? "")
   }
 
+  const acceptOrClear = () => {
+    const exact = options.filter((o) => plain(o.name) === plain(text))
+    if (exact.length === 1) {
+      choose(exact[0]!)
+      return
+    }
+    // Si escribió otro lugar, no se le cobra el envío del elegido antes.
+    setOpen(false)
+    if (value !== null) onChange(null)
+    setText("")
+  }
+
   const optionId = (i: number) => `${listId}-${i}`
 
   return (
     <div className="vp-field place">
       <label htmlFor={id}>{label}</label>
+      {error ? (
+        <span className="mal" id={`${listId}-error`} role="alert">
+          {error}
+        </span>
+      ) : null}
       <div className="place-box">
         <input
           id={id}
@@ -90,11 +107,12 @@ export function PlacePicker({
           aria-controls={open && shown.length > 0 ? listId : undefined}
           aria-autocomplete="list"
           aria-activedescendant={open && shown[active] ? optionId(active) : undefined}
-          aria-invalid={invalid || undefined}
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={error ? `${listId}-error` : undefined}
           autoComplete="off"
           spellCheck={false}
           placeholder={placeholder}
-          className={invalid ? "falta" : undefined}
+          className={error ? "falta" : undefined}
           value={text}
           // Tocarlo otra vez (con el foco ya puesto) vuelve a abrir la lista.
           onClick={() => setOpen(true)}
@@ -116,7 +134,7 @@ export function PlacePicker({
           onBlur={(e) => {
             // Tocar una opción no cierra antes de elegirla.
             if (listRef.current?.contains(e.relatedTarget as Node | null)) return
-            close()
+            if (open) acceptOrClear()
           }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
@@ -145,9 +163,10 @@ export function PlacePicker({
           </p>
         ) : null}
         {open && shown.length > 0 ? (
-          <ul id={listId} ref={listRef} role="listbox" aria-label={label} className="place-list">
+          <div id={listId} ref={listRef} role="listbox" aria-label={label} className="place-list">
             {shown.map((o, i) => (
-              <li
+              <button
+                type="button"
                 key={o.value}
                 id={optionId(i)}
                 data-i={i}
@@ -161,9 +180,9 @@ export function PlacePicker({
               >
                 <span>{o.name}</span>
                 <b className={o.price === "Gratis" ? "gratis-t" : undefined}>{o.price}</b>
-              </li>
+              </button>
             ))}
-          </ul>
+          </div>
         ) : null}
       </div>
       <span className="sr-only" aria-live="polite">

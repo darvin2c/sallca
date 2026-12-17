@@ -72,6 +72,7 @@ export interface PendingOrder {
   /** Si se paga con «Pagar ahora» (pidió con el link o adelanta con él). */
   paysOnline: boolean
   heldUntil: string | null
+  heldUntilText: string | null
   lines: {
     productId?: string | null
     variantId?: string | null
@@ -112,6 +113,8 @@ export interface Cart {
     deliveryCents: number
     totalCents: number
     freeFromCents: number | null
+    /** Null si no se puede pagar al recibir. Cero significa que no hay adelanto. */
+    onDeliveryAdvanceCents?: number | null
   } | null
   defaultQuote?: CartPreviewQuote | null
   problem: string | null
@@ -166,6 +169,14 @@ export interface PaymentOption {
   details?: string
 }
 
+/** Solo la entrega guardada tiene una cotización definitiva para elegir el pago. */
+export function paymentOptions(methods: PaymentOption[], quote: Cart["quote"]) {
+  if (!quote) return []
+  return methods.filter(
+    (m) => m.collection !== "on_delivery" || quote.onDeliveryAdvanceCents != null,
+  )
+}
+
 export interface CartOptions {
   holdHours?: number
   issuesInvoices?: boolean
@@ -212,7 +223,13 @@ export function setQuantity(
 }
 
 /** Cambiar de talla o color; si esa ya estaba, se juntan en su línea. */
-export function changeVariant(lines: CartLineInput[], from: string, to: string): CartLineInput[] {
+export function changeVariant(
+  current: CartLineInput[],
+  from: string,
+  to: string,
+  quantity?: number,
+): CartLineInput[] {
+  const lines = quantity == null ? current : setQuantity(current, from, quantity)
   const moved = lines.find((l) => l.variantId === from)
   if (!moved || from === to) return lines
   if (!lines.some((l) => l.variantId === to))
@@ -221,6 +238,15 @@ export function changeVariant(lines: CartLineInput[], from: string, to: string):
     lines.filter((l) => l.variantId !== from),
     { variantId: to, quantity: moved.quantity },
   )
+}
+
+/** Los tramos del servidor cuentan las unidades del producto entre todas sus tallas y colores. */
+export function productQuantity(
+  lines: readonly { productId: string | null; quantity: number }[] | undefined,
+  productId: string | null,
+): number {
+  if (!productId || !lines) return 0
+  return lines.reduce((n, line) => n + (line.productId === productId ? line.quantity : 0), 0)
 }
 
 export const countOf = (cart: Cart | null): number =>
