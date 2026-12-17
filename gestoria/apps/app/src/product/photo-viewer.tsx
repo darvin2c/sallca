@@ -78,7 +78,11 @@ export function PhotoViewer({
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return
-      if ((e.target as HTMLElement | null)?.closest("[role=menu],input,textarea,[contenteditable=true]"))
+      if (
+        (e.target as HTMLElement | null)?.closest(
+          "[role=menu],input,textarea,[contenteditable=true]",
+        )
+      )
         return
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
       // En captura: el Dialog o un botón con foco no se queda con la flecha antes que el visor.
@@ -193,7 +197,12 @@ export function PhotoViewer({
                     )}
                   >
                     {p.thumb ? (
-                      <img src={p.thumb} alt="" draggable={false} className="size-full object-cover" />
+                      <img
+                        src={p.thumb}
+                        alt=""
+                        draggable={false}
+                        className="size-full object-cover"
+                      />
                     ) : null}
                   </button>
                 ))}

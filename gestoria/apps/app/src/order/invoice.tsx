@@ -7,6 +7,7 @@ import { useRef } from "react"
 import { z } from "zod"
 import { cleanRuc, rucProblem } from "../../../api/src/store-rules"
 import { refreshOrderViews, useDeliveryAction } from "../deliveries"
+import { actionName } from "../lib/action-words"
 import { api } from "../lib/api"
 import type { OrderDetail } from "../lib/orders"
 import { money, moneyInput } from "../lib/store"
@@ -382,7 +383,7 @@ export function InvoiceRequest({ order }: { order: OrderDetail }) {
   return (
     <ActionForm
       {...surface}
-      title={current ? "Corregir la factura" : "Pide factura"}
+      title={current ? "Corregir la factura" : actionName("invoice_request")}
       description="Los datos con que se emite. El RUC se revisa mientras escribes."
       submitLabel={current ? "Guardar los datos" : "Anotar la factura"}
     >
@@ -440,9 +441,9 @@ export function InvoiceDrop({ order }: { order: OrderDetail }) {
   return (
     <ActionForm
       {...surface}
-      title="Volver a boleta"
+      title={actionName("invoice_drop")}
       description="Se quita la factura anotada: el pedido sigue como boleta y deja de aparecer en «Falta facturar»."
-      submitLabel="Volver a boleta"
+      submitLabel={actionName("invoice_drop")}
     />
   )
 }

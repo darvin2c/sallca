@@ -44,7 +44,7 @@ import { shrinkPhoto } from "./parts"
 import { StoreHeader, useStoreContext } from "./stores"
 
 /**
- * «Plan y pagos» (lienzo B, paso B7; lienzo «gestorIA · Configuración, de nuevo», tablero 10): lo
+ * «Plan y pagos» (lienzo B, paso B7; lienzo «gestorIA · Ajustes, de nuevo», tablero 10): lo
  * que la administración dice de la tienda, de arriba abajo: lo que se debe y cuándo vence, el saldo
  * usado y el tope, cada venta del cobro (cuando el acuerdo la mande), lo que se cobró y los
  * pagos. Nada se suma ni se calcula aquí: solo lo que falta de un cobro y lo que queda del saldo,

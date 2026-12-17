@@ -1,4 +1,3 @@
-import { joinByVariant } from "./pricing.js"
 import {
   type CaseLine,
   customerCredit,
@@ -88,6 +87,16 @@ import { linkStateIn, linkTokenIn } from "./payment-gateway.js"
 import { LINK_REVOKED, type LinkRefund } from "./payment-link.js"
 import { can, type StoreSeat } from "./permissions.js"
 import {
+  basisOf,
+  missingOf,
+  pagesFailed,
+  pagesWriting,
+  type pageTextInput,
+  policyBasisIn,
+  policyFacts,
+} from "./policy-pages.js"
+import { joinByVariant } from "./pricing.js"
+import {
   type CaseFacts,
   caseRuleOf,
   checkPolicy,
@@ -96,37 +105,28 @@ import {
   listOf,
   lowerFirst,
   MOTIVE_NAMES,
-  type PolicyCheck,
   noteProblem,
+  type PolicyCheck,
   policyColumns,
   type policyInput,
   policyLines,
   policyProblem,
   type policySaveInput,
   proposalFor,
+  type ReturnPolicy,
   type ReturnRule,
   returnFromStored,
-  type rulesInput,
   reviewedWith,
-  soldRuleOf,
+  type rulesInput,
   type StoreWays,
-  strictest,
-  type ReturnPolicy,
   sofiWords,
+  soldRuleOf,
+  strictest,
   type WordsContext,
 } from "./return-policy.js"
+import { returnRulesIn, soldRulesIn } from "./return-rules.js"
 import { openSecret } from "./secrets.js"
 import { DEFAULT_CHOICES } from "./sofi/options.js"
-import { returnRulesIn, soldRulesIn } from "./return-rules.js"
-import {
-  basisOf,
-  missingOf,
-  type pageTextInput,
-  pagesFailed,
-  pagesWriting,
-  policyBasisIn,
-  policyFacts,
-} from "./policy-pages.js"
 import { recordReturn } from "./stock.js"
 import { creditExpiry, creditWords, leaveCreditIn } from "./store-credit.js"
 import { inStore, StoreError } from "./stores.js"
@@ -801,7 +801,7 @@ function soldWarrantyDays(
   return days.length ? Math.min(...days) : null
 }
 
-/** Si la tienda tiene marcada la casilla de Configuración › Sofi (como viene). */
+/** Si la tienda tiene marcada la casilla de Ajustes › Sofi (como viene). */
 async function personApprovesIn(tx: Db, storeId: string): Promise<boolean> {
   const [row] = await tx
     .select({ on: storeAgent.handoffReturns })
@@ -1907,7 +1907,7 @@ async function openExchangeIn(
     throw new StoreError(
       409,
       "NO_DELIVERY",
-      "Enciende una forma de entrega para el recojo en Configuración › Entregas.",
+      "Enciende una forma de entrega para el recojo en Ajustes › Entregas.",
     )
   const created = await createExchangeIn(
     tx,
@@ -1985,7 +1985,7 @@ export async function decideCaseIn(
 }
 
 /**
- * Sofi aprueba sola (decisión 17), solo con la casilla de Configuración › Sofi desmarcada y si
+ * Sofi aprueba sola (decisión 17), solo con la casilla de Ajustes › Sofi desmarcada y si
  * `agentMayApprove`: lo acordado queda en el caso y el pedido del cambio lo arma gestorIA en su
  * vuelta (`openAgentExchangesIn`), porque la base no deja que Sofi arme cambios ni mueva el stock.
  */

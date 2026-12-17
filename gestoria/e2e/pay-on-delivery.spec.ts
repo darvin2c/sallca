@@ -8,7 +8,7 @@ import { ACCOUNT, API_PORT, actionSheet, openMore, STORE_ID, WEB, type Who } fro
  * base de verdad, con la regla de la tienda de que el viaje que no se entregó lo paga la clienta:
  * - Lorena paga al recibir: «Anotar con cuánto paga» (S/ 300) deja el vuelto en «En la puerta» y
  *   «Entregado» trae «Recibí» lleno con eso, con su vuelto de S/ 71.
- * - Melissa no quiso recibirlo: «No se entregó · No quiso recibirlo» dice antes de confirmar lo que
+ * - Melissa no quiso recibirlo: «No se entregó» con «No quiso recibirlo» dice antes de confirmar lo que
  *   pasa y el cargo del viaje (S/ 10); queda en su saldo y «Perdonar el cargo», con su motivo, lo
  *   deja de cobrar sin borrarlo.
  * - Jhon cierra su día en Caja con S/ 10 menos: «Recibir la plata de Jhon» pide el motivo de la
@@ -165,10 +165,10 @@ test("Lorena: con cuánto paga deja el vuelto y «Entregado» trae «Recibí» l
   await expect(door.getByText("Kevin cobra")).toBeVisible()
   await expect(door.getByText("S/ 229")).toBeVisible()
   await door.getByRole("button", { name: "Anotar con cuánto paga" }).click()
-  const paysWith = actionSheet(page, "¿Con cuánto paga?")
+  const paysWith = actionSheet(page, "Anotar con cuánto paga")
   await paysWith.getByLabel("Lorena paga con").fill("300")
   await expect(paysWith.getByText(/Lleva vuelto de S\/\s71/)).toBeVisible()
-  await paysWith.getByRole("button", { name: "Guardar" }).click()
+  await paysWith.getByRole("button", { name: "Anotar con cuánto paga" }).click()
   await expect(page.getByText(/Anotado: lleva vuelto de S\/\s71/)).toBeVisible()
   expect((await call("GET", `/orders/${orders.lorena.id}`)).order.change).toMatchObject({
     paysWithCents: 30000,
@@ -185,11 +185,11 @@ test("Lorena: con cuánto paga deja el vuelto y «Entregado» trae «Recibí» l
   await noSideScroll(page)
   await shot(page, "puerta-lorena-vuelto-escritorio")
   await page.goto(`${BASE}/orders?order=${orders.lorena.id}&action=delivered`)
-  const deliver = actionSheet(page, "Cobrar S/ 229 y entregar")
+  const deliver = actionSheet(page, "Entregar")
   await expect(deliver.getByLabel("Recibí (opcional)")).toHaveValue("300")
   await expect(deliver.getByText(/Su vuelto: S\/\s71/)).toBeVisible()
   await shot(page, "puerta-lorena-entregado-escritorio")
-  await deliver.getByRole("button", { name: "Cobré S/ 229 y entregué" }).click()
+  await deliver.getByRole("button", { name: "Entregar · cobré S/ 229" }).click()
   await expect(deliver).toHaveCount(0)
   await expect(drawer).toHaveCount(0)
   const done = (await call("GET", `/orders/${orders.lorena.id}`)).order
@@ -207,7 +207,7 @@ test("Melissa no quiso recibirlo: el viaje va a su saldo y «Perdonar el cargo»
   await page.setViewportSize(DESKTOP)
   await page.goto(`${BASE}/orders?order=${orders.melissa.id}&action=not_delivered`)
   const drawer = page.getByRole("dialog", { name: `Pedido ${orders.melissa.number}` })
-  const missing = actionSheet(page, /^No se entregó · /)
+  const missing = actionSheet(page, "No se entregó")
   await missing.getByRole("radio", { name: "No quiso recibirlo" }).click()
   // Antes de confirmar: dónde queda el producto, el viaje y lo que dirá Sofi.
   await expect(missing.getByText("Vuelve a la tienda con Jhon")).toBeVisible()
@@ -217,8 +217,8 @@ test("Melissa no quiso recibirlo: el viaje va a su saldo y «Perdonar el cargo»
   await expect(missing.getByText(/Melissa, Jhon no pudo dejarte tu pedido/)).toBeVisible()
   await noSideScroll(page)
   await shot(page, "puerta-melissa-no-quiso-escritorio")
-  await missing.getByRole("button", { name: "Vuelve a la tienda", exact: true }).click()
-  await expect(page.getByText("No se entregó: vuelve a la tienda")).toBeVisible()
+  await missing.getByRole("button", { name: "No se entregó", exact: true }).click()
+  await expect(page.getByText("Anotado: no se entregó")).toBeVisible()
   const back = (await call("GET", `/orders/${orders.melissa.id}`)).order
   expect(back.step).toBe("returning")
   expect(back.balance).toMatchObject({ chargesCents: 1000, dueCents: 23900 })
@@ -231,13 +231,13 @@ test("Melissa no quiso recibirlo: el viaje va a su saldo y «Perdonar el cargo»
   await expect(missed.getByText("Melissa dijo: «Ya no lo necesito»")).toBeVisible()
   await expect(missed.getByText(/S\/\s10 a su saldo/)).toBeVisible()
   await shot(page, "puerta-melissa-cajon-escritorio")
-  await drawer.getByRole("button", { name: "Perdonar el cargo" }).click()
+  await drawer.getByRole("button", { name: "Perdonar el cargo del viaje" }).click()
   const waive = actionSheet(page, "Perdonar el cargo del viaje")
-  await waive.getByRole("button", { name: "Perdonar S/ 10" }).click()
+  await waive.getByRole("button", { name: "Perdonar el cargo del viaje", exact: true }).click()
   await expect(waive.getByText("Escribe por qué lo perdonas: queda en su historia")).toBeVisible()
   await waive.getByLabel("¿Por qué lo perdonas?").fill("La dirección la anotamos mal")
-  await waive.getByRole("button", { name: "Perdonar S/ 10" }).click()
-  await expect(page.getByText(/Perdonado: el viaje de S\/\s10 ya no se cobra/)).toBeVisible()
+  await waive.getByRole("button", { name: "Perdonar el cargo del viaje", exact: true }).click()
+  await expect(page.getByText("Cargo perdonado", { exact: true })).toBeVisible()
   const waived = (await call("GET", `/orders/${orders.melissa.id}`)).order
   expect(waived.balance).toMatchObject({ chargesCents: 0, dueCents: 22900 })
   expect(waived.charges[0].waived).toMatchObject({ reason: "La dirección la anotamos mal" })

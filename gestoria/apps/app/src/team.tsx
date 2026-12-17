@@ -38,7 +38,7 @@ import { supportLine } from "./lib/support"
 import { StoreHeader, useStoreContext } from "./stores"
 
 /**
- * Equipo y repartidores (lienzo «gestorIA · Configuración, de nuevo», tablero 9): en una página,
+ * Equipo y repartidores (lienzo «gestorIA · Ajustes, de nuevo», tablero 9): en una página,
  * quién atiende la tienda, qué puede hacer cada rol y quién reparte, con lo que se le paga por
  * entrega. La invitación sale por WhatsApp desde el celular de quien invita, con el mensaje
  * escrito: lo envía la persona, así que queda «enviada por ti», nunca que llegó. Se acepta solo
@@ -825,8 +825,8 @@ function payText(courier: Courier, currency: string | null): string {
 
 /**
  * Quién reparte (tablero 9): los de fuera que la tienda sumó (aquí o al escribir su nombre en
- * Despachos) y las personas del equipo que ya llevaron un pedido, con lo que se le paga por
- * entrega. Se eligen al despachar, en Despachos.
+ * Entregas) y las personas del equipo que ya llevaron un pedido, con lo que se le paga por
+ * entrega. Se eligen al despachar, en Entregas.
  */
 function Couriers({
   store,
@@ -904,15 +904,15 @@ function Couriers({
               ))}
             </ul>
             <p className="text-sm text-muted-foreground">
-              Los eliges al despachar, en Despachos. Lo que les pagas lo anotas para saber cuánto
-              les debes: gestorIA no les paga.
+              Los eliges al despachar, en Entregas. Lo que les pagas lo anotas para saber cuánto les
+              debes: gestorIA no les paga.
             </p>
           </>
         ) : (
           <EmptyState
             icon={Truck}
             title="Todavía no tienes repartidores"
-            description="Agrega a quien lleva tus pedidos escaneando su QR de gestorIA Reparto. Luego lo eliges al despachar, en Despachos."
+            description="Agrega a quien lleva tus pedidos escaneando su QR de gestorIA Reparto. Luego lo eliges al despachar, en Entregas."
             actionLabel="Agregar repartidor"
             onAction={() => setPairing({ target: null })}
           />
@@ -1038,7 +1038,7 @@ function CourierForm({
       await refresh()
       toast.success(
         unassigned > 0
-          ? `${courier?.name} ya no reparte. ${unassigned === 1 ? "Un pedido quedó" : `${unassigned} pedidos quedaron`} sin repartidor en Despachos.`
+          ? `${courier?.name} ya no reparte. ${unassigned === 1 ? "Un pedido quedó" : `${unassigned} pedidos quedaron`} sin repartidor en Entregas.`
           : `${courier?.name} ya no reparte para tu tienda.`,
       )
       setRemoving(false)
@@ -1110,7 +1110,7 @@ function CourierForm({
           {(field) => (
             <field.TextField
               label="Cupo por franja"
-              description="Cuántas entregas lleva como mucho en una franja. Despachos avisa cuando se llena y gestorIA no le da sola una más; tú sí puedes. Vacío: sin cupo."
+              description="Cuántas entregas lleva como mucho en una franja. Entregas avisa cuando se llena y gestorIA no le da sola una más; tú sí puedes. Vacío: sin cupo."
               inputMode="numeric"
               autoComplete="off"
               maxLength={2}
@@ -1140,7 +1140,7 @@ function CourierForm({
       <ConfirmDialog
         open={removing}
         title={`¿Sacar a ${courier?.name}?`}
-        description="Deja de aparecer en Despachos y, si usa la app, deja de ver al instante lo de tu tienda. Lo que tiene asignado y todavía no salió queda «sin repartidor»; lo que ya va en camino sigue con su nombre. Lo que llevó y cobró también."
+        description="Deja de aparecer en Entregas y, si usa la app, deja de ver al instante lo de tu tienda. Lo que tiene asignado y todavía no salió queda «sin repartidor»; lo que ya va en camino sigue con su nombre. Lo que llevó y cobró también."
         confirmLabel="Sacar"
         variant="destructive"
         pending={remove.isPending}

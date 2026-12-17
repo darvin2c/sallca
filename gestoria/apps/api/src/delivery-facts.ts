@@ -34,7 +34,7 @@ import { addDays, storeClockIn } from "./time.js"
 /**
  * Lo que cuesta y cómo llega un pedido a un lugar (lienzo «Entregas con un mapa real», tablero 10
  * y «Para programar» S1–S7): la misma cuenta para la herramienta de Sofi (`ver_envio`), «Probar
- * una dirección» y «Así lo dice Sofi» de Configuración › Entregas. El precio sale solo de
+ * una dirección» y «Así lo dice Sofi» de Ajustes › Entregas. El precio sale solo de
  * `deliveryPriceOf`; aquí se junta lo que llega a ese lugar con el recojo y la agencia, y el
  * ajuste de la tienda que produjo cada dato, para que la pantalla ponga su «Cambiar».
  */

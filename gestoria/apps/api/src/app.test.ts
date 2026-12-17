@@ -475,7 +475,7 @@ describe("Inicio y los primeros pasos (tableros 5 y 16)", () => {
   })
 })
 
-describe("Configuración: lo que falta para vender", () => {
+describe("Ajustes: lo que falta para vender", () => {
   it("quien configura ve cómo está cada parte con lo guardado; Ventas no, y nunca las llaves", async () => {
     const rosa = await call("rosa", "GET", `/api/stores/${storeId}/settings/summary`)
     expect(rosa.status).toBe(200)
@@ -521,7 +521,7 @@ describe("Configuración: lo que falta para vender", () => {
   })
 })
 
-describe("Configuración: Datos de la tienda y Tu marca (tablero 10)", () => {
+describe("Ajustes: Datos de la tienda y Tu marca (tablero 10)", () => {
   /** Un PNG de 1 × 1 rosado: lo que se mira es su contenido, no su nombre. */
   const PNG = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4H8bwHwAE/wJ/l6pZhwAAAABJRU5ErkJggg==",
@@ -1061,7 +1061,7 @@ describe("la tienda de ejemplo", () => {
       .from(returnCase)
       .where(eq(returnCase.exchangeOrderId, trip?.id ?? ""))
     expect(kiaraCase?.pickupOn).toBe(tomorrow)
-    // «Lo que falta» (Configuración): Calzados Rosa vende, pero le falta la pasarela y probar a
+    // «Lo que falta» (Ajustes): Calzados Rosa vende, pero le falta la pasarela y probar a
     // Sofi, y soporte pide mirar la tienda (se responde en Equipo y repartidores).
     const overview = (await (
       await asYo("GET", `/api/stores/${DEMO_STORE_ID}/settings/summary`)

@@ -79,7 +79,9 @@ describe("mover una entrega", () => {
     expect(shipInput.parse({ agency: "  Shalom   Arequipa ", tracking: " 77812 " })).toEqual({
       agency: "Shalom Arequipa",
       tracking: "77812",
+      notify: true,
     })
-    expect(shipInput.parse({})).toEqual({ agency: null, tracking: null })
+    // «Que Sofi le avise» viene marcado si no se dice otra cosa.
+    expect(shipInput.parse({})).toEqual({ agency: null, tracking: null, notify: true })
   })
 })

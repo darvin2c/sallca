@@ -1849,7 +1849,7 @@ function zoneDistrict(method: Json, index: number): string {
   return ((method.zones as Json[])[index]!.districts as string[])[0]!
 }
 
-describe("el envío por distrito (lienzos «gestorIA · Configuración, de nuevo», tablero 7, y «Entregas con un mapa real»)", () => {
+describe("el envío por distrito (lienzos «gestorIA · Ajustes, de nuevo», tablero 7, y «Entregas con un mapa real»)", () => {
   const stores = `/api/stores/${storeId}`
   const GAMARRA = [-77.015, -12.0655]
 

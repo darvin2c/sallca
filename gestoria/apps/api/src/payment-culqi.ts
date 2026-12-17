@@ -209,7 +209,7 @@ export function culqi(fetcher: typeof fetch = fetch): CulqiAdapter {
         throw new StoreError(
           409,
           CULQI_REVOKED,
-          "Culqi ya no reconoce la llave secreta de la tienda. Vuelve a conectarla en Configuración › Integraciones › Culqi.",
+          "Culqi ya no reconoce la llave secreta de la tienda. Vuelve a conectarla en Ajustes › Integraciones › Culqi.",
         )
       if (response.status === 201) {
         const currency = body.currency ?? body.currency_code ?? ""

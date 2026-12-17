@@ -165,7 +165,11 @@ export function pendingOf(form: DraftForm, proposed: Proposed, accepted: Readonl
   const out = new Set<string>()
   if (proposed.name && !accepted.has("name") && same(form.name, proposed.name.value))
     out.add("name")
-  if (proposed.category && !accepted.has("category") && same(form.category, proposed.category.value))
+  if (
+    proposed.category &&
+    !accepted.has("category") &&
+    same(form.category, proposed.category.value)
+  )
     out.add("category")
   if (
     proposed.description &&
@@ -250,7 +254,13 @@ export function createBody(
   const answers = Object.fromEntries(
     Object.entries(form.answers)
       .filter(([key, text]) => text.trim() !== "" && template?.fields.some((f) => f.key === key))
-      .map(([key, text]) => [key, answerValue(template?.fields.find((f) => f.key === key), text)]),
+      .map(([key, text]) => [
+        key,
+        answerValue(
+          template?.fields.find((f) => f.key === key),
+          text,
+        ),
+      ]),
   )
   const cost = canCost ? readMoney(form.cost || "0", currency) : null
   return {

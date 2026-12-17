@@ -80,7 +80,7 @@ test("el Dueño sube el comprobante de un cobro sin pagar", async ({ page }) => 
   await expect(asking.getByText("Tu rol: Dueño · Calzados Rosa")).toBeVisible()
   await help.getByRole("button", { name: "Cerrar", exact: true }).click()
   await expect(help).toHaveCount(0)
-  // La dirección de antes, en español, lleva a Configuración › Plan.
+  // La dirección de antes, en español, lleva a Ajustes › Plan.
   await page.goto(`/s/${STORE_ID}/plan`)
   await expect(page.getByRole("heading", { name: "Plan y pagos" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Lo que se te cobró" })).toBeVisible()
@@ -336,7 +336,8 @@ test("la conversación que Sofi no atendió espera a una persona, con su motivo"
   // Inicio la cuenta para la Bandeja, que la dibujará con «Abrir Bandeja»: mientras no existe, no
   // se dibuja una línea sin su botón (tablero 5).
   const inicio = page.waitForResponse((r) => r.url().endsWith(`/api/stores/${STORE_ID}/home`))
-  await page.goto(BASE)
+  // Lo que espera de la tienda va en «Tu tienda», en la Bandeja.
+  await page.goto(`${BASE}/inbox?view=store`)
   const home = (await (await inicio).json()) as {
     waiting: { chats: { customer: string | null; reason: string | null }[] }
   }
@@ -345,12 +346,12 @@ test("la conversación que Sofi no atendió espera a una persona, con su motivo"
       expect.objectContaining({ customer: "Carla", reason: "Sofi está apagada" }),
     ]),
   )
-  await expect(page.getByRole("heading", { name: "Te toca" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Te toca en la tienda" })).toBeVisible()
   await noSideScroll(page)
   await shot(page, "inicio-escritorio")
   await page.setViewportSize(PHONE)
   await page.reload()
-  await expect(page.getByRole("heading", { name: "Te toca" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Te toca en la tienda" })).toBeVisible()
   await noSideScroll(page)
   await shot(page, "inicio-telefono")
 })
@@ -375,9 +376,9 @@ test("la entrada recuerda a quien entró, con su correo entero, y deja entrar co
   await page.getByLabel("Correo").fill(rosa.email)
   await page.getByLabel("Contraseña", { exact: true }).fill(KEY)
   await page.keyboard.press("Enter")
-  // La tienda abre en Inicio (tablero 5), con lo que le toca.
-  await expect(page).toHaveURL(/\/s\/[^/]+\/?$/)
-  await expect(page.getByRole("heading", { name: "Te toca" })).toBeVisible()
+  // La tienda abre en la Bandeja, el inicio, con lo que le toca.
+  await expect(page).toHaveURL(/\/s\/[^/]+\/inbox$/)
+  await expect(page.getByRole("tab", { name: /^Te toca/ })).toBeVisible()
   await noSideScroll(page)
   await shot(page, "tienda-telefono")
 

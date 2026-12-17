@@ -264,7 +264,7 @@ export async function removeDevice(appDb: Db, person: Person, input: z.infer<typ
   return { active: false }
 }
 
-/* --------------------------------------------- Configuración › Avisos al celular */
+/* --------------------------------------------- Ajustes › Avisos al celular */
 
 export const choicesInput = z.object({
   kinds: z.preprocess(
@@ -833,7 +833,7 @@ export function webPushSender(vapid: VapidKeys): PushSender {
       } catch (error) {
         const status = (error as { statusCode?: number }).statusCode
         // 404/410: el celular ya no existe. 403: se suscribió con otras claves VAPID; olvidarlo
-        // hace que Configuración lo muestre apagado y la persona lo vuelva a activar.
+        // hace que Ajustes lo muestre apagado y la persona lo vuelva a activar.
         if (status === 404 || status === 410 || status === 403) return { gone: true }
         throw error
       }

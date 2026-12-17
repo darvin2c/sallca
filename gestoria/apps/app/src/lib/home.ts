@@ -161,6 +161,10 @@ export type ToDoItem =
       when: "today"
       topicId: string
       orderId: string | null
+      /** El chat donde se anotó. */
+      conversationId: string
+      /** «Sofi no lo sabe: …»: una pregunta que se responde en su chat, no un reclamo. */
+      question: boolean
       number: string | null
       customer: string | null
       reason: string

@@ -125,8 +125,8 @@ const DEFAULTS = {
 
 /**
  * Lo que Sofi tiene puesto, si hay modelo para que responda, si la administración la detuvo y
- * las pruebas. Es la parte «Sofi» de Configuración: la lee quien la cambia (`configuracion`), no
- * Ventas ni soporte (`gestoria/AGENTS.md`: soporte mira Configuración sin Sofi).
+ * las pruebas. Es la parte «Sofi» de Ajustes: la lee quien la cambia (`configuracion`), no
+ * Ventas ni soporte (`gestoria/AGENTS.md`: soporte mira Ajustes sin Sofi).
  */
 export async function agentSettings(
   appDb: Db,
@@ -364,7 +364,7 @@ export async function saveSofiTasks(
 }
 
 /**
- * «Probar a Sofi» está en Configuración: sirve al ajustarla, no a diario. Por eso la abre y la
+ * «Probar a Sofi» está en Ajustes: sirve al ajustarla, no a diario. Por eso la abre y la
  * escribe quien cambia la configuración (lienzo «gestorIA como odentIA», tablero 10).
  */
 export async function newTestConversation(appDb: Db, person: Person, storeId: string) {
@@ -594,7 +594,7 @@ async function paymentsOfPhotosIn(
 }
 
 /**
- * Una conversación como la ve quien tiene `role`. La de «Probar a Sofi» es de Configuración: solo
+ * Una conversación como la ve quien tiene `role`. La de «Probar a Sofi» es de Ajustes: solo
  * la abre quien la cambia, aunque atender (`sales.handle`) abra las de verdad. Lo que costó el
  * modelo, solo con `reports.view`.
  */
@@ -804,9 +804,11 @@ async function viewIn(
       ...o,
       balance: balances.get(o.id) ?? unpaidBalance(o.totalCents),
     })),
-    // «teachable»: lo que Sofi no supo y quien responde puede enseñarle a Sofi (Configuración).
+    // «teachable»: lo que Sofi no supo y quien responde puede enseñarle a Sofi (Ajustes).
+    // Con su pedido: la marca del chat abre la misma ventana del reclamo que «Te toca».
     topics: topics.map(({ orderId, ...topic }) => ({
       ...topic,
+      orderId,
       teachable: can(role, "settings") && isTeachableTopic({ reason: topic.reason, orderId }),
     })),
     consentNotes: consents.map((c) => ({

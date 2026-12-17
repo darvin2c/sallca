@@ -1037,6 +1037,13 @@
       "when": 1797108740812,
       "tag": "0163_vender_en_la_tienda",
       "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1797452423719,
+      "tag": "0164_otro_producto",
+      "breakpoints": true
     }
   ]
 }

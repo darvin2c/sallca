@@ -1,4 +1,11 @@
-import { Button } from "@shared/ui"
+import {
+  Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@shared/ui"
 import {
   Attachment as AttachmentChip,
   AttachmentInfo,
@@ -28,10 +35,11 @@ import {
 } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
 import { useQuery } from "@tanstack/react-query"
-import { CornerDownLeft, FileText, Paperclip } from "lucide-react"
+import { ArrowUp, Paperclip, Plus } from "lucide-react"
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 import { type Chat, channels, type Draft } from "./inbox-chat"
 import { api } from "./lib/api"
+import { SofiOrb } from "./storefront/sofi-orb"
 
 /** Lo que WhatsApp, Instagram y Messenger aceptan como adjunto desde la Bandeja. */
 const ACCEPT =
@@ -53,6 +61,13 @@ function canDictate() {
  * el archivo y después el texto, cada uno con su `id`: si falla el texto, el reintento no repite el
  * archivo (la Bandeja lo quita al subirlo).
  */
+export type ComposerAction = {
+  label: string
+  icon: ReactNode
+  onSelect: () => void
+  disabled?: boolean
+}
+
 export function ReplyForm({
   chat,
   draft,
@@ -65,7 +80,8 @@ export function ReplyForm({
   onPickFile,
   onRemoveFile,
   uploadFile,
-  onTemplates,
+  actions = [],
+  handler,
 }: {
   chat: Chat
   draft: Draft | undefined
@@ -81,8 +97,13 @@ export function ReplyForm({
   onPickFile?: (file: File) => void
   onRemoveFile?: () => void
   uploadFile?: () => Promise<unknown>
-  /** Abre los mensajes aprobados de WhatsApp. */
-  onTemplates?: () => void
+  /**
+   * Lo del «+» (lienzo de la Bandeja): vender, pedirle el pago, su ubicación, el enlace de su
+   * pedido, un mensaje aprobado. Cada uno es la misma operación de siempre; aquí solo se agrupan.
+   */
+  actions?: ComposerAction[]
+  /** Quién atiende el chat, en la caja: «Sofi atiende» o «Atiendes tú», y tocarlo lo cambia. */
+  handler?: { label: string; sofi: boolean; onToggle: () => void; busy: boolean; hint: string }
 }) {
   const latest = useRef({ draft, needsTemplate, busy, file, uploadFile })
   latest.current = { draft, needsTemplate, busy, file, uploadFile }
@@ -190,7 +211,7 @@ export function ReplyForm({
                     placeholder={
                       file
                         ? "Agrega un texto, si quieres… (Enter envía)"
-                        : "Escribe una respuesta… (Enter envía, Mayús+Enter baja de línea)"
+                        : "Escribe la respuesta (Enter envía)"
                     }
                     value={field.state.value}
                     onChange={(e) => field.handleChange(e.target.value)}
@@ -208,6 +229,34 @@ export function ReplyForm({
                 </PromptInputBody>
                 <PromptInputFooter>
                   <PromptInputTools>
+                    {actions.length ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <PromptInputButton
+                              title="Más acciones: vender, pedir el pago…"
+                              aria-label="Más acciones"
+                              className="rounded-full border max-sm:size-11"
+                            />
+                          }
+                        >
+                          <Plus className="size-4" aria-hidden />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" side="top" className="min-w-60">
+                          {actions.map((item) => (
+                            <DropdownMenuItem
+                              key={item.label}
+                              className="min-h-11 gap-2"
+                              disabled={item.disabled}
+                              onClick={item.onSelect}
+                            >
+                              {item.icon}
+                              {item.label}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
                     {onPickFile ? (
                       <>
                         <PromptInputButton
@@ -234,25 +283,38 @@ export function ReplyForm({
                         />
                       </>
                     ) : null}
-                    {onTemplates ? (
-                      <PromptInputButton
-                        title="Mensajes aprobados de WhatsApp"
-                        className="max-sm:min-h-11 max-sm:min-w-11"
-                        onClick={onTemplates}
+                    {handler ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-pressed={!handler.sofi}
+                        title={handler.hint}
+                        disabled={handler.busy}
+                        onClick={handler.onToggle}
+                        className={cn(
+                          "min-h-11 rounded-full px-3 text-[13px] sm:min-h-8",
+                          handler.sofi
+                            ? "bg-agent-soft text-foreground hover:bg-agent-soft/80"
+                            : "bg-muted text-foreground",
+                        )}
                       >
-                        <FileText className="size-4" aria-hidden />
-                        <span className="max-sm:sr-only">Mensaje aprobado</span>
-                      </PromptInputButton>
+                        {handler.sofi ? <SofiOrb size={16} mood="happy" /> : null}
+                        {handler.label}
+                      </Button>
                     ) : null}
+                  </PromptInputTools>
+                  <div className="flex items-center gap-1">
                     {canDictate() ? (
                       <SpeechInput
                         key={sent}
                         lang="es-PE"
                         size="icon-sm"
                         variant="ghost"
+                        // Gris, como los demás: el único botón de color es enviar.
+                        className="bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground max-sm:size-11"
                         aria-label="Dictar la respuesta"
                         title="Dictar la respuesta"
-                        className="max-sm:size-11"
                         onTranscriptionChange={(said) =>
                           field.handleChange(
                             text.trim() ? `${text.trimEnd()} ${said.trim()}` : said.trim(),
@@ -260,17 +322,16 @@ export function ReplyForm({
                         }
                       />
                     ) : null}
-                  </PromptInputTools>
-                  <PromptInputSubmit
-                    size="sm"
-                    aria-label={label}
-                    title={`${label} (Enter)`}
-                    className="min-h-11 gap-1.5 px-3 sm:min-h-8"
-                    disabled={sending || busy}
-                  >
-                    Responder
-                    <CornerDownLeft className="size-3.5 max-sm:hidden" aria-hidden />
-                  </PromptInputSubmit>
+                    <PromptInputSubmit
+                      size="icon-sm"
+                      aria-label={label}
+                      title={`${label} (Enter)`}
+                      className="size-11 rounded-full sm:size-9"
+                      disabled={sending || busy}
+                    >
+                      <ArrowUp className="size-4" aria-hidden />
+                    </PromptInputSubmit>
+                  </div>
                 </PromptInputFooter>
               </PromptInput>
             )}

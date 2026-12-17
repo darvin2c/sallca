@@ -314,10 +314,10 @@ test("la vitrina anuncia lo de la variante elegida y su carrito cobra lo que arm
     await panel.getByRole("textbox", { name: "Mensaje de la clienta (prueba)" }).fill("Hola")
     await page
       .getByRole("navigation", { name: "Principal" })
-      .getByRole("link", { name: "Inicio" })
+      .getByRole("link", { name: "Bandeja" })
       .click()
     await expect(page.getByRole("alertdialog", { name: "¿Salir sin guardar?" })).toHaveCount(0)
-    await expect(page).toHaveURL(new RegExp(`${BASE}/?$`))
+    await expect(page).toHaveURL(new RegExp(`${BASE}/inbox$`))
   } finally {
     await json("PATCH", `${STORE}/products/${product.id}`, { quantityPrices: [], promotions: [] })
   }

@@ -71,7 +71,7 @@ import { shrinkPhoto } from "./parts"
 import { StoreHeader, useStoreContext } from "./stores"
 
 /**
- * Configuración › Cobros (lienzos «gestorIA · Cobros en tres formas» y «gestorIA · Cobros sin
+ * Ajustes › Cobros (lienzos «gestorIA · Cobros en tres formas» y «gestorIA · Cobros sin
  * país»): tres bloques numerados en el mismo orden en que Sofi ofrece:
  * 1. En línea (se confirma solo) — la clienta paga en la vitrina con la pasarela de la tienda: una
  *    sola, con su estado, o «Elige tu pasarela».

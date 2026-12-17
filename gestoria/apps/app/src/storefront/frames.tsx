@@ -5,7 +5,7 @@ import { initials } from "../lib/storefront"
 import "./storefront.css"
 import { type SofiMood, SofiOrb } from "./sofi-orb"
 
-export { SofiOrb, type SofiMood }
+export { type SofiMood, SofiOrb }
 
 /**
  * Lo que enmarca la vitrina (prototipo aprobado, `storefront/frames.tsx`): la marca de la tienda,

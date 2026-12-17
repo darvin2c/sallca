@@ -22,7 +22,7 @@ import { NOTICE_HELP, NOTICE_LABEL, NoticeText } from "./notice"
 /**
  * «Kevin no viene hoy» (lienzo de Despachos, decisión 20; tablero 09): gestorIA reparte sus
  * entregas de hoy (a otro que tiene lugar lo que cabe, lo demás al día siguiente que reparte, en
- * la misma franja) y lo muestra; nada se mueve hasta que una persona confirma «Hacerlo así». Lo
+ * la misma franja) y lo muestra; nada se mueve hasta que una persona confirma «Mover las entregas así». Lo
  * abren el ⋯ de «Por repartidor» y el ⋯ del cajón de una de sus entregas, con `?not_coming=<id>`.
  * Cada entrega se mueve con «Pasar a…», la misma operación del pedido, y «Que Sofi le avise» viene
  * marcada para las que cambian de día, con su texto a la vista.
@@ -66,7 +66,7 @@ function useRefresh() {
 }
 
 /**
- * Lo que propone gestorIA y «Hacerlo así», para el cajón y para la propuesta en la columna de
+ * Lo que propone gestorIA y «Mover las entregas así», para el cajón y para la propuesta en la columna de
  * «Repartidores»: la misma consulta, el mismo aviso y el mismo mensaje al terminar.
  */
 function useNoShow(courierId: string, onDone: () => void) {
@@ -173,7 +173,7 @@ function NoShowDrawer({ courierId, onClose }: { courierId: string; onClose: () =
             : undefined
       }
       isLoading={plan.isPending}
-      submitLabel="Hacerlo así"
+      submitLabel="Mover las entregas así"
       hideSubmit={!data || data.absent}
       secondaryAction={
         data?.absent
@@ -252,7 +252,7 @@ function NoShowDrawer({ courierId, onClose }: { courierId: string; onClose: () =
 /**
  * «Kevin no viene hoy» sobre su columna de «Repartidores» (prototipo r5 de Despachos): lo que
  * propone gestorIA se lee donde están sus entregas, sin tapar el tablero, y nada se mueve hasta
- * «Hacerlo así». Es la misma propuesta y la misma operación del cajón.
+ * «Mover las entregas así». Es la misma propuesta y la misma operación del cajón.
  */
 export function NoShowInline({ courierId, onClose }: { courierId: string; onClose: () => void }) {
   const { plan, data, name, today, apply, confirm, otherDay } = useNoShow(courierId, onClose)
@@ -364,7 +364,7 @@ export function NoShowInline({ courierId, onClose }: { courierId: string; onClos
               disabled={busy}
               onClick={() => void confirm(otherDay.length ? notify : false).catch(() => {})}
             >
-              {busy ? "Guardando…" : "Hacerlo así"}
+              {busy ? "Guardando…" : "Mover las entregas así"}
             </Button>
           )
         ) : null}

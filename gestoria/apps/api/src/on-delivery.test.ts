@@ -393,9 +393,9 @@ describe("la regla única «¿se puede al recibir?»", () => {
   })
 })
 
-/* -------------------------------------------------------- la política en Configuración */
+/* -------------------------------------------------------- la política en Ajustes */
 
-describe("la política en Configuración › Cobros", () => {
+describe("la política en Ajustes › Cobros", () => {
   it("sin guardar vale la de siempre, con las zonas de Entregas y su marca de hoy", async () => {
     const screen = await call("rosa", "GET", `${base}/on-delivery-policy`)
     expect(screen.status).toBe(200)

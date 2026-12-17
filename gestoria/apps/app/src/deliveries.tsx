@@ -37,6 +37,7 @@ import { CalendarClock, CircleAlert, Plus, Trash2 } from "lucide-react"
 import { type ReactNode, useEffect, useId, useState } from "react"
 import { z } from "zod"
 import { MoneyInput } from "./fields"
+import { actionDone, actionName } from "./lib/action-words"
 import { api } from "./lib/api"
 import { CASH_KEY } from "./lib/cash"
 import { plural } from "./lib/customers"
@@ -72,7 +73,13 @@ import {
   readMoney,
 } from "./lib/store"
 import { ActionForm, type Destination, useInDrawer } from "./order/drawer"
-import { NOTICE_HELP, NOTICE_LABEL, NoticeText, useNoticePreview } from "./order/notice"
+import {
+  NOTICE_HELP,
+  NOTICE_LABEL,
+  NoticeField,
+  NoticeText,
+  useNoticePreview,
+} from "./order/notice"
 import { FactList, FactRow, ReceiptCheckNote, ReceiptImage, shrinkPhoto } from "./parts"
 import { useStoreContext } from "./stores"
 
@@ -274,8 +281,9 @@ export function DeliveryStepForm({
       )
     case "elegir":
       return <MoveDialog target={target} onClose={onClose} choose />
+    // Elegir o cambiar el repartidor es la misma ventana que «Cambiar el día», con quién lo lleva.
     case "courier":
-      return <CourierDialog target={target} onClose={onClose} />
+      return <MoveDialog target={target} onClose={onClose} choose />
     case "notify":
       return <NoticeDialog target={target} onClose={onClose} />
     default:
@@ -679,10 +687,16 @@ function ShipDialog({
       agency: target.agency ? (known ? target.agency : NEW) : "",
       otherAgency: known ? "" : (target.agency ?? ""),
       tracking: target.tracking ?? "",
+      notify: true,
     },
     validators: {
       onSubmit: z
-        .object({ agency: z.string(), otherAgency: z.string(), tracking: z.string() })
+        .object({
+          agency: z.string(),
+          otherAgency: z.string(),
+          tracking: z.string(),
+          notify: z.boolean(),
+        })
         .superRefine((value, ctx) => {
           // Después, se anota al menos una de las dos cosas.
           if (later && !chosenAgency(value) && !value.tracking.trim())
@@ -696,8 +710,12 @@ function ShipDialog({
     onSubmit: async ({ value }) => {
       await action.mutateAsync({
         path: later ? "shipping" : "shipped",
-        body: { agency: parcel ? chosenAgency(value) : "", tracking: value.tracking },
-        done: later ? "Envío anotado" : "En camino",
+        body: {
+          agency: parcel ? chosenAgency(value) : "",
+          tracking: value.tracking,
+          ...(later ? {} : { notify: value.notify }),
+        },
+        done: actionDone(later ? "shipping" : "shipped"),
       })
     },
   })
@@ -706,6 +724,18 @@ function ShipDialog({
       key === "agency" && form.state.values.agency === NEW ? "otherAgency" : undefined,
   })
   const otherAgency = useStore(form.store, (s) => s.values.agency) === NEW
+  const shipValues = useStore(form.store, (s) => s.values)
+  // «Va en camino»: lo que le llega, con la agencia y el número que se anotan (no al corregirlos).
+  const shipPreview = useNoticePreview(
+    { order: target.id },
+    later
+      ? null
+      : {
+          type: "shipped",
+          agency: parcel ? chosenAgency(shipValues) || null : null,
+          tracking: shipValues.tracking.trim() || null,
+        },
+  )
   // Por agencia no se envía sin el total pagado (el servidor también lo rechaza: `NOT_PAID`).
   const unpaid = parcel && !later && !target.balance.paid
   const missing =
@@ -714,7 +744,7 @@ function ShipDialog({
     <ActionForm
       {...surface}
       submitDisabled={unpaid}
-      title={later ? `Envío por agencia · ${target.number}` : `El pedido ${target.number} salió`}
+      title={actionName(later ? "shipping" : "shipped")}
       description={
         later
           ? "La agencia y el número de envío que te dio. Con el número, cualquiera lo sigue en la página de la agencia."
@@ -722,7 +752,7 @@ function ShipDialog({
             ? "Pasa a «En camino». Anota con qué agencia va; el número de envío lo puedes anotar después."
             : "Pasa a «En camino». Si tiene número de envío, anótalo."
       }
-      submitLabel={later ? "Guardar" : "Salió"}
+      submitLabel={actionName(later ? "shipping" : "shipped")}
     >
       <FieldGroup className="gap-3">
         {unpaid ? (
@@ -761,6 +791,11 @@ function ShipDialog({
             />
           )}
         </form.AppField>
+        {later ? null : (
+          <form.AppField name="notify">
+            {(field) => <NoticeField field={field} preview={shipPreview} />}
+          </form.AppField>
+        )}
       </FieldGroup>
     </ActionForm>
   )
@@ -809,6 +844,7 @@ function DeliverDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
         target.change?.paysWithCents && target.change.paysWithCents >= due
           ? moneyInput(target.change.paysWithCents, cur)
           : "",
+      notify: true,
     },
     validators: {
       onSubmit: z
@@ -816,6 +852,7 @@ function DeliverDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
           lines: z.array(z.object({ key: z.number(), methodId: z.string(), amount: z.string() })),
           voucher: z.custom<File | null>(),
           tendered: z.string(),
+          notify: z.boolean(),
         })
         .superRefine((value, ctx) => {
           // Sin todo el pago no se entrega: lo anotado es justo lo que falta, sin el vuelto.
@@ -836,15 +873,18 @@ function DeliverDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
     },
     onSubmit: async ({ value }) => {
       const tendered = cashOnly(value.lines) ? readMoney(value.tendered, cur) : null
-      const body = charge
-        ? { payments: filledOf(value.lines), ...(tendered ? { tenderedCents: tendered } : {}) }
-        : {}
+      const body = {
+        notify: value.notify,
+        ...(charge
+          ? { payments: filledOf(value.lines), ...(tendered ? { tenderedCents: tendered } : {}) }
+          : {}),
+      }
       if (charge && value.voucher) {
         const data = new FormData()
         data.set("datos", JSON.stringify(body))
         data.set("voucher", await shrinkPhoto(value.voucher))
-        await action.mutateAsync({ path: "delivered", form: data, done: "Entregado" })
-      } else await action.mutateAsync({ path: "delivered", body, done: "Entregado" })
+        await action.mutateAsync({ path: "delivered", form: data, done: actionDone("delivered") })
+      } else await action.mutateAsync({ path: "delivered", body, done: actionDone("delivered") })
     },
   })
   const surface = useFormSurface(form, {
@@ -863,18 +903,13 @@ function DeliverDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
   const card = filledOf(lines).some(
     (line) => methods.find((m) => m.id === line.methodId)?.typeCode === "48",
   )
+  const deliverPreview = useNoticePreview({ order: target.id }, { type: "delivered" })
 
   return (
     <ActionForm
       {...surface}
       isLoading={charge && options.isPending}
-      title={
-        pending > 0
-          ? `Antes de entregar · ${target.number}`
-          : charge
-            ? `Cobrar ${money(due, cur)} y entregar`
-            : `El pedido ${target.number} llegó`
-      }
+      title={actionName("delivered")}
       description={
         pending > 0
           ? `Hay un pago de ${money(pending, cur)} por confirmar. Sin pago confirmado no se entrega: mira la captura y confírmalo aquí mismo; si no coincide, dilo en el pedido.`
@@ -884,7 +919,9 @@ function DeliverDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
               : `Anota lo que cobraste y con qué: queda a nombre de quien lo llevó.`
             : "Pasa a «Entregado»."
       }
-      submitLabel={charge ? `Cobré ${money(sum, cur)} y entregué` : "Entregado"}
+      submitLabel={
+        charge ? `${actionName("delivered")} · cobré ${money(sum, cur)}` : actionName("delivered")
+      }
       // Con un pago por confirmar, o sin un medio para cobrar en la puerta, todavía no se entrega.
       submitDisabled={pending > 0 || (charge && methods.length === 0)}
     >
@@ -894,8 +931,7 @@ function DeliverDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
         <FieldGroup className="gap-3">
           {methods.length === 0 && !options.isPending ? (
             <p className="text-sm text-warning">
-              La tienda no tiene un medio para cobrar al recibir. Agrégalo en Configuración, en
-              Cobros.
+              La tienda no tiene un medio para cobrar al recibir. Agrégalo en Ajustes, en Cobros.
             </p>
           ) : null}
           <form.AppField name="lines" mode="array">
@@ -1037,6 +1073,12 @@ function DeliverDialog({ target, onClose }: { target: DeliveryTarget; onClose: (
           </p>
         </FieldGroup>
       ) : null}
+      {/* «Fue entregado»: se ve antes y se puede no enviar (con lo que falta pagar, no se entrega). */}
+      {pending > 0 ? null : (
+        <form.AppField name="notify">
+          {(field) => <NoticeField field={field} preview={deliverPreview} />}
+        </form.AppField>
+      )}
     </ActionForm>
   )
 }
@@ -1089,7 +1131,7 @@ function PendingPayments({ target }: { target: DeliveryTarget }) {
                 payment.check || payment.repeated.length ? `${checkId}-${payment.id}` : undefined
               }
             >
-              Ver y confirmar
+              {actionName("confirm")}
             </Button>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -1181,9 +1223,7 @@ function MissedDialog({ target, onClose }: { target: DeliveryTarget; onClose: ()
               ? { said: value.said.trim() }
               : {}),
         },
-        done: away
-          ? `Vuelve a salir ${dayName(value.day, today)}`
-          : "No se entregó: vuelve a la tienda",
+        done: actionDone("not_delivered"),
       })
     },
   })
@@ -1206,9 +1246,9 @@ function MissedDialog({ target, onClose }: { target: DeliveryTarget; onClose: ()
     <ActionForm
       {...surface}
       isLoading={isPending}
-      title={`No se entregó · ${target.number} ${target.customerName}`}
-      description="Nada se anula y lo pagado sigue pagado."
-      submitLabel={back ? "Vuelve a la tienda" : `Sale ${dayName(values.day, today)}`}
+      title={actionName("not_delivered")}
+      description={`${back ? "Vuelve a la tienda" : `Sale ${dayName(values.day, today)}`}. Nada se anula y lo pagado sigue pagado.`}
+      submitLabel={actionName("not_delivered")}
     >
       <FieldGroup>
         <form.AppField name="motive">
@@ -1324,10 +1364,6 @@ function MissedDialog({ target, onClose }: { target: DeliveryTarget; onClose: ()
 }
 
 /** «Pasar a hoy», «Pasar a mañana», «Pasar al jue 27»: corto, que entre en el botón del celular. */
-function moveLabel(day: string, today: string): string {
-  const name = dayName(day, today)
-  return ["hoy", "mañana"].includes(name) ? `Pasar a ${name}` : `Pasar al ${formatDayShort(day)}`
-}
 
 /**
  * «Pasar a…»: otro día, otra franja u otro repartidor, sin anular nada. Con «Que Sofi le avise»
@@ -1422,7 +1458,7 @@ function MoveForm({
           // El aviso es del día o la franja nuevos: a quién lo lleva no se le avisa.
           notify: value.notify && moved,
         },
-        done: choose ? "Listo: ya tiene cómo sale" : `Sale ${dayName(value.day, today)}`,
+        done: actionDone(choose ? "courier" : "reschedule"),
       })
     },
   })
@@ -1487,35 +1523,16 @@ function MoveForm({
     <ActionForm
       {...surface}
       inlineButtons={confirming}
-      title={
-        choose
-          ? "Elegir cómo sale"
-          : confirming
-            ? `Pasar a ${toWhom}`
-            : // El pedido está a la vista (al lado, o en la cabecera): no se repite aquí.
-              "Otro día u horario"
-      }
+      // El mismo nombre que su botón en «Te toca» y en el ⋯; adónde va, en la descripción.
+      title={actionName(choose ? "courier" : "reschedule")}
       description={
         choose
-          ? "Elige quién lo lleva, otra franja u otro día."
+          ? `Elige quién lo lleva, otra franja u otro día. Queda: ${toWhom}.`
           : confirming
-            ? destination
-              ? "Lo soltaste ahí, pero todavía no se movió."
-              : "Todavía no se movió. Confírmalo o elige otro."
-            : target.deliverOn
-              ? `Ahora sale ${dayName(target.deliverOn, today)}${target.slot ? `, ${target.slot.label}` : ""}. Elige cuándo va: nada se anula.`
-              : "Elige cuándo sale: nada se anula."
+            ? `${destination ? "Lo soltaste ahí, pero todavía no se movió." : "Todavía no se movió."} Queda: ${toWhom}.`
+            : `${target.deliverOn ? `Ahora sale ${dayName(target.deliverOn, today)}${target.slot ? `, ${target.slot.label}` : ""}. ` : ""}Nada se anula. Queda: ${toWhom}.`
       }
-      // El botón dice qué hace y con quién: «Pasar a Lucía Torres, hoy 9–13 h».
-      submitLabel={
-        choose && !moved
-          ? courierName
-            ? `Sale con ${courierName}`
-            : "Guardar cómo sale"
-          : courierName
-            ? `Pasar a ${courierName}, ${when}`
-            : `${moveLabel(values.day, today)}${slot ? `, ${slot.label}` : ""}`
-      }
+      submitLabel={actionName(choose ? "courier" : "reschedule")}
     >
       <FieldGroup>
         {confirming ? (
@@ -1574,63 +1591,6 @@ function MoveWarning({ children }: { children: ReactNode }) {
       <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
       <span>{children}</span>
     </p>
-  )
-}
-
-/** «Cambiar repartidor»: reasigna la entrega, así que va en cajón aunque haya columna lateral. */
-function CourierDialog({ target, onClose }: { target: DeliveryTarget; onClose: () => void }) {
-  const { couriers, isPending } = useDeliveryOptions()
-  const action = useDeliveryAction(target.id, onClose)
-  const form = useAppForm({
-    defaultValues: { courier: { choice: courierInitial(target, couriers), name: "" } },
-    validators: {
-      onSubmit: z
-        .object({ courier: courierShape })
-        .superRefine((value, ctx) => checkCourier(value.courier, ctx)),
-    },
-    onSubmit: async ({ value }) => {
-      // Sin cambiar a nadie no hay nada que guardar: se cierra sin llamar al servidor.
-      const changed = courierBody(value.courier, courierInitial(target, couriers))
-      if (!("courier" in changed)) return onClose()
-      const pick = changed.courier
-      await action.mutateAsync({
-        path: "courier",
-        body: { courier: pick },
-        done: pick ? "Repartidor cambiado" : "Sin repartidor",
-      })
-    },
-  })
-  const surface = useFormSurface(form)
-  const { store } = useStoreContext()
-  const today = storeToday(store.timeZone)
-  const places = useCourierPlaces(
-    target.id,
-    target.deliverOn && target.deliverOn > today ? target.deliverOn : today,
-    target.slot,
-  )
-  return (
-    <ActionForm
-      {...surface}
-      isLoading={isPending}
-      title="Cambiar repartidor"
-      description={
-        target.courierName
-          ? `Ahora lo lleva ${target.courierName}. Lo que cobre en la puerta queda a nombre de quien lo lleve.`
-          : "Todavía no lo lleva nadie. Lo que cobre en la puerta queda a nombre de quien lo lleve."
-      }
-      submitLabel="Guardar"
-    >
-      <form.AppField name="courier">
-        {() => (
-          <CourierField
-            couriers={couriers}
-            target={target}
-            places={places.data?.couriers}
-            slotted={target.slot !== null}
-          />
-        )}
-      </form.AppField>
-    </ActionForm>
   )
 }
 
@@ -1708,7 +1668,7 @@ interface MoveOption {
  * armadas (otro repartidor el mismo día, en su franja, con su cupo; o mañana con el mismo), y al
  * elegir una, «Pasar a Lucía Torres, hoy 14–18 h» con Confirmar, «Elegir otro» y «Dejarlo como
  * estaba». Nada se mueve antes de confirmar. Soltada en Despachos (`destination`) llega ya elegida.
- * Otro día u otra franja: «Otro día u horario…» abre el formulario entero en su cajón.
+ * Otro día u otra franja: «Elegir otro día» abre el formulario entero en su cajón.
  */
 export function QuickMove({
   order,
@@ -1812,16 +1772,14 @@ export function QuickMove({
           : {}),
         notify: notify && moved,
       },
-      done: `Listo: ${label(picked).replace("Pasar a", "pasó a")}`,
+      done: actionDone("reschedule"),
     })
   }
   // El título y la explicación van en la cabecera de su caja (una sola vez); la × la cierra sin mover
   // nada, así que no hay otro «Cancelar».
-  const head = picked ? label(picked) : "Pasar a…"
+  const head = actionName("reschedule")
   const explain = picked
-    ? destination
-      ? "Lo soltaste ahí, pero todavía no se movió. Confírmalo o elige otro."
-      : "Todavía no se movió. Confírmalo o elige otro."
+    ? `${label(picked)}. ${destination ? "Lo soltaste ahí, pero todavía no se movió." : "Todavía no se movió."} Confírmalo o elige otro.`
     : "Elige a quién o qué día. Nada se mueve hasta que confirmes."
   const setHead = drawer.setHead
   useEffect(() => {
@@ -1919,7 +1877,7 @@ export function QuickMove({
               <CalendarClock aria-hidden className="size-4" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="font-medium">Otro día u horario</span>
+              <span className="font-medium">Elegir otro día</span>
               <span className="text-xs text-muted-foreground">Elige el día, la franja y quién</span>
             </span>
           </button>

@@ -33,7 +33,7 @@ const WORDS: Record<string, string> = {
   vuelta: "callback",
 }
 
-/** Lo que estaba en el menú del día y se mudó a Configuración. */
+/** Lo que estaba en el menú del día y se mudó a Ajustes. */
 const MOVED: Record<string, string> = {
   "pagos-y-entregas": "settings/payment-methods",
   equipo: "settings/team",
@@ -117,7 +117,7 @@ export function currentPath(href: string): string | null {
 function currentRoute(path: string, tail: string): string | null {
   const parts = path.split("/").slice(1)
   const [first] = parts
-  // Sofi salió de Configuración; también conserva los enlaces de antes, en español.
+  // Sofi salió de Ajustes; también conserva los enlaces de antes, en español.
   if (
     (first === "s" || first === "tiendas") &&
     parts[1] &&
@@ -126,7 +126,7 @@ function currentRoute(path: string, tail: string): string | null {
     (parts.length === 4 || (parts.length === 5 && parts[4] === ""))
   )
     return `/s/${parts[1]}/sofi${tail}`
-  // Lo que se mudó a Configuración, también con la tienda ya en inglés (`/s/<id>/pagos-y-entregas`).
+  // Lo que se mudó a Ajustes, también con la tienda ya en inglés (`/s/<id>/pagos-y-entregas`).
   if (first === "s" && parts.length === 3 && parts[2] && MOVED[parts[2]])
     return `/s/${parts[1]}/${MOVED[parts[2]]}${tail}`
   if (!first || !FIRST.has(first)) return null

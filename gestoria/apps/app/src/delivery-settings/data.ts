@@ -87,7 +87,7 @@ export function backgroundLoader(codes: string[], version: string) {
   }
 }
 
-/** Después de guardar: Entregas, lo que falta en Configuración y lo que dice Sofi. */
+/** Después de guardar: Entregas, lo que falta en Ajustes y lo que dice Sofi. */
 export function useRefresh(storeId: string) {
   const queryClient = useQueryClient()
   return async () => {

@@ -321,7 +321,11 @@ function CredentialsForm({
           </form.AppField>
           <form.AppField name="solUser">
             {(field) => (
-              <field.TextField label="Usuario secundario" maxLength={50} inputClassName="rounded-lg" />
+              <field.TextField
+                label="Usuario secundario"
+                maxLength={50}
+                inputClassName="rounded-lg"
+              />
             )}
           </form.AppField>
           <form.AppField name="solPassword">
@@ -456,9 +460,9 @@ function AutosavedSettings({
           ))}
         </div>
         <p className="text-xs text-muted-foreground">
-          Cada serie tiene 4 caracteres: las de boletas y sus notas empiezan con B; las de
-          facturas y sus notas, con F. Emitay asigna el correlativo (hasta 8 dígitos). Si ya
-          emites en otro sistema, usa series distintas para que los números no se crucen.
+          Cada serie tiene 4 caracteres: las de boletas y sus notas empiezan con B; las de facturas
+          y sus notas, con F. Emitay asigna el correlativo (hasta 8 dígitos). Si ya emites en otro
+          sistema, usa series distintas para que los números no se crucen.
         </p>
       </TaxSettingsSection>
       <TaxSettingsSection title="Cuándo sale">

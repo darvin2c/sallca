@@ -36,7 +36,7 @@ import {
 import { type ReactNode, useContext, useEffect, useState } from "react"
 import { AnnotateCartContext } from "./inbox-cart"
 import { type Chat, channels, dayWords } from "./inbox-chat"
-import { ReviewPaymentContext } from "./inbox-panel"
+import { ANSWER, actionName } from "./lib/action-words"
 import { api } from "./lib/api"
 import { receiptWords } from "./lib/message-delivery"
 import type { ConversationMessage, ConversationView, WhatsAppBit } from "./lib/sofi"
@@ -58,8 +58,9 @@ export type ThreadMark = {
   /** Se está respondiendo ahora: el mensaje y la marca se ven activos. */
   active?: boolean
   onAnswer?: () => void
-  /** «Ya está resuelto»: se desmarca sin escribirle (lo resolvieron por otro lado). */
-  onResolve?: () => void
+  /** Abre su ventana (un reclamo): el mismo botón que su «Te toca». */
+  onOpen?: () => void
+  openLabel?: string
 }
 
 /** El id del mensaje en la página, para llevar la vista a la pregunta que se responde. */
@@ -240,24 +241,19 @@ function QuestionMark({ mark }: { mark: ThreadMark }) {
   return (
     <div
       className={cn(
-        "flex w-full max-w-[min(100%,40rem)] flex-col gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-[13px] text-foreground",
-        mark.active && "border-warning ring-2 ring-warning/30",
+        "flex w-full max-w-[min(100%,40rem)] flex-col gap-2 rounded-xl bg-muted px-3 py-2.5 text-[13px] text-foreground",
+        mark.active && "ring-2 ring-inset ring-primary",
       )}
     >
       <p className="flex items-start gap-2.5 text-pretty">
-        <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-[2px] bg-warning" />
+        <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
         <span className="min-w-0 flex-1">{mark.text}</span>
       </p>
-      {mark.onAnswer || mark.onResolve ? (
+      {mark.onAnswer || mark.onOpen ? (
         <div className="flex flex-wrap justify-end gap-2">
-          {mark.onResolve ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="min-h-11 sm:min-h-8"
-              onClick={mark.onResolve}
-            >
-              Ya está resuelto
+          {mark.onOpen ? (
+            <Button size="sm" className="min-h-11 sm:min-h-8" onClick={mark.onOpen}>
+              {mark.openLabel}
             </Button>
           ) : null}
           {mark.onAnswer ? (
@@ -268,7 +264,7 @@ function QuestionMark({ mark }: { mark: ThreadMark }) {
               aria-pressed={mark.active}
               onClick={mark.onAnswer}
             >
-              {mark.active ? "Respondiendo abajo" : "Responder"}
+              {mark.active ? "Respondiendo abajo" : ANSWER}
             </Button>
           ) : null}
         </div>
@@ -323,12 +319,11 @@ function InboxMessage({
         className={cn(
           "gap-1 px-3.5 py-2 shadow-xs",
           fromCustomer && "rounded-2xl rounded-bl-md border bg-card",
-          asked && "border-warning/60 bg-warning/5",
-          asked?.active && "border-warning ring-2 ring-warning/30",
+          asked?.active && "ring-2 ring-inset ring-primary",
           bySofi &&
-            "group-[.is-user]:rounded-2xl group-[.is-user]:rounded-br-md group-[.is-user]:border group-[.is-user]:border-agent-border group-[.is-user]:bg-agent-soft",
+            "group-[.is-user]:rounded-2xl group-[.is-user]:rounded-br-md group-[.is-user]:bg-agent-soft",
           m.author === "person" &&
-            "group-[.is-user]:rounded-2xl group-[.is-user]:rounded-br-md group-[.is-user]:border group-[.is-user]:border-primary/20 group-[.is-user]:bg-primary/10",
+            "group-[.is-user]:rounded-2xl group-[.is-user]:rounded-br-md group-[.is-user]:bg-primary/10",
         )}
       >
         {bySofi ? (
@@ -407,13 +402,12 @@ function PaymentStrip({
   currency: string
 }) {
   const drawer = useOrderDrawer()
-  const review = useContext(ReviewPaymentContext)
   const amount = money(payment.amountCents, currency)
   if (payment.status === "to_confirm")
     return (
-      <div className="flex flex-col gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-[13px] text-foreground">
+      <div className="flex flex-col gap-2 rounded-xl bg-muted px-3 py-2 text-[13px] text-foreground">
         <p className="flex items-start gap-2.5 text-pretty">
-          <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-[2px] bg-warning" />
+          <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
           <span className="min-w-0 flex-1">
             Pago de <strong>{amount}</strong> para {payment.orderNumber} ·{" "}
             <strong>por confirmar</strong>
@@ -424,13 +418,12 @@ function PaymentStrip({
             <Button
               size="sm"
               className="min-h-11 sm:min-h-8"
+              // La misma ventana de «Confirmar el pago» que abre «Te toca» del pedido.
               onClick={() =>
-                review
-                  ? review(payment.orderId)
-                  : drawer.open(payment.orderId, "confirm", { payment: payment.paymentId })
+                drawer.open(payment.orderId, "confirm", { payment: payment.paymentId })
               }
             >
-              Confirmar pago
+              {actionName("confirm")}
             </Button>
           </div>
         ) : null}

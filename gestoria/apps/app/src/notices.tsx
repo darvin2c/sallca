@@ -48,7 +48,7 @@ type DeviceState =
   | "no-disponible"
   | "sin-revisar"
 
-/** Cómo está este celular y lo que se puede hacer con él. Lo comparten la tarjeta y Configuración. */
+/** Cómo está este celular y lo que se puede hacer con él. Lo comparten la tarjeta y Ajustes. */
 function useThisDevice() {
   const [state, setState] = useState<DeviceState>("cargando")
   const [busy, setBusy] = useState<"activando" | "apagando" | null>(null)
@@ -219,12 +219,12 @@ export function InstallCard() {
   )
 }
 
-/* ---------------------------------------------- Configuración › Avisos al celular */
+/* ---------------------------------------------- Ajustes › Avisos al celular */
 
 const CHOICES_KEY = (storeId: string) => ["avisos", storeId] as const
 
 /**
- * Configuración › Avisos al celular (tablero 15): cómo está este celular, con «Apagar en este
+ * Ajustes › Avisos al celular (tablero 15): cómo está este celular, con «Apagar en este
  * celular», y qué le llega a la persona, entre lo que su rol puede resolver. Lo que elige vale en
  * todos sus celulares; cada celular se activa una vez. Cada interruptor guarda al momento.
  */

@@ -232,7 +232,9 @@ export interface ConversationView {
     reason: string
     said: string | null
     messageId: string | null
-    /** Lo que Sofi no supo y quien responde puede enseñarle (con permiso de Configuración). */
+    /** Su pedido, si es de uno: su marca abre la misma ventana que «Te toca». */
+    orderId?: string | null
+    /** Lo que Sofi no supo y quien responde puede enseñarle (con permiso de Ajustes). */
     teachable?: boolean
     createdAt: string
   }[]

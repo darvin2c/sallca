@@ -155,7 +155,10 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
   )
 }
 
-/** Tarjeta de «Lo que falta para vender» en Inicio, solo en el celular (< md, decisión B). */
+/**
+ * Tarjeta de «Lo que falta para vender» en «Tu tienda» de la Bandeja. Va a todo ancho: en la
+ * Bandeja el menú está plegado, así que la de su menú no se ve.
+ */
 export function MobileSetupChecklist({ store, userId }: { store: MyStore; userId: string }) {
   const data = useStoreChecklist(store, userId)
   if (!data) return null
@@ -164,7 +167,7 @@ export function MobileSetupChecklist({ store, userId }: { store: MyStore; userId
   return (
     <section
       aria-label="Lo que falta para vender"
-      className="elevated flex flex-col gap-2 rounded-xl border border-primary/25 bg-card p-4 md:hidden"
+      className="elevated flex flex-col gap-2 rounded-xl border border-primary/25 bg-card p-4"
     >
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-sm font-bold text-foreground">Lo que falta para vender</h2>

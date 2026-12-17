@@ -5,7 +5,7 @@ import { ACCOUNT, choose, MP_PORT, STORE_ID, surface, type Who } from "./environ
 import { KEYS_REAL, KEYS_TEST, PAY_ORIGIN } from "./mercadopago-test"
 
 /**
- * Cobros en un navegador (lienzos «gestorIA · Configuración, de nuevo», tablero 6, y «Cobros sin
+ * Cobros en un navegador (lienzos «gestorIA · Ajustes, de nuevo», tablero 6, y «Cobros sin
  * país»), contra su servidor y su base de verdad y un Mercado Pago de mentira (`mercadopago-test.ts`):
  * - Rosa toca «Agregar forma de pago», elige «Billetera», escribe «Yape», su celular, su titular y
  *   su QR, y ve cómo le llega a la clienta.

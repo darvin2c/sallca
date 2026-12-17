@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 /**
- * Cómo se escribe a quien se suma a la tienda (lienzo «gestorIA · Configuración, de nuevo», tablero
+ * Cómo se escribe a quien se suma a la tienda (lienzo «gestorIA · Ajustes, de nuevo», tablero
  * 9): su nombre y su celular, iguales para la invitación al equipo y para el repartidor.
  */
 

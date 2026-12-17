@@ -1,5 +1,5 @@
 /**
- * Entregas (lienzos «gestorIA · Configuración, de nuevo», tablero 7, y «Entregas con un mapa
+ * Entregas (lienzos «gestorIA · Ajustes, de nuevo», tablero 7, y «Entregas con un mapa
  * real»), sin base: el distrito que nombra la clienta en la ciudad de la tienda, la propuesta por
  * cercanía, el precio de un envío (también por distancia) y cuándo llega.
  */

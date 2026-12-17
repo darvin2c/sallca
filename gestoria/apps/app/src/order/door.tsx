@@ -5,6 +5,7 @@ import { Banknote, Camera, Check, Repeat2, TriangleAlert, Undo2 } from "lucide-r
 import { z } from "zod"
 import { useDeliveryAction } from "../deliveries"
 import { MoneyInput } from "../fields"
+import { actionDone, actionName } from "../lib/action-words"
 import { firstName } from "../lib/home"
 import { isBack, lastMissOf, type OrderDetail, paidBefore, tripText, waivable } from "../lib/orders"
 import { money, moneyInput, readMoney } from "../lib/store"
@@ -22,7 +23,7 @@ import { stamp } from "./parts"
  *   «Anotar con cuánto paga».
  * - «Era al recibir y pagó antes»: ya no se cobra en la puerta.
  * - «No se entregó»: qué pasó, lo que dijo la clienta, dónde está el producto y el viaje.
- * - «Perdonar el cargo» (dinero): con su motivo escrito, por quien confirma pagos.
+ * - «Perdonar el cargo del viaje» (dinero): con su motivo escrito, por quien confirma pagos.
  */
 
 /**
@@ -142,8 +143,8 @@ export function DoorBlock({ order }: { order: OrderDetail }) {
       <p className="flex items-start gap-2 rounded-xl bg-success-soft px-3 py-2.5 text-sm">
         <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
         <span>
-          <b>Era al recibir y pagó antes en línea.</b> {order.courierName ?? "Quien lo lleva"} ya
-          no cobra en la puerta.
+          <b>Era al recibir y pagó antes en línea.</b> {order.courierName ?? "Quien lo lleva"} ya no
+          cobra en la puerta.
         </span>
       </p>
     )
@@ -193,7 +194,7 @@ export function DoorBlock({ order }: { order: OrderDetail }) {
           className="min-h-11 self-start sm:min-h-10"
           onClick={() => drawer.go("pays_with")}
         >
-          {order.paysWithCents ? "Cambiar con cuánto paga" : "Anotar con cuánto paga"}
+          {actionName("pays_with")}
         </Button>
       ) : null}
     </section>
@@ -252,9 +253,9 @@ export function PaysWith({ order }: { order: OrderDetail }) {
   return (
     <ActionForm
       {...surface}
-      title="¿Con cuánto paga?"
+      title={actionName("pays_with")}
       description={`En efectivo, para el vuelto que lleva ${order.courierName ?? "quien lo entrega"}. En la puerta cobra ${money(due, cur)}.`}
-      submitLabel="Guardar"
+      submitLabel={actionName("pays_with")}
       secondaryAction={
         order.paysWithCents
           ? {
@@ -298,7 +299,7 @@ export function PaysWith({ order }: { order: OrderDetail }) {
 /* ---------------------------------------------------------------- perdonar el cargo */
 
 /**
- * «Perdonar el cargo» del viaje (dinero): deja de cobrarse, con su motivo escrito, siempre. Lo hace
+ * «Perdonar el cargo del viaje» (dinero): deja de cobrarse, con su motivo escrito, siempre. Lo hace
  * quien confirma pagos (el servidor lo comprueba). No se borra nada: el cargo queda en el pedido con
  * quién lo perdonó, cuándo y por qué.
  */
@@ -325,11 +326,10 @@ export function WaiveCharge({ order, chargeId }: { order: OrderDetail; chargeId?
       }),
     },
     onSubmit: async ({ value }) => {
-      const charge = open.find((c) => c.id === value.chargeId)
       await save.mutateAsync({
         path: `charges/${value.chargeId}/waive`,
         body: { reason: value.reason.trim() },
-        done: `Perdonado: el viaje de ${money(charge?.amountCents ?? 0, cur)} ya no se cobra`,
+        done: actionDone("waive"),
       })
     },
   })
@@ -339,9 +339,9 @@ export function WaiveCharge({ order, chargeId }: { order: OrderDetail; chargeId?
   return (
     <ActionForm
       {...surface}
-      title="Perdonar el cargo del viaje"
-      description="Deja de cobrarse. El cargo queda en el pedido, con tu nombre, la hora y tu motivo."
-      submitLabel={chosen ? `Perdonar ${money(chosen.amountCents, cur)}` : "Perdonar"}
+      title={actionName("waive")}
+      description="Deja de cobrarse y no se puede volver a cobrar después. El cargo queda en el pedido, con tu nombre, la hora y tu motivo."
+      submitLabel={actionName("waive")}
       submitDisabled={open.length === 0}
     >
       <FieldGroup>

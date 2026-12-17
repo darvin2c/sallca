@@ -1,16 +1,24 @@
-import { cn, toast } from "@shared/ui"
-import { ErrorState, LoadingState, useAppForm, useFormSurface } from "@shared/ui-patterns"
+import { Button, cn, toast } from "@shared/ui"
+import {
+  ErrorState,
+  LoadingState,
+  SubmitButton,
+  useAppForm,
+  useFormSurface,
+} from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useNavigate, useRouterState } from "@tanstack/react-router"
 import { Bot, MessageCircle, Sparkles, UserRound } from "lucide-react"
 import { type ReactNode, useEffect, useRef } from "react"
 import { z } from "zod"
 import { refreshOrderViews } from "../deliveries"
+import { actionName } from "../lib/action-words"
 import { api } from "../lib/api"
 import { firstName } from "../lib/home"
 import { TOPIC_KEY, type Topic } from "../lib/return-cases"
 import { Photo } from "../parts"
 import { useStoreContext } from "../stores"
-import { ActionForm, useOrder } from "./drawer"
+import { ActionForm, useInDrawer, useOrder } from "./drawer"
 import { stamp } from "./parts"
 
 /**
@@ -193,29 +201,86 @@ function CloseTopic({ topic, who, history }: { topic: Topic; who: string; histor
     },
   })
   const surface = useFormSurface(form)
+  const drawer = useInDrawer()
+  // Un cambio o una devolución se piden de un pedido entregado (la misma acción del ⋯).
+  const order = useOrder(topic.order?.id ?? "", { enabled: Boolean(topic.order) }).data
+  const returnable = Boolean(topic.order && order?.state === "delivered")
+  // «Escribirle»: abre su chat en la Bandeja; si ya estaba en la Bandeja, cierra esta ventana (el
+  // reclamo sigue abierto) y deja el cursor en la caja de escribir.
+  const navigate = useNavigate()
+  const inInbox = useRouterState({ select: (s) => s.location.pathname.endsWith("/inbox") })
+  // Su chat: el del pedido o, sin pedido, el de la conversación donde se anotó.
+  const chat = order?.chatId ?? topic.conversationId ?? null
+  const writeToHer = () => {
+    if (!chat) return
+    // Siempre su chat, aunque en la Bandeja estuviera abierto el de otra clienta.
+    void navigate({ to: "/s/$id/inbox", params: { id: store.id }, search: { chat } })
+    if (inInbox) {
+      drawer.done()
+      window.setTimeout(
+        () =>
+          document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Respuesta"]')?.focus(),
+        300,
+      )
+    }
+  }
   return (
     <ActionForm
       {...surface}
       title={`Reclamo de ${who}`}
       description={
         topic.order
-          ? `Del pedido ${topic.order.number}. Sofi sigue contestando; lo cierras tú con lo que se resolvió.`
-          : "Sofi sigue contestando; lo cierras tú con lo que se resolvió."
+          ? `Del pedido ${topic.order.number}. Sigue en «Te toca» hasta que lo cierres, y Sofi sigue contestando.`
+          : "Sigue en «Te toca» hasta que lo cierres, y Sofi sigue contestando."
       }
       submitLabel="Cerrar el reclamo"
+      // Un solo botón, dentro de «Cuando ya esté resuelto»: al pie, junto a otro, se confundían.
+      inlineButtons
     >
       {history}
-      <form.AppField name="resolution">
-        {(field) => (
-          <field.TextareaField
-            label="Lo que se resolvió"
-            rows={3}
-            maxLength={300}
-            placeholder="Por ejemplo: le cambiamos la caja y le pedimos disculpas"
-            description="Queda escrito en el reclamo, con tu nombre."
-          />
-        )}
-      </form.AppField>
+      {/* Primero se resuelve, con lo que ya hay; cerrarlo es lo último (lienzo de la Bandeja). */}
+      <section aria-label="Para resolverlo" className="flex flex-col gap-2">
+        <h4 className="text-sm font-semibold">Para resolverlo</h4>
+        <div className="flex flex-wrap gap-2">
+          {chat ? (
+            <Button type="button" variant="outline" onClick={writeToHer}>
+              Escribirle a {who}
+            </Button>
+          ) : null}
+          {returnable ? (
+            <Button type="button" variant="outline" onClick={() => drawer.go("request_return")}>
+              {actionName("request_return")}
+            </Button>
+          ) : null}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Si todavía no, cierra esta ventana con la ×: el reclamo sigue abierto en «Te toca».
+        </p>
+      </section>
+      <section
+        aria-label="Cuando ya esté resuelto"
+        className="flex flex-col gap-3 rounded-xl border p-3"
+      >
+        <h4 className="text-sm font-semibold">Cuando ya esté resuelto</h4>
+        <form.AppField name="resolution">
+          {(field) => (
+            <field.TextareaField
+              label="Lo que se resolvió"
+              rows={3}
+              maxLength={300}
+              placeholder="Por ejemplo: le cambiamos la caja y le pedimos disculpas"
+              description="Queda escrito en el reclamo, con tu nombre."
+            />
+          )}
+        </form.AppField>
+        <form.Subscribe selector={(state) => state.isSubmitting}>
+          {(pending) => (
+            <SubmitButton type="submit" pending={pending} className="min-h-11 w-full">
+              Cerrar el reclamo
+            </SubmitButton>
+          )}
+        </form.Subscribe>
+      </section>
     </ActionForm>
   )
 }

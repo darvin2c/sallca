@@ -5,7 +5,7 @@ import { badgePng, solidPng } from "./demo-store/images.js"
 export { badgePng } from "./demo-store/images.js"
 
 /**
- * «Tu marca» de Calzados Rosa (tablero 04 del lienzo «gestorIA · Configuración, de nuevo»): su rosa, el nombre que
+ * «Tu marca» de Calzados Rosa (tablero 04 del lienzo «gestorIA · Ajustes, de nuevo»): su rosa, el nombre que
  * ve el cliente, el nombre de su link y un logo y una portada de un color, hechos aquí. Solo para
  * desarrollo y demostraciones, como el resto de `seed.ts`. Si la tienda ya eligió su color, no
  * la toca.

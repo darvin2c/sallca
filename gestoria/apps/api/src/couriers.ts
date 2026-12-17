@@ -119,7 +119,7 @@ export async function checkSlotIn(
     })
 }
 
-/** «Franjas de entrega», en Configuración › Formas de entrega y zonas: quien cambia la configuración. */
+/** «Franjas de entrega», en Ajustes › Formas de entrega y zonas: quien cambia la configuración. */
 export async function setDeliverySlots(
   appDb: Db,
   person: Person,

@@ -65,8 +65,11 @@ test("la administración pide una tienda de belleza, se arma y quien la presenta
   await page.setViewportSize(DESKTOP)
   await page.goto(`${BASE}`)
   // Arriba, siempre: lo que se ve es de ejemplo.
-  await expect(page.getByText(/Tienda de demo: sus clientas, pedidos y conversaciones/)).toBeVisible()
-  await expect(page.getByText("Brillo de demo").first()).toBeVisible()
+  await expect(
+    page.getByText(/Tienda de demo: sus clientas, pedidos y conversaciones/),
+  ).toBeVisible()
+  // Entra por la Bandeja, el inicio (con el costado plegado, el nombre de la tienda no se ve).
+  await expect(page.getByRole("heading", { name: "Bandeja", level: 1 })).toBeVisible()
   await noSideScroll(page)
   await shot(page, "tienda-demo-inicio-escritorio")
 

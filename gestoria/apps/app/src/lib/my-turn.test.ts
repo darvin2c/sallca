@@ -24,7 +24,7 @@ describe("«Te toca» de un pedido", () => {
     }
     expect(taskOf(pago, money, today)).toEqual({
       text: "Confirma el Yape de Carla: la captura dice S/ 74 y el pedido es S/ 101.",
-      button: "Ver y confirmar",
+      button: "Confirmar el pago",
       action: "confirm",
     })
     // Con una parte ya pagada, dice lo que ya pagó.
@@ -88,7 +88,7 @@ describe("«Te toca» de un pedido", () => {
         money,
         today,
       ),
-    ).toMatchObject({ button: "Anotar el N.º de Olva", action: "shipped" })
+    ).toMatchObject({ button: "Salió", action: "shipped" })
   })
 
   it("sin repartidor libre, «Elegir cómo sale»; lo que no se entregó, «Pasar a…»", () => {
@@ -107,7 +107,7 @@ describe("«Te toca» de un pedido", () => {
         money,
         today,
       ),
-    ).toMatchObject({ button: "Elegir cómo sale", action: "courier" })
+    ).toMatchObject({ button: "Elegir repartidor", action: "courier" })
     expect(
       taskOf(
         {
@@ -123,7 +123,7 @@ describe("«Te toca» de un pedido", () => {
         money,
         today,
       ),
-    ).toMatchObject({ button: "Pasar a…", action: "reschedule" })
+    ).toMatchObject({ button: "Cambiar el día", action: "reschedule" })
   })
 })
 
@@ -163,6 +163,8 @@ describe("«Te toca» de un cambio, una devolución o un reclamo", () => {
   it("un reclamo dice de quién, de qué pedido y lo que dijo; sin pedido, también se abre", () => {
     const tema: TopicToDo = {
       kind: "topic",
+      conversationId: "c1",
+      question: false,
       when: "today",
       topicId: "t-1",
       orderId: "o-9",

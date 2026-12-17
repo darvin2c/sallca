@@ -57,7 +57,7 @@ test("Rosa pone su punto, confirma las zonas que propone gestorIA y las ajusta",
   await as("rosa")
   await page.setViewportSize(DESKTOP)
   await page.goto(`${BASE}/settings/delivery`)
-  await expect(page.getByRole("heading", { name: "Entregas", level: 1 })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Formas de entrega", level: 1 })).toBeVisible()
 
   // Sin zonas: «¿Desde dónde despachas?».
   const start = page.getByRole("region", { name: "¿Desde dónde despachas?" })

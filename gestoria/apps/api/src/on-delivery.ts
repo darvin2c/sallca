@@ -35,7 +35,7 @@ import { inStore, StoreError } from "./stores.js"
  *
  * Una sola función responde «¿se puede al recibir?» con la regla que aplica (`checkOnDelivery`): la
  * usan Sofi, el pedido que anota el equipo (`createOrderIn`, `changeOrderIn`) y «Así lo dice Sofi» en
- * Configuración › Cobros. Si no se puede, Sofi dice la regla y deja la otra forma de pagar (el link, o
+ * Ajustes › Cobros. Si no se puede, Sofi dice la regla y deja la otra forma de pagar (el link, o
  * la captura): nunca deja a la clienta sin cómo pagar. El equipo puede anotarlo igual (salvo por
  * agencia): el sistema avisa la regla y la persona decide. Lo que dice Sofi son frases fijas de aquí (`onDeliveryWords`):
  * nada que escriba la tienda llega a Sofi como instrucción (como el ADR 0234).
@@ -450,7 +450,7 @@ export function changeOf(
   }
 }
 
-/* --------------------------------------------------------- Configuración › Cobros */
+/* --------------------------------------------------------- Ajustes › Cobros */
 
 /** Un lugar de la tienda con su marca de hoy: una zona de su reparto, o una forma sin zonas. */
 export interface OnDeliveryPlace {
@@ -610,7 +610,7 @@ async function screenOf(
   }
 }
 
-/** Configuración › Cobros: la política de pago al recibir, con sus zonas y lo que dice Sofi. */
+/** Ajustes › Cobros: la política de pago al recibir, con sus zonas y lo que dice Sofi. */
 export async function onDeliveryScreen(appDb: Db, person: Person, storeId: string) {
   return inStore(appDb, person, storeId, "payments.view", async (tx) => {
     const { policy, saved } = await onDeliveryPolicyIn(tx, storeId)

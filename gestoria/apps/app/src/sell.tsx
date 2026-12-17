@@ -15,6 +15,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { ArrowLeft, Check, PackageSearch, ScanBarcode, ShoppingCart, X } from "lucide-react"
 import { createContext, type RefObject, useEffect, useId, useMemo, useRef, useState } from "react"
 import { refreshOrderViews } from "./deliveries"
+import { SELL } from "./lib/action-words"
 import { ApiError, api } from "./lib/api"
 import { CASH_KEY } from "./lib/cash"
 import { CUSTOMER_KEY, CUSTOMERS_KEY } from "./lib/customers"
@@ -258,11 +259,11 @@ export function SellPage() {
 /** El título de la caja fuera de «Vender». */
 function titleOf(use: CajaUse) {
   if (use.kind === "change") return `Cambiar el pedido ${use.order.number}`
-  if (use.kind !== "order") return "Vender"
+  if (use.kind !== "order") return SELL
   const d = use.draft
   if (d?.cartMessageId) return "Anotar su carrito"
   if (d?.number) return `Repetir su pedido ${d.number}`
-  return d ? "Anotarle un pedido" : "Anotar un pedido"
+  return SELL
 }
 
 /**
@@ -899,7 +900,7 @@ export function Caja({
     : editing
       ? "Guardar cambios"
       : ship
-        ? `Anotar pedido · ${money(total, cur)}`
+        ? `${SELL} · ${money(total, cur)}`
         : method?.collection === "proof"
           ? `Ya me llegó ${money(total, cur)} por ${method.name}`
           : cash

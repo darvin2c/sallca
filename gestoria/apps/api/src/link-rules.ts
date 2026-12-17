@@ -1,6 +1,6 @@
 /**
  * Reglas de la dirección web de una tienda (`<nombre>.gestoria24.com`, lienzos «gestorIA ·
- * Configuración, de nuevo» y «Crear tu tienda», decisión 3):
+ * Ajustes, de nuevo» y «Crear tu tienda», decisión 3):
  * - De 3 a 63 letras sin tilde, números y guiones sueltos.
  * - Nombres reservados y parecidos («adm1n», «pago-facil», «mi-gestoria»).
  * - Se conservan las 3 direcciones anteriores (`MAX_PREVIOUS_LINKS`); al cambiar una cuarta vez se

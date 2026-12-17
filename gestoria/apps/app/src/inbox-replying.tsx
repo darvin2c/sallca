@@ -20,7 +20,7 @@ export function replyExtras(
 
 /**
  * «Respondes a …» sobre la caja de respuesta. Si es lo que Sofi no supo y la persona puede
- * cambiar a Sofi (Configuración), la casilla «Que Sofi lo sepa para todas», marcada de entrada.
+ * cambiar a Sofi (Ajustes), la casilla «Que Sofi lo sepa para todas», marcada de entrada.
  */
 /** Los canales donde la respuesta sale citando el mensaje (WhatsApp `context`, Meta `reply_to`). */
 const QUOTES = new Set<string>(["whatsapp", "instagram", "messenger"])

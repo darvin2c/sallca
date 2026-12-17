@@ -27,6 +27,7 @@ import { ChevronDown, Plus, RotateCcw, ScrollText, Sparkles, Trash2 } from "luci
 import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { z } from "zod"
 import { DayField, refreshOrderViews, usePaymentMethodsFor } from "../deliveries"
+import { actionName } from "../lib/action-words"
 import { ApiError, api } from "../lib/api"
 import { firstName } from "../lib/home"
 import {
@@ -61,8 +62,8 @@ import {
   requestBody,
   viaOf,
   WANTS_OPTIONS,
-  warrantyWords,
   WAY_OPTIONS,
+  warrantyWords,
 } from "../lib/return-cases"
 import { NOT_EXCHANGED_OPTIONS } from "../lib/return-policy"
 import { sectionById, seesSection } from "../lib/settings"
@@ -453,6 +454,21 @@ function Problems({ kase }: { kase: ReturnCase }) {
  * pedido del cambio y, si lo recoge el repartidor, lo nuevo va en el mismo viaje.
  */
 function Approve({ kase, onDone }: { kase: ReturnCase; onDone: () => void }) {
+  // Dentro de la política también se puede decir que no: con su motivo y su aviso, aparte.
+  const [rejecting, setRejecting] = useState(false)
+  if (rejecting) return <Reject kase={kase} onDone={onDone} onBack={() => setRejecting(false)} />
+  return <ApproveForm kase={kase} onDone={onDone} onReject={() => setRejecting(true)} />
+}
+
+function ApproveForm({
+  kase,
+  onDone,
+  onReject,
+}: {
+  kase: ReturnCase
+  onDone: () => void
+  onReject: () => void
+}) {
   const { store } = useStoreContext()
   const today = storeToday(store.timeZone)
   const act = useCaseAction(kase.id)
@@ -490,6 +506,10 @@ function Approve({ kase, onDone }: { kase: ReturnCase; onDone: () => void }) {
         kase.path[0]?.done?.name === "Sofi" ? "Sofi lo dejó listo según tu política." : undefined
       }
       submitLabel={approveLabel}
+      secondaryAction={{
+        label: kase.kind === "exchange" ? "Rechazar el cambio" : "Rechazar la devolución",
+        onClick: onReject,
+      }}
     >
       <CaseImages kase={kase} />
       <Problems kase={kase} />
@@ -511,6 +531,68 @@ function Approve({ kase, onDone }: { kase: ReturnCase; onDone: () => void }) {
         </form.AppField>
       </FieldGroup>
       <PolicyNote lines={kase.policy} />
+    </ActionForm>
+  )
+}
+
+const rejectSchema = z.object({
+  note: z
+    .string()
+    .trim()
+    .min(3, "Escribe el motivo, con al menos 3 letras")
+    .max(300, "Máximo 300 caracteres"),
+  notify: z.boolean(),
+})
+
+/** «Rechazar el cambio» o «Rechazar la devolución»: el caso queda «No se hizo», con el motivo escrito y el aviso a la clienta. */
+function Reject({
+  kase,
+  onDone,
+  onBack,
+}: {
+  kase: ReturnCase
+  onDone: () => void
+  onBack: () => void
+}) {
+  const act = useCaseAction(kase.id)
+  const form = useAppForm({
+    defaultValues: { note: "", notify: true },
+    validators: { onSubmit: rejectSchema },
+    onSubmit: async ({ value }) => {
+      await act.mutateAsync({
+        path: "decide",
+        body: { decision: "no", note: value.note.trim(), pickupOn: null, notify: value.notify },
+      })
+      toast.success(`Listo: no se hace ${theCase(kase)}.`)
+      onDone()
+    },
+  })
+  const surface = useFormSurface(form)
+  const preview = useNoticePreview({ caseId: kase.id }, { action: "decide", decision: "no" })
+  return (
+    <ActionForm
+      {...surface}
+      title={kase.kind === "exchange" ? "Rechazar el cambio" : "Rechazar la devolución"}
+      description="Cumple tu política, pero decides que no. Queda anotado con tu nombre y el motivo."
+      submitLabel={kase.kind === "exchange" ? "Rechazar el cambio" : "Rechazar la devolución"}
+      secondaryAction={{ label: "Volver a aprobar", onClick: onBack }}
+      focusTitle
+    >
+      <FieldGroup>
+        <form.AppField name="note">
+          {(field) => (
+            <field.TextareaField
+              label="El motivo"
+              rows={3}
+              maxLength={300}
+              description="Queda anotado en el pedido, con tu nombre. No va en el aviso."
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="notify">
+          {(field) => <NoticeField field={field} preview={preview} />}
+        </form.AppField>
+      </FieldGroup>
     </ActionForm>
   )
 }
@@ -1272,7 +1354,7 @@ export function RequestCase({ order }: { order: OrderDetail }) {
     <ActionForm
       {...surface}
       isLoading={sellable.isPending && values.kind === "exchange"}
-      title="Pedir un cambio o devolución"
+      title={actionName("request_return")}
       description={`Del pedido entregado ${order.number}: no se toca. Lo que se lleva va en un pedido nuevo, enlazado a este.`}
       submitLabel={
         byWarranty
@@ -1363,7 +1445,7 @@ export function RequestCase({ order }: { order: OrderDetail }) {
               </field.Control>
             )}
           </form.AppField>
-        ) : values.motive ? (
+        ) : values.motive && values.motive !== "wrong_item" ? (
           <form.AppField name="notChangeable">
             {(field) => (
               <field.SelectField

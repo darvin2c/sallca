@@ -2,7 +2,6 @@ import {
   Avatar,
   AvatarBadge,
   AvatarFallback,
-  Badge,
   Button,
   cn,
   InputGroup,
@@ -20,8 +19,8 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
+  toast,
 } from "@shared/ui"
-import { Suggestion, Suggestions } from "@shared/ui/components/ai-elements/suggestion"
 import {
   ConfirmDialog,
   DetailDrawer,
@@ -36,12 +35,15 @@ import {
   ArrowLeft,
   Banknote,
   ChevronLeft,
+  FileText,
   MapPin,
   MessageCircle,
   PanelRight,
+  Plus,
   Search,
   Send,
-  X,
+  ShoppingCart,
+  Store,
 } from "lucide-react"
 import {
   useCallback,
@@ -51,15 +53,15 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
+import { orderChannelOf } from "./customer-sections"
+import { StorePending, useStorePending } from "./home"
 import { AnnotateCartContext, CartCaja, type CartToAnnotate } from "./inbox-cart"
 import {
   ChannelIcon,
   type Chat,
   channels,
   type Draft,
-  type Group,
   groupOf,
-  groups,
   initials,
   outsideWindowOf,
   untilWords,
@@ -68,10 +70,11 @@ import {
 import { OrderPanelColumn, OrderSheet } from "./inbox-order"
 import { type PanelRequest, ReviewPaymentContext } from "./inbox-panel"
 import { AnswerQuestion, linesOf, useWaitingQuestions, type WaitingLine } from "./inbox-questions"
-import { ReplyForm, TemplatesDrawer } from "./inbox-reply"
+import { type ComposerAction, ReplyForm, TemplatesDrawer } from "./inbox-reply"
 import { ReplyingTo, replyExtras } from "./inbox-replying"
 import { CustomerPanel } from "./inbox-side"
 import { messageDomId, Thread, type ThreadMark } from "./inbox-thread"
+import { actionName, CHAT_SHORTCUTS, SELL } from "./lib/action-words"
 import { api } from "./lib/api"
 import { dispatchSearch } from "./lib/dispatch"
 import { taskOf } from "./lib/my-turn"
@@ -90,7 +93,7 @@ import { StoreHeader, useStoreContext } from "./stores"
  * (para volver aunque la Bandeja se haya abierto sin historial, desde un enlace).
  */
 const BACK_TO: Record<string, { name: string; to: string }> = {
-  dispatch: { name: "Despachos", to: "/s/$id/dispatch" },
+  dispatch: { name: "Entregas", to: "/s/$id/dispatch" },
   orders: { name: "Pedidos", to: "/s/$id/orders" },
   customers: { name: "Clientes", to: "/s/$id/customers" },
   cash: { name: "Caja", to: "/s/$id/cash" },
@@ -98,7 +101,7 @@ const BACK_TO: Record<string, { name: string; to: string }> = {
 }
 
 /**
- * Dónde se quedó Despachos, dicho corto: «Repartidores, hoy». Sale de su dirección (`view`, `show`,
+ * Dónde se quedó Entregas, dicho corto: «Repartidores, hoy». Sale de su dirección (`view`, `show`,
  * `day`; las viejas, `sort` y `center`, con `dispatchSearch`), la que se guarda en `?back=` al abrir
  * el chat desde un pedido.
  */
@@ -118,10 +121,24 @@ export function dispatchWords(search: string, timeZone: string): string | null {
   return `${place}, ${day ? dayName(day, today).replace(/\.$/, "") : "hoy"}`
 }
 
+/** Cada columna de la Bandeja en la computadora: su tarjeta; entre ellas, el borde que se arrastra. */
+const CARD = "h-full min-h-0 overflow-hidden rounded-2xl border bg-card"
+const GAP = "mx-1.5 w-px bg-transparent"
+
+/** La fila «Tu tienda» de la lista: no es un chat, es lo de la tienda que no es de una clienta. */
+const STORE_ROW = "tienda"
+type View = "toca" | "todos"
+
 export function InboxPage() {
   const { store, meId } = useStoreContext()
   if (!store.permissions.includes("sales.handle"))
-    return <EmptyState icon={MessageCircle} title="Tu rol no tiene acceso a los chats" />
+    return (
+      <EmptyState
+        icon={MessageCircle}
+        title="Tu rol no tiene acceso a los chats"
+        description="Puedes mirar el Catálogo y los Ajustes de la tienda en el menú."
+      />
+    )
   return <Inbox key={store.id + meId} />
 }
 
@@ -130,9 +147,10 @@ function Inbox() {
   const base = `/api/stores/${store.id}`
   const client = useQueryClient()
   const listKey = ["inbox", store.id, meId]
-  const [group, setGroup] = useState<Group>("Te esperan")
+  // Dos listas (lienzo de la Bandeja): lo que te toca y todos los chats.
+  const [view, setView] = useState<View>("toca")
   const [query, setQuery] = useState("")
-  // «Abrir el chat» desde un pedido (Despachos, Pedidos, Inicio): llega con su chat y de dónde
+  // «Abrir el chat» desde un pedido (Entregas, Pedidos, Inicio): llega con su chat y de dónde
   // viene, y «Volver a…» deja aquella pantalla como estaba (es el paso de atrás del historial).
   const raw = useSearch({ strict: false }) as Record<string, unknown>
   const router = useRouter()
@@ -141,8 +159,14 @@ function Inbox() {
   const backWords =
     backTo && raw.from === "dispatch" ? dispatchWords(backSearch, store.timeZone) : null
   const [selected, select] = useState<string | null>(() =>
-    typeof raw.chat === "string" ? raw.chat : null,
+    typeof raw.chat === "string" ? raw.chat : raw.view === "store" ? STORE_ROW : null,
   )
+  // Un `?chat=` nuevo con la Bandeja ya abierta (desde «Escribirle a» de un reclamo) abre ese chat.
+  const urlChat = typeof raw.chat === "string" ? raw.chat : null
+  useEffect(() => {
+    if (urlChat) select(urlChat)
+  }, [urlChat])
+  const storePending = useStorePending()
   const [sheet, setSheet] = useState(false)
   // El pedido del costado: el que se abrió (`?order=`, desde la ficha o una acción) o el del chat.
   // El cajón del armazón se calla mientras tanto: el pedido se ve aquí, en la misma pieza.
@@ -156,8 +180,6 @@ function Inbox() {
   // La pregunta de Sofi que se está respondiendo, en el chat donde se tocó.
   const [answering, setAnswering] = useState<{ chatId: string; line: WaitingLine } | null>(null)
   // El mensaje de la clienta que se está respondiendo: la respuesta sale citándolo.
-  // «Ya está resuelto» desmarca sin escribirle: se confirma para que un clic sin querer no lo pierda.
-  const [resolving, setResolving] = useState<{ chatId: string; messageId: string } | null>(null)
   // «Que Sofi lo sepa para todas»: va marcada al responder lo que Sofi no supo.
   const [teach, setTeach] = useState(true)
   const [replying, setReplying] = useState<{
@@ -165,15 +187,6 @@ function Inbox() {
     messageId: string
     text: string
   } | null>(null)
-  const introKey = `inbox-intro:${store.id}:${meId}`
-  const [intro, showIntro] = useState(() => {
-    try {
-      return localStorage.getItem(introKey) !== "seen"
-    } catch {
-      // Con el almacenamiento bloqueado la Bandeja abre igual.
-      return true
-    }
-  })
   const list = useQuery({
     queryKey: listKey,
     queryFn: () =>
@@ -188,6 +201,11 @@ function Inbox() {
     refetchInterval: 4000,
   })
   const chat = list.data?.chats.find((row) => row.id === selected)
+  // Abierto en el teléfono: un chat o «Tu tienda» ocupan la pantalla.
+  const opened = Boolean(chat) || selected === STORE_ROW
+  // «+ Nueva venta»: la caja «Vender», para quien entrega y confirma pagos (como su entrada de antes).
+  const sells =
+    store.permissions.includes("deliveries") && store.permissions.includes("payments.confirm")
   const attachment = chat && files[chat.id]
   const refresh = async (chatId: string) => {
     await Promise.all([
@@ -243,31 +261,32 @@ function Inbox() {
       ),
   })
   const matches = (row: Chat) => !needle || Boolean(found.data?.has(row.id))
-  const rowsOf = (g: Group) =>
-    firstOfCustomer((list.data?.chats ?? []).filter((row) => groupOf(row) === g && matches(row)))
-  // «Te toca en entregas»: los chats cuyo pedido espera algo de quien mira, de cualquier pestaña
-  // salvo cerradas. Lo que toca lo dice el servidor (`order.toDo`, el mismo dato de Despachos).
-  const [onlyToDo, setOnlyToDo] = useState(false)
-  const toDoRows = firstOfCustomer(
-    (list.data?.chats ?? []).filter(
-      (row) =>
-        row.order?.toDo &&
-        (list.data?.toDoOrderIds ? list.data.toDoOrderIds.includes(row.order.id) : !row.closedAt) &&
-        matches(row),
-    ),
-  )
-  // La cifra es la de Despachos (la dice el servidor); las que no tienen chat se dicen aparte.
-  const toDoCount = list.data?.toDoCount ?? toDoRows.length
+  // «Te toca»: los chats con un mensaje para una persona o que atiende el equipo, y los de un pedido
+  // que espera algo de quien mira (lo dice el servidor: `order.toDo`, el mismo dato de Entregas).
+  // Un chat abierto entra con cualquier cosa por hacer en su pedido (pagos, empacar, un reclamo);
+  // uno cerrado, solo si su pedido está en lo de hoy de Entregas.
+  const toDoOf = (row: Chat) =>
+    Boolean(row.order?.toDo && (!row.closedAt || list.data?.toDoOrderIds?.includes(row.order.id)))
+  const inView = (row: Chat, v: View) => v === "todos" || groupOf(row) === "Te toca" || toDoOf(row)
+  const rowsOf = (v: View) => {
+    const rows = firstOfCustomer(
+      (list.data?.chats ?? []).filter((row) => inView(row, v) && matches(row)),
+    )
+    // En «Todos», los cerrados van al final.
+    return v === "todos"
+      ? [...rows].sort((a, b) => Number(!!a.closedAt) - Number(!!b.closedAt))
+      : rows
+  }
+  // Los pedidos sin chat (anotados en la tienda) se cuentan aparte: están en Entregas.
   const withoutChat = list.data?.toDoWithoutChat ?? 0
-  const attentions = onlyToDo ? toDoRows : rowsOf(group)
+  const attentions = rowsOf(view)
   const today = storeToday(store.timeZone)
-  // Con búsqueda, lo que coincide en las otras pestañas se avisa con un atajo a cada una.
+  // Con búsqueda en «Te toca», lo que solo coincide en «Todos» se avisa con un atajo.
   const elsewhere =
-    needle && !onlyToDo
-      ? groups
-          .filter((g) => g !== group)
-          .map((g) => ({ group: g, count: rowsOf(g).length }))
-          .filter((g) => g.count > 0)
+    needle && view === "toca"
+      ? [{ view: "todos" as const, count: rowsOf("todos").length - attentions.length }].filter(
+          (g) => g.count > 0,
+        )
       : []
   const threadKey = ["inbox-thread", store.id, meId, selected]
   const thread = useQuery({
@@ -297,7 +316,10 @@ function Inbox() {
           ...(input.orderId ? { orderId: input.orderId } : {}),
         },
       }),
-    onSuccess: (_, input) => refresh(input.chatId),
+    onSuccess: (_, input) => {
+      toast.success(CHAT_SHORTCUTS[input.kind].done)
+      return refresh(input.chatId)
+    },
   })
   const action = useMutation({
     mutationFn: (input: { chatId: string; action: string; messageId?: string }) =>
@@ -373,7 +395,8 @@ function Inbox() {
   // Lista, chat (28 rem como mínimo) y ficha entran juntos desde ~1400 px; si no, la ficha se abre encima.
   const sideFits = useMediaQuery("(min-width: 1400px)")
   const [sideShown, setSideShown] = useState(() => readSideShown())
-  const sideInline = desktop && sideFits && sideShown
+  // «Tu tienda» no es de una clienta: sin la columna de la ficha, ocupa ese ancho.
+  const sideInline = desktop && sideFits && sideShown && selected !== STORE_ROW
   const layout = useSavedLayout(sideInline ? "gestoria:inbox:3" : "gestoria:inbox:2")
   const toggleSide = () => {
     const next = !sideShown
@@ -455,7 +478,7 @@ function Inbox() {
     (o) => !o.test && o.state !== "cancelled" && (!chat || !o.chatId || o.chatId === chat.id),
   )
   const orderToSend: string | boolean =
-    sendable.length === 1 ? sendable[0]!.number : sendable.length > 1
+    sendable.length === 1 ? sendable[0]?.number : sendable.length > 1
   // «Pedirle el pago»: el último pedido de este chat que todavía debe algo y no se cobra al recibir.
   const owing = sendable.filter(
     (o) => o.balance.dueCents > 0 && o.paymentCollection !== "on_delivery",
@@ -467,27 +490,34 @@ function Inbox() {
       store.permissions.includes("settings") &&
       thread.data?.topics?.some((t) => t.messageId === replyingHere.messageId && t.teachable),
   )
+  const NOT_KNOWN = "Sofi no lo sabe:"
   // «¿Dan boleta?» ya cierra la frase: el punto va solo si le falta.
   const sentence = (text: string) => (/[.?!…]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`)
   const topicMarks: ThreadMark[] = (thread.data?.topics ?? []).map((topic) => ({
     id: topic.id,
     at: topic.createdAt,
     anchor: topic.messageId ?? undefined,
-    active: Boolean(topic.messageId && replying?.messageId === topic.messageId),
-    ...(topic.messageId && canAnswer(topic.messageId)
-      ? { onAnswer: () => replyTo(topic.messageId!) }
-      : {}),
-    ...(topic.messageId && chat
-      ? {
-          onResolve: () => {
-            const source = messages.find((m) => m.id === topic.messageId)?.sourceChatId ?? chat.id
-            setResolving({ chatId: source, messageId: topic.messageId! })
-          },
+    ...(topic.reason.startsWith(NOT_KNOWN)
+      ? // Lo que Sofi no supo: «Responder», como en «Te toca» y «Tu tienda».
+        {
+          active: Boolean(topic.messageId && replying?.messageId === topic.messageId),
+          ...(topic.messageId && canAnswer(topic.messageId)
+            ? { onAnswer: () => replyTo(topic.messageId!) }
+            : {}),
         }
-      : {}),
+      : // Un reclamo: el mismo botón de su «Te toca», que abre su ventana (ahí se resuelve y se
+        // cierra). Para escribirle, la caja está debajo.
+        {
+          active: false,
+          openLabel: actionName("topic"),
+          onOpen: () => orderDrawer.openTopic(topic.id, topic.orderId),
+        }),
     text: (
       <>
-        <b className="font-semibold">Para ti.</b> {sentence(topic.reason)}{" "}
+        <b className="font-semibold">
+          {topic.reason.startsWith(NOT_KNOWN) ? "Pregunta para ti." : "Reclamo."}
+        </b>{" "}
+        {sentence(topic.reason.replace(/^Sofi no lo sabe:\s*/, ""))}{" "}
         {chat?.handler === "sofi" ? "Sofi sigue con lo demás." : "Este chat lo atiende el equipo."}
       </>
     ),
@@ -525,94 +555,162 @@ function Inbox() {
   const waitingMarks = marks
     .filter((m) => m.anchor)
     .sort((a, b) => (order.get(a.anchor!) ?? 0) - (order.get(b.anchor!) ?? 0))
+  const openCajaFor = chat
+    ? (request: { draft: OrderDraft; onCreated: (orderId: string) => void }) => {
+        setAnnotating(null)
+        setSheet(false)
+        setOrdering({ ...request, threadId: chat.id })
+      }
+    : null
+  // El «+» de la caja (lienzo de la Bandeja): lo que antes eran atajos sueltos, en un solo lugar.
+  const composerActions: ComposerAction[] = chat
+    ? [
+        ...(sells && chat.customerId && openCajaFor
+          ? [
+              {
+                label: SELL,
+                icon: <ShoppingCart className="size-4" aria-hidden />,
+                onSelect: () =>
+                  openCajaFor({
+                    draft: {
+                      customer: { id: chat.customerId!, name: chat.name ?? "Clienta", phone: null },
+                      ...(chat.channel !== "web"
+                        ? { channel: orderChannelOf(chat.channel), conversationId: chat.id }
+                        : {}),
+                    },
+                    onCreated: () => void refresh(chat.id),
+                  }),
+              },
+            ]
+          : []),
+        ...(!outsideWindow && toCharge
+          ? [
+              {
+                label:
+                  sendable.length > 1
+                    ? `${CHAT_SHORTCUTS.payment.name} del pedido ${toCharge.number}`
+                    : CHAT_SHORTCUTS.payment.name,
+                icon: <Banknote className="size-4" aria-hidden />,
+                disabled: shortcut.isPending,
+                onSelect: () =>
+                  shortcut.mutate({ chatId: chat.id, kind: "payment", orderId: toCharge.id }),
+              },
+            ]
+          : []),
+        ...(!outsideWindow && chat.channel === "whatsapp"
+          ? [
+              {
+                label: CHAT_SHORTCUTS.location.name,
+                icon: <MapPin className="size-4" aria-hidden />,
+                disabled: shortcut.isPending,
+                onSelect: () => shortcut.mutate({ chatId: chat.id, kind: "location" }),
+              },
+            ]
+          : []),
+        ...(!outsideWindow && orderToSend
+          ? [
+              {
+                label:
+                  orderToSend === true
+                    ? CHAT_SHORTCUTS.order.name
+                    : `${CHAT_SHORTCUTS.order.name} ${orderToSend}`,
+                icon: <Send className="size-4" aria-hidden />,
+                disabled: shortcut.isPending,
+                onSelect: () => shortcut.mutate({ chatId: chat.id, kind: "order" }),
+              },
+            ]
+          : []),
+        ...(chat.channel === "whatsapp"
+          ? [
+              {
+                label: "Mensaje aprobado",
+                icon: <FileText className="size-4" aria-hidden />,
+                onSelect: () => setTemplates(true),
+              },
+            ]
+          : []),
+      ]
+    : []
   const sideTitle = chat?.name ? `Ficha de ${chat.name.split(" ")[0]}` : "Clienta y pedido"
   const chatsColumn = (
     <aside
       aria-label="Chats"
       // Los chats van sobre el fondo del costado, sin tarjetas: la conversación es la zona blanca.
-      className={cn("flex h-full min-h-0 min-w-0 flex-col", chat && "max-lg:hidden")}
+      className={cn("flex h-full min-h-0 min-w-0 flex-col", opened && "max-lg:hidden")}
     >
       <div className="flex flex-col gap-2 p-2 pb-1">
-        <Tabs value={group} onValueChange={(next) => setGroup(next as Group)}>
-          {/* Las tres caben siempre a lo ancho de la lista: no hay pestañas escondidas. Si la
-              lista se angosta (la Ayuda abierta), el nombre baja de línea en vez de montarse. */}
-          <TabsList aria-label="Chats" className="grid h-auto w-full grid-cols-3">
-            {groups.map((g) => {
-              const count = list.data ? rowsOf(g).length : null
-              return (
-                <TabsTrigger
-                  key={g}
-                  value={g}
-                  className="h-auto min-h-11 min-w-0 gap-1 px-1 py-1 text-[13px] leading-tight whitespace-normal text-balance sm:min-h-9"
-                >
-                  {g}
-                  {count ? <span className="tabular-nums opacity-80"> {count}</span> : null}
-                </TabsTrigger>
-              )
-            })}
+        <div className="flex items-center gap-2">
+          <InputGroup className="flex-1">
+            <InputGroupAddon>
+              <Search aria-hidden />
+            </InputGroupAddon>
+            <InputGroupInput
+              type="search"
+              aria-label="Buscar chats"
+              placeholder="Buscar cliente o pedido"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </InputGroup>
+          {sells ? (
+            // Con su nombre: un «+» solo no dice qué agrega.
+            <Button
+              className="min-h-11 shrink-0 rounded-full sm:min-h-9"
+              render={<Link to="/s/$id/sell" params={{ id: store.id }} />}
+            >
+              <ShoppingCart aria-hidden />
+              Vender
+            </Button>
+          ) : null}
+        </div>
+        <Tabs value={view} onValueChange={(next) => setView(next as View)}>
+          <TabsList aria-label="Chats" className="grid h-auto w-full grid-cols-2">
+            <TabsTrigger value="toca" className="min-h-11 sm:min-h-9">
+              Te toca
+              {list.data ? (
+                <span className="tabular-nums opacity-80"> · {rowsOf("toca").length}</span>
+              ) : null}
+            </TabsTrigger>
+            <TabsTrigger value="todos" className="min-h-11 sm:min-h-9">
+              Todos
+            </TabsTrigger>
           </TabsList>
         </Tabs>
-        <Button
+        {/* Lo de la tienda que no es de una clienta (el efectivo, reponer, Argos…): su propia fila. */}
+        <button
           type="button"
-          size="sm"
-          variant={onlyToDo ? "default" : "outline"}
-          aria-pressed={onlyToDo}
-          className="min-h-11 w-fit sm:min-h-8"
-          onClick={() => setOnlyToDo((now) => !now)}
+          aria-current={selected === STORE_ROW}
+          onClick={() => open(STORE_ROW)}
+          // En su tarjeta, como en el lienzo: no es una clienta más de la lista.
+          className="flex w-full items-center gap-3 rounded-xl border p-2.5 text-left outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring aria-current:border-primary/25 aria-current:bg-primary-soft/60"
         >
-          Te toca en entregas
-          <span className="tabular-nums"> · {toDoCount}</span>
-        </Button>
-        <InputGroup>
-          <InputGroupAddon>
-            <Search aria-hidden />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            aria-label="Buscar chats"
-            placeholder="Buscar nombre, teléfono, producto o pedido"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </InputGroup>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-soft-foreground">
+            <Store className="size-5" aria-hidden />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <strong className="font-semibold">Tu tienda</strong>
+            <span
+              className={cn(
+                "truncate text-xs",
+                storePending.count ? "font-semibold text-primary" : "text-muted-foreground",
+              )}
+            >
+              {storePending.count
+                ? storePending.count === 1
+                  ? "1 cosa de la tienda te toca"
+                  : `${storePending.count} cosas de la tienda te tocan`
+                : "Todo al día"}
+            </span>
+          </span>
+        </button>
       </div>
-      {intro && (
-        // Una línea: quién es Sofi y qué hace el equipo, sin ocupar la lista.
-        <section
-          aria-labelledby="sofi-intro"
-          className="mx-2 mb-1 flex items-center gap-2 rounded-lg bg-agent-soft px-2.5 py-1.5 text-xs"
-        >
-          <SofiOrb size={20} mood="happy" />
-          <p id="sofi-intro" className="min-w-0 flex-1 text-muted-foreground">
-            <span className="font-semibold text-foreground">Sofi</span> responde y anota pedidos; tu
-            equipo confirma los pagos.
-          </p>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="Entendido, ocultar"
-            title="Entendido"
-            className="max-sm:size-11"
-            onClick={() => {
-              showIntro(false)
-              try {
-                localStorage.setItem(introKey, "seen")
-              } catch {
-                // Sin almacenamiento vuelve a salir la próxima vez.
-              }
-            }}
-          >
-            <X className="size-3.5" aria-hidden />
-          </Button>
-        </section>
-      )}
       <ScrollArea className="min-h-0 flex-1">
         {list.isPending ? (
           <LoadingState message="Cargando chats" />
         ) : list.isError ? (
           <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-        ) : attentions.length || (onlyToDo && withoutChat > 0) ? (
-          <ul className="flex flex-col p-1.5">
+        ) : attentions.length || (view === "toca" && withoutChat > 0) ? (
+          <ul className="flex flex-col gap-0.5 py-1.5 pr-3.5 pl-2">
             {attentions.map((row) => (
               <li key={row.id}>
                 <ChatRow
@@ -628,17 +726,17 @@ function Inbox() {
             ))}
             {elsewhere.length ? (
               <li>
-                <ElsewhereNote groups={elsewhere} onPick={setGroup} />
+                <ElsewhereNote groups={elsewhere} onPick={setView} />
               </li>
             ) : null}
-            {onlyToDo && withoutChat > 0 ? (
+            {view === "toca" && withoutChat > 0 ? (
               <li>
                 <Link
                   className="flex min-h-11 items-center justify-center px-3 text-sm font-medium text-primary hover:underline"
                   to="/s/$id/dispatch"
                   params={{ id: store.id }}
                 >
-                  {withoutChat} más sin chat: míralas en Despachos ›
+                  {withoutChat} más sin chat: míralas en Entregas ›
                 </Link>
               </li>
             ) : null}
@@ -646,11 +744,11 @@ function Inbox() {
         ) : (
           <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
             <MessageCircle className="size-6" aria-hidden />
-            {elsewhere.length ? <ElsewhereNote groups={elsewhere} onPick={setGroup} /> : null}
+            {elsewhere.length ? <ElsewhereNote groups={elsewhere} onPick={setView} /> : null}
             <p>
               {needle
                 ? elsewhere.length
-                  ? `En «${group}» ningún chat coincide con «${needle}».`
+                  ? `En «Te toca» ningún chat coincide con «${needle}».`
                   : `Ningún chat coincide con «${needle}».`
                 : list.data.chats.length || list.data.connected
                   ? "No hay chats en esta lista."
@@ -731,22 +829,26 @@ function Inbox() {
           </p>
         </div>
         {/* En el teléfono, las acciones van en su fila: el nombre y el estado se leen enteros. */}
-        <div className="flex gap-2 max-sm:order-last max-sm:w-full">
-          <Button
-            disabled={action.isPending}
-            size="sm"
-            variant={taking ? "default" : "outline"}
-            className="min-h-11 max-sm:flex-1 sm:min-h-8"
-            onClick={() => action.mutate({ chatId: chat.id, action: taking ? "take" : "return" })}
-          >
-            {taking ? "Atender yo" : "Devolver a Sofi"}
-          </Button>
+        <div className="flex gap-2">
+          {/* Quién atiende se cambia en la caja de escribir; aquí, solo volver a abrir un chat
+              cerrado (o uno que no se puede responder) y cerrarlo. */}
+          {chat.closedAt || !canWrite ? (
+            <Button
+              disabled={action.isPending}
+              size="sm"
+              variant={taking ? "default" : "outline"}
+              className="min-h-11 sm:min-h-8"
+              onClick={() => action.mutate({ chatId: chat.id, action: taking ? "take" : "return" })}
+            >
+              {taking ? "Atender yo" : "Devolver a Sofi"}
+            </Button>
+          ) : null}
           {!chat.closedAt && (
             <Button
               disabled={action.isPending}
               variant="ghost"
               size="sm"
-              className="min-h-11 max-sm:flex-1 max-sm:border sm:min-h-8"
+              className="min-h-11 sm:min-h-8"
               onClick={() => action.mutate({ chatId: chat.id, action: "close" })}
             >
               Cerrar chat
@@ -776,6 +878,10 @@ function Inbox() {
             onClick={() => setSheet(true)}
           >
             <PanelRight className="size-4" aria-hidden />
+            {/* En el teléfono, corto y a la vista: ahí están su pedido, sus pasos y su ficha. */}
+            <span aria-hidden className="sm:hidden">
+              {chat.order ? "Pedido" : "Ficha"}
+            </span>
             <span className="max-sm:sr-only">{sideTitle}</span>
           </Button>
         )}
@@ -843,10 +949,10 @@ function Inbox() {
             ) : waitingMarks.length ? (
               <button
                 type="button"
-                className="flex min-h-11 items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-left text-sm outline-none hover:bg-warning/15 focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
+                className="flex min-h-11 items-center gap-2 rounded-xl bg-muted px-3 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
                 onClick={() => goTo(waitingMarks[0]?.anchor)}
               >
-                <span aria-hidden className="size-2 shrink-0 rounded-[2px] bg-warning" />
+                <span aria-hidden className="size-2 shrink-0 rounded-full bg-primary" />
                 <span className="min-w-0 flex-1 font-medium">
                   {waitingMarks.length === 1
                     ? "1 mensaje espera tu respuesta"
@@ -857,7 +963,7 @@ function Inbox() {
             ) : null}
             {!chat.closedAt && !chat.canReply ? (
               // Un solo aviso, con su porqué y su salida (como la Bandeja de las clínicas).
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-sm">
+              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted px-3 py-2.5 text-sm">
                 <p className="min-w-0 flex-1 text-pretty">
                   {chat.channel === "web"
                     ? "Escribió en el chat de tu tienda en línea: desde aquí no se le responde. La conversación sigue por tu WhatsApp."
@@ -885,7 +991,7 @@ function Inbox() {
               </p>
             ) : null}
             {canWrite && outsideWindow ? (
-              <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+              <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl bg-muted px-3 py-2 text-sm">
                 <p className="min-w-[min(100%,16rem)] flex-1 text-pretty">
                   {chat.channel === "whatsapp"
                     ? "Pasaron 24 horas desde su último mensaje. Elige un mensaje aprobado para escribirle."
@@ -902,52 +1008,6 @@ function Inbox() {
                   </Button>
                 ) : null}
               </div>
-            ) : null}
-            {canWrite && !outsideWindow ? (
-              <fieldset aria-label="Atajos" className="m-0 min-w-0 border-0 p-0">
-                <Suggestions>
-                  {/* Le manda a la clienta el enlace de la página de su pedido: solo si este chat tiene uno. */}
-                  {orderToSend ? (
-                    <Suggestion
-                      suggestion="Enviarle el enlace de su pedido"
-                      disabled={shortcut.isPending}
-                      className="min-h-11 sm:min-h-8"
-                      onClick={() => shortcut.mutate({ chatId: chat.id, kind: "order" })}
-                    >
-                      <Send className="size-3.5" aria-hidden />
-                      {orderToSend === true
-                        ? "Enviarle el enlace de su pedido"
-                        : `Enviarle el enlace de su pedido ${orderToSend}`}
-                    </Suggestion>
-                  ) : null}
-                  {toCharge ? (
-                    <Suggestion
-                      suggestion="Pedirle el pago"
-                      disabled={shortcut.isPending}
-                      className="min-h-11 sm:min-h-8"
-                      onClick={() =>
-                        shortcut.mutate({ chatId: chat.id, kind: "payment", orderId: toCharge.id })
-                      }
-                    >
-                      <Banknote className="size-3.5" aria-hidden />
-                      {sendable.length > 1
-                        ? `Pedirle el pago del pedido ${toCharge.number}`
-                        : "Pedirle el pago"}
-                    </Suggestion>
-                  ) : null}
-                  {chat.channel === "whatsapp" ? (
-                    <Suggestion
-                      suggestion="Pedir ubicación"
-                      disabled={shortcut.isPending}
-                      className="min-h-11 sm:min-h-8"
-                      onClick={() => shortcut.mutate({ chatId: chat.id, kind: "location" })}
-                    >
-                      <MapPin className="size-3.5" aria-hidden />
-                      Pedir ubicación
-                    </Suggestion>
-                  ) : null}
-                </Suggestions>
-              </fieldset>
             ) : null}
             {shortcut.isError && shortcut.variables.chatId === chat.id && (
               <p role="alert" className="px-1 text-sm text-destructive">
@@ -968,48 +1028,47 @@ function Inbox() {
                   })
                 }
                 busy={reply.isPending || upload.isPending}
+                // La línea de arriba de la caja, solo si hay algo que elegir o saber (lienzo de la
+                // Bandeja): por cuál de sus canales sale, o que va un mensaje aprobado.
                 header={
-                  <>
-                    <span className="inline-flex items-center gap-1">
-                      Responder por
+                  related.length > 1 || drafts[chat.id]?.template ? (
+                    <>
                       {related.length > 1 ? (
-                        <Select
-                          items={Object.fromEntries(
-                            related.map((row) => [
-                              row.id,
-                              channels[row.channel] + (row.canReply ? "" : " · historial"),
-                            ]),
-                          )}
-                          value={chat.id}
-                          onValueChange={(next) => next && open(String(next))}
-                        >
-                          <SelectTrigger
-                            size="sm"
-                            aria-label="Canal de respuesta"
-                            className="h-7 w-auto gap-1 border-none bg-transparent px-1.5 font-semibold text-foreground shadow-none hover:bg-muted"
+                        <span className="inline-flex items-center gap-1">
+                          Responder por
+                          <Select
+                            items={Object.fromEntries(
+                              related.map((row) => [
+                                row.id,
+                                channels[row.channel] + (row.canReply ? "" : " · historial"),
+                              ]),
+                            )}
+                            value={chat.id}
+                            onValueChange={(next) => next && open(String(next))}
                           >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {related.map((row) => (
-                              <SelectItem key={row.id} value={row.id} data-value={row.id}>
-                                {channels[row.channel]}
-                                {row.canReply ? "" : " · historial"}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <b className="font-semibold text-foreground">{channels[chat.channel]}</b>
-                      )}
-                    </span>
-                    {chat.lastCustomerAt && !outsideWindow ? (
-                      <span>· Puedes escribirle hasta {untilWords(chat.lastCustomerAt)}</span>
-                    ) : null}
-                    {drafts[chat.id]?.template ? (
-                      <span className="font-medium text-primary">· Mensaje aprobado</span>
-                    ) : null}
-                  </>
+                            <SelectTrigger
+                              size="sm"
+                              aria-label="Canal de respuesta"
+                              className="h-7 w-auto gap-1 border-none bg-transparent px-1.5 font-semibold text-foreground shadow-none hover:bg-muted"
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {related.map((row) => (
+                                <SelectItem key={row.id} value={row.id} data-value={row.id}>
+                                  {channels[row.channel]}
+                                  {row.canReply ? "" : " · historial"}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </span>
+                      ) : null}
+                      {drafts[chat.id]?.template ? (
+                        <span className="font-medium text-primary">Mensaje aprobado</span>
+                      ) : null}
+                    </>
+                  ) : undefined
                 }
                 {...(!outsideWindow
                   ? {
@@ -1033,27 +1092,27 @@ function Inbox() {
                           : Promise.resolve(),
                     }
                   : {})}
-                {...(chat.channel === "whatsapp" ? { onTemplates: () => setTemplates(true) } : {})}
+                actions={composerActions}
+                handler={{
+                  sofi: chat.handler === "sofi" && !chat.assignedToMe,
+                  label:
+                    chat.handler === "sofi" && !chat.assignedToMe
+                      ? "Sofi atiende"
+                      : chat.assignedToMe
+                        ? "Atiendes tú"
+                        : `Atiende ${chat.assignedTo ?? "el equipo"}`,
+                  hint: taking
+                    ? "Tocar para atenderlo tú: Sofi deja de responder en este chat"
+                    : "Tocar para devolvérselo a Sofi",
+                  busy: action.isPending,
+                  onToggle: () =>
+                    action.mutate({ chatId: chat.id, action: taking ? "take" : "return" }),
+                }}
               />
             ) : null}
           </>
         )}
       </div>
-      <ConfirmDialog
-        open={resolving !== null}
-        title="¿Ya está resuelto?"
-        description="El mensaje deja de estar marcado y no se le escribe nada a la clienta. Si quieres responderle, usa «Responder»."
-        confirmLabel="Sí, ya está resuelto"
-        pending={action.isPending}
-        onConfirm={() => {
-          if (!resolving) return
-          action.mutate(
-            { ...resolving, action: "resolve" },
-            { onSettled: () => setResolving(null) },
-          )
-        }}
-        onClose={() => setResolving(null)}
-      />
       {chat.channel === "whatsapp" && canWrite ? (
         <TemplatesDrawer
           key={`templates-${chat.id}`}
@@ -1069,22 +1128,43 @@ function Inbox() {
         />
       ) : null}
     </section>
+  ) : selected === STORE_ROW ? (
+    <section aria-label="Tu tienda" className="flex h-full min-h-0 min-w-0 flex-col bg-card">
+      <header className="flex items-center gap-2 border-b px-2 py-2 lg:hidden">
+        <Button
+          className="size-11"
+          size="icon"
+          variant="ghost"
+          aria-label="Volver a la lista"
+          onClick={() => select(null)}
+        >
+          <ArrowLeft className="size-5" aria-hidden />
+        </Button>
+        <strong className="font-semibold">Tu tienda</strong>
+      </header>
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="p-4 sm:p-6">
+          <StorePending created={raw.created === 1 || raw.created === "1"} />
+        </div>
+      </ScrollArea>
+    </section>
   ) : (
     <div className="hidden h-full min-h-0 flex-col items-center justify-center gap-3 bg-canvas/60 p-8 text-center lg:flex">
       <SofiOrb size={56} />
       <p className="font-medium">Elige un chat para atenderlo.</p>
       <p className="max-w-xs text-sm text-muted-foreground">
-        En «Te esperan» están los chats con un mensaje para ti; en «Sofi atiende», los que lleva
-        ella sola.
+        En «Te toca» están los chats que esperan algo de ti; en «Todos», también los que Sofi lleva
+        sola.
       </p>
     </div>
   )
   // El pedido que se ve: el abierto o el del chat. Sin pedido, la ficha de la clienta, como siempre.
   const shownOrderId = urlOrder ?? chat?.order?.id ?? null
-  const showOrder = Boolean(chat && shownOrderId && sideTab === "order")
+  // Sin chat (en «Tu tienda»), el pedido que se abrió también se ve: un reclamo, un aviso de la tienda.
+  const showOrder = Boolean(shownOrderId && sideTab === "order" && (chat || urlOrder))
   const customerSide = (
     <ScrollArea className="min-h-0 flex-1">
-      <div className="p-4">
+      <div className={cn("p-4", desktop && "mt-3 mr-3 rounded-2xl border bg-card")}>
         {side ?? (
           <p className="pt-8 text-center text-sm text-muted-foreground">
             Aquí verás a la clienta y sus pedidos.
@@ -1098,7 +1178,7 @@ function Inbox() {
       <Tabs
         value={sideTab}
         onValueChange={(next) => setSideTab(next as "order" | "customer")}
-        className="border-b p-2"
+        className={desktop ? "" : "border-b p-2"}
       >
         <TabsList aria-label="Pedido y clienta" className="grid h-auto w-full grid-cols-2">
           <TabsTrigger value="order" className="min-h-11 sm:min-h-9">
@@ -1147,17 +1227,11 @@ function Inbox() {
         closeLabel={cajaClose}
       />
     ) : null
-  const openCaja = chat
-    ? (request: { draft: OrderDraft; onCreated: (orderId: string) => void }) => {
-        setAnnotating(null)
-        setSheet(false)
-        setOrdering({ ...request, threadId: chat.id })
-      }
-    : null
+  const openCaja = openCajaFor
 
   return (
     <OpenCajaContext.Provider value={openCaja}>
-      <div className={cn(chat && "max-lg:hidden")}>
+      <div className={cn(opened && "max-lg:hidden")}>
         <StoreHeader title="Bandeja" />
       </div>
       {list.data?.whatsappLostAt ? (
@@ -1184,11 +1258,14 @@ function Inbox() {
       <div
         ref={frame}
         className={cn(
-          "min-h-[30rem] overflow-hidden rounded-2xl border bg-card shadow-xs",
+          // En la computadora, tres tarjetas sobre el fondo (lienzo de la Bandeja), separadas por
+          // el borde que se arrastra; en el teléfono, una sola.
+          "min-h-[30rem]",
+          !desktop && "overflow-hidden rounded-2xl border bg-card shadow-xs",
           "lg:h-[calc(100dvh_-_var(--inbox-top,8.5rem)_-_1.5rem)]",
           desktop ? "flex" : "grid",
           // En el teléfono el chat abierto ocupa la pantalla, con la caja de respuesta abajo.
-          chat
+          opened
             ? "max-lg:h-[calc(100dvh_-_var(--inbox-top,5rem)_-_0.75rem)]"
             : "max-lg:min-h-[60dvh]",
         )}
@@ -1196,8 +1273,11 @@ function Inbox() {
         {desktop && caja ? (
           // Armando un pedido: el chat a la izquierda, sin taparlo, y la caja al lado (tablero 11).
           <div className="flex min-h-0 min-w-0 flex-1">
-            <div className="flex w-[26rem] shrink-0 flex-col border-r">{chatColumn}</div>
-            <div className="min-w-0 flex-1">{caja}</div>
+            <div className="flex w-[26rem] shrink-0 flex-col overflow-hidden rounded-2xl border bg-card">
+              {chatColumn}
+            </div>
+            <div className="w-3 shrink-0" />
+            <div className="min-w-0 flex-1 overflow-hidden rounded-2xl border bg-card">{caja}</div>
           </div>
         ) : desktop ? (
           // Tres paneles que se ensanchan arrastrando su borde (o con las flechas); el ancho se recuerda.
@@ -1208,17 +1288,18 @@ function Inbox() {
             onLayoutChanged={layout.save}
           >
             <ResizablePanel id="chats" defaultSize="20rem" minSize="17rem" maxSize="32rem">
-              {chatsColumn}
+              <div className={CARD}>{chatsColumn}</div>
             </ResizablePanel>
-            <ResizableHandle withHandle className="w-px bg-border" />
+            <ResizableHandle withHandle className={GAP} />
             <ResizablePanel id="chat" minSize="28rem" className="flex min-h-0 min-w-0 flex-col">
-              {chatColumn}
+              <div className={CARD}>{chatColumn}</div>
             </ResizablePanel>
             {sideInline ? (
               <>
-                <ResizableHandle withHandle className="w-px bg-border" />
+                <ResizableHandle withHandle className={GAP} />
                 <ResizablePanel id="ficha" defaultSize="22rem" minSize="18rem" maxSize="36rem">
-                  {sideColumn}
+                  {/* Sin tarjeta propia: sus partes son tarjetas sobre el fondo (lienzo de la Bandeja). */}
+                  <div className="h-full min-h-0 overflow-hidden">{sideColumn}</div>
                 </ResizablePanel>
               </>
             ) : null}
@@ -1276,7 +1357,7 @@ function ChatRow({
   /** Los mensajes de la clienta que esperan a una persona. */
   waiting: number
   currency: string
-  /** El día de la tienda, para decir la acción del pedido como en Despachos. */
+  /** El día de la tienda, para decir la acción del pedido como en Entregas. */
   today: string
   onOpen: () => void
 }) {
@@ -1284,13 +1365,13 @@ function ChatRow({
   // «0049 · Vuelve a la tienda · Pasar a…»: la etapa y lo que toca son los del servidor (`order`).
   const order = chat.order
   const task = order?.toDo ? taskOf(order.toDo, (cents) => money(cents, currency), today) : null
-  const waiting = groupOf(chat) === "Te esperan"
+  const waiting = groupOf(chat) === "Te toca"
   return (
     <button
       type="button"
       aria-current={current}
       onClick={onOpen}
-      className="flex w-full items-start gap-3 rounded-xl p-2.5 text-left outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring aria-current:bg-muted"
+      className="flex w-full items-start gap-3 rounded-xl border border-transparent p-2.5 text-left outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring aria-current:border-primary/25 aria-current:bg-primary-soft/60"
     >
       <Avatar size="lg" className="mt-0.5">
         <AvatarFallback className="bg-muted font-semibold">
@@ -1309,42 +1390,44 @@ function ChatRow({
             {whenShort(chat.updatedAt)}
           </time>
         </span>
-        <span
-          className={cn(
-            "line-clamp-2 text-xs",
-            marked || paid || (waiting && chat.reason)
-              ? "font-medium text-warning"
-              : "text-muted-foreground",
+        {/* Una línea con lo que pasa (lienzo de la Bandeja): el paso del pedido y lo que te toca,
+            o lo que espera de ti; si nada, lo último que se dijo. */}
+        {task && order ? (
+          <span className="truncate text-sm font-semibold text-primary">
+            {STEP[order.step].label}: {task.button}
+          </span>
+        ) : marked || paid || (waiting && chat.reason) ? (
+          <span className="truncate text-sm font-semibold text-primary">
+            {marked
+              ? marked === 1
+                ? "1 mensaje para ti"
+                : `${marked} mensajes para ti`
+              : paid
+                ? `Pago por confirmar · ${money(paid, currency)}`
+                : chat.reason}
+          </span>
+        ) : order ? (
+          <span className="truncate text-sm text-muted-foreground">
+            {order.number} · {STEP[order.step].label}
+          </span>
+        ) : null}
+        <span className="truncate text-xs text-muted-foreground">
+          {draft ? (
+            <>
+              <span className="font-medium text-primary">Borrador · </span>
+              {draft}
+            </>
+          ) : (
+            <>
+              {channels[chat.channel]}
+              {chat.closedAt ? " · Cerrado" : ""}
+              {/* Lo último que se dijo, solo si no hay nada que hacer: la fila dice primero lo que toca. */}
+              {chat.preview && !task && !marked && !paid && !(waiting && chat.reason)
+                ? ` · ${chat.preview}`
+                : ""}
+            </>
           )}
-        >
-          {channels[chat.channel]} ·{" "}
-          {marked
-            ? marked === 1
-              ? "1 mensaje para ti"
-              : `${marked} mensajes para ti`
-            : paid
-              ? `Pago por confirmar · ${money(paid, currency)}`
-              : (chat.reason ?? chat.assignedTo ?? groupOf(chat))}
         </span>
-        {order ? (
-          <span className="flex min-w-0 items-center gap-1.5 text-xs">
-            <span className="shrink-0 tabular-nums text-muted-foreground">{order.number}</span>
-            <Badge variant={STEP[order.step].tone} className="shrink-0">
-              {STEP[order.step].label}
-            </Badge>
-            {task ? (
-              <span className="truncate font-semibold text-primary">{task.button}</span>
-            ) : null}
-          </span>
-        ) : null}
-        {draft ? (
-          <span className="truncate text-sm">
-            <span className="font-medium text-primary">Borrador · </span>
-            {draft}
-          </span>
-        ) : chat.preview ? (
-          <span className="truncate text-sm text-muted-foreground">{chat.preview}</span>
-        ) : null}
       </span>
     </button>
   )
@@ -1354,24 +1437,24 @@ function ChatRow({
  * La Bandeja ocupa lo que queda de la pantalla, debajo de lo que tenga arriba (el aviso de que
  * WhatsApp se cayó): así la conversación y la caja de respuesta siempre se ven enteras.
  */
-/** «Hay 1 más en Cerradas · Ver»: lo que la búsqueda halló en otra pestaña. */
+/** «Hay 1 más en Todos · Ver»: lo que la búsqueda halló fuera de «Te toca». */
 function ElsewhereNote({
   groups: found,
   onPick,
 }: {
-  groups: { group: Group; count: number }[]
-  onPick: (group: Group) => void
+  groups: { view: View; count: number }[]
+  onPick: (view: View) => void
 }) {
   return (
     <p className="flex flex-wrap items-center justify-center gap-x-2 px-3 py-2 text-sm text-muted-foreground">
       {found.map((g) => (
-        <span key={g.group}>
-          Hay {g.count} más en «{g.group}» ·{" "}
+        <span key={g.view}>
+          Hay {g.count} más en «Todos» ·{" "}
           <Button
             variant="link"
             size="sm"
             className="min-h-11 px-0 sm:min-h-8"
-            onClick={() => onPick(g.group)}
+            onClick={() => onPick(g.view)}
           >
             Ver
           </Button>

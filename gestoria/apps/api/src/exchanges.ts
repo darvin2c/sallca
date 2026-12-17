@@ -470,7 +470,7 @@ async function priceExchange(
     if (!chosen)
       fields.paymentMethodId = input.paymentMethodId
         ? "Ese medio de pago ya no está encendido"
-        : `Falta cobrar ${money(totals.totalCents)}: enciende un medio de pago en Configuración`
+        : `Falta cobrar ${money(totals.totalCents)}: enciende un medio de pago en Ajustes`
     else if (!usable(chosen))
       fields.paymentMethodId = parcel
         ? "Por agencia no hay pago al recibir: se paga antes de que salga."

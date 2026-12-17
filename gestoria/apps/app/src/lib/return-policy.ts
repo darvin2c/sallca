@@ -297,7 +297,7 @@ export const RETURN_MONEY_WORDS: Record<ReturnMoney, string> = {
   choice: "saldo a favor o su dinero",
 }
 
-/** El resumen de «Configuración»: el cambio y la devolución. */
+/** El resumen de «Ajustes»: el cambio y la devolución. */
 export function policySummary(policy: {
   exchanges: boolean
   exchangeDays: number

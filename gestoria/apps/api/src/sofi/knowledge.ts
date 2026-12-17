@@ -7,7 +7,7 @@ import { fitNotesIn, fitProposalsIn } from "../fit-learning.js"
 import { inStore, StoreError } from "../stores.js"
 
 /**
- * «Lo que sabe» y «Lo que aprendió» Sofi (tablero 8 de «gestorIA · Configuración, de nuevo»;
+ * «Lo que sabe» y «Lo que aprendió» Sofi (tablero 8 de «gestorIA · Ajustes, de nuevo»;
  * decisiones 7 y 8; ADR 0234).
  *
  * - «Lo que sabe» son preguntas y respuestas que escribe la tienda (`store_agent_answer`). Sofi ve
@@ -220,7 +220,7 @@ export async function answerGap(
  * «Que Sofi lo sepa para todas», al responder desde la Bandeja un mensaje que Sofi no supo: la
  * pregunta de la clienta y la respuesta enviada quedan en «Lo que sabe», y lo que Sofi había
  * propuesto de esa conversación en «Lo que aprendió» se da por respondido. Va en la transacción
- * del envío, con el permiso de Configuración que ya validó quien llama.
+ * del envío, con el permiso de Ajustes que ya validó quien llama.
  */
 export async function teachSofiIn(
   tx: Db,

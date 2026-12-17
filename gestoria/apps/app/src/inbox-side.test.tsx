@@ -241,7 +241,7 @@ describe("el panel de la clienta: una lista de ítems que se abren en el mismo p
     expect(screen.getByRole("button", { name: /Pedidos/ }).textContent).toContain(
       "Ninguno en curso · no debe nada",
     )
-    expect(screen.getByRole("button", { name: "Anotarle un pedido" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Vender" })).toBeTruthy()
   })
 
   it("tocar un ítem lo abre en el mismo panel y «Volver» regresa a la lista con el foco en el ítem", async () => {
@@ -252,13 +252,13 @@ describe("el panel de la clienta: una lista de ítems que se abren en el mismo p
     const title = screen.getByRole("heading", { name: "Pedidos" })
     expect(document.activeElement).toBe(title)
     // Anotar o repetir un pedido solo va en la lista de inicio.
-    expect(screen.queryByRole("button", { name: "Anotarle un pedido" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Vender" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Repetir el último" })).toBeNull()
     expect(screen.queryByRole("button", { name: /Lo que sabemos/ })).toBeNull()
     await userEvent.click(screen.getByRole("button", { name: "Volver" }))
     const item = screen.getByRole("button", { name: /Pedidos/ })
     expect(document.activeElement).toBe(item)
-    expect(screen.getByRole("button", { name: "Anotarle un pedido" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Vender" })).toBeTruthy()
   })
 
   it("«Lo que sabemos» abre su contenido de siempre, sin acordeones", async () => {
@@ -286,73 +286,44 @@ describe("el panel de la clienta: una lista de ítems que se abren en el mismo p
     renderPanel([orderOf()], { customerId: null })
     expect(await screen.findByText("Sin ficha vinculada todavía")).toBeTruthy()
     expect(screen.getByText("Vincular con su ficha")).toBeTruthy()
-    expect(await screen.findByRole("button", { name: "Pedirle el pago" })).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "Anotarle un pedido" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Vender" })).toBeNull()
   })
 })
 
-describe("«Ahora»: lo que espera de la persona, un botón según el estado", () => {
-  it("una captura por confirmar: «Revisar el pago» abre «Pedidos» con el bloque del pago a la vista", async () => {
+describe("«Ahora»: lo mismo que «Te toca» del pedido, con su mismo botón", () => {
+  it("una captura por confirmar: «Confirmar el pago» abre la misma ventana del pedido", async () => {
     mocks.customer = customerOf()
     renderPanel([
       orderOf({
         state: "to_confirm",
         balance: { ...balance, dueCents: 0, pendingCents: 12000 },
         payments: [capture] as OrderDetail["payments"],
-      }),
+        toDo: {
+          kind: "payment",
+          when: "today",
+          orderId: "o1",
+          paymentId: "p1",
+          customer: "Rocío Salas",
+          method: "Yape",
+          amountCents: 12000,
+          totalCents: 12000,
+          confirmedCents: 0,
+          late: false,
+          atDoor: null,
+          byLink: false,
+          expired: false,
+        },
+      } as unknown as Partial<OrderDetail>),
     ])
     await screen.findByText(/clienta desde/)
     const now = await screen.findByRole("region", { name: "Ahora" })
-    const text = now.textContent?.replace(/ /g, " ")
-    expect(text).toContain("Pedido CR-0012 · S/ 120")
-    expect(text).toContain("Llegó su Yape · por confirmar")
-    // Con captura nunca se le pide el pago.
-    expect(within(now).queryByRole("button", { name: "Pedirle el pago" })).toBeNull()
-    await userEvent.click(within(now).getByRole("button", { name: "Revisar el pago" }))
-    expect(screen.getByRole("heading", { name: "Pedidos" })).toBeTruthy()
-    const block = screen.getByRole("region", { name: "Pago por confirmar" })
-    expect(block).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "Pedirle el pago" })).toBeNull()
-    // Confirmar ahí mismo es la misma revisión del cajón.
-    await userEvent.click(within(block).getByRole("button", { name: /Sí, llegó/ }))
-    expect(mocks.review).toHaveBeenCalledWith(
-      expect.objectContaining({
-        path: "payments/p1/review",
-        body: { decision: "confirm", notify: true },
-      }),
-      expect.any(Object),
-    )
+    expect(now.textContent?.replace(/\s/g, " ")).toContain("Pedido CR-0012 · S/ 120")
+    await userEvent.click(within(now).getByRole("button", { name: "Confirmar el pago" }))
+    expect(mocks.open).toHaveBeenCalledWith("o1", "confirm", { payment: "p1" })
   })
 
-  it("por pagar: «Pedirle el pago» en «Ahora» y, en «Pedidos», con «Anotar un pago»", async () => {
+  it("sin nada que le toque a quien mira, no hay «Ahora»", async () => {
     mocks.customer = customerOf()
-    renderPanel([orderOf()])
-    await screen.findByText(/clienta desde/)
-    const now = await screen.findByRole("region", { name: "Ahora" })
-    expect(now.textContent).toContain("Por pagar")
-    await userEvent.click(within(now).getByRole("button", { name: "Pedirle el pago" }))
-    await waitFor(() =>
-      expect(mocks.api).toHaveBeenCalledWith(
-        "/api/stores/s1/inbox/chat-1/shortcut",
-        expect.objectContaining({ method: "POST" }),
-      ),
-    )
-    await userEvent.click(screen.getByRole("button", { name: /Pedidos/ }))
-    expect(await screen.findByRole("button", { name: "Anotar un pago" })).toBeTruthy()
-  })
-
-  it("por salir sin repartidor: «Elegir repartidor»; entregado, nada espera y no hay fila", async () => {
-    mocks.customer = customerOf()
-    const { unmount } = renderPanel([
-      orderOf({
-        state: "to_ship",
-        balance: { ...balance, dueCents: 0, confirmedCents: 12000, paid: true },
-      }),
-    ])
-    const now = await screen.findByRole("region", { name: "Ahora" })
-    expect(now.textContent).toContain("Sin repartidor")
-    expect(within(now).getByRole("button", { name: "Elegir repartidor" })).toBeTruthy()
-    unmount()
     renderPanel([
       orderOf({
         state: "delivered",

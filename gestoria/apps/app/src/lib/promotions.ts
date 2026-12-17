@@ -62,7 +62,10 @@ export function unitWord(industry: string | null, plural: boolean): string {
 }
 
 /** Lo que hace la promoción, en una línea: «20 % menos», «Precio especial S/ 69»… */
-export function promoSummary(p: Pick<Promo, "kind" | "value" | "minQuantity" | "flash">, currency: string): string {
+export function promoSummary(
+  p: Pick<Promo, "kind" | "value" | "minQuantity" | "flash">,
+  currency: string,
+): string {
   const base =
     p.kind === "percent"
       ? `${p.value} % menos`
@@ -80,7 +83,10 @@ export function marginText(
 ): { text: string; tone: "ok" | "loss" | "muted" } | null {
   if (!row || row.leftCents === undefined) return null
   if (row.leftCents === null)
-    return { text: "Sin costo: no sabemos cuánto te queda. Puedes ponerlo en la ficha.", tone: "muted" }
+    return {
+      text: "Sin costo: no sabemos cuánto te queda. Puedes ponerlo en la ficha.",
+      tone: "muted",
+    }
   const cost = row.costCents != null ? ` (costo ${money(row.costCents, currency)})` : ""
   if (row.leftCents < 0)
     return {
@@ -98,7 +104,12 @@ export function marginText(
 }
 
 const clock = (zone: string) =>
-  new Intl.DateTimeFormat("es-PE", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: zone })
+  new Intl.DateTimeFormat("es-PE", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: zone,
+  })
 const day = (zone: string) =>
   new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "short", timeZone: zone })
 const dayKey = (zone: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: zone })
@@ -109,7 +120,11 @@ export function timeIn(iso: string | number, zone: string): string {
 }
 
 /** «Hoy, 6:00 a 9:00 p. m.» para una relámpago de un día; con más días, «30 nov, 6:00 p. m. al 1 dic, 9:00 p. m.». */
-export function flashWindow(p: Pick<Promo, "startsAt" | "endsAt">, zone: string, now: number): string {
+export function flashWindow(
+  p: Pick<Promo, "startsAt" | "endsAt">,
+  zone: string,
+  now: number,
+): string {
   const start = new Date(p.startsAt)
   const end = new Date(p.endsAt)
   const sameDay = dayKey(zone).format(start) === dayKey(zone).format(end)

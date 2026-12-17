@@ -163,7 +163,7 @@ export function izipay(fetcher: typeof fetch = fetch): IzipayAdapter {
         throw new StoreError(
           409,
           "LINK_REVOKED",
-          "Izipay ya no reconoce las claves de la tienda. Vuelve a conectarla en Configuración › Integraciones › Izipay.",
+          "Izipay ya no reconoce las claves de la tienda. Vuelve a conectarla en Ajustes › Integraciones › Izipay.",
         )
       let response: Response
       try {

@@ -6,7 +6,7 @@ import { ACCOUNT, API_PORT, actionSheet, STORE_ID, WEB, type Who } from "./envir
 /**
  * La página del pedido, el cajón «pedido + lo que toca» y la lista de Pedidos (lienzo de Pedidos,
  * tableros 4 y 6), en un navegador contra su servidor y su base de verdad:
- * - Tocar una fila abre la página del pedido; «Ver y confirmar» abre el cajón con la captura y
+ * - Tocar una fila abre la página del pedido; «Confirmar el pago» abre el cajón con la captura y
  *   «¿Cuánto llegó?»: se confirma lo que llegó y Sofi cobra lo que falta (queda en el saldo).
  * - «Te toca · N» abre las tarjetas; una abre el cajón de su pedido y, al cerrarlo, vuelve a «Te
  *   toca». «Empacar» se confirma con «Listo: se lo di a…» y el aviso trae «Deshacer».
@@ -147,7 +147,7 @@ test.afterAll(async () => {
   await call("PATCH", `/delivery-methods/${ids.reparto}`, { isActive: false })
 })
 
-test("la fila abre la página; «Ver y confirmar» confirma lo que llegó y Sofi cobra lo que falta", async ({
+test("la fila abre la página; «Confirmar el pago» confirma lo que llegó y Sofi cobra lo que falta", async ({
   page,
 }) => {
   await as("rosa")
@@ -176,11 +176,11 @@ test("la fila abre la página; «Ver y confirmar» confirma lo que llegó y Sofi
 
   // Con el teclado: Enter abre el cajón con la acción en el suyo; Escape los cierra y el foco
   // vuelve al botón.
-  const confirm = page.getByRole("button", { name: "Ver y confirmar" })
+  const confirm = page.getByRole("button", { name: "Confirmar el pago" })
   await confirm.focus()
   await page.keyboard.press("Enter")
   const drawer = page.getByRole("dialog", { name: `Pedido ${orders.carla.number}` })
-  const pay = actionSheet(page, "Ver y confirmar el pago")
+  const pay = actionSheet(page, "Confirmar el pago")
   await expect(pay.getByText("¿Cuánto llegó?")).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(pay).toHaveCount(0)
@@ -192,7 +192,7 @@ test("la fila abre la página; «Ver y confirmar» confirma lo que llegó y Sofi
   await expect(pay.getByRole("img", { name: "Captura del pago" })).toBeVisible()
   await expect(pay.getByRole("checkbox", { name: "Que Sofi le avise" })).toBeChecked()
   // «Corregir lo anotado» (la captura revisada): lo que se tecleó mal; sigue por confirmar y
-  // vuelve a «Ver y confirmar».
+  // vuelve a «Confirmar el pago».
   await pay.getByRole("button", { name: "Corregir lo anotado" }).click()
   const fix = actionSheet(page, "Corregir lo anotado")
   await fix.getByLabel("Número de operación (opcional)").fill("0482114")
@@ -211,12 +211,12 @@ test("la fila abre la página; «Ver y confirmar» confirma lo que llegó y Sofi
   await expect(pay.getByText(/Te falta pagar S\/\s27/)).toBeVisible()
   await noSideScroll(page)
   await shot(page, "pedido-cuanto-llego-escritorio")
-  await pay.getByRole("button", { name: "Confirmar S/ 74" }).click()
+  await pay.getByRole("button", { name: "Confirmar el pago · S/ 74" }).click()
   await expect(pay).toHaveCount(0)
   await expect(drawer).toHaveCount(0)
   await expect(
     page.getByText(
-      /Confirmado\. Los S\/\s27 que faltan quedan en el saldo, con el aviso de Sofi para cobrarlos\./,
+      /Pago confirmado\. Los S\/\s27 que faltan quedan en el saldo, con el aviso de Sofi para cobrarlos\./,
     ),
   ).toBeVisible()
   await expect(page.getByText("Falta cobrar S/ 27")).toBeVisible()
@@ -239,7 +239,7 @@ test("«Te toca · N» abre las tarjetas; empacar se confirma en el cajón y se 
   await card.getByRole("button", { name: "Empacar: Lucero Cajón" }).click()
   const drawer = page.getByRole("dialog", { name: `Pedido ${orders.lucero.number}` })
   const pack = actionSheet(page, "Empacar")
-  await expect(pack.getByText("Va en el paquete")).toBeVisible()
+  await expect(pack.getByText(/Míralos antes de cerrar la caja/)).toBeVisible()
   // Escape cierra la acción y el pedido: se vuelve a «Te toca».
   await page.keyboard.press("Escape")
   await expect(pack).toHaveCount(0)
@@ -248,10 +248,10 @@ test("«Te toca · N» abre las tarjetas; empacar se confirma en el cajón y se 
   await expect(list).toBeVisible()
 
   await card.getByRole("button", { name: "Empacar: Lucero Cajón" }).click()
-  await pack.getByRole("button", { name: "Listo: se lo di a Kevin" }).click()
+  await pack.getByRole("button", { name: "Empacar", exact: true }).click()
   await expect(pack).toHaveCount(0)
   await expect(drawer).toHaveCount(0)
-  await expect(page.getByText("Listo: lo tiene Kevin. Sigue solo.")).toBeVisible()
+  await expect(page.getByText("Empacado", { exact: true })).toBeVisible()
   await expect(list).toBeVisible()
   expect((await call("GET", `/orders/${orders.lucero.id}`)).order.step).toBe("to_ship")
   await shot(page, "pedido-empacado-escritorio")
@@ -314,9 +314,9 @@ test("a 390 px con el dedo, el botón de una fila abre el cajón y no actúa sol
     .tap()
   const drawer = page.getByRole("dialog", { name: `Pedido ${orders.lucero.number}` })
   const pack = actionSheet(page, "Empacar")
-  await expect(pack.getByText("Va en el paquete")).toBeVisible()
+  await expect(pack.getByText(/Míralos antes de cerrar la caja/)).toBeVisible()
   // Los botones van fijos abajo, en el cajón de la acción; nada se empacó todavía.
-  await expect(pack.getByRole("button", { name: "Listo: se lo di a Kevin" })).toBeVisible()
+  await expect(pack.getByRole("button", { name: "Empacar", exact: true })).toBeVisible()
   expect((await call("GET", `/orders/${orders.lucero.id}`)).order.step).toBe("preparing")
   await noSideScroll(page)
   await shot(page, "pedido-cajon-telefono")

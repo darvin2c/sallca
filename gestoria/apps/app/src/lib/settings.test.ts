@@ -42,16 +42,18 @@ const support: Seat = { role: "support", permissions: SUPPORT }
 const labels = (store: Seat) =>
   configGroupsFor(store).flatMap((group) => group.items.map((item) => item.label))
 
-describe("qué ve cada rol en Configuración", () => {
+describe("qué ve cada rol en Ajustes", () => {
   it("el Dueño ve todo, con grupos de tarea; el Administrador, todo menos el plan", () => {
     expect(labels(owner)).toEqual([
       "Lo que falta",
       "Datos de la tienda",
       "Tu marca",
       "Cobros",
-      "Entregas",
+      "Formas de entrega",
       "Cambios y devoluciones",
       "Integraciones",
+      "Sofi",
+      "Argos",
       "Equipo y repartidores",
       "Avisos al celular",
       "Plan y pagos",
@@ -62,6 +64,7 @@ describe("qué ve cada rol en Configuración", () => {
       "Tu tienda",
       "Vender",
       "Conexiones",
+      "Tus agentes",
       "Tu equipo",
       "Para ti",
     ])
@@ -78,7 +81,7 @@ describe("qué ve cada rol en Configuración", () => {
     expect(labels(support)).not.toContain("Integraciones")
   })
 
-  it("Configuración abre en «Lo que falta»; Ventas ve Cobros (solo mirar) y sus avisos", () => {
+  it("Ajustes abre en «Lo que falta»; Ventas ve Cobros (solo mirar) y sus avisos", () => {
     expect(configEntryFor(owner)?.path).toBe(CONFIG_HOME_PATH)
     expect(labels(sales)).toEqual(["Cobros", "Avisos al celular"])
     expect(configEntryFor(sales)?.label).toBe("Cobros")
@@ -90,7 +93,7 @@ describe("qué ve cada rol en Configuración", () => {
       "Datos de la tienda",
       "Tu marca",
       "Cobros",
-      "Entregas",
+      "Formas de entrega",
       "Equipo y repartidores",
     ])
   })
@@ -109,7 +112,7 @@ describe("qué ve cada rol en Configuración", () => {
       configGroupsFor(owner)
         .find((g) => g.label === "Vender")
         ?.items.map((i) => i.label),
-    ).toEqual(["Cobros", "Entregas", "Cambios y devoluciones"])
+    ).toEqual(["Cobros", "Formas de entrega", "Cambios y devoluciones"])
   })
 })
 
@@ -249,7 +252,7 @@ describe("lo que falta para vender", () => {
     expect(toDoTitle(withChats)).toBe("Para que Sofi venda sola te falta 1 cosa")
   })
 
-  it("Inicio y Configuración cuentan igual: sin lo de «Muy pronto» ni lo que no frena la venta", () => {
+  it("Inicio y Ajustes cuentan igual: sin lo de «Muy pronto» ni lo que no frena la venta", () => {
     // Rosa: el equipo hecho no suma; los chats no cuentan. 4 de 5.
     expect(setupProgress(ROSA.steps)).toEqual({ done: 4, total: 5, left: 1 })
     // Carmen: país y Yape. Invitar al equipo falta, pero no frena la venta.
@@ -348,7 +351,7 @@ describe("lo que se dice a quien abre una parte ajena", () => {
     expect(notYoursText(sales, sectionById("marca")).title).toBe(
       "Esto lo cambian el Dueño y el Administrador",
     )
-    expect(notYoursText(owner, null).title).toBe("Esta parte no está en Configuración")
+    expect(notYoursText(owner, null).title).toBe("Esta parte no está en Ajustes")
   })
 })
 
@@ -414,7 +417,7 @@ describe("cómo está cada parte", () => {
   })
 })
 
-describe("el buscador de Configuración", () => {
+describe("el buscador de Ajustes", () => {
   const entries = [...SEARCH_INDEX, ...namesIndex(ROSA)]
   const find = (query: string, store: Seat = owner) =>
     searchConfig(query, store, entries).map((r) => `${r.text} › ${r.section.label}`)
@@ -436,19 +439,22 @@ describe("el buscador de Configuración", () => {
         "Yape › Cobros",
         "Yape, Plin y transferencias › Cobros",
         "Cobrar en línea › Integraciones",
-        "Pago al recibir por forma de entrega › Entregas",
+        "Pago al recibir por forma de entrega › Formas de entrega",
       ]),
     )
     // Lo que se llama igual va primero.
     expect(find("yape")[0]).toBe("Yape › Cobros")
-    expect(find("shalom")).toEqual(["Shalom › Entregas", "Envío por agencia › Entregas"])
-    expect(find("envío gratis")[0]).toBe("Envío gratis y descuento del envío › Entregas")
-    expect(find("google maps")).toEqual(["Probar una dirección › Entregas"])
-    expect(find("punto de despacho")).toEqual(["Desde dónde despachas › Entregas"])
+    expect(find("shalom")).toEqual([
+      "Shalom › Formas de entrega",
+      "Envío por agencia › Formas de entrega",
+    ])
+    expect(find("envío gratis")[0]).toBe("Envío gratis y descuento del envío › Formas de entrega")
+    expect(find("google maps")).toEqual(["Probar una dirección › Formas de entrega"])
+    expect(find("punto de despacho")).toEqual(["Desde dónde despachas › Formas de entrega"])
     expect(find("horario")).toEqual(
       expect.arrayContaining([
         "Hora de la tienda › Datos de la tienda",
-        "Franjas de entrega › Entregas",
+        "Franjas de entrega › Formas de entrega",
       ]),
     )
   })
@@ -467,7 +473,7 @@ describe("el buscador de Configuración", () => {
   })
 
   it("sin tildes ni mayúsculas, y por los nombres que guardó la tienda", () => {
-    expect(find("ENVIO GRATIS")[0]).toBe("Envío gratis y descuento del envío › Entregas")
+    expect(find("ENVIO GRATIS")[0]).toBe("Envío gratis y descuento del envío › Formas de entrega")
     expect(find("kevin")).toEqual(["Kevin · repartidor › Equipo y repartidores"])
     expect(find("rosa q")).toEqual(["Rosa Quispe › Equipo y repartidores"])
   })

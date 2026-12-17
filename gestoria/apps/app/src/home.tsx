@@ -8,12 +8,13 @@ import {
   useFormSurface,
 } from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useSearch } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router"
 import { CircleCheck } from "lucide-react"
 import { type ReactNode, useId, useState } from "react"
 import { z } from "zod"
 import { SimilarQueue } from "./customer-sections"
 import { namesOf } from "./inbox-questions"
+import { ANSWER } from "./lib/action-words"
 import { api } from "./lib/api"
 import { LINK_DOMAIN } from "./lib/brand"
 import { fromWhom } from "./lib/cash"
@@ -23,24 +24,21 @@ import {
   argosLines,
   argosWaitingText,
   byWhen,
-  firstName,
-  greeting,
+  type CardToDo,
   HOME_KEY,
   isCard,
-  longDay,
   type StoreHome,
   sameText,
   type ToDoItem,
   WHEN_TITLES,
 } from "./lib/home"
-import { storeToday } from "./lib/orders"
 import { money } from "./lib/store"
 import { InstallCard } from "./notices"
 import { useOrderDrawer } from "./order/drawer"
 import { ToDoCards } from "./orders"
 import { PRODUCT_KEY } from "./product/details"
 import { MobileSetupChecklist } from "./setup-menu"
-import { StoreHeader, useMe, useStoreContext } from "./stores"
+import { useStoreContext } from "./stores"
 import { TaxOwnerNotice } from "./tax-settings"
 
 /**
@@ -54,72 +52,12 @@ import { TaxOwnerNotice } from "./tax-settings"
  * - «Te toca», primero: lo de cada pedido en tarjetas de dos filas que abren su cajón (donde se
  *   confirma); lo demás (Caja, una clienta repetida, reponer), en su línea.
  * - La tarjeta para instalar gestorIA y activar los avisos en este celular (`InstallCard`), que va
- *   en la entrada de la tienda (lienzo «gestorIA · Configuración, de nuevo», tablero 11).
+ *   en la entrada de la tienda (lienzo «gestorIA · Ajustes, de nuevo», tablero 11).
  *
  * «Sale hoy» abre Despachos, que cuenta lo mismo. El efectivo por recibir es una línea de «Te toca»
  * que lleva a Caja. Lo de la Bandeja (los chats que esperan) se suma cuando llegue su pantalla: hoy
  * no se dibuja.
  */
-export function HomePage() {
-  const { store, meId } = useStoreContext()
-  const me = useMe()
-  const search = useSearch({ strict: false }) as { created?: number }
-  const home = useQuery({
-    queryKey: HOME_KEY(store.id),
-    queryFn: () => api<StoreHome>(`/api/stores/${store.id}/home`),
-    refetchInterval: 60_000,
-  })
-  const today = home.data?.today ?? storeToday(store.timeZone)
-  const name = firstName(me.data?.person.name ?? "")
-  const data = home.data
-  const argos = argosLines(data?.waiting.argos)
-  const quiet =
-    data !== undefined &&
-    data.setup !== null &&
-    data.toDo.length === 0 &&
-    argos.length === 0 &&
-    !data.figures.collected?.cents &&
-    !data.figures.toConfirm.payments &&
-    !data.figures.due?.cents &&
-    !data.figures.leaves.orders &&
-    !data.figures.leaves.missed
-  return (
-    <>
-      <StoreHeader
-        title={
-          search.created === 1
-            ? `Hola${name ? `, ${name}` : ""}. Tu tienda ya está creada`
-            : `${greeting(store.timeZone)}${name ? `, ${name}` : ""}`
-        }
-        subtitle={longDay(today)}
-      />
-      {search.created === 1 && store.link ? (
-        <div
-          role="status"
-          className="flex items-center gap-2 self-start rounded-xl border border-success/30 bg-success-soft px-3.5 py-2 text-sm font-medium text-success"
-        >
-          <CircleCheck className="size-4 shrink-0" aria-hidden />
-          <span>
-            Tu vitrina ya tiene dirección: {store.link}
-            {LINK_DOMAIN}
-          </span>
-        </div>
-      ) : null}
-      {/* Instalar gestorIA y activar los avisos en este celular (tablero 11): en la entrada. */}
-      <InstallCard />
-      {home.isPending ? <LoadingState message="Cargando lo de hoy…" /> : null}
-      {home.isError ? <ErrorState error={home.error} onRetry={() => void home.refetch()} /> : null}
-      {/* «Lo que falta» en celular (decisión B del tablero 09); en computadora vive en el menú. */}
-      <MobileSetupChecklist store={store} userId={meId} />
-      {/* Una tienda que recién empieza, sin nada todavía, no ve cifras en cero. */}
-      <TaxOwnerNotice />
-      {/* «Te toca» es lo principal (lienzo de Pedidos, tablero 6): arriba de las cifras. */}
-      {data ? <ToDo items={data.toDo} argos={argos} today={data.today} /> : null}
-      {data && !quiet ? <Figures figures={data.figures} /> : null}
-    </>
-  )
-}
-
 /* ------------------------------------------------------------------------- las cifras */
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -205,11 +143,16 @@ function ToDo({
   items,
   argos,
   today,
+  cards = true,
+  title = "Te toca",
 }: {
   items: ToDoItem[]
   /** Lo de Argos, solo para quien decide: va primero en «Hoy». */
   argos: ArgosLine[]
   today: string
+  /** «Tu tienda» de la Bandeja no repite lo de un pedido: eso va en la fila de cada clienta. */
+  cards?: boolean
+  title?: string
 }) {
   const id = useId()
   const drawer = useOrderDrawer()
@@ -225,7 +168,9 @@ function ToDo({
   })
   // Lo de un pedido y los reclamos van en tarjetas de dos filas que abren su cajón; lo demás, en su
   // línea.
-  const orders = items.filter(isCard)
+  // En «Tu tienda» (`cards` falso) lo de un pedido va en la fila de su clienta; los reclamos se
+  // quedan aquí.
+  const orders = items.filter(isCard).filter((item) => cards || storeLevel(item))
   const groups = byWhen(items.filter((item) => !isCard(item)))
   if (argos.length > 0 && !groups.some((group) => group.when === "today")) {
     const at = groups.findIndex((group) => group.when === "no_rush")
@@ -237,11 +182,13 @@ function ToDo({
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <h2 id={id} className="text-lg font-bold">
-        Te toca
+        {title}
       </h2>
       {orders.length === 0 && groups.length === 0 && taxItems.length === 0 ? (
-        <p className="rounded-xl border border-dashed px-4 py-5 text-sm text-muted-foreground">
-          Nada por ahora. Cuando lleguen pedidos, aquí verás lo que te toca, con su botón.
+        <p className="rounded-xl bg-muted px-4 py-5 text-sm text-muted-foreground">
+          {cards
+            ? "Nada por ahora. Cuando lleguen pedidos, aquí verás lo que te toca, con su botón."
+            : "Todo al día en la tienda. Lo de cada clienta está en su fila de la Bandeja."}
         </p>
       ) : null}
       {taxItems.map((item) => (
@@ -380,7 +327,7 @@ function ToDoLine({
       )
       action = (
         <Button size="sm" variant="outline" onClick={() => onAnswer(item)}>
-          {item.proposed ? "Revisar y guardar" : "Responder"}
+          {item.proposed ? "Revisar y guardar" : ANSWER}
         </Button>
       )
       break
@@ -498,7 +445,7 @@ function AnswerQuestion({
       title={proposal ? "Guardar en la ficha" : "Responder lo que Sofi no supo"}
       description={`«${item.question}» · ${item.product}`}
       onClose={onClose}
-      submitLabel={proposal ? "Guardar en la ficha" : "Responder"}
+      submitLabel={proposal ? "Guardar en la ficha" : ANSWER}
     >
       <FieldGroup className="gap-5">
         <form.AppField name="answer">
@@ -557,5 +504,103 @@ function ArgosToDoLine({ line }: { line: ArgosLine }) {
         </Button>
       </div>
     </li>
+  )
+}
+
+/* ------------------------------------------------------------- «Tu tienda» de la Bandeja */
+
+/**
+ * Lo de la tienda que no es de una sola clienta (lienzo de la Bandeja: «Tu tienda»): el efectivo
+ * por recibir, reponer, lo que Sofi no supo, una clienta repetida, lo que Argos espera y los
+ * comprobantes por revisar. Es lo mismo que mostraba Inicio, del mismo servidor (`/home`); lo de un
+ * pedido no se repite: va en la fila de su clienta.
+ */
+export function useStorePending() {
+  const { store } = useStoreContext()
+  const home = useQuery({
+    queryKey: HOME_KEY(store.id),
+    enabled: store.permissions.includes("sales.handle"),
+    queryFn: () => api<StoreHome>(`/api/stores/${store.id}/home`),
+    refetchInterval: 60_000,
+  })
+  // Los comprobantes por revisar, con la misma consulta de «Te toca en la tienda».
+  const tax = useQuery({
+    queryKey: ["tax-attention", store.id],
+    enabled: store.country === "PE" && store.permissions.includes("sales.handle"),
+    queryFn: () => api<{ items: unknown[] }>(`/api/stores/${store.id}/home/tax-attention`),
+    refetchInterval: 30_000,
+  })
+  const argos = argosLines(home.data?.waiting.argos)
+  const count =
+    (home.data?.toDo.filter((item) => !isCard(item) || storeLevel(item)).length ?? 0) +
+    argos.length +
+    (tax.data?.items.length ?? 0)
+  return { home, argos, count }
+}
+
+/** Un reclamo que no es de un pedido: no tiene fila de clienta en la Bandeja. */
+// Un reclamo se queda en «Tu tienda» aunque tenga pedido: su chat puede no estar en la lista (lo
+// lleva Sofi o ya se cerró) y no debe perderse.
+// Lo que Sofi no supo, no: se responde en su chat, que ya está en la lista.
+const storeLevel = (item: CardToDo) => item.kind === "topic" && !item.question
+
+/** Un día sin nada que contar: sin pendientes, sin cobros ni salidas. */
+function quietDay(data: StoreHome, argos: unknown[]) {
+  return (
+    data.setup !== null &&
+    data.toDo.length === 0 &&
+    argos.length === 0 &&
+    !data.figures.collected?.cents &&
+    !data.figures.toConfirm.payments &&
+    !data.figures.due?.cents &&
+    !data.figures.leaves.orders &&
+    !data.figures.leaves.missed
+  )
+}
+
+export function StorePending({ created = false }: { created?: boolean }) {
+  const { store, meId } = useStoreContext()
+  const { home, argos } = useStorePending()
+  const data = home.data
+  return (
+    <div className="flex flex-col gap-4">
+      {created && store.link ? (
+        <div
+          role="status"
+          className="flex items-center gap-2 self-start rounded-xl bg-success-soft px-3.5 py-2 text-sm font-medium text-success"
+        >
+          <CircleCheck className="size-4 shrink-0" aria-hidden />
+          <span>
+            Tu tienda ya está creada. Tu vitrina tiene dirección: {store.link}
+            {LINK_DOMAIN}
+          </span>
+        </div>
+      ) : null}
+      <InstallCard />
+      <MobileSetupChecklist store={store} userId={meId} />
+      <TaxOwnerNotice />
+      {home.isPending ? <LoadingState message="Cargando lo de la tienda…" /> : null}
+      {home.isError ? <ErrorState error={home.error} onRetry={() => void home.refetch()} /> : null}
+      {data ? (
+        <ToDo
+          items={data.toDo}
+          argos={argos}
+          today={data.today}
+          cards={false}
+          title="Te toca en la tienda"
+        />
+      ) : null}
+      {/* Las cifras de hoy, debajo de lo que toca; una tienda que recién empieza no las ve en cero. */}
+      {data && !quietDay(data, argos) ? <Figures figures={data.figures} /> : null}
+      {/* Las listas enteras, que salieron del menú: cada clienta ya es una fila de la Bandeja. */}
+      <nav aria-label="Listas de la tienda" className="flex flex-wrap gap-2">
+        <Button variant="outline" render={<Link to="/s/$id/orders" params={{ id: store.id }} />}>
+          Todos los pedidos
+        </Button>
+        <Button variant="outline" render={<Link to="/s/$id/customers" params={{ id: store.id }} />}>
+          Todas las clientas
+        </Button>
+      </nav>
+    </div>
   )
 }

@@ -4,6 +4,18 @@ La app del Grupo Sallca para quien vende productos con envío por WhatsApp, Inst
 (lienzo B). Es otro sistema: 100 % aparte de las clínicas (ADR 0203). Comparte solo la cuenta
 única (ADR 0201) y, más adelante, la administración.
 
+## Objetivo
+
+Un sistema lo más simple posible, con todo el proceso lo más automático posible. La facilidad va
+siempre primero: antes que cualquier función, opción o botón.
+
+- Si quien usa la tienda no entiende para qué sirve algo, sobra o está mal explicado. Ante la
+  duda, se quita.
+- Lo que el sistema puede hacer solo, lo hace solo; la persona interviene solo donde hace falta
+  su decisión.
+- La Bandeja es el inicio y el centro: desde ella se ve lo pendiente de cada cliente y se hace
+  todo.
+
 ## Límites
 
 - Nunca importa paquetes de las clínicas (`clinics/`) ni de la administración (`admin/`),

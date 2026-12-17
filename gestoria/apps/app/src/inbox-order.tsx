@@ -39,10 +39,11 @@ export function OrderPanelColumn({ orderId }: { orderId: string }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {panel.sheet}
+      {/* Sobre el fondo de la Bandeja: cada parte del pedido es su tarjeta. */}
       <ScrollArea className="min-h-0 flex-1">
-        <div className="p-4">{panel.body}</div>
+        <div className="pt-3 pr-3">{panel.body}</div>
       </ScrollArea>
-      <div className="border-t p-3">{panel.footer}</div>
+      <div className="pt-3">{panel.footer}</div>
     </div>
   )
 }

@@ -27,6 +27,7 @@ import {
   UserRound,
 } from "lucide-react"
 import { useEffect, useId, useMemo, useState } from "react"
+import { SELL } from "./lib/action-words"
 import { api } from "./lib/api"
 import { CUSTOMERS_KEY, type CustomerList, channelsText, purchasesText } from "./lib/customers"
 import type { CardToDo, OrderToDo, TopicToDo } from "./lib/home"
@@ -63,7 +64,7 @@ import { StoreHeader, useStoreContext } from "./stores"
  * fila abre la página del pedido; el botón de una fila abre el cajón, donde se confirma.
  *
  * Las etapas, los filtros y cuántos hay en cada uno los cuenta el servidor (`listOrders`, con las
- * definiciones de `apps/api/src/order-steps.ts` que usa también Despachos). La pantalla no cuenta nada.
+ * definiciones de `apps/api/src/order-steps.ts` que usa también Entregas). La pantalla no cuenta nada.
  * «Anotar un pedido» es para la venta que llega por otro lado.
  */
 
@@ -384,7 +385,7 @@ export function OrdersPage() {
       }
     : undefined
   const subtitle = views ? `${views.open} abiertos · ${count("day", "today") ?? 0} salen hoy` : null
-  // La política de cambios y devoluciones, para quien la puede cambiar (Configuración › Vender).
+  // La política de cambios y devoluciones, para quien la puede cambiar (Ajustes › Vender).
   const policy = sectionById("politica")
 
   return (
@@ -405,14 +406,14 @@ export function OrdersPage() {
           )
         }
         primary={{
-          label: "Anotar un pedido",
+          label: SELL,
           icon: <Plus aria-hidden />,
           onClick: () => setAdding(true),
         }}
         secondary={isMobile ? undefined : teTocaButton}
         menu={[
           {
-            label: "Ir a Despachos",
+            label: "Ir a Entregas",
             icon: <Truck aria-hidden />,
             onSelect: () => void navigate({ to: "/s/$id/dispatch", params: { id: store.id } }),
           },
@@ -656,17 +657,19 @@ function TopicCard({
   onOpen: (item: CardToDo, action: OrderAction | undefined) => void
 }) {
   const { store } = useStoreContext()
-  const title = item.customer ?? "Reclamo"
+  // Lo que Sofi no supo es una pregunta para responder en su chat, no un reclamo.
+  const kind = item.question ? "Pregunta" : "Reclamo"
+  const title = item.customer ?? kind
   return (
     <TaskCard
       title={title}
       reference={item.number ?? undefined}
       media={<Photo storeId={store.id} photoId={item.photoId} alt="" className="size-12" />}
-      status={<Badge variant="warning">Reclamo</Badge>}
-      details={[item.reason]}
+      status={<Badge variant="warning">{kind}</Badge>}
+      details={[item.question ? item.reason.replace(/^Sofi no lo sabe:\s*/, "") : item.reason]}
       task={task.text}
       actionLabel={task.button}
-      label={`Reclamo de ${title}${item.number ? `, pedido ${item.number}` : ""}`}
+      label={`${kind} de ${title}${item.number ? `, pedido ${item.number}` : ""}`}
       onOpen={() => onOpen(item, task.action ?? undefined)}
     />
   )

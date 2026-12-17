@@ -25,7 +25,7 @@ import { openSecret, sealSecret } from "./secrets.js"
 import { inStore, StoreError } from "./stores.js"
 
 /**
- * La pasarela de la tienda en Cobros (lienzo «gestorIA · Configuración, de nuevo», tablero 6; ADR
+ * La pasarela de la tienda en Cobros (lienzo «gestorIA · Ajustes, de nuevo», tablero 6; ADR
  * 0232), con dos puertas: entrando a la cuenta de Mercado Pago con la aplicación de gestorIA (OAuth
  * con PKCE), o con las claves de la tienda, el Access Token de su propia aplicación en Mercado Pago
  * Developers, que pega en Cobros (así no depende de la aplicación de gestorIA). Empieza en modo prueba: un link de S/ 1 que se paga con la tarjeta de prueba y queda pagado solo,
@@ -143,7 +143,7 @@ export function linkAdapterOf(
     throw new StoreError(
       409,
       "LINK_ON_PAGE",
-      "Esta pasarela cobra en su ventana desde la página del pedido: guarda el link de tu tienda en Configuración › Tu marca para cobrar con ella.",
+      "Esta pasarela cobra en su ventana desde la página del pedido: guarda el link de tu tienda en Ajustes › Tu marca para cobrar con ella.",
     )
   return adapters.mercadopago
 }

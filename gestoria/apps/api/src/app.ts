@@ -1840,7 +1840,7 @@ export function createApp(deps: AppDeps) {
     })
   })
 
-  // Configuración › Datos de la tienda (lienzo aprobado el 28 nov).
+  // Ajustes › Datos de la tienda (lienzo aprobado el 28 nov).
   app.patch("/api/stores/:id/details", async (c) => {
     const input = await bodyOf(c, storeDataInput)
     return c.json({
@@ -2016,7 +2016,7 @@ export function createApp(deps: AppDeps) {
     return c.body(null, 204)
   })
 
-  // Configuración abre con «Lo que falta para vender» (lienzo «gestorIA · Configuración, de
+  // Ajustes abre con «Lo que falta para vender» (lienzo «gestorIA · Ajustes, de
   // nuevo», tablero 3): cómo está cada parte, con lo guardado en cada una.
   app.get("/api/stores/:id/settings/tax", async (c) => {
     const id = c.req.param("id")
@@ -2271,7 +2271,7 @@ export function createApp(deps: AppDeps) {
       method: await updateDelivery(deps.appDb, c.get("person"), id, methodId, patch),
     })
   })
-  // Una sola zona del reparto, sobre lo guardado ahora (lienzo de Configuración, tablero 7).
+  // Una sola zona del reparto, sobre lo guardado ahora (lienzo de Ajustes, tablero 7).
   app.patch("/api/stores/:id/delivery-methods/:methodId/zones", async (c) => {
     const change = await bodyOf(c, zoneChange)
     const { id, methodId } = c.req.param()
@@ -2285,7 +2285,7 @@ export function createApp(deps: AppDeps) {
     return c.body(null, 204)
   })
 
-  // Entregas por distrito (lienzo «gestorIA · Configuración, de nuevo», tablero 7).
+  // Entregas por distrito (lienzo «gestorIA · Ajustes, de nuevo», tablero 7).
   app.get("/api/stores/:id/delivery", async (c) =>
     c.json(await deliverySetup(deps.appDb, c.get("person"), c.req.param("id"))),
   )
@@ -3180,7 +3180,7 @@ export function createApp(deps: AppDeps) {
       "cache-control": "private, max-age=86400",
     })
   })
-  // La política de pago al recibir (Configuración › Cobros, tablero 12): sus zonas, quién paga el
+  // La política de pago al recibir (Ajustes › Cobros, tablero 12): sus zonas, quién paga el
   // viaje, lo que dice Sofi con ella mientras se edita, y guardarla.
   app.get("/api/stores/:id/on-delivery-policy", async (c) =>
     c.json(await onDeliveryScreen(deps.appDb, c.get("person"), c.req.param("id"))),
@@ -3193,7 +3193,7 @@ export function createApp(deps: AppDeps) {
     const input = await bodyOf(c, onDeliveryInput)
     return c.json(await saveOnDelivery(deps.appDb, c.get("person"), c.req.param("id"), input))
   })
-  // La política de cambios y devoluciones (Configuración › Vender): la que le proponemos, lo que leerá
+  // La política de cambios y devoluciones (Ajustes › Vender): la que le proponemos, lo que leerá
   // la clienta mientras se edita, guardarla (una parte o «Usar esta política») y sus reglas.
   // El texto de las páginas de la tienda (tablero 08): se vuelve a escribir solo, después de
   // responder, cuando la política cambió y el texto es de la IA.
@@ -3988,7 +3988,7 @@ export function createApp(deps: AppDeps) {
       if (file instanceof File && file.size > 0) photo = new Uint8Array(await file.arrayBuffer())
     } else input = await bodyOf(c, customerMessageInput)
     const { id, conversationId } = c.req.param()
-    // Primero el permiso: quien no prueba a Sofi (Configuración) no gasta el cupo de la tienda.
+    // Primero el permiso: quien no prueba a Sofi (Ajustes) no gasta el cupo de la tienda.
     await inStore(deps.appDb, c.get("person"), id, "settings", async () => {})
     const now = Date.now()
     const seen = testsBy.get(id)
@@ -4205,7 +4205,7 @@ export function createApp(deps: AppDeps) {
     const input = await bodyOf(c, deviceInput)
     return c.json(await removeDevice(deps.appDb, c.get("person"), input))
   })
-  // Configuración › Avisos al celular: qué le llega de esta tienda, entre lo que su rol resuelve.
+  // Ajustes › Avisos al celular: qué le llega de esta tienda, entre lo que su rol resuelve.
   app.get("/api/stores/:id/notifications", async (c) =>
     c.json(await storeChoices(deps.appDb, c.get("person"), c.req.param("id"))),
   )

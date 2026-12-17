@@ -15,7 +15,7 @@ import { unassignCourierIn } from "./orders.js"
 import { inStore, StoreError } from "./stores.js"
 
 /**
- * Los repartidores en Equipo y repartidores (lienzo «gestorIA · Configuración, de nuevo», tablero
+ * Los repartidores en Equipo y repartidores (lienzo «gestorIA · Ajustes, de nuevo», tablero
  * 9; ADR 0235): quién reparte para la tienda, su celular y lo que la tienda le paga por entrega.
  * Es de `team.manage` (el Dueño y el Administrador): Ventas y soporte no ven lo que se le paga.
  *

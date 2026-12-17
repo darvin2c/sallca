@@ -49,9 +49,7 @@ export function ReadinessLevels({
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className={cn(group.level === 3 && "text-muted-foreground")}>
                         {item.label}
-                        <span className="sr-only">
-                          {group.level === 3 ? ", suma" : ", falta"}
-                        </span>
+                        <span className="sr-only">{group.level === 3 ? ", suma" : ", falta"}</span>
                       </span>
                       {item.note ? (
                         <span className="text-xs text-muted-foreground">{item.note}</span>

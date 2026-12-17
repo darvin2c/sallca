@@ -191,7 +191,10 @@ export function PromotionProfit({
             </p>
           ) : null}
           <div className="flex flex-col gap-2">
-            <Row label={`Vendiste ${units(p.sold.units)} en ${orders(p.sold.orders)} pagados`} strong>
+            <Row
+              label={`Vendiste ${units(p.sold.units)} en ${orders(p.sold.orders)} pagados`}
+              strong
+            >
               {m(p.sold.cents)}
             </Row>
             {costs ? (

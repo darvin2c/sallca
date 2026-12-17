@@ -950,7 +950,7 @@ describe("lo que llega por WhatsApp", () => {
     expect((await call("rosa", "DELETE", settings)).status).toBe(204)
   })
 
-  it("«Que Sofi lo sepa para todas»: guarda la pregunta y la respuesta solo con permiso de Configuración y en lo que Sofi no supo", async () => {
+  it("«Que Sofi lo sepa para todas»: guarda la pregunta y la respuesta solo con permiso de Ajustes y en lo que Sofi no supo", async () => {
     const chat = await theConversation()
     const said = async (externalId: string, text: string) =>
       (

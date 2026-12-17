@@ -56,7 +56,7 @@ describe("«Que Sofi lo sepa para todas» al responder", () => {
     expect(JSON.parse(screen.getByTestId("sent").textContent!)).toEqual({ replyTo: "m1" })
   })
 
-  it("sin permiso de Configuración o en otro tema no hay casilla y nunca se le enseña a Sofi", () => {
+  it("sin permiso de Ajustes o en otro tema no hay casilla y nunca se le enseña a Sofi", () => {
     render(<Harness teachable={false} />)
     expect(screen.queryByRole("checkbox")).toBeNull()
     expect(JSON.parse(screen.getByTestId("sent").textContent!)).toEqual({ replyTo: "m1" })

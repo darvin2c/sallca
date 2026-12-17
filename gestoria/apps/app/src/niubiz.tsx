@@ -11,13 +11,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Check, CircleDashed, ExternalLink, KeyRound } from "lucide-react"
 import { type ReactNode, useRef, useState } from "react"
 import { z } from "zod"
+import { GatewaySwitchNotice } from "./gateway-switch"
 import { IntegrationsCrumb } from "./integrations-crumb"
 import { ApiError, api } from "./lib/api"
 import { GATEWAY_NAMES, GATEWAY_RELATED_KEYS, type GatewayProvider } from "./lib/integrations"
 import { when } from "./lib/orders"
 import { money } from "./lib/store"
 import { trialCents } from "./mercado-pago"
-import { GatewaySwitchNotice } from "./gateway-switch"
 import { StoreHeader, useStoreContext } from "./stores"
 
 export const NIUBIZ_KEY = (storeId: string) => ["niubiz", storeId]
@@ -488,7 +488,7 @@ function MethodsPanel({ methods }: { methods: NiubizStatus["methods"] }) {
       </ul>
       <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm">
         Si se corta al cobrar: Niubiz no deja consultar un pago. El pedido queda "en duda" y lo
-        revisas en el portal de Niubiz (comercio.niubiz.com.pe) con "Revisé el pago con tarjeta".
+        revisas en el portal de Niubiz (comercio.niubiz.com.pe) con «Revisar el pago con tarjeta».
       </p>
       <p className="text-sm text-muted-foreground">
         Tarifas: Niubiz no publica una página de tarifas; te las da en tu contrato.

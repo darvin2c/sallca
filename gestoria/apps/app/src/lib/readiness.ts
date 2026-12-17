@@ -34,7 +34,8 @@ export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.
 export function listWords(labels: string[], max = 3): string {
   const words = labels.map(lowerFirst)
   if (words.length <= 1) return words.join("")
-  if (words.length > max) return `${words.slice(0, max - 1).join(", ")} y ${words.length - (max - 1)} más`
+  if (words.length > max)
+    return `${words.slice(0, max - 1).join(", ")} y ${words.length - (max - 1)} más`
   return `${words.slice(0, -1).join(", ")} y ${words[words.length - 1]}`
 }
 

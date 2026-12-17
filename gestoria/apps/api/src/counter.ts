@@ -77,7 +77,7 @@ async function pickupIn(tx: Db, storeId: string) {
     throw new StoreError(
       409,
       "NO_PICKUP",
-      "Para vender en la tienda, enciende «Recojo en la tienda» en Configuración › Entregas.",
+      "Para vender en la tienda, enciende «Recojo en la tienda» en Ajustes › Entregas.",
     )
   return row.id
 }

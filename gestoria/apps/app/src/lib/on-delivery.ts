@@ -1,5 +1,5 @@
 /**
- * La política de pago al recibir de la tienda (lienzo de Pedidos, tablero 12; Configuración ›
+ * La política de pago al recibir de la tienda (lienzo de Pedidos, tablero 12; Ajustes ›
  * Cobros): lo que manda el servidor (`apps/api/src/on-delivery.ts`) y las palabras de cada opción de
  * la pantalla. Lo que dice Sofi con ella («Así lo dice Sofi») lo arma siempre el servidor: son las
  * mismas frases que usará con la clienta, nunca un texto de aquí.

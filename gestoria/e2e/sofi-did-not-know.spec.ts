@@ -94,8 +94,8 @@ test("Sofi no supo: «Te toca» en una línea, se responde una vez y queda en la
     // La Bandeja: marcado en el chat de Carla, que sigue con Sofi, con quién más lo preguntó.
     await page.setViewportSize(DESKTOP)
     await page.goto(`${BASE}/inbox`)
-    // Un mensaje para una persona pone el chat en «Te esperan», aunque Sofi siga atendiéndolo.
-    await page.getByRole("tab", { name: /^Te esperan/ }).click()
+    // Un mensaje para una persona pone el chat en «Te toca», aunque Sofi siga atendiéndolo.
+    await page.getByRole("tab", { name: /^Te toca/ }).click()
     await page.getByRole("button", { name: /Carla.*1 mensaje para ti/ }).click()
     // La pregunta va en su mensaje, con «Responder» ahí mismo.
     const thread = page.getByRole("region", { name: "Mensajes" })
@@ -117,8 +117,8 @@ test("Sofi no supo: «Te toca» en una línea, se responde una vez y queda en la
 
     // «Te toca»: una sola línea para las dos, con su único botón.
     await page.setViewportSize(DESKTOP)
-    await page.goto(BASE)
-    const toDo = page.getByRole("region", { name: "Te toca" })
+    await page.goto(`${BASE}/inbox?view=store`)
+    const toDo = page.getByRole("region", { name: "Te toca en la tienda" })
     const line = toDo.getByRole("listitem").filter({ hasText: "«¿Destiñe al lavarla?»" })
     await expect(line).toHaveCount(1)
     await expect(line.getByText(/Carla y Valeria esperan/)).toBeVisible()
@@ -187,7 +187,7 @@ test("una respuesta a medias en la ficha no se pierde al salir sin avisar", asyn
   // Salir por el menú pregunta, como en «Te toca», y dice qué se pierde.
   await page
     .getByRole("navigation", { name: "Principal" })
-    .getByRole("link", { name: "Inicio" })
+    .getByRole("link", { name: "Bandeja" })
     .click()
   const ask = page.getByRole("alertdialog", { name: "¿Salir sin guardar?" })
   await expect(ask).toBeVisible()
@@ -203,7 +203,7 @@ test("una respuesta a medias en la ficha no se pierde al salir sin avisar", asyn
   await expect(page.getByText("Guardado en la ficha: Sofi ya lo sabe")).toBeVisible()
   await page
     .getByRole("navigation", { name: "Principal" })
-    .getByRole("link", { name: "Inicio" })
+    .getByRole("link", { name: "Bandeja" })
     .click()
-  await expect(page.getByRole("heading", { name: "Te toca", level: 2 })).toBeVisible()
+  await expect(page.getByRole("tab", { name: /^Te toca/ })).toBeVisible()
 })

@@ -41,15 +41,15 @@ export const channels = {
   web: "Web",
 } as const
 
-export const groups = ["Te esperan", "Sofi atiende", "Cerradas"] as const
+export const groups = ["Te toca", "Sofi atiende", "Cerrado"] as const
 export type Group = (typeof groups)[number]
 
 /** Te espera si lo atiende el equipo o si hay un mensaje marcado para una persona, aunque Sofi siga. */
 export const groupOf = (chat: Chat): Group =>
   chat.closedAt
-    ? "Cerradas"
+    ? "Cerrado"
     : chat.handler === "person" || (chat.marks ?? 0) > 0
-      ? "Te esperan"
+      ? "Te toca"
       : "Sofi atiende"
 
 /** Las 24 horas desde su último mensaje: fuera de ellas solo sale un mensaje aprobado. */

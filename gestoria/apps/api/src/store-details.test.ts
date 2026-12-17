@@ -1,5 +1,5 @@
 /**
- * Configuración › Datos de la tienda contra una base real (lienzo aprobado el 28 nov): quién la ve
+ * Ajustes › Datos de la tienda contra una base real (lienzo aprobado el 28 nov): quién la ve
  * y la cambia, las reglas del RUC, la moneda con y sin ventas, lo que cada pedido guarda desde que
  * nace (moneda, régimen y letras), el IGV en el resumen y en Reportes, y que otra tienda y Sofi no
  * la toquen.

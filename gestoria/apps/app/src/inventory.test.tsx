@@ -56,7 +56,12 @@ vi.mock("./parts", () => ({ download: () => {} }))
 
 import { MovementDrawer } from "./inventory"
 
-const variant = (id: string, name: string, stock: number, costCents: number | null): SheetVariant => ({
+const variant = (
+  id: string,
+  name: string,
+  stock: number,
+  costCents: number | null,
+): SheetVariant => ({
   id,
   optionValues: [name],
   sku: id,
@@ -69,7 +74,11 @@ const variant = (id: string, name: string, stock: number, costCents: number | nu
 
 const shoes = {
   name: "Zapatilla",
-  variants: [variant("v35", "35", 4, 5000), variant("v36", "36", 0, null), variant("v37", "37", 2, 7000)],
+  variants: [
+    variant("v35", "35", 4, 5000),
+    variant("v36", "36", 0, null),
+    variant("v37", "37", 2, 7000),
+  ],
 }
 const sandal = { name: "Sandalia", variants: [variant("s1", "Única", 3, 4000)] }
 
@@ -103,7 +112,9 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 
-function show(props: { productId?: string | null; kind?: "entry" | "adjustment" | "cost_correction" } = {}) {
+function show(
+  props: { productId?: string | null; kind?: "entry" | "adjustment" | "cost_correction" } = {},
+) {
   const onClose = vi.fn()
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -172,9 +183,9 @@ describe("movimiento de inventario: lo que se envía es lo que se ve", () => {
         "0 no vale como costo: si no lo sabes, déjalo vacío y entra al costo de ahora",
       ),
     ).toBeTruthy()
-    expect(
-      screen.getByLabelText("Costo de cada uno (opcional)").getAttribute("aria-invalid"),
-    ).toBe("true")
+    expect(screen.getByLabelText("Costo de cada uno (opcional)").getAttribute("aria-invalid")).toBe(
+      "true",
+    )
     expect(posts()).toHaveLength(0)
   })
 
@@ -335,7 +346,9 @@ describe("movimiento de inventario: lo que se envía es lo que se ve", () => {
     await ready("Única")
     expect((screen.getByLabelText("Única") as HTMLInputElement).value).toBe("")
     // Decisión: lo escrito de un producto no viaja al otro (costo, nota y desglose también parten de cero).
-    expect((screen.getByLabelText("Costo de cada uno (opcional)") as HTMLInputElement).value).toBe("")
+    expect((screen.getByLabelText("Costo de cada uno (opcional)") as HTMLInputElement).value).toBe(
+      "",
+    )
     expect((screen.getByLabelText("Nota (opcional)") as HTMLInputElement).value).toBe("")
     await u.type(screen.getByLabelText("Única"), "1")
     await u.click(screen.getByRole("button", { name: "Guardar la compra" }))
