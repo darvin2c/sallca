@@ -26,6 +26,7 @@ import { deliveryPriceOf, freeFromOf } from "./delivery.js"
 import { districtNameOf } from "./geo/geo.js"
 import { issuesInvoicesIn } from "./invoices.js"
 import { formatMoney } from "./money.js"
+import { onDeliveryCheckIn } from "./on-delivery.js"
 import {
   cancelOrderIn,
   comboPercents,
@@ -144,6 +145,7 @@ export const cartOrderInput = z.object({
    * (terminó, se acabaron las unidades), el precio nuevo se le muestra y no se pide a ciegas.
    */
   seenTotalCents: z.int().min(0).max(1_000_000_000).nullish(),
+  seenAdvanceCents: z.int().min(0).max(1_000_000_000).nullish(),
 })
 export const cartQuoteInput = z.object({
   deliveryMethodId: z.uuid("Elige cómo te llega"),
@@ -661,6 +663,7 @@ async function viewIn(deps: StorefrontCartDeps, tx: Db, storeId: string, cart: C
     deliveryCents: number
     totalCents: number
     freeFromCents: number | null
+    onDeliveryAdvanceCents: number | null
   } | null = null
   /** Lo que falta para poder pedir; null si está todo (o ya está pedido). */
   let problem: string | null = null
@@ -680,14 +683,29 @@ async function viewIn(deps: StorefrontCartDeps, tx: Db, storeId: string, cart: C
           today,
           { now, conversationId: cart.conversationId },
         )
-        if (result.quote)
+        if (result.quote) {
+          // La misma regla de crear el pedido, sobre el total web (sin saldo). Solo se publica
+          // el adelanto: cero si se paga todo al recibir y null si no se ofrece para esta entrega.
+          const door = payments.some((p) => p.collection === "on_delivery")
+            ? await onDeliveryCheckIn(tx, storeId, {
+                delivery: resolved.method,
+                zone: result.zone,
+                district: resolved.district,
+                totalCents: result.quote.totalCents,
+                deliveryCents: result.quote.deliveryCents,
+                currency,
+                conversationId: cart.conversationId,
+                customerId: cart.conversationId ? null : rows[0]?.order.customerId,
+              })
+            : null
           quote = {
+            onDeliveryAdvanceCents: door?.check.ok ? door.check.advanceCents : null,
             subtotalCents: result.quote.subtotalCents,
             deliveryCents: result.quote.deliveryCents,
             totalCents: result.quote.totalCents,
             freeFromCents: result.freeFromCents,
           }
-        else
+        } else
           problem =
             Object.values(result.fields ?? {})[0] ?? "Revisa tu carrito: algo cambió en la tienda"
       } catch (error) {
@@ -1193,6 +1211,9 @@ export async function orderCart(
       }
       throw error
     }
+    // Si solo cambió el adelanto, también se revierte toda la transacción antes de responder.
+    if (input.seenAdvanceCents != null && created.advanceCents !== input.seenAdvanceCents)
+      throw cartChanged("Cambió el adelanto. Revisa cómo quieres pagar.")
     await tx
       .insert(storefrontCartOrder)
       .values({ storeId, cartId: cart.id, orderId: created.id, cartVersion: cart.version })
