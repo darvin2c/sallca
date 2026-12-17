@@ -11,14 +11,18 @@ export function choiceOf(page: Showcase, params: URLSearchParams, first: Choice)
     const asked = params.get(key)
     return asked ? (values.find((v) => same(v, asked)) ?? null) : null
   }
-  return {
-    color:
-      find(
-        page.product.colors.map((c) => c.value),
-        "color",
-      ) ?? first.color,
-    size: find(page.product.sizes, "size") ?? first.size,
+  const size = find(page.product.sizes, "size") ?? first.size
+  const color = find(
+    page.product.colors.map((c) => c.value),
+    "color",
+  )
+  // Al filtrar por talla, se muestra un color que sí la tenga. Un enlace con color lo conserva.
+  if (size && !color) {
+    const available = page.product.variants.filter((v) => v.available && v.size === size)
+    if (available.length && !available.some((v) => v.color === first.color))
+      return { color: available[0]!.color, size }
   }
+  return { color: color ?? first.color, size }
 }
 
 export function choiceQuery(choice: Choice): string {

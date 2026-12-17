@@ -6,15 +6,7 @@
 import type { FlashView } from "@gestoria/app/storefront/flash"
 import type { Showcase } from "@gestoria/app/storefront/lib"
 
-export interface CatalogProduct {
-  id: string
-  slug: string
-  name: string
-  description?: string
-  category: string | null
-  keywords: string[]
-  state: Showcase["product"]["state"]
-  stateText: string | null
+interface CatalogPrice {
   priceCents: number
   listCents: number
   from: boolean
@@ -26,6 +18,19 @@ export interface CatalogProduct {
     /** Una relámpago: su hora de fin, cuántas quedan y la hora del servidor. */
     flash: FlashView | null
   } | null
+}
+
+export interface CatalogProduct extends CatalogPrice {
+  id: string
+  slug: string
+  name: string
+  description?: string
+  category: string | null
+  keywords: string[]
+  state: Showcase["product"]["state"]
+  stateText: string | null
+  /** Precio y promoción por talla cuando la ficha general no basta. Solo lo que se puede pedir. */
+  sizePrices?: (CatalogPrice & { size: string })[]
   available: boolean
   arrivedToday?: boolean
   colors: Showcase["product"]["colors"]
@@ -109,7 +114,14 @@ export function hasSize(product: CatalogProduct, size: string): boolean {
 export function filterProducts(products: CatalogProduct[], filters: Filters): CatalogProduct[] {
   const words = plain(filters.q).split(/\s+/).filter(Boolean)
   const group = GROUPS.find((g) => g.id === filters.group)
-  return products.filter((product) => {
+  const size = plain(filters.size)
+  const priced = size
+    ? products.map((product) => {
+        const match = product.sizePrices?.find((p) => plain(p.size) === size)
+        return match ? { ...product, ...match } : product
+      })
+    : products
+  return priced.filter((product) => {
     if (filters.category && plain(product.category ?? "") !== plain(filters.category)) return false
     if (filters.size && !hasSize(product, filters.size)) return false
     if (group && !group.has(product)) return false

@@ -4,7 +4,7 @@
  * y la foto que corresponden, y nada de lo que es del equipo.
  */
 import { randomUUID } from "node:crypto"
-import { product, store, storeLink, storeMember } from "@gestoria/db"
+import { product, productVariant, store, storeLink, storeMember } from "@gestoria/db"
 import { startTestDb, type TestDb } from "@gestoria/db/testing"
 import { eq } from "drizzle-orm"
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose"
@@ -161,4 +161,39 @@ describe("el catálogo público", () => {
     expect(second.status).toBe(429)
     expect(second.headers.get("retry-after")).toBe("60")
   })
+})
+
+it("el precio filtrado por talla solo cuenta las variantes que se pueden pedir", async () => {
+  const id = await create(storeId, "Zapatos con distinto precio")
+  const detail = await call("GET", `/api/stores/${storeId}/products/${id}`)
+  for (const variant of detail.json.product.variants as Json[]) {
+    const [color, size] = variant.optionValues
+    if (size === "38" && color === "blanca") {
+      // Más barata, pero agotada.
+      await db.ownerDb
+        .update(productVariant)
+        .set({ priceCents: 10500 })
+        .where(eq(productVariant.id, variant.id))
+      continue
+    }
+    if (size === "39")
+      await db.ownerDb
+        .update(productVariant)
+        .set({ priceCents: 11200 })
+        .where(eq(productVariant.id, variant.id))
+    await call("POST", `/api/stores/${storeId}/variants/${variant.id}/movements`, {
+      kind: "entry",
+      quantity: 2,
+    })
+  }
+  const response = await app.request(`${SERVER}/storefront/calzadosrosa`)
+  const catalog = (await response.json()) as Json
+  const item = catalog.products.find((p: Json) => p.id === id)
+  expect(item).toMatchObject({ priceCents: 11200, from: true })
+  expect(item.sizePrices).toEqual(
+    expect.arrayContaining([
+      { size: "38", priceCents: 12900, listCents: 12900, from: false, sale: null },
+      { size: "39", priceCents: 11200, listCents: 11200, from: false, sale: null },
+    ]),
+  )
 })
