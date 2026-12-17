@@ -180,7 +180,7 @@ test("el pedido de soporte sale una vez, arriba, y se responde en Equipo y repar
   // Ya no hay una tarjeta de soporte en cada apartado.
   await page.goto(`${BASE}/settings/brand`)
   await expect(page.getByRole("button", { name: "Dejar entrar" })).toHaveCount(0)
-  await strip.getByRole("link", { name: /Revisar/ }).click()
+  await strip.getByRole("link", { name: /Ver la solicitud/ }).click()
   await expect(page).toHaveURL(/\/settings\/team$/)
   await expect(page.getByRole("heading", { name: "Equipo y repartidores" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Dejar entrar" })).toBeVisible()
