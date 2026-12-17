@@ -376,9 +376,9 @@ test("la entrada recuerda a quien entró, con su correo entero, y deja entrar co
   await page.getByLabel("Correo").fill(rosa.email)
   await page.getByLabel("Contraseña", { exact: true }).fill(KEY)
   await page.keyboard.press("Enter")
-  // La tienda abre en Inicio (tablero 5), con lo que le toca.
-  await expect(page).toHaveURL(/\/s\/[^/]+\/?$/)
-  await expect(page.getByRole("heading", { name: "Te toca" })).toBeVisible()
+  // La tienda abre en la Bandeja, el inicio, con lo que le toca.
+  await expect(page).toHaveURL(/\/s\/[^/]+\/inbox$/)
+  await expect(page.getByRole("tab", { name: /^Te toca/ })).toBeVisible()
   await noSideScroll(page)
   await shot(page, "tienda-telefono")
 
