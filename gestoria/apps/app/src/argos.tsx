@@ -436,7 +436,7 @@ function useArgosRefresh() {
     ])
 }
 
-/** «Dar el sí» y «Quitar» de un encargo que todavía no se escribió. */
+/** «Aprobar» y «Quitar» de un encargo que todavía no se escribió. */
 function useBriefDecision() {
   const { store } = useStoreContext()
   const refresh = useArgosRefresh()
@@ -533,13 +533,13 @@ function PlanTab({ view }: { view: ArgosView }) {
   )
 }
 
-/** Arriba de «Lo que hará»: cada encargo que espera el sí, con «Dar el sí» y «Quitar». */
+/** Arriba de «Lo que hará»: cada encargo que espera el sí, con «Aprobar» y «Quitar». */
 function WaitingCard({ view }: { view: ArgosView }) {
   const decide = useBriefDecision()
   return (
     <Card
       title={`${plural(view.waiting.length, "encargo espera", "encargos esperan")} tu sí`}
-      subtitle="Dar el sí no lo envía: Sofi le escribe en la próxima vuelta de Argos, dentro del horario."
+      subtitle="Aprobar no lo envía: Sofi le escribe en la próxima vuelta de Argos, dentro del horario."
       className="border-warning/40"
     >
       <ul className="flex flex-col divide-y">
@@ -573,7 +573,7 @@ function WaitingCard({ view }: { view: ArgosView }) {
                       })
                     }
                   >
-                    Dar el sí
+                    Aprobar
                   </SubmitButton>
                   <SubmitButton
                     size="sm"
@@ -859,7 +859,7 @@ function RecipientItem({
                 })
               }
             >
-              Dar el sí
+              Aprobar
             </SubmitButton>
           ) : null}
           <SubmitButton

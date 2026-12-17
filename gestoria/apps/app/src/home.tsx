@@ -14,7 +14,7 @@ import { type ReactNode, useId, useState } from "react"
 import { z } from "zod"
 import { SimilarQueue } from "./customer-sections"
 import { namesOf } from "./inbox-questions"
-import { ANSWER } from "./lib/action-words"
+import { ANSWER, COMPARE } from "./lib/action-words"
 import { api } from "./lib/api"
 import { LINK_DOMAIN } from "./lib/brand"
 import { fromWhom } from "./lib/cash"
@@ -208,7 +208,7 @@ function ToDo({
             </p>
           </div>
           <Button variant="outline" onClick={() => drawer.open(item.order_id)}>
-            Revisar
+            Ver el comprobante
           </Button>
         </div>
       ))}
@@ -300,7 +300,7 @@ function ToDoLine({
           variant="outline"
           render={<Link to="/s/$id/cash" params={{ id: store.id }} />}
         >
-          Ir a Caja
+          Ir a Dinero
         </Button>
       )
       break
@@ -308,7 +308,7 @@ function ToDoLine({
       text = sameText(item)
       action = (
         <Button size="sm" variant="outline" onClick={() => onCompare(item.b.id)}>
-          Comparar
+          {COMPARE}
         </Button>
       )
       break
@@ -327,7 +327,7 @@ function ToDoLine({
       )
       action = (
         <Button size="sm" variant="outline" onClick={() => onAnswer(item)}>
-          {item.proposed ? "Revisar y guardar" : ANSWER}
+          {ANSWER}
         </Button>
       )
       break
@@ -354,7 +354,7 @@ function ToDoLine({
             />
           }
         >
-          Registrar una entrada
+          Reponer
         </Button>
       )
       break

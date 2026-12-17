@@ -30,7 +30,7 @@ import {
   PanelItem,
   type PanelView,
 } from "./inbox-panel"
-import { SELL } from "./lib/action-words"
+import { COMPARE, REPEAT, SELL } from "./lib/action-words"
 import { api } from "./lib/api"
 import {
   addressParts,
@@ -311,7 +311,7 @@ function CustomerFicha({
             className="min-h-11 self-start sm:min-h-8"
             onClick={() => sheets.compare(other.id)}
           >
-            Comparar
+            {COMPARE}
           </Button>
         </div>
       ))}
@@ -412,7 +412,7 @@ function CustomerFicha({
             onClick={sheets.order}
           >
             <Repeat aria-hidden />
-            Repetir el último
+            {REPEAT}
           </Button>
         ) : null}
       </div>

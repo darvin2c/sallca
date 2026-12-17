@@ -14,7 +14,7 @@ import { useStoreContext } from "./stores"
  * la clienta en una línea, lo que pasa (o, si nada pasa, lo que lleva); abajo su etapa y, si algo te
  * toca, su único botón. Tocarla abre el cajón común del pedido; su botón, con lo que toca. Nada se
  * hace en un toque. Se puede levantar para soltarla en otro repartidor o en otro día: soltar no
- * mueve nada, abre «Pasar a…».
+ * mueve nada, abre «Cambiar el día».
  *
  * Es la `TaskCard` de siempre con otra forma (la del prototipo aprobado): el mismo botón estirado
  * sobre toda la tarjeta, el botón de abajo, `data-selected` y las props de arrastre.

@@ -79,7 +79,7 @@ export function BoardColumn({
   head?: ReactNode
   /** Una línea bajo la cabeza («Y 1 más en Te toca: …»). */
   below?: ReactNode
-  /** Soltar aquí (otra persona u otro día) abre «Pasar a…» ya lleno. */
+  /** Soltar aquí (otra persona u otro día) abre «Cambiar el día» ya lleno. */
   drop?: ScheduleDropTarget | null
   /** Cómo se nombra este destino en la pista de soltar: «Kevin Ramos», «sin repartidor». */
   dropName?: string
@@ -138,7 +138,7 @@ export function BoardColumn({
 
 /**
  * «Soltar para pasar a Kevin Ramos · Hoy · 10–13 h», con lo que avisa el servidor de ese día y esa
- * franja (`/dispatch/availability`, lo mismo que dice «Pasar a…» antes de confirmar): no viene, su
+ * franja (`/dispatch/availability`, lo mismo que dice «Cambiar el día» antes de confirmar): no viene, su
  * cupo ya está lleno o es feriado. Avisa, no prohíbe: al soltar se abre el pedido para confirmar.
  */
 export function DropHint({

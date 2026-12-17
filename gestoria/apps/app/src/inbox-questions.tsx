@@ -4,6 +4,7 @@ import { useAppForm, useFormSubmit, useFormSubmitError } from "@shared/ui-patter
 import { useStore } from "@tanstack/react-form"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { z } from "zod"
+import { ANSWER } from "./lib/action-words"
 import { api } from "./lib/api"
 import { HOME_KEY } from "./lib/home"
 import { ImproveButton, ImproveResult, useImprove } from "./product/text"
@@ -259,7 +260,7 @@ function AnswerLine({ line, onDone }: { line: WaitingLine; onDone: () => void })
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
         <Button type="submit" className="min-h-11 self-start" disabled={send.isPending}>
-          {editor ? "Responder y guardar en la ficha" : "Responder y proponer para la ficha"}
+          {ANSWER}
         </Button>
         <p className="text-sm text-muted-foreground">
           {editor

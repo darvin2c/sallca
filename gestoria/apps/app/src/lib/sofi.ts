@@ -323,7 +323,7 @@ export interface StoreReport {
   }
 }
 
-/** Lo que hizo Argos y la semana (Reportes). Lo que le toca al equipo está en Inicio. */
+/** Lo que hizo Argos y la semana (Reportes). Lo que le toca al equipo está en la Bandeja. */
 export interface ArgosBoard {
   done: {
     kind: "payment" | "thanks" | "back_in_stock" | "come_back"

@@ -13,6 +13,7 @@ import type { LiveCourier } from "../../api/src/couriers-live"
 import { ReceiveCashDrawer } from "./cash"
 import { NothingHere, StopCard, StopRow } from "./dispatch-card"
 import { BoardColumn, ColumnsFrame, DropHint, FoldSection, STAGE_DOT } from "./dispatch-columns"
+import { WRITE_WHATSAPP } from "./lib/action-words"
 import type { CashBox } from "./lib/cash"
 import { whatsappLink } from "./lib/customers"
 import {
@@ -34,7 +35,7 @@ import { useStoreContext } from "./stores"
  * repartidor» primero. Arriba, quién es, dónde va ahora (de su app: «Va donde Rocío Vega» o «Sin
  * ubicación desde las 10:40 · Escribirle») y cuánto lleva entregado; abajo sus paradas en el orden
  * de su ruta, con lo entregado plegado. Quien está libre ese día es una nota angosta. Soltar una
- * entrega en otra persona abre «Pasar a…» ya lleno: no mueve nada.
+ * entrega en otra persona abre «Cambiar el día» ya lleno: no mueve nada.
  */
 
 /** Hace cuánto se le vio, en la hora de la tienda. */
@@ -161,7 +162,7 @@ export function SignalLine({ state }: { state: LiveState }) {
               rel="noreferrer"
               className="font-medium underline underline-offset-2"
             >
-              Escribirle
+              {WRITE_WHATSAPP}
             </a>
           </>
         ) : null}
@@ -552,9 +553,7 @@ function CourierMoney({
     action = (
       <>
         <Button variant="secondary" className="h-11" onClick={() => setReceiving(true)}>
-          {close.payments.length
-            ? `Recibí ${m(close.cents)} de ${close.name ?? "la tienda"}`
-            : `Recibir lo que trae ${close.name ?? ""}`.trim()}
+          {close.payments.length ? `Recibir ${m(close.cents)}` : "Recibir lo que trae"}
         </Button>
         {receiving ? (
           <ReceiveCashDrawer group={close} day={day} onClose={() => setReceiving(false)} />

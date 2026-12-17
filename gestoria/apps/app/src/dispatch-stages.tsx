@@ -7,7 +7,7 @@ import { type Delivery, type Stage, stageColumns } from "./lib/dispatch"
  * «Etapas» (prototipo r5 de Despachos): «Te toca en entregas» → «Por empacar» → «Listas para salir»
  * → «En camino» → «Entregadas». Cada pedido va una sola vez: si algo te toca, en la primera, con su
  * etapa a la vista; las otras columnas no la repiten ni la nombran. Aquí no se arrastra: el día y
- * quién lo lleva se cambian en «Repartidores», en la semana o con «Pasar a…» del cajón.
+ * quién lo lleva se cambian en «Repartidores», en la semana o con «Cambiar el día» del cajón.
  */
 export function StagesBoard({
   deliveries,

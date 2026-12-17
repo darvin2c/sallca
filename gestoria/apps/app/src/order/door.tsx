@@ -129,7 +129,7 @@ export function DoorBlock({ order }: { order: OrderDetail }) {
           </FactRow>
         </FactList>
         <span className="text-xs text-muted-foreground">
-          Si {n} lo quiere otro día, «Pasar a…» con su día; si no, se anula.
+          Si {n} lo quiere otro día, «Cambiar el día» con su día; si no, se anula.
           {charge && !charge.waived ? " El cargo del viaje está en el saldo, junto al pedido." : ""}
         </span>
       </section>

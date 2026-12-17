@@ -46,7 +46,7 @@ export function ActionPanel({
   order: OrderDetail
   action: OrderAction
   paymentId?: string
-  /** Soltada en Despachos: «Pasar a…» ya lleno con adónde se soltó. */
+  /** Soltada en Despachos: «Cambiar el día» ya lleno con adónde se soltó. */
   destination?: Destination
   /** El cambio o la devolución de la acción (`?case=`). */
   caseId?: string

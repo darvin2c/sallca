@@ -43,7 +43,7 @@ import {
   useCustomerSheets,
   WhatWeKnow,
 } from "./customer-sections"
-import { SELL } from "./lib/action-words"
+import { COMPARE, REPEAT, SELL, WRITE_WHATSAPP } from "./lib/action-words"
 import { api } from "./lib/api"
 import {
   CUSTOMER_KEY,
@@ -326,7 +326,7 @@ export function CustomersIndex() {
           label="Por mirar"
           action={
             <Button size="sm" variant="outline" onClick={() => setComparing(true)}>
-              Comparar
+              {COMPARE}
             </Button>
           }
         >
@@ -670,7 +670,7 @@ function CustomerCard({ customer }: { customer: CustomerDetail }) {
   const computed = customer.computed ?? null
   const campaigns = customer.campaigns ?? null
   const order = {
-    label: customer.repeat ? "Repetir pedido" : SELL,
+    label: customer.repeat ? REPEAT : SELL,
     icon: customer.repeat ? <Repeat aria-hidden /> : <Plus aria-hidden />,
     onClick: sheets.order,
   }
@@ -693,7 +693,7 @@ function CustomerCard({ customer }: { customer: CustomerDetail }) {
           primary={
             write
               ? {
-                  label: "Escribirle",
+                  label: WRITE_WHATSAPP,
                   icon: <MessageCircle aria-hidden />,
                   // biome-ignore lint/a11y/useAnchorContent: el encabezado le pone el texto y el icono
                   render: <a href={write} target="_blank" rel="noopener noreferrer" />,
@@ -711,7 +711,7 @@ function CustomerCard({ customer }: { customer: CustomerDetail }) {
           label="Por mirar"
           action={
             <Button size="sm" variant="outline" onClick={() => sheets.compare(other.id)}>
-              Comparar
+              {COMPARE}
             </Button>
           }
         >

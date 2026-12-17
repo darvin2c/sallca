@@ -11,8 +11,8 @@ import { ACCOUNT, API_PORT, STORE_ID, surface, WEB, type Who } from "./environme
  *   teclado). La ficha junta sus canales y sus compras, con «Escribirle» por su WhatsApp aunque
  *   el teléfono se haya anotado sin el código del país, y su historia con «Separar». La lista y la
  *   ficha son dos páginas: la ficha vuelve a la lista con «Clientes».
- * - «Lo que sabemos» se edita en su cajón; «Repetir pedido» trae lo de su última compra y el
- *   pedido nuevo lleva a su ficha. En el teléfono, «Repetir pedido» está en el menú ⋯.
+ * - «Lo que sabemos» se edita en su cajón; «Repetir el último» trae lo de su última compra y el
+ *   pedido nuevo lleva a su ficha. En el teléfono, «Repetir el último» está en el menú ⋯.
  * - «Separar» la deja sola otra vez y no se vuelve a sugerir; «Anotar un pedido» sugiere las
  *   fichas que coinciden con lo escrito, sin elegir ninguna sola.
  * Cada pantalla en escritorio y a 390 px, sin desborde. Las capturas van a `gestoria/e2e/capturas/`.
@@ -133,18 +133,20 @@ test("Clientes: una persona dice que es la misma clienta, la ficha junta todo y 
   await noSideScroll(page)
   await shot(page, "clientes-lista-escritorio")
 
-  await page.getByRole("button", { name: "Comparar" }).click()
+  await page.getByRole("button", { name: "Ver si es la misma" }).click()
   const compare = surface(page, "¿Es la misma clienta?")
   await expect(compare).toBeVisible()
   // Otros recorridos dejan fichas con el mismo teléfono y otro nombre (salen primero): se contestan
   // «No, son distintas» hasta llegar a las dos Mariela, que son de este recorrido.
   for (let i = 0; i < 12; i++) {
     if (await compare.getByText(/Tienen el mismo nombre\./).isVisible()) break
-    if (!(await compare.isVisible())) await page.getByRole("button", { name: "Comparar" }).click()
+    if (!(await compare.isVisible()))
+      await page.getByRole("button", { name: "Ver si es la misma" }).click()
     await compare.getByRole("button", { name: "No, son distintas" }).click()
     await page.waitForTimeout(400)
   }
-  if (!(await compare.isVisible())) await page.getByRole("button", { name: "Comparar" }).click()
+  if (!(await compare.isVisible()))
+    await page.getByRole("button", { name: "Ver si es la misma" }).click()
   await expect(compare.getByText(/Tienen el mismo nombre\./)).toBeVisible()
   await expect(compare.getByText(/Nunca se une sola por el nombre o el teléfono/)).toBeVisible()
   await shot(page, "clientes-comparar-escritorio")
@@ -181,7 +183,7 @@ test("Clientes: una persona dice que es la misma clienta, la ficha junta todo y 
       .getByText(/^\d+ de \d+ mensajes? \(el tope de la tienda\)$/),
   ).toBeVisible()
   // Anotado sin el código: en una tienda del Perú se lee como celular del Perú.
-  await expect(card.getByRole("link", { name: "Escribirle" })).toHaveAttribute(
+  await expect(card.getByRole("link", { name: "Escribirle por WhatsApp" })).toHaveAttribute(
     "href",
     "https://wa.me/51987654321",
   )
@@ -216,8 +218,8 @@ test("Clientes: una persona dice que es la misma clienta, la ficha junta todo y 
   await shot(page, "clientes-ficha-telefono")
   await page.setViewportSize(DESKTOP)
 
-  // «Repetir pedido»: lo de su última compra, con los precios de hoy; el pedido nuevo va a su ficha.
-  await card.getByRole("button", { name: "Repetir pedido" }).click()
+  // «Repetir el último»: lo de su última compra, con los precios de hoy; el pedido nuevo va a su ficha.
+  await card.getByRole("button", { name: "Repetir el último" }).click()
   const repeat = surface(page, /^Repetir su pedido /)
   await expect(repeat).toBeVisible()
   // La misma caja de «Vender», con ella puesta y lo de su última compra en «La venta».
@@ -231,7 +233,7 @@ test("Clientes: una persona dice que es la misma clienta, la ficha junta todo y 
   await expect(repeat).toHaveCount(0)
   await page.setViewportSize(PHONE)
   await card.getByRole("button", { name: "Más opciones" }).click()
-  await page.getByRole("menuitem", { name: "Repetir pedido" }).click()
+  await page.getByRole("menuitem", { name: "Repetir el último" }).click()
   await expect(repeat).toBeVisible()
   await noSideScroll(page)
   await shot(page, "clientes-repetir-telefono")

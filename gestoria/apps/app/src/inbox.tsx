@@ -96,8 +96,8 @@ const BACK_TO: Record<string, { name: string; to: string }> = {
   dispatch: { name: "Entregas", to: "/s/$id/dispatch" },
   orders: { name: "Pedidos", to: "/s/$id/orders" },
   customers: { name: "Clientes", to: "/s/$id/customers" },
-  cash: { name: "Caja", to: "/s/$id/cash" },
-  home: { name: "Inicio", to: "/s/$id" },
+  cash: { name: "Dinero", to: "/s/$id/cash" },
+  home: { name: "Bandeja", to: "/s/$id" },
 }
 
 /**
@@ -1102,7 +1102,7 @@ function Inbox() {
                         ? "Atiendes tú"
                         : `Atiende ${chat.assignedTo ?? "el equipo"}`,
                   hint: taking
-                    ? "Tocar para atenderlo tú: Sofi deja de responder en este chat"
+                    ? "Toca para atender yo: Sofi deja de responder en este chat"
                     : "Tocar para devolvérselo a Sofi",
                   busy: action.isPending,
                   onToggle: () =>

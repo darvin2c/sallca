@@ -71,7 +71,7 @@ import { StoreHeader, useStoreContext } from "./stores"
  * - Tocar una entrega o su botón abre el cajón común del pedido con lo que toca; en escritorio grande,
  *   pegado a la izquierda, y las columnas se corren sin apretarse.
  * - Arrastrar a otra persona (en «Repartidores») o a otro día (en la semana) no mueve nada: abre el
- *   cajón con «Pasar a…» ya lleno. Siempre está también «Pasar a…» del cajón.
+ *   cajón con «Cambiar el día» ya lleno. Siempre está también «Cambiar el día» del cajón.
  * - Lo que toca, lo que falta, los conteos y el paso vienen del servidor; la pantalla no los calcula.
  */
 
@@ -148,7 +148,7 @@ export function DispatchPage() {
   const [marked, setMarked] = useState<string | null>(null)
   const [heard, setHeard] = useState("")
   // «Te toca · N» del encabezado: el mismo de Pedidos, con lo que le toca a quien mira en toda la
-  // tienda (la lista de Inicio, del servidor), y sus tarjetas en el mismo cajón.
+  // tienda (la lista de la Bandeja, del servidor), y sus tarjetas en el mismo cajón.
   const home = useQuery({
     queryKey: HOME_KEY(store.id),
     queryFn: () => api<StoreHome>(`/api/stores/${store.id}/home`),
@@ -214,7 +214,7 @@ export function DispatchPage() {
     ]
       .filter(Boolean)
       .join(", ")
-  // Soltar no mueve nada: abre el cajón del pedido con «Pasar a…» ya lleno. Soltarla donde ya
+  // Soltar no mueve nada: abre el cajón del pedido con «Cambiar el día» ya lleno. Soltarla donde ya
   // estaba no es pasarla: no abre nada.
   const onDrop = (itemId: string, target: ScheduleDropTarget) => {
     const [orderId, from] = itemId.split("/")

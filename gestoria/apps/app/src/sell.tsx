@@ -1746,7 +1746,7 @@ function Done({
       </button>
       <span className="flex-1" />
       <Button className="h-14 rounded-full text-base font-bold" autoFocus onClick={onNext}>
-        Nueva venta
+        Vender otra
       </Button>
     </div>
   )

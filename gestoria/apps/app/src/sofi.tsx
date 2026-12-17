@@ -36,6 +36,7 @@ import { Check, Lightbulb, MessageCircle, Minus, Pause, Play, Plus, Trash2 } fro
 import { createContext, type ReactNode, useContext, useEffect, useId, useState } from "react"
 import { z } from "zod"
 import { MoneyInput, ToggleField } from "./fields"
+import { ANSWER } from "./lib/action-words"
 import { api } from "./lib/api"
 import { when } from "./lib/orders"
 import { AGENT_STOP_WORDS } from "./lib/plan"
@@ -1787,7 +1788,7 @@ function GapForm({ gap, onClose }: { gap: Gap; onClose: () => void }) {
     validators: { onSubmit: answerSchema },
     onSubmit: async ({ value }) => {
       await save.mutateAsync(value)
-      toast.success("Guardado en «Lo que sabe»")
+      toast.success("Respondido. Queda en «Lo que sabe».")
       onClose()
     },
   })
@@ -1796,9 +1797,9 @@ function GapForm({ gap, onClose }: { gap: Gap; onClose: () => void }) {
     <FormDrawer
       {...surface}
       open
-      title="Responder"
+      title={ANSWER}
       description="Se guarda en «Lo que sabe» y Sofi lo usa desde el siguiente chat."
-      submitLabel="Guardar"
+      submitLabel={ANSWER}
       onClose={onClose}
     >
       <FieldGroup className="gap-4">

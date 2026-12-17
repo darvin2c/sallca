@@ -63,6 +63,13 @@ export const CHAT_SHORTCUTS = {
 
 /** Lo que Sofi no supo, desde donde se abra (el chat, «Te toca», «Tu tienda»): siempre «Responder». */
 export const ANSWER = "Responder"
+/** Otro pedido igual al último de la clienta: en su ficha y en la Bandeja. */
+export const REPEAT = "Repetir el último"
+/** Escribirle desde tu WhatsApp (fuera de gestorIA); en la app, su chat se abre en la Bandeja. */
+export const WRITE_WHATSAPP = "Escribirle por WhatsApp"
+/** Dos fichas que parecen de la misma persona: se miran lado a lado y lo decide la persona. */
+export const SAME_PERSON = "¿Es la misma clienta?"
+export const COMPARE = "Ver si es la misma"
 
 /** Vender, desde donde se abra (el «+» del chat, Pedidos, Clientas, la ficha): siempre «Vender». */
 export const SELL = "Vender"

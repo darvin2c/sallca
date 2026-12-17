@@ -280,3 +280,20 @@
     left: 30%;
   }
 }
+/*
+ * Los avisos de gestorIA en naranja, no en marrón ni beige (pedido del dueño, 16 dic 2026): el
+ * mismo significado y el mismo contraste (texto ≥ 4.5:1 sobre blanco y sobre su fondo suave), solo
+ * aquí, sin tocar `@shared/ui` ni las clínicas.
+ */
+html[data-brand="gestoria"]:not(.dark) {
+  --warning: #b4410a;
+  --warning-soft: #fff1e6;
+  --warning-strong: #fb923c;
+  --warning-strong-foreground: #2a1200;
+}
+html[data-brand="gestoria"].dark {
+  --warning: #fdba74;
+  --warning-soft: #3a1d0b;
+  --warning-strong: #f08a3e;
+  --warning-strong-foreground: #1f0d00;
+}

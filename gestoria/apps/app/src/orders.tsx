@@ -546,7 +546,7 @@ function ToDoDrawer({
   )
 }
 
-/** Las tarjetas de «Te toca» de los pedidos y los reclamos: las mismas en Inicio y en Pedidos. */
+/** Las tarjetas de «Te toca» de los pedidos y los reclamos: las mismas en la Bandeja y en Pedidos. */
 export function ToDoCards({
   items,
   today,

@@ -29,7 +29,7 @@ import { dayName } from "./lib/orders"
  * se desplaza de lado con imán. Hoy va resaltado. Un día con pocas (8 o menos) muestra sus tarjetas
  * en orden; uno lleno, primero «Te toca en entregas» y después las demás etapas, plegables (una
  * abierta a la vez). Los días sin entregas son angostos y el feriado lo dice. Tocar la cabeza de un
- * día abre ese día. Soltar una entrega en otro día abre su cajón con «Pasar a…» ya lleno: no mueve
+ * día abre ese día. Soltar una entrega en otro día abre su cajón con «Cambiar el día» ya lleno: no mueve
  * nada. En el celular, la semana es una lista por día, todos abiertos.
  */
 export function WeekBoard({

@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { type ReactNode, useContext, useEffect, useId, useState } from "react"
 import { z } from "zod"
+import { SAME_PERSON } from "./lib/action-words"
 import { api } from "./lib/api"
 import {
   boughtBadges,
@@ -83,7 +84,7 @@ function useRefreshCustomers() {
       queryClient.invalidateQueries({ queryKey: CUSTOMERS_KEY(store.id) }),
       queryClient.invalidateQueries({ queryKey: CUSTOMER_KEY(store.id) }),
       queryClient.invalidateQueries({ queryKey: SIMILAR_KEY(store.id) }),
-      // «¿Es la misma clienta?» también está en «Te toca» de Inicio.
+      // «¿Es la misma clienta?» también está en «Te toca».
       queryClient.invalidateQueries({ queryKey: HOME_KEY(store.id) }),
     ])
 }
@@ -738,7 +739,7 @@ function CompareSheet({
       open
       dock={false}
       size="lg"
-      title="¿Es la misma clienta?"
+      title={SAME_PERSON}
       description={`${pair.reason ? `${reasonText(pair.reason)} ` : ""}${
         remaining > 0 ? `Después quedan ${remaining} por mirar.` : "Mira sus compras y decide."
       }`}
@@ -785,7 +786,7 @@ function CompareSheet({
 /**
  * Las parejas por mirar, de a una, hasta que no quede ninguna. Con `involving`, solo las de esa
  * ficha (desde su aviso), y si quedó dentro de otra se avisa con `onMerged`. También se abre con
- * «Comparar» desde «Te toca» de Inicio y desde la lista de Clientes.
+ * «Comparar» desde «Te toca» y desde la lista de Clientes.
  */
 export function SimilarQueue({
   involving,
@@ -819,7 +820,7 @@ export function SimilarQueue({
   }, [done, onClose])
   if (similar.isError)
     return (
-      <DetailDrawer open dock={false} size="lg" title="¿Es la misma clienta?" onClose={onClose}>
+      <DetailDrawer open dock={false} size="lg" title={SAME_PERSON} onClose={onClose}>
         <ErrorState error={similar.error} onRetry={() => void similar.refetch()} />
       </DetailDrawer>
     )
@@ -881,7 +882,7 @@ function PickOtherSheet({
     <DetailDrawer
       open
       dock={false}
-      title="¿Es la misma que otra ficha?"
+      title={SAME_PERSON}
       description={`Busca la otra ficha de ${customer.name.split(" ")[0]}: antes de unirlas, las ves lado a lado.`}
       onClose={onClose}
     >
