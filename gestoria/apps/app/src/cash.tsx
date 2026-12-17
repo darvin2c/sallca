@@ -27,7 +27,7 @@ import { StoreHeader, useStoreContext } from "./stores"
 /**
  * Caja (entrega 3 del lienzo «gestorIA como odentIA», tableros 4, 6 y 23): solo la caja del día,
  * sin turnos ni cierres. Lo cobrado por medio, lo que falta cobrar en las entregas del día y el
- * efectivo que trae cada repartidor, que se recibe con «Recibí». Las cifras son las mismas de
+ * efectivo que trae cada repartidor, que se recibe con «Recibir». Las cifras son las mismas de
  * Reportes y de Entregas: las calcula el servidor en un solo lugar.
  */
 
@@ -241,7 +241,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** El efectivo de un repartidor (o el de la tienda), con «Recibí». */
+/** El efectivo de un repartidor (o el de la tienda), con «Recibir». */
 function CashGroup({ group, day }: { group: CashBox["toReceive"][number]; day: string }) {
   const { store } = useStoreContext()
   const cur = store.currency
@@ -383,8 +383,8 @@ export function ReceiveCashDrawer({
       ])
       toast.success(
         onlyBack
-          ? `Listo: lo que trajo ${who} ya está en la tienda.`
-          : `Quedó en Caja: ${m(cents)} de ${who}.`,
+          ? `Recibido: lo que trajo ${who} ya está en la tienda.`
+          : `Recibido: ${m(cents)} de ${who}.`,
         difference
           ? {
               description: `${difference < 0 ? "Faltan" : "Sobran"} ${m(Math.abs(difference))}: ${noteOf(value)}. Queda anotado en Caja.`,
@@ -405,7 +405,7 @@ export function ReceiveCashDrawer({
       {...surface}
       open
       dock={false}
-      title={group.courierId ? `Recibir la plata de ${who}` : "Recibir lo cobrado en la tienda"}
+      title={group.courierId ? `Recibir de ${who}` : "Recibir lo cobrado en la tienda"}
       description={
         group.courierId
           ? "Lo que cobró hoy en la puerta. El efectivo queda en Caja a su nombre."
@@ -413,10 +413,10 @@ export function ReceiveCashDrawer({
       }
       submitLabel={
         onlyBack
-          ? "Recibí lo que trae de vuelta"
+          ? "Recibir lo que trae"
           : counted === null
-            ? "Recibí"
-            : `Recibí ${m(counted)}${difference ? ` · ${difference < 0 ? "faltan" : "sobran"} ${m(Math.abs(difference))}` : ""}`
+            ? "Recibir"
+            : `Recibir ${m(counted)}${difference ? ` · ${difference < 0 ? "faltan" : "sobran"} ${m(Math.abs(difference))}` : ""}`
       }
       cancelLabel="Volver"
       onClose={onClose}

@@ -209,6 +209,11 @@ export interface ConversationMessage {
     confirmedAt?: string
     canConfirm: boolean
   }
+  /**
+   * Un aviso del pedido a la clienta (pago confirmado, en camino, entregado…): va en su chat aunque
+   * no haya salido. `held` dice por qué no sale; nulo si salió o sale en la próxima vuelta.
+   */
+  orderNotice?: { held: string | null }
   /** De qué dato de la ficha salió la respuesta («Qué usó Sofi»), con dónde se completa. */
   used?: { label: string; target: string }[]
   /** Lo que no supo y le preguntó a la tienda. */
@@ -323,7 +328,7 @@ export interface StoreReport {
   }
 }
 
-/** Lo que hizo Argos y la semana (Reportes). Lo que le toca al equipo está en Inicio. */
+/** Lo que hizo Argos y la semana (Reportes). Lo que le toca al equipo está en la Bandeja. */
 export interface ArgosBoard {
   done: {
     kind: "payment" | "thanks" | "back_in_stock" | "come_back"

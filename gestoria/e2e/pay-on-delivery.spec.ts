@@ -11,7 +11,7 @@ import { ACCOUNT, API_PORT, actionSheet, openMore, STORE_ID, WEB, type Who } fro
  * - Melissa no quiso recibirlo: «No se entregó» con «No quiso recibirlo» dice antes de confirmar lo que
  *   pasa y el cargo del viaje (S/ 10); queda en su saldo y «Perdonar el cargo», con su motivo, lo
  *   deja de cobrar sin borrarlo.
- * - Jhon cierra su día en Caja con S/ 10 menos: «Recibir la plata de Jhon» pide el motivo de la
+ * - Jhon cierra su día en Caja con S/ 10 menos: «Recibir de Jhon» pide el motivo de la
  *   diferencia y lo que trajo de vuelta queda en la tienda.
  */
 
@@ -263,7 +263,7 @@ test("Jhon cierra su día con S/ 10 menos: Caja pide el motivo y lo que trae de 
   await page.goto(`${WEB}${BASE}/cash`)
   const jhon = page.getByRole("listitem").filter({ hasText: /^Jhon · te entrega/ })
   await jhon.getByRole("button", { name: /^Recibir S\// }).tap()
-  const drawer = page.getByRole("dialog", { name: "Recibir la plata de Jhon" })
+  const drawer = page.getByRole("dialog", { name: "Recibir de Jhon" })
   await expect(drawer.getByText("Tendría que entregar a Caja")).toBeVisible()
   await expect(drawer.getByText(/Melissa \(no quiso recibirlo\)/)).toBeVisible()
   const expected = (await call("GET", "/cash")).toReceive.find((g: Json) => g.name === "Jhon")
@@ -273,8 +273,8 @@ test("Jhon cierra su día con S/ 10 menos: Caja pide el motivo y lo que trae de 
   await drawer.getByRole("radio", { name: "Dio vuelto de más" }).click()
   await noSideScroll(page)
   await shot(page, "puerta-caja-jhon-diferencia-telefono")
-  await drawer.getByRole("button", { name: /^Recibí S\/.* · faltan S\/\s10$/ }).tap()
-  await expect(page.getByText(/^Quedó en Caja: S\/.* de Jhon\.$/)).toBeVisible()
+  await drawer.getByRole("button", { name: /^Recibir S\/.* · faltan S\/\s10$/ }).tap()
+  await expect(page.getByText(/^Recibido: S\/.* de Jhon\.$/)).toBeVisible()
   // A su nombre, con su motivo, y con lo que trajo de vuelta (otros recorridos también usan a Jhon).
   const received = (await call("GET", "/cash")).received as Json[]
   expect(

@@ -24,7 +24,7 @@ import { NOTICE_HELP, NOTICE_LABEL, NoticeText } from "./notice"
  * entregas de hoy (a otro que tiene lugar lo que cabe, lo demás al día siguiente que reparte, en
  * la misma franja) y lo muestra; nada se mueve hasta que una persona confirma «Mover las entregas así». Lo
  * abren el ⋯ de «Por repartidor» y el ⋯ del cajón de una de sus entregas, con `?not_coming=<id>`.
- * Cada entrega se mueve con «Pasar a…», la misma operación del pedido, y «Que Sofi le avise» viene
+ * Cada entrega se mueve con «Cambiar el día», la misma operación del pedido, y «Que Sofi le avise» viene
  * marcada para las que cambian de día, con su texto a la vista.
  */
 
@@ -135,7 +135,7 @@ function NoShowDrawer({ courierId, onClose }: { courierId: string; onClose: () =
     onSuccess: async () => {
       await refresh()
       toast.success(`Listo: ${name} reparte hoy otra vez`, {
-        description: "Lo que ya se repartió sigue donde está; se cambia con «Pasar a…».",
+        description: "Lo que ya se repartió sigue donde está; se cambia con «Cambiar el día».",
       })
       onClose()
     },
@@ -213,7 +213,7 @@ function NoShowDrawer({ courierId, onClose }: { courierId: string; onClose: () =
       {data && !data.absent && otherDay.length ? (
         <p className="text-sm text-muted-foreground">
           Las que no caben hoy pasan {toDay(data.nextDay)}, en la misma franja. Puedes cambiar
-          cualquiera después con «Pasar a…».
+          cualquiera después con «Cambiar el día».
         </p>
       ) : null}
       {data && !data.absent && otherDay.length ? (
@@ -227,7 +227,7 @@ function NoShowDrawer({ courierId, onClose }: { courierId: string; onClose: () =
       {data?.absent ? (
         <p className="text-sm text-muted-foreground">
           Sus entregas de hoy ya se repartieron. Si al final vino, «Sí vino» deja que gestorIA le
-          vuelva a dar entregas hoy; lo que ya se movió se cambia con «Pasar a…».
+          vuelva a dar entregas hoy; lo que ya se movió se cambia con «Cambiar el día».
         </p>
       ) : null}
       {undo.isError ? (
@@ -312,7 +312,8 @@ export function NoShowInline({ courierId, onClose }: { courierId: string; onClos
               </ul>
             </details>
             <p className="text-xs text-muted-foreground">
-              Nada se mueve hasta que lo confirmes. Después, cualquiera se cambia con «Pasar a…».
+              Nada se mueve hasta que lo confirmes. Después, cualquiera se cambia con «Cambiar el
+              día».
             </p>
             {otherDay.length ? (
               <div className="flex flex-col gap-2 rounded-lg border bg-background p-2.5">

@@ -24,7 +24,7 @@ import { StoreHeader, useStoreContext } from "./stores"
 
 /**
  * «Reportes» (lienzo B, tablero 13): cómo va la tienda y lo que hizo Argos; lo que le toca al
- * equipo está en Inicio («Te toca»). Solo Dueño y Administrador. Cada cifra sale de un cálculo fijo del servidor sobre los pedidos, los
+ * equipo está en la Bandeja («Te toca»). Solo Dueño y Administrador. Cada cifra sale de un cálculo fijo del servidor sobre los pedidos, los
  * pagos, el kardex y las conversaciones; los pedidos de prueba no cuentan. «Cambios y
  * devoluciones» dice, de lo entregado en el periodo, cuánto se pidió cambiar o devolver y por qué
  * vuelve cada producto (tablero 10 de Pedidos); lo

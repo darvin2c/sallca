@@ -91,7 +91,7 @@ describe("«Te toca» de un pedido", () => {
     ).toMatchObject({ button: "Salió", action: "shipped" })
   })
 
-  it("sin repartidor libre, «Elegir cómo sale»; lo que no se entregó, «Pasar a…»", () => {
+  it("sin repartidor libre, «Elegir cómo sale»; lo que no se entregó, «Cambiar el día»", () => {
     expect(
       taskOf(
         {

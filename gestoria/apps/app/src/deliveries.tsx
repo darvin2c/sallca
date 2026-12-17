@@ -85,7 +85,7 @@ import { useStoreContext } from "./stores"
 
 /**
  * Lo que se hace con una entrega (entrega 3 del lienzo «gestorIA como odentIA», tableros 6, 17 y
- * 24), igual desde Despachos y desde el pedido: «Salió», «Entregado», «No se entregó», «Pasar a…»,
+ * 24), igual desde Despachos y desde el pedido: «Salió», «Entregado», «No se entregó», «Cambiar el día»,
  * «Cambiar repartidor», el envío por agencia y «Avisar». Cada uno es la operación del pedido en el
  * servidor; aquí solo se elige y se dice lo que pasa.
  *
@@ -93,7 +93,7 @@ import { useStoreContext } from "./stores"
  * toca» (`order/drawer.tsx`, decisión 13 del lienzo de Pedidos), con el pedido a la vista: Pedidos,
  * su página, Inicio y Despachos abren ese cajón. Lo que el servidor rechaza se dice en su campo.
  *
- * «Pasar a…» es la única forma de mover una entrega: sin arrastrar, con teclado y en el celular.
+ * «Cambiar el día» es la única forma de mover una entrega: sin arrastrar, con teclado y en el celular.
  */
 
 /** Lo que estas acciones necesitan de una entrega: lo tienen la fila de Despachos y el pedido. */
@@ -256,9 +256,9 @@ export function DeliveryStepForm({
   target: DeliveryTarget
   step: DeliveryStep | null
   onClose: () => void
-  /** «Pasar a…» ya lleno: adónde se soltó la entrega en Despachos. */
+  /** «Cambiar el día» ya lleno: adónde se soltó la entrega en Despachos. */
   destination?: Destination
-  /** «Pasar a…» con el día ya propuesto (lo que quedó en un feriado). */
+  /** «Cambiar el día» con el día ya propuesto (lo que quedó en un feriado). */
   proposedDay?: string
 }) {
   switch (step) {
@@ -529,7 +529,7 @@ export interface CourierPlace {
 }
 
 /**
- * Lo que se dice junto al nombre, igual en «Pasar a…», «Cambiar repartidor», «No se entregó» y la
+ * Lo que se dice junto al nombre, igual en «Cambiar el día», «Cambiar repartidor», «No se entregó» y la
  * Bandeja: «no viene», el cupo de la franja («3 de 3») o cuántas lleva ese día; «Libre» sin nada.
  */
 export function courierPlaceWord(place: CourierPlace | undefined, slotted: boolean): string | null {
@@ -1287,7 +1287,9 @@ function MissedDialog({ target, onClose }: { target: DeliveryTarget; onClose: ()
                   : "Calculando…"}
             </FactRow>
             {back ? (
-              <FactRow label="Después">Si lo quiere otro día, «Pasar a…»; si no, se anula</FactRow>
+              <FactRow label="Después">
+                Si lo quiere otro día, «Cambiar el día»; si no, se anula
+              </FactRow>
             ) : null}
           </FactList>
           {preview.data?.tripNote ? (
@@ -1366,7 +1368,7 @@ function MissedDialog({ target, onClose }: { target: DeliveryTarget; onClose: ()
 /** «Pasar a hoy», «Pasar a mañana», «Pasar al jue 27»: corto, que entre en el botón del celular. */
 
 /**
- * «Pasar a…»: otro día, otra franja u otro repartidor, sin anular nada. Con «Que Sofi le avise»
+ * «Cambiar el día»: otro día, otra franja u otro repartidor, sin anular nada. Con «Que Sofi le avise»
  * marcada (viene así, decisión 31), queda el aviso con el día nuevo, con su texto a la vista.
  * `choose`: «Elegir cómo sale», cuando gestorIA no encontró un repartidor libre. Soltada en
  * Despachos (`destination`) viene ya llena con adónde se soltó; lo que quedó en un feriado trae
@@ -1584,7 +1586,7 @@ function MoveForm({
   )
 }
 
-/** Un aviso de «Pasar a…»: dice lo que pasa; no frena. */
+/** Un aviso de «Cambiar el día»: dice lo que pasa; no frena. */
 function MoveWarning({ children }: { children: ReactNode }) {
   return (
     <p className="flex gap-2 rounded-xl bg-warning-soft px-3 py-2.5 text-sm">
@@ -1654,9 +1656,9 @@ function NoticeDialog({ target, onClose }: { target: DeliveryTarget; onClose: ()
   )
 }
 
-/* ------------------------------------------------------------------ «Pasar a…» en la caja */
+/* ------------------------------------------------------------------ «Cambiar el día» en la caja */
 
-/** Una opción de «Pasar a…»: quién, qué día y qué franja. */
+/** Una opción de «Cambiar el día»: quién, qué día y qué franja. */
 interface MoveOption {
   courierId: string | null
   day: string
@@ -1664,7 +1666,7 @@ interface MoveOption {
 }
 
 /**
- * «Pasar a…» dentro de la caja «Te toca», como en el lienzo de Despachos: unas pocas opciones ya
+ * «Cambiar el día» dentro de la caja «Te toca», como en el lienzo de Despachos: unas pocas opciones ya
  * armadas (otro repartidor el mismo día, en su franja, con su cupo; o mañana con el mismo), y al
  * elegir una, «Pasar a Lucía Torres, hoy 14–18 h» con Confirmar, «Elegir otro» y «Dejarlo como
  * estaba». Nada se mueve antes de confirmar. Soltada en Despachos (`destination`) llega ya elegida.

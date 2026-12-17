@@ -206,6 +206,15 @@ export function Thread({
 /** Una marca enviado, dos entregado, dos en color leído; lo demás se dice en palabras. */
 function Receipt({ message }: { message: ConversationMessage }) {
   if (message.delivery === "web") return <span>· Respondido en la web</span>
+  if (message.orderNotice?.held)
+    return (
+      <span className="inline-flex items-center gap-1 font-medium text-destructive">
+        <AlertCircle className="size-3.5" aria-hidden />
+        {message.orderNotice.held}
+      </span>
+    )
+  if (message.orderNotice && message.delivery === "sent_externally")
+    return <span>· Lo abriste en tu WhatsApp</span>
   if (message.delivery === "sent_externally") return <span>· Enviado desde el canal</span>
   const receipt = message.receipt
   if (receipt === "read")
@@ -332,7 +341,9 @@ function InboxMessage({
             Sofi
           </span>
         ) : m.author === "person" ? (
-          <span className="text-xs font-semibold text-foreground/80">Equipo</span>
+          <span className="text-xs font-semibold text-foreground/80">
+            {m.orderNotice ? "Aviso del pedido" : "Equipo"}
+          </span>
         ) : null}
         {m.hasPhoto && (
           <CustomerPhoto

@@ -209,7 +209,7 @@ function StoreStrip({ store }: { store: MyStore }) {
         tone: "aviso",
         message: `${row.staffName} pide mirar tu tienda ${row.minutes} minutos. Solo mira: no cambia nada.`,
         short: `Soporte pide mirar ${row.minutes} minutos`,
-        action: { label: "Revisar", to: toTeam },
+        action: { label: "Ver la solicitud", to: toTeam },
       })
     else if (row.status === "active" && row.expiresAt)
       notices.push({

@@ -22,7 +22,6 @@ import {
   toast,
 } from "@shared/ui"
 import {
-  ConfirmDialog,
   DetailDrawer,
   EmptyState,
   ErrorState,
@@ -39,7 +38,6 @@ import {
   MapPin,
   MessageCircle,
   PanelRight,
-  Plus,
   Search,
   Send,
   ShoppingCart,
@@ -69,7 +67,13 @@ import {
 } from "./inbox-chat"
 import { OrderPanelColumn, OrderSheet } from "./inbox-order"
 import { type PanelRequest, ReviewPaymentContext } from "./inbox-panel"
-import { AnswerQuestion, linesOf, useWaitingQuestions, type WaitingLine } from "./inbox-questions"
+import {
+  answerNote,
+  linesOf,
+  useAnswerQuestion,
+  useWaitingQuestions,
+  type WaitingLine,
+} from "./inbox-questions"
 import { type ComposerAction, ReplyForm, TemplatesDrawer } from "./inbox-reply"
 import { ReplyingTo, replyExtras } from "./inbox-replying"
 import { CustomerPanel } from "./inbox-side"
@@ -96,8 +100,8 @@ const BACK_TO: Record<string, { name: string; to: string }> = {
   dispatch: { name: "Entregas", to: "/s/$id/dispatch" },
   orders: { name: "Pedidos", to: "/s/$id/orders" },
   customers: { name: "Clientes", to: "/s/$id/customers" },
-  cash: { name: "Caja", to: "/s/$id/cash" },
-  home: { name: "Inicio", to: "/s/$id" },
+  cash: { name: "Dinero", to: "/s/$id/cash" },
+  home: { name: "Bandeja", to: "/s/$id" },
 }
 
 /**
@@ -349,6 +353,8 @@ function Inbox() {
       await refresh(input.chatId)
     },
   })
+  // Lo que la ficha no dice, respondido desde la caja: queda en la ficha y Sofi lo reparte.
+  const answerQuestion = useAnswerQuestion(() => setAnswering(null))
   const open = (id: string) => {
     select(id)
     // Otro chat, su pedido: lo que se había abierto del anterior no pasa.
@@ -555,6 +561,29 @@ function Inbox() {
   const waitingMarks = marks
     .filter((m) => m.anchor)
     .sort((a, b) => (order.get(a.anchor!) ?? 0) - (order.get(b.anchor!) ?? 0))
+  // La pregunta de la ficha que se responde: su mensaje, citado sobre la caja.
+  const pickedAnchor = picked ? marks.find((m) => m.id === picked.ids.join())?.anchor : undefined
+  const pickedAsked = picked
+    ? {
+        text:
+          messages.find((m) => m.id === pickedAnchor)?.text ??
+          `«${picked.question}» · ${picked.product}`,
+      }
+    : null
+  const answerHere = async (input: { chatId: string; id: string; text: string }) => {
+    if (!picked) return
+    await answerQuestion.mutateAsync({ line: picked, answer: input.text })
+    // Si este chat lo atiende el equipo, Sofi no se lo dice: sale aquí, citando su pregunta.
+    const mine = picked.askers.find((asker) => asker.conversationId === input.chatId)
+    if (mine?.handler === "person")
+      await reply.mutateAsync({ ...input, ...(pickedAnchor ? { replyTo: pickedAnchor } : {}) })
+    else
+      setDrafts((old) => {
+        const next = { ...old }
+        delete next[input.chatId]
+        return next
+      })
+  }
   const openCajaFor = chat
     ? (request: { draft: OrderDraft; onCreated: (orderId: string) => void }) => {
         setAnnotating(null)
@@ -918,25 +947,21 @@ function Inbox() {
         </AnnotateCartContext.Provider>
       </ReviewPaymentContext.Provider>
       <div className="flex flex-col gap-2 border-t bg-card p-2 sm:p-3">
-        {picked ? (
-          <AnswerQuestion
-            line={picked}
-            asked={(() => {
-              const anchor = marks.find((m) => m.id === picked.ids.join())?.anchor
-              const message = thread.data?.messages.find((m) => m.id === anchor)
-              return message
-                ? {
-                    who: chat.name ?? "La clienta",
-                    text: message.text,
-                    at: message.createdAt,
-                  }
-                : undefined
-            })()}
-            onClose={() => setAnswering(null)}
-          />
-        ) : (
+        {/* Responder es una sola forma: lo que la ficha no dice también se responde en la caja. */}
+        {
           <>
-            {replyingHere ? (
+            {picked && pickedAsked ? (
+              <ReplyingTo
+                name={chat.name}
+                channel={chat.channel}
+                replying={pickedAsked}
+                note={answerNote(picked, chat.id, store.permissions.includes("settings"))}
+                teachable={false}
+                teach={false}
+                onTeach={() => undefined}
+                onRemove={() => setAnswering(null)}
+              />
+            ) : replyingHere ? (
               <ReplyingTo
                 name={chat.name}
                 channel={chat.channel}
@@ -990,24 +1015,12 @@ function Inbox() {
                 Chat cerrado. Con «Atender yo» lo vuelves a abrir.
               </p>
             ) : null}
-            {canWrite && outsideWindow ? (
-              <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl bg-muted px-3 py-2 text-sm">
-                <p className="min-w-[min(100%,16rem)] flex-1 text-pretty">
-                  {chat.channel === "whatsapp"
-                    ? "Pasaron 24 horas desde su último mensaje. Elige un mensaje aprobado para escribirle."
-                    : "Pasaron 24 horas desde su último mensaje. Podrás responder cuando la clienta vuelva a escribir."}
-                </p>
-                {chat.channel === "whatsapp" ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="min-h-11 bg-background sm:min-h-8"
-                    onClick={() => setTemplates(true)}
-                  >
-                    Elegir mensaje aprobado
-                  </Button>
-                ) : null}
-              </div>
+            {/* En WhatsApp lo dice la caja misma y al tocarla se elige el mensaje aprobado. */}
+            {canWrite && outsideWindow && chat.channel !== "whatsapp" ? (
+              <p className="rounded-xl bg-muted px-3 py-2 text-sm text-pretty">
+                Pasaron 24 horas desde su último mensaje. Podrás responder cuando la clienta vuelva
+                a escribir.
+              </p>
             ) : null}
             {shortcut.isError && shortcut.variables.chatId === chat.id && (
               <p role="alert" className="px-1 text-sm text-destructive">
@@ -1019,15 +1032,20 @@ function Inbox() {
                 key={`reply-${chat.id}`}
                 chat={chat}
                 draft={drafts[chat.id]}
-                needsTemplate={!!needsTemplate}
+                needsTemplate={!!needsTemplate && !picked}
+                {...(chat.channel === "whatsapp" && !picked
+                  ? { onNeedTemplate: () => setTemplates(true) }
+                  : {})}
                 onDraft={(draft) => setDrafts((old) => ({ ...old, [chat.id]: draft }))}
                 send={(input) =>
-                  reply.mutateAsync({
-                    ...input,
-                    ...replyExtras(replyingHere, teachable, teach),
-                  })
+                  picked
+                    ? answerHere(input)
+                    : reply.mutateAsync({
+                        ...input,
+                        ...replyExtras(replyingHere, teachable, teach),
+                      })
                 }
-                busy={reply.isPending || upload.isPending}
+                busy={reply.isPending || upload.isPending || answerQuestion.isPending}
                 // La línea de arriba de la caja, solo si hay algo que elegir o saber (lienzo de la
                 // Bandeja): por cuál de sus canales sale, o que va un mensaje aprobado.
                 header={
@@ -1102,7 +1120,7 @@ function Inbox() {
                         ? "Atiendes tú"
                         : `Atiende ${chat.assignedTo ?? "el equipo"}`,
                   hint: taking
-                    ? "Tocar para atenderlo tú: Sofi deja de responder en este chat"
+                    ? "Toca para atender yo: Sofi deja de responder en este chat"
                     : "Tocar para devolvérselo a Sofi",
                   busy: action.isPending,
                   onToggle: () =>
@@ -1111,7 +1129,7 @@ function Inbox() {
               />
             ) : null}
           </>
-        )}
+        }
       </div>
       {chat.channel === "whatsapp" && canWrite ? (
         <TemplatesDrawer

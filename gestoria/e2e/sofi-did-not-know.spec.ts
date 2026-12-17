@@ -104,15 +104,18 @@ test("Sofi no supo: «Te toca» en una línea, se responde una vez y queda en la
     )
     const asked = page.getByRole("button", { name: "1 mensaje espera tu respuesta Ir al primero" })
     await expect(asked).toBeVisible()
+    // Se responde en la caja del chat, como cualquier respuesta: arriba dice a quién y dónde queda.
     await thread.getByRole("button", { name: "Responder", exact: true }).click()
-    const answer = page.getByRole("region", {
-      name: "Respuesta para la ficha de Sandalia de tiras",
-    })
-    await expect(answer).toContainText("Sofi se la envía a Carla y Valeria, en su chat.")
-    await expect(answer).toContainText("preguntó a las")
+    await expect(page.getByText("Respondes a Carla")).toBeVisible()
+    await expect(
+      page.getByText(
+        "Queda en la ficha de Sandalia de tiras: la próxima vez Sofi responde sola. Sofi se la envía a Carla y Valeria, en su chat.",
+      ),
+    ).toBeVisible()
+    await expect(thread.getByRole("button", { name: "Respondiendo abajo" })).toBeVisible()
     await noSideScroll(page)
     await shot(page, "sofi-no-supo-bandeja-1440")
-    await answer.getByRole("button", { name: "Cancelar" }).click()
+    await page.getByRole("button", { name: "Quitar" }).click()
     await expect(asked).toBeVisible()
 
     // «Te toca»: una sola línea para las dos, con su único botón.

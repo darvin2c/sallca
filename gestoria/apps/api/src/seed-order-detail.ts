@@ -141,6 +141,8 @@ export async function seedDemoOrderInside(
         channel: "instagram",
         customerName: "Carla Mendoza",
         createdBy: SOFI_ACTOR,
+        // Su último mensaje fue hace 40 minutos (abajo): dentro de las 24 horas.
+        lastCustomerAt: new Date(Date.now() - 40 * 60_000),
       })
       .returning({ id: conversation.id })
   )[0]!.id

@@ -120,7 +120,7 @@ export interface OrderDrawerSearch {
   /** El cargo del viaje que se perdona (el de su renglón en el saldo). */
   charge?: string
   /**
-   * Adónde se soltó la entrega en Entregas: «Pasar a…» ya lleno (`día~franja~repartidor`, lo que
+   * Adónde se soltó la entrega en Entregas: «Cambiar el día» ya lleno (`día~franja~repartidor`, lo que
    * no se dice queda como está; `parseDestination`).
    */
   destination?: string
@@ -629,7 +629,7 @@ function CorrectionsMenu({
 }
 
 /**
- * «Te toca»: la caja de lo que espera a quien mira, con su único botón («Pasar a…», «Ver y
+ * «Te toca»: la caja de lo que espera a quien mira, con su único botón («Cambiar el día», «Ver y
  * confirmar»…); sin nada que hacer, «Sigue solo». Al tocar el botón, la acción se abre aquí mismo
  * (`children`) y se confirma. Es la misma en el cajón de Entregas y en la Bandeja.
  */
@@ -777,7 +777,7 @@ function PanelFacts({ order, onMove }: { order: OrderDetail; onMove: (() => void
           </b>
           {onMove ? (
             <Button variant="link" className="h-auto min-h-11 p-0 touch:min-h-11" onClick={onMove}>
-              Pasar a…
+              {actionName("reschedule")}
             </Button>
           ) : null}
         </span>
@@ -951,7 +951,7 @@ export interface OrderPanelProps {
   topicId?: string
   chargeId?: string
   next?: OrderAction
-  /** Soltada en Entregas: «Pasar a…» ya lleno con adónde se soltó. */
+  /** Soltada en Entregas: «Cambiar el día» ya lleno con adónde se soltó. */
   destination?: Destination
   /** Terminado (o cerrado): el cajón se cierra; la Bandeja deja la acción y sigue en el pedido. */
   onClose: () => void
@@ -982,7 +982,7 @@ export function useOrderPanel({
   const detail = useOrder(orderId)
   const drawer = useOrderDrawer()
   const [dirty, setDirty] = useState(false)
-  // «Pasar a…»: «Otro día u horario…» cambia las opciones cortas por el formulario entero.
+  // «Cambiar el día»: «Otro día u horario…» cambia las opciones cortas por el formulario entero.
   const [moreMove, setMoreMove] = useState(false)
   // En el celular, con una acción abierta, se ve primero la acción; «Ver el pedido» trae el pedido.
   const [orderFront, setOrderFront] = useState(false)
@@ -1101,7 +1101,7 @@ export function useOrderPanel({
           <div className="border-t pt-3">
             <PanelFacts
               order={order}
-              // «Pasar a…» se abre desde «Te toca» o su ⋯: aquí no se repite.
+              // «Cambiar el día» se abre desde «Te toca» o su ⋯: aquí no se repite.
               onMove={null}
             />
           </div>
@@ -1129,7 +1129,7 @@ export function useOrderPanel({
         order={order}
         context={context}
         isDirty={dirty}
-        // Las opciones de «Pasar a…» llevan sus botones dentro: sin pie vacío.
+        // Las opciones de «Cambiar el día» llevan sus botones dentro: sin pie vacío.
         bare={quick}
         orderShown={isMobile ? orderFront : beside ? !orderShut : true}
         onShowOrder={() => (isMobile ? setOrderFront(true) : setOrderShut(false))}

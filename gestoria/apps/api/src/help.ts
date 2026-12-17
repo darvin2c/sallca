@@ -81,7 +81,7 @@ export const HELP_SCREENS = {
     path: "/dispatch",
     opens: "deliveries",
     purpose:
-      "Lo que sale cada día de la semana, en qué etapa va y quién lo lleva: por etapa, por repartidor o en el mapa; empacar, pasar a otro día o a otro repartidor arrastrando, la ruta de cada repartidor, el mapa del día con sus paradas, el feriado, la franja llena, el repartidor que no viene y abrir el chat de un pedido.",
+      "Lo que sale cada día de la semana, en qué etapa va y quién lo lleva: por etapa, por repartidor o en el mapa; empacar, «Cambiar el día» o «Elegir repartidor», la ruta de cada repartidor, el mapa del día con sus paradas, el feriado, la franja llena, el repartidor que no viene y abrir el chat de un pedido.",
     terms: [
       "despachos",
       "entregas",
@@ -110,7 +110,7 @@ export const HELP_SCREENS = {
     path: "/orders",
     opens: "sales.handle",
     purpose:
-      "Los pedidos de la tienda: la lista por etapa con sus filtros, «Te toca», la página de cada pedido con su seguimiento y el cajón donde se confirma lo que toca (confirmar un pago, empacar, pasar a otro día, corregir, anular).",
+      "Los pedidos de la tienda: la lista por etapa con sus filtros, «Te toca», la página de cada pedido con su seguimiento y el cajón donde se confirma lo que toca (confirmar un pago, empacar, cambiar el día, corregir, anular).",
     terms: [
       "pedidos",
       "pedido",
@@ -807,7 +807,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "customer-history",
         q: "¿Cómo reconoce Sofi a la clienta si escribe por otro canal?",
         a: [
-          "Cada chat nace con su clienta desde el primer mensaje, con el nombre que da el canal: si vuelve a escribir por la misma cuenta, es la misma ficha. Si la misma persona escribe por otro canal, gestorIA no las une solo: te lo sugiere en «¿Es la misma clienta?» (en Clientes y en Inicio) y tú decides. Unidas, sus chats y pedidos quedan juntos y Sofi consulta fragmentos del historial cuando los necesita.",
+          "Cada chat nace con su clienta desde el primer mensaje, con el nombre que da el canal: si vuelve a escribir por la misma cuenta, es la misma ficha. Si la misma persona escribe por otro canal, gestorIA no las une solo: te lo sugiere en «¿Es la misma clienta?» (en Clientes y en «Tu tienda» de la Bandeja) y tú decides. Unidas, sus chats y pedidos quedan juntos y Sofi consulta fragmentos del historial cuando los necesita.",
           "Al conectar un canal, los mensajes escritos antes de la conexión quedan en el historial. Para un aviso nuevo se revisan la cuenta, el permiso que corresponda y la ventana del canal al enviarlo.",
         ],
         needs: "sales.handle",
@@ -819,7 +819,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "Cada cosa se ve como lo que es: el carrusel que mandó Sofi con sus productos y precios, la lista para elegir talla o zona, el botón «Ver mi pedido», «Tocó» con lo que la clienta tocó, su ubicación con «Abrir en el mapa» y el carrito de WhatsApp con sus productos y lo que se agotó. La ubicación queda en su pedido con reparto que todavía no sale, y debajo dice en cuál; el carrito que todavía no es pedido trae «Anotar este carrito».",
           "En la caja de escribir, el «+» junta lo que haces con la clienta: «Vender» abre la caja de «Vender» al lado del chat, con ella elegida; «Pedirle el pago» le escribe lo que falta pagar con la página de su pedido, donde elige entre las formas de cobro que configuraste (solo sale si un pedido del chat debe algo); «Enviarle el enlace de su pedido» le manda esa página (si el chat tiene uno); «Pedirle la ubicación», solo en WhatsApp, le manda el botón para enviarla con un toque, y «Mensaje aprobado» abre los de WhatsApp. Al usarlos, el chat queda a tu cargo. Arriba de la caja dice hasta cuándo puedes escribirle sin un mensaje aprobado.",
-          "Pasadas 24 horas desde su último mensaje, WhatsApp solo deja escribirle con un mensaje aprobado: toca «Elegir mensaje aprobado», elige uno y llena sus datos viendo «Así le llega»; pasa a la caja para que lo revises y lo envíes. Si lleva el botón del pedido, abre la página del último pedido del chat. Si WhatsApp está desconectado, arriba de la Bandeja lo dice: quien conectó el número lo vuelve a conectar.",
+          "Pasadas 24 horas desde su último mensaje, WhatsApp solo deja escribirle con un mensaje aprobado: la caja lo dice y, al tocarla, abre los mensajes aprobados: elige uno y llena sus datos viendo «Así le llega»; pasa a la caja para que lo revises y lo envíes. Si lleva el botón del pedido, abre la página del último pedido del chat. Si WhatsApp está desconectado, arriba de la Bandeja lo dice: quien conectó el número lo vuelve a conectar.",
         ],
         needs: "sales.handle",
         screen: "inbox",
@@ -871,7 +871,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué me toca hacer hoy?",
         a: [
           "La tienda abre en la Bandeja. En «Te toca» está cada clienta que necesita a una persona, en su fila, con el paso de su pedido y lo que toca: «Confirmar el pago» un Yape o Plin, «Empacar» lo que sale, «Elegir repartidor» si gestorIA no encontró un repartidor libre, «Cambiar el día» lo que no se entregó o anotar el número de envío de la agencia. También sale ahí quien te dejó un mensaje. Al abrir la fila ves su chat y, al lado, su pedido con lo que toca y su botón; ahí se confirma.",
-          "Arriba de la lista, «Tu tienda» junta lo que no es de una sola clienta: dos fichas que quizá son la misma clienta («Comparar»), lo que Sofi no supo de un producto («Responder»), lo que se acabó y alguien pidió («Registrar una entrada»), el efectivo cobrado en la puerta que nadie recibió todavía («Ir a Caja», para quien ve Caja) y lo que Argos espera. Lo que gestorIA o Sofi hacen solas no aparece en «Te toca»: lo ves en el seguimiento de cada pedido.",
+          "Arriba de la lista, «Tu tienda» junta lo que no es de una sola clienta: dos fichas que quizá son la misma clienta («Ver si es la misma»), lo que Sofi no supo de un producto («Responder»), lo que se acabó y alguien pidió («Reponer»), el efectivo cobrado en la puerta que nadie recibió todavía («Ir a Dinero», para quien ve Caja) y lo que Argos espera. Lo que gestorIA o Sofi hacen solas no aparece en «Te toca»: lo ves en el seguimiento de cada pedido.",
           "En «Todos» están todos los chats, también los que Sofi atiende sola y los cerrados. Las cifras de hoy están en «Tu tienda», arriba de la lista, para quien puede ver Caja o Reportes; el detalle, en Dinero.",
         ],
         needs: "sales.handle",
@@ -1079,7 +1079,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Dónde confirmo lo que toca con un pedido?",
         a: [
           "En su cajón, que abren los botones de la Bandeja, de Pedidos, de la página del pedido y de Entregas: a la izquierda el pedido y a la derecha lo que toca, con su imagen grande (la captura del pago, lo que va en el paquete). En el celular, primero lo que toca y los botones abajo. Ningún botón cambia algo sin que lo confirmes ahí.",
-          "Al confirmar un pago, cambiar el pedido o pasarlo a otro día, «Que Sofi le avise» viene marcada y muestra el texto del aviso; si la desmarcas, a la clienta no le llega nada. Mientras WhatsApp no esté conectado, el aviso queda escrito en el pedido, sin enviar.",
+          "Al confirmar un pago, cambiar el pedido o pasarlo a otro día, «Que Sofi le avise» viene marcada y muestra el texto del aviso; si la desmarcas, a la clienta no le llega nada. El aviso sale en su chat como «Aviso del pedido», con su estado: «Pendiente de envío», enviado, o sin enviar si WhatsApp no estaba conectado (igual queda escrito en el pedido).",
         ],
         needs: "sales.handle",
         screen: "pedidos",
@@ -1327,7 +1327,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
           "En Entregas: abre en el día de hoy. Arriba, las flechas cambian de día y «Día | Semana» cambia a la semana entera, un día por columna; tocar un día lo abre. La barra dice cuántas se entregaron de todas las del día.",
           "El día se mira de tres formas: «Etapas», una columna por etapa (Te toca en entregas, Por empacar, Listas para salir, En camino y Entregadas); «Repartidores», una columna por repartidor con sus paradas en orden, primero «Sin repartidor»; y «Mapa», con la lista a la izquierda, los repartidores a la derecha y cada parada que trae su ubicación. Las dos listas del mapa se minimizan para verlo entero.",
           "Lo que te toca va arriba, en «Te toca en entregas», y no se repite en su etapa. Empacar va en «Por empacar», con su botón.",
-          "Cada repartidor dice dónde va («Va donde Rocío Vega»), cuántas lleva entregadas y si no comparte su ubicación, con «Escribirle». En el mapa, tocar una parada o su nombre abre su pedido al lado de la lista, y la lista baja hasta él y lo marca.",
+          "Cada repartidor dice dónde va («Va donde Rocío Vega»), cuántas lleva entregadas y si no comparte su ubicación, con «Escribirle por WhatsApp». En el mapa, tocar una parada o su nombre abre su pedido al lado de la lista, y la lista baja hasta él y lo marca.",
           "Cada entrega dice su etapa, con el mismo nombre que en Pedidos. Hoy trae también lo atrasado y lo que no tiene día; lo que espera su pago sale en su día, para verlo venir.",
         ],
         needs: "deliveries",
@@ -1381,7 +1381,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "Casi nunca hace falta: el día de la entrega, a las 8 a. m., gestorIA le da cada pedido al repartidor de siempre en esa zona, sin pasar del cupo de cada uno ni dárselo a quien no viene. Si no hay nadie, queda en «Te toca» con «Elegir repartidor».",
           "Para cambiarlo, en el cajón del pedido, en ⋯, «Elegir repartidor»: toca a uno de los repartidores o, con «Otro…», elige a alguien más del equipo o escribe el nombre de alguien de fuera, que queda para la próxima vez. Lo que se cobre en la puerta queda a nombre de quien lo lleva.",
-          "En «Por repartidor», bajo las entregas de cada uno, ves lo que cobra en la puerta y, si ves Caja, lo que ya cobró en efectivo y «Recibí» para recibirle la plata: es lo mismo que en Caja, con la misma cifra y, si no cuadra, la diferencia con su motivo.",
+          "En «Por repartidor», bajo las entregas de cada uno, ves lo que cobra en la puerta y, si ves Caja, lo que ya cobró en efectivo y «Recibir» para recibirle la plata: es lo mismo que en Caja, con la misma cifra y, si no cuadra, la diferencia con su motivo.",
         ],
         needs: "deliveries",
         screen: "despachos",
@@ -1808,7 +1808,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "Sofi nunca se calla. Lo que no puede responder ella (la clienta pide hablar con una persona, un reclamo, algo que no sabe o lo que elegiste en «Cuándo te deja un mensaje») queda marcado en ese mensaje de la clienta, y Sofi le dice que eso se lo responde una persona del equipo y sigue contestando lo demás. Un mismo chat puede tener varios mensajes marcados.",
           "El chat pasa a «Te toca» y en la lista dice «1 mensaje para ti». Al abrirlo, cada mensaje marcado trae su «Responder»: tócalo y escribe. Tu respuesta sale citando ese mensaje (en WhatsApp, Instagram y Messenger la clienta la ve como respuesta a lo que escribió) y el mensaje se desmarca. Si lo marcado es algo que Sofi no supo, y puedes configurar la tienda, la caja trae la casilla «Que Sofi lo sepa para todas» (marcada): además de enviar, tu respuesta queda en Sofi › «Lo que sabe» con la pregunta de la clienta, y ahí la cambias o la quitas; si no la quieres, desmárcala. Responder lo marcado no le quita el chat a Sofi; para atender tú todo el chat está «Atender yo». Un reclamo lleva «Ver el reclamo», el mismo botón de su «Te toca»: ahí se resuelve y se cierra. «Cerrar chat» desmarca todo lo del chat.",
-          "Lo que Sofi no sabe de un producto se marca igual, pero su «Responder» abre «Respuesta para la ficha»: lo respondes una vez, Sofi se lo dice a cada clienta que lo preguntó, citando su mensaje, y puede quedar en la ficha.",
+          "Lo que Sofi no sabe de un producto se marca igual y se responde igual, en la caja del chat: arriba dice que queda en la ficha del producto. Lo respondes una vez y Sofi se lo dice a cada clienta que lo preguntó, citando su mensaje.",
         ],
         needs: "sales.handle",
         screen: "inbox",
@@ -1817,8 +1817,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "sofi-no-supo",
         q: "Sofi no supo responder algo de un producto, ¿cómo se lo enseño?",
         a: [
-          "Cuando la ficha no dice algo, Sofi no lo inventa: le dice a la clienta que no lo tiene confirmado, que le pregunta a la tienda y le escribe, y sigue vendiendo. Te llega un aviso al celular (si los tienes encendidos) y la pregunta queda marcada en el mensaje de cada persona que la hizo, con «Responder»: en la lista dice «1 mensaje para ti». También sale en Inicio, en «Te toca». Si varias personas preguntan lo mismo, es una sola pregunta y se nombra a todas.",
-          "En la Bandeja, abre el chat y toca la pregunta, encima de la caja: la caja cambia a «Respuesta para la ficha» del producto. Con «Responder y guardar en la ficha», Sofi se lo dice a cada persona que preguntó, en su chat, y queda en la ficha del producto (no en la de la persona). Mientras tanto, Sofi sigue atendiendo el chat. Si pasan 2 horas sin respuesta, Sofi le escribe a la clienta, una vez, que aún no le confirman ese dato y que le avisa apenas lo tenga.",
+          "Cuando la ficha no dice algo, Sofi no lo inventa: le dice a la clienta que no lo tiene confirmado, que le pregunta a la tienda y le escribe, y sigue vendiendo. Te llega un aviso al celular (si los tienes encendidos) y la pregunta queda marcada en el mensaje de cada persona que la hizo, con «Responder»: en la lista dice «1 mensaje para ti». También sale en «Tu tienda», en la Bandeja. Si varias personas preguntan lo mismo, es una sola pregunta y se nombra a todas.",
+          "En la Bandeja, abre el chat y toca «Responder» en la pregunta: escribes en la caja del chat, como cualquier respuesta, y arriba dice que queda en la ficha del producto. Al enviarla, Sofi se lo dice a cada persona que preguntó, en su chat, y queda en la ficha del producto (no en la de la persona). Mientras tanto, Sofi sigue atendiendo el chat. Si pasan 2 horas sin respuesta, Sofi le escribe a la clienta, una vez, que aún no le confirman ese dato y que le avisa apenas lo tenga.",
           "Tócala con «Responder»: escribe la respuesta una vez. Con «Que Sofi se lo diga», Sofi se la escribe a cada clienta que preguntó; con «Guardarlo en la ficha», queda en «Preguntas respondidas» y Sofi la usa la próxima vez.",
           "Quien atiende y no cambia la ficha la propone para la ficha; quien cambia la ficha la guarda, también desde la ficha, en «Lo que Sofi no supo», con «Guardar en la ficha». Lo que preguntaste en una prueba queda solo en la ficha.",
         ],
@@ -2443,7 +2443,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué ve el repartidor en su pantalla Mi plata hoy y cómo se relaciona con Caja?",
         a: [
           "En su app, abajo, la pestaña Mi plata: por tienda, lo que le falta entregar (lo cobrado hoy, pedido por pedido, más lo de otros días) y lo que la tienda ya le recibió. Lo cobrado con POS y con billetera lo ve aparte, porque va a la cuenta de la tienda y no se entrega.",
-          "Las cifras las cuenta el servidor con las mismas definiciones de Caja: lo que le falta entregar es lo que Caja muestra como lo que trae ese repartidor, y lo entregado es lo que tu equipo anotó con «Recibí», con la diferencia si no cuadró. Su app solo lo muestra: no recibe nada ni cambia cómo lo recibes tú.",
+          "Las cifras las cuenta el servidor con las mismas definiciones de Caja: lo que le falta entregar es lo que Caja muestra como lo que trae ese repartidor, y lo entregado es lo que tu equipo anotó con «Recibir», con la diferencia si no cuadró. Su app solo lo muestra: no recibe nada ni cambia cómo lo recibes tú.",
         ],
         needs: "team.manage",
         screen: "equipo",
@@ -2453,7 +2453,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué ve soporte cuando lo dejo entrar y cómo sé si entró?",
         a: [
           "Soporte de gestorIA entra solo si lo dejan entrar, y por los minutos que pidió, que empiezan cuando lo dejan entrar. Ve tu tienda, tu catálogo sin costos y tu equipo (nombres, correos y roles). No ve tus pedidos ni tus conversaciones, y no cambia nada. Solo el equipo de gestorIA puede pedirlo.",
-          "Cuando soporte pide mirar tu tienda, lo ves una sola vez en la franja de arriba, en cualquier pantalla: «Revisar» te lleva a Ajustes, en Equipo y repartidores, donde respondes «Dejar entrar» o «No». Mientras mira, la franja lo dice hasta que termina.",
+          "Cuando soporte pide mirar tu tienda, lo ves una sola vez en la franja de arriba, en cualquier pantalla: «Ver la solicitud» te lleva a Ajustes, en Equipo y repartidores, donde respondes «Dejar entrar» o «No». Mientras mira, la franja lo dice hasta que termina.",
           "En Equipo y repartidores ves también quién miró, desde qué hora, quién lo dejó entrar y cómo terminó. Mientras mira, «Sacar ahora» lo saca al momento.",
         ],
         needs: "team.manage",
@@ -2474,7 +2474,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "reportes",
         q: "¿Dónde veo cuánto vendí?",
         a: [
-          "En Reportes: lo vendido y cobrado, lo que falta cobrar, quiénes volvieron a comprar, lo más vendido y lo que se acaba, los cambios y devoluciones con sus motivos, lo que dejó cada promoción y lo que hicieron Sofi y Argos. Si tu régimen separa el IGV, también el «IGV de lo vendido y cobrado». Lo de hoy y lo que queda pendiente está en Inicio, en «Te toca».",
+          "En Reportes: lo vendido y cobrado, lo que falta cobrar, quiénes volvieron a comprar, lo más vendido y lo que se acaba, los cambios y devoluciones con sus motivos, lo que dejó cada promoción y lo que hicieron Sofi y Argos. Si tu régimen separa el IGV, también el «IGV de lo vendido y cobrado». Lo de hoy y lo que queda pendiente está en la Bandeja, en «Te toca».",
         ],
         needs: "reports.view",
         screen: "reportes",
@@ -2513,7 +2513,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "No hace falta decidir cada mensaje: Argos elige solo a quién escribirle y por qué, con cuentas fijas sobre las compras de cada clienta, y se lo encarga a Sofi, que le escribe con su nombre y su talla, conversa y vende. La clienta habla con Sofi.",
           "En Argos, «Lo que hará» muestra cada campaña con a cuántas clientas va, el mensaje de ejemplo y quiénes quedan fuera y por qué; «Lo que hizo», lo que ya quedó escrito, y «Campañas», cómo le fue a cada una.",
-          "Cada campaña «Sale solo» de entrada. Si quieres verla antes, elige «Pedirme permiso» y espera tu sí. Para que no salga, «Pausar». Lo que espera va arriba en «Lo que hará», con «Dar el sí» y «Quitar»: quitar a una clienta de un encargo se puede hasta que se escribe, y no vuelve por lo mismo. Dar el sí no lo envía: Sofi le escribe en la próxima vuelta, dentro del horario.",
+          "Cada campaña «Sale solo» de entrada. Si quieres verla antes, elige «Pedirme permiso» y espera tu sí. Para que no salga, «Pausar». Lo que espera va arriba en «Lo que hará», con «Aprobar» y «Quitar»: quitar a una clienta de un encargo se puede hasta que se escribe, y no vuelve por lo mismo. Dar el sí no lo envía: Sofi le escribe en la próxima vuelta, dentro del horario.",
           "En «Reglas» pones cuántos mensajes recibe cada clienta por semana y por mes (de entrada, 1 y 4, sumando todas las campañas; los avisos de sus pedidos, como el recordatorio de su carrito sin pagar, no cuentan), el horario en que Sofi escribe. Si una clienta entra en dos campañas, va la primera de la lista. A una clienta no se le ofrece lo mismo en dos campañas dentro de 14 días.",
         ],
         needs: "argos.decide",

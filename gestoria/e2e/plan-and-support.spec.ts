@@ -133,7 +133,7 @@ test("la tienda deja entrar a soporte, solo a mirar, y lo saca", async ({ page }
   // El pedido sale una sola vez, en la franja de arriba, y se responde en Equipo y repartidores.
   const strip = page.getByRole("region", { name: "Soporte de gestorIA" })
   await expect(strip.getByText("Ana de Soporte pide mirar tu tienda 30 minutos")).toBeVisible()
-  await strip.getByRole("link", { name: "Revisar" }).click()
+  await strip.getByRole("link", { name: "Ver la solicitud" }).click()
   await expect(page).toHaveURL(/\/settings\/team$/)
   // La caja dice qué verá, desde cuándo corren los minutos y quién puede pedirlo.
   // (El mismo texto va plegado para el celular: se mira el que se ve en escritorio.)

@@ -31,7 +31,7 @@ export function correctionsOf(
   const notShipped = NOT_SHIPPED.includes(order.state)
   const going = order.state === "to_ship" || order.state === "on_the_way"
   // Un pedido que no se entregó y vuelve con quien lo llevaba: no sale, no se empaca ni se entrega
-  // hasta que se pase a otro día («Pasar a…» es su botón de «Te toca»).
+  // hasta que se pase a otro día («Cambiar el día» es su botón de «Te toca»).
   const returning = order.step === "returning"
   // Salió, se entregó y se avisa que va en camino se ofrecen una vez empacado (o ya en camino): un
   // pedido por empacar solo se empaca, se pasa de día o de repartidor. El servidor no lo exige;
@@ -107,7 +107,7 @@ export function menuCorrectionsOf(
   corrections: Correction[],
   task: OrderAction | null | undefined,
 ): Correction[] {
-  // «Pasar a…» ya elige a quién lo lleva (y el día): «Elegir repartidor» sería otra puerta a lo mismo.
+  // «Cambiar el día» ya elige a quién lo lleva (y el día): «Elegir repartidor» sería otra puerta a lo mismo.
   const moves = corrections.some((c) => c.action === "reschedule") || task === "reschedule"
   return corrections.filter(
     (c) => c.action !== task && c.action !== "change" && !(moves && c.action === "courier"),

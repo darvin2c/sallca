@@ -37,12 +37,12 @@ const actions = (order: OrderDetail, task: Parameters<typeof menuCorrectionsOf>[
   menuCorrectionsOf(correctionsOf(order, all, "America/Lima"), task).map((c) => c.action)
 
 describe("el ⋯ de «Te toca» ofrece solo lo que tiene sentido en cada paso", () => {
-  it("un pedido que no se entregó y vuelve: sin Empacar, Salió ni Cobrar y entregar, y sin repetir «Pasar a…»", () => {
+  it("un pedido que no se entregó y vuelve: sin Empacar, Salió ni Cobrar y entregar, y sin repetir «Cambiar el día»", () => {
     const back = orderOf({ step: "returning" })
     const full = correctionsOf(back, all, "America/Lima").map((c) => c.action)
     for (const absurd of ["pack", "shipped", "delivered", "not_delivered", "notify", "courier"])
       expect(full).not.toContain(absurd)
-    // «Pasar a…» sigue en las correcciones (la página y el cajón lo usan), pero no en el ⋯.
+    // «Cambiar el día» sigue en las correcciones (la página y el cajón lo usan), pero no en el ⋯.
     expect(full).toContain("reschedule")
     const menu = actions(back, "reschedule")
     expect(menu).not.toContain("reschedule")
@@ -51,7 +51,7 @@ describe("el ⋯ de «Te toca» ofrece solo lo que tiene sentido en cada paso", 
     expect(menu).not.toContain("change")
   })
 
-  it("un pedido por empacar: Empacar es su botón; el ⋯ deja «Pasar a…» (que elige repartidor), el pago y anular", () => {
+  it("un pedido por empacar: Empacar es su botón; el ⋯ deja «Cambiar el día» (que elige repartidor), el pago y anular", () => {
     const toPack = orderOf()
     expect(actions(toPack, "pack")).toEqual(["reschedule", "proof", "cancel"])
     // Sin botón de «Te toca» (lo ve quien no empaca), Empacar sí está en el ⋯.
