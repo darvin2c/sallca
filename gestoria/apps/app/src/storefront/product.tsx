@@ -4,10 +4,11 @@ import { cn } from "@shared/ui/lib/utils"
 import { internationalText } from "@shared/ui-patterns/src/phone/phone.ts"
 import { Check, Play, ShoppingBag } from "lucide-react"
 import {
-  type FormEvent,
   type MouseEvent,
   type ReactNode,
   useEffect,
+  useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -53,6 +54,7 @@ export interface ProductPageProps {
   /** El carrito: cuántos lleva y el total; sin nada, la barra invita a preguntarle a Sofi. */
   cart?: {
     count: number
+    productQuantity?: number
     totalCents: number | null
     free?: FreeNote | null
     /** El total todavía no lleva el envío. */
@@ -73,9 +75,7 @@ export interface ProductPageProps {
   onRestock?: (prompt: string) => void
   /** Abrir WhatsApp con lo que lleva (un toque, sin ventana de por medio). */
   onWhatsApp?: () => void
-  /** Buscar desde la cabecera en computadora. */
-  searchQuery?: string
-  onSearch?: (query: string) => void
+  adding?: boolean
   categories?: string[]
   /** Las hojas dentro del celular (en «Probar como clienta» o en la web pública). */
   sheets?: ReactNode
@@ -136,9 +136,9 @@ export function VpSearchIcon() {
 
 const spansOf = (list: DescriptionSpan[]) =>
   list.map((span, i) => {
-    const text = span.italic ? <em>{span.text}</em> : span.text
+    const Tag = span.bold ? "b" : "span"
     // biome-ignore lint/suspicious/noArrayIndexKey: los tramos no cambian de lugar
-    return span.bold ? <b key={i}>{text}</b> : <span key={i}>{text}</span>
+    return <Tag key={i}>{span.italic ? <em>{span.text}</em> : span.text}</Tag>
   })
 
 /**
@@ -365,46 +365,68 @@ export function VpFreeBar({ currency, note }: { currency: string; note: FreeNote
 
 export function VpSheet({
   title,
-  onClose,
+  onClose: close,
+  busy = false,
   children,
 }: {
   title: string
   onClose: () => void
+  busy?: boolean
   children: ReactNode
 }) {
-  const closer = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null
-    closer.current?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation()
-        onClose()
-      }
-    }
-    window.addEventListener("keydown", onKey)
+  const onClose = () => {
+    if (!busy) close()
+  }
+  const overlay = useRef<HTMLDialogElement>(null)
+  // El diálogo nativo mantiene el foco dentro. La vista previa sigue dentro de su celular.
+  useLayoutEffect(() => {
+    const el = overlay.current
+    if (!el) return
+    const before = document.activeElement
+    if (el.closest(".flow") && el.showModal) el.showModal()
+    else el.open = true
+    el.querySelector<HTMLButtonElement>(".vp-x")?.focus({ preventScroll: true })
     return () => {
-      window.removeEventListener("keydown", onKey)
-      before?.focus?.()
+      el.close?.()
+      if (before instanceof HTMLElement) before.focus({ preventScroll: true })
     }
-  }, [onClose])
+  }, [])
   return (
-    <div
+    <dialog
+      ref={overlay}
       className="vp-scrim"
+      aria-label={title}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault()
+          event.stopPropagation()
+          onClose()
+        }
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="vp-sheet" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="vp-sheet">
         <div className="cab">
           <h2>{title}</h2>
-          <button ref={closer} type="button" className="vp-x" aria-label="Cerrar" onClick={onClose}>
+          <button
+            type="button"
+            className="vp-x"
+            aria-label="Cerrar"
+            disabled={busy}
+            onClick={onClose}
+          >
             ×
           </button>
         </div>
         {children}
       </div>
-    </div>
+    </dialog>
   )
 }
 
@@ -420,7 +442,7 @@ export interface VpHeaderProps {
   categoryHref?: (category: string) => string
   onSelectCategory?: (category: string) => void
   searchQuery?: string
-  searchPlaceholder?: string
+  checkout?: boolean
   onSearch?: (query: string) => void
   sofiContext?: string
   sofiMood?: SofiMood
@@ -441,8 +463,8 @@ export function VpHeader({
   onGoHome,
   categoryHref,
   onSelectCategory,
-  searchQuery = "",
-  searchPlaceholder,
+  searchQuery,
+  checkout = false,
   onSearch,
   sofiContext = "Te ayudo a elegir",
   sofiMood = "attentive",
@@ -452,11 +474,6 @@ export function VpHeader({
   onOpenCart,
 }: VpHeaderProps) {
   const sub = subtitle ?? storeTagline(store)
-  const placeholder =
-    searchPlaceholder ??
-    (categories.length >= 2
-      ? `Busca ${categories[0]!.toLowerCase()}, ${categories[1]!.toLowerCase()}…`
-      : "Buscar en la tienda…")
   const handleHome = (e: MouseEvent) => {
     if (!onGoHome) return
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
@@ -477,21 +494,11 @@ export function VpHeader({
   return (
     <header className="vp-hd">
       {homeHref ? (
-        <a
-          href={homeHref}
-          className="marca"
-          aria-label={`${store.name}, ir al inicio`}
-          onClick={handleHome}
-        >
+        <a href={homeHref} className="marca" onClick={handleHome}>
           {brandInner}
         </a>
       ) : (
-        <button
-          type="button"
-          className="marca"
-          aria-label={`${store.name}, ir al inicio`}
-          onClick={onGoHome}
-        >
+        <button type="button" className="marca" onClick={onGoHome}>
           {brandInner}
         </button>
       )}
@@ -548,59 +555,98 @@ export function VpHeader({
           })}
         </nav>
       ) : null}
-      {onSearch ? (
-        <form
-          className="busca"
-          action={homeHref ?? "/"}
-          method="get"
-          onSubmit={(e: FormEvent) => e.preventDefault()}
-        >
-          <VpSearchIcon />
-          <input
-            type="search"
-            name="q"
-            value={searchQuery}
-            maxLength={80}
-            placeholder={placeholder}
-            aria-label="Buscar en la tienda"
-            autoComplete="off"
-            onChange={(e) => onSearch(e.target.value)}
-          />
-        </form>
+      {!checkout && (onSearch || homeHref) ? (
+        <search className="busca">
+          <form
+            action={homeHref ?? "/"}
+            method="get"
+            onSubmit={
+              onSearch
+                ? (e) => {
+                    e.preventDefault()
+                    e.currentTarget.querySelector("input")?.blur()
+                  }
+                : undefined
+            }
+          >
+            <button type="submit" aria-label="Buscar">
+              <VpSearchIcon />
+            </button>
+            <input
+              type="search"
+              name="q"
+              value={searchQuery}
+              maxLength={80}
+              placeholder="Buscar en la tienda…"
+              aria-label="Buscar en la tienda"
+              autoComplete="off"
+              enterKeyHint="search"
+              onChange={(e) => onSearch?.(e.target.value)}
+            />
+          </form>
+        </search>
       ) : (
-        <span style={{ flex: 1 }} />
+        <span className="solo" style={{ flex: 1 }} />
       )}
       {onChat ? (
-        <button
-          type="button"
-          className="sofi-cab salta"
-          aria-label={`Pregúntale a Sofi. ${sofiContext}`}
-          onClick={onChat}
-        >
+        <button type="button" className="sofi-cab salta" onClick={onChat}>
           <SofiOrb size={36} mood={sofiMood} />
           <span>
-            <b>Sofi</b>
+            <b>
+              <span className="sr-only">Pregúntale a </span>Sofi
+            </b>
             <small>{sofiContext}</small>
           </span>
         </button>
       ) : null}
-      <button
-        type="button"
-        className="carrito"
-        aria-label={
-          cartCount
-            ? `Tu carrito, ${cartCount} ${cartCount === 1 ? "producto" : "productos"}`
-            : "Ver carrito"
-        }
-        onClick={onOpenCart}
-      >
-        <VpCartIcon />
-        <span className="c-t">
-          {cartCount && cartTotalCents != null ? money(cartTotalCents, store.currency) : "Carrito"}
-        </span>
-        {cartCount > 0 ? <i>{cartCount}</i> : null}
-      </button>
+      {!checkout ? (
+        <button type="button" className="carrito" onClick={onOpenCart}>
+          <VpCartIcon />
+          {cartCount > 0 ? (
+            <>
+              <span className="sr-only">Ver carrito, </span>
+              <i key={cartCount}>{cartCount}</i>
+              <span className="sr-only">{cartCount === 1 ? " producto" : " productos"}</span>
+              {cartTotalCents != null ? (
+                <span className="c-t">{money(cartTotalCents, store.currency)}</span>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <span aria-hidden className="c-t">
+                Ver carrito
+              </span>
+              <span className="sr-only">Ver carrito</span>
+            </>
+          )}
+        </button>
+      ) : null}
     </header>
+  )
+}
+
+/** El acceso de la barra móvil abre el carrito. Todavía no se está pagando. */
+export function VpCartButton({
+  totalCents,
+  currency,
+  deliveryPending,
+  onClick,
+}: {
+  totalCents: number | null
+  currency: string
+  deliveryPending?: boolean
+  onClick?: () => void
+}) {
+  return (
+    <button type="button" className="vp-btn cart-button" onClick={onClick}>
+      Ver carrito
+      {totalCents !== null ? (
+        <span>
+          {money(totalCents, currency)}
+          {deliveryPending ? " + envío" : ""}
+        </span>
+      ) : null}
+    </button>
   )
 }
 
@@ -702,7 +748,15 @@ const fmtTime = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
 }
 
-/** Opciones de color, talla y cantidad reutilizadas en la ficha y en las hojas «Lo quiero» y «Cambiar». */
+export function focusSizes(box: HTMLElement) {
+  box.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true })
+  box.scrollIntoView({
+    block: "center",
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+  })
+}
+
+/** Opciones de color, talla y cantidad reutilizadas en la ficha y en las hojas de compra y «Cambiar». */
 export function VpProductOptions({
   page,
   choice,
@@ -721,8 +775,9 @@ export function VpProductOptions({
   onChat?: () => void
   /** Abre la hoja «Guía de tallas». */
   onGuide?: () => void
-  sizesRef?: React.RefObject<HTMLDivElement | null>
+  sizesRef?: React.RefObject<HTMLFieldSetElement | null>
 }) {
+  const colorGroup = useId()
   const { product } = page
   const chosen = variantOf(page, choice)
   const soldOut = soldOutOf(page, choice)
@@ -737,17 +792,17 @@ export function VpProductOptions({
           <div className="chips2" role="radiogroup" aria-label={product.rowLabel}>
             {product.colors.map((c) => {
               const on = c.value === choice.color
-              // Agotado no es desactivado: se puede elegir para pedir el aviso.
+              // Un color agotado se puede consultar con Sofi.
               const out = colorSoldOut(page, c.value)
               return (
-                <button
-                  key={c.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  className={cn(on && "on", out && "agotado")}
-                  onClick={() => onChoose({ ...choice, color: c.value })}
-                >
+                <label key={c.value} className={cn(on && "on", out && "agotado")}>
+                  <input
+                    type="radio"
+                    name={colorGroup}
+                    value={c.value}
+                    checked={on}
+                    onChange={() => onChoose({ ...choice, color: c.value })}
+                  />
                   <span
                     className="pt"
                     style={{ background: swatch(c.hex, c.hex2) }}
@@ -755,7 +810,7 @@ export function VpProductOptions({
                   />
                   {c.value}
                   {out ? " · agotado" : ""}
-                </button>
+                </label>
               )
             })}
           </div>
@@ -772,7 +827,7 @@ export function VpProductOptions({
               </button>
             ) : null}
           </p>
-          <div className="tallas" ref={sizesRef} role="group" aria-label={colLabel}>
+          <fieldset className="tallas" ref={sizesRef} aria-label={colLabel}>
             {product.sizes.map((size) => {
               const variant = variantOf(page, { color: choice.color, size })
               const out = !variant?.available
@@ -791,7 +846,7 @@ export function VpProductOptions({
                 </button>
               )
             })}
-          </div>
+          </fieldset>
           {product.sections.fit ? <p className="calce">{product.sections.fit}</p> : null}
           {chosen?.available ? (
             <p className={cn("quedan", chosen.left ? "pocas" : undefined)}>
@@ -815,28 +870,42 @@ export function VpProductOptions({
         </>
       ) : null}
 
-      <div className="cab">
-        <p className="t">Cantidad</p>
-        <div className="cant" role="group" aria-label="Cantidad">
-          <button
-            type="button"
-            disabled={quantity <= 1}
-            aria-label="Quitar uno"
-            onClick={() => onQuantity(Math.max(1, quantity - 1))}
-          >
-            −
-          </button>
-          <b>{quantity}</b>
-          <button
-            type="button"
-            disabled={quantity >= 20}
-            aria-label="Agregar uno"
-            onClick={() => onQuantity(Math.min(20, quantity + 1))}
-          >
-            +
-          </button>
-        </div>
-      </div>
+      <VpQuantity quantity={quantity} onQuantity={onQuantity} />
+    </div>
+  )
+}
+
+export function VpQuantity({
+  quantity,
+  onQuantity,
+  max = 20,
+}: {
+  quantity: number
+  onQuantity: (value: number) => void
+  max?: number
+}) {
+  return (
+    <div className="cab">
+      <p className="t">Cantidad</p>
+      <fieldset className="cant" aria-label="Cantidad">
+        <button
+          type="button"
+          disabled={quantity <= 1}
+          aria-label="Quitar uno"
+          onClick={() => onQuantity(Math.max(1, quantity - 1))}
+        >
+          −
+        </button>
+        <b aria-live="polite">{quantity}</b>
+        <button
+          type="button"
+          disabled={quantity >= max}
+          aria-label="Agregar uno"
+          onClick={() => onQuantity(Math.min(max, quantity + 1))}
+        >
+          +
+        </button>
+      </fieldset>
     </div>
   )
 }
@@ -898,7 +967,7 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
   const [quantity, setQuantity] = useState(1)
   const [selectedMedia, setSelectedMedia] = useState(0)
   const [guide, setGuide] = useState(false)
-  const sizesRef = useRef<HTMLDivElement>(null)
+  const sizesRef = useRef<HTMLFieldSetElement>(null)
 
   // Al cambiar de color o de producto vuelve a la primera foto.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reinicia al cambiar color o producto
@@ -934,10 +1003,11 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
   const colorObj = product.colors.find((c) => c.value === choice.color)
   const promoFor = promotionFor(page, choice)
   const promo = promoFor && !promoFor.sizes ? promoFor.promotion : null
-  const shown = shownPrice(page, choice)
+  const units = quantity + (cart?.productQuantity ?? 0)
+  const shown = shownPrice(page, choice, units)
   const picked = variantOf(page, choice)
   const readyToAdd = Boolean(picked?.available)
-  const tier = tierFor(page, choice)
+  const tier = tierFor(page, choice, units)
   const count = cart?.count ?? 0
   const m = (c: number) => money(c, store.currency)
   const colLabel = (product.columnLabel ?? "talla").toLowerCase()
@@ -951,13 +1021,20 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
   /** «Avísame cuando vuelva»: abre el chat con el mensaje listo; Sofi anota el aviso. */
   const notify = () => {
     if (!soldOut) return
-    if (props.onRestock) props.onRestock(soldOut.prompt)
+    if (props.onRestock)
+      props.onRestock(
+        props.flow
+          ? `Busco ${product.name}. ${soldOut.label}. ¿Qué otras opciones hay?`
+          : soldOut.prompt,
+      )
     else onChat?.()
   }
   // Sin tallas nunca se pide talla; con tallas y ninguna elegida, sí.
   const mainLabel = soldOut
     ? canNotify
-      ? "Avísame cuando vuelva"
+      ? props.flow
+        ? "Pregúntale a Sofi"
+        : "Avísame cuando vuelva"
       : "Agotado por ahora"
     : asksSize && !choice.size
       ? `Elige tu ${colLabel}`
@@ -969,8 +1046,7 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
     if (!v || !v.available) {
       const box = sizesRef.current
       if (box) {
-        box.scrollIntoView({ behavior: "smooth", block: "center" })
-        box.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus()
+        focusSizes(box)
       }
       return
     }
@@ -978,7 +1054,7 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
   }
   const mainAction = soldOut ? notify : triggerAdd
 
-  const said = bubble(page, choice)
+  const said = bubble(page, choice, units)
   // Feliz al elegir su talla o al agregar (como en el prototipo); si no, atenta.
   const mood: SofiMood = choice.size || count > 0 ? "happy" : "attentive"
   const freeFrom = storeFreeFrom(store)
@@ -1017,8 +1093,6 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
           onGoHome={props.onGoHome}
           categoryHref={categoryHref}
           onSelectCategory={props.onSelectCategory}
-          searchQuery={props.searchQuery}
-          onSearch={props.onSearch}
           sofiContext={asksSize ? "¿Dudas de talla?" : "Te ayudo a elegir"}
           sofiMood={mood}
           onChat={onChat}
@@ -1047,29 +1121,20 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
 
             <div className="vp-pdp">
               {mediaItems.length > 1 ? (
-                <div className="vp-thumbs" role="group" aria-label="Fotos">
-                  {mediaItems.slice(0, mediaItems.length > 6 ? 5 : 6).map((item, j) => (
+                <fieldset className="vp-thumbs" aria-label="Fotos">
+                  {mediaItems.map((item, j) => (
                     <button
                       key={item.id}
                       type="button"
                       className={cn(j === selectedMedia && "on")}
+                      aria-pressed={j === selectedMedia}
                       aria-label={item.video ? "Video" : `Foto ${j + 1}`}
                       onClick={() => setSelectedMedia(j)}
                     >
-                      <img src={item.thumb} alt="" />
+                      <img loading="lazy" src={item.thumb} alt="" />
                     </button>
                   ))}
-                  {mediaItems.length > 6 ? (
-                    <button
-                      type="button"
-                      className={cn("mas", selectedMedia >= 5 && "on")}
-                      aria-label={`Ver ${mediaItems.length - 5} fotos más`}
-                      onClick={() => setSelectedMedia(selectedMedia >= 5 ? selectedMedia : 5)}
-                    >
-                      +{mediaItems.length - 5}
-                    </button>
-                  ) : null}
-                </div>
+                </fieldset>
               ) : (
                 <div className="vp-thumbs" aria-hidden="true" />
               )}
@@ -1079,6 +1144,7 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
                   <Clip src={current.big} poster={current.thumb} controls />
                 ) : current ? (
                   <img
+                    key={current.id}
                     src={current.big}
                     alt={`${product.name}${choice.color ? ` ${choice.color}` : ""}`}
                   />
@@ -1125,6 +1191,7 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
                   {shown ? (
                     <span className="vp-price">
                       {m(shown.priceCents)}
+                      {quantity > 1 ? " c/u" : ""}
                       {shown.priceCents < shown.listCents ? <s>{m(shown.listCents)}</s> : null}
                     </span>
                   ) : null}
@@ -1150,13 +1217,8 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
                 <VpSofiBubble mood={mood} hop={said.promo}>
                   {said.text}{" "}
                   {said.promo ? (
-                    readyToAdd ? (
-                      <button type="button" className="vp-link en" onClick={triggerAdd}>
-                        {/* Agregar no separa el stock (lo separa el pedido): la invitación no lo promete. */}
-                        ¿Lo agrego a tu carrito?
-                      </button>
-                    ) : asksSize && !soldOut ? (
-                      <>Elige tu {colLabel} y lo agrego a tu carrito.</>
+                    asksSize && !choice.size && !soldOut ? (
+                      <>Elige tu {colLabel}.</>
                     ) : null
                   ) : said.action ? (
                     <button
@@ -1190,13 +1252,15 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
 
                 <button
                   type="button"
-                  className={mainClass}
-                  disabled={Boolean(soldOut) && !canNotify}
+                  className={cn(mainClass, props.flow && !count && "solo")}
+                  disabled={props.adding || (Boolean(soldOut) && !canNotify)}
                   onClick={mainAction}
                 >
-                  {readyToAdd && shown
-                    ? `Agregar al carrito · ${m(shown.priceCents * quantity)}`
-                    : mainLabel}
+                  {props.adding
+                    ? "Agregando…"
+                    : readyToAdd && shown
+                      ? `Agregar al carrito · ${m(shown.priceCents * quantity)}`
+                      : mainLabel}
                 </button>
 
                 {freeNote ? <VpFreeBar currency={store.currency} note={freeNote} /> : null}
@@ -1357,24 +1421,12 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
                   <SofiOrb size={46} mood={mood} />
                 </button>
               ) : null}
-              <button type="button" className="sofi-tap ancho" onClick={onOpenCart}>
-                <span>
-                  <small>
-                    Tu carrito ({count}){cart?.deliveryPending ? " · sin envío" : ""}
-                  </small>
-                  <b className="disp" style={{ fontSize: 19 }}>
-                    {cart?.totalCents != null ? m(cart.totalCents) : "Ver carrito"}
-                  </b>
-                </span>
-              </button>
-              <button
-                type="button"
-                className="vp-btn"
-                style={{ flex: "none", width: "auto" }}
+              <VpCartButton
+                totalCents={cart?.totalCents ?? null}
+                currency={store.currency}
+                deliveryPending={cart?.deliveryPending}
                 onClick={onOpenCart}
-              >
-                Pagar ahora
-              </button>
+              />
             </>
           ) : (
             <>
@@ -1395,10 +1447,10 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
               <button
                 type="button"
                 className={mainClass}
-                disabled={Boolean(soldOut) && !canNotify}
+                disabled={props.adding || (Boolean(soldOut) && !canNotify)}
                 onClick={mainAction}
               >
-                {readyToAdd ? "Agregar al carrito" : mainLabel}
+                {props.adding ? "Agregando…" : readyToAdd ? "Agregar al carrito" : mainLabel}
               </button>
             </>
           )}

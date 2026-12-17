@@ -1,8 +1,9 @@
 import { type Choice, type Showcase, variantOf } from "@gestoria/app/storefront/lib"
 import { ProductPhone } from "@gestoria/app/storefront/product"
 import { useEffect, useState } from "react"
+import { productQuantity } from "../lib/cart"
 import { homeHref } from "../lib/catalog"
-import { ambiguousVariant, choiceOf, choiceQuery } from "../lib/choice"
+import { choiceOf, choiceQuery } from "../lib/choice"
 import { AddedSheet, Notice, useStorefront, whatsapp } from "./useStorefront"
 
 /**
@@ -21,8 +22,8 @@ export function ProductView({
   const { product, store } = page
   const link = store.link ?? ""
   const [choice, setChoice] = useState(initial)
-  const [search, setSearch] = useState("")
-  const { cart, live, added, clearAdded, notice, ask, dismiss } = useStorefront(link)
+  const { cart, live, addProduct, adding, added, clearAdded, notice, ask, dismiss } =
+    useStorefront(link)
 
   useEffect(() => {
     const back = () => {
@@ -54,46 +55,21 @@ export function ProductView({
   const openCart = () =>
     ask("El carrito todavía no está disponible en esta página.", "cart", { store: link })
 
-  const want = (variantId: string, quantity = 1) => {
-    const variant = product.variants.find((v) => v.id === variantId)
-    if (!variant || ambiguousVariant(page, variantId))
-      return chat("Este producto tiene más opciones: pídelo por el chat.")
-    ask("El carrito todavía no está disponible en esta página.", "add", {
-      store: link,
-      productId: product.id,
-      productSlug: product.slug ?? product.id,
-      productName: product.name,
-      variantId,
-      color: variant.color,
-      size: variant.size,
-      quantity,
-      unitCents: variant.priceCents,
-      currency: store.currency,
-    })
-  }
-
-  const handleSearch = (query: string) => {
-    setSearch(query)
-    if (query.trim().length >= 2) {
-      window.location.assign(homeHref({ q: query.trim() }))
-    }
-  }
-
   return (
     <div className="sf-page">
       <ProductPhone
         page={page}
         choice={choice}
         onChoose={choose}
-        onWant={want}
+        onWant={(id, quantity = 1) => addProduct(page, id, quantity)}
         onChat={() => chat()}
         onRestock={(prompt) => chat(undefined, prompt)}
         onWhatsApp={() => whatsapp(store, link, product.name)}
         onOpenCart={openCart}
-        searchQuery={search}
-        onSearch={handleSearch}
+        adding={adding}
         cart={{
           count: cart.count,
+          productQuantity: live?.orderCode ? 0 : productQuantity(live?.lines, product.id),
           totalCents: cart.totalCents,
           free: live ? live.free : undefined,
           deliveryPending: live?.deliveryPending ?? false,

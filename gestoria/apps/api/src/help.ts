@@ -1861,7 +1861,19 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "En la ficha, «Vista previa», arriba a la derecha. En «Celular» ves la página del producto en la tienda en línea y cómo lo manda Sofi por WhatsApp cuando lo piden; en «Web», la misma página en una computadora, con el color de «Tu marca».",
           "Sale de la ficha de ahora: fotos, colores, tallas que hay, precio y promoción. Debajo del nombre va la frase de venta; los primeros puntos de la descripción salen con su ✓ junto al precio, el resto en «Cómo es», e «Ideal para» como etiquetas. Nunca muestra el mínimo, el costo ni lo que Sofi puede ofrecer. En la web pública solo está si «Se muestra en tu catálogo» está encendido.",
-          "Si un color se agota, la clienta ve “Agotado en <color> por ahora” y un botón “Avísame cuando vuelva” que abre el chat con Sofi ya escrito; Sofi anota el aviso. Si un color no tiene foto propia, se muestra la de otro color con el aviso “Foto del color … · Aún no hay foto del color …”.",
+          "Si un color se agota, la clienta puede preguntarle a Sofi por otras opciones. Si el color elegido no tiene foto, la vitrina indica de qué color es la foto que se muestra.",
+        ],
+        needs: "catalog.view",
+        screen: "producto",
+      },
+      {
+        id: "comprar-en-la-vitrina",
+        q: "¿Cómo compra una clienta en la vitrina?",
+        a: [
+          "Puede buscar por nombre, categoría o color y filtrar por talla si el producto tiene tallas. En «Elegir opciones» elige la variante y la cantidad. Con «Agregar al carrito» puede seguir comprando o tocar «Ver carrito».",
+          "Ahí puede cambiar lo que lleva y completar la entrega. La tienda calcula el envío y muestra el total. En «Elegir pago» ve las formas disponibles y si hay adelanto. El pedido se crea cuando ella confirma.",
+          "Si sube un comprobante, queda en revisión hasta que la tienda confirme el pago. Si paga al recibir, en la página del pedido ve cuánto falta pagar.",
+          "«Pregúntale a Sofi» abre el chat de la web. Para hablar con el equipo puede usar «Seguir por WhatsApp» si la tienda lo ofrece. Cuando envía el mensaje por WhatsApp, el equipo lo recibe en la Bandeja.",
         ],
         needs: "catalog.view",
         screen: "producto",

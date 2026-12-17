@@ -2,9 +2,9 @@ import { money } from "@gestoria/app/money"
 import { FormattedText } from "@gestoria/app/storefront/formatted"
 import { brandStyle, SofiOrb } from "@gestoria/app/storefront/frames"
 import type { Showcase } from "@gestoria/app/storefront/lib"
-import { VpWhatsAppIcon } from "@gestoria/app/storefront/product"
-import { ShoppingBag } from "lucide-react"
-import { type SyntheticEvent, useEffect, useRef, useState } from "react"
+import { VpCartButton, VpWhatsAppIcon } from "@gestoria/app/storefront/product"
+import { ArrowLeft, ShoppingBag, X } from "lucide-react"
+import { type SyntheticEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { type ChatDetail, EVENTS, request } from "../lib/events"
 import { newId } from "../lib/new-id"
 import { useStorefront } from "./useStorefront"
@@ -31,7 +31,6 @@ interface Private {
   messages: Message[]
 }
 
-const SUGGESTIONS = ["¿Qué talla me queda?", "¿Cuánto cuesta el envío?", "¿Cuándo llega?"]
 const DRAFT_KEY = "gestoria_sofi_draft"
 const RETRIES = 5
 
@@ -69,6 +68,14 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return data as T
 }
 
+function statusOf(view: View, personal: boolean) {
+  if (view.status === "person")
+    return personal
+      ? "El equipo de la tienda te responde por WhatsApp."
+      : "Para hablar con el equipo de la tienda, sigue por WhatsApp."
+  return view.status === "pending" ? "Tu mensaje llegó. Sofi todavía no responde." : ""
+}
+
 function Text({ text }: { text: string }) {
   const parts = text.split(/(https:\/\/[^\s<>"]*[^\s<>".,;:!?)»])/)
   return (
@@ -103,97 +110,104 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
   const [status, setStatus] = useState("")
   const [busy, setBusy] = useState(false)
   const [waiting, setWaiting] = useState<Draft | null>(null)
-  const [loaded, setLoaded] = useState(false)
+  const [chat, setChat] = useState<"loading" | "ready" | "error">("loading")
+  const title = useRef<HTMLHeadingElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const opener = useRef<HTMLElement | null>(null)
-  const pendingPrompt = useRef<string | null>(null)
-  const shown = useRef(false)
+  const suggestions =
+    live?.cartOpen || live?.count
+      ? ["¿Cuándo llega?", "¿Cómo puedo pagar?"]
+      : [from ? "¿Qué opciones hay?" : "Ayúdame a elegir", "¿Cuánto cuesta el envío?"]
 
   useEffect(() => {
     const asked = (event: Event) => {
       const detail = (event as CustomEvent<ChatDetail>).detail
       if (detail?.store !== link) return
       event.preventDefault()
-      opener.current = document.activeElement as HTMLElement | null
+      if (!open) opener.current = document.activeElement as HTMLElement | null
       setFrom(detail.productId)
-      if (detail.prompt) pendingPrompt.current = detail.prompt
+      setText((now) => now || stored()?.text || detail.prompt || "")
+      if (open) input.current?.focus()
       setOpen(true)
     }
     window.addEventListener(EVENTS.chat, asked)
     return () => window.removeEventListener(EVENTS.chat, asked)
-  }, [link])
+  }, [link, open])
 
-  useEffect(() => {
-    const body = document.body
-    const changed = shown.current !== open
-    shown.current = open
-    const wide = changed && window.matchMedia("(min-width: 900px)").matches
-    const at = wide ? (open ? window.scrollY : body.scrollTop) : 0
-    document.documentElement.classList.toggle("sofi-open", open)
-    if (wide) {
-      if (open) body.scrollTop = at
-      else window.scrollTo(0, at)
-    }
+  // En pantalla completa el teclado se queda con Sofi. Al ensanchar la ventana vuelve a
+  // estar disponible la tienda, junto al chat, sin mover el scroll a otro contenedor.
+  useLayoutEffect(() => {
     if (!open) return
-    setText((now) => now || stored()?.text || "")
+    const root = document.documentElement
+    const wide = window.matchMedia("(min-width: 900px)")
+    const surfaces = document.querySelectorAll<HTMLElement>(".vp.flow:not([inert])")
+    const resize = () => {
+      for (const surface of surfaces) surface.inert = !wide.matches
+    }
+    root.classList.add("sofi-open")
+    resize()
+    wide.addEventListener("change", resize)
+    const target = wide.matches ? input : title
+    target.current?.focus({ preventScroll: true })
     const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") hide()
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !document.querySelector("dialog[open]")
+      )
+        setOpen(false)
     }
     window.addEventListener("keydown", close)
-    return () => window.removeEventListener("keydown", close)
+    return () => {
+      wide.removeEventListener("change", resize)
+      window.removeEventListener("keydown", close)
+      root.classList.remove("sofi-open")
+      for (const surface of surfaces) surface.inert = false
+      if (!root.classList.contains("cart-open") || opener.current?.closest(".sf-checkout"))
+        opener.current?.focus({ preventScroll: true })
+    }
   }, [open])
 
   useEffect(() => {
-    if (!open || loaded) return
-    setLoaded(true)
+    if (!open || chat !== "loading") return
+    const controller = new AbortController()
+    const read = async (path: string) => {
+      const response = await fetch(path, { signal: controller.signal })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data?.error?.message)
+      return data
+    }
     void (async () => {
       try {
-        const own = await fetch("/api/chat/private").then((r) => r.json())
+        // Una consulta privada fallida no autoriza a abrir otro chat con el borrador.
+        const own = await read("/api/chat/private")
         if (own?.private) {
           setMine(own as Private)
           setView({ status: "ready", messages: (own as Private).messages })
-          return
+        } else {
+          if (own?.private !== false) throw new Error()
+          const data = (await read("/api/chat")) as View
+          setView(data)
+          setStatus(statusOf(data, false))
         }
-        const response = await fetch("/api/chat")
-        const data = await response.json()
-        if (!response.ok) throw new Error(data?.error?.message)
-        setView(data as View)
-        say(data as View)
-      } catch (error) {
-        setStatus((error instanceof Error && error.message) || "No pudimos cargar tu conversación.")
+        setChat("ready")
+      } catch {
+        if (controller.signal.aborted) return
+        setStatus("No pudimos abrir la conversación. Tu mensaje sigue aquí.")
+        setChat("error")
       }
     })()
-  }, [open, loaded])
+    return () => controller.abort()
+  }, [open, chat])
 
-  // Si se abrió con una consulta sugerida (p. ej. rescate «No sé mi talla»), la coloca lista o envía.
-  useEffect(() => {
-    if (!open || !loaded || !pendingPrompt.current) return
-    const promptText = pendingPrompt.current
-    pendingPrompt.current = null
-    setText(promptText)
-  }, [open, loaded])
-
+  // biome-ignore lint/correctness/useExhaustiveDependencies: al abrir o recibir contenido nuevo se muestra el final del chat.
   useEffect(() => {
     const box = list.current
     if (box) box.scrollTop = box.scrollHeight
   }, [view.messages.length, live?.count, open])
 
-  const hide = () => {
-    setOpen(false)
-    opener.current?.focus?.()
-  }
-
-  const say = (next: View) =>
-    setStatus(
-      next.status === "person"
-        ? mine
-          ? "Una persona de la tienda sigue esto: te responde por WhatsApp."
-          : "Una persona de la tienda tiene que ver esto y por aquí no puede responderte: sigue por WhatsApp."
-        : next.status === "pending"
-          ? "Tu mensaje llegó. Sofi todavía no responde."
-          : "",
-    )
+  const hide = () => setOpen(false)
 
   const deliver = async (draft: Draft, tries = 0) => {
     setBusy(true)
@@ -206,7 +220,7 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
       setText((now) => (now.trim() === draft.text ? "" : now))
       if (stored()?.id === draft.id) keep(null)
       setView(next)
-      say(next)
+      setStatus(statusOf(next, Boolean(mine)))
       window.dispatchEvent(
         new CustomEvent("gestoria:storefront:cart-refresh", { detail: { store: link } }),
       )
@@ -229,7 +243,7 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
   const send = (event?: SyntheticEvent, said?: string) => {
     event?.preventDefault()
     const message = (said ?? text).trim()
-    if (!message || busy) return
+    if (!message || busy || chat !== "ready") return
     const draft = stored()
     const next = draft?.text === message ? draft : { id: newId(), text: message }
     keep(next)
@@ -275,13 +289,15 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
             type="button"
             className="sp-x sp-back"
             onClick={hide}
-            aria-label="Volver a la vitrina"
+            aria-label={live?.cartOpen ? "Volver al carrito" : "Volver a la vitrina"}
           >
-            ‹ Vitrina
+            <ArrowLeft size={20} aria-hidden="true" />
           </button>
           <SofiOrb size={54} mood={(live?.count ?? 0) > 0 ? "happy" : "attentive"} />
           <div>
-            <b className="disp">Sofi</b>
+            <h2 className="disp" tabIndex={-1} ref={title}>
+              Sofi
+            </h2>
             <small>de {store.name}</small>
           </div>
           <button
@@ -290,24 +306,31 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
             onClick={hide}
             aria-label="Cerrar a Sofi"
           >
-            ›
+            <X size={20} aria-hidden="true" />
           </button>
         </header>
 
-        <p className="sp-nota">
-          {mine ? "Tu misma conversación de WhatsApp" : `Responde con lo que dice ${store.name}`}
-        </p>
+        {mine ? <p className="sp-nota">Tu misma conversación de WhatsApp</p> : null}
 
         <div className="chat" ref={list} role="log" aria-live="polite">
-          {view.messages.length === 0 ? (
+          {chat === "loading" ? (
+            <p role="status" className="vp-muted">
+              Abriendo la conversación…
+            </p>
+          ) : chat === "error" ? null : view.messages.length === 0 ? (
             <div className="msg so">
               <Text
-                text={`¡Hola! Soy Sofi, de ${store.name}. Si tienes una duda de talla, envío o pago, pregúntame.`}
+                text={
+                  live?.cartOpen
+                    ? "¿Tienes dudas sobre la entrega o el pago? Te ayudo con tu pedido."
+                    : from
+                      ? "¿Qué te gustaría saber de este producto?"
+                      : "¡Hola! Soy Sofi. Cuéntame qué buscas y te ayudo a elegir."
+                }
               />
             </div>
           ) : (
             <>
-              <span className="dia">Hoy</span>
               {view.messages.map((m, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: la conversación solo crece al final
                 <div key={i} className={m.author === "customer" ? "msg me" : "msg so"}>
@@ -322,57 +345,60 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
             </>
           )}
 
-          {live && live.count > 0 && live.lines.length > 0 ? (
+          {live && live.count > 0 && live.lines.length > 0 && chat === "ready" ? (
             <div className="tarj">
               <div className="cab">
-                <b>Tu carrito, el mismo de la vitrina</b>
+                <b>Tu carrito</b>
                 <span className="vp-muted">
-                  {live.count === 1 ? "1 par" : `${live.count} unidades`}
+                  {live.count === 1 ? "1 unidad" : `${live.count} unidades`}
                 </span>
               </div>
-              {live.lines.map((line) => (
-                <div key={line.variantId} className="vp-it">
-                  {line.photo ? (
-                    <img src={line.photo} alt="" />
-                  ) : (
-                    <span className="vp-it-ph">
-                      <ShoppingBag className="size-5 opacity-30" aria-hidden="true" />
-                    </span>
-                  )}
-                  <div>
-                    <b>{line.productName}</b>
-                    {line.variantName || line.quantity > 1 ? (
-                      <p className="vp-muted">
-                        {[line.variantName, line.quantity > 1 ? `${line.quantity} unidades` : null]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
+              {live.lines.length === 1 &&
+                live.lines.map((line) => (
+                  <div key={line.variantId} className="vp-it">
+                    {line.photo ? (
+                      <img src={line.photo} alt="" />
+                    ) : (
+                      <span className="vp-it-ph">
+                        <ShoppingBag className="size-5 opacity-30" aria-hidden="true" />
+                      </span>
+                    )}
+                    <div>
+                      <b>{line.productName}</b>
+                      {line.variantName || line.quantity > 1 ? (
+                        <p className="vp-muted">
+                          {[
+                            line.variantName,
+                            line.quantity > 1 ? `${line.quantity} unidades` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      ) : null}
+                    </div>
+                    {line.unitCents !== null ? (
+                      <b>{money(line.unitCents * line.quantity, live.currency)}</b>
                     ) : null}
                   </div>
-                  {line.unitCents !== null ? (
-                    <b>{money(line.unitCents * line.quantity, live.currency)}</b>
-                  ) : null}
-                </div>
-              ))}
+                ))}
               {live.cartOpen ? (
                 <div className="vp-row">
-                  <span>{live.deliveryPending ? "Total sin el envío" : "Total con envío"}</span>
+                  <span>{live.deliveryPending ? "Subtotal" : "Total"}</span>
                   <b>{live.totalCents !== null ? money(live.totalCents, live.currency) : "—"}</b>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  className="vp-btn"
+                <VpCartButton
+                  totalCents={live.totalCents}
+                  currency={live.currency}
+                  deliveryPending={live.deliveryPending}
                   onClick={() => {
+                    if (!request("cart", { store: link })) {
+                      window.location.assign("/?cart=1")
+                      return
+                    }
                     if (window.innerWidth < 900) hide()
-                    request("cart", { store: link })
                   }}
-                >
-                  Ir a pagar
-                  {live.totalCents !== null
-                    ? ` · ${money(live.totalCents, live.currency)}${live.deliveryPending ? " + envío" : ""}`
-                    : ""}
-                </button>
+                />
               )}
             </div>
           ) : null}
@@ -384,6 +410,18 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
               {status}
             </p>
           ) : null}
+          {chat === "error" ? (
+            <button
+              type="button"
+              className="vp-link"
+              onClick={() => {
+                setStatus("")
+                setChat("loading")
+              }}
+            >
+              Volver a intentar
+            </button>
+          ) : null}
           {waiting && !busy ? (
             <button
               type="button"
@@ -393,10 +431,10 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
               Pedir la respuesta otra vez
             </button>
           ) : null}
-          {!mine ? (
+          {!mine && chat === "ready" && !busy && !text.trim() && !view.messages.length ? (
             <div className="chips2">
-              {SUGGESTIONS.map((s) => (
-                <button key={s} type="button" disabled={busy} onClick={() => send(undefined, s)}>
+              {suggestions.map((s) => (
+                <button key={s} type="button" onClick={() => send(undefined, s)}>
                   {s}
                 </button>
               ))}
@@ -419,7 +457,11 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
                   keep(now.trim() ? { id: newId(), text: now.trim() } : null)
               }}
             />
-            <button type="submit" disabled={busy} aria-label="Enviar">
+            <button
+              type="submit"
+              disabled={busy || chat !== "ready" || !text.trim()}
+              aria-label="Enviar"
+            >
               <svg
                 width="20"
                 height="20"
@@ -431,7 +473,7 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
               </svg>
             </button>
           </form>
-          {canFollow ? (
+          {chat === "ready" && canFollow ? (
             <button type="button" className="wsp" onClick={() => void follow()}>
               <VpWhatsAppIcon />
               Seguir por WhatsApp

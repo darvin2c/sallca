@@ -161,6 +161,15 @@ describe("la pantalla donde está", () => {
     expect(reply.a.join(" ")).toContain("no gasta el número")
   })
 
+  it("Ventas puede explicar cuándo se confirma un pedido web y cómo seguir en la Bandeja", () => {
+    const reply = helpAnswerFor("sales", STORE, "faq:comprar-en-la-vitrina")
+    expect(reply?.restriction).toBeNull()
+    expect(reply?.text).toContain("«Elegir pago»")
+    expect(reply?.text).toContain("queda en revisión")
+    expect(reply?.text).toContain("«Seguir por WhatsApp»")
+    expect(reply?.text).toContain("Bandeja")
+  })
+
   it("sugiere hasta tres preguntas de esa pantalla que su rol puede hacer", () => {
     const owner = helpScreenView("owner", "/orders")
     expect(owner.title).toBe("Pedidos")
