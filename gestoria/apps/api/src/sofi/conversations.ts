@@ -745,6 +745,11 @@ async function viewIn(
       ),
     )
     .orderBy(asc(conversationTopic.createdAt))
+  const held = await heldNoticesIn(
+    tx,
+    storeId,
+    orders.filter((o) => !o.test).map((o) => o.id),
+  )
   const cost = messages.reduce(
     (sum, m) => sum + (typeof m.detail.costMicros === "number" ? m.detail.costMicros : 0),
     0,
@@ -757,49 +762,54 @@ async function viewIn(
     waitingReason: conv.waitingReason,
     ...(seesCost ? { costMicros: cost } : {}),
     brief,
-    messages: await Promise.all(
-      messages.map(async (m) => ({
-        id: m.id,
-        sourceChatId: m.conversationId,
-        channel: channelByChat.get(m.conversationId),
-        author: m.author,
-        text: m.text,
-        createdAt: m.createdAt,
-        delivery: m.delivery,
-        receipt: receiptsById.get(m.id) ?? null,
-        attachment: filesByMessage.get(m.id) ?? null,
-        needsTemplate: m.needsTemplate,
-        followUp: m.followUp,
-        byArgos: agentName(m.actorUserId) === "Argos",
-        ...(m.author === "customer" ? { hasPhoto: withPhoto.has(m.id) } : {}),
-        // La captura de un pago que ya se anotó en un pedido de esta tienda: su acción va debajo.
-        ...(paymentByMessage.has(m.id)
-          ? { payment: { ...paymentByMessage.get(m.id)!, canConfirm } }
-          : {}),
-        ...(m.author === "sofi"
-          ? {
-              basis: basisOf(m.detail, seesCost),
-              media: await mediaOf(tx, storage, m.detail),
-              /** Los pedidos que anotó con esta respuesta: van como tarjeta («Ver y pagar»). */
-              orders: Array.isArray(m.detail.orders) ? (m.detail.orders as string[]) : [],
-              ...usageOf(m.detail),
-              notice: m.detail.notice === true,
-            }
-          : {}),
+    messages: [
+      ...(await Promise.all(
+        messages.map(async (m) => ({
+          id: m.id,
+          sourceChatId: m.conversationId,
+          channel: channelByChat.get(m.conversationId),
+          author: m.author,
+          text: m.text,
+          createdAt: m.createdAt,
+          delivery: m.delivery,
+          receipt: receiptsById.get(m.id) ?? null,
+          attachment: filesByMessage.get(m.id) ?? null,
+          needsTemplate: m.needsTemplate,
+          followUp: m.followUp,
+          byArgos: agentName(m.actorUserId) === "Argos",
+          ...(m.author === "customer" ? { hasPhoto: withPhoto.has(m.id) } : {}),
+          // La captura de un pago que ya se anotó en un pedido de esta tienda: su acción va debajo.
+          ...(paymentByMessage.has(m.id)
+            ? { payment: { ...paymentByMessage.get(m.id)!, canConfirm } }
+            : {}),
+          ...(m.author === "sofi"
+            ? {
+                basis: basisOf(m.detail, seesCost),
+                media: await mediaOf(tx, storage, m.detail),
+                /** Los pedidos que anotó con esta respuesta: van como tarjeta («Ver y pagar»). */
+                orders: Array.isArray(m.detail.orders) ? (m.detail.orders as string[]) : [],
+                ...usageOf(m.detail),
+                notice: m.detail.notice === true,
+              }
+            : {}),
+          // Un aviso del pedido que ya entró a la cola: la misma forma que el que todavía no sale.
+        ...(typeof m.detail.orderNotice === "string" ? { orderNotice: { held: null } } : {}),
         ...(m.author === "customer" && Array.isArray(m.detail.cart) ? { fromCart: true } : {}),
-        // El pedido donde quedó su ubicación (lo anotó el sistema al llegar) o el que se anotó de su
-        // carrito de WhatsApp (la historia del pedido), y si el carrito todavía se puede anotar.
-        ...(m.author === "customer" ? customerLinksOf(m, cartsAnnotated) : {}),
-        // El mensaje de la clienta que responde: se dibuja citado.
-        ...(m.author !== "customer" && typeof m.detail.replyTo === "string"
-          ? { replyTo: m.detail.replyTo }
-          : {}),
-        // Lo que solo existe en WhatsApp, dibujado como lo que es (lienzo de WhatsApp, tablero 05).
-        ...(channelByChat.get(m.conversationId) === "whatsapp"
-          ? { whatsapp: whatsappViewOf(m.author, m.text, m.detail) }
-          : {}),
-      })),
-    ),
+          // El pedido donde quedó su ubicación (lo anotó el sistema al llegar) o el que se anotó de su
+          // carrito de WhatsApp (la historia del pedido), y si el carrito todavía se puede anotar.
+          ...(m.author === "customer" ? customerLinksOf(m, cartsAnnotated) : {}),
+          // El mensaje de la clienta que responde: se dibuja citado.
+          ...(m.author !== "customer" && typeof m.detail.replyTo === "string"
+            ? { replyTo: m.detail.replyTo }
+            : {}),
+          // Lo que solo existe en WhatsApp, dibujado como lo que es (lienzo de WhatsApp, tablero 05).
+          ...(channelByChat.get(m.conversationId) === "whatsapp"
+            ? { whatsapp: whatsappViewOf(m.author, m.text, m.detail) }
+            : {}),
+        })),
+      )),
+      ...held,
+    ].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
     orders: orders.map(({ createdAt: _createdAt, ...o }) => ({
       ...o,
       balance: balances.get(o.id) ?? unpaidBalance(o.totalCents),
@@ -821,6 +831,69 @@ async function viewIn(
 }
 
 type MessageRow = typeof conversationMessage.$inferSelect
+
+/**
+ * Los avisos a la clienta que hizo una acción del pedido (`notifyCustomer`) y que todavía no son un
+ * mensaje del chat: se ven en su chat, en el momento en que pasaron, con lo que les pasa. Así cada
+ * aviso tiene una sola forma, salga o no: un mensaje de la tienda con su estado. El que ya entró a la
+ * cola (`queueOrderNotices`) es un mensaje de verdad y trae su recibo; este no se repite.
+ * - Con el canal conectado y el aviso después de conectar: «Pendiente de envío» (sale en la vuelta).
+ * - Si no: por qué no sale (sin canal conectado, o lo abrió o envió la persona desde su celular).
+ */
+async function heldNoticesIn(tx: Db, storeId: string, orderIds: string[]) {
+  if (!orderIds.length) return []
+  const rows = (await tx.execute(sql`
+    select e.id, e.created_at as "createdAt", e.detail->>'text' as text,
+      coalesce(e.detail->>'opened','false') = 'true' as opened,
+      coalesce(e.detail->>'sentByYou','false') = 'true' as "sentByYou",
+      (c.external_thread_id is not null
+        and e.created_at >= coalesce(w.connected_at, s.connected_at)) as queued
+    from order_event e
+      join sale_order o on o.id = e.order_id and o.store_id = e.store_id
+      left join conversation c on c.id = o.conversation_id and c.store_id = o.store_id
+      left join store_whatsapp w on c.channel = 'whatsapp' and w.store_id = c.store_id
+        and w.phone_number_id = c.channel_account_id
+      left join social_connection s on s.store_id = c.store_id and s.channel = c.channel
+        and s.account_id = c.channel_account_id
+    where e.store_id = ${storeId} and e.action = 'notice'
+      and e.order_id in (${sql.join(
+        orderIds.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})
+      and length(trim(coalesce(e.detail->>'text', ''))) > 0
+      and coalesce(e.detail->>'sent','false') <> 'true'
+      and not exists (select 1 from conversation_message m where m.id = e.id)
+    order by e.seq
+  `)) as unknown as {
+    id: string
+    createdAt: Date | string
+    text: string
+    opened: boolean
+    sentByYou: boolean
+    queued: boolean | null
+  }[]
+  return rows.map((row) => ({
+    id: row.id,
+    author: "person" as const,
+    text: row.text,
+    createdAt: new Date(row.createdAt),
+    delivery: row.sentByYou || row.opened ? ("sent_externally" as const) : ("unsent" as const),
+    receipt: null,
+    attachment: null,
+    needsTemplate: false,
+    followUp: null,
+    byArgos: false,
+    /** Un aviso del pedido: por qué no sale todavía, o nulo si sale en la próxima vuelta. */
+    orderNotice: {
+      held:
+        row.sentByYou || row.opened
+          ? null
+          : row.queued
+            ? null
+            : "Sin enviar: WhatsApp no estaba conectado",
+    },
+  }))
+}
 
 /**
  * Los carritos de WhatsApp del hilo: el pedido vivo que se anotó de cada uno (`cartOrdersOf`, de la

@@ -82,6 +82,7 @@ export function ReplyForm({
   uploadFile,
   actions = [],
   handler,
+  onNeedTemplate,
 }: {
   chat: Chat
   draft: Draft | undefined
@@ -104,7 +105,13 @@ export function ReplyForm({
   actions?: ComposerAction[]
   /** Quién atiende el chat, en la caja: «Sofi atiende» o «Atiendes tú», y tocarlo lo cambia. */
   handler?: { label: string; sofi: boolean; onToggle: () => void; busy: boolean; hint: string }
+  /**
+   * Pasadas las 24 horas en WhatsApp: la caja no deja escribir libre (no saldría) y tocarla abre los
+   * mensajes aprobados. El que se elige queda escrito en la caja: se ve lo que le va a llegar.
+   */
+  onNeedTemplate?: () => void
 }) {
+  const locked = needsTemplate && Boolean(onNeedTemplate)
   const latest = useRef({ draft, needsTemplate, busy, file, uploadFile })
   latest.current = { draft, needsTemplate, busy, file, uploadFile }
   const picker = useRef<HTMLInputElement>(null)
@@ -209,9 +216,23 @@ export function ReplyForm({
                     maxLength={4000}
                     className="min-h-11 max-h-48"
                     placeholder={
-                      file
-                        ? "Agrega un texto, si quieres… (Enter envía)"
-                        : "Escribe la respuesta (Enter envía)"
+                      locked
+                        ? "Pasaron 24 horas desde su último mensaje: toca aquí para elegir el mensaje aprobado que le llegará"
+                        : file
+                          ? "Agrega un texto, si quieres… (Enter envía)"
+                          : "Escribe la respuesta (Enter envía)"
+                    }
+                    readOnly={locked}
+                    onClick={locked ? onNeedTemplate : undefined}
+                    onKeyDown={
+                      locked
+                        ? (e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault()
+                              onNeedTemplate?.()
+                            }
+                          }
+                        : undefined
                     }
                     value={field.state.value}
                     onChange={(e) => field.handleChange(e.target.value)}

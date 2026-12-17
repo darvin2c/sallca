@@ -209,6 +209,11 @@ export interface ConversationMessage {
     confirmedAt?: string
     canConfirm: boolean
   }
+  /**
+   * Un aviso del pedido a la clienta (pago confirmado, en camino, entregado…): va en su chat aunque
+   * no haya salido. `held` dice por qué no sale; nulo si salió o sale en la próxima vuelta.
+   */
+  orderNotice?: { held: string | null }
   /** De qué dato de la ficha salió la respuesta («Qué usó Sofi»), con dónde se completa. */
   used?: { label: string; target: string }[]
   /** Lo que no supo y le preguntó a la tienda. */

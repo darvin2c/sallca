@@ -33,10 +33,13 @@ export function ReplyingTo({
   teach,
   onTeach,
   onRemove,
+  note,
 }: {
   name: string | null
   channel: keyof typeof channels
-  replying: Replying
+  replying: Pick<Replying, "text">
+  /** Dónde queda la respuesta, cuando no es solo para este chat (la ficha de un producto). */
+  note?: string
   teachable: boolean
   teach: boolean
   onTeach: (next: boolean) => void
@@ -50,7 +53,8 @@ export function ReplyingTo({
           Respondes a {name ?? "la clienta"}
         </span>
         <span className="line-clamp-2 text-muted-foreground">{replying.text}</span>
-        {!QUOTES.has(channel) ? (
+        {note ? <span className="mt-0.5 block text-xs text-foreground/80">{note}</span> : null}
+        {!note && !QUOTES.has(channel) ? (
           <span className="mt-0.5 block text-xs text-muted-foreground">
             {channels[channel]} no muestra la cita: en tu respuesta dile a qué le respondes.
           </span>

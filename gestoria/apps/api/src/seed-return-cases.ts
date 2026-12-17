@@ -540,7 +540,14 @@ export async function seedDemoReturns(
     const at = new Date(Date.now() - input.hoursAgo * 3_600_000)
     const [chat] = await tx
       .insert(conversation)
-      .values({ storeId, channel: "whatsapp", customerName: input.customer, createdBy: "semilla" })
+      // Con la hora de su último mensaje, como un chat de verdad: sin ella parece pasadas las 24 horas.
+      .values({
+        storeId,
+        channel: "whatsapp",
+        customerName: input.customer,
+        createdBy: "semilla",
+        lastCustomerAt: at,
+      })
       .returning({ id: conversation.id })
     await tx
       .update(saleOrder)
