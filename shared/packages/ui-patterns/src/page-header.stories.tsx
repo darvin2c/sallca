@@ -5,6 +5,7 @@ import type * as React from "react"
 import { HeaderUtilitiesProvider, useHeaderCompact } from "./header-utilities.js"
 import { PageHeader } from "./page-header.js"
 import { PageShell } from "./page-shell.js"
+import { ViewTabs } from "./view-tabs.js"
 
 /**
  * Encabezado de una sola línea, en todos los anchos: título (se recorta), las
@@ -154,6 +155,36 @@ export const Compacta: Story = {
         <PageHeader
           title="Configuración"
           primary={{ label: "Guardar cambios", icon: <CalendarPlus className="size-4" aria-hidden />, onClick: noop }}
+        />
+      </PageShell>
+    </HeaderUtilitiesProvider>
+  ),
+}
+
+/**
+ * Todo en una fila (`inline`): el contexto junto al título y las pestañas antes de las acciones.
+ * Achica la ventana: lo que no cabe baja a su propia fila.
+ */
+export const EnLinea: Story = {
+  render: () => (
+    <HeaderUtilitiesProvider value={{ utilities, menuItems }}>
+      <PageShell className="flex flex-col gap-3">
+        <PageHeader
+          inline
+          title="Reportes"
+          subtitle="Cómo va la tienda"
+          views={
+            <ViewTabs
+              label="Período"
+              value="week"
+              onValueChange={noop}
+              options={[
+                { value: "today", label: "Hoy" },
+                { value: "week", label: "7 días" },
+                { value: "month", label: "30 días" },
+              ]}
+            />
+          }
         />
       </PageShell>
     </HeaderUtilitiesProvider>

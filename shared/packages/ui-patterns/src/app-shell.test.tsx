@@ -220,3 +220,55 @@ it("la navegación lateral permite cancelar la salida antes de perder cambios", 
   await screen.findByText("Caso cerrado")
   expect(router.state.location.pathname).toBe("/destino")
 })
+
+describe("el menú en íconos con nombres (`iconLabels`)", () => {
+  function collapsed(iconLabels: boolean) {
+    const view = render(
+      <AppShell
+        iconLabels={iconLabels}
+        items={[
+          { label: "Bandeja", to: "/inbox", icon: UserRound },
+          {
+            label: "Gestión",
+            defaultOpen: false,
+            children: [{ label: "Pedidos", to: "/orders", icon: KeyRound }],
+          },
+        ]}
+        LinkComponent={AnchorLink}
+        pathname="/inbox"
+        user={{ name: "Ada" }}
+        onSignOut={() => {}}
+        brand={<Brand />}
+        brandIcon={<Brand compact />}
+        switcher={<button type="button">Calzados Rosa</button>}
+      >
+        <p>contenido</p>
+      </AppShell>,
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Contraer el panel lateral" }))
+    return view
+  }
+
+  it("un grupo cerrado no deja sus entradas fuera del riel: ahí no está el título que lo abre", () => {
+    collapsed(true)
+    expect(screen.getByRole("link", { name: "Pedidos" })).toBeTruthy()
+  })
+
+  it("el lugar (cambiar de tienda, su plan) sigue en el riel", () => {
+    collapsed(true)
+    const place = screen.getByRole("button", { name: "Calzados Rosa" })
+    expect(place.closest(".group-data-\\[collapsible\\=icon\\]\\:hidden")).toBeNull()
+  })
+
+  it("apagado, el riel queda como siempre", () => {
+    const { container } = collapsed(false)
+    const place = screen.getByRole("button", { name: "Calzados Rosa" })
+    expect(place.closest(".group-data-\\[collapsible\\=icon\\]\\:hidden")).not.toBeNull()
+    expect(screen.queryByRole("link", { name: "Pedidos" })).toBeNull()
+    expect(
+      container.querySelector<HTMLElement>("[data-slot=sidebar-wrapper]")?.style.getPropertyValue(
+        "--sidebar-width-icon",
+      ),
+    ).toBe("3rem")
+  })
+})

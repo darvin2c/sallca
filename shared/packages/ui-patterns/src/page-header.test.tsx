@@ -61,6 +61,34 @@ describe("PageHeader", () => {
     expect(header.contains(screen.getByText("Contacto desde hace 3 meses"))).toBe(false)
   })
 
+  it.each([
+    { viewsAt: "title" as const, order: ["pestañas", "contexto", "acción"] },
+    { viewsAt: "actions" as const, order: ["contexto", "pestañas", "acción"] },
+  ])("en línea, todo va en la fila del encabezado: $order", ({ viewsAt, order }) => {
+    render(
+      <PageHeader
+        inline
+        title="Pedidos"
+        subtitle="35 abiertos"
+        viewsAt={viewsAt}
+        views={<div role="tablist" aria-label="Qué pedidos ver" />}
+        primary={{ label: "Vender", icon: <span aria-hidden="true">+</span>, onClick: () => {} }}
+      />,
+    )
+
+    const header = screen.getByRole("banner")
+    const parts = {
+      contexto: within(header).getByText("35 abiertos"),
+      pestañas: within(header).getByRole("tablist", { name: "Qué pedidos ver" }),
+      acción: within(header).getByRole("button", { name: "Vender" }),
+    }
+    const shown = (Object.keys(parts) as (keyof typeof parts)[]).sort((a, b) =>
+      parts[a].compareDocumentPosition(parts[b]) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+    )
+    expect(shown).toEqual(order)
+    expect(screen.getAllByText("35 abiertos")).toHaveLength(1)
+  })
+
   it("sin acciones ni utilidades no dibuja el menú ⋯", () => {
     render(<PageHeader title="Prestaciones" />)
     expect(screen.queryByRole("button", { name: "Más opciones" })).toBeNull()

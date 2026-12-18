@@ -193,6 +193,14 @@ export interface DockedSurfaceProps {
 }
 
 /**
+ * Devuelve el foco sin mover la página cuando quien la abrió es una región más alta que la ventana
+ * (la tabla, al tocar una fila): enfocarla la subiría hasta su borde. Un botón sí se trae a la vista.
+ */
+function returnFocus(opener: HTMLElement) {
+  opener.focus({ preventScroll: opener.offsetHeight > window.innerHeight })
+}
+
+/**
  * Superficie en la columna lateral del layout. No es modal, así que aporta lo
  * que el cajón daba gratis: lleva el foco a la columna al abrir, lo devuelve al
  * control que la abrió al cerrar y protege los cambios sin guardar frente a la
@@ -287,14 +295,14 @@ function DockedColumn({
       const current = document.activeElement
       const lost = current === null || current === document.body || column?.contains(current)
       if (lost && opener?.isConnected) {
-        opener.focus()
+        returnFocus(opener)
         return
       }
       // Si se cierra desde «¿Salir sin guardar?», el foco está en esa pregunta y
       // cae al `body` cuando ella también se va: se comprueba de nuevo después.
       requestAnimationFrame(() => {
         const after = document.activeElement
-        if ((after === null || after === document.body) && opener?.isConnected) opener.focus()
+        if ((after === null || after === document.body) && opener?.isConnected) returnFocus(opener)
       })
     }
   }, [opener])

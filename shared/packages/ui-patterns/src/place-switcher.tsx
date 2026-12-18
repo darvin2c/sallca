@@ -279,7 +279,9 @@ export function PlaceSwitcher({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`${current.name}, ${BRAND_PLACES[current.brand].one}, ${current.role}${alert ? `, ${alert.label}` : ""}. ${menuLabel}`}
-        className="elevated flex min-h-14 w-full items-center gap-2.5 rounded-xl border bg-card px-2.5 py-2 transition-colors outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
+        // En el riel angosto que lo muestra (`iconLabels` de `AppShell`), solo su logo: el nombre y
+        // el rol los sigue diciendo el nombre accesible, y al tocarlo abre el mismo menú.
+        className="elevated flex min-h-14 w-full items-center gap-2.5 rounded-xl border bg-card px-2.5 py-2 transition-colors outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:min-h-0 group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:p-0.5"
       >
         <span className="relative shrink-0">
           <Avatar className="size-9 rounded-[10px]">
@@ -300,11 +302,14 @@ export function PlaceSwitcher({
             />
           ) : null}
         </span>
-        <span className="flex min-w-0 flex-1 flex-col text-left leading-tight">
+        <span className="flex min-w-0 flex-1 flex-col text-left leading-tight group-data-[collapsible=icon]:hidden">
           <span className="truncate text-sm font-semibold">{current.name}</span>
           <span className="truncate text-xs text-muted-foreground">{placeLine(current)}</span>
         </span>
-        <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        <ChevronsUpDown
+          className="size-3.5 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden"
+          aria-hidden
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-(--anchor-width) min-w-64">
         {sections.map((section, index) => (
