@@ -198,6 +198,11 @@ siempre primero: antes que cualquier función, opción o botón.
 
 ## Datos de la tienda (lienzo «Datos de la tienda»; ADR 0244)
 
+- La pantalla muestra cómo está hoy, en tarjetas, y «Cambiar» abre solo los campos de esa tarjeta en
+  el `FormDrawer` (`SectionDrawer`), como Sofi: un dato nuevo entra en su tarjeta y en su cajón, nunca
+  como formulario abierto en la página. Soporte ve las mismas tarjetas sin «Cambiar».
+- «Así lo ve tu clienta» de Tu marca es la portada de verdad (`storefront/home-preview.tsx`, con los
+  productos de `GET /storefront/:link`): si cambia `CatalogView`, cambia con ella.
 - `GET`/`PATCH /api/stores/:id/details` (`apps/api/src/store-details.ts`): la ve y la cambia quien
   tiene `settings`; soporte solo la mira. Una sola operación con sus reglas; lo que no viene
   en el `PATCH` no se toca. Las reglas que también corren en la pantalla (regímenes, IGV, RUC,

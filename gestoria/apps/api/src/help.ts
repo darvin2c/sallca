@@ -985,7 +985,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "horario-de-atencion",
         q: "¿Dónde pongo el horario de atención?",
         a: [
-          "En Ajustes, en Datos de la tienda, en «Contacto»: enciende «Horario de atención» y elige los días y las horas. Sofi lo usa para decir cuándo responde una persona, y «Lo que sabe» lo muestra.",
+          "En Ajustes, en Datos de la tienda, en «Atención y local», toca «Cambiar», enciende «Horario de atención» y elige los días y las horas. Sofi lo usa para decir cuándo responde una persona, y «Lo que sabe» lo muestra.",
           "Qué hace Sofi fuera de ese horario (sigue vendiendo o espera a una persona) se elige en Tus agentes, en Sofi, «Cuándo te deja un mensaje». No es el horario en que Sofi le escribe primero a una clienta: ese está en Argos, en «Reglas», «Horario para escribir primero».",
         ],
         needs: "settings",
@@ -1989,7 +1989,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "ruc-to-sell",
         q: "¿Necesito RUC para vender?",
         a: [
-          "No. Puedes vender sin RUC: no cuenta como algo que falte para vender. En Ajustes, en Datos de la tienda, en «Impuestos», toca «Todavía no tengo RUC», o «Sí, tengo RUC» y escribe sus 11 cifras: se revisan mientras escribes. Si lo pones, elige también tu régimen y guarda con «Guardar».",
+          "No. Puedes vender sin RUC: no cuenta como algo que falte para vender. En Ajustes, en Datos de la tienda, en «Impuestos», toca «Completar» (o «Cambiar»): ahí elige «Todavía no tengo RUC», o «Sí, tengo RUC» y escribe sus 11 cifras: se revisan mientras escribes. Si lo pones, elige también tu régimen y guarda con «Guardar».",
           "La razón social y la dirección fiscal son opcionales: no salen en tu tienda ni se las mostramos a tus clientas. Por ahora gestorIA no emite boletas ni facturas.",
         ],
         needs: "settings",
@@ -2009,7 +2009,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "change-currency",
         q: "¿Puedo cambiar la moneda de mi tienda?",
         a: [
-          "Sí, mientras la tienda no tenga ventas; los pedidos de prueba no cuentan. En Datos de la tienda, en «Moneda», elige la otra, toca «Guardar» y confirma con «Cambiar moneda». Tus precios no se convierten solos: conservan su cifra, así que revísalos con «Revisar mis precios», y mira también tus envíos y tus cobros. Con precios o envíos ya puestos no se puede pasar a una moneda con otros decimales.",
+          "Sí, mientras la tienda no tenga ventas; los pedidos de prueba no cuentan. En Datos de la tienda, en «Tu negocio», toca «Cambiar», elige la otra moneda, toca «Guardar» y confirma con «Cambiar moneda». Tus precios no se convierten solos: conservan su cifra, así que revísalos con «Revisar mis precios», y mira también tus envíos y tus cobros. Con precios o envíos ya puestos no se puede pasar a una moneda con otros decimales.",
           "Con un pedido de una clienta (que no se anuló, o que tiene dinero anotado) la moneda queda fija, porque tus reportes y tu caja mezclarían dos monedas. Si de verdad necesitas otra, escríbele a soporte desde esta Ayuda para ver tu caso.",
         ],
         needs: "settings",
@@ -2019,8 +2019,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "store-contact",
         q: "¿Cómo pongo el WhatsApp, el correo y las redes de mi tienda?",
         a: [
-          "En Datos de la tienda, en «Contacto»: tu «WhatsApp de ventas» con su país, tu correo y tus redes (basta tu usuario, como @tutienda). Todo es opcional. Sofi se los da a quien se los pide, y van al pie de la página de cada producto, que ves en «Probar como clienta».",
-          "La dirección para el recojo en tienda se cambia en Formas de entrega, y el horario de atención, en Sofi: en Datos de la tienda los ves, con su enlace.",
+          "En Datos de la tienda, en «Contacto», con «Cambiar»: tu «WhatsApp de ventas» con su país, tu correo y tus redes (basta tu usuario, como @tutienda). Todo es opcional. Sofi se los da a quien se los pide, y van al pie de la página de cada producto, que ves en «Probar como clienta».",
+          "La dirección para el recojo en tienda se cambia en Formas de entrega; el horario de atención, en Datos de la tienda, en «Atención y local».",
         ],
         needs: "settings",
         screen: "datos",
@@ -2029,7 +2029,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "order-letters",
         q: "¿Cómo pongo las letras de mi tienda en el número de pedido?",
         a: [
-          "En Datos de la tienda, en «Pedidos», escribe de 2 a 4 letras o usa las iniciales que te propone, y toca «Guardar». Debajo ves cómo se verá «Tu próximo pedido:».",
+          "En Datos de la tienda, en «Pedidos», toca «Cambiar» y escribe de 2 a 4 letras o usa las iniciales que te propone, y toca «Guardar». Debajo ves cómo se verá «Tu próximo pedido:».",
           "Solo cambian los pedidos nuevos: el número sigue (si pones CR después del 0146, sigue el CR-0147) y cada pedido conserva las letras con que se anotó.",
         ],
         needs: "settings",
@@ -2039,7 +2039,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "hold-hours",
         q: "¿Cómo cambio las horas de separado de un pedido por pagar?",
         a: [
-          "En Datos de la tienda, en «Pedidos», escribe en «Horas de separado» un número de 1 a 72 y toca «Guardar». Vienen 24. Es el tiempo que un pedido por pagar guarda lo que lleva, igual si lo anotas tú o si lo arma Sofi; si no se paga, se anula solo.",
+          "En Datos de la tienda, en «Pedidos», toca «Cambiar» y escribe en «Horas de separado» un número de 1 a 72 y toca «Guardar». Vienen 24. Es el tiempo que un pedido por pagar guarda lo que lleva, igual si lo anotas tú o si lo arma Sofi; si no se paga, se anula solo.",
           "Vale para los pedidos nuevos: los que ya tienes conservan su hora. Un precio negociado dura como mucho 24 horas; con más horas de separado, el pedido con ese precio separa hasta que el precio vence.",
         ],
         needs: "settings",
