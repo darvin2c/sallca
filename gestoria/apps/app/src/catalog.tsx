@@ -136,17 +136,21 @@ function draftWhen(touchedAt: string, now = new Date()) {
 function DraftList({ drafts, storeId }: { drafts: DraftRow[]; storeId: string }) {
   const navigate = useNavigate()
   return (
-    <ul aria-label="Borradores" className="flex flex-col divide-y rounded-xl border bg-card">
+    // De dos en dos: un borrador es una línea, y los productos empiezan antes.
+    <ul
+      aria-label="Borradores"
+      className="grid overflow-hidden rounded-xl border bg-card max-lg:divide-y lg:grid-cols-2 lg:[&>li:nth-child(even)]:border-l lg:[&>li:nth-child(n+3)]:border-t"
+    >
       {drafts.map((d) => (
-        <li key={d.loadId} className="flex min-w-0 items-center gap-3 px-3 py-2.5">
+        <li key={d.loadId} className="flex min-w-0 items-center gap-3 px-3 py-2">
           {d.photoUrl ? (
             <img
               src={d.photoUrl}
               alt=""
-              className="size-11 shrink-0 rounded-lg border object-cover"
+              className="size-9 shrink-0 rounded-lg border object-cover"
             />
           ) : (
-            <span aria-hidden className="size-11 shrink-0 rounded-lg border bg-muted" />
+            <span aria-hidden className="size-9 shrink-0 rounded-lg border bg-muted" />
           )}
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate font-semibold">{d.name || "Producto nuevo"}</span>
@@ -202,7 +206,12 @@ export function CatalogPage() {
         header: "Foto",
         meta: { view: { role: "media" } },
         cell: ({ row }) => (
-          <Photo storeId={store.id} photoId={row.original.photoId} alt="" className="size-11" />
+          <Photo
+            storeId={store.id}
+            photoId={row.original.photoId}
+            alt=""
+            className="size-11 md:size-9"
+          />
         ),
       },
       {
@@ -335,7 +344,8 @@ export function CatalogPage() {
               <span className={r.sellsAlone ? undefined : "text-warning"}>
                 {r.firstLevel === null
                   ? "Responde todo"
-                  : `${READINESS_LEVEL_TITLES[r.firstLevel]} · ${listWords(r.firstMissing, 2)}`}
+                  : // Lo que falta para que venda sola se dice corto; lo demás es una mejora.
+                    `${r.sellsAlone ? READINESS_LEVEL_TITLES[r.firstLevel] : "Le falta"}: ${listWords(r.firstMissing, 2)}`}
               </span>
             </span>
           )
@@ -355,6 +365,7 @@ export function CatalogPage() {
             ? `${products.length} ${products.length === 1 ? "producto" : "productos"} · ${variants} ${variants === 1 ? "variante" : "variantes"}${soldOut ? ` · ${soldOut} ${soldOut === 1 ? "agotado" : "agotados"}` : ""}`
             : "Lo que vendes, con sus variantes y su stock."
         }
+        views={<CatalogTabs value="products" />}
         // Un solo botón: con fotos o sin ellas es la misma página (D2). Lo de muchos, en el menú.
         primary={
           canEdit
@@ -379,14 +390,13 @@ export function CatalogPage() {
             : undefined
         }
       />
-      <CatalogTabs value="products" />
 
       {drafts.data && drafts.data.length > 0 ? (
         <DraftList drafts={drafts.data} storeId={store.id} />
       ) : null}
 
       {catalog.isPending ? (
-        <DataTableSkeleton columnCount={7} rowCount={4} label="Cargando el catálogo" />
+        <DataTableSkeleton dense columnCount={7} rowCount={4} label="Cargando el catálogo" />
       ) : null}
       {catalog.isError ? (
         <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />
@@ -409,6 +419,7 @@ export function CatalogPage() {
       ) : null}
       {products.length > 0 ? (
         <DataTable
+          dense
           table={table}
           isFetching={catalog.isFetching}
           onRowClick={(item) =>

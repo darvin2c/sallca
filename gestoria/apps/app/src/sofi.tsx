@@ -157,7 +157,7 @@ export function SofiPage() {
     )
   }
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-3">
       <SofiContent />
     </div>
   )
@@ -265,7 +265,7 @@ function SofiContent() {
           {toAnswer > 0 && part !== "aprendio" ? (
             <Button
               variant="outline"
-              className="h-auto min-h-11 w-full justify-between whitespace-normal text-left @3xl:hidden"
+              className="h-auto min-h-11 w-full justify-between rounded-xl px-4 py-2 whitespace-normal text-left @3xl:hidden"
               onClick={() => setPart("aprendio")}
             >
               <span>{learnedWords(questions, fits)}</span>
@@ -748,7 +748,7 @@ function WhatSheOffers({ overview }: { overview: SofiOverview }) {
           Los mensajes de después de la venta (agradecer, recordar el pago, avisar lo que volvió)
           ahora están en{" "}
           <Link
-            to="/s/$id/settings/argos"
+            to="/s/$id/argos"
             params={{ id: store.id }}
             search={{ view: "rules" }}
             className="font-medium text-primary underline-offset-4 hover:underline"

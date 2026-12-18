@@ -47,7 +47,7 @@ const RETIRED = [
   "Dar el sí",
   "Comparar",
   "Registrar una entrada",
-  "Ir a Caja",
+  "Ir a Dinero",
   "Repetir pedido",
   "Nueva venta",
   "Revisar y guardar",

@@ -23,6 +23,7 @@ import { Route as SignedInMercadopagoCallbackRouteImport } from './routes/_signe
 import { Route as SignedInSIdRouteImport } from './routes/_signed-in/s/$id'
 import { Route as SignedInSNewRouteImport } from './routes/_signed-in/s/new'
 import { Route as SignedInSIdIndexRouteImport } from './routes/_signed-in/s/$id/index'
+import { Route as SignedInSIdArgosRouteImport } from './routes/_signed-in/s/$id/argos'
 import { Route as SignedInSIdCashRouteImport } from './routes/_signed-in/s/$id/cash'
 import { Route as SignedInSIdCustomersRouteImport } from './routes/_signed-in/s/$id/customers'
 import { Route as SignedInSIdDispatchRouteImport } from './routes/_signed-in/s/$id/dispatch'
@@ -30,6 +31,9 @@ import { Route as SignedInSIdInboxRouteImport } from './routes/_signed-in/s/$id/
 import { Route as SignedInSIdPromotionsRouteImport } from './routes/_signed-in/s/$id/promotions'
 import { Route as SignedInSIdReportsRouteImport } from './routes/_signed-in/s/$id/reports'
 import { Route as SignedInSIdSellRouteImport } from './routes/_signed-in/s/$id/sell'
+import { Route as SignedInSIdSofiRouteImport } from './routes/_signed-in/s/$id/sofi'
+import { Route as SignedInSIdAdsIndexRouteImport } from './routes/_signed-in/s/$id/ads/index'
+import { Route as SignedInSIdAdsPromotionIdRouteImport } from './routes/_signed-in/s/$id/ads/$promotionId'
 import { Route as SignedInSIdCatalogIndexRouteImport } from './routes/_signed-in/s/$id/catalog/index'
 import { Route as SignedInSIdCatalogProductIdRouteImport } from './routes/_signed-in/s/$id/catalog/$productId'
 import { Route as SignedInSIdCatalogImportRouteImport } from './routes/_signed-in/s/$id/catalog/import'
@@ -40,7 +44,6 @@ import { Route as SignedInSIdCustomersCustomerIdRouteImport } from './routes/_si
 import { Route as SignedInSIdOrdersIndexRouteImport } from './routes/_signed-in/s/$id/orders/index'
 import { Route as SignedInSIdOrdersOrderIdRouteImport } from './routes/_signed-in/s/$id/orders/$orderId'
 import { Route as SignedInSIdSettingsIndexRouteImport } from './routes/_signed-in/s/$id/settings/index'
-import { Route as SignedInSIdSettingsArgosRouteImport } from './routes/_signed-in/s/$id/settings/argos'
 import { Route as SignedInSIdSettingsBrandRouteImport } from './routes/_signed-in/s/$id/settings/brand'
 import { Route as SignedInSIdSettingsDeliveryRouteImport } from './routes/_signed-in/s/$id/settings/delivery'
 import { Route as SignedInSIdSettingsDetailsRouteImport } from './routes/_signed-in/s/$id/settings/details'
@@ -48,7 +51,6 @@ import { Route as SignedInSIdSettingsNotificationsRouteImport } from './routes/_
 import { Route as SignedInSIdSettingsPaymentMethodsRouteImport } from './routes/_signed-in/s/$id/settings/payment-methods'
 import { Route as SignedInSIdSettingsPlanRouteImport } from './routes/_signed-in/s/$id/settings/plan'
 import { Route as SignedInSIdSettingsReturnsRouteImport } from './routes/_signed-in/s/$id/settings/returns'
-import { Route as SignedInSIdSettingsSofiRouteImport } from './routes/_signed-in/s/$id/settings/sofi'
 import { Route as SignedInSIdSettingsTeamRouteImport } from './routes/_signed-in/s/$id/settings/team'
 import { Route as SignedInSIdSettingsIntegrationsIndexRouteImport } from './routes/_signed-in/s/$id/settings/integrations/index'
 import { Route as SignedInSIdSettingsIntegrationsCulqiRouteImport } from './routes/_signed-in/s/$id/settings/integrations/culqi'
@@ -135,6 +137,11 @@ const SignedInSIdIndexRoute = SignedInSIdIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SignedInSIdRoute,
 } as any)
+const SignedInSIdArgosRoute = SignedInSIdArgosRouteImport.update({
+  id: '/argos',
+  path: '/argos',
+  getParentRoute: () => SignedInSIdRoute,
+} as any)
 const SignedInSIdCashRoute = SignedInSIdCashRouteImport.update({
   id: '/cash',
   path: '/cash',
@@ -170,6 +177,22 @@ const SignedInSIdSellRoute = SignedInSIdSellRouteImport.update({
   path: '/sell',
   getParentRoute: () => SignedInSIdRoute,
 } as any)
+const SignedInSIdSofiRoute = SignedInSIdSofiRouteImport.update({
+  id: '/sofi',
+  path: '/sofi',
+  getParentRoute: () => SignedInSIdRoute,
+} as any)
+const SignedInSIdAdsIndexRoute = SignedInSIdAdsIndexRouteImport.update({
+  id: '/ads/',
+  path: '/ads/',
+  getParentRoute: () => SignedInSIdRoute,
+} as any)
+const SignedInSIdAdsPromotionIdRoute =
+  SignedInSIdAdsPromotionIdRouteImport.update({
+    id: '/ads/$promotionId',
+    path: '/ads/$promotionId',
+    getParentRoute: () => SignedInSIdRoute,
+  } as any)
 const SignedInSIdCatalogIndexRoute = SignedInSIdCatalogIndexRouteImport.update({
   id: '/catalog/',
   path: '/catalog/',
@@ -227,12 +250,6 @@ const SignedInSIdSettingsIndexRoute =
     path: '/settings/',
     getParentRoute: () => SignedInSIdRoute,
   } as any)
-const SignedInSIdSettingsArgosRoute =
-  SignedInSIdSettingsArgosRouteImport.update({
-    id: '/settings/argos',
-    path: '/settings/argos',
-    getParentRoute: () => SignedInSIdRoute,
-  } as any)
 const SignedInSIdSettingsBrandRoute =
   SignedInSIdSettingsBrandRouteImport.update({
     id: '/settings/brand',
@@ -274,11 +291,6 @@ const SignedInSIdSettingsReturnsRoute =
     path: '/settings/returns',
     getParentRoute: () => SignedInSIdRoute,
   } as any)
-const SignedInSIdSettingsSofiRoute = SignedInSIdSettingsSofiRouteImport.update({
-  id: '/settings/sofi',
-  path: '/settings/sofi',
-  getParentRoute: () => SignedInSIdRoute,
-} as any)
 const SignedInSIdSettingsTeamRoute = SignedInSIdSettingsTeamRouteImport.update({
   id: '/settings/team',
   path: '/settings/team',
@@ -382,6 +394,7 @@ export interface FileRoutesByFullPath {
   '/s/$id': typeof SignedInSIdRouteWithChildren
   '/s/new': typeof SignedInSNewRoute
   '/account/': typeof SignedInAccountIndexRoute
+  '/s/$id/argos': typeof SignedInSIdArgosRoute
   '/s/$id/cash': typeof SignedInSIdCashRoute
   '/s/$id/customers': typeof SignedInSIdCustomersRouteWithChildren
   '/s/$id/dispatch': typeof SignedInSIdDispatchRoute
@@ -389,14 +402,15 @@ export interface FileRoutesByFullPath {
   '/s/$id/promotions': typeof SignedInSIdPromotionsRoute
   '/s/$id/reports': typeof SignedInSIdReportsRoute
   '/s/$id/sell': typeof SignedInSIdSellRoute
+  '/s/$id/sofi': typeof SignedInSIdSofiRoute
   '/s/$id/': typeof SignedInSIdIndexRoute
+  '/s/$id/ads/$promotionId': typeof SignedInSIdAdsPromotionIdRoute
   '/s/$id/catalog/$productId': typeof SignedInSIdCatalogProductIdRoute
   '/s/$id/catalog/import': typeof SignedInSIdCatalogImportRoute
   '/s/$id/catalog/inventory': typeof SignedInSIdCatalogInventoryRoute
   '/s/$id/catalog/new': typeof SignedInSIdCatalogNewRoute
   '/s/$id/customers/$customerId': typeof SignedInSIdCustomersCustomerIdRoute
   '/s/$id/orders/$orderId': typeof SignedInSIdOrdersOrderIdRoute
-  '/s/$id/settings/argos': typeof SignedInSIdSettingsArgosRoute
   '/s/$id/settings/brand': typeof SignedInSIdSettingsBrandRoute
   '/s/$id/settings/delivery': typeof SignedInSIdSettingsDeliveryRoute
   '/s/$id/settings/details': typeof SignedInSIdSettingsDetailsRoute
@@ -404,8 +418,8 @@ export interface FileRoutesByFullPath {
   '/s/$id/settings/payment-methods': typeof SignedInSIdSettingsPaymentMethodsRoute
   '/s/$id/settings/plan': typeof SignedInSIdSettingsPlanRoute
   '/s/$id/settings/returns': typeof SignedInSIdSettingsReturnsRoute
-  '/s/$id/settings/sofi': typeof SignedInSIdSettingsSofiRoute
   '/s/$id/settings/team': typeof SignedInSIdSettingsTeamRoute
+  '/s/$id/ads/': typeof SignedInSIdAdsIndexRoute
   '/s/$id/catalog/': typeof SignedInSIdCatalogIndexRoute
   '/s/$id/customers/': typeof SignedInSIdCustomersIndexRoute
   '/s/$id/orders/': typeof SignedInSIdOrdersIndexRoute
@@ -437,20 +451,22 @@ export interface FileRoutesByTo {
   '/mercadopago/callback': typeof SignedInMercadopagoCallbackRoute
   '/s/new': typeof SignedInSNewRoute
   '/account': typeof SignedInAccountIndexRoute
+  '/s/$id/argos': typeof SignedInSIdArgosRoute
   '/s/$id/cash': typeof SignedInSIdCashRoute
   '/s/$id/dispatch': typeof SignedInSIdDispatchRoute
   '/s/$id/inbox': typeof SignedInSIdInboxRoute
   '/s/$id/promotions': typeof SignedInSIdPromotionsRoute
   '/s/$id/reports': typeof SignedInSIdReportsRoute
   '/s/$id/sell': typeof SignedInSIdSellRoute
+  '/s/$id/sofi': typeof SignedInSIdSofiRoute
   '/s/$id': typeof SignedInSIdIndexRoute
+  '/s/$id/ads/$promotionId': typeof SignedInSIdAdsPromotionIdRoute
   '/s/$id/catalog/$productId': typeof SignedInSIdCatalogProductIdRoute
   '/s/$id/catalog/import': typeof SignedInSIdCatalogImportRoute
   '/s/$id/catalog/inventory': typeof SignedInSIdCatalogInventoryRoute
   '/s/$id/catalog/new': typeof SignedInSIdCatalogNewRoute
   '/s/$id/customers/$customerId': typeof SignedInSIdCustomersCustomerIdRoute
   '/s/$id/orders/$orderId': typeof SignedInSIdOrdersOrderIdRoute
-  '/s/$id/settings/argos': typeof SignedInSIdSettingsArgosRoute
   '/s/$id/settings/brand': typeof SignedInSIdSettingsBrandRoute
   '/s/$id/settings/delivery': typeof SignedInSIdSettingsDeliveryRoute
   '/s/$id/settings/details': typeof SignedInSIdSettingsDetailsRoute
@@ -458,8 +474,8 @@ export interface FileRoutesByTo {
   '/s/$id/settings/payment-methods': typeof SignedInSIdSettingsPaymentMethodsRoute
   '/s/$id/settings/plan': typeof SignedInSIdSettingsPlanRoute
   '/s/$id/settings/returns': typeof SignedInSIdSettingsReturnsRoute
-  '/s/$id/settings/sofi': typeof SignedInSIdSettingsSofiRoute
   '/s/$id/settings/team': typeof SignedInSIdSettingsTeamRoute
+  '/s/$id/ads': typeof SignedInSIdAdsIndexRoute
   '/s/$id/catalog': typeof SignedInSIdCatalogIndexRoute
   '/s/$id/customers': typeof SignedInSIdCustomersIndexRoute
   '/s/$id/orders': typeof SignedInSIdOrdersIndexRoute
@@ -494,6 +510,7 @@ export interface FileRoutesById {
   '/_signed-in/s/$id': typeof SignedInSIdRouteWithChildren
   '/_signed-in/s/new': typeof SignedInSNewRoute
   '/_signed-in/account/': typeof SignedInAccountIndexRoute
+  '/_signed-in/s/$id/argos': typeof SignedInSIdArgosRoute
   '/_signed-in/s/$id/cash': typeof SignedInSIdCashRoute
   '/_signed-in/s/$id/customers': typeof SignedInSIdCustomersRouteWithChildren
   '/_signed-in/s/$id/dispatch': typeof SignedInSIdDispatchRoute
@@ -501,14 +518,15 @@ export interface FileRoutesById {
   '/_signed-in/s/$id/promotions': typeof SignedInSIdPromotionsRoute
   '/_signed-in/s/$id/reports': typeof SignedInSIdReportsRoute
   '/_signed-in/s/$id/sell': typeof SignedInSIdSellRoute
+  '/_signed-in/s/$id/sofi': typeof SignedInSIdSofiRoute
   '/_signed-in/s/$id/': typeof SignedInSIdIndexRoute
+  '/_signed-in/s/$id/ads/$promotionId': typeof SignedInSIdAdsPromotionIdRoute
   '/_signed-in/s/$id/catalog/$productId': typeof SignedInSIdCatalogProductIdRoute
   '/_signed-in/s/$id/catalog/import': typeof SignedInSIdCatalogImportRoute
   '/_signed-in/s/$id/catalog/inventory': typeof SignedInSIdCatalogInventoryRoute
   '/_signed-in/s/$id/catalog/new': typeof SignedInSIdCatalogNewRoute
   '/_signed-in/s/$id/customers/$customerId': typeof SignedInSIdCustomersCustomerIdRoute
   '/_signed-in/s/$id/orders/$orderId': typeof SignedInSIdOrdersOrderIdRoute
-  '/_signed-in/s/$id/settings/argos': typeof SignedInSIdSettingsArgosRoute
   '/_signed-in/s/$id/settings/brand': typeof SignedInSIdSettingsBrandRoute
   '/_signed-in/s/$id/settings/delivery': typeof SignedInSIdSettingsDeliveryRoute
   '/_signed-in/s/$id/settings/details': typeof SignedInSIdSettingsDetailsRoute
@@ -516,8 +534,8 @@ export interface FileRoutesById {
   '/_signed-in/s/$id/settings/payment-methods': typeof SignedInSIdSettingsPaymentMethodsRoute
   '/_signed-in/s/$id/settings/plan': typeof SignedInSIdSettingsPlanRoute
   '/_signed-in/s/$id/settings/returns': typeof SignedInSIdSettingsReturnsRoute
-  '/_signed-in/s/$id/settings/sofi': typeof SignedInSIdSettingsSofiRoute
   '/_signed-in/s/$id/settings/team': typeof SignedInSIdSettingsTeamRoute
+  '/_signed-in/s/$id/ads/': typeof SignedInSIdAdsIndexRoute
   '/_signed-in/s/$id/catalog/': typeof SignedInSIdCatalogIndexRoute
   '/_signed-in/s/$id/customers/': typeof SignedInSIdCustomersIndexRoute
   '/_signed-in/s/$id/orders/': typeof SignedInSIdOrdersIndexRoute
@@ -552,6 +570,7 @@ export interface FileRouteTypes {
     | '/s/$id'
     | '/s/new'
     | '/account/'
+    | '/s/$id/argos'
     | '/s/$id/cash'
     | '/s/$id/customers'
     | '/s/$id/dispatch'
@@ -559,14 +578,15 @@ export interface FileRouteTypes {
     | '/s/$id/promotions'
     | '/s/$id/reports'
     | '/s/$id/sell'
+    | '/s/$id/sofi'
     | '/s/$id/'
+    | '/s/$id/ads/$promotionId'
     | '/s/$id/catalog/$productId'
     | '/s/$id/catalog/import'
     | '/s/$id/catalog/inventory'
     | '/s/$id/catalog/new'
     | '/s/$id/customers/$customerId'
     | '/s/$id/orders/$orderId'
-    | '/s/$id/settings/argos'
     | '/s/$id/settings/brand'
     | '/s/$id/settings/delivery'
     | '/s/$id/settings/details'
@@ -574,8 +594,8 @@ export interface FileRouteTypes {
     | '/s/$id/settings/payment-methods'
     | '/s/$id/settings/plan'
     | '/s/$id/settings/returns'
-    | '/s/$id/settings/sofi'
     | '/s/$id/settings/team'
+    | '/s/$id/ads/'
     | '/s/$id/catalog/'
     | '/s/$id/customers/'
     | '/s/$id/orders/'
@@ -607,20 +627,22 @@ export interface FileRouteTypes {
     | '/mercadopago/callback'
     | '/s/new'
     | '/account'
+    | '/s/$id/argos'
     | '/s/$id/cash'
     | '/s/$id/dispatch'
     | '/s/$id/inbox'
     | '/s/$id/promotions'
     | '/s/$id/reports'
     | '/s/$id/sell'
+    | '/s/$id/sofi'
     | '/s/$id'
+    | '/s/$id/ads/$promotionId'
     | '/s/$id/catalog/$productId'
     | '/s/$id/catalog/import'
     | '/s/$id/catalog/inventory'
     | '/s/$id/catalog/new'
     | '/s/$id/customers/$customerId'
     | '/s/$id/orders/$orderId'
-    | '/s/$id/settings/argos'
     | '/s/$id/settings/brand'
     | '/s/$id/settings/delivery'
     | '/s/$id/settings/details'
@@ -628,8 +650,8 @@ export interface FileRouteTypes {
     | '/s/$id/settings/payment-methods'
     | '/s/$id/settings/plan'
     | '/s/$id/settings/returns'
-    | '/s/$id/settings/sofi'
     | '/s/$id/settings/team'
+    | '/s/$id/ads'
     | '/s/$id/catalog'
     | '/s/$id/customers'
     | '/s/$id/orders'
@@ -663,6 +685,7 @@ export interface FileRouteTypes {
     | '/_signed-in/s/$id'
     | '/_signed-in/s/new'
     | '/_signed-in/account/'
+    | '/_signed-in/s/$id/argos'
     | '/_signed-in/s/$id/cash'
     | '/_signed-in/s/$id/customers'
     | '/_signed-in/s/$id/dispatch'
@@ -670,14 +693,15 @@ export interface FileRouteTypes {
     | '/_signed-in/s/$id/promotions'
     | '/_signed-in/s/$id/reports'
     | '/_signed-in/s/$id/sell'
+    | '/_signed-in/s/$id/sofi'
     | '/_signed-in/s/$id/'
+    | '/_signed-in/s/$id/ads/$promotionId'
     | '/_signed-in/s/$id/catalog/$productId'
     | '/_signed-in/s/$id/catalog/import'
     | '/_signed-in/s/$id/catalog/inventory'
     | '/_signed-in/s/$id/catalog/new'
     | '/_signed-in/s/$id/customers/$customerId'
     | '/_signed-in/s/$id/orders/$orderId'
-    | '/_signed-in/s/$id/settings/argos'
     | '/_signed-in/s/$id/settings/brand'
     | '/_signed-in/s/$id/settings/delivery'
     | '/_signed-in/s/$id/settings/details'
@@ -685,8 +709,8 @@ export interface FileRouteTypes {
     | '/_signed-in/s/$id/settings/payment-methods'
     | '/_signed-in/s/$id/settings/plan'
     | '/_signed-in/s/$id/settings/returns'
-    | '/_signed-in/s/$id/settings/sofi'
     | '/_signed-in/s/$id/settings/team'
+    | '/_signed-in/s/$id/ads/'
     | '/_signed-in/s/$id/catalog/'
     | '/_signed-in/s/$id/customers/'
     | '/_signed-in/s/$id/orders/'
@@ -816,6 +840,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInSIdIndexRouteImport
       parentRoute: typeof SignedInSIdRoute
     }
+    '/_signed-in/s/$id/argos': {
+      id: '/_signed-in/s/$id/argos'
+      path: '/argos'
+      fullPath: '/s/$id/argos'
+      preLoaderRoute: typeof SignedInSIdArgosRouteImport
+      parentRoute: typeof SignedInSIdRoute
+    }
     '/_signed-in/s/$id/cash': {
       id: '/_signed-in/s/$id/cash'
       path: '/cash'
@@ -863,6 +894,27 @@ declare module '@tanstack/react-router' {
       path: '/sell'
       fullPath: '/s/$id/sell'
       preLoaderRoute: typeof SignedInSIdSellRouteImport
+      parentRoute: typeof SignedInSIdRoute
+    }
+    '/_signed-in/s/$id/sofi': {
+      id: '/_signed-in/s/$id/sofi'
+      path: '/sofi'
+      fullPath: '/s/$id/sofi'
+      preLoaderRoute: typeof SignedInSIdSofiRouteImport
+      parentRoute: typeof SignedInSIdRoute
+    }
+    '/_signed-in/s/$id/ads/': {
+      id: '/_signed-in/s/$id/ads/'
+      path: '/ads'
+      fullPath: '/s/$id/ads/'
+      preLoaderRoute: typeof SignedInSIdAdsIndexRouteImport
+      parentRoute: typeof SignedInSIdRoute
+    }
+    '/_signed-in/s/$id/ads/$promotionId': {
+      id: '/_signed-in/s/$id/ads/$promotionId'
+      path: '/ads/$promotionId'
+      fullPath: '/s/$id/ads/$promotionId'
+      preLoaderRoute: typeof SignedInSIdAdsPromotionIdRouteImport
       parentRoute: typeof SignedInSIdRoute
     }
     '/_signed-in/s/$id/catalog/': {
@@ -935,13 +987,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInSIdSettingsIndexRouteImport
       parentRoute: typeof SignedInSIdRoute
     }
-    '/_signed-in/s/$id/settings/argos': {
-      id: '/_signed-in/s/$id/settings/argos'
-      path: '/settings/argos'
-      fullPath: '/s/$id/settings/argos'
-      preLoaderRoute: typeof SignedInSIdSettingsArgosRouteImport
-      parentRoute: typeof SignedInSIdRoute
-    }
     '/_signed-in/s/$id/settings/brand': {
       id: '/_signed-in/s/$id/settings/brand'
       path: '/settings/brand'
@@ -989,13 +1034,6 @@ declare module '@tanstack/react-router' {
       path: '/settings/returns'
       fullPath: '/s/$id/settings/returns'
       preLoaderRoute: typeof SignedInSIdSettingsReturnsRouteImport
-      parentRoute: typeof SignedInSIdRoute
-    }
-    '/_signed-in/s/$id/settings/sofi': {
-      id: '/_signed-in/s/$id/settings/sofi'
-      path: '/settings/sofi'
-      fullPath: '/s/$id/settings/sofi'
-      preLoaderRoute: typeof SignedInSIdSettingsSofiRouteImport
       parentRoute: typeof SignedInSIdRoute
     }
     '/_signed-in/s/$id/settings/team': {
@@ -1120,6 +1158,7 @@ const SignedInSIdCustomersRouteWithChildren =
   SignedInSIdCustomersRoute._addFileChildren(SignedInSIdCustomersRouteChildren)
 
 interface SignedInSIdRouteChildren {
+  SignedInSIdArgosRoute: typeof SignedInSIdArgosRoute
   SignedInSIdCashRoute: typeof SignedInSIdCashRoute
   SignedInSIdCustomersRoute: typeof SignedInSIdCustomersRouteWithChildren
   SignedInSIdDispatchRoute: typeof SignedInSIdDispatchRoute
@@ -1127,13 +1166,14 @@ interface SignedInSIdRouteChildren {
   SignedInSIdPromotionsRoute: typeof SignedInSIdPromotionsRoute
   SignedInSIdReportsRoute: typeof SignedInSIdReportsRoute
   SignedInSIdSellRoute: typeof SignedInSIdSellRoute
+  SignedInSIdSofiRoute: typeof SignedInSIdSofiRoute
   SignedInSIdIndexRoute: typeof SignedInSIdIndexRoute
+  SignedInSIdAdsPromotionIdRoute: typeof SignedInSIdAdsPromotionIdRoute
   SignedInSIdCatalogProductIdRoute: typeof SignedInSIdCatalogProductIdRoute
   SignedInSIdCatalogImportRoute: typeof SignedInSIdCatalogImportRoute
   SignedInSIdCatalogInventoryRoute: typeof SignedInSIdCatalogInventoryRoute
   SignedInSIdCatalogNewRoute: typeof SignedInSIdCatalogNewRoute
   SignedInSIdOrdersOrderIdRoute: typeof SignedInSIdOrdersOrderIdRoute
-  SignedInSIdSettingsArgosRoute: typeof SignedInSIdSettingsArgosRoute
   SignedInSIdSettingsBrandRoute: typeof SignedInSIdSettingsBrandRoute
   SignedInSIdSettingsDeliveryRoute: typeof SignedInSIdSettingsDeliveryRoute
   SignedInSIdSettingsDetailsRoute: typeof SignedInSIdSettingsDetailsRoute
@@ -1141,8 +1181,8 @@ interface SignedInSIdRouteChildren {
   SignedInSIdSettingsPaymentMethodsRoute: typeof SignedInSIdSettingsPaymentMethodsRoute
   SignedInSIdSettingsPlanRoute: typeof SignedInSIdSettingsPlanRoute
   SignedInSIdSettingsReturnsRoute: typeof SignedInSIdSettingsReturnsRoute
-  SignedInSIdSettingsSofiRoute: typeof SignedInSIdSettingsSofiRoute
   SignedInSIdSettingsTeamRoute: typeof SignedInSIdSettingsTeamRoute
+  SignedInSIdAdsIndexRoute: typeof SignedInSIdAdsIndexRoute
   SignedInSIdCatalogIndexRoute: typeof SignedInSIdCatalogIndexRoute
   SignedInSIdOrdersIndexRoute: typeof SignedInSIdOrdersIndexRoute
   SignedInSIdSettingsIndexRoute: typeof SignedInSIdSettingsIndexRoute
@@ -1163,6 +1203,7 @@ interface SignedInSIdRouteChildren {
 }
 
 const SignedInSIdRouteChildren: SignedInSIdRouteChildren = {
+  SignedInSIdArgosRoute: SignedInSIdArgosRoute,
   SignedInSIdCashRoute: SignedInSIdCashRoute,
   SignedInSIdCustomersRoute: SignedInSIdCustomersRouteWithChildren,
   SignedInSIdDispatchRoute: SignedInSIdDispatchRoute,
@@ -1170,13 +1211,14 @@ const SignedInSIdRouteChildren: SignedInSIdRouteChildren = {
   SignedInSIdPromotionsRoute: SignedInSIdPromotionsRoute,
   SignedInSIdReportsRoute: SignedInSIdReportsRoute,
   SignedInSIdSellRoute: SignedInSIdSellRoute,
+  SignedInSIdSofiRoute: SignedInSIdSofiRoute,
   SignedInSIdIndexRoute: SignedInSIdIndexRoute,
+  SignedInSIdAdsPromotionIdRoute: SignedInSIdAdsPromotionIdRoute,
   SignedInSIdCatalogProductIdRoute: SignedInSIdCatalogProductIdRoute,
   SignedInSIdCatalogImportRoute: SignedInSIdCatalogImportRoute,
   SignedInSIdCatalogInventoryRoute: SignedInSIdCatalogInventoryRoute,
   SignedInSIdCatalogNewRoute: SignedInSIdCatalogNewRoute,
   SignedInSIdOrdersOrderIdRoute: SignedInSIdOrdersOrderIdRoute,
-  SignedInSIdSettingsArgosRoute: SignedInSIdSettingsArgosRoute,
   SignedInSIdSettingsBrandRoute: SignedInSIdSettingsBrandRoute,
   SignedInSIdSettingsDeliveryRoute: SignedInSIdSettingsDeliveryRoute,
   SignedInSIdSettingsDetailsRoute: SignedInSIdSettingsDetailsRoute,
@@ -1185,8 +1227,8 @@ const SignedInSIdRouteChildren: SignedInSIdRouteChildren = {
     SignedInSIdSettingsPaymentMethodsRoute,
   SignedInSIdSettingsPlanRoute: SignedInSIdSettingsPlanRoute,
   SignedInSIdSettingsReturnsRoute: SignedInSIdSettingsReturnsRoute,
-  SignedInSIdSettingsSofiRoute: SignedInSIdSettingsSofiRoute,
   SignedInSIdSettingsTeamRoute: SignedInSIdSettingsTeamRoute,
+  SignedInSIdAdsIndexRoute: SignedInSIdAdsIndexRoute,
   SignedInSIdCatalogIndexRoute: SignedInSIdCatalogIndexRoute,
   SignedInSIdOrdersIndexRoute: SignedInSIdOrdersIndexRoute,
   SignedInSIdSettingsIndexRoute: SignedInSIdSettingsIndexRoute,

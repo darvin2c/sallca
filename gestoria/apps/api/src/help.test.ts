@@ -137,8 +137,8 @@ describe("la pantalla donde está", () => {
     expect(helpScreenOf("/settings")).toBe("configuracion")
     expect(helpScreenOf("/settings/details")).toBe("datos")
     expect(helpScreenOf("/settings/brand")).toBe("marca")
-    expect(helpScreenOf("/settings/sofi")).toBe("sofi")
-    expect(HELP_SCREENS.sofi.path).toBe("/settings/sofi")
+    expect(helpScreenOf("/sofi")).toBe("sofi")
+    expect(HELP_SCREENS.sofi.path).toBe("/sofi")
     expect(HELP_SCREENS.sofi.purpose).toContain("en Tus agentes")
     expect(helpScreenOf("/customers/cl-1")).toBe("clientes")
     expect(helpScreenOf("/no-existe")).toBeNull()
@@ -418,7 +418,7 @@ describe("las preguntas de Argos", () => {
     expect(argos.map((faq) => faq.id)).toEqual(["argos-que-manda", "argos-como-salen"])
     for (const faq of argos) expect(faq.screen, faq.id).toBe("argos")
     expect(HELP_SCREENS.argos.opens).toBe("reports.view")
-    expect(helpScreenOf("/settings/argos")).toBe("argos")
+    expect(helpScreenOf("/argos")).toBe("argos")
   })
 
   it("decidir es de quien tiene `argos.decide`; la guía del envío es de Reportes", () => {

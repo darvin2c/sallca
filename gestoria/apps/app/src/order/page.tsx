@@ -71,7 +71,7 @@ export function OrderPage() {
     return (
       <div className="flex flex-col gap-4">
         <BackToList />
-        <PageHeader title={`Prueba ${order.number} · ${order.customerName}`} />
+        <PageHeader inline title={`Prueba ${order.number} · ${order.customerName}`} />
         <TestOrderBody order={order} />
       </div>
     )
@@ -142,6 +142,7 @@ function OrderView({ order }: { order: OrderDetail }) {
       <BackToList />
       <div className="flex min-w-0 flex-col gap-1.5">
         <PageHeader
+          inline
           title={`Pedido ${order.number} · ${order.customerName}`}
           menu={corrections.map((c) => {
             const Icon = ICONS[c.action] ?? PencilLine

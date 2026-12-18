@@ -269,9 +269,11 @@ export function DispatchPage() {
   const progress = data ? progressOf(data.steps) : null
   const packCount = data?.stages.pack ?? 0
   const when = week ? "esta semana" : isToday ? "hoy" : dayName(day, today)
-  const subtitle = progress
-    ? `${progress.total} ${progress.total === 1 ? "entrega" : "entregas"} ${when} · ${progress.delivered} ${progress.delivered === 1 ? "entregada" : "entregadas"}`
-    : null
+  // El día ya lo cuenta su barra («15 de 38 entregadas»): el título solo lo dice en la semana.
+  const subtitle =
+    progress && week
+      ? `${progress.total} ${progress.total === 1 ? "entrega" : "entregas"} ${when} · ${progress.delivered} ${progress.delivered === 1 ? "entregada" : "entregadas"}`
+      : null
   const holiday = !week ? (data?.days.find((d) => d.day === day)?.holiday ?? null) : null
   const goingNow = useMemo(
     () => new Set(live.map((r) => r.stops[0]?.code).filter(Boolean) as string[]),

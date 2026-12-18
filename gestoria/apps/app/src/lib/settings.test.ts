@@ -52,8 +52,6 @@ describe("qué ve cada rol en Ajustes", () => {
       "Formas de entrega",
       "Cambios y devoluciones",
       "Integraciones",
-      "Sofi",
-      "Argos",
       "Equipo y repartidores",
       "Avisos al celular",
       "Plan y pagos",
@@ -64,7 +62,6 @@ describe("qué ve cada rol en Ajustes", () => {
       "Tu tienda",
       "Vender",
       "Conexiones",
-      "Tus agentes",
       "Tu equipo",
       "Para ti",
     ])
@@ -106,8 +103,11 @@ describe("qué ve cada rol en Ajustes", () => {
     expect(configSectionOf("/settings/notifications")?.label).toBe("Avisos al celular")
     expect(configSectionOf("/settings/returns")?.label).toBe("Cambios y devoluciones")
     expect(configSectionOf("/settings/otro")).toBeNull()
-    expect(configSectionOf("/settings/sofi")?.label).toBe("Sofi")
-    expect(configSectionOf("/settings/argos")?.label).toBe("Argos")
+    // Sofi y Argos están en el menú, no en Ajustes: nada del índice saca de aquí.
+    expect(configSectionOf("/sofi")).toBeNull()
+    expect(configSectionOf("/argos")).toBeNull()
+    for (const { path } of configGroupsFor(owner).flatMap((g) => g.items))
+      expect(path).toMatch(/^\/settings/)
     expect(
       configGroupsFor(owner)
         .find((g) => g.label === "Vender")
@@ -531,16 +531,16 @@ describe("el buscador de Ajustes", () => {
     )
   })
 
-  it("los enlaces a Sofi abren su parte de Ajustes, con los mismos permisos", () => {
+  it("los enlaces a Sofi abren su página del menú, con los mismos permisos", () => {
     expect(sectionById("sofi")).toMatchObject({
-      path: "/settings/sofi",
+      path: "/sofi",
       needs: "settings",
       support: false,
     })
-    expect(searchConfig("probar a Sofi", owner, entries)[0]?.section.path).toBe("/settings/sofi")
+    expect(searchConfig("probar a Sofi", owner, entries)[0]?.section.path).toBe("/sofi")
     expect(searchConfig("sofi", sales, entries)).toEqual([])
     expect(toDoItems(ROSA, STORE).selling.find((item) => item.id === "sofi")?.action.path).toBe(
-      "/settings/sofi",
+      "/sofi",
     )
   })
 

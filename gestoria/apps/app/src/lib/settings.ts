@@ -26,7 +26,6 @@ export type ConfigSectionId =
   | "datos"
   | "marca"
   | "sofi"
-  | "argos"
   | "pagos"
   | "entregas"
   | "politica"
@@ -81,20 +80,13 @@ const SECTIONS: Record<ConfigSectionId, ConfigSection> = {
     needs: "settings",
     support: true,
   },
-  // Los agentes, en Ajustes (lienzo de la Bandeja): sus reglas aquí; lo que piden, en la Bandeja.
+  // Sofi va en el menú, en «Tus agentes», no en los grupos de Ajustes: aquí queda su acceso para el
+  // resumen y el buscador.
   sofi: {
     id: "sofi",
     label: "Sofi",
-    path: `${CONFIG_PATH}/sofi`,
+    path: "/sofi",
     needs: "settings",
-    support: false,
-  },
-  // Argos (ADR 0240): para quien decide las campañas (`reports.view`), como su entrada de antes.
-  argos: {
-    id: "argos",
-    label: "Argos",
-    path: `${CONFIG_PATH}/argos`,
-    needs: "reports.view",
     support: false,
   },
   pagos: {
@@ -166,7 +158,6 @@ export const CONFIG_GROUPS: readonly ConfigGroup[] = [
   { label: "Tu tienda", items: [SECTIONS.datos, SECTIONS.marca] },
   { label: "Vender", items: [SECTIONS.pagos, SECTIONS.entregas, SECTIONS.politica] },
   { label: "Conexiones", items: INTEGRATIONS_READY ? [SECTIONS.integraciones] : [] },
-  { label: "Tus agentes", items: [SECTIONS.sofi, SECTIONS.argos] },
   { label: "Tu equipo", items: [SECTIONS.equipo] },
   { label: "Para ti", items: [SECTIONS.avisos] },
   { label: "Tu cuenta gestorIA", items: [SECTIONS.plan] },

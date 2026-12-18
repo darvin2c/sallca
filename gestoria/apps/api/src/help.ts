@@ -184,7 +184,7 @@ export const HELP_SCREENS = {
     path: "/promotions",
     opens: "catalog.view",
     purpose:
-      "Todas las promociones de la tienda en una lista (activas, programadas y terminadas), con su detalle: crear una con porcentaje, precio especial o «lleva más, paga menos», en varios productos a la vez y con fechas, y la relámpago con contador y unidades contadas. Cada una se puede publicar en Facebook e Instagram, anunciar con tu cuenta de anuncios de Meta y seguir con su balance: cuántas la vieron, entraron, escribieron y compraron, y cuánto vendió por cada sol de anuncio.",
+      "Todas las promociones de la tienda en una lista (activas, programadas y terminadas), con su detalle: crear una con porcentaje, precio especial o «lleva más, paga menos», en varios productos a la vez y con fechas, y la relámpago con contador y unidades contadas. Publicarla y anunciarla en Meta está al final de cada una y, de todas juntas, en Anuncios.",
     terms: [
       "promociones",
       "promoción",
@@ -195,15 +195,29 @@ export const HELP_SCREENS = {
       "cyber",
       "precio especial",
       "rebaja",
+    ],
+  },
+  anuncios: {
+    label: "Anuncios",
+    path: "/ads",
+    opens: "settings",
+    purpose:
+      "Tus promociones en Facebook e Instagram, en una lista: dónde está publicada cada una, cómo va su anuncio, cuánto gastó y cuánto vendió. Al abrir una se publica, se crea su anuncio con tu cuenta de anuncios de Meta, se pausa y se ve su balance: cuántas la vieron, entraron, escribieron y compraron, y cuánto vendió por cada sol de anuncio.",
+    terms: [
+      "anuncios",
+      "anuncio",
+      "anunciar",
+      "meta ads",
+      "meta",
+      "publicidad",
       "publicar",
       "facebook",
       "instagram",
-      "meta",
-      "anuncio",
-      "anunciar",
-      "publicidad",
-      "balance",
+      "campaña de meta",
+      "cuánto gastó",
+      "cuenta de anuncios",
       "cuánto gasté",
+      "balance",
       "copiar el texto",
       "descargar la imagen",
     ],
@@ -322,7 +336,7 @@ export const HELP_SCREENS = {
   },
   argos: {
     label: "Argos",
-    path: "/settings/argos",
+    path: "/argos",
     opens: "reports.view",
     purpose:
       "Lo que Argos le encargó a Sofi y cómo terminó, lo que hará hoy con lo que espera tu sí, cómo le fue a cada campaña (mensajes, respuestas y ventas) y sus reglas: qué le encarga a Sofi después de una venta (agradecer, avisar lo que volvió, recordar el pago, invitar a volver), el tope por clienta, el horario para escribir primero y si cada campaña sale sola, pide permiso o está en pausa.",
@@ -415,10 +429,10 @@ export const HELP_SCREENS = {
   },
   sofi: {
     label: "Sofi",
-    path: "/settings/sofi",
+    path: "/sofi",
     opens: "settings",
     purpose:
-      "En Ajustes, en Tus agentes. Cómo vende Sofi, la vendedora de la tienda: cómo habla, qué ofrece, qué te deja a ti, todo lo que sabe de tu negocio y lo que aprendió, y «Probar a Sofi», que abre la prueba en un panel.",
+      "En el menú, en Tus agentes. Cómo vende Sofi, la vendedora de la tienda: cómo habla, qué ofrece, qué te deja a ti, todo lo que sabe de tu negocio y lo que aprendió, y «Probar a Sofi», que abre la prueba en un panel.",
     terms: ["Sofi", "vendedora", "asistente", "bot", "probar", "lo que sabe", "lo que aprendió"],
   },
   probar: {
@@ -871,8 +885,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué me toca hacer hoy?",
         a: [
           "La tienda abre en la Bandeja. En «Te toca» está cada clienta que necesita a una persona, en su fila, con el paso de su pedido y lo que toca: «Confirmar el pago» un Yape o Plin, «Empacar» lo que sale, «Elegir repartidor» si gestorIA no encontró un repartidor libre, «Cambiar el día» lo que no se entregó o anotar el número de envío de la agencia. También sale ahí quien te dejó un mensaje. Al abrir la fila ves su chat y, al lado, su pedido con lo que toca y su botón; ahí se confirma.",
-          "Arriba de la lista, «Tu tienda» junta lo que no es de una sola clienta: dos fichas que quizá son la misma clienta («Ver si es la misma»), lo que Sofi no supo de un producto («Responder»), lo que se acabó y alguien pidió («Reponer»), el efectivo cobrado en la puerta que nadie recibió todavía («Ir a Dinero», para quien ve Caja) y lo que Argos espera. Lo que gestorIA o Sofi hacen solas no aparece en «Te toca»: lo ves en el seguimiento de cada pedido.",
-          "En «Todos» están todos los chats, también los que Sofi atiende sola y los cerrados. Las cifras de hoy están en «Tu tienda», arriba de la lista, para quien puede ver Caja o Reportes; el detalle, en Dinero.",
+          "Arriba de la lista, «Tu tienda» junta lo que no es de una sola clienta: dos fichas que quizá son la misma clienta («Ver si es la misma»), lo que Sofi no supo de un producto («Responder»), lo que se acabó y alguien pidió («Reponer»), el efectivo cobrado en la puerta que nadie recibió todavía («Ir a Caja») y lo que Argos espera. Lo que gestorIA o Sofi hacen solas no aparece en «Te toca»: lo ves en el seguimiento de cada pedido.",
+          "En «Todos» están todos los chats, también los que Sofi atiende sola y los cerrados. Las cifras de hoy están en «Tu tienda», arriba de la lista, para quien puede ver Caja o Reportes; el detalle está en esas dos pantallas, en el menú.",
         ],
         needs: "sales.handle",
         screen: "inicio",
@@ -881,7 +895,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "primeros-pasos",
         q: "Acabo de crear mi tienda, ¿qué me falta para vender?",
         a: [
-          "En computadora lo ves en el menú de la izquierda, en «Lo que falta» (lo puedes comprimir a una línea o volver a abrir cuando quieras); en el celular sale en la Bandeja, en «Tu tienda», en «Lo que falta para vender». Cada paso abre su apartado con una línea corta arriba que te recuerda qué toca hacer.",
+          "En computadora lo ves en el menú de la izquierda, en «Lo que falta»: dice cuánto llevas y, al tocarlo, abre la lista (la puedes comprimir a una línea cuando quieras). Si la ventana es baja no sale en el menú, para que quepan todas sus entradas: está en la Bandeja y en Ajustes. En el celular sale en la Bandeja, en «Tu tienda», en «Lo que falta para vender». Cada paso abre su apartado con una línea corta arriba que te recuerda qué toca hacer.",
           "Los pasos se marcan solos apenas guardas en cada apartado: nadie los marca a mano. Puedes vender sin terminarlos y, cuando no queda ninguno pendiente, el bloque desaparece y te avisa «Tu tienda está lista para vender».",
         ],
         needs: "settings",
@@ -898,7 +912,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Quién es Sofi y qué hace sola?",
         a: [
           "Sofi es la vendedora de tu tienda. Responde con tu catálogo y tus precios, recomienda, negocia sin bajar del precio mínimo que pusiste y arma el pedido con lo que el cliente ya vio. Le dice cómo pagar y, si paga por link, el pedido queda pagado solo.",
-          "Lo que no está en tu catálogo ni en «Lo que sabe», no lo inventa: si es de un producto, te lo pregunta en «Te toca» y sigue vendiendo; si no, pasa la conversación a una persona y la pregunta aparece en «Lo que aprendió». La pruebas en Ajustes, en Tus agentes, en Sofi, con el botón «Probar a Sofi» de arriba (eliges el producto), o desde la ficha de un producto con «Probar como clienta»: es lo mismo que vive la clienta, el chat y la vitrina, con el pago de prueba. En «Qué usó Sofi», «Por qué» dice por qué respondió así. La prueba se abre en un panel: al lado en una pantalla ancha y a pantalla completa en el celular. Si la cierras y la vuelves a abrir, la conversación sigue donde quedó (una por producto) hasta que tocas «Empezar de nuevo» o cierras la pestaña. Si tienes un formulario abierto al lado, la prueba se abre encima y, al cerrarla, el formulario sigue como estaba. Esos pedidos son de prueba: no son ventas, no mueven el stock ni entran a Pedidos.",
+          "Lo que no está en tu catálogo ni en «Lo que sabe», no lo inventa: si es de un producto, te lo pregunta en «Te toca» y sigue vendiendo; si no, pasa la conversación a una persona y la pregunta aparece en «Lo que aprendió». La pruebas en el menú, en Tus agentes, en Sofi, con el botón «Probar a Sofi» de arriba (eliges el producto), o desde la ficha de un producto con «Probar como clienta»: es lo mismo que vive la clienta, el chat y la vitrina, con el pago de prueba. En «Qué usó Sofi», «Por qué» dice por qué respondió así. La prueba se abre en un panel: al lado en una pantalla ancha y a pantalla completa en el celular. Si la cierras y la vuelves a abrir, la conversación sigue donde quedó (una por producto) hasta que tocas «Empezar de nuevo» o cierras la pestaña. Si tienes un formulario abierto al lado, la prueba se abre encima y, al cerrarla, el formulario sigue como estaba. Esos pedidos son de prueba: no son ventas, no mueven el stock ni entran a Pedidos.",
           "Probarla sirve al ajustarla: por eso la prueba quien cambia la configuración de la tienda.",
         ],
         needs: "settings",
@@ -929,7 +943,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "sofi-lo-que-sabe",
         q: "¿Cómo le enseño a Sofi lo que debe saber?",
         a: [
-          "En Ajustes, en Tus agentes, en Sofi, «Lo que sabe» muestra todo lo que Sofi sabe de tu negocio para atender a una clienta, por de dónde sale: cómo entregas (de Formas de entrega), cómo cobras y en qué orden (de Cobros), cambios, devoluciones y garantía (de Cambios y devoluciones), tu tienda y cómo te contactan, con tu horario de atención y si tienes local (de Datos de la tienda), tus productos (de Catálogo), las promociones vigentes, lo que mira de cada clienta (sin mostrar datos de nadie) y lo que tú le enseñaste. Aquí solo se ve: cada grupo tiene su enlace «Cambiar en …» a la página donde se cambia.",
+          "En el menú, en Tus agentes, en Sofi, «Lo que sabe» muestra todo lo que Sofi sabe de tu negocio para atender a una clienta, por de dónde sale: cómo entregas (de Formas de entrega), cómo cobras y en qué orden (de Cobros), cambios, devoluciones y garantía (de Cambios y devoluciones), tu tienda y cómo te contactan, con tu horario de atención y si tienes local (de Datos de la tienda), tus productos (de Catálogo), las promociones vigentes, lo que mira de cada clienta (sin mostrar datos de nadie) y lo que tú le enseñaste. Aquí solo se ve: cada grupo tiene su enlace «Cambiar en …» a la página donde se cambia.",
           "Lo que le falta para vender (sin formas de entrega, sin medios de pago, sin horario o sin haber tocado «Usar esta política» en Cambios y devoluciones) sale arriba y en naranja, con lo que pasa mientras falte: Sofi no inventa, te deja el mensaje marcado. No tener local no falta: Sofi dice que venden por internet y envían.",
           "Lo único que se escribe aquí es «Lo que tú le enseñaste»: con «Agregar una pregunta» escribes una pregunta como la haría una clienta y su respuesta. Sofi la lee cuando le preguntan eso y la cuenta así. En «Lo que aprendió» ves lo que clientas preguntaron en tus chats y Sofi no supo: con «Responder» lo guardas ahí. En el celular, si hay preguntas por responder, una línea debajo de las pestañas dice cuántas y te lleva ahí. Nada se agrega solo.",
         ],
@@ -940,7 +954,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "sofi-como-habla",
         q: "¿Cómo elijo cómo habla Sofi y qué puede ofrecer?",
         a: [
-          "En Ajustes, en Tus agentes, en Sofi, cada parte tiene su «Cambiar». En «Cómo habla» eliges su tono viendo un ejemplo de cada uno (cercana, amable y formal o directa), si trata de tú o de usted, los emojis y cómo se presenta. En «Qué ofrece» marcas lo que puede ofrecer para cerrar: envío gratis, un descuento, un regalo o una rebaja si lleva dos.",
+          "En el menú, en Tus agentes, en Sofi, cada parte tiene su «Cambiar». En «Cómo habla» eliges su tono viendo un ejemplo de cada uno (cercana, amable y formal o directa), si trata de tú o de usted, los emojis y cómo se presenta. En «Qué ofrece» marcas lo que puede ofrecer para cerrar: envío gratis, un descuento, un regalo o una rebaja si lleva dos.",
           "En «Cuándo te deja un mensaje» eliges si te deja el mensaje marcado cuando la clienta está molesta o cuando el pedido pasa de un monto (Sofi nunca se calla: sigue contestando lo demás), quién aprueba los cambios dentro de tu política (una persona o Sofi) y qué hace fuera de tu horario de atención: sigue vendiendo o espera a una persona. El horario se cambia en Ajustes, en Datos de la tienda. Con «Pausar» deja de atender y tus chats esperan a una persona; en pausa, ese botón dice «Encender» y la vuelve a poner a atender. Guardar un cambio no la enciende ni la pausa. Si otra persona cambió a Sofi mientras tenías un «Cambiar» abierto, al guardar te lo dice: ciérralo y vuelve a abrirlo para ver lo nuevo.",
           "Lo que no se elige: ofrece una sola vez, a cambio de pagar en 24 horas (o en las horas de separado de tu tienda, si son menos), nunca baja del mínimo de cada producto y con pago al recibir no hay oferta.",
         ],
@@ -975,7 +989,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "sofi-despues-de-la-venta",
         q: "¿Dónde elijo los mensajes de después de la venta?",
         a: [
-          "En Ajustes, en Tus agentes, en Argos, pestaña «Reglas», en «Qué le encarga a Sofi después de una venta». Con «Cambiar» enciendes o apagas cada uno: agradecer y preguntar si llegó bien (al día siguiente de la entrega), avisar que volvió lo que alguien pidió agotado, recordar el pago a quien no pagó e invitar a volver a quien dejó de comprar. Cada mensaje sale una vez, con un texto fijo.",
+          "En el menú, en Tus agentes, en Argos, pestaña «Reglas», en «Qué le encarga a Sofi después de una venta». Con «Cambiar» enciendes o apagas cada uno: agradecer y preguntar si llegó bien (al día siguiente de la entrega), avisar que volvió lo que alguien pidió agotado, recordar el pago a quien no pagó e invitar a volver a quien dejó de comprar. Cada mensaje sale una vez, con un texto fijo.",
           "Recordar el pago es la campaña «Carrito sin pagar», e invitar a volver son «Recuperar en riesgo» y «Despertar a las dormidas»: su línea dice cómo sale la campaña (sale sola, te pide permiso o en pausa), lo mismo que «Cómo sale cada campaña». Apagarlos las pausa; encenderlos pone a salir sola la que estaba en pausa, y la que te pide permiso lo sigue pidiendo. Si Sofi está en pausa, ninguno sale, y la tarjeta lo dice.",
         ],
         needs: "settings",
@@ -996,7 +1010,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Sofi hace los cambios y devoluciones sola?",
         a: [
           "Sofi informa tu política y deja cada cambio o devolución armado según ella, como un tema para tu equipo, sin dejar de contestar lo demás. Un reclamo también te llega así.",
-          "En Ajustes, en Tus agentes, en Sofi, «Cuándo te deja un mensaje», el bloque «Lo revisa una persona y Sofi sigue atendiendo» dice quién aprueba los cambios dentro de tu política. Viene «Una persona»: alguien del equipo aprueba cada cambio. Con «Cambiar» eliges «Sofi»: aprueba sola lo que está dentro de tu política, es un cambio con stock y cuesta lo mismo, y su pedido del cambio sale en ese momento; solo te pasa lo demás.",
+          "En el menú, en Tus agentes, en Sofi, «Cuándo te deja un mensaje», el bloque «Lo revisa una persona y Sofi sigue atendiendo» dice quién aprueba los cambios dentro de tu política. Viene «Una persona»: alguien del equipo aprueba cada cambio. Con «Cambiar» eliges «Sofi»: aprueba sola lo que está dentro de tu política, es un cambio con stock y cuesta lo mismo, y su pedido del cambio sale en ese momento; solo te pasa lo demás.",
         ],
         needs: "settings",
         screen: "sofi",
@@ -1059,7 +1073,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué es «Te toca» en Pedidos?",
         a: [
           "En el encabezado de Pedidos, «Te toca» con cuántas cosas te esperan (en el celular, bajo el título). Abre las tarjetas de lo que necesita a una persona; cada una abre el pedido con lo que toca y, al cerrarlo, vuelves a «Te toca» para seguir con la siguiente.",
-          "En la lista, el botón de la columna «Te toca» abre lo mismo. Tocar la fila abre la página del pedido.",
+          "En la lista, el botón de la columna «Te toca» abre lo mismo. Tocar la fila abre el pedido al lado, con la lista en su lugar; en el celular o en una ventana angosta, abre su página.",
         ],
         needs: "sales.handle",
         screen: "pedidos",
@@ -1068,7 +1082,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "pagina-pedido",
         q: "¿Dónde veo todo lo que pasó con un pedido?",
         a: [
-          "En su página: toca el pedido en la lista, o «Ver la página del pedido» desde su cajón. Arriba dice qué pasa ahora: lo que te toca, con su botón, o que sigue solo. Debajo, los pasos a lo ancho, con quién hizo cada uno y cuándo, y quién moverá el que falta.",
+          "En su página: con el pedido abierto, en el menú ⋯, «Ver la página del pedido» (en el celular o en una ventana angosta, toca el pedido en la lista). Arriba dice qué pasa ahora: lo que te toca, con su botón, o que sigue solo. Debajo, los pasos a lo ancho, con quién hizo cada uno y cuándo, y quién moverá el que falta.",
           "A la izquierda, «El carrito», «El saldo y los pagos» y «La entrega»; a la derecha, «El seguimiento»: cada cosa que pasó con quién la hizo (gestorIA, Sofi, la pasarela o la persona), lo que escribió la clienta en el chat, la captura, cada aviso a la clienta y «Lo que falta». Las correcciones a mano están en el menú ⋯ del encabezado.",
         ],
         needs: "sales.handle",
@@ -1829,7 +1843,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "probar-como-clienta",
         q: "¿Cómo veo lo que vive la clienta con un producto?",
         a: [
-          "En la ficha, en la línea de Sofi, «Probar como clienta», o en Ajustes, en Tus agentes, en Sofi, con «Probar a Sofi», eligiendo el producto. Se abre el celular de la clienta: «WhatsApp» es el chat con Sofi y «Vitrina» es la página del producto por link. Es la misma Sofi de un chat de verdad, con tu ficha de ahora: pregunta, pide la negra, «¿Me haces precio?» o «Lo voy a pensar».",
+          "En la ficha, en la línea de Sofi, «Probar como clienta», o en el menú, en Tus agentes, en Sofi, con «Probar a Sofi», eligiendo el producto. Se abre el celular de la clienta: «WhatsApp» es el chat con Sofi y «Vitrina» es la página del producto por link. Es la misma Sofi de un chat de verdad, con tu ficha de ahora: pregunta, pide la negra, «¿Me haces precio?» o «Lo voy a pensar».",
           "El carrito es el mismo en el chat y en la vitrina, con lo que acordaste con Sofi y hasta cuándo vale, y cuesta lo mismo que el pedido: el precio por cantidad y las promociones los pone gestorIA, no la pantalla. «Pagar ahora» ofrece los medios de pago de tu tienda y simula el pago: dice «Pago de prueba: no se cobra». Después del pago, Sofi te escribe una vez y, si algo combina, te lo ofrece aparte.",
           "Abajo, «Qué usó Sofi» dice de qué dato de la ficha salió cada respuesta, «Por qué» respondió así y lo que todavía no sabe, con «Completar». Con «Empezar de nuevo» arrancas otra.",
         ],
@@ -1938,7 +1952,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "configuracion",
         q: "¿Dónde se ajusta la tienda y por qué hay quien no ve Ajustes?",
         a: [
-          "En Ajustes, al pie del menú, por tareas: «Tu tienda» (los datos de la tienda y Tu marca), «Vender» (Sofi, Cobros y Entregas), «Tu equipo» (Equipo y repartidores), «Para ti» (tus avisos al celular) y «Tu cuenta gestorIA» (el plan). Se ajusta una vez y lo usan las demás pantallas.",
+          "En Ajustes, al pie del menú, por tareas: «Tu tienda» (los datos de la tienda y Tu marca), «Vender» (Cobros, Formas de entrega y Cambios y devoluciones), «Conexiones» (Integraciones), «Tu equipo» (Equipo y repartidores), «Para ti» (tus avisos al celular) y «Tu cuenta gestorIA» (el plan). Se ajusta una vez y lo usan las demás pantallas.",
           "Cada apartado lo ve quien puede cambiarlo. Quien atiende sin cambiar la configuración, al abrir Ajustes llega directo a sus avisos al celular: no ve el equipo ni «Probar a Sofi», y sigue vendiendo con lo que ahí se puso.",
           "En el celular, Ajustes es una lista: cada parte se abre en su pantalla y «Ajustes», arriba, vuelve a la lista.",
         ],
@@ -2070,7 +2084,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "cambiar-de-tienda",
         q: "¿Cómo cambio de tienda o creo otra tienda?",
         a: [
-          "Toca el nombre de tu tienda arriba del menú y elige «Cambiar de tienda» para abrir «Elige tu tienda». Ahí ves tus tiendas y tus invitaciones pendientes, con sus botones para aceptar o rechazar, y abajo «Crear otra tienda» para abrir una nueva en tres pasos (su nombre, su dirección web, y su país y moneda).",
+          "Toca tu tienda arriba del menú (con el menú angosto, su logo) y elige «Cambiar de tienda» para abrir «Elige tu tienda». Ahí ves tus tiendas y tus invitaciones pendientes, con sus botones para aceptar o rechazar, y abajo «Crear otra tienda» para abrir una nueva en tres pasos (su nombre, su dirección web, y su país y moneda).",
         ],
         needs: "sales.handle",
         screen: "inicio",
@@ -2079,7 +2093,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "mis-clinicas",
         q: "¿Puedo abrir mi clínica de odentIA, latidIA o vistIA desde gestorIA?",
         a: [
-          "Sí: tu cuenta es la misma en todas las apps. En «Elige tu tienda», debajo de tus tiendas, «También tienes» muestra tus clínicas, consultorios y ópticas, una fila por app; si tienes varios en una app, se abren al tocarla. También están al tocar el nombre de tu tienda, arriba del menú. Se abren en su app con tu misma sesión, sin pedirte la clave. Lo de la clínica se hace allá.",
+          "Sí: tu cuenta es la misma en todas las apps. En «Elige tu tienda», debajo de tus tiendas, «También tienes» muestra tus clínicas, consultorios y ópticas, una fila por app; si tienes varios en una app, se abren al tocarla. También están al tocar tu tienda, arriba del menú. Se abren en su app con tu misma sesión, sin pedirte la clave. Lo de la clínica se hace allá.",
         ],
         needs: "sales.handle",
         screen: "configuracion",
@@ -2533,18 +2547,28 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
   },
   {
     id: "promociones",
-    title: "Promociones en Meta",
+    title: "Anuncios en Meta",
     faqs: [
+      {
+        id: "anuncios-donde",
+        q: "¿Dónde veo mis anuncios de Facebook e Instagram?",
+        a: [
+          "En «Anuncios», en el menú: cada promoción en una línea, con dónde está publicada, cómo va su anuncio, cuánto gastó y cuánto vendió. Toca una para publicarla, crear su anuncio, pausarlo o ver su balance.",
+          "Es lo mismo que está al final de cada promoción: lo que haces en un lado se ve en el otro.",
+        ],
+        needs: "settings",
+        screen: "anuncios",
+      },
       {
         id: "promocion-publicar-meta",
         q: "¿Cómo publico una promoción en Facebook e Instagram?",
         a: [
-          "En la promoción, toca «Publicar». Elige dónde (Facebook, Instagram o las dos), las fotos de sus productos y el texto: gestorIA lo arma con el precio y hasta cuándo, y tú lo cambias. Después «Publicar ahora» o «Programar…» para elegir el día y la hora.",
+          "En Anuncios, abre la promoción (o entra a ella desde Promociones) y toca «Publicar». Elige dónde (Facebook, Instagram o las dos), las fotos de sus productos y el texto: gestorIA lo arma con el precio y hasta cuándo, y tú lo cambias. Después «Publicar ahora» o «Programar…» para elegir el día y la hora.",
           "La publicación lleva el link de la promoción en tu vitrina, y con él gestorIA cuenta quién entró, escribió y compró. Sale la primera foto que elijas. En Instagram el texto dice «Link en el perfil», porque ahí los links del texto no se pueden tocar. Una publicación normal no cuesta.",
           "Lo ya publicado no cambia solo si cambias el precio de la promoción, y no se borra cuando la promoción termina: eso se decide en tu página.",
         ],
         needs: "settings",
-        screen: "promociones",
+        screen: "anuncios",
       },
       {
         id: "promocion-meta-apagado",
@@ -2554,28 +2578,28 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
           "Mientras tanto, «Copiar el texto» y «Descargar la imagen» sirven siempre: publicas tú y el link de la promoción igual cuenta quién entra y compra.",
         ],
         needs: "settings",
-        screen: "promociones",
+        screen: "anuncios",
       },
       {
         id: "promocion-anuncio-meta",
         q: "¿Cómo creo un anuncio de una promoción y quién lo paga?",
         a: [
-          "Primero publica la promoción. Luego «Crear un anuncio»: elige qué quieres lograr (que entren a tu vitrina o que te escriban por WhatsApp), el presupuesto total, desde qué día hasta cuál, la edad y a quiénes se muestra. «Enviar a Meta» lo manda; «Guardar sin enviar» lo deja para después.",
+          "En Anuncios, abre la promoción. Primero publícala; luego «Crear un anuncio»: elige qué quieres lograr (que entren a tu vitrina o que te escriban por WhatsApp), el presupuesto total, desde qué día hasta cuál, la edad y a quiénes se muestra. «Enviar a Meta» lo manda; «Guardar sin enviar» lo deja para después.",
           "Meta te cobra a ti, en tu cuenta de anuncios y con el medio de pago que tienes allá. gestorIA no cobra, no recibe ni adelanta ese dinero. Meta revisa el anuncio antes de mostrarlo y puede tardar o rechazarlo; un anuncio rechazado no gasta y se corrige y se envía otra vez.",
           "El anuncio nunca dura más que la promoción. Si la promoción termina o se acaban sus unidades, gestorIA lo pausa solo y anota por qué; con «Pausar» y «Volver a encender» lo manejas tú.",
         ],
         needs: "settings",
-        screen: "promociones",
+        screen: "anuncios",
       },
       {
         id: "promocion-balance-meta",
         q: "¿Cómo sé si el anuncio valió la pena?",
         a: [
-          "En la promoción está el balance: cuánto gastó, cuántas personas lo vieron y lo tocaron, cuántas escribieron, cuántas compraron y cuánto vendió. Si el gasto viene en la moneda de tu tienda, dice cuánto vendiste por cada sol de anuncio.",
+          "En la lista de Anuncios ves lo que gastó y lo que vendió cada una. Al abrirla, o al final de la promoción, está el balance: cuánto gastó, cuántas personas lo vieron y lo tocaron, cuántas escribieron, cuántas compraron y cuánto vendió. Si el gasto viene en la moneda de tu tienda, dice cuánto vendiste por cada sol de anuncio.",
           "Cada número dice de dónde sale: lo de Meta (gasto, lo vieron, lo tocaron) llega con atraso de hasta 48 horas y es aproximado; lo de gestorIA (entraron, escribieron, compraron, vendió) es exacto y sale de tus pedidos pagados.",
         ],
         needs: "reports.view",
-        screen: "promociones",
+        screen: "anuncios",
       },
       {
         id: "promocion-meta-duda",
@@ -2584,7 +2608,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
           "Meta no respondió a tiempo y gestorIA no vuelve a enviar solo, para no publicar dos veces. Mira tu página o tu Instagram y toca «Sí se publicó» o «No está: publicar otra vez». Con un anuncio pasa igual: míralo en tu cuenta de anuncios y di si está.",
         ],
         needs: "settings",
-        screen: "promociones",
+        screen: "anuncios",
       },
     ],
   },

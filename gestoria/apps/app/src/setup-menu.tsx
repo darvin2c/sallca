@@ -1,4 +1,4 @@
-import { cn, toast } from "@shared/ui"
+import { cn, toast, useSidebar } from "@shared/ui"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useLocation } from "@tanstack/react-router"
 import { Check, ChevronRight } from "lucide-react"
@@ -21,8 +21,10 @@ import {
  * «Lo que falta» en el espacio libre del menú lateral de la tienda (tablero 09 del lienzo
  * «gestorIA · Crear tu tienda», decisiones A, B y C):
  * - Lo ve solo quien puede completarlo (`settings`: Dueño y Administrador).
- * - Se comprime a una línea con `▾` y se abre con `▸`, recordando cómo lo dejó cada persona.
- * - En pantallas bajas, la lista se desplaza dentro de su caja sin tapar el menú ni el trabajo.
+ * - Nace en una línea, para que el menú se vea entero; se abre con `▸` y se comprime con `▾`,
+ *   recordando cómo lo dejó cada persona.
+ * - Abierta, la lista se desplaza dentro de su caja y las entradas del menú se juntan: siguen todas a
+ *   la vista. En una ventana baja no va en el menú.
  * - Cuando ya puede vender, avisa una sola vez «Tu tienda está lista para vender» y la lista pasa a
  *   «Para vender más», la de Ajustes, hasta que no quede nada. Si algo deja de funcionar, vuelve lo
  *   que falta: es la misma lista de Ajustes (`setupItems`).
@@ -81,13 +83,60 @@ function useSellMore(store: MyStore) {
     : null
 }
 
-/** Bloque del menú lateral en computadora (se oculta en el riel de íconos y en celular). */
+/**
+ * En una ventana baja la lista no va en el menú, ni angosto ni abierto: taparía entradas suyas. Sigue
+ * en Ajustes y, lo que falta para vender, en la Bandeja.
+ */
+const LOW_WINDOW = "[@media(max-height:767px)]:hidden!"
+
+/** Con el menú angosto la lista no cabe: queda cuánto falta, y tocarlo abre el menú con ella. */
+function RailSetup({
+  title,
+  done,
+  total,
+  onOpen,
+}: {
+  title: string
+  done: number
+  total: number
+  onOpen: () => void
+}) {
+  const { setOpen } = useSidebar()
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onOpen()
+        setOpen(true)
+      }}
+      aria-label={`${title}: ${done} de ${total}. Abrir la lista`}
+      className={cn(
+        "mx-auto hidden w-[72px] flex-col items-center gap-1 rounded-xl border border-primary/25 bg-primary-soft/60 px-1 py-1.5 text-center text-[11px] leading-[14px] transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:group-data-[collapsible=icon]:flex",
+        LOW_WINDOW,
+      )}
+    >
+      <span className="font-medium">{title}</span>
+      <span className="font-semibold text-primary tabular-nums">
+        {done} de {total}
+      </span>
+    </button>
+  )
+}
+
+/** Si la lista no cabe entera en su caja, se abre en lo primero que falta y no en lo ya hecho. */
+function showFirstPending(list: HTMLUListElement | null) {
+  const pending = list?.querySelector("a")
+  if (list && pending) list.scrollTop = pending.offsetTop - list.offsetTop
+}
+
+/** Bloque del menú lateral en computadora (en el riel angosto, `RailSetup`; en celular, no va). */
 export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userId: string }) {
   const missing = useStoreChecklist(store, userId)
   const more = useSellMore(store)
   const data = missing ?? more
   const title = missing ? "Lo que falta" : "Para vender más"
   const { pathname } = useLocation()
+  const { open } = useSidebar()
   const [collapsed, setCollapsed] = useState(() => readChecklistCollapsed(userId))
 
   useEffect(() => {
@@ -108,77 +157,104 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
     })
   }
 
+  const rail = (
+    <RailSetup
+      title={title}
+      done={progress.done}
+      total={progress.total}
+      onOpen={() => {
+        if (collapsed) toggle()
+      }}
+    />
+  )
+
   if (collapsed) {
     return (
-      <div className="hidden group-data-[collapsible=icon]:hidden md:block">
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={false}
-          aria-label={`Abrir: ${title}`}
-          className="flex w-full flex-col gap-1.5 rounded-xl border border-primary/25 bg-primary-soft/60 px-2.5 py-2 text-left transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className="flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
-            <span className="truncate">
-              {title}{" "}
-              <span className="ml-1 font-semibold text-primary">
-                {progress.done} de {progress.total}
+      <>
+        {rail}
+        <div className={cn("hidden group-data-[collapsible=icon]:hidden md:block", LOW_WINDOW)}>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={false}
+            aria-label={`Abrir: ${title}`}
+            className="flex w-full flex-col gap-1.5 rounded-xl border border-primary/25 bg-primary-soft/60 px-2.5 py-2 text-left transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
+              <span className="truncate">
+                {title}{" "}
+                <span className="ml-1 font-semibold text-primary">
+                  {progress.done} de {progress.total}
+                </span>
+              </span>
+              <span aria-hidden className="text-primary">
+                ▸
               </span>
             </span>
-            <span aria-hidden className="text-primary">
-              ▸
+            <span className="h-1.5 w-full overflow-hidden rounded-full bg-primary/15">
+              <span
+                className="block h-full rounded-full bg-primary transition-[width]"
+                style={{ width: `${percent}%` }}
+              />
             </span>
-          </span>
-          <span className="h-1.5 w-full overflow-hidden rounded-full bg-primary/15">
-            <span
-              className="block h-full rounded-full bg-primary transition-[width]"
-              style={{ width: `${percent}%` }}
-            />
-          </span>
-        </button>
-      </div>
+          </button>
+        </div>
+      </>
     )
   }
 
   return (
-    <section
-      aria-label={title}
-      className="hidden flex-col gap-1.5 rounded-xl border border-primary/25 bg-primary-soft/60 px-2.5 pt-2.5 pb-2 group-data-[collapsible=icon]:hidden md:flex"
-    >
-      <div className="flex items-center justify-between gap-1 px-0.5">
-        <span className="text-xs font-semibold text-foreground">
-          {title}{" "}
-          <span className="ml-1 font-semibold text-primary">
-            {progress.done} de {progress.total}
+    <>
+      {rail}
+      <section
+        aria-label={title}
+        data-nav-tight
+        className={cn(
+          "hidden flex-col gap-1.5 rounded-xl border border-primary/25 bg-primary-soft/60 px-2.5 pt-2.5 pb-2 group-data-[collapsible=icon]:hidden md:flex",
+          LOW_WINDOW,
+        )}
+      >
+        <div className="flex items-center justify-between gap-1 px-0.5">
+          <span className="text-xs font-semibold text-foreground">
+            {title}{" "}
+            <span className="ml-1 font-semibold text-primary">
+              {progress.done} de {progress.total}
+            </span>
           </span>
-        </span>
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={true}
-          aria-label={`Comprimir: ${title}`}
-          className="flex size-7 items-center justify-center rounded-md text-sm text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span aria-hidden>▾</span>
-        </button>
-      </div>
-      <div className="mx-0.5 h-1.5 overflow-hidden rounded-full bg-primary/15">
-        <div
-          className="h-full rounded-full bg-primary transition-[width]"
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-      <ul className="flex max-h-52 flex-col gap-0.5 overflow-y-auto pt-0.5">
-        {items.map((item) => (
-          <ChecklistRow
-            key={item.id}
-            item={item}
-            storeId={store.id}
-            active={item.state === "falta" && isSetupItemActive(item, inside)}
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={true}
+            aria-label={`Comprimir: ${title}`}
+            className="flex size-7 items-center justify-center rounded-md text-sm text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span aria-hidden>▾</span>
+          </button>
+        </div>
+        <div className="mx-0.5 h-1.5 overflow-hidden rounded-full bg-primary/15">
+          <div
+            className="h-full rounded-full bg-primary transition-[width]"
+            style={{ width: `${percent}%` }}
           />
-        ))}
-      </ul>
-    </section>
+        </div>
+        {/* Su alto es el que deja el menú entero: lo demás se desliza aquí dentro. */}
+        <ul
+          // Con el menú angosto la lista no se ve ni se puede deslizar: se coloca al abrirlo.
+          key={open ? "abierto" : "angosto"}
+          ref={showFirstPending}
+          className="flex max-h-[min(13rem,calc(100svh-var(--notice-strip-h,0px)-43rem))] flex-col gap-0.5 overflow-y-auto pt-0.5 [scrollbar-color:color-mix(in_oklab,var(--primary)_45%,transparent)_transparent] [scrollbar-width:thin]"
+        >
+          {items.map((item) => (
+            <ChecklistRow
+              key={item.id}
+              item={item}
+              storeId={store.id}
+              active={item.state === "falta" && isSetupItemActive(item, inside)}
+            />
+          ))}
+        </ul>
+      </section>
+    </>
   )
 }
 

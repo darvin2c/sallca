@@ -29,11 +29,17 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: resolve(SHOTS, `${name}.png`), fullPage: true })
 }
 
+/** Al cambiar el ancho con un panel al lado, la página se acomoda en un instante: se mide asentada. */
 async function noSideScroll(page: Page) {
-  const fits = await page.evaluate(
-    () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-  )
-  expect(fits, "la página no se desborda a lo ancho").toBe(true)
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+      { message: "la página no se desborda a lo ancho", timeout: 2_000 },
+    )
+    .toBe(true)
 }
 
 /** Quién entra con la cuenta de mentira. */
@@ -119,9 +125,12 @@ test("Clientes: una persona dice que es la misma clienta, la ficha junta todo y 
   await as("rosa")
   const next = await prepare()
   await page.setViewportSize(DESKTOP)
-  // Las clientas se abren desde «Tu tienda», en la Bandeja: ya no están en el menú.
-  await page.goto(`${BASE}/inbox?view=store`)
-  await page.getByRole("link", { name: "Todas las clientas" }).click()
+  // Pedidos y Clientes van en el menú, con su nombre: son las listas enteras de la tienda.
+  await page.goto(`${BASE}/catalog`)
+  const menu = page.locator("[data-slot=sidebar]")
+  await menu.getByRole("link", { name: "Pedidos", exact: true }).click()
+  await expect(page).toHaveURL(`${BASE}/orders`)
+  await menu.getByRole("link", { name: "Clientes", exact: true }).click()
   await expect(page).toHaveURL(`${BASE}/customers`)
   const list = page.getByRole("region", { name: "Clientas" })
   await expect(list.getByRole("link", { name: /Mariela Ríos/ })).toHaveCount(2)

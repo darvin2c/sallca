@@ -1,12 +1,13 @@
 import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { expect, type Page, test } from "@playwright/test"
-import { ACCOUNT, API_PORT, actionSheet, STORE_ID, WEB, type Who } from "./environment"
+import { ACCOUNT, API_PORT, actionSheet, STORE_ID, surface, WEB, type Who } from "./environment"
 
 /**
  * La página del pedido, el cajón «pedido + lo que toca» y la lista de Pedidos (lienzo de Pedidos,
  * tableros 4 y 6), en un navegador contra su servidor y su base de verdad:
- * - Tocar una fila abre la página del pedido; «Confirmar el pago» abre el cajón con la captura y
+ * - Tocar una fila abre el pedido al lado, con la lista en su lugar; desde ahí, «Ver la página del
+ *   pedido» (en el teléfono la fila va directo a su página). «Confirmar el pago» abre el cajón con la captura y
  *   «¿Cuánto llegó?»: se confirma lo que llegó y Sofi cobra lo que falta (queda en el saldo).
  * - «Te toca · N» abre las tarjetas; una abre el cajón de su pedido y, al cerrarlo, vuelve a «Te
  *   toca». «Empacar» se confirma con «Listo: se lo di a…» y el aviso trae «Deshacer».
@@ -147,7 +148,7 @@ test.afterAll(async () => {
   await call("PATCH", `/delivery-methods/${ids.reparto}`, { isActive: false })
 })
 
-test("la fila abre la página; «Confirmar el pago» confirma lo que llegó y Sofi cobra lo que falta", async ({
+test("la fila abre el pedido al lado y de ahí su página; «Confirmar el pago» confirma lo que llegó y Sofi cobra lo que falta", async ({
   page,
 }) => {
   await as("rosa")
@@ -162,6 +163,22 @@ test("la fila abre la página; «Confirmar el pago» confirma lo que llegó y So
   await noSideScroll(page)
   await shot(page, "pedido-lista-escritorio")
   await row.getByText(`${orders.carla.number} · Carla Cajón`).click()
+  // Al lado: la lista sigue a la vista, con su fila marcada, y cerrar la deja como estaba.
+  const beside = surface(page, `Pedido ${orders.carla.number}`)
+  await expect(beside).toBeVisible()
+  await expect(page).toHaveURL(/\/orders\?/)
+  await expect(row).toBeVisible()
+  await noSideScroll(page)
+  await shot(page, "pedido-al-lado-escritorio")
+  // Con el teclado también: Escape lo cierra, el foco vuelve a su pedido y Enter lo abre otra vez.
+  const link = row.getByRole("link", { name: `${orders.carla.number} · Carla Cajón` })
+  await page.keyboard.press("Escape")
+  await expect(beside).toHaveCount(0)
+  await expect(link).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(beside).toBeVisible()
+  await beside.getByRole("button", { name: /^Más: corregir el pedido/ }).click()
+  await page.getByRole("menuitem", { name: "Ver la página del pedido" }).click()
   await expect(page).toHaveURL(new RegExp(`/orders/${orders.carla.id}$`))
   await expect(
     page.getByRole("heading", { name: `Pedido ${orders.carla.number} · Carla Cajón`, level: 1 }),

@@ -281,21 +281,21 @@ export function PromotionProfit({
               <table className="w-full text-sm">
                 <thead className="text-xs text-muted-foreground">
                   <tr>
-                    <th scope="col" className="px-2 py-2 text-left font-semibold">
+                    <th scope="col" className="px-2 py-2 text-left font-medium">
                       Producto
                     </th>
-                    <th scope="col" className="px-2 py-2 text-right font-semibold">
+                    <th scope="col" className="px-2 py-2 text-right font-medium">
                       {unitWord(industry, true).replace(/^./, (c) => c.toUpperCase())}
                     </th>
-                    <th scope="col" className="px-2 py-2 text-right font-semibold">
+                    <th scope="col" className="px-2 py-2 text-right font-medium">
                       Vendido
                     </th>
                     {costs ? (
                       <>
-                        <th scope="col" className="px-2 py-2 text-right font-semibold">
+                        <th scope="col" className="px-2 py-2 text-right font-medium">
                           Costo
                         </th>
-                        <th scope="col" className="px-2 py-2 text-right font-semibold">
+                        <th scope="col" className="px-2 py-2 text-right font-medium">
                           Te quedó
                         </th>
                       </>

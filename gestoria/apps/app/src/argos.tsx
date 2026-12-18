@@ -155,7 +155,7 @@ function Argos() {
   const tab = argosTabOf(readUrl("view", search.view))
   const go = (next: ArgosTab) =>
     void navigate({
-      to: "/s/$id/settings/argos",
+      to: "/s/$id/argos",
       params: { id: store.id },
       search: next === "done" ? {} : { view: toUrl("view", next) },
     })
@@ -1021,7 +1021,7 @@ function CampaignsTab({ view }: { view: ArgosView }) {
           description={`${money(t.soldCents, cur)} en pedidos pagados`}
         />
       </section>
-      <DataTable table={table} onRowClick={(row) => setOpen(row.action)} />
+      <DataTable dense table={table} onRowClick={(row) => setOpen(row.action)} />
       <p className="text-xs text-muted-foreground">
         Las últimas 4 semanas. Una venta de la campaña es un pedido de esa clienta pagado en los 7
         días después del mensaje de Sofi; lo pedido y sin pagar no suma. Es para medir.
@@ -1328,7 +1328,7 @@ function SofiTasksCard({ view, titleOf }: { view: ArgosView; titleOf: Map<ArgosA
         <p className="rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground">
           Sofi está en pausa: estos mensajes no salen.{" "}
           <Link
-            to="/s/$id/settings/sofi"
+            to="/s/$id/sofi"
             params={{ id: store.id }}
             className="font-medium underline underline-offset-4"
           >

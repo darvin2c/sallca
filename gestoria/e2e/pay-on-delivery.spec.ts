@@ -1,7 +1,16 @@
 import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { expect, type Page, test } from "@playwright/test"
-import { ACCOUNT, API_PORT, actionSheet, openMore, STORE_ID, WEB, type Who } from "./environment"
+import {
+  ACCOUNT,
+  API_PORT,
+  actionSheet,
+  openMore,
+  STORE_ID,
+  surface,
+  WEB,
+  type Who,
+} from "./environment"
 
 /**
  * El pago contra entrega (lienzo de Pedidos, tablero 12), en un navegador contra su servidor y su
@@ -158,7 +167,8 @@ test("Lorena: con cuánto paga deja el vuelto y «Entregado» trae «Recibí» l
   await as("rosa")
   await page.setViewportSize(DESKTOP)
   await page.goto(`${BASE}/orders?order=${orders.lorena.id}`)
-  const drawer = page.getByRole("dialog", { name: `Pedido ${orders.lorena.number}` })
+  // En ventana ancha el pedido se abre al lado de la lista.
+  const drawer = surface(page, `Pedido ${orders.lorena.number}`)
   // El cobro en la puerta va en «Más del pedido»; la acción, en su propio cajón.
   await openMore(drawer)
   const door = drawer.getByRole("region", { name: "En la puerta" })
@@ -206,7 +216,7 @@ test("Melissa no quiso recibirlo: el viaje va a su saldo y «Perdonar el cargo»
   await as("rosa")
   await page.setViewportSize(DESKTOP)
   await page.goto(`${BASE}/orders?order=${orders.melissa.id}&action=not_delivered`)
-  const drawer = page.getByRole("dialog", { name: `Pedido ${orders.melissa.number}` })
+  const drawer = surface(page, `Pedido ${orders.melissa.number}`)
   const missing = actionSheet(page, "No se entregó")
   await missing.getByRole("radio", { name: "No quiso recibirlo" }).click()
   // Antes de confirmar: dónde queda el producto, el viaje y lo que dirá Sofi.

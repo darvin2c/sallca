@@ -77,7 +77,7 @@ test("Sofi se elige con ejemplos y la prueba dice por qué respondió así", asy
   await aProduct()
   // El ancho de la laptop de la tienda.
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto(`${BASE}/settings/sofi`)
+  await page.goto(`${BASE}/sofi`)
   await expect(page.getByRole("heading", { name: "Sofi", level: 1 })).toBeVisible()
   await expect(page.getByText("Su tono: Cercana")).toBeVisible()
   const chat = testPanel(page)
@@ -138,7 +138,7 @@ test("lo que no supo se responde una vez y pasa a «Lo que sabe»", async ({ pag
   // En el teléfono las pestañas se deslizan y «Lo que aprendió» queda al final: lo pendiente se
   // ve igual, con su botón, sin deslizar.
   await page.setViewportSize(PHONE)
-  await page.goto(`${BASE}/settings/sofi`)
+  await page.goto(`${BASE}/sofi`)
   const pending = page.getByRole("button", { name: /^1 pregunta que Sofi no supo responder/ })
   await expect(pending).toBeInViewport()
   await shot(page, "sofi-pendiente-telefono")
@@ -148,7 +148,7 @@ test("lo que no supo se responde una vez y pasa a «Lo que sabe»", async ({ pag
   await noSideScroll(page)
 
   await page.setViewportSize(DESKTOP)
-  await page.goto(`${BASE}/settings/sofi`)
+  await page.goto(`${BASE}/sofi`)
   // En la pantalla ancha caben las pestañas: el número va en la suya y la línea no se repite.
   await expect(pending).toBeHidden()
   await page.getByRole("tab", { name: "Lo que aprendió · 1" }).click()
@@ -183,7 +183,7 @@ test("el horario de atención se pone en Datos de la tienda, y en el teléfono l
   )
   await page.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Datos de la tienda guardados")).toBeVisible()
-  await page.goto(`${BASE}/settings/sofi`)
+  await page.goto(`${BASE}/sofi`)
   await page.getByRole("tab", { name: "Cuándo te deja un mensaje" }).click()
   await expect(page.getByText("Lunes a sábado, de 9 a. m. a 7 p. m.")).toBeVisible()
   // Sofi nunca se calla: te deja el mensaje marcado y sigue contestando lo demás.
@@ -207,7 +207,7 @@ test("«Lo que sabe» muestra lo que Sofi lee de cada página, y «Después de l
 }) => {
   await as("rosa")
   await page.setViewportSize(DESKTOP)
-  await page.goto(`${BASE}/settings/sofi`)
+  await page.goto(`${BASE}/sofi`)
   await page.getByRole("tab", { name: "Lo que sabe" }).click()
   for (const group of [
     "Cómo entregas",

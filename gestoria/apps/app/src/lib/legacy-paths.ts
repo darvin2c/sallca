@@ -38,8 +38,6 @@ const MOVED: Record<string, string> = {
   "pagos-y-entregas": "settings/payment-methods",
   equipo: "settings/team",
   plan: "settings/plan",
-  sofi: "settings/sofi",
-  argos: "settings/argos",
 }
 
 /** Donde empieza una dirección de antes. */
@@ -119,6 +117,15 @@ export function currentPath(href: string): string | null {
 function currentRoute(path: string, tail: string): string | null {
   const parts = path.split("/").slice(1)
   const [first] = parts
+  // Sofi y Argos están en el menú; lo de cuando vivían en Ajustes los sigue abriendo.
+  if (
+    (first === "s" || first === "tiendas") &&
+    parts[1] &&
+    (parts[2] === "settings" || parts[2] === "configuracion") &&
+    (parts[3] === "sofi" || parts[3] === "argos") &&
+    (parts.length === 4 || (parts.length === 5 && parts[4] === ""))
+  )
+    return `/s/${parts[1]}/${parts[3]}${tail}`
   // Lo que se mudó a Ajustes, también con la tienda ya en inglés (`/s/<id>/pagos-y-entregas`).
   if (first === "s" && parts.length === 3 && parts[2] && MOVED[parts[2]])
     return `/s/${parts[1]}/${MOVED[parts[2]]}${tail}`
