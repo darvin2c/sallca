@@ -11,6 +11,7 @@ import {
   paymentOptions,
   placePriceText,
   productQuantity,
+  samePayment,
   setQuantity,
   totalOf,
 } from "../src/lib/cart.ts"
@@ -126,4 +127,32 @@ test("el precio por cantidad toma solo las unidades del mismo producto, incluida
   assert.equal(productQuantity(items, "zapatilla"), 3)
   assert.equal(productQuantity(items, "otro"), 0)
   assert.equal(productQuantity(undefined, "sandalia"), 0)
+})
+
+test("un cambio de carrito, costo, adelanto o medio de pago invalida la revisión abierta", () => {
+  const seen = {
+    cart: {
+      id: "c",
+      version: 2,
+      quote: { totalCents: 14000, deliveryCents: 1000, onDeliveryAdvanceCents: 0 },
+    },
+    options: { payments: [{ id: "y", name: "Yape", kind: "wallet", collection: "proof" }] },
+  }
+  const updated = (change) => {
+    const copy = structuredClone(seen)
+    change(copy)
+    return samePayment(seen, copy)
+  }
+  assert.ok(samePayment(seen, structuredClone(seen)))
+  assert.equal(samePayment(seen, null), false)
+  assert.ok(!updated((v) => v.cart.version++))
+  assert.ok(!updated((v) => v.cart.quote.totalCents++))
+  assert.ok(!updated((v) => v.cart.quote.deliveryCents++))
+  assert.ok(!updated((v) => v.cart.quote.onDeliveryAdvanceCents++))
+  assert.ok(!updated((v) => v.options.payments.pop()))
+  assert.ok(
+    !updated((v) => {
+      v.cart.quote = null
+    }),
+  )
 })

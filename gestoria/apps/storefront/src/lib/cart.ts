@@ -191,6 +191,29 @@ export interface CartView {
   options: CartOptions
 }
 
+/** Una actualización en segundo plano no confirma por la clienta una entrega o un cobro distinto. */
+export function samePayment(seen: CartView, current: CartView | null): boolean {
+  const before = seen.cart.quote
+  const after = current?.cart.quote
+  if (!current || !before || !after || current.cart.order) return false
+  if (
+    seen.cart.id !== current.cart.id ||
+    seen.cart.version !== current.cart.version ||
+    before.totalCents !== after.totalCents ||
+    before.deliveryCents !== after.deliveryCents ||
+    before.onDeliveryAdvanceCents !== after.onDeliveryAdvanceCents
+  )
+    return false
+  const offered = (view: CartView) =>
+    paymentOptions(view.options.payments, view.cart.quote).map(({ id, name, kind, collection }) => [
+      id,
+      name,
+      kind,
+      collection,
+    ])
+  return JSON.stringify(offered(seen)) === JSON.stringify(offered(current))
+}
+
 export interface CartLineInput {
   variantId: string
   quantity: number

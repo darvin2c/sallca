@@ -8,6 +8,7 @@ import {
   countOf,
   linesOf,
   type PaymentOption,
+  samePayment,
   totalOf,
 } from "../../lib/cart"
 import { type CartState, EVENTS } from "../../lib/events"
@@ -174,11 +175,10 @@ export function useCart(link: string) {
   )
 
   const order = useCallback(
-    (payment: PaymentOption, paysWithCents: number | null) => {
-      // Congelar lo que vio al confirmar, incluso si se actualiza el carrito mientras espera turno.
-      const seen = view?.cart
+    (review: CartView, payment: PaymentOption, paysWithCents: number | null) => {
+      const seen = review.cart
       return change("Confirmando tu pedido…", async () => {
-        if (!seen?.quote || latest.current?.cart.version !== seen.version)
+        if (!seen.quote || !samePayment(review, latest.current))
           throw {
             code: "CART_CHANGED",
             message: "Cambió tu carrito. Revisa el total.",
@@ -193,7 +193,7 @@ export function useCart(link: string) {
         })
       })
     },
-    [change, put, view],
+    [change, put],
   )
 
   const abandon = useCallback(

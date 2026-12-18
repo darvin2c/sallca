@@ -203,7 +203,7 @@ export function InvoiceSheet({
   }
 
   return (
-    <VpSheet title="Datos para tu factura" onClose={onClose}>
+    <VpSheet title="Datos para tu factura" onClose={onClose} busy={saving}>
       {maskedHint && !initial ? (
         <p className="vp-muted">
           Tienes guardados los datos del RUC {maskedHint.taxId}. Escribe solo lo que quieras cambiar
@@ -326,6 +326,7 @@ export function PaymentSheet({
   busy,
   error,
   onConfirm,
+  onEdit,
   onClose,
 }: {
   methods: PaymentOption[]
@@ -335,6 +336,7 @@ export function PaymentSheet({
   currency: string
   busy: boolean
   error?: string | null
+  onEdit: () => void
   onConfirm: (method: PaymentOption, paysWithCents: number | null) => void
   onClose: () => void
 }) {
@@ -374,6 +376,7 @@ export function PaymentSheet({
                   value={m.id}
                   checked={m.id === selectedId}
                   onChange={() => {
+                    onEdit()
                     setSelectedId(m.id)
                     setPaysError(null)
                   }}
@@ -400,6 +403,7 @@ export function PaymentSheet({
             placeholder="Ej. 200"
             value={paysWith}
             onChange={(e) => {
+              onEdit()
               setPaysWith(e.target.value)
               setPaysError(null)
             }}

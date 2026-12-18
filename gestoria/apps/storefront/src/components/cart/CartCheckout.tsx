@@ -18,6 +18,7 @@ import {
   type CartDelivery,
   type CartLineView,
   type CartPreviewQuote,
+  type CartView,
   changeVariant,
   countOf,
   type DeliveryOption,
@@ -28,6 +29,7 @@ import {
   paymentOptions,
   placePriceText,
   productQuantity,
+  samePayment,
   setQuantity,
 } from "../../lib/cart"
 import {
@@ -321,11 +323,12 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   const [cancelOpen, setCancelOpen] = useState(false)
   const [invoiceOpen, setInvoiceOpen] = useState(false)
   const [invoiceDraft, setInvoiceDraft] = useState<InvoiceDraft | null>(null)
-  const [paymentOpen, setPaymentOpen] = useState(false)
+  const [review, setReview] = useState<{ view: CartView; opener: HTMLButtonElement } | null>(null)
+  const paymentOpen = review !== null && samePayment(review.view, cart.view)
   const [finishing, setFinishing] = useState(false)
   const returnTo = useRef<{ scroll: number; element: HTMLElement | null } | null>(null)
   const surface = useRef<HTMLDivElement>(null)
-  const [localDone, setLocalDone] = useState<{ code: string; onDelivery: boolean } | null>(null)
+  const [localDone, setLocalDone] = useState<{ code: string; path?: string } | null>(null)
   const [form, setForm] = useState<CartDelivery>(EMPTY_DELIVERY)
   const [previewQuote, setPreviewQuote] = useState<CartPreviewQuote | null>(null)
 
@@ -355,7 +358,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     const onPop = () => {
       const p = new URLSearchParams(window.location.search)
       setOpen(p.has("cart"))
-      setPaymentOpen(false)
+      setReview(null)
       setFinishing(false)
       setCancelOpen(false)
       setInvoiceOpen(false)
@@ -470,20 +473,16 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
           : (saved.deliverOn && !validBaseDay) || (saved.slot && defaultSlot !== saved.slot)))
     )
       setEditingDelivery(true)
-    setForm((prev) => ({
+    setForm({
       ...EMPTY_DELIVERY,
       ...base,
-      deliveryMethodId: chosenMethod?.id ?? prev.deliveryMethodId,
+      deliveryMethodId: chosenMethod?.id ?? "",
       agency,
       district: defaultDistrict,
       zone: defaultZone,
       deliverOn: defaultDay,
       slot: defaultSlot,
-      customerName: prev.customerName || base.customerName,
-      customerPhone: prev.customerPhone || base.customerPhone,
-      address: prev.address || base.address,
-      notes: prev.notes || base.notes,
-    }))
+    })
   }, [link, deliveryKey, deliveryOptionsKey])
 
   // Pedir al servidor (`POST /api/cart/quote`) la cotización cuando cambia método, distrito o zona antes de guardar la entrega.
@@ -760,6 +759,19 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     storeFree,
   ])
 
+  useEffect(() => {
+    if (review && !paymentOpen && !finishing) {
+      setReview(null)
+      setNotice("Cambió el carrito o la forma de pago. Revisa la entrega y el total.")
+    }
+  }, [review, paymentOpen, finishing])
+
+  // El botón queda temporalmente desactivado al calcular el envío y el navegador suelta el foco.
+  useEffect(() => {
+    if (!review) return
+    return () => review.opener.focus({ preventScroll: true })
+  }, [review])
+
   // Al cerrar una hoja, el aviso del servidor puede quedar varias pantallas más arriba.
   const problem =
     cart.problem?.message ?? (data?.delivery && !editingDelivery ? data.problem : null)
@@ -904,6 +916,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         return false
       }
       writeInvoiceDraft(link, null)
+      setInvoiceDraft(null)
       return true
     } catch {
       setNotice("No pudimos guardar los datos de tu factura. Inténtalo en un momento.")
@@ -935,7 +948,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   }
 
   // Una sola entrada al pago. Guardar la entrega nunca confirma el pedido.
-  const choosePayment = async () => {
+  const choosePayment = async (opener: HTMLButtonElement) => {
     if (busy) return
     clearProblem()
     setNotice("")
@@ -971,25 +984,29 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       setEditingDelivery(true)
       return
     }
-    setPaymentOpen(true)
+    setReview({ view: current, opener })
   }
 
   const placeWithPayment = async (payment: PaymentOption, paysWithCents: number | null) => {
-    if (busy || pending || !data?.quote) return
+    if (busy || !review || !paymentOpen) return
     setFinishing(true)
-    if (!(await cart.order(payment, paysWithCents))) {
+    if (!(await cart.order(review.view, payment, paysWithCents))) {
       setFinishing(false)
       if (cart.lastProblem.current?.code === "CART_CHANGED" || !cart.latest.current?.cart.quote)
-        setPaymentOpen(false)
+        setReview(null)
       return
     }
-    setPaymentOpen(false)
+    setReview(null)
 
     const now = cart.latest.current
-    const createdUrl = now?.cart.order?.url ?? now?.cart.orders[0]?.url ?? null
-    const path = orderPath(createdUrl)
+    const latestOrder = now?.cart.order ?? now?.cart.orders[0]
+    const path = orderPath(latestOrder?.url ?? null)
     if (path) {
       if (!(await saveInvoiceToOrder(path, invoiceDraft))) {
+        // El pedido ya existe aunque falle la factura. Reintentar solo guarda sus datos.
+        setLocalDone({ code: latestOrder?.code ?? "", path })
+        setInvoiceOpen(true)
+        window.scrollTo(0, 0)
         setFinishing(false)
         return
       }
@@ -1006,13 +1023,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     }
 
     setFinishing(false)
-    const latestOrder = now?.cart.order ?? now?.cart.orders[0]
-    if (latestOrder) {
-      setLocalDone({
-        code: latestOrder.code,
-        onDelivery: payment.collection === "on_delivery",
-      })
-    }
+    if (latestOrder) setLocalDone({ code: latestOrder.code })
   }
 
   const hasItems = Boolean(pending ? pending.lines.length : data?.lines.length)
@@ -1033,7 +1044,12 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
             ? "Completar entrega"
             : "Elegir pago")
   const action = (
-    <button type="button" className="vp-btn" disabled={busy} onClick={choosePayment}>
+    <button
+      type="button"
+      className="vp-btn"
+      disabled={busy}
+      onClick={(event) => void choosePayment(event.currentTarget)}
+    >
       {actionLabel}
     </button>
   )
@@ -1113,29 +1129,51 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
             <div className="vp-col">
               <div className="estado">
                 <h1>¡Gracias{firstName ? `, ${firstName}` : ""}!</h1>
-                <p>
-                  Tu pedido {localDone.code} quedó anotado.
-                  {localDone.onDelivery ? " Pagas al recibir." : ""}
-                </p>
+                <p>Tu pedido {localDone.code} quedó registrado.</p>
               </div>
-              <VpSofiBubble mood="happy">Guarda el número para consultar tu pedido.</VpSofiBubble>
+              {localDone.path ? (
+                <p role="alert" className="aviso warn">
+                  {notice}
+                </p>
+              ) : (
+                <VpSofiBubble mood="happy">Guarda el número para consultar tu pedido.</VpSofiBubble>
+              )}
             </div>
             <div className="vp-col">
               <section className="vp-box">
-                <button
-                  type="button"
-                  className="vp-btn"
-                  onClick={() => {
-                    setLocalDone(null)
-                    closeCart()
-                  }}
-                >
-                  Seguir mirando la tienda
-                </button>
-                <button type="button" className="vp-btn line" onClick={() => openSofi()}>
-                  Escríbele a Sofi
-                </button>
+                {localDone.path ? (
+                  <>
+                    <button type="button" className="vp-btn" onClick={() => setInvoiceOpen(true)}>
+                      Revisar factura
+                    </button>
+                    <a className="vp-btn line" href={localDone.path}>
+                      Ver pedido
+                    </a>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="vp-btn"
+                      onClick={() => {
+                        setLocalDone(null)
+                        closeCart()
+                      }}
+                    >
+                      Seguir comprando
+                    </button>
+                    <button type="button" className="vp-btn line" onClick={() => openSofi()}>
+                      Pregúntale a Sofi
+                    </button>
+                  </>
+                )}
               </section>
+            </div>
+          </main>
+        ) : !hasItems && finishing ? (
+          <main className="vp-main">
+            <div className="vacio" role="status">
+              Abriendo tu pedido…
             </div>
           </main>
         ) : !hasItems ? (
@@ -1143,6 +1181,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
             <div className="vacio">
               <SofiOrb size={84} />
               <h1>Tu carrito está vacío</h1>
+              {notice ? <p role="status">{notice}</p> : null}
               <p className="vp-muted">
                 Explora los productos o pídele a Sofi que te ayude a elegir.
               </p>
@@ -1838,10 +1877,19 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       {invoiceOpen ? (
         <InvoiceSheet
           initial={invoiceDraft}
+          saving={finishing}
+          serverError={localDone?.path ? notice : null}
           onClose={() => setInvoiceOpen(false)}
-          onSave={(draft) => {
+          onSave={async (draft) => {
             setInvoiceDraft(draft)
             writeInvoiceDraft(link, draft)
+            if (localDone?.path) {
+              setFinishing(true)
+              if (await saveInvoiceToOrder(localDone.path, draft))
+                window.location.assign(localDone.path)
+              else setFinishing(false)
+              return
+            }
             setInvoiceOpen(false)
           }}
         />
@@ -1856,8 +1904,9 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
           currency={currency}
           busy={busy}
           error={cart.problem?.message ?? null}
+          onEdit={clearProblem}
           onClose={() => {
-            setPaymentOpen(false)
+            setReview(null)
             clearProblem()
           }}
           onConfirm={(chosen, paysWithCents) => {
