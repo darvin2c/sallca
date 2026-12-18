@@ -164,7 +164,9 @@ describe("el catálogo público", () => {
 })
 
 it("el precio filtrado por talla solo cuenta las variantes que se pueden pedir", async () => {
-  const id = await create(storeId, "Zapatos con distinto precio")
+  const id = await create(storeId, "Zapatos con distinto precio", {
+    description: "*Ligeros* y cómodos",
+  })
   const detail = await call("GET", `/api/stores/${storeId}/products/${id}`)
   for (const variant of detail.json.product.variants as Json[]) {
     const [color, size] = variant.optionValues
@@ -189,7 +191,7 @@ it("el precio filtrado por talla solo cuenta las variantes que se pueden pedir",
   const response = await app.request(`${SERVER}/storefront/calzadosrosa`)
   const catalog = (await response.json()) as Json
   const item = catalog.products.find((p: Json) => p.id === id)
-  expect(item).toMatchObject({ priceCents: 11200, from: true })
+  expect(item).toMatchObject({ priceCents: 11200, from: true, description: "Ligeros y cómodos" })
   expect(item.sizePrices).toEqual(
     expect.arrayContaining([
       { size: "38", priceCents: 12900, listCents: 12900, from: false, sale: null },

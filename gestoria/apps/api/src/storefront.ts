@@ -691,7 +691,7 @@ async function catalogIn(
         id: row.id,
         slug: row.slug ?? row.id,
         name: row.name,
-        description: row.description,
+        description: plainDescription(row.description),
         category: row.category,
         keywords: row.keywords,
         state: saleStateOf(row.status, stock),
