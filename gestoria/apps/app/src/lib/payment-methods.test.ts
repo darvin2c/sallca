@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import type { OnDeliveryPlace } from "./on-delivery"
 import {
   advanceSummaryText,
   cciCheck,
@@ -67,43 +68,46 @@ describe("Cobros en tres formas", () => {
     expect(advanceSummaryText({ advance: "shipping", advancePercent: null })).toBe(
       "Paga el envío antes de que salga (en línea o con captura). El resto, en la puerta.",
     )
+    const places: OnDeliveryPlace[] = [
+      {
+        methodId: "1",
+        method: "Reparto",
+        type: "DeliveryModeOwnFleet",
+        zone: "Lima Centro",
+        districts: [],
+        accepts: true,
+      },
+      {
+        methodId: "1",
+        method: "Reparto",
+        type: "DeliveryModeOwnFleet",
+        zone: "Lima Norte",
+        districts: [],
+        accepts: true,
+      },
+      {
+        methodId: "2",
+        method: "Recojo",
+        type: "OnSitePickup",
+        zone: null,
+        districts: [],
+        accepts: true,
+      },
+    ]
+    expect(placesSummaryText(places, true)).toBe(
+      "Lima Centro y Lima Norte, y al recoger en tienda. Se eligen en Formas de entrega.",
+    )
+    // Sin efectivo ni POS no vale en ninguna, y no lo muestra como si valiera.
+    expect(placesSummaryText(places, false)).toBe(
+      "Hoy no se ofrece: no tienes efectivo ni POS. Al encender uno valdrá en Lima Centro y Lima Norte, y al recoger en tienda.",
+    )
+    expect(placesSummaryText(places.slice(2), false)).toContain("valdrá al recoger en tienda.")
+    expect(placesSummaryText([], true)).toBe(
+      "En ninguna zona ni al recoger. Se elige en Formas de entrega.",
+    )
     expect(
-      placesSummaryText([
-        {
-          methodId: "1",
-          method: "Reparto",
-          type: "DeliveryModeOwnFleet",
-          zone: "Lima Centro",
-          districts: [],
-          accepts: true,
-        },
-        {
-          methodId: "1",
-          method: "Reparto",
-          type: "DeliveryModeOwnFleet",
-          zone: "Lima Norte",
-          districts: [],
-          accepts: true,
-        },
-        {
-          methodId: "2",
-          method: "Recojo",
-          type: "OnSitePickup",
-          zone: null,
-          districts: [],
-          accepts: true,
-        },
-      ]),
-    ).toBe("Lima Centro y Lima Norte, y al recoger en tienda. Se eligen en Entregas.")
-    expect(
-      onDeliverySummaryLine({ enabled: false, maxCents: 30000, onlyReturning: false }, "PEN"),
-    ).toBe("Pago al recibir: apagado en Cobros")
-    expect(
-      onDeliverySummaryLine(
-        { enabled: true, maxCents: 30000, onlyReturning: false },
-        "PEN",
-      ).replace(/\s/g, " "),
-    ).toBe("Pago al recibir, hasta S/ 300, para todas")
+      onDeliverySummaryLine({ maxCents: 30000, onlyReturning: false }, "PEN").replace(/\s/g, " "),
+    ).toBe("Pago al recibir, hasta S/ 300, para todas las clientas")
   })
 
   it("avisa cuando chocan Cobros y Entregas, sin frenar", () => {
@@ -121,24 +125,19 @@ describe("Cobros en tres formas", () => {
     expect(
       ids(
         cobrosWarnings({
-          policy: { enabled: true, advance: "shipping", advanceOnFailure: "cover_trip" },
+          policy: { advance: "shipping", advanceOnFailure: "cover_trip" },
           failedTrip: "store",
           places: zoneYes,
           onlineActive: false,
           proofActive: false,
-          hasCashOrPos: false,
+          hasCashOrPos: true,
         }),
       ),
-    ).toEqual([
-      "no_door_method",
-      "trip_covered_by_store",
-      "advance_without_prepay",
-      "only_on_delivery",
-    ])
+    ).toEqual(["trip_covered_by_store", "advance_without_prepay", "only_on_delivery"])
     expect(
       ids(
         cobrosWarnings({
-          policy: { enabled: true, advance: "none", advanceOnFailure: "cover_trip" },
+          policy: { advance: "none", advanceOnFailure: "cover_trip" },
           failedTrip: "customer",
           places: [{ ...zoneYes[0]!, accepts: false }],
           onlineActive: true,
@@ -147,9 +146,10 @@ describe("Cobros en tres formas", () => {
         }),
       ),
     ).toEqual(["no_places_accept"])
+    // Sin efectivo ni POS no se ofrece: lo dice el bloque, y lo demás no aplica.
     expect(
       cobrosWarnings({
-        policy: { enabled: false, advance: "shipping", advanceOnFailure: "cover_trip" },
+        policy: { advance: "shipping", advanceOnFailure: "cover_trip" },
         failedTrip: "store",
         places: [],
         onlineActive: false,

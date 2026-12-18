@@ -10,17 +10,7 @@ import {
   useFormSurface,
 } from "@shared/ui-patterns"
 import { Link } from "@tanstack/react-router"
-import {
-  AlertTriangle,
-  Check,
-  Clock,
-  Info,
-  Package,
-  Pencil,
-  Plus,
-  Store,
-  Trash2,
-} from "lucide-react"
+import { Check, Clock, Info, Package, Pencil, Plus, Store, Trash2 } from "lucide-react"
 import { type ElementType, type ReactNode, useId, useState } from "react"
 import { z } from "zod"
 import { MoneyInput } from "../fields"
@@ -46,8 +36,8 @@ import {
   WEEKDAYS,
 } from "../lib/zones"
 import { useStoreContext } from "../stores"
-import { PATHS, useRefresh, useSaveMethod } from "./data"
-import { SofiWillSay, saved, ZoneChips } from "./pieces"
+import { type DoorChoice, PATHS, turnedOnText, useRefresh, useSaveMethod } from "./data"
+import { DoorMethodChoice, SofiWillSay, saved, ZoneChips } from "./pieces"
 import { RulesDrawer } from "./rules"
 
 /**
@@ -149,8 +139,10 @@ export function OtherParts({
   const { store } = useStoreContext()
   const zones = fleet?.cost === "by_zone" ? fleet.zones : []
   const freeIn = zones.filter((z) => z.freeShipping)
-  const payIn = zones.filter((z) => z.payOnDelivery)
-  const payBefore = zones.filter((z) => !z.payOnDelivery)
+  const hasDoor = setup.onDelivery.hasDoorMethod
+  const marked = zones.filter((z) => z.payOnDelivery)
+  const payIn = hasDoor ? marked : []
+  const payBefore = zones.filter((z) => !payIn.includes(z))
   const close = () => onOpen(null)
   return (
     <div className="@container">
@@ -189,57 +181,35 @@ export function OtherParts({
             <Fact t="Si la clienta no está">{FAILED_TRIP_TEXT[setup.failedTrip]}</Fact>
             {zones.length ? (
               <Fact t="Pago al recibir">
-                {!setup.onDelivery.enabled ? (
-                  <>
-                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="font-medium">Pago al recibir: apagado en Cobros</span>
-                      {canEdit ? (
-                        <Link
-                          to="/s/$storeId/settings/payment-methods"
-                          params={{ storeId: store.id }}
-                          className="text-sm font-medium text-primary hover:underline"
-                        >
-                          Cambiar en Cobros
-                        </Link>
-                      ) : null}
-                    </span>
-                    <span className="block text-muted-foreground">
-                      {payIn.length
-                        ? `Tus zonas guardan sus marcas (${listText(payIn.map((z) => z.name))}).`
-                        : "Ninguna zona está marcada."}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span>{onDeliverySummaryLine(setup.onDelivery, store.currency)}</span>
-                      {canEdit ? (
-                        <Link
-                          to="/s/$storeId/settings/payment-methods"
-                          params={{ storeId: store.id }}
-                          className="text-sm font-medium text-primary hover:underline"
-                        >
-                          Cambiar en Cobros
-                        </Link>
-                      ) : null}
-                    </span>
-                    <span className="block text-muted-foreground">
-                      {payIn.length
-                        ? `En ${listText(payIn.map((z) => z.name))}${payBefore.length ? `; en ${listText(payBefore.map((z) => z.name))}, paga antes.` : "."}`
-                        : "En ninguna zona."}
-                    </span>
-                    {payIn.length > 0 && !setup.onDelivery.hasDoorMethod ? (
-                      <p
-                        role="status"
-                        className="mt-2 flex items-start gap-2 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground"
-                      >
-                        <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
-                        <span>
-                          En la puerta no hay con qué cobrar: enciende efectivo o tu POS en Cobros.
-                        </span>
-                      </p>
-                    ) : null}
-                  </>
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>
+                    {payIn.length > 0
+                      ? onDeliverySummaryLine(setup.onDelivery, store.currency)
+                      : hasDoor
+                        ? "En ninguna zona: la clienta paga antes"
+                        : "Hoy no se ofrece: la clienta paga antes"}
+                  </span>
+                  {canEdit && (payIn.length > 0 || !hasDoor) ? (
+                    <Link
+                      to="/s/$storeId/settings/payment-methods"
+                      params={{ storeId: store.id }}
+                      className="text-sm font-medium text-primary hover:underline"
+                    >
+                      {hasDoor ? "Cambiar en Cobros" : "Encender en Cobros"}
+                    </Link>
+                  ) : null}
+                </span>
+                {payIn.length > 0 ? (
+                  <span className="block text-muted-foreground">
+                    {`En ${listText(payIn.map((z) => z.name))}${payBefore.length ? `; en ${listText(payBefore.map((z) => z.name))}, paga antes.` : "."}`}
+                  </span>
+                ) : hasDoor ? null : (
+                  <span className="block text-muted-foreground">
+                    No tienes efectivo ni POS.
+                    {marked.length > 0
+                      ? ` Al encender uno valdrá en ${listText(marked.map((z) => z.name))}.`
+                      : ""}
+                  </span>
                 )}
               </Fact>
             ) : null}
@@ -284,11 +254,11 @@ export function OtherParts({
                   {pickup.readyIn ? READY_TEXT[pickup.readyIn] : "Sin decir"}
                 </Fact>
                 <Fact t="Pago al recoger">
-                  {pickup.acceptsPayOnDelivery
-                    ? setup.onDelivery.enabled
+                  {!pickup.acceptsPayOnDelivery
+                    ? "No: paga antes"
+                    : hasDoor
                       ? "Sí"
-                      : "Sí (apagado en Cobros)"
-                    : "No: paga antes"}
+                      : "No: no tienes efectivo ni POS. Al encender uno, sí."}
                 </Fact>
               </Facts>
               {pickup.isActive ? null : (
@@ -399,7 +369,9 @@ export function OtherParts({
       </div>
 
       {opened === "rules" ? <RulesDrawer setup={setup} fleet={fleet} onClose={close} /> : null}
-      {opened === "pickup" ? <PickupDrawer method={pickup} onClose={close} /> : null}
+      {opened === "pickup" ? (
+        <PickupDrawer hasDoorMethod={hasDoor} method={pickup} onClose={close} />
+      ) : null}
       {opened === "agency" ? <AgencyDrawer method={agency} onClose={close} /> : null}
       {opened === "slots" ? <SlotsDrawer setup={setup} fleet={fleet} onClose={close} /> : null}
     </div>
@@ -467,19 +439,24 @@ function hoursOf(rows: HoursRow[]): OpeningHours[] {
 
 function PickupDrawer({
   method: now,
+  hasDoorMethod,
   onClose,
 }: {
   method: DeliveryMethod | null
+  hasDoorMethod: boolean
   onClose: () => void
 }) {
   // La versión que se vio al abrir: si cambia en otra pestaña mientras tanto, guardar no la pisa.
   const [method] = useState(now)
+  // Sin efectivo ni POS no se paga al recoger: se muestra así, aunque guarde su marca.
+  const [hasDoor] = useState(hasDoorMethod)
   const { store } = useStoreContext()
   const refresh = useRefresh(store.id)
   const save = useSaveMethod(store.id)
   const activeId = useId()
   const readyId = useId()
   const payId = useId()
+  const doorId = useId()
   const form = useAppForm({
     defaultValues: {
       active: (method?.isActive ?? true) ? "si" : "no",
@@ -493,7 +470,15 @@ function PickupDrawer({
         closes: toClock(h.closes),
       })) as HoursRow[],
       readyIn: (method?.readyIn ?? "2h") as ReadyIn,
-      pay: (method?.acceptsPayOnDelivery ?? true) ? "si" : "no",
+      // Vacío: no hay con qué cobrar y no eligió; su marca guardada queda como está.
+      pay: hasDoor
+        ? (method?.acceptsPayOnDelivery ?? true)
+          ? "si"
+          : "no"
+        : method?.acceptsPayOnDelivery
+          ? ""
+          : "no",
+      doorMethod: "" as DoorChoice | "",
     },
     validators: {
       onSubmit: z
@@ -505,10 +490,17 @@ function PickupDrawer({
           ),
           readyIn: z.custom<ReadyIn>(),
           pay: z.string(),
+          doorMethod: z.enum(["cash", "pos", ""]),
         })
         .superRefine((v, ctx) => {
           if (!v.details.trim())
             ctx.addIssue({ code: "custom", path: ["details"], message: "Escribe la dirección" })
+          if (!hasDoor && v.pay === "si" && !v.doorMethod)
+            ctx.addIssue({
+              code: "custom",
+              path: ["doorMethod"],
+              message: "Elige con qué te pagan ahí",
+            })
           v.hours.forEach((h, i) => {
             const from = clockMinutes(h.opens)
             const to = clockMinutes(h.closes)
@@ -532,22 +524,30 @@ function PickupDrawer({
         details: value.details.trim(),
         openingHours: hoursOf(value.hours),
         readyIn: value.readyIn,
-        acceptsPayOnDelivery: value.pay === "si",
+        acceptsPayOnDelivery: value.pay !== "no",
         isActive: value.active === "si",
       }
+      const turnedOn = !hasDoor && value.pay === "si" ? value.doorMethod : ""
+      const door = turnedOn ? { doorMethod: turnedOn } : {}
       await save.mutateAsync(
         method
-          ? { id: method.id, body: methodBody(method, change) }
+          ? { id: method.id, body: { ...methodBody(method, change), ...door } }
           : {
               id: null,
-              body: { ...change, name: "Recojo en tienda", type: "OnSitePickup", cost: "free" },
+              body: {
+                ...change,
+                ...door,
+                name: "Recojo en tienda",
+                type: "OnSitePickup",
+                cost: "free",
+              },
             },
       )
       await refresh()
       saved(
         change.isActive
-          ? "Recojo guardado. Sofi ya lo dice así."
-          : "Recojo apagado. Sofi ya no lo ofrece.",
+          ? `Recojo guardado.${turnedOnText(turnedOn)} Sofi ya lo dice así.`
+          : `Recojo apagado.${turnedOnText(turnedOn)} Sofi ya no lo ofrece.`,
       )
       onClose()
     },
@@ -687,7 +687,7 @@ function PickupDrawer({
           {(field) => (
             <field.Group
               legend={<span id={payId}>Pago al recoger</span>}
-              description="Si no, la clienta paga antes de recoger."
+              description="Si no lo aceptas, la clienta paga antes de recoger."
             >
               {(control) => (
                 <RadioChips
@@ -705,11 +705,42 @@ function PickupDrawer({
             </field.Group>
           )}
         </form.AppField>
+        {hasDoor ? null : (
+          <form.Subscribe selector={(s) => s.values.pay}>
+            {(pay) =>
+              pay === "si" ? (
+                <form.AppField name="doorMethod">
+                  {(door) => (
+                    <door.Group
+                      legend={<span id={doorId}>¿Con qué te pagan ahí?</span>}
+                      description="Se enciende en Cobros al guardar, y también sirve para cobrar en «Vender»."
+                    >
+                      {(control) => (
+                        <DoorMethodChoice
+                          id={control.id}
+                          labelledBy={doorId}
+                          value={door.state.value}
+                          onChange={door.handleChange}
+                        />
+                      )}
+                    </door.Group>
+                  )}
+                </form.AppField>
+              ) : pay === "" ? (
+                <p className="text-sm text-muted-foreground">
+                  Hoy paga antes: no tienes efectivo ni POS. Al encender uno volverá a aceptar pago
+                  al recoger. Si ya no lo quieres, marca «Paga antes».
+                </p>
+              ) : null
+            }
+          </form.Subscribe>
+        )}
         <form.Subscribe selector={(s) => s.values}>
           {(v) => (
             <SofiWillSay
               topics={["pickup"]}
               draft={{
+                ...(!hasDoor && v.pay === "si" && v.doorMethod ? { doorMethod: v.doorMethod } : {}),
                 pickup: {
                   isActive: v.active === "si",
                   details: v.details.trim(),

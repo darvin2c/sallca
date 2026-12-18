@@ -198,6 +198,11 @@ siempre primero: antes que cualquier función, opción o botón.
 
 ## Datos de la tienda (lienzo «Datos de la tienda»; ADR 0244)
 
+- La pantalla muestra cómo está hoy, en tarjetas, y «Cambiar» abre solo los campos de esa tarjeta en
+  el `FormDrawer` (`SectionDrawer`), como Sofi: un dato nuevo entra en su tarjeta y en su cajón, nunca
+  como formulario abierto en la página. Soporte ve las mismas tarjetas sin «Cambiar».
+- «Así lo ve tu clienta» de Tu marca es la portada de verdad (`storefront/home-preview.tsx`, con los
+  productos de `GET /storefront/:link`): si cambia `CatalogView`, cambia con ella.
 - `GET`/`PATCH /api/stores/:id/details` (`apps/api/src/store-details.ts`): la ve y la cambia quien
   tiene `settings`; soporte solo la mira. Una sola operación con sus reglas; lo que no viene
   en el `PATCH` no se toca. Las reglas que también corren en la pantalla (regímenes, IGV, RUC,
@@ -428,7 +433,8 @@ siempre primero: antes que cualquier función, opción o botón.
   Reportes; en «Tus agentes», Sofi y Argos; al pie, Ajustes. Empieza angosto, con el nombre de cada entrada debajo de su
   icono (`iconLabels`); quien lo abre lo encuentra abierto la próxima vez. La Ayuda está en la cabecera, no en el menú. Va en el menú lo que se usa cada
   día o cada semana, lo que se busca por su nombre y lo que espera un sí; en Ajustes, lo que se configura una vez. Cada pantalla
-  está en un solo lugar, con el nombre de su título. No se quita ni se mueve una entrada sin el sí del dueño.
+  está en un solo lugar, con el nombre de su título: Sofi y Argos no van además en el índice de Ajustes, y nada de ese índice
+  saca de `/settings/…` ni de su marco (`inConfig`). No se quita ni se mueve una entrada sin el sí del dueño.
 - Configuración es `SectionNav` con los grupos de `apps/app/src/lib/settings.ts`, con nombres
   de tarea (Tu tienda, Vender, Conexiones, Tu equipo, Para ti, Tu cuenta gestorIA): cada apartado
   lo ve quien puede cambiarlo (su `needs` de `permissions.ts`), soporte mira lo que su permiso lee y
@@ -442,11 +448,15 @@ siempre primero: antes que cualquier función, opción o botón.
   datos de los primeros pasos (`setupFactsIn`), nunca marcas a mano. Lo que todavía no existe no
   viene ni se dibuja. Soporte lo mira sin Sofi ni el plan; a nadie le llegan llaves, costos ni
   datos de cobro. Una parte nueva suma su línea ahí y en `configLines`.
-- Inicio y «Lo que falta» cuentan con la misma función (`setupProgress` de
-  `apps/app/src/lib/settings.ts`), sobre los pasos del servidor y su `sells`: lo que no frena
-  la venta (invitar al equipo, Tu marca, el link de pago) se muestra, pero nunca se cuenta como
-  falta ni deja abierta la lista. Un link de pago sin pasarela no es una forma de cobrar
-  (`chargingPaymentsIn`).
+- «Lo que falta» es una sola lista (ADR 0260): los pasos, su estado y cuáles se cuentan (`sells`)
+  los dice el servidor (`setupSteps` de `onboarding.ts`) y sus palabras y enlaces están solo en
+  `apps/app/src/lib/setup-checklist.ts`; el menú, la Bandeja, Ajustes y «Lo que sabe» la muestran
+  igual. Un paso está «Listo» solo si funciona hoy (`setup-list.test.ts`): un medio que no puede
+  cobrar un pedido, un chat caído o Sofi apagada no cuentan. Lo que no frena la venta (Tu marca, el
+  RUC, el pago en línea) va en «Para vender más» y nunca se cuenta. El resumen de Ajustes cuelga de
+  `HOME_KEY`: lo que cambia un paso invalida esa clave.
+- Un interruptor no está encendido sin su requisito: si algo depende de otra cosa, se deriva de ella
+  o se elige ahí mismo, nunca se agrega otro interruptor que pueda contradecirla.
 - El buscador de Configuración no es el de Ctrl+K: es el `Combobox` común sobre `SEARCH_INDEX`
   (lo que hay dentro de cada parte, con las palabras de quien vende) y los nombres que guardó la
   tienda (`namesIndex`). Una pantalla que suma algo que se busca suma su entrada, solo de lo que
@@ -523,13 +533,13 @@ siempre primero: antes que cualquier función, opción o botón.
   pedido va en `TaskCard` y abre su cajón (abajo, «La página del pedido y su cajón»); lo demás
   («Comparar», «Responder» lo que Sofi no supo, «Ir a Caja», «Registrar una entrada»), en su línea. Una línea que depende de una
   pantalla que no existe va en `waiting` y no se dibuja.
-- Los primeros pasos (`onboarding.ts`) se marcan con lo guardado en cada apartado, nunca a
-  mano; `store_setup` guarda solo lo saltado y cuándo quedó lista, y la lista no vuelve. En
-  computadora, «Lo que falta» vive en el espacio libre del menú lateral (`setup-menu.tsx`,
-  comprimible a una línea `▾`/`▸` recordado por persona, sin repetirse en Inicio); en el celular,
-  en Inicio (`MobileSetupChecklist`), y al tocar un pendiente muestra una línea corta de ayuda en
-  el apartado (`?setup=`). Lo ve quien tiene `settings`. Mientras `CHATS_READY` siga en falso, no
-  se muestra el paso de WhatsApp (4 pasos en Perú, 3 fuera de Perú; ADR 0251).
+- Los primeros pasos (`onboarding.ts`) son «Lo que falta» (arriba): se marcan con lo que funciona hoy,
+  nunca a mano; `store_setup` guarda solo lo saltado («No la uso», a Sofi) y la lista vuelve si algo
+  deja de funcionar. En computadora vive en el espacio libre del menú lateral (`setup-menu.tsx`,
+  comprimible a una línea `▾`/`▸` recordado por persona) y en «Tu tienda» de la Bandeja
+  (`MobileSetupChecklist`); al tocar un pendiente, su apartado muestra una línea corta de ayuda
+  (`?setup=`). Lo ve quien tiene `settings`. Mientras `CHATS_READY` siga en falso, no se muestra el
+  paso de los chats (ADR 0251).
 
 ## Los pedidos (B4)
 
@@ -884,9 +894,11 @@ siempre primero: antes que cualquier función, opción o botón.
 ## El pago contra entrega (lienzo de Pedidos, tablero 12; ADR 0248)
 
 - La política de pago al recibir es de cada tienda (`store_on_delivery_policy`, Configuración ›
-  Cobros, `configuracion`): si lo acepta, el monto máximo, lo que pide adelantar con el link (nada, el
-  envío o la mitad) y si es solo para clientas con compras. En qué zonas es la marca de cada zona de
-  Entregas y quién paga el viaje, `store.failed_trip`: la pantalla los edita sin copiarlos. Por
+  Cobros, `configuracion`): el monto máximo, lo que pide adelantar con el link (nada, el
+  envío o la mitad) y si es solo para clientas con compras. No lleva interruptor (ADR 0260): se
+  acepta si hay un medio al recibir encendido (`hasDoorMethodIn`) y el lugar está marcado en Entregas.
+  Sin medio, ningún lugar se muestra como vigente aunque guarde su marca, y marcar uno deja elegir
+  Efectivo o POS ahí mismo (`turnOnDoorMethodIn`). Quién paga el viaje es `store.failed_trip`. Por
   agencia, nunca, tampoco para el equipo (gestorIA no puede seguir un cobro de la agencia): no se
   ofrece al anotar ni al cambiar, y el servidor lo rechaza (`onDeliveryBlocks`). Sin guardarla vale la
   de siempre.
@@ -1014,11 +1026,11 @@ siempre primero: antes que cualquier función, opción o botón.
   (`GET …/sofi/sources`, `sofi/sources.ts`, con las mismas consultas que `load`): entregas, cobros en
   su orden y con el nombre que puso la tienda, política, horario, contacto, local, factura,
   catálogo, promociones vigentes y lo que mira de cada clienta (sin datos de nadie). Aquí solo se
-  ve: cada grupo enlaza a su página. En naranja solo lo que falta para vender (entregas, medios de
-  pago, horario, política guardada); no tener local no falta: Sofi dice que vende por internet y
+  ve: cada grupo enlaza a su página. En naranja, lo que falta: entregas y
+  cobro salen de la lista de la tienda (`setupSteps`); horario y política son solo de Sofi; no tener local no falta: Sofi dice que vende por internet y
   envía (`storeFacts`). Un dato nuevo que Sofi lea suma su línea aquí.
 - «Probar a Sofi» es un botón arriba que abre un `DetailDrawer` (al lado si la columna está libre,
-  encima si no, a pantalla completa en el teléfono; `?test=open` y `?setup=sofi` lo abren). Lo que
+  encima si no, a pantalla completa en el teléfono; `?test=open` lo abre). Lo que
   se ve no usa palabras de un solo rubro: «talla» solo con la política de calzado o ropa.
 - Las reglas fijas de Sofi (`SOFI_RULES`) no traen ejemplos de un solo país (moneda, medios de pago,
   documentos, lugares): lo de la tienda le llega en sus datos. Se presenta con el nombre público de

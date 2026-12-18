@@ -7,24 +7,9 @@ import {
   greeting,
   listText,
   longDay,
-  type SetupFacts,
   sameText,
-  stepView,
   type ToDoItem,
 } from "./home"
-
-const STORE = { name: "Calzados Rosa", timeZone: "America/Lima" }
-const FACTS: SetupFacts = {
-  country: "PE",
-  taxRegime: null,
-  productsWithStock: 18,
-  payments: ["Yape", "Plin", "Efectivo al recibir"],
-  deliveries: ["Reparto en Lima", "Recojo en tienda"],
-  chats: null,
-  triedSofi: false,
-  members: 1,
-  invitations: 0,
-}
 
 describe("el saludo y el día, con la hora de la tienda", () => {
   it("saluda según la hora de Lima, aunque el equipo esté en otra", () => {
@@ -41,30 +26,7 @@ describe("el saludo y el día, con la hora de la tienda", () => {
   })
 })
 
-describe("los primeros pasos", () => {
-  it("cada paso dice cómo va con lo guardado y lleva a su apartado", () => {
-    expect(stepView("details", "hecho", FACTS, STORE)).toEqual({
-      title: "Datos de la tienda",
-      detail: "Calzados Rosa · Perú · hora de Lima",
-      action: { label: "Revisar", path: "/settings/details" },
-    })
-    expect(stepView("catalog", "hecho", FACTS, STORE).detail).toBe("18 productos con su stock.")
-    expect(stepView("payments", "hecho", FACTS, STORE).detail).toBe(
-      "Yape, Plin y Efectivo al recibir",
-    )
-    expect(stepView("team", "falta", FACTS, STORE).action).toEqual({
-      label: "Invitar",
-      path: "/settings/team",
-    })
-    expect(stepView("sofi", "falta", FACTS, STORE).action?.path).toBe("/sofi")
-  })
-
-  it("los chats todavía no se pueden conectar: dicen «Muy pronto» y no llevan a ningún lado", () => {
-    const chats = stepView("chats", "pronto", FACTS, STORE)
-    expect(chats.action).toBeNull()
-    expect(chats.detail).toContain("Muy pronto")
-  })
-
+describe("las listas", () => {
   it("junta los nombres como se dicen", () => {
     expect(listText([])).toBe("")
     expect(listText(["Yape"])).toBe("Yape")

@@ -283,6 +283,7 @@ export function answerOf(config: DeliveryConfig, question: string, currency: str
       onDeliveryPolicy,
       {
         deliveryType: "OnSitePickup",
+        doorMethod: config.doorMethod,
         place: pickup.name,
         placeAccepts: pickup.acceptsPayOnDelivery,
         totalCents: 0,
@@ -293,7 +294,7 @@ export function answerOf(config: DeliveryConfig, question: string, currency: str
     )
     return answer(pickupLine(pickup, pickupCheck.ok), [
       {
-        text: `Lo dice porque en Recojo en tienda pusiste ${pickup.details || pickup.name}${pickup.openingHours.length ? `, ${pickup.openingHours.map(hoursWords).join(" y ")}` : ""}${pickup.readyIn ? `, listo ${READY_WORDS[pickup.readyIn]}` : ""} y ${pickup.acceptsPayOnDelivery ? (pickupCheck.ok ? "pago al recoger" : "pago al recoger (apagado en Cobros)") : "pago antes"}.`,
+        text: `Lo dice porque en Recojo en tienda pusiste ${pickup.details || pickup.name}${pickup.openingHours.length ? `, ${pickup.openingHours.map(hoursWords).join(" y ")}` : ""}${pickup.readyIn ? `, listo ${READY_WORDS[pickup.readyIn]}` : ""} y ${pickup.acceptsPayOnDelivery ? (pickupCheck.ok ? "pago al recoger" : "pago antes, porque en Cobros no tienes Efectivo ni POS") : "pago antes"}.`,
         ...PICKUP,
       },
     ])
@@ -404,6 +405,7 @@ export function answerOf(config: DeliveryConfig, question: string, currency: str
       onDeliveryPolicy,
       {
         deliveryType: "DeliveryModeOwnFleet",
+        doorMethod: config.doorMethod,
         place: name,
         placeAccepts: reach.payOnDelivery,
         totalCents: 0,
@@ -414,7 +416,7 @@ export function answerOf(config: DeliveryConfig, question: string, currency: str
     )
     if (!check.ok && check.code === "apagado")
       return answer("Por ahora la tienda no cobra al recibir: se paga antes de la entrega.", [
-        { text: "Lo dice porque el pago al recibir está apagado en Cobros." },
+        { text: "Lo dice porque en Cobros no tienes Efectivo ni POS encendido." },
       ])
     const cap = onDeliveryPolicy.maxCents ? `, hasta ${money(onDeliveryPolicy.maxCents)}` : ""
     const who = onDeliveryPolicy.onlyReturning ? " (solo para clientas que ya compraron)" : ""
@@ -580,6 +582,8 @@ export const deliveryDraft = z
         payZones: z.array(z.string().max(60)).max(30),
       })
       .optional(),
+    /** Con qué se cobraría en la puerta, elegido en el cajón y sin encender todavía. */
+    doorMethod: z.enum(["cash", "pos"]).optional(),
     pickup: z
       .object({
         isActive: z.boolean(),
@@ -696,7 +700,9 @@ export function withDraft(
         ),
       }))
   }
-  return { ...config, methods, failedTrip, slots }
+  // El medio elegido en el cajón ya cuenta: «Así lo dirá Sofi» es como quedará al guardar.
+  const doorMethod = config.doorMethod || draft.doorMethod !== undefined
+  return { ...config, methods, failedTrip, slots, doorMethod }
 }
 
 /* ------------------------------------------------------------------------- las rutas */
@@ -795,6 +801,7 @@ export async function tryAddress(
           onDeliveryPolicy,
           {
             deliveryType: "DeliveryModeOwnFleet",
+            doorMethod: config.doorMethod,
             place: facts.where.name ?? reach.zone.name,
             placeAccepts: reach.payOnDelivery,
             totalCents: 0,
@@ -808,6 +815,7 @@ export async function tryAddress(
             onDeliveryPolicy,
             {
               deliveryType: "ParcelService",
+              doorMethod: config.doorMethod,
               place: facts.where.province ?? facts.where.name,
               placeAccepts: false,
               totalCents: 0,
@@ -850,7 +858,7 @@ export async function tryAddress(
         ok: Boolean(onDeliveryCheck?.ok),
         code: onDeliveryCheck && !onDeliveryCheck.ok ? onDeliveryCheck.code : null,
         rule: onDeliveryCheck?.rule ?? null,
-        policyEnabled: onDeliveryPolicy.enabled,
+        hasDoorMethod: config.doorMethod,
         maxCents: onDeliveryPolicy.maxCents,
         onlyReturning: onDeliveryPolicy.onlyReturning,
       },

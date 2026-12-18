@@ -4,15 +4,16 @@ import { Link, useLocation } from "@tanstack/react-router"
 import { Check, ChevronRight } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { api, type MyStore } from "./lib/api"
-import { HOME_KEY, type StoreHome } from "./lib/home"
+import { HOME_KEY, type StoreHome, SUMMARY_KEY } from "./lib/home"
+import { type ConfigOverview, type ToDoItem, toDoItems } from "./lib/settings"
 import {
-  buildSetupChecklist,
-  type ChecklistItem,
-  checklistProgress,
-  isChecklistItemActive,
+  isSetupItemActive,
   markReadyToastShown,
   readChecklistCollapsed,
+  type SetupItem,
   saveChecklistCollapsed,
+  setupItems,
+  setupProgress,
   wasReadyToastShown,
 } from "./lib/setup-checklist"
 
@@ -22,7 +23,9 @@ import {
  * - Lo ve solo quien puede completarlo (`settings`: Dueño y Administrador).
  * - Se comprime a una línea con `▾` y se abre con `▸`, recordando cómo lo dejó cada persona.
  * - En pantallas bajas, la lista se desplaza dentro de su caja sin tapar el menú ni el trabajo.
- * - Cuando no queda nada, desaparece y avisa una sola vez «Tu tienda está lista para vender».
+ * - Cuando ya puede vender, avisa una sola vez «Tu tienda está lista para vender» y la lista pasa a
+ *   «Para vender más», la de Ajustes, hasta que no quede nada. Si algo deja de funcionar, vuelve lo
+ *   que falta: es la misma lista de Ajustes (`setupItems`).
  * - En el celular (< md), vive arriba en Inicio (`MobileSetupChecklist`), sin repetirse en
  *   computadora (decisión B).
  */
@@ -35,32 +38,63 @@ export function useStoreChecklist(store: MyStore, userId: string) {
     enabled: canConfigure,
     staleTime: 30_000,
   })
-  const facts = home.data?.setup?.facts ?? null
-  const items = facts ? buildSetupChecklist(facts, store) : []
-  const progress = checklistProgress(items)
+  const setup = home.data?.setup
+  const items = setup ? setupItems(setup.steps, setup.facts) : []
+  const complete = setup === null
   // La tienda que se vio con pendientes: al cambiar de tienda no se avisa por la anterior.
   const hadPending = useRef<string | null>(null)
 
   useEffect(() => {
-    if (!canConfigure || !facts) return
-    if (!progress.complete) {
-      hadPending.current = store.id
+    if (!canConfigure) return
+    if (!complete) {
+      if (setup) hadPending.current = store.id
       return
     }
     if (hadPending.current === store.id && !wasReadyToastShown(userId, store.id)) {
       markReadyToastShown(userId, store.id)
       toast.success("Tu tienda está lista para vender")
     }
-  }, [canConfigure, facts, progress.complete, userId, store.id])
+  }, [canConfigure, setup, complete, userId, store.id])
 
-  if (!canConfigure || !facts || progress.complete) return null
-  return { items, progress }
+  if (!canConfigure || items.length === 0) return null
+  return { items, progress: setupProgress(items) }
+}
+
+/** «Para vender más», con lo mismo que Ajustes: solo si ya puede vender y todavía queda algo. */
+function useSellMore(store: MyStore) {
+  const home = useQuery({
+    queryKey: HOME_KEY(store.id),
+    queryFn: () => api<StoreHome>(`/api/stores/${store.id}/home`),
+    enabled: store.permissions.includes("settings"),
+    staleTime: 30_000,
+  })
+  const overview = useQuery({
+    queryKey: SUMMARY_KEY(store.id),
+    queryFn: () => api<ConfigOverview>(`/api/stores/${store.id}/settings/summary`),
+    enabled: store.permissions.includes("settings") && home.data?.setup === null,
+  })
+  if (home.data?.setup !== null || !overview.data) return null
+  const { more } = toDoItems(overview.data, store)
+  const left = more.filter((item) => item.state === "opcional").length
+  return left > 0
+    ? { items: more, progress: { done: more.length - left, total: more.length } }
+    : null
 }
 
 /**
  * Con el menú angosto la lista no cabe: queda cuánto falta, y tocarlo abre el menú con ella.
  */
-function RailSetup({ done, total, onOpen }: { done: number; total: number; onOpen: () => void }) {
+function RailSetup({
+  title,
+  done,
+  total,
+  onOpen,
+}: {
+  title: string
+  done: number
+  total: number
+  onOpen: () => void
+}) {
   const { setOpen } = useSidebar()
   return (
     <button
@@ -69,10 +103,10 @@ function RailSetup({ done, total, onOpen }: { done: number; total: number; onOpe
         onOpen()
         setOpen(true)
       }}
-      aria-label={`Lo que falta: ${done} de ${total}. Abrir la lista`}
+      aria-label={`${title}: ${done} de ${total}. Abrir la lista`}
       className="mx-auto hidden w-[72px] flex-col items-center gap-1 rounded-xl border border-primary/25 bg-primary-soft/60 px-1 py-1.5 text-center text-[11px] leading-[14px] transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:group-data-[collapsible=icon]:flex"
     >
-      <span className="font-medium">Lo que falta</span>
+      <span className="font-medium">{title}</span>
       <span className="font-semibold text-primary tabular-nums">
         {done} de {total}
       </span>
@@ -82,7 +116,10 @@ function RailSetup({ done, total, onOpen }: { done: number; total: number; onOpe
 
 /** Bloque del menú lateral en computadora (en el riel angosto, `RailSetup`; en celular, no va). */
 export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userId: string }) {
-  const data = useStoreChecklist(store, userId)
+  const missing = useStoreChecklist(store, userId)
+  const more = useSellMore(store)
+  const data = missing ?? more
+  const title = missing ? "Lo que falta" : "Para vender más"
   const { pathname } = useLocation()
   const [collapsed, setCollapsed] = useState(() => readChecklistCollapsed(userId))
 
@@ -106,6 +143,7 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
 
   const rail = (
     <RailSetup
+      title={title}
       done={progress.done}
       total={progress.total}
       onOpen={() => {
@@ -123,12 +161,12 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
             type="button"
             onClick={toggle}
             aria-expanded={false}
-            aria-label="Abrir lo que falta"
+            aria-label={`Abrir: ${title}`}
             className="flex w-full flex-col gap-1.5 rounded-xl border border-primary/25 bg-primary-soft/60 px-2.5 py-2 text-left transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
               <span className="truncate">
-                Lo que falta{" "}
+                {title}{" "}
                 <span className="ml-1 font-semibold text-primary">
                   {progress.done} de {progress.total}
                 </span>
@@ -153,12 +191,12 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
     <>
       {rail}
       <section
-        aria-label="Lo que falta"
+        aria-label={title}
         className="hidden flex-col gap-1.5 rounded-xl border border-primary/25 bg-primary-soft/60 px-2.5 pt-2.5 pb-2 group-data-[collapsible=icon]:hidden md:flex"
       >
         <div className="flex items-center justify-between gap-1 px-0.5">
           <span className="text-xs font-semibold text-foreground">
-            Lo que falta{" "}
+            {title}{" "}
             <span className="ml-1 font-semibold text-primary">
               {progress.done} de {progress.total}
             </span>
@@ -167,7 +205,7 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
             type="button"
             onClick={toggle}
             aria-expanded={true}
-            aria-label="Comprimir lo que falta"
+            aria-label={`Comprimir: ${title}`}
             className="flex size-7 items-center justify-center rounded-md text-sm text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span aria-hidden>▾</span>
@@ -185,7 +223,7 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
               key={item.id}
               item={item}
               storeId={store.id}
-              active={isChecklistItemActive(item, inside)}
+              active={item.state === "falta" && isSetupItemActive(item, inside)}
             />
           ))}
         </ul>
@@ -234,34 +272,35 @@ function ChecklistRow({
   storeId,
   active,
 }: {
-  item: ChecklistItem
+  item: SetupItem | ToDoItem
   storeId: string
   active: boolean
 }) {
+  const done = item.state !== "falta" && item.state !== "opcional"
   const check = (
     <span
       aria-hidden
       className={cn(
         "flex size-4.5 shrink-0 items-center justify-center rounded-full border transition-colors",
-        item.done ? "border-success bg-success text-white" : "border-border bg-card",
+        done ? "border-success bg-success text-white" : "border-border bg-card",
       )}
     >
-      {item.done ? <Check className="size-3" strokeWidth={3} /> : null}
+      {done ? <Check className="size-3" strokeWidth={3} /> : null}
     </span>
   )
-  if (item.done || !item.path) {
+  if (done) {
     return (
       <li className="flex min-h-9 items-center gap-2 rounded-lg px-1.5 py-1 text-xs text-muted-foreground line-through">
         {check}
-        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+        <span className="min-w-0 flex-1 truncate">{item.title}</span>
       </li>
     )
   }
   return (
     <li>
       <Link
-        to={`/s/${storeId}${item.path}`}
-        search={{ setup: item.id }}
+        to={`/s/${storeId}${item.action.path}`}
+        search={item.state === "falta" ? { setup: item.id } : {}}
         className={cn(
           "flex min-h-10 items-center gap-2 rounded-lg px-1.5 py-1 text-xs leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           active
@@ -270,7 +309,7 @@ function ChecklistRow({
         )}
       >
         {check}
-        <span className="min-w-0 flex-1">{item.label}</span>
+        <span className="min-w-0 flex-1">{item.title}</span>
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       </Link>
     </li>
@@ -291,7 +330,7 @@ export function SetupStepHint({
   if (!data || !stepId) return null
   const index = data.items.findIndex((item) => item.id === stepId)
   const item = index >= 0 ? data.items[index] : undefined
-  if (!item || item.done || !item.hint) return null
+  if (!item || item.state !== "falta") return null
   return (
     <div
       role="status"

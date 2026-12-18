@@ -33,6 +33,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { MoneyInput } from "./fields"
 import { improveText } from "./lib/ai"
 import { api } from "./lib/api"
+import { HOME_KEY } from "./lib/home"
 import {
   COST_OPTIONS,
   CREDIT_MONTHS_OPTIONS,
@@ -268,7 +269,7 @@ function useSavePolicy() {
 /** Lo guardado se ve al momento aquí, en el resumen de Ajustes y en lo que sabe Sofi. */
 function afterSave(queryClient: QueryClient, storeId: string, result: PolicyScreen) {
   queryClient.setQueryData(policyKey(storeId), result)
-  void queryClient.invalidateQueries({ queryKey: ["configuracion-resumen", storeId] })
+  void queryClient.invalidateQueries({ queryKey: HOME_KEY(storeId) })
   void queryClient.invalidateQueries({ queryKey: ["sofi-fuentes", storeId] })
 }
 
@@ -1064,7 +1065,7 @@ export function PartDrawer({
                   description={
                     screen.ways.courier
                       ? "En un cambio, tu repartidor lleva lo nuevo y recoge lo anterior en el mismo viaje."
-                      : "No tienes reparto propio en Entregas."
+                      : "No tienes reparto propio en Formas de entrega."
                   }
                   checked={values.byCourier}
                   disabled={!screen.ways.courier && !values.byCourier}
@@ -1077,7 +1078,9 @@ export function PartDrawer({
                 />
                 <CheckRow
                   label="Lo manda por una empresa de envíos"
-                  description={screen.ways.parcel ? undefined : "No la tienes en Entregas."}
+                  description={
+                    screen.ways.parcel ? undefined : "No la tienes en Formas de entrega."
+                  }
                   checked={values.byAgency}
                   disabled={!screen.ways.parcel && !values.byAgency}
                   onChange={(on) => set("byAgency", on)}
@@ -1090,10 +1093,10 @@ export function PartDrawer({
                 params={{ id: store.id }}
                 className="min-h-11 content-center text-sm underline"
               >
-                Agregar una forma de entrega en Entregas
+                Agregar en Formas de entrega
               </Link>
             ) : null}
-            <Locked>Solo se ofrecen las formas de devolver que tienes en Entregas.</Locked>
+            <Locked>Solo se ofrecen las formas de devolver que tienes en Formas de entrega.</Locked>
           </>
         ) : null}
 

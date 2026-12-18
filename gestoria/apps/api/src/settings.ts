@@ -28,7 +28,14 @@ import { checkZonesIn, shipPointOf, type ZoneSent, zoneInput, zonesProblem } fro
 import { fitProposalsIn } from "./fit-learning.js"
 import { chargingPaymentsIn, setupFactsIn, setupSteps, skippedStepsIn } from "./onboarding.js"
 import { linkStateIn } from "./payment-gateway.js"
-import { checksCci, MAX_METHODS, patchOf, paymentMethodsIn } from "./payment-methods.js"
+import {
+  checksCci,
+  doorMethodInput,
+  MAX_METHODS,
+  patchOf,
+  paymentMethodsIn,
+  turnOnDoorMethodIn,
+} from "./payment-methods.js"
 import { can } from "./permissions.js"
 import { returnPolicyIn } from "./return-cases.js"
 import { inStore, StoreError } from "./stores.js"
@@ -145,16 +152,35 @@ const deliveryChange = patchOf(deliveryInput)
  * pestaña u otra persona: el servidor lo rechaza (`staleProblem`). Encender o apagar no la pide.
  */
 export const deliveryPatch = z.unknown().transform((raw, ctx) => {
-  const { version, ...rest } =
-    typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {}
+  const {
+    version,
+    doorMethod: door,
+    ...rest
+  } = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {}
   const result = deliveryChange.safeParse(rest)
   if (!result.success) {
     for (const issue of result.error.issues)
       ctx.addIssue({ code: "custom", message: issue.message, path: issue.path })
     return z.NEVER
   }
-  return { change: result.data, version: typeof version === "string" ? version : null }
+  return {
+    change: result.data,
+    version: typeof version === "string" ? version : null,
+    doorMethod: doorMethodInput.catch(null).parse(door),
+  }
 })
+
+/** Una forma de entrega nueva y, si acepta pago al recoger y no había con qué, con qué se cobra. */
+export const deliveryCreate = z
+  .object({ doorMethod: doorMethodInput })
+  .loose()
+  .transform(({ doorMethod, ...rest }, ctx) => {
+    const result = deliveryInput.safeParse(rest)
+    if (result.success) return { input: result.data, doorMethod }
+    for (const issue of result.error.issues)
+      ctx.addIssue({ code: "custom", message: issue.message, path: issue.path })
+    return z.NEVER
+  })
 
 /** Lo que se dice cuando lo que se tenía a la vista ya cambió. */
 export const STALE_MESSAGE =
@@ -226,9 +252,10 @@ export async function createDelivery(
   appDb: Db,
   person: Person,
   storeId: string,
-  input: z.infer<typeof deliveryInput>,
+  { input, doorMethod }: z.infer<typeof deliveryCreate>,
 ) {
   return inStore(appDb, person, storeId, "settings", async (tx) => {
+    await turnOnDoorMethodIn(tx, storeId, doorMethod, person.userId)
     await underLimit(tx, storeDeliveryMethod, storeId)
     const zones = await checkZonesIn(tx, storeId, null, input.zones)
     const [row] = await tx
@@ -251,7 +278,7 @@ export async function updateDelivery(
   person: Person,
   storeId: string,
   id: string,
-  { change: patch, version }: z.infer<typeof deliveryPatch>,
+  { change: patch, version, doorMethod }: z.infer<typeof deliveryPatch>,
 ) {
   idOf(id, "forma de entrega")
   return inStore(appDb, person, storeId, "settings", async (tx) => {
@@ -259,6 +286,7 @@ export async function updateDelivery(
     // La forma entera (no solo encender o apagar) se guarda solo sobre la versión que se vio.
     if ("type" in patch && (version === null || Date.parse(version) !== before.updatedAt.getTime()))
       throw staleProblem()
+    await turnOnDoorMethodIn(tx, storeId, doorMethod, person.userId)
     const set =
       "zones" in patch
         ? { ...patch, zones: await checkZonesIn(tx, storeId, id, patch.zones) }
@@ -435,7 +463,7 @@ export async function configOverview(appDb: Db, person: Person, storeId: string,
   return inStore(appDb, person, storeId, "store.view", async (tx, seat) => {
     if (!can(seat, "settings") && seat !== "support")
       throw new StoreError(403, "FORBIDDEN", "Tu rol en esta tienda no permite hacerlo")
-    const facts = await setupFactsIn(tx, storeId, now)
+    const facts = await setupFactsIn(tx, storeId, now, seat)
     const steps = setupSteps(facts, await skippedStepsIn(tx, storeId))
     const [shop] = await tx
       .select({
@@ -459,7 +487,7 @@ export async function configOverview(appDb: Db, person: Person, storeId: string,
       .from(product)
       .where(eq(product.storeId, storeId))
     // Los medios con que se cobra (sin el link si no hay pasarela).
-    const { payments } = await chargingPaymentsIn(tx, storeId)
+    const payments = await chargingPaymentsIn(tx, storeId, now)
     // Solo si está conectada, con qué, en qué modo y si sirve: la cuenta y sus llaves nunca
     // salen de aquí.
     const gateway = await linkStateIn(tx, storeId, now)
@@ -524,12 +552,13 @@ export async function configOverview(appDb: Db, person: Person, storeId: string,
     // El WhatsApp conectado: solo su número, para quien lo cambia (la clave nunca sale de aquí).
     const [whatsapp] = seesSofi
       ? await tx
-          .select({ displayNumber: storeWhatsapp.displayNumber })
+          .select({ displayNumber: storeWhatsapp.displayNumber, lostAt: storeWhatsapp.lostAt })
           .from(storeWhatsapp)
           .where(eq(storeWhatsapp.storeId, storeId))
       : []
     return {
       steps,
+      facts,
       // Cómo dijo que paga sus impuestos (Datos de la tienda): solo el régimen, nunca el RUC.
       fiscal: { country: shop?.country ?? null, taxRegime: shop?.taxRegime ?? null },
       brand: {
@@ -583,7 +612,9 @@ export async function configOverview(appDb: Db, person: Person, storeId: string,
           }
         : null,
       plan: can(seat, "plan") ? await planLineIn(tx, storeId) : null,
-      whatsapp: seesSofi ? { displayNumber: whatsapp?.displayNumber ?? null } : null,
+      whatsapp: seesSofi
+        ? { displayNumber: whatsapp?.displayNumber ?? null, lost: Boolean(whatsapp?.lostAt) }
+        : null,
     }
   })
 }

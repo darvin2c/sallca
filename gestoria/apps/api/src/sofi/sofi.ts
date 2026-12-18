@@ -24,7 +24,6 @@ import { deliveryPriceOf } from "../delivery.js"
 import type { Storage } from "../files.js"
 import { chargingPaymentsIn } from "../onboarding.js"
 import type { LinkDeps } from "../orders.js"
-import { chargesOrders, linkStateIn } from "../payment-gateway.js"
 import { NEGOTIATED_PRICE_MS } from "../pricing.js"
 import { COLLECTION_RANK } from "../settings.js"
 import { holdUntil } from "../stock-holds.js"
@@ -442,10 +441,10 @@ async function load(
       .orderBy(asc(storeDeliveryMethod.createdAt))
     // Lo que ofrece: los mismos medios con que se cobra que cuenta Ajustes. El link, solo si
     // la pasarela cobra de verdad (no en modo prueba ni sin permiso).
-    const linked = chargesOrders(await linkStateIn(tx, storeId))
-    const payments = (await chargingPaymentsIn(tx, storeId)).payments
-      .filter((p) => p.collection !== "link" || linked)
-      .sort((a, b) => COLLECTION_RANK[a.collection] - COLLECTION_RANK[b.collection])
+    const payments = (await chargingPaymentsIn(tx, storeId)).sort(
+      (a, b) => COLLECTION_RANK[a.collection] - COLLECTION_RANK[b.collection],
+    )
+    const doorMethod = payments.some((p) => p.collection === "on_delivery")
     const orders = await tx
       .select()
       .from(saleOrder)
@@ -550,11 +549,13 @@ async function load(
               : "free"
       const free =
         !zoned && d.freeFromCents ? `; gratis desde ${say(d.freeFromCents)} de compra` : ""
-      const door = zoned
-        ? "pago al recibir según la zona (view_shipping)"
-        : d.acceptsPayOnDelivery
-          ? "acepta pago al recibir"
-          : "no acepta pago al recibir"
+      const door = !doorMethod
+        ? "no acepta pago al recibir"
+        : zoned
+          ? "pago al recibir según la zona (view_shipping)"
+          : d.acceptsPayOnDelivery
+            ? "acepta pago al recibir"
+            : "no acepta pago al recibir"
       // Por agencia: con qué agencias y quién paga el flete (view_shipping dice qué pedirle).
       const parcel =
         d.type === "ParcelService"

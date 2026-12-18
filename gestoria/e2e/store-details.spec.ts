@@ -48,7 +48,7 @@ async function fits(page: Page, touch: boolean) {
   expect(wide, "la página no se desborda a lo ancho").toBe(true)
   if (!touch) return
   const small = await page.evaluate(() => {
-    const form = document.querySelector('form[aria-label="Datos de la tienda"]')
+    const form = document.querySelector('[role="dialog"] form') ?? document.querySelector("main")
     const targets = form?.querySelectorAll<HTMLElement>(
       'input:not([type="radio"]):not([type="hidden"]), button:not([role="radio"]), a, label:has([role="radio"])',
     )
@@ -65,18 +65,36 @@ async function fits(page: Page, touch: boolean) {
   expect(small, "nada mide menos de 44 px").toEqual([])
 }
 
-const form = (page: Page) => page.getByRole("form", { name: "Datos de la tienda" })
-const bar = (page: Page) => page.getByRole("region", { name: "Cambios sin guardar" })
+type Card = "Tu negocio" | "Impuestos" | "Contacto" | "Atención y local" | "Pedidos"
+const TITLES: Record<Card, string> = {
+  "Tu negocio": "Cambiar tu negocio",
+  Impuestos: "Cambiar tus impuestos",
+  Contacto: "Cambiar tu contacto",
+  "Atención y local": "Cambiar tu horario",
+  Pedidos: "Cambiar tus pedidos",
+}
+const card = (page: Page, name: Card) => page.getByRole("region", { name, exact: true })
 
-async function save(page: Page) {
-  await bar(page).getByRole("button", { name: "Guardar" }).click()
+/** «Cambiar» (o «Completar») de una tarjeta: abre solo sus campos. */
+async function change(page: Page, name: Card) {
+  await card(page, name)
+    .getByRole("button", { name: /^(Cambiar|Completar):/ })
+    .click()
+  const drawer = surface(page, TITLES[name])
+  await expect(drawer).toBeVisible()
+  return drawer
+}
+
+async function save(page: Page, name: Card) {
+  const drawer = surface(page, TITLES[name])
+  await drawer.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Datos de la tienda guardados").first()).toBeVisible()
-  await expect(bar(page)).toHaveCount(0)
+  await expect(drawer).toHaveCount(0)
 }
 
 async function openData(page: Page) {
   await page.goto(`/s/${storeId}/settings/details`)
-  await expect(form(page)).toBeVisible()
+  await expect(card(page, "Tu negocio")).toBeVisible()
 }
 
 test.beforeAll(async () => {
@@ -113,18 +131,20 @@ test("en el celular: sin RUC no se separa nada y se guarda una sola vez", async 
   )
   await shot(page, "390-settings-overview")
   await openData(page)
-  await expect(page.getByText("Elige una opción y te muestro")).toBeVisible()
-  await expect(bar(page)).toHaveCount(0)
-  await fits(page, true)
+  await expect(card(page, "Impuestos").getByText("Todavía no dices si tienes")).toBeVisible()
   await shot(page, "390-new-store")
+  await change(page, "Impuestos")
+  await expect(page.getByText("Elige una opción y te muestro")).toBeVisible()
+  await fits(page, true)
   await page.getByRole("radio", { name: "Todavía no tengo RUC" }).click()
   await expect(page.getByText("Tu precio final.")).toBeVisible()
   await expect(page.getByText("Siempre con IGV")).toHaveCount(0)
   await expect(page.getByText("Sin separar impuestos.")).toBeVisible()
-  await expect(bar(page)).toBeVisible()
-  await shot(page, "390-no-ruc")
-  await save(page)
+  await shot(page, "390-no-ruc", false)
+  await save(page, "Impuestos")
   await page.reload()
+  await expect(card(page, "Impuestos").getByText("Todavía no tienes RUC")).toBeVisible()
+  await change(page, "Impuestos")
   await expect(page.getByRole("radio", { name: "Todavía no tengo RUC" })).toBeChecked()
 })
 
@@ -133,6 +153,7 @@ test("en el celular: el RUC se revisa, la empresa no ve Nuevo RUS y el ejemplo s
 }) => {
   await page.setViewportSize(PHONE)
   await openData(page)
+  const drawer = await change(page, "Impuestos")
   await page.getByRole("radio", { name: "Sí, tengo RUC" }).click()
   const ruc = page.getByRole("textbox", { name: "Tu RUC" })
   await ruc.fill("2010004721")
@@ -141,20 +162,21 @@ test("en el celular: el RUC se revisa, la empresa no ve Nuevo RUS y el ejemplo s
   await expect(page.getByText(/Ese RUC no existe/)).toBeVisible()
   await shot(page, "390-bad-ruc")
   // Con la última cifra mala no guarda, y lo dice en su campo.
-  await bar(page).getByRole("button", { name: "Guardar" }).click()
+  await drawer.getByRole("button", { name: "Guardar" }).click()
   await expect(ruc).toBeFocused()
   await expect(page.getByText("Datos de la tienda guardados")).toHaveCount(0)
   await ruc.fill("20100047218")
   await expect(page.getByText("Empresa (RUC 20)")).toBeVisible()
   await expect(page.getByRole("radio", { name: "Nuevo RUS" })).toHaveCount(0)
   // Sin régimen no guarda.
-  await bar(page).getByRole("button", { name: "Guardar" }).click()
+  await drawer.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText(/Elige tu régimen: con él/)).toBeVisible()
   await page.getByRole("button", { name: "¿No sabes cuál es el tuyo?" }).click()
-  const help = surface(page, "¿Cuál es mi régimen?")
+  const help = page.getByRole("region", { name: "¿Cuál es mi régimen?" })
   await expect(help.getByText("Régimen General")).toBeVisible()
   await shot(page, "390-regimes", false)
-  await help.getByRole("button", { name: "Cerrar" }).first().click()
+  await page.getByRole("button", { name: "¿No sabes cuál es el tuyo?" }).click()
+  await expect(help).toHaveCount(0)
   await page.getByRole("radio", { name: "MYPE Tributario" }).click()
   const legal = page.getByRole("textbox", { name: /^Razón social/ })
   await legal.fill("Brillo Natural S.A.C.")
@@ -165,53 +187,64 @@ test("en el celular: el RUC se revisa, la empresa no ve Nuevo RUS y el ejemplo s
   await expect(page.getByText("Con el IGV incluido.")).toBeVisible()
   await expect(page.getByText("IGV (18 %)").first()).toBeVisible()
   await fits(page, true)
-  await shot(page, "390-with-ruc")
-  await save(page)
+  await shot(page, "390-with-ruc", false)
+  await save(page, "Impuestos")
+  await expect(card(page, "Impuestos").getByText("MYPE Tributario")).toBeVisible()
 })
 
 test("en el celular: letras, contacto y moneda mientras no vende", async ({ page }) => {
   await page.setViewportSize(PHONE)
   await openData(page)
+  await change(page, "Pedidos")
   await page.getByRole("button", { name: /^Usar «BN»/ }).click()
-  await expect(page.getByText("BN-0001").last()).toBeVisible()
+  await save(page, "Pedidos")
+  await expect(card(page, "Pedidos").getByText("BN-0001")).toBeVisible()
+  const contact = await change(page, "Contacto")
   await page.getByRole("textbox", { name: "WhatsApp de ventas" }).fill("999 000 123")
   await page.getByRole("textbox", { name: "Instagram" }).fill("brillo natural")
-  await bar(page).getByRole("button", { name: "Guardar" }).click()
+  await contact.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Escribe solo tu usuario, como @tutienda.")).toBeVisible()
   await page.getByRole("textbox", { name: "Instagram" }).fill("@brillonatural")
-  await save(page)
+  await save(page, "Contacto")
+  const business = await change(page, "Tu negocio")
   await choose(page.getByRole("combobox", { name: "Moneda de tu tienda" }), /^Dólares/)
   await expect(page.getByText("no se convierten solos")).toBeVisible()
-  await shot(page, "390-currency-warning")
-  await bar(page).getByRole("button", { name: "Guardar" }).click()
+  await shot(page, "390-currency-warning", false)
+  await business.getByRole("button", { name: "Guardar" }).click()
   const confirm = page.getByRole("alertdialog")
   await expect(confirm).toContainText("¿Cambiar la moneda a")
   await shot(page, "390-currency-confirm", false)
   await confirm.getByRole("button", { name: "Mejor no" }).click()
-  await expect(bar(page)).toBeVisible()
-  await bar(page).getByRole("button", { name: "Guardar" }).click()
+  await expect(business).toBeVisible()
+  await business.getByRole("button", { name: "Guardar" }).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Cambiar moneda" }).click()
   await expect(page.getByText(/La moneda ahora es/)).toBeVisible()
   await expect(page.getByRole("link", { name: "Revisar mis precios" })).toBeVisible()
   await shot(page, "390-currency-done")
   // Vuelve a soles: sigue sin ventas.
+  await change(page, "Tu negocio")
   await choose(page.getByRole("combobox", { name: "Moneda de tu tienda" }), /^Soles/)
-  await bar(page).getByRole("button", { name: "Guardar" }).click()
+  await business.getByRole("button", { name: "Guardar" }).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Cambiar moneda" }).click()
-  await expect(bar(page)).toHaveCount(0)
+  await expect(business).toHaveCount(0)
 })
 
 test("salir sin guardar pregunta", async ({ page }) => {
   await page.setViewportSize(DESKTOP)
   await openData(page)
+  const contact = await change(page, "Contacto")
   await page.getByRole("textbox", { name: "Correo de la tienda" }).fill("ventas@brillo.test")
   await page.getByRole("link", { name: "Tu marca", exact: true }).first().click()
   const ask = page.getByRole("alertdialog")
   await expect(ask).toBeVisible()
   await ask.getByRole("button", { name: /Seguir|Quedarme|Cancelar/ }).click()
   await expect(page).toHaveURL(/\/settings\/details$/)
-  await bar(page).getByRole("button", { name: "Descartar" }).click()
-  await expect(bar(page)).toHaveCount(0)
+  await contact.getByRole("button", { name: "Cancelar" }).click()
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: /Descartar|Salir/ })
+    .click()
+  await expect(contact).toHaveCount(0)
 })
 
 test("con la primera venta: moneda fija, IGV y letras en el pedido, y Reportes", async ({
@@ -251,11 +284,12 @@ test("con la primera venta: moneda fija, IGV y letras en el pedido, y Reportes",
 
   await page.setViewportSize(DESKTOP)
   await openData(page)
-  await expect(page.getByText(/Está fija porque ya tienes 1 pedido de una clienta/)).toBeVisible()
-  await expect(page.getByRole("combobox", { name: "Moneda de tu tienda" })).toHaveCount(0)
   await expect(page.getByText("Jr. Carabaya 540, Lima")).toBeVisible()
   await fits(page, false)
   await shot(page, "1440-business")
+  await change(page, "Tu negocio")
+  await expect(page.getByText(/Está fija porque ya tienes 1 pedido de una clienta/)).toBeVisible()
+  await expect(page.getByRole("combobox", { name: "Moneda de tu tienda" })).toHaveCount(0)
 
   await page.goto(`/s/${storeId}/orders?order=${order.id}`)
   const sheet = surface(page, "Pedido BN-0001")

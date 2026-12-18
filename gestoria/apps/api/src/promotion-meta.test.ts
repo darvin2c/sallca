@@ -675,7 +675,7 @@ describe("anunciar", () => {
     // En la lista de Anuncios, lo mismo: lo que trajo el anuncio, sin el envío.
     const list = await call("GET", `${base}/meta/promotions`)
     expect(
-      (list.json.promotions as Json[]).find((r) => r.promotionId === item.id).ad,
+      (list.json.promotions as Json[]).find((r) => r.promotionId === item.id)?.ad,
     ).toMatchObject({ spendCents: 2000, soldCents: order!.subtotalCents })
   })
 

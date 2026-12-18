@@ -565,7 +565,6 @@ export async function deliverySetup(appDb: Db, person: Person, storeId: string) 
       .orderBy(asc(storeDeliveryMethod.createdAt))
     const [policy] = await tx
       .select({
-        enabled: storeOnDeliveryPolicy.enabled,
         maxCents: storeOnDeliveryPolicy.maxCents,
         advance: storeOnDeliveryPolicy.advance,
         advancePercent: storeOnDeliveryPolicy.advancePercent,
@@ -598,12 +597,11 @@ export async function deliverySetup(appDb: Db, person: Person, storeId: string) 
       failedTrip: shop?.failedTrip ?? "first_store",
       /** Lo decidido en Cobros sobre el pago al recibir, para que Entregas muestre el mismo resultado. */
       onDelivery: {
-        enabled: policy?.enabled ?? true,
         maxCents: policy?.maxCents ?? null,
         advance: policy?.advance ?? ("none" as const),
         advancePercent: policy?.advancePercent ?? null,
         onlyReturning: policy?.onlyReturning ?? false,
-        /** Si hay efectivo o POS encendido en Cobros. */
+        /** Si hay con qué cobrar en la puerta: sin eso, ninguna zona lo acepta, aunque esté marcada. */
         hasDoorMethod,
       },
       timeZone,

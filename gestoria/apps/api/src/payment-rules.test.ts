@@ -34,8 +34,8 @@ import { maskedInvoiceOf } from "./invoices.js"
 import { orderPush } from "./notices.js"
 import { advanceOf, keptOnCancelOf } from "./on-delivery.js"
 import { addPageProof, pageProofsIn, receiptTypeOf } from "./page-payments.js"
-import { heldIn } from "./stock-holds.js"
 import { sealSecret } from "./secrets.js"
+import { heldIn } from "./stock-holds.js"
 import { storefrontOrderUrl } from "./storefront-payment.js"
 import { queueCorrection, queuePaidSales, queueSale, runTaxDocuments } from "./tax/service.js"
 import { runTaxResets, type TaxDeps } from "./tax/settings.js"
@@ -164,7 +164,6 @@ const toDo = async (who: Who = "lucia") =>
   (await call(who, "GET", `${base}/home`)).json.toDo as Json[]
 const policy = (over: Json = {}) =>
   call("rosa", "PUT", `${base}/on-delivery-policy`, {
-    enabled: true,
     maxCents: null,
     advance: "none",
     onlyReturning: false,

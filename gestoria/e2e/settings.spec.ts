@@ -142,11 +142,7 @@ test("Ajustes abre en «Lo que falta», con sus grupos y cada parte en una líne
     await expect(sections.getByRole("link", { name, exact: true })).toBeVisible()
   // Lo que falta, con lo guardado: o la lista con su cuenta, o una sola línea con todo listo.
   await expect(
-    page
-      .getByText(
-        /^(Para (que Sofi venda sola|vender) te faltan? \d+ cosas?|Tienes todo para vender)/,
-      )
-      .first(),
+    page.getByText(/^(Para vender te faltan? \d+ cosas?|Tienes todo para vender)/).first(),
   ).toBeVisible()
   const parts = page.getByRole("region", { name: "Cómo está cada parte" })
   await expect(parts.getByRole("link", { name: /^Cobros/ })).toBeVisible()
@@ -241,22 +237,28 @@ test("la hora de la tienda se cambia en Datos de la tienda", async ({ page }) =>
   await page.setViewportSize(DESKTOP)
   await page.goto(`${BASE}/settings/details`)
   const zone = page.getByRole("combobox", { name: "Hora de la tienda" })
+  const business = page.getByRole("region", { name: "Tu negocio", exact: true })
+  const change = business.getByRole("button", { name: "Cambiar: Tu negocio" })
+  await expect(business).toContainText("Lima")
+  await change.click()
   await expect(zone).toHaveText(/Lima/)
   await zone.click()
   await page.getByRole("option", { name: /^Bogota/ }).click()
-  await expect(page.getByText("Tienes cambios sin guardar")).toBeVisible()
   await page.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Datos de la tienda guardados")).toBeVisible()
-  await expect(zone).toHaveText(/Bogota/)
+  await expect(zone).toHaveCount(0)
+  await expect(business).toContainText("Bogota")
   await shot(page, "datos-de-la-tienda-escritorio")
   // Vuelve a la de Lima, con el teclado.
+  await change.focus()
+  await page.keyboard.press("Enter")
   await zone.focus()
   await page.keyboard.press("Enter")
   await page.getByRole("option", { name: /^Lima/ }).press("Enter")
   await page.getByRole("button", { name: "Guardar" }).focus()
   await page.keyboard.press("Enter")
-  await expect(zone).toHaveText(/Lima/)
-  await expect(page.getByText("Tienes cambios sin guardar")).toHaveCount(0)
+  await expect(zone).toHaveCount(0)
+  await expect(business).toContainText("Lima")
 })
 
 test("Tu marca: se suelta o se pega el logo, sus colores se eligen con un toque y se guarda todo de una vez", async ({
@@ -349,7 +351,7 @@ test("Tu marca: se suelta o se pega el logo, sus colores se eligen con un toque 
   await link.blur()
   await expect(link).toHaveValue("calzados-rosa")
   await expect(page.getByText(/Está libre/)).toBeVisible()
-  // La clienta lo ve al lado, en grande: catálogo, carrito y link.
+  // La clienta lo ve al lado, en grande: su tienda de verdad y el link.
   const preview = page.getByRole("complementary", { name: "Así lo ve tu clienta" })
   await expect(preview.getByText("calzados-rosa.gestoria24.com").first()).toBeVisible()
   await preview.getByRole("tab", { name: "Link en WhatsApp" }).click()

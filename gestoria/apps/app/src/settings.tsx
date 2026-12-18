@@ -8,6 +8,7 @@ import {
   ComboboxList,
   cn,
   Skeleton,
+  toast,
 } from "@shared/ui"
 import {
   EmptyState,
@@ -15,12 +16,14 @@ import {
   SectionNav,
   type SectionNavGroup,
   SkeletonRegion,
+  submitErrorMessage,
 } from "@shared/ui-patterns"
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, Navigate, useLocation, useNavigate } from "@tanstack/react-router"
 import { Check, ChevronLeft, ChevronRight, Info, Minus, Search, Settings } from "lucide-react"
 import { type ReactNode, useId, useMemo, useState } from "react"
 import { api, type MyStore } from "./lib/api"
+import { HOME_KEY, SUMMARY_KEY } from "./lib/home"
 import {
   CONFIG_HOME_PATH,
   type ConfigLine,
@@ -38,11 +41,11 @@ import {
   type SearchResult,
   searchConfig,
   seesSection,
-  setupProgress,
   type ToDoItem,
   toDoItems,
   toDoTitle,
 } from "./lib/settings"
+import { type SetupItem, setupItems, setupProgress } from "./lib/setup-checklist"
 import { RouterLink, StoreHeader, useStoreContext } from "./stores"
 
 /** Datos de la tienda vive en su propio archivo; se abre desde aquí como las demás partes. */
@@ -63,7 +66,7 @@ const PLAIN_SUMMARY: Partial<Record<ConfigSectionId, string>> = {
 function useConfigOverview(store: MyStore) {
   const home = configSectionOf(CONFIG_HOME_PATH)
   return useQuery({
-    queryKey: ["configuracion-resumen", store.id],
+    queryKey: SUMMARY_KEY(store.id),
     queryFn: () => api<ConfigOverview>(`/api/stores/${store.id}/settings/summary`),
     enabled: home !== null && seesSection(store, home),
   })
@@ -82,8 +85,10 @@ export function ConfigFrame({ children }: { children: ReactNode }) {
   const base = `/s/${store.id}`
   const visible = configGroupsFor(store)
   const overview = useConfigOverview(store)
-  // La misma cuenta que «Lo que falta» y que Inicio.
-  const left = overview.data ? setupProgress(overview.data.steps).left : 0
+  // La misma cuenta que «Lo que falta», el menú y la Bandeja.
+  const left = overview.data
+    ? setupProgress(setupItems(overview.data.steps, overview.data.facts)).left
+    : 0
   const groups: SectionNavGroup[] = visible.map((group) => ({
     label: group.label,
     items: group.items.map((item) => ({
@@ -129,10 +134,12 @@ export function ConfigFrame({ children }: { children: ReactNode }) {
       </div>
     )
   return (
-    <div className="relative">
+    // Con un panel al lado (una prueba, un cajón) en una laptop no caben los dos: el índice se esconde
+    // hasta cerrarlo, y la parte abierta se sigue leyendo.
+    <div className="relative lg:@container/ajustes">
       {hasHome ? (
         // El buscador va sobre la lista de partes; en el teléfono, en la portada.
-        <div className="hidden lg:absolute lg:top-0 lg:left-0 lg:block lg:w-64">
+        <div className="hidden lg:absolute lg:top-0 lg:left-0 lg:block lg:w-64 lg:@max-[700px]/ajustes:hidden">
           <ConfigSearch store={store} overview={overview.data} />
         </div>
       ) : null}
@@ -146,6 +153,7 @@ export function ConfigFrame({ children }: { children: ReactNode }) {
         // quien tiene una sola parte). `SectionNav` todavía no tiene ese modo: se esconde su barra
         // desde aquí.
         className={cn(
+          "lg:@max-[700px]/ajustes:[&>nav]:hidden",
           (hasHome || single) && "max-lg:min-h-0! max-lg:[&>nav]:hidden",
           hasHome && "lg:[&>nav]:mt-14",
         )}
@@ -304,21 +312,36 @@ export function ConfigHomePage() {
 }
 
 /** Cómo se dice el estado de cada cosa, al lector de pantalla y a la vista. */
-const ROW_WORDS: Record<ToDoItem["state"], string> = {
+const ROW_WORDS: Record<ToDoItem["state"] | SetupItem["state"], string> = {
   hecho: "Listo",
   falta: "Falta",
-  saltado: "Saltado",
+  saltado: "No la usas",
   opcional: "Cuando quieras",
 }
 
 /** Lo corto, de dos en dos donde cabe: lo que falta y cada parte se ven sin bajar. */
 const TWO_COLUMNS = "grid gap-x-6 max-xl:divide-y xl:grid-cols-2"
 
+/** «No la uso»: deja de contar en la lista, en el menú y en la Bandeja. Encenderla la vuelve a contar. */
+function useSkipStep(storeId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (step: SetupItem["id"]) =>
+      api(`/api/stores/${storeId}/onboarding/skip`, { method: "POST", body: { step } }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: HOME_KEY(storeId) })
+      toast.success("Listo: ya no te lo recordamos. Puedes encender a Sofi cuando quieras.")
+    },
+    onError: (error) => toast.error(submitErrorMessage(error)),
+  })
+}
+
 function ToDoCard({ store, overview }: { store: MyStore; overview: ConfigOverview }) {
   const canChange = store.permissions.includes("settings")
   const { selling, more } = toDoItems(overview, store)
-  const progress = setupProgress(overview.steps)
-  const title = toDoTitle(overview.steps)
+  const progress = setupProgress(selling)
+  const title = toDoTitle(selling)
+  const skip = useSkipStep(store.id)
   const moreLeft = more.filter((item) => item.state === "opcional")
   // Solo lo primero que falta lleva el botón principal; lo demás, el secundario.
   const first = selling.find((item) => item.state === "falta")?.id
@@ -335,7 +358,7 @@ function ToDoCard({ store, overview }: { store: MyStore; overview: ConfigOvervie
       </section>
     )
   let number = 0
-  const row = (item: ToDoItem) => {
+  const row = (item: ToDoItem | SetupItem) => {
     const pending = item.state === "falta" || item.state === "opcional"
     if (item.state === "falta") number += 1
     return (
@@ -365,17 +388,28 @@ function ToDoCard({ store, overview }: { store: MyStore; overview: ConfigOvervie
           <span className="text-sm text-muted-foreground">{item.detail}</span>
         </div>
         {pending && canChange ? (
-          <Button
-            size="sm"
-            variant={item.id === first ? "default" : "outline"}
-            className="max-sm:ml-11"
-            render={<Link to={`/s/${store.id}${item.action.path}`} />}
-          >
-            {item.action.label}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 max-sm:ml-11">
+            {"skippable" in item && item.skippable ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={skip.isPending}
+                onClick={() => skip.mutate(item.id)}
+              >
+                No la uso
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant={item.id === first ? "default" : "outline"}
+              render={<Link to={`/s/${store.id}${item.action.path}`} />}
+            >
+              {item.action.label}
+            </Button>
+          </div>
         ) : (
           <span className="text-sm text-muted-foreground max-sm:ml-11">
-            {item.state === "saltado" ? "No lo necesitas" : ROW_WORDS[item.state]}
+            {ROW_WORDS[item.state]}
           </span>
         )}
       </li>

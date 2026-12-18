@@ -454,7 +454,7 @@ import {
   configOverview,
   createDelivery,
   deleteDelivery,
-  deliveryInput,
+  deliveryCreate,
   deliveryPatch,
   paymentsAndDeliveries,
   updateDelivery,
@@ -2260,7 +2260,7 @@ export function createApp(deps: AppDeps) {
     })
   })
   app.post("/api/stores/:id/delivery-methods", async (c) => {
-    const input = await bodyOf(c, deliveryInput)
+    const input = await bodyOf(c, deliveryCreate)
     const method = await createDelivery(deps.appDb, c.get("person"), c.req.param("id"), input)
     return c.json({ method }, 201)
   })

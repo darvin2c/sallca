@@ -1044,6 +1044,13 @@
       "when": 1797452423719,
       "tag": "0164_otro_producto",
       "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1797562020685,
+      "tag": "0165_sin_interruptor_al_recibir",
+      "breakpoints": true
     }
   ]
 }

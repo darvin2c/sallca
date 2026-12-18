@@ -181,20 +181,21 @@ describe("los primeros pasos se marcan con lo guardado (tablero 16)", () => {
     expect(states(await home("rosa"))).toMatchObject({ catalog: "hecho", sofi: "falta" })
   })
 
-  it("con lo último saltado, la lista queda lista y no vuelve aunque se apague un medio", async () => {
+  it("con lo último saltado la lista se va, y vuelve si ya no hay con qué cobrar", async () => {
     expect((await call("rosa", "POST", `${base}/onboarding/skip`, { step: "sofi" })).status).toBe(
       200,
     )
     expect((await home("rosa")).setup).toBeNull()
-    const [saved] = await db.ownerDb.execute<{
-      finished_at: string | null
-      updated_by: string | null
-    }>(sql`select finished_at, updated_by from store_setup where store_id = ${storeId}`)
-    expect(saved?.finished_at).not.toBeNull()
-    expect(saved?.updated_by).toBeNull()
-    await call("rosa", "PATCH", `${base}/payment-methods/${ids.yape}`, { isActive: false })
+    const turn = (id: string, isActive: boolean) =>
+      call("rosa", "PATCH", `${base}/payment-methods/${id}`, { isActive })
+    // Sin Yape todavía cobra: efectivo, y su reparto acepta pago al recibir.
+    await turn(ids.yape, false)
     expect((await home("rosa")).setup).toBeNull()
-    await call("rosa", "PATCH", `${base}/payment-methods/${ids.yape}`, { isActive: true })
+    await turn(ids.efectivo, false)
+    expect(states(await home("rosa"))).toMatchObject({ payments: "falta", sofi: "saltado" })
+    await turn(ids.yape, true)
+    await turn(ids.efectivo, true)
+    expect((await home("rosa")).setup).toBeNull()
   })
 })
 

@@ -38,6 +38,7 @@ import { z } from "zod"
 import { MoneyInput, ToggleField } from "./fields"
 import { ANSWER } from "./lib/action-words"
 import { api } from "./lib/api"
+import { HOME_KEY } from "./lib/home"
 import { when } from "./lib/orders"
 import { AGENT_STOP_WORDS } from "./lib/plan"
 import { anchorOf } from "./lib/product"
@@ -75,22 +76,23 @@ import { StoreHeader, useStoreContext } from "./stores"
 export const SOFI_KEY = (storeId: string) => ["sofi", storeId]
 const KNOWS_KEY = (storeId: string) => ["sofi-sabe", storeId]
 const SOURCES_KEY = (storeId: string) => ["sofi-fuentes", storeId]
-const CONFIG_KEY = (storeId: string) => ["configuracion", storeId]
 
 type Part = "habla" | "ofrece" | "persona" | "sabe" | "aprendio"
 
 /**
  * «?part=learned» abre «Lo que aprendió» (Reportes lleva ahí lo que gestorIA propone) y
- * «?test=open» abre la prueba: un enlace «Probar a Sofi» desde otra página, como el paso de los
- * primeros pasos de Inicio (`?setup=sofi`), llega con el panel ya abierto.
+ * «?test=open» abre la prueba: un enlace «Probar a Sofi» desde otra página llega con el panel ya
+ * abierto. «?setup=sofi» viene de «Lo que falta»: deja ver su línea de ayuda, sin tapar «Encender».
  */
 export function sofiSearch(search: Record<string, unknown>): {
   part?: "learned"
   test?: "open"
+  setup?: "sofi"
 } {
   return {
     ...(search.part === "learned" ? { part: "learned" as const } : {}),
-    ...(search.test === "open" || search.setup === "sofi" ? { test: "open" as const } : {}),
+    ...(search.test === "open" ? { test: "open" as const } : {}),
+    ...(search.setup === "sofi" ? { setup: "sofi" as const } : {}),
   }
 }
 
@@ -217,16 +219,6 @@ function SofiContent() {
           onClick: () => setTesting(true),
         }}
       />
-      {/* Las frases para empezar son del número de WhatsApp: se cambian allá (lienzo de WhatsApp, decisión 5). */}
-      {store.permissions.includes("settings") ? (
-        <Link
-          to="/s/$id/settings/integrations/whatsapp/profile"
-          params={{ id: store.id }}
-          className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-primary hover:underline"
-        >
-          Frases para empezar en WhatsApp
-        </Link>
-      ) : null}
       {overview.isPending ? <LoadingState message="Cargando a Sofi" /> : null}
       {overview.isError ? (
         <ErrorState
@@ -342,7 +334,7 @@ function useSaveSettings(overview: SofiOverview) {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: SOFI_KEY(store.id) })
-      await queryClient.invalidateQueries({ queryKey: CONFIG_KEY(store.id) })
+      await queryClient.invalidateQueries({ queryKey: HOME_KEY(store.id) })
     },
     // Lo nuevo de la otra persona queda a la vista al cerrar el formulario.
     onError: () => void queryClient.invalidateQueries({ queryKey: SOFI_KEY(store.id) }),
@@ -377,7 +369,7 @@ export function useSetEnabled() {
       api(`/api/stores/${store.id}/sofi/status`, { method: "PATCH", body: { enabled } }),
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: SOFI_KEY(store.id) })
-      await queryClient.invalidateQueries({ queryKey: CONFIG_KEY(store.id) })
+      await queryClient.invalidateQueries({ queryKey: HOME_KEY(store.id) })
     },
   })
 }
@@ -532,6 +524,14 @@ function HowSheTalks({ overview }: { overview: SofiOverview }) {
           {settings.displayName ?? `Sofi, de ${overview.shopName}`}
         </DetailField>
       </DetailList>
+      {/* Las frases para empezar son del número de WhatsApp: se cambian allá. */}
+      <Link
+        to="/s/$id/settings/integrations/whatsapp/profile"
+        params={{ id: store.id }}
+        className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-primary hover:underline sm:min-h-0"
+      >
+        Frases para empezar en WhatsApp
+      </Link>
       {editing ? <TalkForm overview={overview} onClose={() => setEditing(false)} /> : null}
     </Panel>
   )
@@ -1061,8 +1061,9 @@ type FitNote = KnowledgeView["fitNotes"][number]
 const SHOWN_DELIVERIES = 3
 
 const MISSING_NAMES: Record<SofiMissing, string> = {
-  delivery: "Formas de entrega",
-  payment: "Cobros",
+  catalog: "Tu catálogo con stock",
+  delivery: "Cómo entregas",
+  payment: "Cómo te pagan",
   hours: "Horario",
   policy: "Cambios y devoluciones",
 }
@@ -1171,6 +1172,9 @@ function WhatSheKnows({
   })
   const data = sources.data
   const missing = new Set(data?.missing ?? [])
+  const isToSell = (m: SofiMissing) => m === "catalog" || m === "delivery" || m === "payment"
+  const toSell = (data?.missing ?? []).filter(isToSell)
+  const toAnswer = (data?.missing ?? []).filter((m) => !isToSell(m))
 
   const groups: { id: string; missing: boolean; node: ReactNode }[] = data
     ? [
@@ -1181,7 +1185,7 @@ function WhatSheKnows({
             <Source
               id="sabe-entregas"
               title="Cómo entregas"
-              from="Sale de Entregas"
+              from="Sale de Formas de entrega"
               missing={
                 missing.has("delivery")
                   ? "Sin formas de entrega encendidas. Si preguntan por el envío, Sofi te deja el mensaje."
@@ -1195,7 +1199,11 @@ function WhatSheKnows({
               link={
                 <GoTo
                   to="/settings/delivery"
-                  label={missing.has("delivery") ? "Poner en Entregas" : "Cambiar en Entregas"}
+                  label={
+                    missing.has("delivery")
+                      ? "Poner en Formas de entrega"
+                      : "Cambiar en Formas de entrega"
+                  }
                 />
               }
             >
@@ -1225,11 +1233,13 @@ function WhatSheKnows({
           node: (
             <Source
               id="sabe-cobros"
-              title="Cómo cobras"
+              title="Cómo te pagan"
               from="Sale de Cobros"
               missing={
                 missing.has("payment")
-                  ? "Sin medios de pago encendidos. Sofi arma el pedido pero no puede cobrarlo: te deja el mensaje."
+                  ? data.payments.length > 0
+                    ? "Solo cobras al recibir y ninguna zona ni el recojo lo acepta. Sofi arma el pedido pero no puede cobrarlo: te deja el mensaje."
+                    : "Sin medios de pago encendidos. Sofi arma el pedido pero no puede cobrarlo: te deja el mensaje."
                   : undefined
               }
               note={
@@ -1239,8 +1249,18 @@ function WhatSheKnows({
               }
               link={
                 <GoTo
-                  to="/settings/payment-methods"
-                  label={missing.has("payment") ? "Poner en Cobros" : "Cambiar en Cobros"}
+                  to={
+                    missing.has("payment") && data.payments.length > 0
+                      ? "/settings/delivery"
+                      : "/settings/payment-methods"
+                  }
+                  label={
+                    !missing.has("payment")
+                      ? "Cambiar en Cobros"
+                      : data.payments.length > 0
+                        ? "Elegir dónde, en Formas de entrega"
+                        : "Poner en Cobros"
+                  }
                 />
               }
             >
@@ -1315,7 +1335,7 @@ function WhatSheKnows({
                 </li>
                 <li className="break-words">
                   {data.store.pickups.length > 0
-                    ? `Local: ${data.store.pickups.map((p) => p.details || p.name).join(" · ")} (el de «Recojo en tienda», en Entregas).`
+                    ? `Local: ${data.store.pickups.map((p) => p.details || p.name).join(" · ")} (el de «Recojo en tienda», en Formas de entrega).`
                     : "Sin local: Sofi dice que venden por internet y envían."}
                 </li>
                 {data.store.issuesInvoices ? (
@@ -1327,14 +1347,24 @@ function WhatSheKnows({
         },
         {
           id: "sabe-productos",
-          missing: false,
+          missing: missing.has("catalog"),
           node: (
             <Source
               id="sabe-productos"
               title="Tus productos"
               from="Sale de Catálogo"
+              missing={
+                missing.has("catalog")
+                  ? "Ningún producto con stock ni «Por encargo». Sofi no tiene qué ofrecer."
+                  : undefined
+              }
               note="No ofrece lo agotado ni lo que ya no vendes."
-              link={<GoTo to="/catalog" label="Cambiar en Catálogo" />}
+              link={
+                <GoTo
+                  to="/catalog"
+                  label={missing.has("catalog") ? "Poner en Catálogo" : "Cambiar en Catálogo"}
+                />
+              }
             >
               <p className="text-sm">
                 {data.catalog.onSale === 1
@@ -1469,13 +1499,16 @@ function WhatSheKnows({
           role="status"
           className="flex flex-col gap-1 rounded-xl border border-warning/50 bg-warning-soft p-4 text-sm text-warning-soft-foreground"
         >
-          <p className="font-semibold">
-            {data.missing.length === 1
-              ? "A Sofi le falta 1 cosa para vender bien."
-              : `A Sofi le faltan ${data.missing.length} cosas para vender bien.`}{" "}
-            Cada grupo dice qué hace mientras falte.
-          </p>
-          <p>{data.missing.map((m) => MISSING_NAMES[m]).join(" · ")}</p>
+          {/* Lo de vender es lo mismo de «Lo que falta»; el horario y la política son solo de Sofi. */}
+          {toSell.length > 0 ? (
+            <p className="font-semibold">
+              Para vender falta: {toSell.map((m) => MISSING_NAMES[m]).join(" · ")}.
+            </p>
+          ) : null}
+          {toAnswer.length > 0 ? (
+            <p>Para que responda mejor: {toAnswer.map((m) => MISSING_NAMES[m]).join(" · ")}.</p>
+          ) : null}
+          <p>Cada grupo dice qué hace Sofi mientras tanto.</p>
         </div>
       ) : (
         <p className="flex items-start gap-2 rounded-xl border bg-card p-4 text-sm">
@@ -1653,7 +1686,7 @@ function WhatSheLearned({ view, sizes }: { view: KnowledgeView; sizes: boolean }
       }),
     onSuccess: async (_, { approve }) => {
       await queryClient.invalidateQueries({ queryKey: KNOWS_KEY(store.id) })
-      await queryClient.invalidateQueries({ queryKey: CONFIG_KEY(store.id) })
+      await queryClient.invalidateQueries({ queryKey: HOME_KEY(store.id) })
       toast.success(approve ? "Listo: Sofi lo dice al ofrecerlo" : "Quitada de la lista")
     },
     onError: (error) => toast.error(submitErrorMessage(error)),
@@ -1663,7 +1696,7 @@ function WhatSheLearned({ view, sizes }: { view: KnowledgeView; sizes: boolean }
       api(`/api/stores/${store.id}/sofi/learned/remove`, { method: "POST", body: { key } }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: KNOWS_KEY(store.id) })
-      await queryClient.invalidateQueries({ queryKey: CONFIG_KEY(store.id) })
+      await queryClient.invalidateQueries({ queryKey: HOME_KEY(store.id) })
       toast.success("Quitada de la lista")
     },
     onError: (error) => toast.error(submitErrorMessage(error)),
@@ -1780,7 +1813,7 @@ function GapForm({ gap, onClose }: { gap: Gap; onClose: () => void }) {
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: KNOWS_KEY(store.id) })
-      await queryClient.invalidateQueries({ queryKey: CONFIG_KEY(store.id) })
+      await queryClient.invalidateQueries({ queryKey: HOME_KEY(store.id) })
     },
   })
   const form = useAppForm({

@@ -198,6 +198,7 @@ export async function seedDemoOnDelivery(tx: Db, storeId: string): Promise<void>
   ) => {
     const facts = {
       deliveryType,
+      doorMethod: ways.door !== "",
       place,
       placeAccepts: accepts,
       totalCents,
