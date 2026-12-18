@@ -147,11 +147,17 @@ const LABELED_RAIL_ITEM = [
   "[@media(max-height:820px)]:group-data-[collapsible=icon]:min-h-[37px] [@media(max-height:820px)]:group-data-[collapsible=icon]:gap-px [@media(max-height:820px)]:group-data-[collapsible=icon]:py-[3px]!",
 ].join(" ")
 const LABELED_RAIL_GROUP =
-  "group-data-[collapsible=icon]:px-1.5 group-data-[collapsible=icon]:py-0.5 [@media(max-height:820px)]:group-data-[collapsible=icon]:py-px"
+  "py-[calc((var(--nav-row,2.5rem)-1.5rem)/2)] group-data-[collapsible=icon]:px-1.5 group-data-[collapsible=icon]:py-0.5 [@media(max-height:820px)]:group-data-[collapsible=icon]:py-px"
 // En una ventana baja, la marca y el lugar van en la misma línea: así cabe el menú entero.
 const LABELED_RAIL_HEADER =
   "[@media(max-height:820px)]:group-data-[collapsible=icon]:flex-row [@media(max-height:820px)]:group-data-[collapsible=icon]:items-center [@media(max-height:820px)]:group-data-[collapsible=icon]:justify-center [@media(max-height:820px)]:group-data-[collapsible=icon]:gap-0.5 [@media(max-height:820px)]:group-data-[collapsible=icon]:px-1 [@media(max-height:820px)]:group-data-[collapsible=icon]:[&_[data-slot=avatar]]:size-7"
-const LABELED_RAIL_MENU = "[@media(max-height:820px)]:group-data-[collapsible=icon]:gap-0"
+const LABELED_RAIL_MENU = "gap-0 group-data-[collapsible=icon]:gap-0.5 [@media(max-height:820px)]:group-data-[collapsible=icon]:gap-0"
+/**
+ * El mismo menú, abierto: el alto de cada entrada baja con el de la ventana, y con él los títulos y el
+ * espacio entre grupos. Unas trece entradas se ven sin deslizar desde 650 px; en el celular, 40 px.
+ */
+const LABELED_NAV_ROW =
+  "[--nav-row:2.5rem] [@media(min-height:820px)_and_(max-height:879px)]:[--nav-row:2.25rem] [@media(min-height:700px)_and_(max-height:819px)]:[--nav-row:2rem] [@media(max-height:699px)]:[--nav-row:1.75rem]"
 
 export function isNavItemActive(pathname: string, to: string): boolean {
   if (to === "/") return pathname === "/"
@@ -209,6 +215,7 @@ function NavItemButton({
         aria-current={active ? "page" : undefined}
         className={cn(
           "h-10 [&>svg]:text-muted-foreground",
+          labels && "h-[var(--nav-row,2.5rem)]",
           labels && LABELED_RAIL_ITEM,
           // El activo se distingue por fondo, peso e icono relleno, no solo por color.
           active &&
@@ -236,7 +243,12 @@ function NavItemButton({
       </SidebarMenuButton>
       {item.badge ? (
         <>
-          <SidebarMenuBadge className="top-2.5! h-5 min-w-5 rounded-full bg-secondary px-1.5 text-xs font-semibold">
+          <SidebarMenuBadge
+            className={cn(
+              "top-2.5! h-5 min-w-5 rounded-full bg-secondary px-1.5 text-xs font-semibold",
+              labels && "top-[calc((var(--nav-row,2.5rem)-1.25rem)/2)]!",
+            )}
+          >
             {item.badge}
             {item.badgeLabel ? <span className="sr-only"> {item.badgeLabel}</span> : null}
           </SidebarMenuBadge>
@@ -283,7 +295,7 @@ function NavGroup({
         }
         className={cn(
           "group/label w-full justify-between text-xs font-bold tracking-wider text-muted-foreground uppercase hover:text-sidebar-accent-foreground",
-          labels && "group-data-[collapsible=icon]:hidden",
+          labels && "h-[calc(var(--nav-row,2.5rem)-0.5rem)] group-data-[collapsible=icon]:hidden",
         )}
       >
         <span className="truncate">{group.label}</span>
@@ -346,7 +358,7 @@ function SidebarNav({
       // entrada queda fuera de alcance.
       className={
         labels
-          ? "group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:overflow-y-auto [scrollbar-width:none]"
+          ? "gap-0 group-data-[collapsible=icon]:overflow-y-auto [scrollbar-width:none]"
           : undefined
       }
     >
@@ -612,7 +624,10 @@ export function AppShell(props: AppShellProps): React.JSX.Element {
         <CloseFloatingSidebarOnNavigate pathname={pathname} />
         <Sidebar
           collapsible="icon"
-          className="top-[var(--notice-strip-h,0px)] h-[calc(100svh-var(--notice-strip-h,0px))]"
+          className={cn(
+            "top-[var(--notice-strip-h,0px)] h-[calc(100svh-var(--notice-strip-h,0px))]",
+            iconLabels && LABELED_NAV_ROW,
+          )}
         >
           <ShellSidebarHeader brand={brand} brandIcon={brandIcon} switcher={switcher} />
           <SidebarNav items={items} activeTo={activeTo} LinkComponent={LinkComponent} />
