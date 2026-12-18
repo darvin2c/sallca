@@ -50,6 +50,8 @@ export interface DatePickerButtonProps
    * vencimiento») y la acción, debajo del calendario, que la quita.
    */
   emptyLabel?: string
+  /** El nombre del campo dentro del botón («Desde: 12 dic 2026»), para una fila de filtros sin etiquetas encima. */
+  prefix?: string
   /** Lo que dice el botón sin fecha cuando la fecha no es opcional. */
   placeholder?: string
   /**
@@ -83,6 +85,7 @@ export function DatePickerButton({
   max,
   align = "start",
   emptyLabel,
+  prefix,
   placeholder = "Elegir el día",
   openAt,
   children,
@@ -129,7 +132,7 @@ export function DatePickerButton({
         {children ?? (
           <>
             <span id={valueId} className={cn("truncate", !value && "text-muted-foreground")}>
-              {said}
+              {prefix ? `${prefix}: ${value ? said : said.toLowerCase()}` : said}
             </span>
             <ChevronDown aria-hidden className="text-muted-foreground" />
           </>

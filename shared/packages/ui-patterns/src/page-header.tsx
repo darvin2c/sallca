@@ -24,7 +24,9 @@ import { HeaderCompactProvider, useHeaderCompact, useHeaderFit, useHeaderUtiliti
  * - Desde 768 px: con icono y texto. Si la fila no cabe (panel lateral abierto,
  *   zoom), queda compacta: utilidades solo en íconos y «Ayuda» en ⋯.
  * - El contexto de la página (sede, fecha, recuento) no va en el encabezado: es
- *   una fila propia bajo él, en el contenido.
+ *   una fila propia bajo él, en el contenido. Con `inline` va en la misma fila
+ *   cuando cabe, y también las pestañas o el día de la página (`views`): menos
+ *   alto antes de lo que se vino a hacer.
  *
  * El disparador del sidebar vive aquí solo en móvil (`md:hidden`), pegado al
  * título para no perder ancho.
@@ -130,16 +132,35 @@ export interface PageHeaderProps {
   secondary?: { label: string; icon: React.ReactNode; onClick?: () => void; disabled?: boolean }
   /** Lo demás que la página ofrece: va en el menú ⋯. */
   menu?: PageHeaderMenuItem[]
+  /**
+   * Todo en una fila: el contexto y `views` junto al título. Lo que no cabe (el teléfono, un panel
+   * abierto al lado) baja a su propia fila. Apagado, la forma de siempre.
+   */
+  inline?: boolean
+  /** Solo con `inline`: las pestañas de la página, junto al título. */
+  views?: React.ReactNode
+  /** Un periodo o un día no cambia de página, la acota: `"actions"` lo pone antes de las acciones. */
+  viewsAt?: "title" | "actions"
   className?: string
 }
 
-export function PageHeader({ title, subtitle, primary, secondary, menu, className }: PageHeaderProps): React.JSX.Element {
+export function PageHeader({
+  title,
+  subtitle,
+  primary,
+  secondary,
+  menu,
+  inline = false,
+  views,
+  viewsAt = "title",
+  className,
+}: PageHeaderProps): React.JSX.Element {
   const sidebar = useSidebarOptional()
   const utilities = useHeaderUtilities()
   const navTrigger = sidebar ? <MobileNavTrigger /> : null
   const isMobile = useIsMobile()
   const fit = useHeaderFit<HTMLHeadingElement, HTMLDivElement>(
-    `${title}|${Boolean(primary)}|${Boolean(secondary)}`,
+    `${title}|${Boolean(primary)}|${Boolean(secondary)}|${inline}`,
   )
   const menuItems =
     secondary && isMobile
@@ -153,13 +174,51 @@ export function PageHeader({ title, subtitle, primary, secondary, menu, classNam
     </>
   ) : null
 
+  const context = typeof subtitle === "string" ? <p className="min-w-0 truncate">{subtitle}</p> : subtitle
+
+  // Si no cabe, en su propia fila.
+  const viewsRow = views ? (
+    <div className="order-2 min-w-0 basis-full @5xl/page-header:order-none @5xl/page-header:shrink-0 @5xl/page-header:basis-auto">
+      {views}
+    </div>
+  ) : null
+
   return (
     <HeaderCompactProvider value={isMobile || fit.compact}>
-      <header className={cn("@container/page-header flex min-w-0 flex-nowrap items-center gap-2", className)}>
+      <header
+        className={cn(
+          "@container/page-header flex min-w-0 items-center gap-2",
+          inline ? "flex-wrap" : "flex-nowrap",
+          className,
+        )}
+      >
         {navTrigger}
-        <h1 ref={fit.titleRef} className="min-w-0 flex-1 truncate text-[17px] font-bold tracking-tight text-foreground md:text-2xl">
+        <h1
+          ref={fit.titleRef}
+          className={cn(
+            "min-w-0 flex-1 truncate text-[17px] font-bold tracking-tight text-foreground",
+            inline ? "md:text-xl @2xl/page-header:flex-initial" : "md:text-2xl",
+          )}
+        >
           {title}
         </h1>
+        {inline ? (
+          <>
+            {viewsAt === "title" ? viewsRow : null}
+            {context ? (
+              <div
+                ref={fit.spareRef}
+                className="order-1 flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground @2xl/page-header:order-none @2xl/page-header:-my-1 @2xl/page-header:flex-1 @2xl/page-header:basis-0 @2xl/page-header:flex-nowrap @2xl/page-header:overflow-hidden @2xl/page-header:p-1 @2xl/page-header:whitespace-nowrap"
+              >
+                {context}
+              </div>
+            ) : (
+              // El hueco que empuja las acciones a la derecha.
+              <div ref={fit.spareRef} className="hidden min-w-0 flex-1 @2xl/page-header:block" />
+            )}
+            {viewsAt === "actions" ? viewsRow : null}
+          </>
+        ) : null}
         <div ref={fit.actionsRef} className="flex shrink-0 items-center gap-1 md:gap-2">
           {utilities?.utilities}
           {secondary && !isMobile ? (
@@ -191,7 +250,7 @@ export function PageHeader({ title, subtitle, primary, secondary, menu, classNam
           <PageHeaderMenu items={menuItems} />
         </div>
       </header>
-      {subtitle ? (
+      {subtitle && !inline ? (
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground">
           {typeof subtitle === "string" ? <p className="min-w-0">{subtitle}</p> : subtitle}
         </div>
