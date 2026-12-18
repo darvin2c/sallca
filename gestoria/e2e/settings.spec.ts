@@ -140,6 +140,11 @@ test("Ajustes abre en «Lo que falta», con sus grupos y cada parte en una líne
   await allInView()
   await page.setViewportSize({ width: 1366, height: 768 })
   await allInView()
+  // Donde la lista no cabe entera, se abre en lo primero que falta.
+  await page.getByRole("button", { name: /^Comprimir: / }).click()
+  await page.getByRole("button", { name: /^Abrir: / }).click()
+  const pending = page.getByRole("region", { name: /^(Lo que falta|Para vender más)$/ })
+  await expect(pending.getByRole("link").first()).toBeInViewport({ ratio: 1 })
   await page.getByRole("button", { name: "Contraer el panel lateral" }).click()
   await page.setViewportSize(DESKTOP)
   // Lo que sigue en Ajustes no está en el menú del día.

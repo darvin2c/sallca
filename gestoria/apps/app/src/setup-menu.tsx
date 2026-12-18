@@ -123,6 +123,12 @@ function RailSetup({
   )
 }
 
+/** Si la lista no cabe entera en su caja, se abre en lo primero que falta y no en lo ya hecho. */
+function showFirstPending(list: HTMLUListElement | null) {
+  const pending = list?.querySelector("a")
+  if (list && pending) list.scrollTop = pending.offsetTop - list.offsetTop
+}
+
 /** Bloque del menú lateral en computadora (en el riel angosto, `RailSetup`; en celular, no va). */
 export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userId: string }) {
   const missing = useStoreChecklist(store, userId)
@@ -130,6 +136,7 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
   const data = missing ?? more
   const title = missing ? "Lo que falta" : "Para vender más"
   const { pathname } = useLocation()
+  const { open } = useSidebar()
   const [collapsed, setCollapsed] = useState(() => readChecklistCollapsed(userId))
 
   useEffect(() => {
@@ -231,7 +238,12 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
           />
         </div>
         {/* Su alto es el que deja el menú entero: lo demás se desliza aquí dentro. */}
-        <ul className="flex max-h-[min(13rem,calc(100svh-var(--notice-strip-h,0px)-43rem))] flex-col gap-0.5 overflow-y-auto pt-0.5 [scrollbar-color:color-mix(in_oklab,var(--primary)_45%,transparent)_transparent] [scrollbar-width:thin]">
+        <ul
+          // Con el menú angosto la lista no se ve ni se puede deslizar: se coloca al abrirlo.
+          key={open ? "abierto" : "angosto"}
+          ref={showFirstPending}
+          className="flex max-h-[min(13rem,calc(100svh-var(--notice-strip-h,0px)-43rem))] flex-col gap-0.5 overflow-y-auto pt-0.5 [scrollbar-color:color-mix(in_oklab,var(--primary)_45%,transparent)_transparent] [scrollbar-width:thin]"
+        >
           {items.map((item) => (
             <ChecklistRow
               key={item.id}
