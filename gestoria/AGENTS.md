@@ -431,7 +431,7 @@ siempre primero: antes que cualquier función, opción o botón.
 
 - El menú del día: Bandeja, Vender, Pedidos, Entregas y Clientes; en «Gestión», Catálogo, Promociones, Anuncios, Caja y
   Reportes; en «Tus agentes», Sofi y Argos; al pie, Ajustes. Empieza angosto, con el nombre de cada entrada debajo de su
-  icono (`iconLabels`); quien lo abre lo encuentra abierto la próxima vez. La Ayuda está en la cabecera, no en el menú. Va en el menú lo que se usa cada
+  icono (`iconLabels`); quien lo abre lo encuentra abierto la próxima vez, menos en la Bandeja, que entra con él angosto para dejarle el ancho al chat. La Ayuda está en la cabecera, no en el menú. Va en el menú lo que se usa cada
   día o cada semana, lo que se busca por su nombre y lo que espera un sí; en Ajustes, lo que se configura una vez. Cada pantalla
   está en un solo lugar, con el nombre de su título: Sofi y Argos no van además en el índice de Ajustes, y nada de ese índice
   saca de `/settings/…` ni de su marco (`inConfig`). No se quita ni se mueve una entrada sin el sí del dueño.

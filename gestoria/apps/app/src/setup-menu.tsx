@@ -83,6 +83,7 @@ function useSellMore(store: MyStore) {
 
 /**
  * Con el menú angosto la lista no cabe: queda cuánto falta, y tocarlo abre el menú con ella.
+ * En una ventana baja no va: taparía entradas del menú, y la lista sigue en Ajustes.
  */
 function RailSetup({
   title,
@@ -104,7 +105,7 @@ function RailSetup({
         setOpen(true)
       }}
       aria-label={`${title}: ${done} de ${total}. Abrir la lista`}
-      className="mx-auto hidden w-[72px] flex-col items-center gap-1 rounded-xl border border-primary/25 bg-primary-soft/60 px-1 py-1.5 text-center text-[11px] leading-[14px] transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:group-data-[collapsible=icon]:flex"
+      className="mx-auto hidden w-[72px] flex-col items-center gap-1 rounded-xl border border-primary/25 bg-primary-soft/60 px-1 py-1.5 text-center text-[11px] leading-[14px] transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:group-data-[collapsible=icon]:flex [@media(max-height:767px)]:hidden!"
     >
       <span className="font-medium">{title}</span>
       <span className="font-semibold text-primary tabular-nums">

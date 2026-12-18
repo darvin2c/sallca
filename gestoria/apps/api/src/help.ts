@@ -2084,7 +2084,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "cambiar-de-tienda",
         q: "¿Cómo cambio de tienda o creo otra tienda?",
         a: [
-          "Toca el nombre de tu tienda arriba del menú y elige «Cambiar de tienda» para abrir «Elige tu tienda». Ahí ves tus tiendas y tus invitaciones pendientes, con sus botones para aceptar o rechazar, y abajo «Crear otra tienda» para abrir una nueva en tres pasos (su nombre, su dirección web, y su país y moneda).",
+          "Toca tu tienda arriba del menú (con el menú angosto, su logo) y elige «Cambiar de tienda» para abrir «Elige tu tienda». Ahí ves tus tiendas y tus invitaciones pendientes, con sus botones para aceptar o rechazar, y abajo «Crear otra tienda» para abrir una nueva en tres pasos (su nombre, su dirección web, y su país y moneda).",
         ],
         needs: "sales.handle",
         screen: "inicio",
@@ -2093,7 +2093,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "mis-clinicas",
         q: "¿Puedo abrir mi clínica de odentIA, latidIA o vistIA desde gestorIA?",
         a: [
-          "Sí: tu cuenta es la misma en todas las apps. En «Elige tu tienda», debajo de tus tiendas, «También tienes» muestra tus clínicas, consultorios y ópticas, una fila por app; si tienes varios en una app, se abren al tocarla. También están al tocar el nombre de tu tienda, arriba del menú. Se abren en su app con tu misma sesión, sin pedirte la clave. Lo de la clínica se hace allá.",
+          "Sí: tu cuenta es la misma en todas las apps. En «Elige tu tienda», debajo de tus tiendas, «También tienes» muestra tus clínicas, consultorios y ópticas, una fila por app; si tienes varios en una app, se abren al tocarla. También están al tocar tu tienda, arriba del menú. Se abren en su app con tu misma sesión, sin pedirte la clave. Lo de la clínica se hace allá.",
         ],
         needs: "sales.handle",
         screen: "configuracion",
