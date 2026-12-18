@@ -28,12 +28,12 @@ import { hoursWords } from "./options.js"
  * la política de cambios, el horario, el contacto, el recojo, la factura, el catálogo y las
  * promociones vigentes. Los medios se nombran como los guardó la tienda: ningún nombre de un país.
  *
- * En `missing` va lo que falta: las entregas y el cobro, de la lista de la tienda (`setupSteps`); el
+ * En `missing` va lo que falta: el catálogo, las entregas y el cobro, de la lista de la tienda (`setupSteps`); el
  * horario y la política, que son solo de Sofi y no frenan la venta. No tener local no falta: Sofi
  * dice que venden por internet y envían.
  */
 
-type MissingPart = "delivery" | "payment" | "hours" | "policy"
+type MissingPart = "catalog" | "delivery" | "payment" | "hours" | "policy"
 
 const KIND_WORDS = {
   DeliveryModeOwnFleet: "Reparto propio",
@@ -148,6 +148,7 @@ export async function sofiSources(appDb: Db, person: Person, storeId: string, no
     const steps = setupSteps(facts, await skippedStepsIn(tx, storeId))
     const falta = (step: SetupStep) => steps.some((s) => s.step === step && s.state === "falta")
     const missing: MissingPart[] = [
+      ...(falta("catalog") ? (["catalog"] as const) : []),
       ...(falta("deliveries") ? (["delivery"] as const) : []),
       ...(falta("payments") ? (["payment"] as const) : []),
       ...(hours ? [] : (["hours"] as const)),

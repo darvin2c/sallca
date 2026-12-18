@@ -8,7 +8,7 @@ import { listText } from "../lib/home"
 import { type DeliveryMethod, moneyInput, readMoney } from "../lib/store"
 import { type DeliverySetup, FAILED_TRIP_TEXT, type FailedTrip } from "../lib/zones"
 import { useStoreContext } from "../stores"
-import { type DoorChoice, PATHS, useRefresh } from "./data"
+import { type DoorChoice, PATHS, turnedOnText, useRefresh } from "./data"
 import { DoorMethodChoice, SofiWillSay, saved, ZoneChips } from "./pieces"
 
 /**
@@ -43,6 +43,7 @@ export function RulesDrawer({
   const marked = zoned?.zones.filter((z) => z.payOnDelivery).map((z) => z.name) ?? []
   const freeId = useId()
   const tripId = useId()
+  const doorId = useId()
   const form = useAppForm({
     defaultValues: {
       freeMode: (zoned?.freeFromCents == null ? "none" : "from") as "none" | "from",
@@ -53,7 +54,7 @@ export function RulesDrawer({
       freeZones: zoned?.zones.filter((z) => z.freeShipping).map((z) => z.name) ?? [],
       failedTrip: setup.failedTrip,
       payZones: (hasDoor || marked.length === 0 ? marked : null) as string[] | null,
-      doorMethod: "cash" as DoorChoice,
+      doorMethod: "" as DoorChoice | "",
     },
     validators: {
       onSubmit: z
@@ -63,7 +64,7 @@ export function RulesDrawer({
           freeZones: z.array(z.string()),
           failedTrip: z.custom<FailedTrip>(),
           payZones: z.array(z.string()).nullable(),
-          doorMethod: z.enum(["cash", "pos"]),
+          doorMethod: z.enum(["cash", "pos", ""]),
         })
         .superRefine((v, ctx) => {
           if (zoned && v.freeMode === "from" && !readMoney(v.freeAmount, store.currency))
@@ -72,9 +73,16 @@ export function RulesDrawer({
               path: ["freeAmount"],
               message: "Escribe desde qué compra, como 200",
             })
+          if (zoned && !hasDoor && v.payZones?.length && !v.doorMethod)
+            ctx.addIssue({
+              code: "custom",
+              path: ["doorMethod"],
+              message: "Elige con qué te pagan ahí",
+            })
         }),
     },
     onSubmit: async ({ value }) => {
+      const door = zoned && !hasDoor && value.payZones?.length ? value.doorMethod : ""
       await api(PATHS.rules(store.id), {
         method: "PUT",
         body: {
@@ -89,11 +97,11 @@ export function RulesDrawer({
                 payZones: value.payZones ?? marked,
               }
             : null,
-          ...(zoned && !hasDoor && value.payZones?.length ? { doorMethod: value.doorMethod } : {}),
+          ...(door ? { doorMethod: door } : {}),
         },
       })
       await refresh()
-      saved("Reglas guardadas. Sofi ya las dice así.")
+      saved(`Reglas guardadas.${turnedOnText(door)} Sofi ya las dice así.`)
       onClose()
     },
   })
@@ -214,13 +222,25 @@ export function RulesDrawer({
                     {hasDoor ? null : field.state.value?.length ? (
                       <form.AppField name="doorMethod">
                         {(door) => (
-                          <DoorMethodChoice value={door.state.value} onChange={door.handleChange} />
+                          <door.Group
+                            legend={<span id={doorId}>¿Con qué te pagan ahí?</span>}
+                            description="Se enciende en Cobros al guardar, y también sirve para cobrar en «Vender»."
+                          >
+                            {(control) => (
+                              <DoorMethodChoice
+                                id={control.id}
+                                labelledBy={doorId}
+                                value={door.state.value}
+                                onChange={door.handleChange}
+                              />
+                            )}
+                          </door.Group>
                         )}
                       </form.AppField>
                     ) : (
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         {field.state.value === null
-                          ? `Hoy no vale: no tienes efectivo ni POS. Al encender uno volverá a valer en ${listText(marked)}. Si ya no lo quieres, marca «En ninguna zona».`
+                          ? `Hoy no vale: no tienes efectivo ni POS. Al encender uno volverá a valer en ${listText(marked)}. Si eliges aquí, valdrá solo lo que marques.`
                           : "No tienes efectivo ni POS. Marca una zona y elige aquí con cuál te pagan."}
                       </p>
                     )}
@@ -235,7 +255,9 @@ export function RulesDrawer({
             <SofiWillSay
               topics={zoned ? ["free", "pay_on_delivery", "not_home"] : ["not_home"]}
               draft={{
-                ...(!hasDoor && v.payZones?.length ? { doorMethod: v.doorMethod } : {}),
+                ...(!hasDoor && v.payZones?.length && v.doorMethod
+                  ? { doorMethod: v.doorMethod }
+                  : {}),
                 rules: {
                   failedTrip: v.failedTrip,
                   freeFromCents:

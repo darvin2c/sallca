@@ -203,8 +203,8 @@ export function OnDeliveryRulesDrawer({
             >
               <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
               <span>
-                El viaje lo asumes tú (en Entregas): no hay viaje que cubrir y se le devuelve todo
-                el adelanto.
+                El viaje lo asumes tú (en Formas de entrega): no hay viaje que cubrir y se le
+                devuelve todo el adelanto.
               </span>
             </p>
           ) : null}
@@ -216,7 +216,7 @@ export function OnDeliveryRulesDrawer({
               </span>
             </div>
             <div className="flex flex-col gap-0.5">
-              <span className="font-medium">Quién paga el viaje (en Entregas)</span>
+              <span className="font-medium">Quién paga el viaje (en Formas de entrega)</span>
               <span className="text-muted-foreground">{FAILED_TRIP_TEXT[screen.failedTrip]}</span>
             </div>
             <Button
@@ -225,7 +225,7 @@ export function OnDeliveryRulesDrawer({
               className="mt-1 min-h-11 self-start"
               render={<Link to="/s/$storeId/settings/delivery" params={{ storeId: store.id }} />}
             >
-              Cambiar en Entregas
+              Cambiar en Formas de entrega
             </Button>
           </div>
         </Group>

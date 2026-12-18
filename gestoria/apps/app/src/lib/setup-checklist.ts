@@ -63,9 +63,11 @@ function wordsOf(step: Exclude<SetupStep, "team">, done: boolean, facts: SetupFa
         title: "Cómo te pagan",
         detail: done
           ? listText(facts.payments)
-          : where
-            ? `Tienes ${listText(facts.payments)}, pero ninguna zona ni el recojo acepta pago al recibir. Elige dónde, o agrega otro medio.`
-            : "Billetera, transferencia, efectivo o POS.",
+          : where && facts.deliveries.length === 0
+            ? `Tienes ${listText(facts.payments)}, que se cobra al entregar, y todavía no dices cómo entregas.`
+            : where
+              ? `Tienes ${listText(facts.payments)}, pero ninguna zona ni el recojo acepta pago al recibir. Elige dónde, o agrega otro medio.`
+              : "Billetera, transferencia, efectivo o POS.",
         action: where
           ? { label: "Elegir dónde", path: PATHS.deliveries }
           : go("Agregar un medio", PATHS.payments),

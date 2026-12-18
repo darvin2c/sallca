@@ -162,6 +162,15 @@ export interface Preview {
 /** Con qué te pagan en la puerta, si la tienda todavía no tiene con qué. */
 export type DoorChoice = "cash" | "pos"
 
+export const DOOR_NAMES: Record<DoorChoice, string> = {
+  cash: "Efectivo",
+  pos: "Tarjeta con tu POS",
+}
+
+/** Lo que se dice al guardar un lugar que encendió un medio. */
+export const turnedOnText = (door: DoorChoice | "") =>
+  door ? ` ${DOOR_NAMES[door]}: encendido en Cobros.` : ""
+
 /** Lo que se está escribiendo en un cajón: Sofi lo dice como quedaría, sin guardar. */
 export interface Draft {
   /** Con qué se cobraría en la puerta, elegido en el cajón y sin encender todavía. */

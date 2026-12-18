@@ -241,16 +241,14 @@ export async function setupFactsIn(
     .select({ enabled: storeAgent.enabled })
     .from(storeAgent)
     .where(eq(storeAgent.storeId, storeId))
-  // Sin ninguna entrega todavía, lo que falta es la entrega: no se cuenta dos veces.
-  const acceptsAtDoor =
-    deliveries.length === 0 ||
-    deliveries.some(
-      (d) =>
-        d.type !== "ParcelService" &&
-        (d.cost === "by_zone"
-          ? d.zones.some((zone) => payOnDeliveryOf(d, zone))
-          : d.acceptsPayOnDelivery),
-    )
+  // Sin ninguna entrega tampoco hay dónde: Cobros dice «No se ofrece» y aquí no puede decir «Listo».
+  const acceptsAtDoor = deliveries.some(
+    (d) =>
+      d.type !== "ParcelService" &&
+      (d.cost === "by_zone"
+        ? d.zones.some((zone) => payOnDeliveryOf(d, zone))
+        : d.acceptsPayOnDelivery),
+  )
   return {
     country: shop?.country ?? null,
     productsWithStock: Number(stocked?.n ?? 0),

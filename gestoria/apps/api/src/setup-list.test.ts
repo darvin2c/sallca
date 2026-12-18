@@ -48,6 +48,7 @@ async function missing(): Promise<string[]> {
   const settings = left(summary.steps)
   expect(home.setup ? left(home.setup.steps) : []).toEqual(settings)
   expect(sources.missing.includes("payment")).toBe(settings.includes("payments"))
+  expect(sources.missing.includes("catalog")).toBe(settings.includes("catalog"))
   expect(sources.missing.includes("delivery")).toBe(settings.includes("deliveries"))
   return settings
 }
@@ -115,6 +116,8 @@ describe("una sola lista de lo que falta", () => {
       isActive: true,
     })
     expect(cash.status).toBe(201)
+    // Sin ninguna entrega no hay dónde cobrarlo: Cobros dice «No se ofrece» y aquí falta.
+    expect(await missing()).toEqual(["payments", "deliveries", "chats", "sofi"])
     const agency = await call("POST", `${base}/delivery-methods`, {
       name: "Agencia",
       type: "ParcelService",

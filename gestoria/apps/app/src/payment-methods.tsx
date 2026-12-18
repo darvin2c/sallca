@@ -702,7 +702,7 @@ function OnDeliveryBlock({
     if (isActive)
       return marked
         ? `${name}: encendido. Vale ${atPlaces(marked)}, y en «Vender»`
-        : `${name}: encendido en «Vender». Para ofrecerlo al recibir, elige dónde en Entregas`
+        : `${name}: encendido en «Vender». Para ofrecerlo al recibir, elige dónde en Formas de entrega`
     return others.length > 0
       ? `${name}: apagado, al recibir y en «Vender»`
       : `${name}: apagado, también en «Vender». Ya no se ofrece pago al recibir`
@@ -751,7 +751,7 @@ function OnDeliveryBlock({
                   ? "Hoy no se ofrece: ningún lugar lo acepta."
                   : marked
                     ? `Hoy no se ofrece: enciende Efectivo o tu POS y valdrá ${atPlaces(marked)}.`
-                    : "Hoy no se ofrece: enciende Efectivo o tu POS y elige dónde, en Entregas."}
+                    : "Hoy no se ofrece: enciende Efectivo o tu POS y elige dónde, en Formas de entrega."}
             </p>
             <Badge variant={offered ? "success" : "outline"}>
               {offered ? "Se ofrece" : "No se ofrece"}
@@ -775,7 +775,7 @@ function OnDeliveryBlock({
                         params={{ storeId }}
                         className="font-medium underline underline-offset-2"
                       >
-                        Ir a Entregas
+                        Ir a Formas de entrega
                       </Link>
                     ) : null}
                     {w.linkTo === "online_and_proof" ? (
@@ -954,7 +954,7 @@ function OnDeliveryBlock({
               <dd className="min-w-0">
                 {screen.policy.onlyReturning
                   ? "Solo para clientas con compras anteriores"
-                  : "Para todas"}
+                  : "Para todas las clientas"}
               </dd>
 
               <dt className="text-muted-foreground max-sm:-mb-1.5">Zonas</dt>
@@ -966,7 +966,7 @@ function OnDeliveryBlock({
                     params={{ storeId }}
                     className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-0"
                   >
-                    Cambiar en Entregas
+                    Cambiar en Formas de entrega
                   </Link>
                 ) : null}
               </dd>
@@ -981,7 +981,7 @@ function OnDeliveryBlock({
                       params={{ storeId }}
                       className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-0"
                     >
-                      Cambiar en Entregas
+                      Cambiar en Formas de entrega
                     </Link>
                   ) : null}
                 </span>

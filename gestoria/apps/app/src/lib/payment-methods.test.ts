@@ -95,17 +95,19 @@ describe("Cobros en tres formas", () => {
       },
     ]
     expect(placesSummaryText(places, true)).toBe(
-      "Lima Centro y Lima Norte, y al recoger en tienda. Se eligen en Entregas.",
+      "Lima Centro y Lima Norte, y al recoger en tienda. Se eligen en Formas de entrega.",
     )
     // Sin efectivo ni POS no vale en ninguna, y no lo muestra como si valiera.
     expect(placesSummaryText(places, false)).toBe(
-      "En ninguna zona: no tienes efectivo ni POS. Al encender uno valdrá en Lima Centro y Lima Norte, y al recoger en tienda.",
+      "Hoy no se ofrece: no tienes efectivo ni POS. Al encender uno valdrá en Lima Centro y Lima Norte, y al recoger en tienda.",
     )
     expect(placesSummaryText(places.slice(2), false)).toContain("valdrá al recoger en tienda.")
-    expect(placesSummaryText([], true)).toBe("En ninguna zona ni al recoger. Se elige en Entregas.")
+    expect(placesSummaryText([], true)).toBe(
+      "En ninguna zona ni al recoger. Se elige en Formas de entrega.",
+    )
     expect(
       onDeliverySummaryLine({ maxCents: 30000, onlyReturning: false }, "PEN").replace(/\s/g, " "),
-    ).toBe("Pago al recibir, hasta S/ 300, para todas")
+    ).toBe("Pago al recibir, hasta S/ 300, para todas las clientas")
   })
 
   it("avisa cuando chocan Cobros y Entregas, sin frenar", () => {

@@ -1063,6 +1063,7 @@ type FitNote = KnowledgeView["fitNotes"][number]
 const SHOWN_DELIVERIES = 3
 
 const MISSING_NAMES: Record<SofiMissing, string> = {
+  catalog: "Tu catálogo con stock",
   delivery: "Cómo entregas",
   payment: "Cómo te pagan",
   hours: "Horario",
@@ -1173,7 +1174,7 @@ function WhatSheKnows({
   })
   const data = sources.data
   const missing = new Set(data?.missing ?? [])
-  const isToSell = (m: SofiMissing) => m === "delivery" || m === "payment"
+  const isToSell = (m: SofiMissing) => m === "catalog" || m === "delivery" || m === "payment"
   const toSell = (data?.missing ?? []).filter(isToSell)
   const toAnswer = (data?.missing ?? []).filter((m) => !isToSell(m))
 
@@ -1186,7 +1187,7 @@ function WhatSheKnows({
             <Source
               id="sabe-entregas"
               title="Cómo entregas"
-              from="Sale de Entregas"
+              from="Sale de Formas de entrega"
               missing={
                 missing.has("delivery")
                   ? "Sin formas de entrega encendidas. Si preguntan por el envío, Sofi te deja el mensaje."
@@ -1200,7 +1201,11 @@ function WhatSheKnows({
               link={
                 <GoTo
                   to="/settings/delivery"
-                  label={missing.has("delivery") ? "Poner en Entregas" : "Cambiar en Entregas"}
+                  label={
+                    missing.has("delivery")
+                      ? "Poner en Formas de entrega"
+                      : "Cambiar en Formas de entrega"
+                  }
                 />
               }
             >
@@ -1255,7 +1260,7 @@ function WhatSheKnows({
                     !missing.has("payment")
                       ? "Cambiar en Cobros"
                       : data.payments.length > 0
-                        ? "Elegir dónde, en Entregas"
+                        ? "Elegir dónde, en Formas de entrega"
                         : "Poner en Cobros"
                   }
                 />
@@ -1332,7 +1337,7 @@ function WhatSheKnows({
                 </li>
                 <li className="break-words">
                   {data.store.pickups.length > 0
-                    ? `Local: ${data.store.pickups.map((p) => p.details || p.name).join(" · ")} (el de «Recojo en tienda», en Entregas).`
+                    ? `Local: ${data.store.pickups.map((p) => p.details || p.name).join(" · ")} (el de «Recojo en tienda», en Formas de entrega).`
                     : "Sin local: Sofi dice que venden por internet y envían."}
                 </li>
                 {data.store.issuesInvoices ? (
@@ -1344,14 +1349,24 @@ function WhatSheKnows({
         },
         {
           id: "sabe-productos",
-          missing: false,
+          missing: missing.has("catalog"),
           node: (
             <Source
               id="sabe-productos"
               title="Tus productos"
               from="Sale de Catálogo"
+              missing={
+                missing.has("catalog")
+                  ? "Ningún producto con stock ni «Por encargo». Sofi no tiene qué ofrecer."
+                  : undefined
+              }
               note="No ofrece lo agotado ni lo que ya no vendes."
-              link={<GoTo to="/catalog" label="Cambiar en Catálogo" />}
+              link={
+                <GoTo
+                  to="/catalog"
+                  label={missing.has("catalog") ? "Poner en Catálogo" : "Cambiar en Catálogo"}
+                />
+              }
             >
               <p className="text-sm">
                 {data.catalog.onSale === 1

@@ -230,23 +230,25 @@ export function placesSummaryText(
   hasDoorMethod: boolean,
 ): string {
   const marked = markedPlacesText(places)
-  if (!marked) return "En ninguna zona ni al recoger. Se elige en Entregas."
+  if (!marked) return "En ninguna zona ni al recoger. Se elige en Formas de entrega."
   if (!hasDoorMethod)
-    return `En ninguna zona: no tienes efectivo ni POS. Al encender uno valdrá ${atPlaces(marked)}.`
-  return `${marked.charAt(0).toUpperCase()}${marked.slice(1)}. Se eligen en Entregas.`
+    return `Hoy no se ofrece: no tienes efectivo ni POS. Al encender uno valdrá ${atPlaces(marked)}.`
+  return `${marked.charAt(0).toUpperCase()}${marked.slice(1)}. Se eligen en Formas de entrega.`
 }
 
 /** «en Lima Centro» o «al recoger en tienda». */
 export const atPlaces = (marked: string) =>
   marked.startsWith("al recoger") ? marked : `en ${marked}`
 
-/** Cómo resume Entregas las reglas de Cobros: «Pago al recibir, hasta S/ 300, para todas». */
+/** Cómo resume Entregas las reglas de Cobros: «Pago al recibir, hasta S/ 300, para todas las clientas». */
 export function onDeliverySummaryLine(
   policy: Pick<OnDeliveryPolicy, "maxCents" | "onlyReturning">,
   currency: string,
 ): string {
   const cap = policy.maxCents !== null ? `, hasta ${money(policy.maxCents, currency)}` : ""
-  const who = policy.onlyReturning ? ", solo para clientas que ya compraron" : ", para todas"
+  const who = policy.onlyReturning
+    ? ", solo para clientas que ya compraron"
+    : ", para todas las clientas"
   return `Pago al recibir${cap}${who}`
 }
 
@@ -282,7 +284,8 @@ export function cobrosWarnings(args: {
   if (!anyPlaceAccepts)
     out.push({
       id: "no_places_accept",
-      message: "Ninguna zona ni el recojo acepta pago al recibir. Elige dónde, en Entregas.",
+      message:
+        "Ninguna zona ni el recojo acepta pago al recibir. Elige dónde, en Formas de entrega.",
       linkTo: "delivery",
     })
   if (
@@ -293,7 +296,7 @@ export function cobrosWarnings(args: {
     out.push({
       id: "trip_covered_by_store",
       message:
-        "El viaje lo asumes tú (en Entregas): no hay viaje que cubrir y se le devuelve todo el adelanto.",
+        "El viaje lo asumes tú (en Formas de entrega): no hay viaje que cubrir y se le devuelve todo el adelanto.",
       linkTo: "delivery",
     })
   if (policy.advance !== "none" && !onlineActive && !proofActive)

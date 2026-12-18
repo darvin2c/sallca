@@ -148,10 +148,10 @@ test("Cobros por tipo: En línea, billetera con su nombre y QR, transferencia co
   await expect(
     page.getByText(/Cuenta 191-2345678-0-12 · CCI 002 191 002345678012 53/).first(),
   ).toBeVisible()
-  // «Configurar reglas» abre las reglas de Cobros sin interruptores de zonas (se eligen en Entregas).
+  // «Configurar reglas» abre las reglas de Cobros sin interruptores de zonas (se eligen en Formas de entrega).
   await page.getByRole("button", { name: "Configurar reglas" }).click()
   const rules = surface(page, "Reglas del pago al recibir")
-  await expect(rules.getByRole("link", { name: "Cambiar en Entregas" })).toBeVisible()
+  await expect(rules.getByRole("link", { name: "Cambiar en Formas de entrega" })).toBeVisible()
   await expect(rules.getByText("En qué zonas")).toHaveCount(0)
   await page.keyboard.press("Escape")
   await expect(rules).toBeHidden()
@@ -186,7 +186,7 @@ test("Cobros por tipo: En línea, billetera con su nombre y QR, transferencia co
   await shot(page, "cobros-no-se-ofrece-1440")
   // Entregas no muestra ninguna zona como vigente, y elegir una deja elegir con qué ahí mismo.
   await page.goto(`/s/${STORE_ID}/settings/delivery`)
-  await expect(page.getByText("En ninguna zona: la clienta paga antes")).toBeVisible()
+  await expect(page.getByText("Hoy no se ofrece: la clienta paga antes")).toBeVisible()
   await page.getByRole("button", { name: /^Editar.*: Reglas$/ }).click()
   const drawer = surface(page, "Reglas")
   const zones = drawer.getByRole("group", { name: "Zonas con pago al recibir" })
@@ -196,7 +196,10 @@ test("Cobros por tipo: En línea, billetera con su nombre y QR, transferencia co
   await expect(drawer.getByText("¿Con qué te pagan ahí?")).toHaveCount(0)
   await zones.getByRole("button").nth(1).click()
   await expect(drawer.getByText("¿Con qué te pagan ahí?")).toBeVisible()
-  await expect(drawer.getByRole("radio", { name: "Efectivo" })).toBeChecked()
+  await expect(drawer.getByRole("radio", { name: "Efectivo" })).not.toBeChecked()
+  await drawer.getByRole("button", { name: "Guardar reglas" }).click()
+  await expect(drawer.getByText("Elige con qué te pagan ahí")).toBeVisible()
+  await drawer.getByRole("radio", { name: "Efectivo" }).click()
   await shot(page, "entregas-con-que-te-pagan-1440")
   const saveRules = drawer.getByRole("button", { name: "Guardar reglas" })
   await saveRules.click()

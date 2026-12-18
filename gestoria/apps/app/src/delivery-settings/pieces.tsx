@@ -15,7 +15,7 @@ import { lazy, Suspense, useId, useMemo, useState } from "react"
 import { zoneTone } from "../lib/zones"
 import { MapBoundary, ZONES_HINT } from "../map/unavailable"
 import { useStoreContext } from "../stores"
-import { type DoorChoice, type Draft, type Topic, usePreview } from "./data"
+import { DOOR_NAMES, type DoorChoice, type Draft, type Topic, usePreview } from "./data"
 import type { MapProps } from "./map"
 
 /** El mapa va en su propio pedazo: se baja solo al abrir Entregas. */
@@ -293,34 +293,30 @@ export function ZoneChips({
 
 /**
  * Con qué te pagan en la puerta, al aceptar pago al recibir sin tener todavía con qué: se elige ahí
- * mismo y se enciende en Cobros al guardar (ADR 0260).
+ * mismo y se enciende en Cobros al guardar (ADR 0260). Ninguno va marcado: lo decide la persona.
  */
 export function DoorMethodChoice({
+  id,
+  labelledBy,
   value,
   onChange,
 }: {
-  value: DoorChoice
+  id: string
+  labelledBy: string
+  value: DoorChoice | ""
   onChange: (next: DoorChoice) => void
 }) {
-  const id = useId()
   return (
-    <div className="flex flex-col gap-2 rounded-lg border bg-surface-muted/60 p-3">
-      <span id={id} className="text-sm font-medium">
-        ¿Con qué te pagan ahí?
-      </span>
-      <RadioChips
-        className="[&_label]:min-h-11"
-        aria-labelledby={id}
-        value={value}
-        options={[
-          { value: "cash", label: "Efectivo" },
-          { value: "pos", label: "Tarjeta con tu POS" },
-        ]}
-        onChange={(next) => onChange(next as DoorChoice)}
-      />
-      <p className="text-xs text-muted-foreground">
-        Al guardar se enciende en Cobros, y también sirve para cobrar en «Vender».
-      </p>
-    </div>
+    <RadioChips
+      className="[&_label]:min-h-11"
+      id={id}
+      aria-labelledby={labelledBy}
+      value={value}
+      options={[
+        { value: "cash", label: DOOR_NAMES.cash },
+        { value: "pos", label: DOOR_NAMES.pos },
+      ]}
+      onChange={(next) => onChange(next as DoorChoice)}
+    />
   )
 }

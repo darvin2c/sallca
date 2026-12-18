@@ -12,16 +12,16 @@ decía «Listo» en una y «Apagada» en otra, y la lista no volvía aunque un c
 
 ## Decisión
 
-1. **Con qué, en Cobros; dónde, en Entregas.** El pago al recibir se ofrece si hay un medio al recibir
+1. **Con qué, en Cobros; dónde, en Formas de entrega.** El pago al recibir se ofrece si hay un medio al recibir
    encendido y el lugar está marcado. No hay un tercer interruptor: `store_on_delivery_policy.enabled`
    ya no se lee. Marcar una zona o el recojo sin tener con qué deja elegir ahí mismo Efectivo o POS, y
-   guardar lo enciende en la misma operación (`turnOnDoorMethodIn`).
+   guardar lo enciende en la misma operación (`turnOnDoorMethodIn`). Ninguno viene marcado.
 2. **Las marcas se guardan, pero no se muestran como vigentes.** Sin efectivo ni POS toda zona dice
    «Paga antes»; al encender uno, vuelven a valer y la pantalla lo dice.
 3. **Una sola lista, del servidor.** `setupSteps` da los pasos, su estado y cuáles se cuentan; el menú,
    la Bandeja, Ajustes y «Lo que sabe» la muestran con las mismas palabras (`setup-checklist.ts`).
 4. **«Listo» es que funciona hoy:** un producto que se pueda vender, un medio con que se pueda cobrar
-   un pedido (solo con efectivo, hace falta un lugar que lo acepte), una entrega encendida, un chat que
+   un pedido (solo con efectivo, hace falta una entrega que lo acepte), una entrega encendida, un chat que
    no se cayó y Sofi atendiendo. Si algo deja de funcionar, vuelve a la lista. A Sofi se le puede decir
    «No la uso».
 

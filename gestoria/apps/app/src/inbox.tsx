@@ -89,6 +89,7 @@ import { money } from "./lib/store"
 import { useOrderDrawer, useOrderDrawerInPage } from "./order/drawer"
 import type { OrderDraft } from "./orders"
 import { Caja, OpenCajaContext } from "./sell"
+import { useStoreChecklist } from "./setup-menu"
 import { SofiOrb } from "./storefront/sofi-orb"
 import { StoreHeader, useStoreContext } from "./stores"
 
@@ -171,6 +172,7 @@ function Inbox() {
     if (urlChat) select(urlChat)
   }, [urlChat])
   const storePending = useStorePending()
+  const setupLeft = useStoreChecklist(store, meId)?.progress.left ?? 0
   const [sheet, setSheet] = useState(false)
   // El pedido del costado: el que se abrió (`?order=`, desde la ficha o una acción) o el del chat.
   // El cajón del armazón se calla mientras tanto: el pedido se ve aquí, en la misma pieza.
@@ -721,14 +723,20 @@ function Inbox() {
             <span
               className={cn(
                 "truncate text-xs",
-                storePending.count ? "font-semibold text-primary" : "text-muted-foreground",
+                storePending.count || setupLeft
+                  ? "font-semibold text-primary"
+                  : "text-muted-foreground",
               )}
             >
               {storePending.count
                 ? storePending.count === 1
                   ? "1 cosa de la tienda te toca"
                   : `${storePending.count} cosas de la tienda te tocan`
-                : "Todo al día"}
+                : setupLeft
+                  ? setupLeft === 1
+                    ? "Para vender te falta 1 cosa"
+                    : `Para vender te faltan ${setupLeft} cosas`
+                  : "Todo al día"}
             </span>
           </span>
         </button>
