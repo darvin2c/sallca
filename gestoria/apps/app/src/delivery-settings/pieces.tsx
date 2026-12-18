@@ -244,6 +244,7 @@ export function ZoneChips({
   onChange,
   label,
   none,
+  unanswered = false,
 }: {
   value: string[]
   zones: string[]
@@ -251,19 +252,22 @@ export function ZoneChips({
   label: string
   /** La opción que las quita todas, como «En ninguna zona». */
   none?: string
+  /** Todavía no se eligió: «En ninguna zona» tampoco va marcada. */
+  unanswered?: boolean
 }) {
+  const noneOn = value.length === 0 && !unanswered
   return (
     <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
       <legend className="sr-only">{label}</legend>
       {none ? (
         <Button
           type="button"
-          variant={value.length === 0 ? "default" : "outline"}
+          variant={noneOn ? "default" : "outline"}
           className="min-h-11"
-          aria-pressed={value.length === 0}
+          aria-pressed={noneOn}
           onClick={() => onChange([])}
         >
-          {value.length === 0 ? <Check aria-hidden /> : null}
+          {noneOn ? <Check aria-hidden /> : null}
           {none}
         </Button>
       ) : null}

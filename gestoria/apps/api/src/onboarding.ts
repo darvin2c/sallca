@@ -23,6 +23,7 @@ import { SELLS_WITHOUT_STOCK } from "./catalog.js"
 import { agentStopIn } from "./contract.js"
 import { payOnDeliveryOf } from "./delivery.js"
 import { chargesOrders, linkStateIn } from "./payment-gateway.js"
+import type { StoreSeat } from "./permissions.js"
 import { inStore, StoreError } from "./stores.js"
 
 /**
@@ -167,7 +168,12 @@ export async function chargingPaymentsIn(tx: Db, storeId: string, now = new Date
  * Lo guardado en cada apartado que marca los pasos: la lista lo lee de aquí en todas partes y
  * ninguna pantalla lo vuelve a contar.
  */
-export async function setupFactsIn(tx: Db, storeId: string, now: Date): Promise<SetupFacts> {
+export async function setupFactsIn(
+  tx: Db,
+  storeId: string,
+  now: Date,
+  seat?: StoreSeat,
+): Promise<SetupFacts> {
   const [shop] = await tx
     .select({ country: store.country })
     .from(store)
@@ -227,6 +233,10 @@ export async function setupFactsIn(tx: Db, storeId: string, now: Date): Promise<
     .from(socialConnection)
     .where(eq(socialConnection.storeId, storeId))
   const chats = [...(whatsapp ? [{ channel: "whatsapp" as const, ...whatsapp }] : []), ...social]
+  // Soporte no lee Instagram ni Messenger (la base no se los da, con sus llaves): si el WhatsApp no
+  // alcanza para saberlo, el paso no se le muestra, en vez de decirle que falta.
+  const chatting = chats.some((chat) => !chat.lostAt)
+  const knowsChats = CHATS_READY && (chatting || seat !== "support")
   const [agent] = await tx
     .select({ enabled: storeAgent.enabled })
     .from(storeAgent)
@@ -247,7 +257,7 @@ export async function setupFactsIn(tx: Db, storeId: string, now: Date): Promise<
     payments: payments.map((p) => p.name),
     chargesOrders: payments.some((p) => p.collection !== "on_delivery" || acceptsAtDoor),
     deliveries: deliveries.map((d) => d.name),
-    chats: CHATS_READY ? chats.some((chat) => !chat.lostAt) : null,
+    chats: knowsChats ? chatting : null,
     lostChats: chats.filter((chat) => chat.lostAt).map((chat) => chat.channel),
     sofi: !agent?.enabled ? "off" : (await agentStopIn(tx, storeId)) ? "stopped" : "on",
     triedSofi: Number(tried?.n ?? 0) > 0,

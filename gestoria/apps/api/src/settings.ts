@@ -463,7 +463,7 @@ export async function configOverview(appDb: Db, person: Person, storeId: string,
   return inStore(appDb, person, storeId, "store.view", async (tx, seat) => {
     if (!can(seat, "settings") && seat !== "support")
       throw new StoreError(403, "FORBIDDEN", "Tu rol en esta tienda no permite hacerlo")
-    const facts = await setupFactsIn(tx, storeId, now)
+    const facts = await setupFactsIn(tx, storeId, now, seat)
     const steps = setupSteps(facts, await skippedStepsIn(tx, storeId))
     const [shop] = await tx
       .select({

@@ -10,17 +10,7 @@ import {
   useFormSurface,
 } from "@shared/ui-patterns"
 import { Link } from "@tanstack/react-router"
-import {
-  AlertTriangle,
-  Check,
-  Clock,
-  Info,
-  Package,
-  Pencil,
-  Plus,
-  Store,
-  Trash2,
-} from "lucide-react"
+import { Check, Clock, Info, Package, Pencil, Plus, Store, Trash2 } from "lucide-react"
 import { type ElementType, type ReactNode, useId, useState } from "react"
 import { z } from "zod"
 import { MoneyInput } from "../fields"
@@ -477,7 +467,14 @@ function PickupDrawer({
         closes: toClock(h.closes),
       })) as HoursRow[],
       readyIn: (method?.readyIn ?? "2h") as ReadyIn,
-      pay: hasDoor && (method?.acceptsPayOnDelivery ?? true) ? "si" : "no",
+      // Vacío: no hay con qué cobrar y no eligió; su marca guardada queda como está.
+      pay: hasDoor
+        ? (method?.acceptsPayOnDelivery ?? true)
+          ? "si"
+          : "no"
+        : method?.acceptsPayOnDelivery
+          ? ""
+          : "no",
       doorMethod: "cash" as DoorChoice,
     },
     validators: {
@@ -518,9 +515,7 @@ function PickupDrawer({
         details: value.details.trim(),
         openingHours: hoursOf(value.hours),
         readyIn: value.readyIn,
-        // Sin con qué cobrar y sin tocarlo, su marca queda como estaba.
-        acceptsPayOnDelivery:
-          value.pay === "si" || (!hasDoor && Boolean(method?.acceptsPayOnDelivery)),
+        acceptsPayOnDelivery: value.pay !== "no",
         isActive: value.active === "si",
       }
       const door = !hasDoor && value.pay === "si" ? { doorMethod: value.doorMethod } : {}
@@ -709,10 +704,10 @@ function PickupDrawer({
                     <DoorMethodChoice value={door.state.value} onChange={door.handleChange} />
                   )}
                 </form.AppField>
-              ) : method?.acceptsPayOnDelivery ? (
+              ) : pay === "" ? (
                 <p className="text-xs text-muted-foreground">
-                  No tienes efectivo ni POS. Si enciendes uno en Cobros, volverá a aceptar pago al
-                  recoger.
+                  Hoy paga antes: no tienes efectivo ni POS. Al encender uno volverá a aceptar pago
+                  al recoger. Si ya no lo quieres, marca «Paga antes».
                 </p>
               ) : null
             }

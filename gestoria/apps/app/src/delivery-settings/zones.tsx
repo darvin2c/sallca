@@ -25,9 +25,7 @@ import {
 } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import {
-  AlertTriangle,
   Bike,
   Check,
   Clock,

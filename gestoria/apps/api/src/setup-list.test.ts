@@ -1,11 +1,4 @@
-import {
-  socialConnection,
-  store,
-  storeAgent,
-  storeMember,
-  storePaymentLink,
-  storeSetup,
-} from "@gestoria/db"
+import { socialConnection, store, storeMember, storePaymentLink, storeSetup } from "@gestoria/db"
 import { startTestDb, type TestDb } from "@gestoria/db/testing"
 import { and, eq } from "drizzle-orm"
 import {
@@ -208,12 +201,13 @@ describe("una sola lista de lo que falta", () => {
     expect((await call("POST", `${base}/onboarding/skip`, { step: "sofi" })).status).toBe(200)
     expect(await missing()).toEqual([])
     expect((await call("GET", `${base}/home`)).json.setup).toBeNull()
-    await db.ownerDb.update(storeSetup).set({ skipped: [] }).where(eq(storeSetup.storeId, storeId))
+    // Encenderla deja de valer como «No la uso»: si después la apaga, vuelve a faltar.
+    const turn = (enabled: boolean) => call("PATCH", `${base}/sofi/status`, { enabled })
+    expect((await turn(true)).status).toBe(200)
+    expect(await missing()).toEqual([])
+    await turn(false)
     expect(await missing()).toEqual(["sofi"])
-    await db.ownerDb
-      .insert(storeAgent)
-      .values({ storeId, enabled: true, updatedBy: "u-rosa" })
-      .onConflictDoUpdate({ target: storeAgent.storeId, set: { enabled: true } })
+    await turn(true)
     expect(await missing()).toEqual([])
   })
 

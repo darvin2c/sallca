@@ -312,7 +312,7 @@ describe("lo que falta para vender", () => {
       action: { label: "Elegir dónde", path: "/settings/delivery" },
     })
     expect(payments?.detail).toBe(
-      "Tienes Efectivo, pero ninguna zona ni el recojo acepta pago al recibir.",
+      "Tienes Efectivo, pero ninguna zona ni el recojo acepta pago al recibir. Elige dónde, o agrega otro medio.",
     )
     expect(configLines(cash, STORE).pagos).toMatchObject({ status: "Falta dónde", pending: true })
   })

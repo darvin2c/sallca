@@ -37,7 +37,8 @@ export function RulesDrawer({
   // La versión que se vio al abrir: si cambia en otra pestaña mientras tanto, guardar no la pisa.
   const [zoned] = useState(fleet?.cost === "by_zone" ? fleet : null)
   const zoneNames = zoned?.zones.map((z) => z.name) ?? []
-  // Sin efectivo ni POS no vale en ninguna zona: se muestra así, aunque guarde sus marcas.
+  // Sin efectivo ni POS no vale en ninguna zona. Sus marcas guardadas quedan como están mientras no
+  // elija (`payZones` en null); lo que elija, también «En ninguna zona», es lo que se guarda.
   const [hasDoor] = useState(setup.onDelivery.hasDoorMethod)
   const marked = zoned?.zones.filter((z) => z.payOnDelivery).map((z) => z.name) ?? []
   const freeId = useId()
@@ -51,7 +52,7 @@ export function RulesDrawer({
       ),
       freeZones: zoned?.zones.filter((z) => z.freeShipping).map((z) => z.name) ?? [],
       failedTrip: setup.failedTrip,
-      payZones: hasDoor ? marked : [],
+      payZones: (hasDoor || marked.length === 0 ? marked : null) as string[] | null,
       doorMethod: "cash" as DoorChoice,
     },
     validators: {
@@ -61,7 +62,7 @@ export function RulesDrawer({
           freeAmount: z.string(),
           freeZones: z.array(z.string()),
           failedTrip: z.custom<FailedTrip>(),
-          payZones: z.array(z.string()),
+          payZones: z.array(z.string()).nullable(),
           doorMethod: z.enum(["cash", "pos"]),
         })
         .superRefine((v, ctx) => {
@@ -85,13 +86,10 @@ export function RulesDrawer({
                 freeFromCents:
                   value.freeMode === "from" ? readMoney(value.freeAmount, store.currency) : null,
                 freeZones: value.freeZones,
-                // Sin con qué cobrar y sin tocar las zonas, sus marcas quedan como estaban.
-                payZones: !hasDoor && value.payZones.length === 0 ? marked : value.payZones,
+                payZones: value.payZones ?? marked,
               }
             : null,
-          ...(zoned && !hasDoor && value.payZones.length > 0
-            ? { doorMethod: value.doorMethod }
-            : {}),
+          ...(zoned && !hasDoor && value.payZones?.length ? { doorMethod: value.doorMethod } : {}),
         },
       })
       await refresh()
@@ -208,11 +206,12 @@ export function RulesDrawer({
                     <ZoneChips
                       label="Zonas con pago al recibir"
                       none="En ninguna zona"
-                      value={field.state.value}
+                      value={field.state.value ?? []}
+                      unanswered={field.state.value === null}
                       zones={zoneNames}
                       onChange={field.handleChange}
                     />
-                    {hasDoor ? null : field.state.value.length > 0 ? (
+                    {hasDoor ? null : field.state.value?.length ? (
                       <form.AppField name="doorMethod">
                         {(door) => (
                           <DoorMethodChoice value={door.state.value} onChange={door.handleChange} />
@@ -220,10 +219,9 @@ export function RulesDrawer({
                       </form.AppField>
                     ) : (
                       <p className="text-xs text-muted-foreground">
-                        No tienes efectivo ni POS.{" "}
-                        {marked.length > 0
-                          ? `Si enciendes uno en Cobros, volverá a valer en ${listText(marked)}.`
-                          : "Marca una zona y elige aquí con cuál te pagan."}
+                        {field.state.value === null
+                          ? `Hoy no vale: no tienes efectivo ni POS. Al encender uno volverá a valer en ${listText(marked)}. Si ya no lo quieres, marca «En ninguna zona».`
+                          : "No tienes efectivo ni POS. Marca una zona y elige aquí con cuál te pagan."}
                       </p>
                     )}
                   </div>
@@ -237,13 +235,13 @@ export function RulesDrawer({
             <SofiWillSay
               topics={zoned ? ["free", "pay_on_delivery", "not_home"] : ["not_home"]}
               draft={{
-                ...(!hasDoor && v.payZones.length > 0 ? { doorMethod: v.doorMethod } : {}),
+                ...(!hasDoor && v.payZones?.length ? { doorMethod: v.doorMethod } : {}),
                 rules: {
                   failedTrip: v.failedTrip,
                   freeFromCents:
                     v.freeMode === "from" ? readMoney(v.freeAmount, store.currency) : null,
                   freeZones: v.freeZones,
-                  payZones: v.payZones,
+                  payZones: v.payZones ?? marked,
                 },
               }}
             />

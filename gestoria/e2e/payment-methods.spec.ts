@@ -175,13 +175,14 @@ test("Cobros por tipo: En línea, billetera con su nombre y QR, transferencia co
   await page.goto(PAYMENT_METHODS)
   await expect(page.getByRole("switch", { name: /^Aceptar pago al recibir/ })).toHaveCount(0)
   await expect(page.getByText("Se ofrece", { exact: true })).toBeVisible()
-  for (const name of ["Efectivo", "Tarjeta con tu POS"]) {
-    const door = page.getByRole("switch", { name: new RegExp(`^${name}: encendido`) })
-    if (await door.count()) {
-      await door.click()
-      await expect(page.getByRole("switch", { name: `${name}: apagado` })).toBeVisible()
-    }
-  }
+  // Todo lo que cobra en la puerta, también lo que dejaron otros recorridos en esta tienda.
+  const doors = page.locator("#bloque-al-recibir").getByRole("switch", { name: /: encendido$/ })
+  await expect(async () => {
+    const left = await doors.count()
+    if (left > 0) await doors.first().click()
+    expect(await doors.count()).toBe(0)
+    await expect(page.getByText("No se ofrece", { exact: true })).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
   await expect(page.getByText("No se ofrece", { exact: true })).toBeVisible()
   await shot(page, "cobros-no-se-ofrece-1440")
   // Entregas no muestra ninguna zona como vigente, y elegir una deja elegir con qué ahí mismo.
@@ -190,17 +191,17 @@ test("Cobros por tipo: En línea, billetera con su nombre y QR, transferencia co
   await page.getByRole("button", { name: /^Editar.*: Reglas$/ }).click()
   const drawer = surface(page, "Reglas")
   const zones = drawer.getByRole("group", { name: "Zonas con pago al recibir" })
-  await expect(zones.getByRole("button", { name: "En ninguna zona" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  )
+  // Sus marcas siguen guardadas: ni las zonas ni «En ninguna zona» van marcadas hasta que elija.
+  await expect(zones.locator('[aria-pressed="true"]')).toHaveCount(0)
+  await expect(drawer.getByText(/^Hoy no vale: no tienes efectivo ni POS/)).toBeVisible()
   await expect(drawer.getByText("¿Con qué te pagan ahí?")).toHaveCount(0)
   await zones.getByRole("button").nth(1).click()
   await expect(drawer.getByText("¿Con qué te pagan ahí?")).toBeVisible()
   await expect(drawer.getByRole("radio", { name: "Efectivo" })).toBeChecked()
   await shot(page, "entregas-con-que-te-pagan-1440")
-  await drawer.getByRole("button", { name: "Guardar reglas" }).click()
-  await expect(drawer).toBeHidden()
+  const saveRules = drawer.getByRole("button", { name: "Guardar reglas" })
+  await saveRules.click()
+  await expect(saveRules).toBeHidden()
   await page.goto(PAYMENT_METHODS)
   await expect(page.getByText("Se ofrece", { exact: true })).toBeVisible()
   await expect(page.getByRole("switch", { name: "Efectivo: encendido" })).toBeVisible()

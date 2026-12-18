@@ -94,7 +94,6 @@ export function useRefresh(storeId: string) {
     await queryClient.invalidateQueries({ queryKey: LISTS_PREFIX(storeId) })
     await queryClient.invalidateQueries({ queryKey: ["cobros-al-recibir", storeId] })
     await queryClient.invalidateQueries({ queryKey: HOME_KEY(storeId) })
-    await queryClient.invalidateQueries({ queryKey: HOME_KEY(storeId) })
     await queryClient.invalidateQueries({ queryKey: PREVIEW_KEY(storeId) })
   }
 }

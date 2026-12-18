@@ -28,8 +28,8 @@ import { inStore, StoreError } from "./stores.js"
 
 /**
  * El pago contra entrega (lienzo de Pedidos, tablero 12; decisiones 4, 5 y 10; ADR 0260). Lo acepta
- * la tienda que tiene con qué cobrar en la puerta (`hasDoorMethodIn`). Ella decide hasta cuánto, si pide adelantar algo con el link y si es solo para clientas con compras
- * (`store_on_delivery_policy`); en qué zonas es lo de cada zona de Entregas (`payOnDeliveryOf`) y
+ * la tienda que tiene con qué cobrar en la puerta (`hasDoorMethodIn`). Ella decide hasta cuánto, si
+ * pide adelantar algo con el link y si es solo para clientas con compras (`store_on_delivery_policy`); en qué zonas es lo de cada zona de Entregas (`payOnDeliveryOf`) y
  * quién paga el viaje que no se entregó, `store.failed_trip`. Por agencia, nunca, tampoco para el
  * equipo (decisión 10): gestorIA no tiene cómo seguir un cobro que hace la agencia.
  *
