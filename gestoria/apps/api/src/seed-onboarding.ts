@@ -11,8 +11,8 @@ import {
 
 /**
  * Tortas Carmen, la tienda que recién empieza (lienzo «gestorIA · Crear tu tienda», tablero 09):
- * para ver «Lo que falta» en el menú lateral (y en Inicio en celular). Tiene sus datos, su link
- * (`tortascarmen`) y su Yape; le faltan el catálogo, las entregas y su régimen de impuestos. Solo
+ * para ver «Lo que falta» en el menú lateral y en la Bandeja. Tiene sus datos, su link
+ * (`tortascarmen`) y su Yape; le faltan el catálogo, las entregas y encender a Sofi. Solo
  * para desarrollo y demostraciones, como el resto de `seed.ts`: quien usa la demo la recibe como
  * invitación de Dueño, igual que Calzados Rosa. Se agrega una vez: si la tienda ya existe, no la
  * toca.
@@ -68,14 +68,10 @@ export async function seedDemoNewStore(tx: Db): Promise<void> {
 }
 
 /**
- * Una tienda que ya vende no es nueva: como las de antes de los primeros pasos (su migración), no
- * ve la lista. Calzados Rosa no probó a Sofi en la demo, pero ya tiene sus pedidos.
- *
- * «Lo que falta» de Ajustes (tablero 3 de «gestorIA · Ajustes, de nuevo») sí lo dice,
- * porque mira lo guardado y no la lista de Inicio: a Calzados Rosa le falta conectar la pasarela y
- * probar a Sofi, y soporte le pide mirar la tienda; Tortas Carmen ve lo de una tienda que empieza
- * (su catálogo, su marca, la pasarela, sus entregas y Sofi).
+ * Calzados Rosa ya vende, así que no ve «Lo que falta»: tiene todo funcionando (su catálogo, cómo
+ * le pagan, cómo entrega y Sofi encendida, ADR 0260). Tortas Carmen ve la de una tienda que empieza:
+ * su catálogo, sus entregas y Sofi. Aquí queda solo su fila de pasos, sin nada saltado.
  */
 export async function seedDemoSetupDone(tx: Db, storeId: string): Promise<void> {
-  await tx.insert(storeSetup).values({ storeId, finishedAt: new Date() }).onConflictDoNothing()
+  await tx.insert(storeSetup).values({ storeId }).onConflictDoNothing()
 }

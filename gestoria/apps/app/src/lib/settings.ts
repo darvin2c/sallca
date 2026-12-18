@@ -1,8 +1,9 @@
 import { type AnyTaxRegime, REGIMES, TAX_COUNTRY } from "../../../api/src/store-rules"
 import type { MyStore } from "./api"
-import type { SetupStep, SetupStepState } from "./home"
+import type { SetupFacts, SetupStep, SetupStepRow } from "./home"
 import { STATUS_WORDS } from "./plan"
 import { policySummary, type ReturnMoney } from "./return-policy"
+import { type SetupItem, setupItems, setupProgress } from "./setup-checklist"
 import {
   type DeliveryCost,
   type DeliveryType,
@@ -260,24 +261,9 @@ export function sectionById(id: ConfigSectionId): ConfigSection {
  * palabras de la pantalla. Nada se marca a mano.
  */
 
-/**
- * La cuenta de «Lo que falta» de Ajustes («3 de 5 listas»). «Lo que falta» del menú lleva
- * solo los pasos básicos del tablero 09 (`lib/setup-checklist.ts`). Sale de los pasos del servidor
- * (`setupSteps`): hecho o saltado está listo; lo de «Muy pronto» y lo que no frena la venta
- * (`sells`: invitar al equipo) no cuentan.
- */
-export function setupProgress(steps: readonly { state: SetupStepState; sells: boolean }[]): {
-  done: number
-  total: number
-  left: number
-} {
-  const counted = steps.filter((s) => s.state !== "pronto" && s.sells)
-  const done = counted.filter((s) => s.state === "hecho" || s.state === "saltado").length
-  return { done, total: counted.length, left: counted.length - done }
-}
-
 export interface ConfigOverview {
-  steps: { step: SetupStep; state: SetupStepState; skippable: boolean; sells: boolean }[]
+  steps: SetupStepRow[]
+  facts: SetupFacts
   /** El país y cómo dijo que paga sus impuestos; null en el régimen: no lo ha dicho. */
   fiscal: { country: string | null; taxRegime: AnyTaxRegime | null }
   brand: {
@@ -332,7 +318,7 @@ export interface ConfigOverview {
   /** `toReview`: lo que gestorIA propone de la horma de un producto, en «Lo que aprendió». */
   sofi: { enabled: boolean; tried: boolean; toAnswer: number; toReview: number } | null
   /** El WhatsApp de la tienda: su número, o null si no está conectado. Null para soporte. */
-  whatsapp: { displayNumber: string | null } | null
+  whatsapp: { displayNumber: string | null; lost: boolean } | null
   /** Solo para quien ve el plan; null si todavía no se sabe nada de él. */
   plan: {
     name: string | null
@@ -373,14 +359,13 @@ function plural(n: number, one: string, many: string): string {
 }
 
 /**
- * Una cosa por hacer (o ya hecha), con su botón. Las que frenan la venta son los pasos del servidor
- * y se cuentan; las que no la frenan (Tu marca, el link de pago) van aparte, en «Para vender más»,
- * y nunca se cuentan como falta.
+ * Lo que ayuda a vender más sin frenar la venta (Tu marca, el RUC, el pago en línea), con su botón.
+ * Va aparte y nunca se cuenta como falta; lo que frena la venta es `SetupItem`.
  */
 export interface ToDoItem {
-  id: "datos" | "catalogo" | "marca" | "fiscal" | "pagos" | "link" | "entregas" | "sofi"
+  id: "marca" | "fiscal" | "link"
   /** «opcional»: todavía no está, pero no frena la venta. */
-  state: "hecho" | "falta" | "saltado" | "opcional"
+  state: "hecho" | "opcional"
   title: string
   /** Cómo está, en una línea. */
   detail: string
@@ -396,73 +381,9 @@ export interface ToDoItem {
 export function toDoItems(
   overview: ConfigOverview,
   store: Pick<MyStore, "name">,
-): { selling: ToDoItem[]; more: ToDoItem[] } {
-  const stateOf = (step: SetupStep): ToDoItem["state"] => {
-    const state = overview.steps.find((s) => s.step === step)?.state
-    return state === "hecho" ? "hecho" : state === "saltado" ? "saltado" : "falta"
-  }
-  const selling: ToDoItem[] = []
-  const country = stateOf("details") === "hecho"
-  selling.push({
-    id: "datos",
-    state: stateOf("details"),
-    title: "El país y la hora de tu tienda",
-    detail: country
-      ? "Con su hora se cuentan «hoy», los reportes y las promociones."
-      : "Con su hora se cuentan «hoy» y los reportes; con el país, el plan.",
-    action: { label: country ? "Ver" : "Completar", path: SECTIONS.datos.path },
-  })
-  const { products, withStock } = overview.catalog
-  const stocked = stateOf("catalog") === "hecho"
-  selling.push({
-    id: "catalogo",
-    state: stateOf("catalog"),
-    title: "Tu catálogo con precios y stock",
-    detail: stocked
-      ? plural(withStock, "producto con stock", "productos con stock")
-      : products > 0
-        ? `${plural(products, "producto", "productos")}, todavía sin stock.`
-        : "Sube tus productos con sus tallas, precios y stock.",
-    action: { label: stocked ? "Ver" : "Ir al catálogo", path: "/catalog" },
-  })
-  const names = overview.payments.map((p) => p.name)
-  const paid = stateOf("payments") === "hecho"
-  selling.push({
-    id: "pagos",
-    state: stateOf("payments"),
-    title: "Cómo te pagan",
-    detail: paid && names.length > 0 ? listText(names) : "Billetera, transferencia o al recibir.",
-    action: { label: paid ? "Ver" : "Agregar un medio", path: SECTIONS.pagos.path },
-  })
-  const deliveries = overview.deliveries.map((d) => d.name)
-  const delivers = stateOf("deliveries") === "hecho"
-  selling.push({
-    id: "entregas",
-    state: stateOf("deliveries"),
-    title: "Cómo entregas",
-    detail:
-      delivers && deliveries.length > 0
-        ? listText(deliveries)
-        : "Tu reparto, el recojo en la tienda o la agencia, con su precio.",
-    action: { label: delivers ? "Ver" : "Agregar una forma", path: SECTIONS.entregas.path },
-  })
-  // Cuando los chats se puedan conectar (`CHATS_READY` del servidor), su paso suma aquí su fila:
-  // hoy dice «Muy pronto» y no cuenta.
-  // Soporte no abre Sofi, pero su paso cuenta igual: lo ve sin botón, como todo lo demás.
-  const sofi = stateOf("sofi")
-  selling.push({
-    id: "sofi",
-    state: sofi,
-    title: "Probar a Sofi",
-    detail:
-      sofi === "hecho"
-        ? "Ya le escribiste como una clienta."
-        : sofi === "saltado"
-          ? "Dijiste que no la usas por ahora."
-          : "Escríbele como una clienta y mira cómo vende con tus precios.",
-    action: { label: sofi === "hecho" ? "Ver" : "Probar a Sofi", path: SECTIONS.sofi.path },
-  })
-
+): { selling: SetupItem[]; more: ToDoItem[] } {
+  // Lo que falta para vender es la misma lista del menú y la Bandeja.
+  const selling = setupItems(overview.steps, overview.facts)
   const more: ToDoItem[] = []
   const { logo, brandColor } = overview.brand
   more.push({
@@ -525,18 +446,11 @@ export function toDoItems(
   return { selling, more }
 }
 
-/**
- * «Para que Sofi venda sola te faltan 2 cosas» o, sin nada por hacer, que ya puede vender. Solo
- * promete que Sofi venda sola si de verdad puede: con los chats conectables (no «Muy pronto») y
- * sin haberla saltado. Mientras tanto dice «Para vender…».
- */
-export function toDoTitle(steps: ConfigOverview["steps"]): string {
-  const { left } = setupProgress(steps)
+/** «Para vender te faltan 2 cosas», con la misma cuenta del menú y la Bandeja. */
+export function toDoTitle(items: readonly SetupItem[]): string {
+  const { left } = setupProgress(items)
   if (left === 0) return "Tienes todo para vender"
-  const stateOf = (step: SetupStep) => steps.find((s) => s.step === step)?.state
-  const sofiSells = stateOf("chats") !== "pronto" && stateOf("sofi") !== "saltado"
-  const lead = sofiSells ? "Para que Sofi venda sola" : "Para vender"
-  return left === 1 ? `${lead} te falta 1 cosa` : `${lead} te faltan ${left} cosas`
+  return left === 1 ? "Para vender te falta 1 cosa" : `Para vender te faltan ${left} cosas`
 }
 
 /** Cómo está una parte, en una línea, y si tiene algo pendiente (su punto naranja). */
@@ -592,24 +506,34 @@ export function configLines(
     pending: false,
   }
   if (overview.sofi) {
-    const skipped = overview.steps.some((s) => s.step === "sofi" && s.state === "saltado")
-    const onOff = overview.sofi.enabled ? "Encendida" : "Apagada"
-    const untried = !overview.sofi.tried && !skipped
+    const step = overview.steps.find((s) => s.step === "sofi")?.state
+    const skipped = step === "saltado"
+    const onOff =
+      overview.facts.sofi === "stopped"
+        ? "Detenida por tu plan"
+        : overview.sofi.enabled
+          ? "Encendida"
+          : "Apagada"
     const toAnswer = overview.sofi.toAnswer
     const toReview = overview.sofi.toReview
-    const pending = untried || toAnswer > 0 || toReview > 0
+    const pending = step === "falta" || toAnswer > 0 || toReview > 0
     lines.sofi = {
       id: "sofi",
-      // Lo pendiente va en el estado, junto a su punto: «Encendida · ● Sin probar», o lo que
-      // espera en «Lo que aprendió» (las preguntas primero; después, lo que propone gestorIA).
-      summary: overview.sofi.tried ? "Ya la probaste" : skipped ? "No la usas por ahora" : onOff,
-      status: untried
-        ? "Sin probar"
-        : toAnswer > 0
-          ? `${toAnswer === 1 ? "Una pregunta" : `${toAnswer} preguntas`} por responder`
-          : toReview > 0
-            ? `${toReview === 1 ? "Una propuesta" : `${toReview} propuestas`} por revisar`
-            : onOff,
+      // Lo pendiente va en el estado, junto a su punto: «● Apagada», como en «Lo que falta», o lo
+      // que espera en «Lo que aprendió» (las preguntas primero; después, lo que propone gestorIA).
+      summary: skipped
+        ? "No la usas por ahora"
+        : overview.sofi.tried
+          ? "Ya la probaste"
+          : "Sin probar",
+      status:
+        step === "falta"
+          ? onOff
+          : toAnswer > 0
+            ? `${toAnswer === 1 ? "Una pregunta" : `${toAnswer} preguntas`} por responder`
+            : toReview > 0
+              ? `${toReview === 1 ? "Una propuesta" : `${toReview} propuestas`} por revisar`
+              : onOff,
       pending,
     }
   }
@@ -621,23 +545,27 @@ export function configLines(
     namesWith(capture, "con captura"),
     namesWith(onDelivery, "al recibir"),
   ].filter(Boolean)
+  // Como en «Lo que falta»: solo con efectivo o POS hace falta un lugar que acepte pago al recibir.
+  const paymentsMissing = overview.steps.some((s) => s.step === "payments" && s.state === "falta")
   lines.pagos = {
     id: "pagos",
     summary: paymentParts.length > 0 ? paymentParts.join(" · ") : "Sin medios de pago",
     status:
       overview.payments.length === 0
         ? "Falta"
-        : !overview.paymentLink
-          ? "Sin pasarela"
-          : overview.paymentLink.state !== "conectada"
-            ? `${PROVIDER_NAMES[overview.paymentLink.provider]}: Se cayó`
-            : overview.paymentLink.mode === "test"
-              ? `${PROVIDER_NAMES[overview.paymentLink.provider]} en prueba`
-              : `Con ${PROVIDER_NAMES[overview.paymentLink.provider]}`,
+        : paymentsMissing
+          ? "Falta dónde"
+          : !overview.paymentLink
+            ? "Sin pasarela"
+            : overview.paymentLink.state !== "conectada"
+              ? `${PROVIDER_NAMES[overview.paymentLink.provider]}: Se cayó`
+              : overview.paymentLink.mode === "test"
+                ? `${PROVIDER_NAMES[overview.paymentLink.provider]} en prueba`
+                : `Con ${PROVIDER_NAMES[overview.paymentLink.provider]}`,
     // Sin pasarela se vende igual (con captura o al recibir): el punto, sin forma de cobrar o con
     // la pasarela a medias (en prueba o sin permiso).
     pending:
-      overview.payments.length === 0 ||
+      paymentsMissing ||
       (overview.paymentLink !== null &&
         (overview.paymentLink.state !== "conectada" || overview.paymentLink.mode !== "live")),
   }
@@ -702,18 +630,20 @@ export function configLines(
     pending: team.supportAsks > 0,
   }
   if (overview.whatsapp) {
-    const number = overview.whatsapp.displayNumber
+    const { displayNumber: number, lost } = overview.whatsapp
     lines.integraciones = {
       id: "integraciones",
       summary: [
-        number ? `WhatsApp ${number}: Conectado` : "WhatsApp: Sin conectar",
+        number
+          ? `WhatsApp ${number}: ${lost ? "Se desconectó" : "Conectado"}`
+          : "WhatsApp: Sin conectar",
         overview.paymentLink
           ? `Mercado Pago: ${overview.paymentLink.state !== "conectada" ? "Se cayó" : overview.paymentLink.mode === "test" ? "Modo prueba" : "Conectado"}`
           : "Mercado Pago: Sin conectar",
       ].join(" · "),
-      status: "Chats y cobro en línea",
-      // Sin WhatsApp se vende igual (por «Probar a Sofi» y lo que anota el equipo): sin punto.
-      pending: false,
+      // Sin WhatsApp se vende igual: sin punto. Si se cayó, los mensajes no llegan: se avisa.
+      status: lost ? "WhatsApp se desconectó" : "Chats y cobro en línea",
+      pending: lost,
     }
   }
   if (overview.plan) {

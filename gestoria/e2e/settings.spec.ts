@@ -95,11 +95,7 @@ test("Ajustes abre en «Lo que falta», con sus grupos y cada parte en una líne
     await expect(sections.getByRole("link", { name, exact: true })).toBeVisible()
   // Lo que falta, con lo guardado: o la lista con su cuenta, o una sola línea con todo listo.
   await expect(
-    page
-      .getByText(
-        /^(Para (que Sofi venda sola|vender) te faltan? \d+ cosas?|Tienes todo para vender)/,
-      )
-      .first(),
+    page.getByText(/^(Para vender te faltan? \d+ cosas?|Tienes todo para vender)/).first(),
   ).toBeVisible()
   const parts = page.getByRole("region", { name: "Cómo está cada parte" })
   await expect(parts.getByRole("link", { name: /^Cobros/ })).toBeVisible()

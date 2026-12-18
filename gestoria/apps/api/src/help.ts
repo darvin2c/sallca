@@ -350,7 +350,7 @@ export const HELP_SCREENS = {
     path: "/settings",
     opens: "settings",
     purpose:
-      "La entrada de Ajustes: lo que falta para vender, cada cosa con su botón, cómo está cada parte y el buscador de Ajustes.",
+      "La entrada de Ajustes: lo que falta para vender (la misma lista del menú y de «Tu tienda»), cada cosa con su botón, cómo está cada parte y el buscador de Ajustes. Algo está listo solo mientras funciona: si un chat se desconecta o Sofi se apaga, vuelve a la lista.",
     terms: ["configuración", "lo que falta", "qué me falta", "ajustes", "buscar en configuración"],
   },
   datos: {
@@ -2108,8 +2108,9 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "pago-al-recibir",
         q: "¿Cómo decido dónde y hasta cuánto se paga al recibir?",
         a: [
-          "En Ajustes, en Cobros, en el bloque 3 «Al recibir»: enciendes o apagas «Aceptar pago al recibir», eliges «Con qué se paga en la puerta» (efectivo, tarjeta con tu POS y cada billetera del bloque 2, con su nombre y su número; si no tienes ninguna, «Agregar billetera») y tocas «Configurar reglas» para el monto máximo, si pides adelantar antes de salir (el envío, la mitad o «Un porcentaje», en línea o con captura), si es solo para clientas con compras anteriores y qué pasa con el adelanto si no lo recibe o no paga: «Cubre el viaje y le devuelves el resto», «Te lo quedas» o «Se lo devuelves todo».",
-          "Las zonas donde se cobra al recibir, el pago al recoger en tienda y quién paga el viaje que no se entregó se cambian en Entregas («Cambiar en Entregas»); por agencia nunca se cobra al recibir. En «Configurar reglas», «Así lo dice Sofi con estas reglas» muestra lo que diría mientras cambias algo. Nada cambia hasta «Guardar reglas».",
+          "En Ajustes, en Cobros, en el bloque 3 «Al recibir», eliges «Con qué se paga en la puerta» (efectivo, tarjeta con tu POS y cada billetera del bloque 2, con su nombre y su número; si no tienes ninguna, «Agregar billetera») y tocas «Configurar reglas» para el monto máximo, si pides adelantar antes de salir (el envío, la mitad o «Un porcentaje», en línea o con captura), si es solo para clientas con compras anteriores y qué pasa con el adelanto si no lo recibe o no paga: «Cubre el viaje y le devuelves el resto», «Te lo quedas» o «Se lo devuelves todo».",
+          "Se ofrece cuando tienes con qué cobrar (Efectivo o tu POS) y al menos un lugar que lo acepta: el bloque dice «Se ofrece» o «No se ofrece», y qué falta. Para no aceptarlo, en Entregas, en «Reglas», marca «En ninguna zona», y en el recojo, «Paga antes». Efectivo y tu POS también son con lo que cobras en «Vender»: si los apagas, se apagan en los dos lados.",
+          "Las zonas donde se cobra al recibir, el pago al recoger en tienda y quién paga el viaje que no se entregó se cambian en Entregas («Cambiar en Entregas»); si marcas un lugar y todavía no tienes con qué cobrar ahí, eliges Efectivo o tu POS en el mismo cajón. Por agencia nunca se cobra al recibir. En «Configurar reglas», «Así lo dice Sofi con estas reglas» muestra lo que diría mientras cambias algo. Nada cambia hasta «Guardar reglas».",
           "Con el POS, la app del repartidor y Entregas piden primero la foto del voucher; si no se puede tomar, se entrega igual y Caja ve «Sin foto del voucher» para revisarlo con el POS. Si el viaje lo paga la clienta, cuando no lo recibe o no paga queda como cargo en su saldo; quien confirma pagos puede perdonarlo con su motivo.",
         ],
         needs: "settings",

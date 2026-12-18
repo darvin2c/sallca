@@ -32,7 +32,7 @@ import {
   type SupportAccess,
   type TeamMember,
 } from "./lib/api"
-import { firstName } from "./lib/home"
+import { firstName, HOME_KEY } from "./lib/home"
 import { money, moneyInput, readMoney } from "./lib/store"
 import { supportLine } from "./lib/support"
 import { StoreHeader, useStoreContext } from "./stores"
@@ -76,7 +76,7 @@ const TEAM_KEY = (storeId: string) => ["equipo", storeId]
 const refreshTeam = (queryClient: ReturnType<typeof useQueryClient>, storeId: string) =>
   Promise.all([
     queryClient.invalidateQueries({ queryKey: TEAM_KEY(storeId) }),
-    queryClient.invalidateQueries({ queryKey: ["configuracion-resumen", storeId] }),
+    queryClient.invalidateQueries({ queryKey: HOME_KEY(storeId) }),
   ])
 const COURIERS_KEY = (storeId: string) => ["repartidores", storeId]
 
@@ -84,7 +84,7 @@ const COURIERS_KEY = (storeId: string) => ["repartidores", storeId]
 const refreshCouriers = (queryClient: ReturnType<typeof useQueryClient>, storeId: string) =>
   Promise.all([
     queryClient.invalidateQueries({ queryKey: COURIERS_KEY(storeId) }),
-    queryClient.invalidateQueries({ queryKey: ["configuracion-resumen", storeId] }),
+    queryClient.invalidateQueries({ queryKey: HOME_KEY(storeId) }),
     queryClient.invalidateQueries({ queryKey: ["pagos-y-entregas", storeId] }),
     queryClient.invalidateQueries({ queryKey: ["despachos", storeId] }),
   ])
@@ -380,7 +380,7 @@ function MemberForm({
     Promise.all([
       queryClient.invalidateQueries({ queryKey: TEAM_KEY(store.id) }),
       queryClient.invalidateQueries({ queryKey: ["yo"] }),
-      queryClient.invalidateQueries({ queryKey: ["configuracion-resumen", store.id] }),
+      queryClient.invalidateQueries({ queryKey: HOME_KEY(store.id) }),
     ])
   const roles = assignable(store)
   const form = useAppForm({
@@ -1199,7 +1199,7 @@ function SupportAccessPanel({ store, team }: { store: MyStore; team: Team }) {
     onSuccess: async (_, { action }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: TEAM_KEY(store.id) }),
-        queryClient.invalidateQueries({ queryKey: ["configuracion-resumen", store.id] }),
+        queryClient.invalidateQueries({ queryKey: HOME_KEY(store.id) }),
       ])
       toast.success(
         action === "aceptar"

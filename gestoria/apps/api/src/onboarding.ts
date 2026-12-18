@@ -2,46 +2,47 @@ import {
   conversation,
   conversationMessage,
   type Db,
+  product,
   productVariant,
   SETUP_STEPS,
   type SetupStep,
+  socialConnection,
   store,
+  storeAgent,
   storeDeliveryMethod,
   storeInvitation,
   storeMember,
-  storePaymentLink,
   storePaymentMethod,
   storeSetup,
   storeWhatsapp,
 } from "@gestoria/db"
-import { and, asc, count, countDistinct, eq, gt, isNull, ne, sql } from "drizzle-orm"
+import { and, asc, count, countDistinct, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "./account.js"
+import { SELLS_WITHOUT_STOCK } from "./catalog.js"
+import { agentStopIn } from "./contract.js"
+import { payOnDeliveryOf } from "./delivery.js"
+import { chargesOrders, linkStateIn } from "./payment-gateway.js"
 import { inStore, StoreError } from "./stores.js"
 
 /**
- * Los primeros pasos de una tienda nueva (lienzo «gestorIA como odentIA», tablero 16; ADR 0227):
- * «Tu tienda está casi lista», arriba de Inicio, para quien configura la tienda (`configuracion`:
- * Dueño y Administrador). Siete pasos, cada uno marcado solo con lo que ya está guardado en su
- * apartado: nadie marca «hecho» a mano. Nada obliga: se vende sin terminarlos.
+ * «Lo que falta» de la tienda: una sola lista, hecha aquí (ADR 0227 y 0260). La muestran igual el
+ * menú, «Tu tienda» en la Bandeja y Ajustes, con los mismos pasos, los mismos nombres y la misma
+ * cuenta; «Lo que sabe» de Sofi toma de ella lo que es para vender. Nadie marca «hecho» a mano y
+ * nada obliga: se vende sin terminarla.
  *
- * - Lo que no aplica a toda tienda se salta («No lo necesito»): trabajar sin equipo y vender sin
- *   Sofi. Lo demás lo necesita toda tienda para vender: no se salta, solo se deja para después.
- * - El paso de WhatsApp se marca solo al conectar el número. Mientras gestorIA no tenga
- *   «Conectar con Facebook» (la aplicación de Meta y su configuración en el servidor), no se
- *   muestra ni cuenta: una tienda no podría hacerlo sola.
- * - Con todos hechos o saltados, la lista queda lista (`store_setup.finished_at`) y no vuelve,
- *   aunque después se apague un medio de pago.
+ * - Un paso está hecho si de verdad funciona hoy, no solo si existe: un producto que se puede
+ *   vender, un medio con que se cobra un pedido con entrega, una forma de entrega, un chat que no se
+ *   cayó y Sofi encendida. Si deja de funcionar, vuelve a faltar.
+ * - Lo que no aplica a toda tienda se salta («No la uso»): vender sin Sofi o trabajar sin equipo.
+ * - El paso del chat no se muestra ni cuenta mientras gestorIA no tenga «Conectar con Facebook» (la
+ *   aplicación de Meta y su configuración en el servidor): una tienda no podría hacerlo sola.
  */
 
 /** Los pasos que se pueden saltar porque no aplican a toda tienda. */
 export const SKIPPABLE_STEPS: readonly SetupStep[] = ["sofi", "team"]
 
-/**
- * Los pasos que no frenan la venta: con o sin equipo se vende. Se muestran, pero no se cuentan
- * como falta (ni en Inicio ni en «Lo que falta» de Ajustes) y no impiden que la lista quede
- * lista.
- */
+/** Los pasos que no frenan la venta, con o sin equipo se vende: no van en la lista ni se cuentan. */
 const NOT_SELLING_STEPS: readonly SetupStep[] = ["team"]
 
 /**
@@ -60,19 +61,26 @@ export function configureChats(ready: boolean) {
 export interface SetupFacts {
   /** El país de la tienda (Datos de la tienda): con él queda hecho. */
   country: string | null
-  /** Cómo dijo que paga sus impuestos (Perú: RUC con régimen o «no_ruc»); null si aún no respondió. */
-  taxRegime: string | null
-  /** Los productos con alguna variante con stock. */
+  /** Los productos que se pueden vender hoy: con stock, o los que se venden sin él (por encargo). */
   productsWithStock: number
   /**
-   * Los medios de pago encendidos con los que se cobra, por su nombre. El link de pago sin pasarela
-   * conectada no cobra: no cuenta.
+   * Los medios de pago encendidos con los que se cobra, por su nombre. El link de pago sin una
+   * pasarela que cobre de verdad no cuenta.
    */
   payments: string[]
+  /**
+   * Con ellos se puede cobrar un pedido con entrega. Solo con efectivo o POS y sin ningún lugar que
+   * acepte pago al recibir, no: sirven nada más para lo que se vende en la tienda.
+   */
+  chargesOrders: boolean
   /** Las formas de entrega encendidas, por su nombre. */
   deliveries: string[]
-  /** Un canal conectado; null mientras no se pueden conectar. */
+  /** Un chat conectado que no se cayó; null mientras no se pueden conectar. */
   chats: boolean | null
+  /** Los chats que se cayeron y hay que volver a conectar. */
+  lostChats: ("whatsapp" | "instagram" | "messenger")[]
+  /** Sofi atiende: encendida y sin que el plan la detenga. */
+  sofi: "on" | "off" | "stopped"
   /** Le escribió a Sofi en «Probar a Sofi». */
   triedSofi: boolean
   /** Quienes son del equipo, y las invitaciones vigentes sin aceptar. */
@@ -87,7 +95,7 @@ export interface SetupStepView {
   state: SetupStepState
   /** Se puede saltar con «No lo necesito». */
   skippable: boolean
-  /** Frena la venta mientras falta: se cuenta en «3 de 5». */
+  /** Va en la lista y se cuenta en «3 de 5». */
   sells: boolean
 }
 
@@ -98,13 +106,13 @@ function isDone(step: SetupStep, facts: SetupFacts): boolean | null {
     case "catalog":
       return facts.productsWithStock > 0
     case "payments":
-      return facts.payments.length > 0
+      return facts.payments.length > 0 && facts.chargesOrders
     case "deliveries":
       return facts.deliveries.length > 0
     case "chats":
       return facts.chats
     case "sofi":
-      return facts.triedSofi
+      return facts.sofi === "on"
     case "team":
       return facts.members > 1 || facts.invitations > 0
   }
@@ -123,7 +131,9 @@ export function setupSteps(facts: SetupFacts, skipped: readonly SetupStep[]): Se
           : skippable && skipped.includes(step)
             ? "saltado"
             : "falta"
-    return { step, state, skippable, sells: !NOT_SELLING_STEPS.includes(step) }
+    // Los datos de la tienda se llenan al crearla: solo van en la lista si de verdad faltan.
+    const sells = step === "details" ? state === "falta" : !NOT_SELLING_STEPS.includes(step)
+    return { step, state, skippable, sells }
   })
 }
 
@@ -133,67 +143,52 @@ export function setupFinished(steps: readonly SetupStepView[]): boolean {
 }
 
 /**
- * Los medios de pago encendidos con los que se cobra, y la pasarela si está conectada (solo con
- * qué: sus llaves no salen de aquí). Un link de pago sin pasarela no cobra: no viene. Lo leen los
- * primeros pasos, «Lo que falta» de Ajustes (`configOverview`) y Sofi (lo que ofrece y el
- * medio que elige), así cuentan lo mismo. Vienen enteros: quien responde al navegador elige qué
- * manda (nunca los datos de cobro).
+ * Los medios de pago encendidos con los que se cobra. El link de pago, solo si su pasarela cobra de
+ * verdad (conectada, al día y no en modo prueba: `chargesOrders`). Lo leen los primeros pasos, el
+ * resumen de Ajustes (`configOverview`) y Sofi (lo que ofrece y el medio que elige), así cuentan lo
+ * mismo. Vienen enteros: quien responde al navegador elige qué manda (nunca los datos de cobro).
  */
-export async function chargingPaymentsIn(tx: Db, storeId: string) {
-  // La pasarela que cobra el link (`store.payment_provider`), una de las conectadas. Culqi cobra
-  // en su ventana desde la página del pedido: sin la web de la tienda, no cuenta como link.
-  const [gateway] = await tx
-    .select({ provider: storePaymentLink.provider })
-    .from(storePaymentLink)
-    .innerJoin(
-      store,
-      and(
-        eq(store.id, storePaymentLink.storeId),
-        eq(store.paymentProvider, storePaymentLink.provider),
-      ),
-    )
-    .where(
-      and(
-        eq(storePaymentLink.storeId, storeId),
-        sql`(${storePaymentLink.provider} = 'mercadopago' or exists (select 1 from store_link l where l.store_id = ${storeId} and l.current))`,
-      ),
-    )
-  const payments = await tx
+export async function chargingPaymentsIn(tx: Db, storeId: string, now = new Date()) {
+  const linked = chargesOrders(await linkStateIn(tx, storeId, now))
+  return tx
     .select()
     .from(storePaymentMethod)
     .where(
       and(
         eq(storePaymentMethod.storeId, storeId),
         eq(storePaymentMethod.isActive, true),
-        gateway ? undefined : ne(storePaymentMethod.collection, "link"),
+        linked ? undefined : ne(storePaymentMethod.collection, "link"),
       ),
     )
     .orderBy(asc(storePaymentMethod.createdAt))
-  return { payments, gateway: gateway ?? null }
 }
 
 /**
- * Lo guardado en cada apartado que marca los pasos. También lo lee «Lo que falta» de
- * Ajustes (`settings.ts`): las dos listas miran lo mismo y no lo vuelven a contar.
+ * Lo guardado en cada apartado que marca los pasos: la lista lo lee de aquí en todas partes y
+ * ninguna pantalla lo vuelve a contar.
  */
 export async function setupFactsIn(tx: Db, storeId: string, now: Date): Promise<SetupFacts> {
   const [shop] = await tx
-    .select({ country: store.country, taxRegime: store.taxRegime })
+    .select({ country: store.country })
     .from(store)
     .where(eq(store.id, storeId))
   const [stocked] = await tx
     .select({ n: countDistinct(productVariant.productId) })
     .from(productVariant)
+    .innerJoin(product, eq(product.id, productVariant.productId))
     .where(
       and(
         eq(productVariant.storeId, storeId),
         isNull(productVariant.removedAt),
-        gt(productVariant.stock, 0),
+        or(
+          and(isNull(product.status), gt(productVariant.stock, 0)),
+          inArray(product.status, [...SELLS_WITHOUT_STOCK]),
+        ),
       ),
     )
-  const { payments } = await chargingPaymentsIn(tx, storeId)
+  const payments = await chargingPaymentsIn(tx, storeId, now)
   const deliveries = await tx
-    .select({ name: storeDeliveryMethod.name })
+    .select()
     .from(storeDeliveryMethod)
     .where(and(eq(storeDeliveryMethod.storeId, storeId), eq(storeDeliveryMethod.isActive, true)))
     .orderBy(asc(storeDeliveryMethod.createdAt))
@@ -224,16 +219,37 @@ export async function setupFactsIn(tx: Db, storeId: string, now: Date): Promise<
       ),
     )
   const [whatsapp] = await tx
-    .select({ id: storeWhatsapp.storeId })
+    .select({ lostAt: storeWhatsapp.lostAt })
     .from(storeWhatsapp)
     .where(eq(storeWhatsapp.storeId, storeId))
+  const social = await tx
+    .select({ channel: socialConnection.channel, lostAt: socialConnection.lostAt })
+    .from(socialConnection)
+    .where(eq(socialConnection.storeId, storeId))
+  const chats = [...(whatsapp ? [{ channel: "whatsapp" as const, ...whatsapp }] : []), ...social]
+  const [agent] = await tx
+    .select({ enabled: storeAgent.enabled })
+    .from(storeAgent)
+    .where(eq(storeAgent.storeId, storeId))
+  // Sin ninguna entrega todavía, lo que falta es la entrega: no se cuenta dos veces.
+  const acceptsAtDoor =
+    deliveries.length === 0 ||
+    deliveries.some(
+      (d) =>
+        d.type !== "ParcelService" &&
+        (d.cost === "by_zone"
+          ? d.zones.some((zone) => payOnDeliveryOf(d, zone))
+          : d.acceptsPayOnDelivery),
+    )
   return {
     country: shop?.country ?? null,
-    taxRegime: shop?.taxRegime ?? null,
     productsWithStock: Number(stocked?.n ?? 0),
     payments: payments.map((p) => p.name),
+    chargesOrders: payments.some((p) => p.collection !== "on_delivery" || acceptsAtDoor),
     deliveries: deliveries.map((d) => d.name),
-    chats: CHATS_READY ? Boolean(whatsapp) : null,
+    chats: CHATS_READY ? chats.some((chat) => !chat.lostAt) : null,
+    lostChats: chats.filter((chat) => chat.lostAt).map((chat) => chat.channel),
+    sofi: !agent?.enabled ? "off" : (await agentStopIn(tx, storeId)) ? "stopped" : "on",
     triedSofi: Number(tried?.n ?? 0) > 0,
     members: Number(members?.n ?? 0),
     invitations: Number(invited?.n ?? 0),
@@ -241,25 +257,13 @@ export async function setupFactsIn(tx: Db, storeId: string, now: Date): Promise<
 }
 
 /**
- * La lista de una tienda que empieza, o null si ya quedó lista. La primera vez que la ve completa,
- * la anota como lista (sin nombre: lo anota el sistema) y desde entonces no vuelve.
+ * «Lo que falta» para el menú y la Bandeja, o null si no falta nada. Sale de lo que hay ahora: si un
+ * medio de pago se apaga o un chat se cae, la lista vuelve, igual que en Ajustes.
  */
 export async function setupIn(tx: Db, storeId: string, now = new Date()) {
-  const [saved] = await tx.select().from(storeSetup).where(eq(storeSetup.storeId, storeId))
-  if (saved?.finishedAt) return null
   const facts = await setupFactsIn(tx, storeId, now)
-  const steps = setupSteps(facts, saved?.skipped ?? [])
-  if (setupFinished(steps)) {
-    await tx
-      .insert(storeSetup)
-      .values({ storeId, finishedAt: now, updatedBy: null, updatedAt: now })
-      .onConflictDoUpdate({
-        target: storeSetup.storeId,
-        set: { finishedAt: now, updatedBy: null, updatedAt: now },
-      })
-    return null
-  }
-  return { steps, facts }
+  const steps = setupSteps(facts, await skippedStepsIn(tx, storeId))
+  return setupFinished(steps) ? null : { steps, facts }
 }
 
 /** Los pasos que la tienda dijo que no necesita («No lo necesito»). */

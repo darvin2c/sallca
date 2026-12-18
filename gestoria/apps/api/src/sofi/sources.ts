@@ -3,6 +3,7 @@ import {
   product,
   promotion,
   promotionItem,
+  type SetupStep,
   store,
   storeAgent,
   storeDeliveryMethod,
@@ -11,8 +12,7 @@ import { and, asc, count, eq, gt, isNull, lte, ne, or, sql } from "drizzle-orm"
 import type { Person } from "../account.js"
 import { deliveryPriceOf } from "../delivery.js"
 import { formatMoney } from "../money.js"
-import { chargingPaymentsIn } from "../onboarding.js"
-import { chargesOrders, linkStateIn } from "../payment-gateway.js"
+import { chargingPaymentsIn, setupFactsIn, setupSteps, skippedStepsIn } from "../onboarding.js"
 import { returnPolicyIn } from "../return-cases.js"
 import { policyLines } from "../return-policy.js"
 import { COLLECTION_RANK } from "../settings.js"
@@ -28,8 +28,9 @@ import { hoursWords } from "./options.js"
  * la política de cambios, el horario, el contacto, el recojo, la factura, el catálogo y las
  * promociones vigentes. Los medios se nombran como los guardó la tienda: ningún nombre de un país.
  *
- * Lo que falta para vender (sin entregas, sin medios de pago, sin horario o sin política guardada)
- * va en `missing`. No tener local no falta: Sofi dice que venden por internet y envían.
+ * En `missing` va lo que falta: las entregas y el cobro, de la lista de la tienda (`setupSteps`); el
+ * horario y la política, que son solo de Sofi y no frenan la venta. No tener local no falta: Sofi
+ * dice que venden por internet y envían.
  */
 
 type MissingPart = "delivery" | "payment" | "hours" | "policy"
@@ -67,6 +68,11 @@ export async function sofiSources(appDb: Db, person: Person, storeId: string, no
       .from(storeDeliveryMethod)
       .where(and(eq(storeDeliveryMethod.storeId, storeId), eq(storeDeliveryMethod.isActive, true)))
       .orderBy(asc(storeDeliveryMethod.createdAt))
+    // Los mismos medios y el mismo orden con que cobra Sofi.
+    const payments = (await chargingPaymentsIn(tx, storeId))
+      .sort((a, b) => COLLECTION_RANK[a.collection] - COLLECTION_RANK[b.collection])
+      .map((p) => ({ id: p.id, name: p.name, collection: p.collection }))
+    const doorMethod = payments.some((p) => p.collection === "on_delivery")
     const deliveries = methods.map((d) => {
       const zoned = d.cost === "by_zone"
       const price = deliveryPriceOf(d, { zone: null, listCents: null })
@@ -92,21 +98,14 @@ export async function sofiSources(appDb: Db, person: Person, storeId: string, no
             : d.freight === "upfront"
               ? "el flete va en el precio"
               : null
-          : zoned
+          : zoned && doorMethod
             ? "el pago al recibir depende de la zona"
-            : d.acceptsPayOnDelivery
+            : doorMethod && d.acceptsPayOnDelivery
               ? "acepta pago al recibir"
               : null,
       ].filter((w): w is string => Boolean(w))
       return { id: d.id, name: d.name, kind: KIND_WORDS[d.type], words }
     })
-
-    // Los mismos medios y el mismo orden con que cobra Sofi.
-    const linked = chargesOrders(await linkStateIn(tx, storeId))
-    const payments = (await chargingPaymentsIn(tx, storeId)).payments
-      .filter((p) => p.collection !== "link" || linked)
-      .sort((a, b) => COLLECTION_RANK[a.collection] - COLLECTION_RANK[b.collection])
-      .map((p) => ({ id: p.id, name: p.name, collection: p.collection }))
 
     const { policy, rules, adopted } = await returnPolicyIn(tx, storeId)
 
@@ -144,9 +143,13 @@ export async function sofiSources(appDb: Db, person: Person, storeId: string, no
     const pickups = methods
       .filter((d) => d.type === "OnSitePickup")
       .map((d) => ({ name: d.name, details: d.details }))
+    // Lo que es para vender sale de la misma lista que el menú y Ajustes (`setupSteps`).
+    const facts = await setupFactsIn(tx, storeId, now)
+    const steps = setupSteps(facts, await skippedStepsIn(tx, storeId))
+    const falta = (step: SetupStep) => steps.some((s) => s.step === step && s.state === "falta")
     const missing: MissingPart[] = [
-      ...(deliveries.length === 0 ? (["delivery"] as const) : []),
-      ...(payments.length === 0 ? (["payment"] as const) : []),
+      ...(falta("deliveries") ? (["delivery"] as const) : []),
+      ...(falta("payments") ? (["payment"] as const) : []),
       ...(hours ? [] : (["hours"] as const)),
       ...(adopted ? [] : (["policy"] as const)),
     ]

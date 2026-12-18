@@ -211,7 +211,7 @@ test("«Lo que sabe» muestra lo que Sofi lee de cada página, y «Después de l
   await page.getByRole("tab", { name: "Lo que sabe" }).click()
   for (const group of [
     "Cómo entregas",
-    "Cómo cobras",
+    "Cómo te pagan",
     "Cambios, devoluciones y garantía",
     "Tu tienda y cómo te contactan",
     "Tus productos",

@@ -62,6 +62,7 @@ import {
   pickProblem,
 } from "./lib/brand"
 import { DraftGuard } from "./lib/draft-guard"
+import { HOME_KEY } from "./lib/home"
 import { type CatalogItem, money } from "./lib/store"
 import { FormSection, Photo, shrinkPhoto, UnsavedBar } from "./parts"
 import { StoreHeader, useStoreContext } from "./stores"
@@ -317,7 +318,7 @@ function BrandEditor({ store, brand }: { store: MyStore; brand: BrandView }) {
       // El color pinta la app de todo el equipo: llega con la tienda.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["yo"] }),
-        queryClient.invalidateQueries({ queryKey: ["configuracion-resumen", store.id] }),
+        queryClient.invalidateQueries({ queryKey: HOME_KEY(store.id) }),
       ])
       queryClient.setQueryData(BRAND_KEY(store.id), { brand: next })
       toast.success("Tu marca quedó guardada")

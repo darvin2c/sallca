@@ -97,9 +97,10 @@ test("una tienda nueva se crea en 3 pasos y «Lo que falta» vive en el menú", 
   await expect(page).toHaveURL(/\/s\/[0-9a-f-]{36}\/inbox\?view=store&created=1$/)
   const storeId = new URL(page.url()).pathname.split("/")[2] ?? ""
   await expect(page.getByText(/^Tu tienda ya está creada/)).toBeVisible()
-  // En «Tu tienda», a todo ancho: crear la tienda ya cuenta; sin WhatsApp listo, 4.
+  // En «Tu tienda», a todo ancho: el catálogo, cómo te pagan, cómo entregas y
+  // Sofi; sin WhatsApp listo, 4.
   const card = page.getByRole("region", { name: "Lo que falta para vender" })
-  await expect(card.getByText("1 de 4", { exact: true })).toBeVisible()
+  await expect(card.getByText("0 de 4", { exact: true })).toBeVisible()
   await noSideScroll(page)
   await shot(page, "lo-que-falta-tu-tienda-escritorio")
 
@@ -107,7 +108,7 @@ test("una tienda nueva se crea en 3 pasos y «Lo que falta» vive en el menú", 
   await page.goto(`/s/${storeId}/catalog`)
   const menu = page.getByRole("region", { name: "Lo que falta", exact: true })
   await expect(menu).toBeVisible()
-  await expect(menu.getByText("1 de 4", { exact: true })).toBeVisible()
+  await expect(menu.getByText("0 de 4", { exact: true })).toBeVisible()
 
   // Se marca solo con lo guardado.
   await call(storeId, "POST", "/payment-methods", {

@@ -11,8 +11,8 @@ import {
   conversation,
   conversationCustomerLink,
   conversationMessage,
-  conversationTopic,
   conversationPhoto,
+  conversationTopic,
   customer,
   messageAttachment,
   orderEvent,
@@ -288,7 +288,7 @@ describe("conectar el WhatsApp de la tienda", () => {
     const [row] = await db.ownerDb.select().from(storeWhatsapp)
     expect(row?.accessTokenEnc).not.toContain(TOKEN)
     const overview = await call("rosa", "GET", `${base}/settings/summary`)
-    expect(overview.json.whatsapp).toEqual({ displayNumber: "+1 555-198-2947" })
+    expect(overview.json.whatsapp).toEqual({ displayNumber: "+1 555-198-2947", lost: false })
   })
 })
 

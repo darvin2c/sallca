@@ -33,6 +33,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { MoneyInput } from "./fields"
 import { improveText } from "./lib/ai"
 import { api } from "./lib/api"
+import { HOME_KEY } from "./lib/home"
 import {
   COST_OPTIONS,
   CREDIT_MONTHS_OPTIONS,
@@ -268,7 +269,7 @@ function useSavePolicy() {
 /** Lo guardado se ve al momento aquí, en el resumen de Ajustes y en lo que sabe Sofi. */
 function afterSave(queryClient: QueryClient, storeId: string, result: PolicyScreen) {
   queryClient.setQueryData(policyKey(storeId), result)
-  void queryClient.invalidateQueries({ queryKey: ["configuracion-resumen", storeId] })
+  void queryClient.invalidateQueries({ queryKey: HOME_KEY(storeId) })
   void queryClient.invalidateQueries({ queryKey: ["sofi-fuentes", storeId] })
 }
 

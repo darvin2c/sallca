@@ -6,13 +6,13 @@ import { useEffect, useRef, useState } from "react"
 import { api, type MyStore } from "./lib/api"
 import { HOME_KEY, type StoreHome } from "./lib/home"
 import {
-  buildSetupChecklist,
-  type ChecklistItem,
-  checklistProgress,
-  isChecklistItemActive,
+  isSetupItemActive,
   markReadyToastShown,
   readChecklistCollapsed,
+  type SetupItem,
   saveChecklistCollapsed,
+  setupItems,
+  setupProgress,
   wasReadyToastShown,
 } from "./lib/setup-checklist"
 
@@ -22,7 +22,8 @@ import {
  * - Lo ve solo quien puede completarlo (`settings`: Dueño y Administrador).
  * - Se comprime a una línea con `▾` y se abre con `▸`, recordando cómo lo dejó cada persona.
  * - En pantallas bajas, la lista se desplaza dentro de su caja sin tapar el menú ni el trabajo.
- * - Cuando no queda nada, desaparece y avisa una sola vez «Tu tienda está lista para vender».
+ * - Cuando no queda nada, desaparece y avisa una sola vez «Tu tienda está lista para vender». Si algo
+ *   deja de funcionar, vuelve: es la misma lista de Ajustes (`setupItems`).
  * - En el celular (< md), vive arriba en Inicio (`MobileSetupChecklist`), sin repetirse en
  *   computadora (decisión B).
  */
@@ -35,26 +36,26 @@ export function useStoreChecklist(store: MyStore, userId: string) {
     enabled: canConfigure,
     staleTime: 30_000,
   })
-  const facts = home.data?.setup?.facts ?? null
-  const items = facts ? buildSetupChecklist(facts, store) : []
-  const progress = checklistProgress(items)
+  const setup = home.data?.setup
+  const items = setup ? setupItems(setup.steps, setup.facts) : []
+  const complete = setup === null
   // La tienda que se vio con pendientes: al cambiar de tienda no se avisa por la anterior.
   const hadPending = useRef<string | null>(null)
 
   useEffect(() => {
-    if (!canConfigure || !facts) return
-    if (!progress.complete) {
-      hadPending.current = store.id
+    if (!canConfigure) return
+    if (!complete) {
+      if (setup) hadPending.current = store.id
       return
     }
     if (hadPending.current === store.id && !wasReadyToastShown(userId, store.id)) {
       markReadyToastShown(userId, store.id)
       toast.success("Tu tienda está lista para vender")
     }
-  }, [canConfigure, facts, progress.complete, userId, store.id])
+  }, [canConfigure, setup, complete, userId, store.id])
 
-  if (!canConfigure || !facts || progress.complete) return null
-  return { items, progress }
+  if (!canConfigure || items.length === 0) return null
+  return { items, progress: setupProgress(items) }
 }
 
 /** Bloque del menú lateral en computadora (se oculta en el riel de íconos y en celular). */
@@ -147,7 +148,7 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
             key={item.id}
             item={item}
             storeId={store.id}
-            active={isChecklistItemActive(item, inside)}
+            active={isSetupItemActive(item, inside)}
           />
         ))}
       </ul>
@@ -195,33 +196,34 @@ function ChecklistRow({
   storeId,
   active,
 }: {
-  item: ChecklistItem
+  item: SetupItem
   storeId: string
   active: boolean
 }) {
+  const done = item.state !== "falta"
   const check = (
     <span
       aria-hidden
       className={cn(
         "flex size-4.5 shrink-0 items-center justify-center rounded-full border transition-colors",
-        item.done ? "border-success bg-success text-white" : "border-border bg-card",
+        done ? "border-success bg-success text-white" : "border-border bg-card",
       )}
     >
-      {item.done ? <Check className="size-3" strokeWidth={3} /> : null}
+      {done ? <Check className="size-3" strokeWidth={3} /> : null}
     </span>
   )
-  if (item.done || !item.path) {
+  if (done) {
     return (
       <li className="flex min-h-9 items-center gap-2 rounded-lg px-1.5 py-1 text-xs text-muted-foreground line-through">
         {check}
-        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+        <span className="min-w-0 flex-1 truncate">{item.title}</span>
       </li>
     )
   }
   return (
     <li>
       <Link
-        to={`/s/${storeId}${item.path}`}
+        to={`/s/${storeId}${item.action.path}`}
         search={{ setup: item.id }}
         className={cn(
           "flex min-h-10 items-center gap-2 rounded-lg px-1.5 py-1 text-xs leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -231,7 +233,7 @@ function ChecklistRow({
         )}
       >
         {check}
-        <span className="min-w-0 flex-1">{item.label}</span>
+        <span className="min-w-0 flex-1">{item.title}</span>
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       </Link>
     </li>
@@ -252,7 +254,7 @@ export function SetupStepHint({
   if (!data || !stepId) return null
   const index = data.items.findIndex((item) => item.id === stepId)
   const item = index >= 0 ? data.items[index] : undefined
-  if (!item || item.done || !item.hint) return null
+  if (!item || item.state !== "falta") return null
   return (
     <div
       role="status"

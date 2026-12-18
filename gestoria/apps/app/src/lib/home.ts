@@ -247,16 +247,32 @@ export type SetupStep =
   | "team"
 export type SetupStepState = "hecho" | "falta" | "saltado" | "pronto"
 
+/** Lo guardado con lo que se marca cada paso (`setupFactsIn` de `apps/api/src/onboarding.ts`). */
 export interface SetupFacts {
   country: string | null
-  taxRegime: string | null
+  /** Los productos que se pueden vender hoy. */
   productsWithStock: number
   payments: string[]
+  /** Con ellos se puede cobrar un pedido con entrega. */
+  chargesOrders: boolean
   deliveries: string[]
+  /** Un chat conectado que no se cayó; null mientras no se pueden conectar. */
   chats: boolean | null
+  lostChats: ("whatsapp" | "instagram" | "messenger")[]
+  /** Sofi atiende; «stopped»: encendida, pero el plan la detiene. */
+  sofi: "on" | "off" | "stopped"
   triedSofi: boolean
   members: number
   invitations: number
+}
+
+/** Un paso de «Lo que falta», como lo dice el servidor. */
+export interface SetupStepRow {
+  step: SetupStep
+  state: SetupStepState
+  skippable: boolean
+  /** Va en la lista y se cuenta. */
+  sells: boolean
 }
 
 export interface StoreHome {
@@ -274,14 +290,16 @@ export interface StoreHome {
    * quien decide.
    */
   waiting: { chats: unknown[]; argos?: ArgosToDo | null }
-  /** Null: ya quedó lista, o quien lo ve no configura la tienda. */
-  setup: {
-    steps: { step: SetupStep; state: SetupStepState; skippable: boolean; sells: boolean }[]
-    facts: SetupFacts
-  } | null
+  /** Null: no falta nada, o quien lo ve no configura la tienda. */
+  setup: { steps: SetupStepRow[]; facts: SetupFacts } | null
 }
 
+/**
+ * Lo de la tienda que se vuelve a pedir junto: la Bandeja, «Lo que falta» del menú y, colgado de la
+ * misma clave, el resumen de Ajustes. Refrescar esta clave refresca las tres: no se desfasan.
+ */
 export const HOME_KEY = (storeId: string) => ["inicio", storeId]
+export const SUMMARY_KEY = (storeId: string) => [...HOME_KEY(storeId), "resumen"]
 
 /** Lo de «Te toca» que es de un pedido: abre el cajón de ese pedido con lo que toca. */
 export type OrderToDo = Extract<ToDoItem, { orderId: string }>
@@ -337,102 +355,6 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function listText(names: string[]): string {
   if (names.length <= 1) return names[0] ?? ""
   return `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`
-}
-
-function countryName(code: string): string {
-  try {
-    return new Intl.DisplayNames(["es"], { type: "region" }).of(code) ?? code
-  } catch {
-    return code
-  }
-}
-
-export interface StepView {
-  title: string
-  /** Cómo va, con lo que ya está guardado. */
-  detail: string
-  /** Su botón: abre el apartado donde se hace. Sin él, todavía no se puede. */
-  action: { label: string; path: string } | null
-}
-
-/** Lo que dice cada paso y a dónde lleva, con lo guardado. */
-export function stepView(
-  step: SetupStep,
-  state: SetupStepState,
-  facts: SetupFacts,
-  store: Pick<MyStore, "name" | "timeZone">,
-): StepView {
-  const done = state === "hecho"
-  const go = (label: string, path: string) => ({ label: done ? "Revisar" : label, path })
-  switch (step) {
-    case "details":
-      return {
-        title: "Datos de la tienda",
-        detail: facts.country
-          ? `${store.name} · ${countryName(facts.country)} · hora de ${(store.timeZone.split("/").at(-1) ?? store.timeZone).replaceAll("_", " ")}`
-          : "El país de tu tienda y su hora, con la que se cuenta «hoy».",
-        action: go("Completar", `${CONFIG_PATH}/details`),
-      }
-    case "catalog":
-      return {
-        title: "Tu catálogo",
-        detail: done
-          ? `${plural(facts.productsWithStock, "producto", "productos")} con su stock.`
-          : "Tus productos con su stock: Sofi vende lo que tienes. También se suben de una vez con «Subir una hoja».",
-        action: go("Agregar productos", "/catalog"),
-      }
-    case "payments":
-      return {
-        title: "Medios de pago",
-        detail: done
-          ? listText(facts.payments)
-          : "Cómo te pagan: billetera, transferencia o al recibir.",
-        action: go("Agregar un medio", `${CONFIG_PATH}/payment-methods`),
-      }
-    case "deliveries":
-      return {
-        title: "Entregas y zonas",
-        detail: done
-          ? listText(facts.deliveries)
-          : "Tu reparto, el recojo en la tienda o la agencia, con su precio por zona.",
-        action: go("Agregar una forma", `${CONFIG_PATH}/delivery`),
-      }
-    case "chats":
-      return {
-        title: "Conectar los chats",
-        detail:
-          state === "pronto"
-            ? "WhatsApp, Instagram y Messenger en gestorIA. Muy pronto: mientras tanto, vende con tu celular y anota los pedidos aquí."
-            : done
-              ? "Tus chats llegan a gestorIA."
-              : "WhatsApp, Instagram y Messenger en gestorIA.",
-        action: null,
-      }
-    case "sofi":
-      return {
-        title: "Probar a Sofi",
-        detail:
-          state === "saltado"
-            ? "Lo saltaste: vendes sin Sofi."
-            : done
-              ? "Ya le escribiste como una clienta."
-              : "Escríbele como una clienta y mira cómo vende con tus precios y tu stock.",
-        action: go("Probar a Sofi", "/sofi"),
-      }
-    case "team":
-      return {
-        title: "Invitar al equipo",
-        detail:
-          state === "saltado"
-            ? "Lo saltaste: atiendes tú."
-            : done
-              ? facts.members > 1
-                ? `${plural(facts.members, "persona", "personas")} en tu equipo${facts.invitations ? `, y ${plural(facts.invitations, "invitación", "invitaciones")} por aceptar` : ""}.`
-                : `${plural(facts.invitations, "invitación", "invitaciones")} por aceptar.`
-              : "Quien atiende contigo, con su rol. Si trabajas sola, sáltalo.",
-        action: go("Invitar", `${CONFIG_PATH}/team`),
-      }
-  }
 }
 
 export const WHEN_TITLES = { now: "Ahora", today: "Hoy", no_rush: "Sin apuro" } as const
