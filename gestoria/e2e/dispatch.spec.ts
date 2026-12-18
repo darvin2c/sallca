@@ -369,6 +369,17 @@ test("el diseño nuevo: Etapas, Repartidores y Mapa, la semana, «Te toca» en e
   for (const number of Object.values(orders).map((o) => o.number))
     await expect(cardOf(page, number)).toHaveCount(1)
 
+  // A 1024 px la barra pasa a dos filas: el tablero llena lo que queda y la página no se desliza.
+  for (const size of [
+    { width: 1024, height: 768 },
+    { width: 1440, height: 850 },
+  ]) {
+    await page.setViewportSize(size)
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight))
+      .toBe(0)
+  }
+
   // Mapa: el botón, la dirección y los dos paneles; sin WebGL2 queda el mapa sencillo.
   await view("Mapa").click()
   await expect(view("Mapa")).toHaveAttribute("aria-selected", "true")
@@ -552,6 +563,12 @@ test("«Cambiar el día» con el teclado, a 390 px: Valeria pasa a mañana, de 9
   await shot(page, "despachos-pasar-a-telefono")
   await move.getByRole("button", { name: "Cambiar el día", exact: true }).press("Enter")
   await expect(move).toHaveCount(0)
+  // El pedido ya estaba abierto: se vuelve a él, con su día nuevo, y «Volver» deja la lista.
+  await expect(drawer).toBeVisible()
+  await drawer
+    .getByRole("button", { name: /^Volver|^Cerrar/ })
+    .first()
+    .press("Enter")
   await expect(drawer).toHaveCount(0)
   await expect(
     page.locator("[data-delivery]").filter({ hasText: orders.valeria.number }),

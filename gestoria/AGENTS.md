@@ -710,7 +710,11 @@ siempre primero: antes que cualquier función, opción o botón.
   de la tienda con `useOrderDrawer().open(id, acción?)`, que lo deja en la dirección
   (`?order=…&action=…&payment=…`, `orderDrawerSearch`): «Atrás» lo cierra, al cerrarlo se vuelve a lo
   que había debajo e ir a otra pantalla lo cierra. Pedidos, la página, Inicio y Despachos no tienen
-  otra forma de hacer lo mismo.
+  otra forma de hacer lo mismo. Al terminar una acción se vuelve a donde se estaba (`done`): al
+  pedido, si ya estaba abierto, como en la Bandeja y en su página; a la lista, si la acción se abrió
+  desde su botón.
+- Volver a una pantalla anterior la deja en el mismo lugar (`useKeepPlace`); lo que llena la ventana
+  (la Bandeja, el tablero de Entregas) mide lo que tiene arriba con `fillHeight`, sin números fijos.
 - Ningún botón actúa en un toque: todos abren el cajón y ahí se confirma. Cada acción es la
   operación de siempre de `orders.ts` (los formularios de la entrega son los de `deliveries.tsx`,
   dentro del cajón con `ActionForm`); el cajón no repite reglas ni recalcula el saldo. Una acción

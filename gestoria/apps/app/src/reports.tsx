@@ -144,6 +144,7 @@ function ReportsView() {
                 String(c.orders),
                 m(c.cents),
               ])}
+              note="Los pedidos hechos en este periodo, cobrados o no. Por eso no suma lo mismo que «Vendido y cobrado»."
               empty="Sin pedidos en este periodo"
             />
             <Table
@@ -425,11 +426,14 @@ function Table({
   title,
   head,
   rows,
+  note,
   empty,
 }: {
   title: string
   head: string[]
   rows: string[][]
+  /** Qué cuenta la tabla, si a la vista no cuadra con otra cifra de la pantalla. */
+  note?: string
   empty: string
 }) {
   return (
@@ -465,6 +469,9 @@ function Table({
           </tbody>
         </table>
       )}
+      {note && rows.length ? (
+        <p className="border-t px-4 py-2 text-xs text-muted-foreground">{note}</p>
+      ) : null}
     </section>
   )
 }
