@@ -174,7 +174,8 @@ export function PageHeader({
     </>
   ) : null
 
-  const context = typeof subtitle === "string" ? <p className="min-w-0 truncate">{subtitle}</p> : subtitle
+  // En su propia fila se lee entero; al lado del título, hasta dos líneas.
+  const context = typeof subtitle === "string" ? <p className="min-w-0 @2xl/page-header:line-clamp-2">{subtitle}</p> : subtitle
 
   // Si no cabe, en su propia fila.
   const viewsRow = views ? (
