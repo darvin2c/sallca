@@ -213,6 +213,7 @@ function SummaryCard({
   action = "Cambiar",
   onChange,
   wide,
+  stacked,
   footer,
   children,
 }: {
@@ -221,6 +222,8 @@ function SummaryCard({
   onChange?: () => void
   /** Ocupa las dos columnas, con sus datos en una fila. */
   wide?: boolean
+  /** Un dato por línea: para valores largos que no deben partirse (correo, redes). */
+  stacked?: boolean
   footer?: ReactNode
   children: ReactNode
 }) {
@@ -250,7 +253,13 @@ function SummaryCard({
           </Button>
         ) : null}
       </div>
-      <dl className={cn("grid gap-4 @sm:grid-cols-2", wide && "grid-cols-2 @2xl:grid-cols-4")}>
+      <dl
+        className={cn(
+          "grid gap-4",
+          !stacked && "@sm:grid-cols-2",
+          wide && "grid-cols-2 @2xl:grid-cols-4",
+        )}
+      >
         {children}
       </dl>
       {footer ? <div className="mt-auto text-sm">{footer}</div> : null}
@@ -318,7 +327,7 @@ function Summary({
               <Fact label="RUC" value={tax.taxId} />
               <Fact label="Régimen" value={REGIMES[tax.regime].label}>
                 {separatesTax(tax.regime)
-                  ? `Tus precios incluyen el IGV (${IGV_PERCENT} %).`
+                  ? `Tus precios incluyen el IGV (${IGV_PERCENT}\u00a0%).`
                   : "No se separa el IGV."}
               </Fact>
               <Fact label="Razón social" value={tax.legalName} />
@@ -327,7 +336,7 @@ function Summary({
           )}
         </SummaryCard>
 
-        <SummaryCard title="Contacto" onChange={edit("contact")}>
+        <SummaryCard title="Contacto" stacked onChange={edit("contact")}>
           <Fact label="WhatsApp de ventas" value={contact.whatsapp} />
           <Fact label="Correo" value={contact.email} />
           <Fact label="Redes" value={socials.join("\n")} />
