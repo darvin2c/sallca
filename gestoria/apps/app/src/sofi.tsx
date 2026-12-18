@@ -219,16 +219,6 @@ function SofiContent() {
           onClick: () => setTesting(true),
         }}
       />
-      {/* Las frases para empezar son del número de WhatsApp: se cambian allá (lienzo de WhatsApp, decisión 5). */}
-      {store.permissions.includes("settings") ? (
-        <Link
-          to="/s/$id/settings/integrations/whatsapp/profile"
-          params={{ id: store.id }}
-          className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-primary hover:underline"
-        >
-          Frases para empezar en WhatsApp
-        </Link>
-      ) : null}
       {overview.isPending ? <LoadingState message="Cargando a Sofi" /> : null}
       {overview.isError ? (
         <ErrorState
@@ -534,6 +524,14 @@ function HowSheTalks({ overview }: { overview: SofiOverview }) {
           {settings.displayName ?? `Sofi, de ${overview.shopName}`}
         </DetailField>
       </DetailList>
+      {/* Las frases para empezar son del número de WhatsApp: se cambian allá. */}
+      <Link
+        to="/s/$id/settings/integrations/whatsapp/profile"
+        params={{ id: store.id }}
+        className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-primary hover:underline sm:min-h-0"
+      >
+        Frases para empezar en WhatsApp
+      </Link>
       {editing ? <TalkForm overview={overview} onClose={() => setEditing(false)} /> : null}
     </Panel>
   )
@@ -750,7 +748,7 @@ function WhatSheOffers({ overview }: { overview: SofiOverview }) {
           Los mensajes de después de la venta (agradecer, recordar el pago, avisar lo que volvió)
           ahora están en{" "}
           <Link
-            to="/s/$id/argos"
+            to="/s/$id/settings/argos"
             params={{ id: store.id }}
             search={{ view: "rules" }}
             className="font-medium text-primary underline-offset-4 hover:underline"

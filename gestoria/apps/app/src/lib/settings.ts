@@ -85,7 +85,7 @@ const SECTIONS: Record<ConfigSectionId, ConfigSection> = {
   sofi: {
     id: "sofi",
     label: "Sofi",
-    path: "/sofi",
+    path: `${CONFIG_PATH}/sofi`,
     needs: "settings",
     support: false,
   },
@@ -93,7 +93,7 @@ const SECTIONS: Record<ConfigSectionId, ConfigSection> = {
   argos: {
     id: "argos",
     label: "Argos",
-    path: "/argos",
+    path: `${CONFIG_PATH}/argos`,
     needs: "reports.view",
     support: false,
   },
@@ -244,10 +244,7 @@ export function configSectionOf(path: string): ConfigSection | null {
       ? SECTIONS.integraciones.path
       : path
   return (
-    CONFIG_GROUPS.flatMap((group) => group.items)
-      // Sofi y Argos se abren desde Ajustes, pero son sus propias páginas, fuera de `/settings`.
-      .filter((item) => item.path.startsWith(CONFIG_PATH))
-      .find((item) => item.path === sectionPath) ?? null
+    CONFIG_GROUPS.flatMap((group) => group.items).find((item) => item.path === sectionPath) ?? null
   )
 }
 

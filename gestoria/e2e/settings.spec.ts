@@ -44,7 +44,7 @@ async function as(who: Who) {
 
 test.describe.configure({ mode: "serial" })
 
-test("Sofi y Argos están en «Tus agentes» de Ajustes; la dirección vieja abre Sofi", async ({
+test("Sofi y Argos están en «Tus agentes» de Ajustes; se abren sin perder el índice", async ({
   page,
 }) => {
   await as("rosa")
@@ -54,12 +54,21 @@ test("Sofi y Argos están en «Tus agentes» de Ajustes; la dirección vieja abr
   const agents = sections.getByText("Tus agentes", { exact: true }).locator("..")
   await expect(agents.getByRole("link")).toHaveText(["Sofi", /Argos/])
   await sections.getByRole("link", { name: "Sofi", exact: true }).click()
-  await expect(page).toHaveURL(`${BASE}/sofi`)
+  await expect(page).toHaveURL(`${BASE}/settings/sofi`)
   await expect(page.getByRole("heading", { name: "Sofi", level: 1 })).toBeVisible()
-  await page.goto(`${BASE}/settings/sofi`)
-  await expect(page).toHaveURL(`${BASE}/sofi`)
+  // El índice de Ajustes sigue a la izquierda, con la parte marcada: se pasa a otra sin volver.
+  const marked = (name: string) => sections.getByRole("link", { name, exact: true })
+  await expect(marked("Sofi")).toHaveAttribute("aria-current", "page")
+  await marked("Argos").click()
+  await expect(page).toHaveURL(`${BASE}/settings/argos`)
+  await expect(marked("Argos")).toHaveAttribute("aria-current", "page")
+  await page.goto(`${BASE}/sofi`)
+  await expect(page).toHaveURL(`${BASE}/settings/sofi`)
   await page.setViewportSize(PHONE)
   await expect(page.getByRole("heading", { name: "Sofi", level: 1 })).toBeVisible()
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Ajustes", exact: true }),
+  ).toBeVisible()
   await noSideScroll(page)
 })
 

@@ -106,8 +106,8 @@ describe("qué ve cada rol en Ajustes", () => {
     expect(configSectionOf("/settings/notifications")?.label).toBe("Avisos al celular")
     expect(configSectionOf("/settings/returns")?.label).toBe("Cambios y devoluciones")
     expect(configSectionOf("/settings/otro")).toBeNull()
-    expect(configSectionOf("/sofi")).toBeNull()
-    expect(configSectionOf("/settings/sofi")).toBeNull()
+    expect(configSectionOf("/settings/sofi")?.label).toBe("Sofi")
+    expect(configSectionOf("/settings/argos")?.label).toBe("Argos")
     expect(
       configGroupsFor(owner)
         .find((g) => g.label === "Vender")
@@ -531,16 +531,16 @@ describe("el buscador de Ajustes", () => {
     )
   })
 
-  it("los enlaces a Sofi salen hacia Tus agentes, con los mismos permisos", () => {
+  it("los enlaces a Sofi abren su parte de Ajustes, con los mismos permisos", () => {
     expect(sectionById("sofi")).toMatchObject({
-      path: "/sofi",
+      path: "/settings/sofi",
       needs: "settings",
       support: false,
     })
-    expect(searchConfig("probar a Sofi", owner, entries)[0]?.section.path).toBe("/sofi")
+    expect(searchConfig("probar a Sofi", owner, entries)[0]?.section.path).toBe("/settings/sofi")
     expect(searchConfig("sofi", sales, entries)).toEqual([])
     expect(toDoItems(ROSA, STORE).selling.find((item) => item.id === "sofi")?.action.path).toBe(
-      "/sofi",
+      "/settings/sofi",
     )
   })
 

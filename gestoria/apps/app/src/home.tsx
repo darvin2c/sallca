@@ -499,7 +499,10 @@ function ArgosToDoLine({ line }: { line: ArgosLine }) {
         <p className="text-sm">{argosWaitingText(line)}</p>
       </div>
       <div className="shrink-0 self-start sm:self-center">
-        <Button size="sm" render={<Link to={`/s/${store.id}/argos`} search={ARGOS_PLAN_SEARCH} />}>
+        <Button
+          size="sm"
+          render={<Link to={`/s/${store.id}/settings/argos`} search={ARGOS_PLAN_SEARCH} />}
+        >
           Ver lo que hará
         </Button>
       </div>

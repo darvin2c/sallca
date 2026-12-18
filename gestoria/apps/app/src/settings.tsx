@@ -134,10 +134,12 @@ export function ConfigFrame({ children }: { children: ReactNode }) {
       </div>
     )
   return (
-    <div className="relative">
+    // Con un panel al lado (una prueba, un cajón) en una laptop no caben los dos: el índice se esconde
+    // hasta cerrarlo, y la parte abierta se sigue leyendo.
+    <div className="relative lg:@container/ajustes">
       {hasHome ? (
         // El buscador va sobre la lista de partes; en el teléfono, en la portada.
-        <div className="hidden lg:absolute lg:top-0 lg:left-0 lg:block lg:w-64">
+        <div className="hidden lg:absolute lg:top-0 lg:left-0 lg:block lg:w-64 lg:@max-[700px]/ajustes:hidden">
           <ConfigSearch store={store} overview={overview.data} />
         </div>
       ) : null}
@@ -151,6 +153,7 @@ export function ConfigFrame({ children }: { children: ReactNode }) {
         // quien tiene una sola parte). `SectionNav` todavía no tiene ese modo: se esconde su barra
         // desde aquí.
         className={cn(
+          "lg:@max-[700px]/ajustes:[&>nav]:hidden",
           (hasHome || single) && "max-lg:min-h-0! max-lg:[&>nav]:hidden",
           hasHome && "lg:[&>nav]:mt-14",
         )}

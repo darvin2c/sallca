@@ -13,7 +13,7 @@ const PATHS = {
   payments: "/settings/payment-methods",
   deliveries: "/settings/delivery",
   chats: "/settings/integrations",
-  sofi: "/sofi",
+  sofi: "/settings/sofi",
 } as const
 
 export interface SetupItem {

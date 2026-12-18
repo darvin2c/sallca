@@ -687,7 +687,7 @@ function DataForm({
                 description={
                   <>
                     Con él, Sofi dice cuándo responde una persona. Qué hace fuera de él se elige en{" "}
-                    <InlineLink to={`${base}/sofi`}>Sofi</InlineLink>.
+                    <InlineLink to={`${base}/settings/sofi`}>Sofi</InlineLink>.
                   </>
                 }
               />
