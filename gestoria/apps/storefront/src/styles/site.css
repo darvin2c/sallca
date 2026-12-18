@@ -365,10 +365,7 @@ html:has(.flow .vp-scrim[open]) body {
 
 /* La respuesta visual no espera a la animación ni mueve los controles contiguos. */
 @media (prefers-reduced-motion: no-preference) {
-  /* Ambas páginas participan en la navegación. Solo se anima el paso entre catálogo y ficha. */
-  @view-transition {
-    navigation: auto;
-  }
+  /* Solo se anima el paso entre catálogo y ficha. */
   .vp.flow:has(.vit, .pp) .vp-hd {
     view-transition-name: cabecera-tienda;
   }
