@@ -208,7 +208,7 @@ export function PageHeader({
             {context ? (
               <div
                 ref={fit.spareRef}
-                className="order-1 flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground @2xl/page-header:order-none @2xl/page-header:-my-1 @2xl/page-header:flex-1 @2xl/page-header:basis-0 @2xl/page-header:flex-nowrap @2xl/page-header:overflow-hidden @2xl/page-header:p-1 @2xl/page-header:whitespace-nowrap"
+                className="order-1 flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground @2xl/page-header:order-none @2xl/page-header:flex-1 @2xl/page-header:basis-0"
               >
                 {context}
               </div>
