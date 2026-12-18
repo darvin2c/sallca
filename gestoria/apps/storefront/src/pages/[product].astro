@@ -11,6 +11,7 @@ import { choiceOf } from "../lib/choice"
 import { API_ORIGIN, withVisitor } from "../lib/origin"
 import { productDescription, productJsonLd } from "../lib/seo"
 import { storeOf } from "../lib/store"
+import "../styles/catalog-motion.css"
 
 const link = storeOf(Astro.url.hostname, import.meta.env.DEV)
 const slug = Astro.params.product ?? ""

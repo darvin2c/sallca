@@ -9,6 +9,7 @@ import { type Catalog, filtersOf } from "../lib/catalog"
 import { API_ORIGIN, withVisitor } from "../lib/origin"
 import { catalogDescription, catalogJsonLd } from "../lib/seo"
 import { storeOf } from "../lib/store"
+import "../styles/catalog-motion.css"
 
 const link = storeOf(Astro.url.hostname, import.meta.env.DEV)
 const result = link

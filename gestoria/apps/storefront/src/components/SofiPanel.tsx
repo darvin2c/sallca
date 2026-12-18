@@ -31,23 +31,23 @@ interface Private {
   messages: Message[]
 }
 
-const DRAFT_KEY = "gestoria_sofi_draft"
 const RETRIES = 5
 
-// El borrador, también en memoria: con el almacenamiento bloqueado, repetir un envío conserva su id.
-let held: Draft | null = null
-function stored(): Draft | null {
+// Un borrador del chat web puede acompañar a la clienta entre páginas de su tienda.
+// El de la conversación privada se queda en el panel y nunca pasa a otra sesión.
+const draftKey = (link: string) => `gestoria-web-draft:${link}`
+function webDraft(link: string): Draft | null {
   try {
-    return JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null") ?? held
+    const draft = JSON.parse(sessionStorage.getItem(draftKey(link)) ?? "null")
+    return typeof draft?.id === "string" && typeof draft.text === "string" ? draft : null
   } catch {
-    return held
+    return null
   }
 }
-function keep(draft: Draft | null) {
-  held = draft
+function saveWebDraft(link: string, draft: Draft | null) {
   try {
-    if (draft) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
-    else sessionStorage.removeItem(DRAFT_KEY)
+    if (draft) sessionStorage.setItem(draftKey(link), JSON.stringify(draft))
+    else sessionStorage.removeItem(draftKey(link))
   } catch {
     // Sin almacenamiento el borrador vive mientras la página esté abierta.
   }
@@ -111,6 +111,11 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
   const [busy, setBusy] = useState(false)
   const [waiting, setWaiting] = useState<Draft | null>(null)
   const [chat, setChat] = useState<"loading" | "ready" | "error">("loading")
+  const held = useRef<Draft | null>(null)
+  const keep = (draft: Draft | null) => {
+    held.current = draft
+    if (chat === "ready" && !mine) saveWebDraft(link, draft)
+  }
   const title = useRef<HTMLHeadingElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -127,7 +132,7 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
       event.preventDefault()
       if (!open) opener.current = document.activeElement as HTMLElement | null
       setFrom(detail.productId)
-      setText((now) => now || stored()?.text || detail.prompt || "")
+      setText((now) => now || detail.prompt || "")
       if (open) input.current?.focus()
       setOpen(true)
     }
@@ -188,6 +193,11 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
         } else {
           if (own?.private !== false) throw new Error()
           const data = (await read("/api/chat")) as View
+          if (held.current) saveWebDraft(link, held.current)
+          else {
+            held.current = webDraft(link)
+            if (held.current) setText(held.current.text)
+          }
           setView(data)
           setStatus(statusOf(data, false))
         }
@@ -199,7 +209,7 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
       }
     })()
     return () => controller.abort()
-  }, [open, chat])
+  }, [open, chat, link])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: al abrir o recibir contenido nuevo se muestra el final del chat.
   useEffect(() => {
@@ -218,7 +228,7 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
         productId: from,
       })
       setText((now) => (now.trim() === draft.text ? "" : now))
-      if (stored()?.id === draft.id) keep(null)
+      if (held.current?.id === draft.id) keep(null)
       setView(next)
       setStatus(statusOf(next, Boolean(mine)))
       window.dispatchEvent(
@@ -244,7 +254,7 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
     event?.preventDefault()
     const message = (said ?? text).trim()
     if (!message || busy || chat !== "ready") return
-    const draft = stored()
+    const draft = held.current
     const next = draft?.text === message ? draft : { id: newId(), text: message }
     keep(next)
     if (said) setText(said)
@@ -452,7 +462,7 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
               onChange={(e) => {
                 const now = e.target.value
                 setText(now)
-                const draft = stored()
+                const draft = held.current
                 if (draft?.text !== now.trim())
                   keep(now.trim() ? { id: newId(), text: now.trim() } : null)
               }}

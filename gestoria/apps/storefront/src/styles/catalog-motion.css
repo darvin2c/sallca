@@ -1,0 +1,14 @@
+/* Solo entre catálogo y ficha. El navegador gestiona el cambio de página y el gesto de volver. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+  .vp.flow .vp-hd {
+    view-transition-name: cabecera-tienda;
+  }
+  ::view-transition-group(root),
+  ::view-transition-group(cabecera-tienda) {
+    animation-duration: 180ms;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+}

@@ -426,6 +426,15 @@ html:has(.flow .vp-scrim[open]) body {
 
 /* Con el panel de Sofi abierto, la tienda usa el espacio que le queda. */
 @media (min-width: 900px) {
+  @container tienda (max-width: 570px) {
+    .vp.flow header.vp-hd {
+      padding-inline: 14px;
+      gap: 8px;
+    }
+    .vp.flow .marca b {
+      font-size: 17px;
+    }
+  }
   @container tienda (max-width: 839px) {
     .vp.flow .c-t {
       display: none;

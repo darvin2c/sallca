@@ -577,7 +577,7 @@ export function VpHeader({
               name="q"
               value={searchQuery}
               maxLength={80}
-              placeholder="Buscar en la tienda…"
+              placeholder="Buscar…"
               aria-label="Buscar en la tienda"
               autoComplete="off"
               enterKeyHint="search"
