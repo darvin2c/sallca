@@ -155,7 +155,7 @@ export function SofiPage() {
     )
   }
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-3">
       <SofiContent />
     </div>
   )

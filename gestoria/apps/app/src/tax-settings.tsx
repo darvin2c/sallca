@@ -61,9 +61,12 @@ export function TaxOwnerNotice() {
   const problem = (store.role === "owner" ? query.data?.problem : null) ?? warning
   if (!problem) return null
   return (
-    <div role="status" className="rounded-xl border bg-card p-4">
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-xl border bg-card px-4 py-1.5"
+    >
       <strong>Revisa tus comprobantes</strong>
-      <p className="text-sm text-muted-foreground">{problem}</p>
+      <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">{problem}</p>
       <Link
         to="/s/$storeId/settings/integrations/tax"
         params={{ storeId: store.id }}

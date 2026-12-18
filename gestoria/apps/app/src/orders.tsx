@@ -51,7 +51,8 @@ import { caseOpen } from "./lib/return-cases"
 import { sectionById, seesSection } from "./lib/settings"
 import { money } from "./lib/store"
 import { readUrl } from "./lib/url-params"
-import { useOrder, useOrderDrawer } from "./order/drawer"
+import { useMediaQuery } from "./order/action-slot"
+import { useOrder, useOrderDrawer, useOrderDrawerBeside } from "./order/drawer"
 import { CaseBadge, ChargeText, Photo, StepBadge } from "./parts"
 import { CajaSheet } from "./sell"
 import { StoreHeader, useStoreContext } from "./stores"
@@ -61,7 +62,8 @@ import { StoreHeader, useStoreContext } from "./stores"
  * por etapa, con sus filtros en la dirección y sin tarjetas de cifras. Lo que necesita a una
  * persona va en «Te toca · N», en el encabezado (en el celular, bajo el título): abre las tarjetas
  * de dos filas y cada una abre el cajón de su pedido; al cerrarlo, vuelve a «Te toca». Tocar una
- * fila abre la página del pedido; el botón de una fila abre el cajón, donde se confirma.
+ * fila abre el pedido al lado de la lista (en el celular, su página); el botón de una fila abre lo
+ * que toca, donde se confirma.
  *
  * Las etapas, los filtros y cuántos hay en cada uno los cuenta el servidor (`listOrders`, con las
  * definiciones de `apps/api/src/order-steps.ts` que usa también Entregas). La pantalla no cuenta nada.
@@ -112,42 +114,54 @@ function lineSummary(
 }
 
 /** «Vie 28 · 2 a 6 p. m. · Kevin», «Shalom · N.º 77812», «Lo recoge en la tienda». */
-export function deliveryText(
-  order: Pick<
-    OrderRow,
-    "deliveryType" | "agency" | "tracking" | "deliverOn" | "slot" | "courierName"
-  >,
-  today: string,
-): string {
+export function deliveryText(order: DeliveryFacts, today: string): string {
+  return deliveryParts(order, today).filter(Boolean).join(" · ")
+}
+
+type DeliveryFacts = Pick<
+  OrderRow,
+  "deliveryType" | "agency" | "tracking" | "deliverOn" | "slot" | "courierName"
+>
+
+/** Lo mismo en dos partes: cuándo (o por qué agencia) y quién la lleva. */
+function deliveryParts(order: DeliveryFacts, today: string): [string, string | null] {
   if (order.deliveryType === "ParcelService")
     return [order.agency ?? "Por agencia", order.tracking ? `N.º ${order.tracking}` : null]
-      .filter(Boolean)
-      .join(" · ")
   const day = order.deliverOn
     ? dayName(order.deliverOn, today).replace(/^./, (c) => c.toUpperCase())
     : "Sin día"
-  if (order.deliveryType === "OnSitePickup") return `${day} · lo recoge en la tienda`
-  return [day, order.slot?.label, order.courierName ?? "sin repartidor"].filter(Boolean).join(" · ")
+  if (order.deliveryType === "OnSitePickup") return [day, "lo recoge en la tienda"]
+  return [
+    [day, order.slot?.label].filter(Boolean).join(" · "),
+    order.courierName ?? "sin repartidor",
+  ]
 }
 
-/** El cobro de la fila: el total y «pagado», «al recibir» o «falta S/ …», del saldo único. */
-function Charge({ order }: { order: OrderRow }) {
+/**
+ * El cobro de la fila: el total y «pagado», «al recibir» o «falta S/ …», del saldo único. En la
+ * tabla, debajo del total (`stacked`): la columna queda angosta y las cifras se comparan de corrido.
+ */
+function Charge({ order, stacked }: { order: OrderRow; stacked?: boolean }) {
   const { store } = useStoreContext()
   const m = (cents: number) => money(cents, order.currency ?? store.currency)
   if (order.step === "cancelled" || order.charge === null)
     return <span className="text-muted-foreground">—</span>
+  const [text, tone] =
+    order.charge === "paid"
+      ? ["pagado", "text-success"]
+      : order.charge === "on_delivery" && order.balance.confirmedCents === 0
+        ? ["al recibir", "text-muted-foreground"]
+        : order.balance.dueCents > 0
+          ? [`falta ${m(order.balance.dueCents)}`, "text-warning"]
+          : [`por confirmar ${m(order.balance.pendingCents)}`, "text-warning"]
   return (
-    <span className="whitespace-nowrap tabular-nums">
-      {m(order.totalCents)}{" "}
-      {order.charge === "paid" ? (
-        <span className="text-success">· pagado</span>
-      ) : order.charge === "on_delivery" && order.balance.confirmedCents === 0 ? (
-        <span className="text-muted-foreground">· al recibir</span>
-      ) : order.balance.dueCents > 0 ? (
-        <span className="text-warning">· falta {m(order.balance.dueCents)}</span>
-      ) : (
-        <span className="text-warning">· por confirmar {m(order.balance.pendingCents)}</span>
-      )}
+    <span className={cn("whitespace-nowrap tabular-nums", stacked && "flex flex-col")}>
+      {m(order.totalCents)}
+      {stacked ? null : " "}
+      <span className={cn(tone, stacked && "text-xs")}>
+        {stacked ? "" : "· "}
+        {text}
+      </span>
     </span>
   )
 }
@@ -175,7 +189,10 @@ function TaskButton({ order, row }: { order: OrderRow; row?: boolean }) {
   const button = (
     <Button
       size={row ? "default" : "sm"}
-      className={cn("shrink-0 whitespace-nowrap touch:min-h-11", row && "min-h-11")}
+      className={cn(
+        "shrink-0 whitespace-nowrap touch:min-h-11",
+        row ? "min-h-11" : "pointer-fine:h-[30px]",
+      )}
       aria-label={`${task.button}: ${order.customerName}, pedido ${order.number}`}
       onClick={(event) => {
         event.stopPropagation()
@@ -203,6 +220,8 @@ export function OrdersPage() {
   const search = ordersSearch(raw)
   const view = (search.view as OrderView | undefined) ?? "open"
   const [adding, setAdding] = useState(false)
+  const beside = useMediaQuery("(min-width: 1280px)")
+  useOrderDrawerBeside(beside)
   const query = new URLSearchParams({ view })
   for (const key of LIST_KEYS)
     if (key !== "view" && search[key]) query.set(key, search[key] as string)
@@ -358,25 +377,38 @@ export function OrdersPage() {
         id: "charge",
         header: "Cobro",
         meta: { view: { primary: true, tableOnly: isMobile } },
-        cell: ({ row }) => <Charge order={row.original} />,
+        cell: ({ row }) => <Charge order={row.original} stacked />,
       },
       {
         id: "entrega",
         header: "Entrega",
         meta: { view: { primary: true, tableOnly: isMobile } },
-        cell: ({ row }) => (
-          <span className="truncate text-sm">
-            {row.original.step === "cancelled" ? "—" : deliveryText(row.original, today)}
-          </span>
-        ),
+        cell: ({ row }) => {
+          if (row.original.step === "cancelled") return "—"
+          const [when, who] = deliveryParts(row.original, today)
+          return (
+            <span className="flex min-w-0 flex-col text-sm">
+              <span className="truncate">{when}</span>
+              {who ? (
+                <span className="truncate text-xs text-muted-foreground first-letter:uppercase">
+                  {who}
+                </span>
+              ) : null}
+            </span>
+          )
+        },
       },
     ],
     [isMobile, store.id, today],
   )
   const table = useReactTable({ data: orders, columns, getCoreRowModel: getCoreRowModel() })
   const filtered = LIST_KEYS.some((key) => key !== "view" && search[key])
+  // En computadora el pedido se abre al lado, con la lista en su lugar; donde no cabe (celular y
+  // tableta) va a su página, que también se abre desde el ⋯ del pedido.
   const open = (id: string) =>
-    void navigate({ to: "/s/$id/orders/$orderId", params: { id: store.id, orderId: id } })
+    beside
+      ? drawer.open(id)
+      : void navigate({ to: "/s/$id/orders/$orderId", params: { id: store.id, orderId: id } })
   const teTocaButton = toDo.length
     ? {
         label: `Te toca · ${toDo.length}`,
@@ -464,6 +496,7 @@ export function OrdersPage() {
           <DataTable
             table={table}
             onRowClick={(o) => open(o.id)}
+            isRowActive={(o) => beside && o.id === raw.order}
             isFetching={list.isFetching && !list.isPending}
           />
         ) : null}

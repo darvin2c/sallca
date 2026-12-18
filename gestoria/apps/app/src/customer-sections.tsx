@@ -180,14 +180,20 @@ function Figure({
 }: {
   label: string
   hint?: ReactNode
+  /** Una lista: su propia línea debajo de las cifras. */
   wide?: boolean
   children: ReactNode
 }) {
+  const panel = useProfileLayout() !== "page"
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col gap-1 rounded-lg bg-surface-muted p-3",
-        wide && "sm:col-span-2",
+        "flex min-w-0 flex-col gap-1",
+        panel
+          ? "border-t pt-2.5 first:border-t-0 first:pt-0"
+          : wide
+            ? "col-span-2 border-t pt-3 sm:basis-full"
+            : "sm:flex-auto sm:border-l sm:px-4 sm:first:border-l-0 sm:first:pl-0",
       )}
     >
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
@@ -222,8 +228,13 @@ export function ArgosComputes({
       title="Lo que Argos calcula"
       subtitle="Con sus pedidos pagados, cada noche. Nadie la mueve a mano."
     >
-      <dl className={cn("grid gap-2.5", !panel && "sm:grid-cols-2")}>
-        <Figure label="Su grupo" hint={computed.why} wide>
+      {/* En la página, una sola tira con las cifras seguidas; al lado del chat, una debajo de otra. */}
+      <dl
+        className={
+          panel ? "grid gap-2.5" : "grid grid-cols-2 gap-4 sm:flex sm:flex-wrap sm:gap-x-0"
+        }
+      >
+        <Figure label="Su grupo" hint={computed.why}>
           <SegBadge segment={computed.segment} />
         </Figure>
         {bought ? (
@@ -244,7 +255,7 @@ export function ArgosComputes({
               <span className="tabular-nums">{money(computed.avgCents, store.currency)}</span>
             </Figure>
             {badges.length > 0 ? (
-              <Figure label="Lo que compra" wide>
+              <Figure label="Lo que compra">
                 <span className="flex flex-wrap gap-1.5 font-normal">
                   {badges.map((badge) => (
                     <Badge key={badge.key} variant="outline">

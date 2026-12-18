@@ -160,7 +160,7 @@ test("Diana paga en partes: S/ 80 por Yape y S/ 37 en efectivo al recibir", asyn
   // aparte.
   await page.getByRole("link", { name: "Volver a Pedidos" }).click()
   const row = page.getByRole("row").filter({ hasText: `${order.number} · Diana Flores` })
-  await expect(row.getByText("· falta S/ 37")).toBeVisible()
+  await expect(row.getByText("falta S/ 37")).toBeVisible()
   await expect(row.getByText("Preparando", { exact: true })).toBeVisible()
   await shot(page, "pago-en-partes-lista-escritorio")
   await page.setViewportSize(PHONE)

@@ -336,32 +336,37 @@ export function CustomersIndex() {
           Lo decide una persona; no frena ninguna venta.
         </PageNotice>
       ) : null}
-      {facets ? (
-        <ViewTabs
-          label="Grupo de la clienta"
-          value={filters.segment ?? "todas"}
-          onValueChange={(value) =>
-            setParam("segment", value === "todas" ? undefined : toUrl("segment", value))
-          }
-          options={[
-            { value: "todas", label: "Todas", count: total },
-            ...SEGMENT_IDS.filter((id) => (counts[id] ?? 0) > 0 || filters.segment === id).map(
-              (id) => ({ value: id, label: SEGMENTS[id].label, count: counts[id] ?? 0 }),
-            ),
-          ]}
-        />
-      ) : null}
-      <FilterBar
-        filters={filterDefs}
-        sortOptions={[
-          { value: toUrl("sort", "recent"), label: "Compró hace menos" },
-          { value: toUrl("sort", "spent"), label: "Lo que gastó" },
-        ]}
-        searchLabel="Buscar en clientes"
-        searchPlaceholder="Buscar por nombre o teléfono"
-        searchPending={list.isFetching && !list.isPending}
-        resetKeys={["q", "measure", "category", "district", "promotions"]}
-      />
+      {/* Los grupos y los filtros en una fila; si no caben juntos, los filtros bajan. */}
+      <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:flex-wrap xl:items-center">
+        {facets ? (
+          <ViewTabs
+            label="Grupo de la clienta"
+            value={filters.segment ?? "todas"}
+            onValueChange={(value) =>
+              setParam("segment", value === "todas" ? undefined : toUrl("segment", value))
+            }
+            options={[
+              { value: "todas", label: "Todas", count: total },
+              ...SEGMENT_IDS.filter((id) => (counts[id] ?? 0) > 0 || filters.segment === id).map(
+                (id) => ({ value: id, label: SEGMENTS[id].label, count: counts[id] ?? 0 }),
+              ),
+            ]}
+          />
+        ) : null}
+        <div className="min-w-0 flex-1 xl:min-w-[34rem]">
+          <FilterBar
+            filters={filterDefs}
+            sortOptions={[
+              { value: toUrl("sort", "recent"), label: "Compró hace menos" },
+              { value: toUrl("sort", "spent"), label: "Lo que gastó" },
+            ]}
+            searchLabel="Buscar en clientes"
+            searchPlaceholder="Buscar por nombre o teléfono"
+            searchPending={list.isFetching && !list.isPending}
+            resetKeys={["q", "measure", "category", "district", "promotions"]}
+          />
+        </div>
+      </div>
       <SavedGroups current={filters} onApply={(group) => setParams(searchOfGroup(group.filters))} />
       <section aria-label="Clientas" className="flex min-w-0 flex-col gap-3">
         {list.isPending ? <CustomersSkeleton /> : null}
@@ -612,7 +617,7 @@ export function CustomerPage() {
         to="/s/$id/customers"
         params={{ id: store.id }}
         search={(previous: Record<string, unknown>) => previous}
-        className="-mb-3 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:min-h-0"
+        className="-mb-1 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:min-h-0"
       >
         <ArrowLeft className="size-4" aria-hidden />
         Clientes
@@ -629,17 +634,17 @@ export function CustomerPage() {
 /** La ficha mientras llega: el encabezado y las dos columnas, en su lugar. */
 function CustomerSkeleton() {
   return (
-    <SkeletonRegion message="Abriendo su ficha…" className="flex flex-col gap-5">
+    <SkeletonRegion message="Abriendo su ficha…" className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
         <Skeleton className="h-8 w-56 max-w-full" />
         <Skeleton className="h-5 w-72 max-w-full" />
       </div>
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_27rem]">
-        <div className="flex min-w-0 flex-col gap-5">
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_27rem]">
+        <div className="flex min-w-0 flex-col gap-3">
           <Skeleton className="h-64 rounded-xl" />
           <Skeleton className="h-56 rounded-xl" />
         </div>
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-3">
           <Skeleton className="h-56 rounded-xl" />
           <Skeleton className="h-36 rounded-xl" />
           <Skeleton className="h-48 rounded-xl" />
@@ -676,9 +681,10 @@ function CustomerCard({ customer }: { customer: CustomerDetail }) {
   }
 
   return (
-    <article aria-label={`Ficha de ${customer.name}`} className="flex min-w-0 flex-col gap-5">
+    <article aria-label={`Ficha de ${customer.name}`} className="flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-col gap-2">
         <PageHeader
+          inline
           title={customer.name}
           subtitle={
             <span className="flex min-w-0 flex-wrap items-center gap-2">
@@ -721,14 +727,14 @@ function CustomerCard({ customer }: { customer: CustomerDetail }) {
 
       {/* En ancho, lo que Argos sabe y calcula y sus compras a la izquierda; sus campañas, cuándo
           escribirle y lo del equipo a la derecha. En el teléfono, una columna en ese mismo orden. */}
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_27rem]">
-        <div className="flex min-w-0 flex-col gap-5">
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_27rem]">
+        <div className="flex min-w-0 flex-col gap-3">
           {customer.profile ? <ArgosKnows customer={customer} profile={customer.profile} /> : null}
           {computed ? <ArgosComputes computed={computed} campaigns={campaigns} /> : null}
           <CustomerOrders customer={customer} />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-3">
           {campaigns ? (
             <CustomerCampaignsCard customerName={customer.name} campaigns={campaigns} />
           ) : null}

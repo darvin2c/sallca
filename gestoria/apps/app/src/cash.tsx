@@ -20,7 +20,6 @@ import { DISPATCH_KEY } from "./lib/dispatch"
 import { firstName, HOME_KEY } from "./lib/home"
 import { dayName, nextDay, storeToday, when } from "./lib/orders"
 import { money, moneyInput, readMoney } from "./lib/store"
-import { MoneyTabs } from "./page-tabs"
 import { FactList, FactRow } from "./parts"
 import { StoreHeader, useStoreContext } from "./stores"
 
@@ -44,7 +43,7 @@ export function CashPage() {
   if (!store.permissions.includes("cash"))
     return (
       <>
-        <StoreHeader title="Dinero" />
+        <StoreHeader title="Caja" />
         <EmptyState
           icon={Banknote}
           title="Caja la ven el Dueño y el Administrador"
@@ -72,40 +71,44 @@ function CashView() {
   return (
     <>
       <StoreHeader
-        title="Dinero"
-        subtitle="Caja: lo cobrado del día y el efectivo de cada repartidor."
+        title="Caja"
+        viewsAt="actions"
+        views={
+          <nav aria-label="Día de la caja" className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Día anterior"
+              onClick={() => setDay(previousDay(chosen))}
+            >
+              <ChevronLeft aria-hidden />
+            </Button>
+            <span className="min-w-24 text-center text-sm font-semibold">
+              {dayName(chosen, today)}
+            </span>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Día siguiente"
+              disabled={chosen >= today}
+              onClick={() => setDay(nextDay(chosen) === today ? null : nextDay(chosen))}
+            >
+              <ChevronRight aria-hidden />
+            </Button>
+            {chosen !== today ? (
+              <Button variant="ghost" onClick={() => setDay(null)}>
+                Volver a hoy
+              </Button>
+            ) : null}
+          </nav>
+        }
       />
-      <MoneyTabs value="cash" />
-      <nav aria-label="Día de la caja" className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Día anterior"
-          onClick={() => setDay(previousDay(chosen))}
-        >
-          <ChevronLeft aria-hidden />
-        </Button>
-        <span className="min-w-24 text-center text-sm font-semibold">{dayName(chosen, today)}</span>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Día siguiente"
-          disabled={chosen >= today}
-          onClick={() => setDay(nextDay(chosen) === today ? null : nextDay(chosen))}
-        >
-          <ChevronRight aria-hidden />
-        </Button>
-        {chosen !== today ? (
-          <Button variant="ghost" onClick={() => setDay(null)}>
-            Volver a hoy
-          </Button>
-        ) : null}
-      </nav>
       {box.isPending ? <p className="text-sm text-muted-foreground">Cargando la caja…</p> : null}
       {box.isError ? <ErrorState error={box.error} onRetry={() => void box.refetch()} /> : null}
       {data ? (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2">
+        // Lo que hay que hacer, primero: el efectivo por recibir arriba, con lo cobrado al costado.
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
             <Card title={chosen === today ? "Cobrado hoy" : "Cobrado ese día"}>
               <p className="text-2xl font-semibold tabular-nums">
                 {money(data.collected.cents, cur)}
@@ -134,93 +137,93 @@ function CashView() {
               </p>
             </Card>
           </div>
-
-          {data.missingVouchers && data.missingVouchers.length > 0 ? (
-            <section className="flex flex-col gap-2" aria-labelledby="sin-foto-voucher">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 id="sin-foto-voucher" className="text-sm font-semibold">
-                  POS para revisar
-                </h2>
-                <Badge variant="warning">Sin foto del voucher</Badge>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Quien entregó no pudo tomar la foto del voucher: revísalos con el cierre de tu POS.
-              </p>
-              <ul className="elevated flex flex-col divide-y rounded-xl border bg-card">
-                {data.missingVouchers.map((item) => (
-                  <li key={item.id}>
-                    <Link
-                      to="/s/$storeId/orders/$orderId"
-                      params={{ storeId: store.id, orderId: item.orderId }}
-                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm transition-colors hover:bg-muted/50"
-                    >
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="flex flex-wrap items-center gap-2 font-medium">
-                          <span>
-                            {item.number} · {item.customerName}
-                          </span>
-                          <Badge variant="warning">Sin foto del voucher</Badge>
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {fromWhom(item.courierName)} · {when(item.at)}
-                        </span>
-                      </span>
-                      <span className="font-semibold tabular-nums">
-                        {money(item.amountCents, cur)}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          <section className="flex flex-col gap-2" aria-labelledby="por-recibir">
-            <h2 id="por-recibir" className="text-sm font-semibold">
-              Efectivo por recibir
-            </h2>
-            {data.toReceive.length === 0 ? (
-              <EmptyState
-                icon={Banknote}
-                title="Nada por recibir"
-                description="El efectivo que se cobra en la puerta aparece aquí, a nombre de quien llevó el pedido, hasta que alguien lo recibe."
-              />
-            ) : (
-              <ul className="flex flex-col gap-3">
-                {data.toReceive.map((group) => (
-                  <CashGroup key={group.courierId ?? "tienda"} group={group} day={chosen} />
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {data.received.length ? (
-            <section className="flex flex-col gap-2" aria-labelledby="recibido">
-              <h2 id="recibido" className="text-sm font-semibold">
-                Recibido
+          <div className="flex min-w-0 flex-col gap-4">
+            <section className="flex flex-col gap-2" aria-labelledby="por-recibir">
+              <h2 id="por-recibir" className="text-sm font-semibold">
+                Efectivo por recibir
               </h2>
-              <ul className="elevated flex flex-col divide-y rounded-xl border bg-card">
-                {data.received.map((r) => (
-                  <li key={r.id} className="flex flex-col gap-0.5 px-4 py-3 text-sm">
-                    <span className="flex justify-between gap-2">
-                      <span className="font-medium">{fromWhom(r.courierName)}</span>
-                      <span className="tabular-nums">{money(r.receivedCents, cur)}</span>
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {r.differenceCents === 0
-                        ? "Cuadró"
-                        : r.differenceCents < 0
-                          ? `Faltó ${money(-r.differenceCents, cur)} de ${money(r.expectedCents, cur)}`
-                          : `Sobró ${money(r.differenceCents, cur)} de ${money(r.expectedCents, cur)}`}
-                      {r.note ? ` · «${r.note}»` : ""} · recibió{" "}
-                      {r.receivedByName ?? "alguien del equipo"} · {when(r.receivedAt)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              {data.toReceive.length === 0 ? (
+                <EmptyState
+                  icon={Banknote}
+                  title="Nada por recibir"
+                  description="El efectivo que se cobra en la puerta aparece aquí, a nombre de quien llevó el pedido, hasta que alguien lo recibe."
+                />
+              ) : (
+                <ul className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+                  {data.toReceive.map((group) => (
+                    <CashGroup key={group.courierId ?? "tienda"} group={group} day={chosen} />
+                  ))}
+                </ul>
+              )}
             </section>
-          ) : null}
-        </>
+            {data.missingVouchers && data.missingVouchers.length > 0 ? (
+              <section className="flex flex-col gap-2" aria-labelledby="sin-foto-voucher">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 id="sin-foto-voucher" className="text-sm font-semibold">
+                    POS para revisar
+                  </h2>
+                  <Badge variant="warning">Sin foto del voucher</Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Quien entregó no pudo tomar la foto del voucher: revísalos con el cierre de tu
+                  POS.
+                </p>
+                <ul className="elevated flex flex-col divide-y rounded-xl border bg-card">
+                  {data.missingVouchers.map((item) => (
+                    <li key={item.id}>
+                      <Link
+                        to="/s/$storeId/orders/$orderId"
+                        params={{ storeId: store.id, orderId: item.orderId }}
+                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm transition-colors hover:bg-muted/50"
+                      >
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="flex flex-wrap items-center gap-2 font-medium">
+                            <span>
+                              {item.number} · {item.customerName}
+                            </span>
+                            <Badge variant="warning">Sin foto del voucher</Badge>
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {fromWhom(item.courierName)} · {when(item.at)}
+                          </span>
+                        </span>
+                        <span className="font-semibold tabular-nums">
+                          {money(item.amountCents, cur)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {data.received.length ? (
+              <section className="flex flex-col gap-2" aria-labelledby="recibido">
+                <h2 id="recibido" className="text-sm font-semibold">
+                  Recibido
+                </h2>
+                <ul className="elevated flex flex-col divide-y rounded-xl border bg-card">
+                  {data.received.map((r) => (
+                    <li key={r.id} className="flex flex-col gap-0.5 px-4 py-3 text-sm">
+                      <span className="flex justify-between gap-2">
+                        <span className="font-medium">{fromWhom(r.courierName)}</span>
+                        <span className="tabular-nums">{money(r.receivedCents, cur)}</span>
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {r.differenceCents === 0
+                          ? "Cuadró"
+                          : r.differenceCents < 0
+                            ? `Faltó ${money(-r.differenceCents, cur)} de ${money(r.expectedCents, cur)}`
+                            : `Sobró ${money(r.differenceCents, cur)} de ${money(r.expectedCents, cur)}`}
+                        {r.note ? ` · «${r.note}»` : ""} · recibió{" "}
+                        {r.receivedByName ?? "alguien del equipo"} · {when(r.receivedAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
+        </div>
       ) : null}
     </>
   )

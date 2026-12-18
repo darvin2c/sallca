@@ -33,7 +33,7 @@ import {
   MousePointerClick,
   ShoppingCart,
 } from "lucide-react"
-import { type ReactNode, useContext, useEffect, useState } from "react"
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react"
 import { AnnotateCartContext } from "./inbox-cart"
 import { type Chat, channels, dayWords } from "./inbox-chat"
 import { ANSWER, actionName } from "./lib/action-words"
@@ -399,6 +399,9 @@ function InboxMessage({
   )
 }
 
+/** El pago que ya tiene su «Confirmar el pago» en «Te toca», con el pedido abierto al lado del chat. */
+export const PaymentBesideContext = createContext<string | null>(null)
+
 /**
  * Lo que pasó con la captura de un pago, debajo de la foto (lo pendiente en ámbar, con su botón;
  * lo hecho en gris, con su enlace). Solo sale si la huella de la foto es la de un pago del pedido:
@@ -413,6 +416,7 @@ function PaymentStrip({
   currency: string
 }) {
   const drawer = useOrderDrawer()
+  const beside = useContext(PaymentBesideContext) === payment.paymentId
   const amount = money(payment.amountCents, currency)
   if (payment.status === "to_confirm")
     return (
@@ -424,7 +428,7 @@ function PaymentStrip({
             <strong>por confirmar</strong>
           </span>
         </p>
-        {payment.canConfirm ? (
+        {payment.canConfirm && !beside ? (
           <div className="flex justify-end">
             <Button
               size="sm"

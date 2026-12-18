@@ -605,7 +605,7 @@ test("«Salió», «Cobrar y entregar» y «Recibí» en Caja, con la diferencia
   await expect(drawerOf(page, orders.valeria.number)).toHaveCount(0)
 
   await page.goto(`${BASE}/cash`)
-  await expect(page.getByRole("heading", { name: "Dinero", level: 1 })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Caja", level: 1 })).toBeVisible()
   const kevin = page.getByRole("listitem").filter({ hasText: "Kevin · te entrega S/ 169" })
   await expect(kevin).toContainText(`${orders.valeria.number} · Valeria Soto`)
   await shot(page, "caja-por-recibir-escritorio")
@@ -841,13 +841,17 @@ test("el mapa del día muestra a los repartidores, en el celular y en escritorio
   expect(mapBox?.width).toBeGreaterThan(200)
   await reopen.click()
   await expect(couriers).toBeVisible()
-  // En una pantalla de 1280, «Pedidos», el pedido y el mapa no caben: «Pedidos» se recoge en su
-  // píldora para que el punto se vea, y vuelve al tener espacio.
+  // En una pantalla de 1280 caben «Pedidos», el pedido y el mapa, porque el menú está angosto. Con el
+  // menú abierto no: «Pedidos» se recoge en su píldora para que el punto se vea, y vuelve al tener
+  // espacio.
   await page.setViewportSize({ width: 1280, height: 850 })
+  await expect(orders).toBeVisible()
+  await page.getByRole("button", { name: "Expandir el panel lateral" }).click()
   await expect(orders).toHaveCount(0)
   await expect(page.getByRole("button", { name: /^Abrir el panel Pedidos/ })).toBeVisible()
-  await page.setViewportSize({ width: 1440, height: 850 })
+  await page.getByRole("button", { name: "Contraer el panel lateral" }).click()
   await expect(orders).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 850 })
   // Minimizado, un punto lo vuelve a abrir en su fila.
   await page.getByRole("button", { name: "Minimizar el panel Pedidos" }).click()
   await expect(orders).toHaveCount(0)

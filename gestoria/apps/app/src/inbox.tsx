@@ -77,7 +77,7 @@ import {
 import { type ComposerAction, ReplyForm, TemplatesDrawer } from "./inbox-reply"
 import { ReplyingTo, replyExtras } from "./inbox-replying"
 import { CustomerPanel } from "./inbox-side"
-import { messageDomId, Thread, type ThreadMark } from "./inbox-thread"
+import { messageDomId, PaymentBesideContext, Thread, type ThreadMark } from "./inbox-thread"
 import { actionName, CHAT_SHORTCUTS, SELL } from "./lib/action-words"
 import { api } from "./lib/api"
 import { dispatchSearch } from "./lib/dispatch"
@@ -100,7 +100,7 @@ const BACK_TO: Record<string, { name: string; to: string }> = {
   dispatch: { name: "Entregas", to: "/s/$id/dispatch" },
   orders: { name: "Pedidos", to: "/s/$id/orders" },
   customers: { name: "Clientes", to: "/s/$id/customers" },
-  cash: { name: "Dinero", to: "/s/$id/cash" },
+  cash: { name: "Caja", to: "/s/$id/cash" },
   home: { name: "Bandeja", to: "/s/$id" },
 }
 
@@ -163,7 +163,11 @@ function Inbox() {
   const backWords =
     backTo && raw.from === "dispatch" ? dispatchWords(backSearch, store.timeZone) : null
   const [selected, select] = useState<string | null>(() =>
-    typeof raw.chat === "string" ? raw.chat : raw.view === "store" ? STORE_ROW : null,
+    typeof raw.chat === "string"
+      ? raw.chat
+      : raw.view === "store" || (typeof raw.order !== "string" && opensOnStore())
+        ? STORE_ROW
+        : null,
   )
   // Un `?chat=` nuevo con la Bandeja ya abierta (desde «Escribirle a» de un reclamo) abre ese chat.
   const urlChat = typeof raw.chat === "string" ? raw.chat : null
@@ -403,6 +407,13 @@ function Inbox() {
   const [sideShown, setSideShown] = useState(() => readSideShown())
   // «Tu tienda» no es de una clienta: sin la columna de la ficha, ocupa ese ancho.
   const sideInline = desktop && sideFits && sideShown && selected !== STORE_ROW
+  // El pago que ya se confirma en «Te toca», al lado: su mensaje en el chat no repite el botón.
+  const selling = chat ? annotating?.threadId === chat.id || ordering?.threadId === chat.id : false
+  const toDoBeside =
+    sideInline && sideTab === "order" && !selling && (!urlOrder || urlOrder === chat?.order?.id)
+      ? chat?.order?.toDo
+      : null
+  const paymentBeside = toDoBeside?.kind === "payment" ? toDoBeside.paymentId : null
   const layout = useSavedLayout(sideInline ? "gestoria:inbox:3" : "gestoria:inbox:2")
   const toggleSide = () => {
     const next = !sideShown
@@ -931,19 +942,21 @@ function Inbox() {
                 }
               : null)(chat.customerId)}
         >
-          <Thread
-            key={`thread-${chat.id}`}
-            chat={chat}
-            storeId={store.id}
-            currency={store.currency}
-            base={base}
-            messages={thread.data?.messages}
-            orders={thread.data?.orders}
-            pending={thread.isPending}
-            error={thread.error}
-            retry={() => void thread.refetch()}
-            marks={marks}
-          />
+          <PaymentBesideContext.Provider value={paymentBeside}>
+            <Thread
+              key={`thread-${chat.id}`}
+              chat={chat}
+              storeId={store.id}
+              currency={store.currency}
+              base={base}
+              messages={thread.data?.messages}
+              orders={thread.data?.orders}
+              pending={thread.isPending}
+              error={thread.error}
+              retry={() => void thread.refetch()}
+              marks={marks}
+            />
+          </PaymentBesideContext.Provider>
         </AnnotateCartContext.Provider>
       </ReviewPaymentContext.Provider>
       <div className="flex flex-col gap-2 border-t bg-card p-2 sm:p-3">
@@ -1305,7 +1318,7 @@ function Inbox() {
             defaultLayout={layout.saved}
             onLayoutChanged={layout.save}
           >
-            <ResizablePanel id="chats" defaultSize="20rem" minSize="17rem" maxSize="32rem">
+            <ResizablePanel id="chats" defaultSize="23rem" minSize="17rem" maxSize="32rem">
               <div className={CARD}>{chatsColumn}</div>
             </ResizablePanel>
             <ResizableHandle withHandle className={GAP} />
@@ -1359,6 +1372,13 @@ function Inbox() {
   )
 }
 
+/**
+ * En computadora la Bandeja abre en «Tu tienda», con lo que toca hoy, y no en un panel vacío que
+ * pide elegir un chat. En el teléfono se ve primero la lista.
+ */
+const opensOnStore = () =>
+  typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches
+
 /** Un chat en la lista: quién, por dónde, por qué te espera y lo último que se dijo (o tu borrador). */
 function ChatRow({
   chat,
@@ -1384,12 +1404,22 @@ function ChatRow({
   const order = chat.order
   const task = order?.toDo ? taskOf(order.toDo, (cents) => money(cents, currency), today) : null
   const waiting = groupOf(chat) === "Te toca"
+  const yours = Boolean(task || marked || paid || (waiting && chat.reason))
+  // Debajo del nombre, una sola línea: lo que te toca o, si nada, el pedido y lo último que se dijo.
+  // El canal ya lo dice su icono.
+  const quiet = [
+    !yours && order ? `${order.number} · ${STEP[order.step].label}` : null,
+    chat.closedAt ? "Cerrado" : null,
+    !yours && chat.preview ? chat.preview : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
   return (
     <button
       type="button"
       aria-current={current}
       onClick={onOpen}
-      className="flex w-full items-start gap-3 rounded-xl border border-transparent p-2.5 text-left outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring aria-current:border-primary/25 aria-current:bg-primary-soft/60"
+      className="flex w-full items-start gap-3 rounded-xl border border-transparent px-2.5 py-2 text-left outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring aria-current:border-primary/25 aria-current:bg-primary-soft/60"
     >
       <Avatar size="lg" className="mt-0.5">
         <AvatarFallback className="bg-muted font-semibold">
@@ -1404,6 +1434,8 @@ function ChatRow({
           <strong className="min-w-0 flex-1 truncate font-semibold">
             {chat.name ?? "Clienta"}
           </strong>
+          {/* El canal se ve en su icono; para el lector de pantalla va detrás del nombre. */}
+          <span className="sr-only">{channels[chat.channel]}</span>
           <time dateTime={chat.updatedAt} className="shrink-0 text-xs text-muted-foreground">
             {whenShort(chat.updatedAt)}
           </time>
@@ -1424,28 +1456,17 @@ function ChatRow({
                 ? `Pago por confirmar · ${money(paid, currency)}`
                 : chat.reason}
           </span>
-        ) : order ? (
-          <span className="truncate text-sm text-muted-foreground">
-            {order.number} · {STEP[order.step].label}
+        ) : null}
+        {draft ? (
+          <span className="truncate text-xs text-muted-foreground">
+            <span className="font-medium text-primary">Borrador · </span>
+            {draft}
+          </span>
+        ) : quiet ? (
+          <span className={cn("truncate text-muted-foreground", yours ? "text-xs" : "text-sm")}>
+            {quiet}
           </span>
         ) : null}
-        <span className="truncate text-xs text-muted-foreground">
-          {draft ? (
-            <>
-              <span className="font-medium text-primary">Borrador · </span>
-              {draft}
-            </>
-          ) : (
-            <>
-              {channels[chat.channel]}
-              {chat.closedAt ? " · Cerrado" : ""}
-              {/* Lo último que se dijo, solo si no hay nada que hacer: la fila dice primero lo que toca. */}
-              {chat.preview && !task && !marked && !paid && !(waiting && chat.reason)
-                ? ` · ${chat.preview}`
-                : ""}
-            </>
-          )}
-        </span>
       </span>
     </button>
   )

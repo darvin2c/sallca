@@ -145,7 +145,7 @@ export function ProfileCard({
     <section
       aria-labelledby={id}
       className={cn(
-        "elevated flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 sm:p-5",
+        "elevated flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 lg:px-4.5 lg:py-3.5",
         className,
       )}
     >
