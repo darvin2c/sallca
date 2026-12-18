@@ -25,17 +25,7 @@ import {
 } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import {
-  Check,
-  CircleCheck,
-  Crop,
-  Eye,
-  ImagePlus,
-  Info,
-  ShoppingBag,
-  TriangleAlert,
-  Upload,
-} from "lucide-react"
+import { Check, CircleCheck, Crop, Eye, ImagePlus, Info, TriangleAlert, Upload } from "lucide-react"
 import {
   type DragEvent,
   type ReactNode,
@@ -46,7 +36,7 @@ import {
   useState,
 } from "react"
 import { z } from "zod"
-import { api, type MyStore } from "./lib/api"
+import { API_URL, api, type MyStore } from "./lib/api"
 import {
   type BrandView,
   COVER_TYPES,
@@ -62,8 +52,10 @@ import {
   pickProblem,
 } from "./lib/brand"
 import { DraftGuard } from "./lib/draft-guard"
-import { type CatalogItem, money } from "./lib/store"
-import { FormSection, Photo, shrinkPhoto, UnsavedBar } from "./parts"
+import { HOME_KEY } from "./lib/home"
+import { FormSection, shrinkPhoto, UnsavedBar } from "./parts"
+import { PhoneFrame } from "./storefront/frames"
+import { type HomeCatalog, StoreHomePreview } from "./storefront/home-preview"
 import { StoreHeader, useStoreContext } from "./stores"
 
 /**
@@ -317,7 +309,7 @@ function BrandEditor({ store, brand }: { store: MyStore; brand: BrandView }) {
       // El color pinta la app de todo el equipo: llega con la tienda.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["yo"] }),
-        queryClient.invalidateQueries({ queryKey: ["configuracion-resumen", store.id] }),
+        queryClient.invalidateQueries({ queryKey: HOME_KEY(store.id) }),
       ])
       queryClient.setQueryData(BRAND_KEY(store.id), { brand: next })
       toast.success("Tu marca quedó guardada")
@@ -385,12 +377,13 @@ function BrandEditor({ store, brand }: { store: MyStore; brand: BrandView }) {
         const pickColor = (hex: string) => form.setFieldValue("color", hex)
         const preview = (
           <ClientPreview
-            store={store}
             palette={palette}
+            color={values.color}
             name={shownName}
             logo={logoSource}
             cover={coverUrl}
             link={linkFromText(values.link) || linkFromText(brand.storeName)}
+            savedLink={brand.link}
           />
         )
         return (
@@ -446,7 +439,7 @@ function BrandEditor({ store, brand }: { store: MyStore; brand: BrandView }) {
 
                 <FormSection
                   title="Portada"
-                  description="Va arriba en tu catálogo y en la vista previa de tu link."
+                  description="La foto que sale al compartir tu link. En tu tienda se ve mientras no tengas fotos de productos."
                 >
                   {/* Tocarla la deja enfocada: lo que se pegue después va a la portada. */}
                   <div ref={coverZone} tabIndex={-1} className="outline-none">
@@ -1275,61 +1268,44 @@ function LinkField({
   )
 }
 
-type PreviewView = "catalogo" | "carrito" | "link"
+type PreviewView = "tienda" | "link"
 
 /**
- * «Así lo ve tu clienta»: el catálogo, el carrito y la vista previa del link, con lo elegido aún
- * sin guardar. Los productos son los primeros del catálogo de la tienda.
+ * «Así lo ve tu clienta»: la portada de su tienda en línea y la vista previa del link, con lo
+ * elegido aún sin guardar. Los productos son los que la tienda muestra hoy en la web.
  */
 function ClientPreview({
-  store,
   palette,
+  color,
   name,
   logo,
   cover,
   link,
+  savedLink,
 }: {
-  store: MyStore
   palette: BrandPalette
+  color: string
   name: string
   logo: string | null
   cover: string | null
+  /** El link escrito, aún sin guardar. */
   link: string
+  savedLink: string | null
 }) {
-  const [view, setView] = useState<PreviewView>("catalogo")
-  const seesCatalog = store.permissions.includes("catalog.view")
-  const catalog = useQuery({
-    queryKey: ["catalogo", store.id],
-    queryFn: () => api<{ products: CatalogItem[] }>(`/api/stores/${store.id}/catalog`),
-    enabled: seesCatalog,
+  const [view, setView] = useState<PreviewView>("tienda")
+  const home = useQuery({
+    queryKey: ["tienda-en-linea", savedLink],
+    // La ruta pública, sin la sesión: es lo mismo que pide la tienda en línea.
+    queryFn: async () => {
+      const response = await fetch(`${API_URL}/storefront/${savedLink}`)
+      if (!response.ok) throw new Error("No se pudo cargar la tienda")
+      return (await response.json()) as HomeCatalog
+    },
+    enabled: savedLink !== null,
   })
-  const products = (catalog.data?.products ?? []).slice(0, 3)
-  const { light } = palette
-  const mark = (size: string) =>
-    logo ? (
-      <span
-        className={cn(
-          "flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white",
-          size,
-        )}
-      >
-        <img src={logo} alt="" className="size-full object-contain p-0.5" />
-      </span>
-    ) : (
-      <span
-        aria-hidden
-        className={cn(
-          "flex shrink-0 items-center justify-center rounded-full border-2 border-white font-serif font-bold",
-          size,
-        )}
-        style={{ backgroundColor: light.fill, color: light.fillForeground }}
-      >
-        {initialsOf(name)}
-      </span>
-    )
-  const first = products[0]
-  const price = (item: CatalogItem) => money(item.fromCents, store.currency)
   const domain = `${link}${LINK_DOMAIN}`
+  const image =
+    cover ?? home.data?.products.find((product) => product.photo)?.photo?.storefront ?? null
   return (
     <div className="flex flex-col gap-3">
       <ViewTabs
@@ -1337,125 +1313,48 @@ function ClientPreview({
         value={view}
         onValueChange={setView}
         options={[
-          { value: "catalogo", label: "Catálogo" },
-          { value: "carrito", label: "Carrito" },
+          { value: "tienda", label: "Tu tienda" },
           { value: "link", label: "Link en WhatsApp" },
         ]}
       />
-      <div className="theme-light mx-auto w-full max-w-[19rem] overflow-hidden rounded-[2rem] border-[7px] border-neutral-900 bg-white text-neutral-900 shadow-xl">
-        {view === "catalogo" ? (
-          <div className="flex min-h-[27rem] flex-col">
-            <div className="relative h-28 shrink-0" style={{ backgroundColor: light.soft }}>
-              {cover ? <img src={cover} alt="" className="size-full object-cover" /> : null}
-            </div>
-            <div className="relative z-10 -mt-7 flex flex-col gap-1 px-4">
-              {mark("size-14 text-lg")}
-              <p
-                className="mt-1 truncate font-serif text-lg font-bold"
-                style={{ color: light.primary }}
-              >
-                {name}
-              </p>
-              <p className="text-xs text-neutral-500">Pide por WhatsApp · {domain}</p>
-            </div>
-            <div className="flex flex-1 flex-col gap-2 p-4">
-              {(products.length > 0 ? products : [null, null]).map((item, index) => (
-                <div
-                  key={item?.id ?? `ejemplo-${index}`}
-                  className="flex items-center gap-3 rounded-xl border border-neutral-200 p-2"
-                >
-                  {item ? (
-                    <Photo storeId={store.id} photoId={item.photoId} alt="" className="size-11" />
+      <div className="theme-light flex h-[min(42rem,calc(100dvh-11rem))] flex-col">
+        <PhoneFrame height={780}>
+          {view === "link" ? (
+            <div className="flex h-full flex-col justify-end bg-[#efe7dd] p-4 text-neutral-900">
+              <div className="ml-auto w-[88%] overflow-hidden rounded-xl rounded-tr-sm bg-[#d9fdd3] p-1 shadow-sm">
+                <div className="overflow-hidden rounded-lg bg-white/70">
+                  {image ? (
+                    <img src={image} alt="" className="h-44 w-full object-cover" />
                   ) : (
-                    <span className="flex size-11 items-center justify-center rounded-lg bg-neutral-100">
-                      <ShoppingBag aria-hidden className="size-4 text-neutral-400" />
-                    </span>
+                    <div className="h-20" style={{ backgroundColor: palette.light.soft }} />
                   )}
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm font-semibold">
-                      {item?.name ?? "Tu producto"}
-                    </span>
-                    <span className="truncate text-xs text-neutral-500">
-                      {item?.options[0]
-                        ? `${item.options[0].name}: ${item.options[0].values.slice(0, 3).join(", ")}`
-                        : "Con su foto y su precio"}
-                    </span>
+                  <div className="flex flex-col gap-0.5 p-2.5">
+                    <span className="text-sm font-semibold">{name} · Catálogo</span>
+                    <span className="text-xs text-neutral-500">{domain}</span>
                   </div>
-                  <span className="text-sm font-semibold">{item ? price(item) : "—"}</span>
                 </div>
-              ))}
-              <span
-                className="mt-auto rounded-full py-2.5 text-center text-sm font-semibold"
-                style={{ backgroundColor: light.fill, color: light.fillForeground }}
-              >
-                Agregar al carrito
-              </span>
-            </div>
-          </div>
-        ) : view === "carrito" ? (
-          <div className="flex min-h-[27rem] flex-col">
-            <div className="flex items-center gap-2 border-b border-neutral-200 p-3">
-              {mark("size-9 text-xs")}
-              <span className="truncate text-sm font-semibold">{name}</span>
-            </div>
-            <div className="flex flex-1 flex-col gap-3 p-4">
-              <p className="text-sm font-semibold">Tu pedido</p>
-              {first ? (
-                <div className="flex items-center gap-3">
-                  <Photo storeId={store.id} photoId={first.photoId} alt="" className="size-12" />
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm">{first.name}</span>
-                    <span className="text-xs text-neutral-500">1 unidad</span>
-                  </div>
-                  <span className="text-sm font-semibold">{price(first)}</span>
-                </div>
-              ) : (
-                <p className="text-sm text-neutral-500">Tu producto, con su foto y su precio.</p>
-              )}
-              <p className="text-xs">
-                <span className="font-semibold underline" style={{ color: light.primary }}>
-                  Agregar otro producto
-                </span>
-              </p>
-              <div className="mt-auto flex items-center justify-between border-t border-neutral-200 pt-3 text-sm">
-                <span>Total</span>
-                <span className="font-bold">{first ? price(first) : "—"}</span>
+                <p className="px-1.5 py-1.5 text-sm break-all text-sky-700 underline">
+                  https://{domain}
+                </p>
               </div>
-              <span
-                className="rounded-full py-2.5 text-center text-sm font-semibold"
-                style={{ backgroundColor: light.fill, color: light.fillForeground }}
-              >
-                Pedir por WhatsApp
-              </span>
             </div>
-          </div>
-        ) : (
-          <div className="flex min-h-[27rem] flex-col justify-end gap-2 bg-[#efe7dd] p-3">
-            <div className="ml-auto w-[88%] overflow-hidden rounded-xl rounded-tr-sm bg-[#d9fdd3] p-1 shadow-sm">
-              <div className="overflow-hidden rounded-lg bg-white/70">
-                <div className="h-28" style={{ backgroundColor: light.soft }}>
-                  {cover ? <img src={cover} alt="" className="size-full object-cover" /> : null}
-                </div>
-                <div className="flex flex-col gap-0.5 p-2">
-                  <span className="text-xs font-semibold">
-                    {name}
-                    {first ? ` · ${first.name} ${price(first)}` : ""}
-                  </span>
-                  <span className="text-[11px] text-neutral-500">{domain}</span>
-                </div>
-              </div>
-              <p className="break-all px-1.5 py-1 text-xs text-sky-700 underline">
-                https://{domain}
-              </p>
+          ) : home.data ? (
+            <StoreHomePreview
+              store={{ ...home.data.store, name, logo, cover, color }}
+              products={home.data.products}
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center bg-white p-8 text-center text-neutral-600">
+              {home.isError
+                ? "No se pudo cargar tu tienda. Lo que elijas se guarda igual."
+                : savedLink
+                  ? "Cargando tu tienda…"
+                  : "Ponle su link a tu tienda y aquí la verás."}
             </div>
-          </div>
-        )}
+          )}
+        </PhoneFrame>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Es una vista previa: tu catálogo con link aún no está publicado. Lo que no cambia por
-        tienda: el orden, la letra y los colores de «agotado» y de error, para que se lea siempre
-        bien.
-      </p>
+      <p className="text-center text-xs break-all text-muted-foreground">{domain}</p>
     </div>
   )
 }

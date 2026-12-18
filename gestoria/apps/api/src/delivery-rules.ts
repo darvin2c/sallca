@@ -2,6 +2,7 @@ import { type Db, FAILED_TRIPS, store, storeDeliveryMethod, storeEvent } from "@
 import { and, eq } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "./account.js"
+import { doorMethodInput, turnOnDoorMethodIn } from "./payment-methods.js"
 import { STALE_MESSAGE } from "./settings.js"
 import { inStore, StoreError } from "./stores.js"
 
@@ -36,6 +37,8 @@ export const deliveryRulesSave = z
       .strict()
       .nullable()
       .default(null),
+    /** Con qué se cobra en la puerta, si al marcar las zonas todavía no había con qué (ADR 0260). */
+    doorMethod: doorMethodInput,
   })
   .strict()
 
@@ -91,6 +94,7 @@ export async function saveDeliveryRules(
       if (key(before("freeShipping")) !== key(freeZones)) detail.freeZones = freeZones
       if (key(before("payOnDelivery")) !== key(payZones)) detail.payZones = payZones
     }
+    await turnOnDoorMethodIn(tx, storeId, input.doorMethod, person.userId)
     if (Object.keys(detail).length > 0)
       await tx.insert(storeEvent).values({
         storeId,

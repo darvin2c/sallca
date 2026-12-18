@@ -2,14 +2,15 @@ import { describe, expect, it } from "vitest"
 import { currentPath } from "./legacy-paths"
 
 describe("las direcciones de antes llevan a las de ahora", () => {
-  it("Sofi sale de Ajustes y conserva parámetros y ancla sin redirigir en bucle", () => {
-    expect(currentPath("/s/abc/settings/sofi?view=learned#prueba")).toBe(
-      "/s/abc/sofi?view=learned#prueba",
+  it("Sofi y Argos están en Ajustes: lo de antes conserva parámetros y ancla, sin dar vueltas", () => {
+    expect(currentPath("/s/abc/sofi?part=learned#prueba")).toBe(
+      "/s/abc/settings/sofi?part=learned#prueba",
     )
-    expect(currentPath("/s/abc/settings/sofi/")).toBe("/s/abc/sofi")
-    expect(currentPath("/tiendas/abc/configuracion/sofi")).toBe("/s/abc/sofi")
-    expect(currentPath("/tiendas/abc/sofi")).toBe("/s/abc/sofi")
-    expect(currentPath("/s/abc/sofi")).toBeNull()
+    expect(currentPath("/s/abc/argos")).toBe("/s/abc/settings/argos")
+    expect(currentPath("/tiendas/abc/configuracion/sofi")).toBe("/s/abc/settings/sofi")
+    expect(currentPath("/tiendas/abc/sofi")).toBe("/s/abc/settings/sofi")
+    expect(currentPath("/s/abc/settings/sofi?part=learned")).toBeNull()
+    expect(currentPath("/s/abc/settings/argos?view=planned")).toBeNull()
   })
   it("la tienda y cada pantalla, con lo que va tras ? y #", () => {
     expect(currentPath("/tiendas/abc")).toBe("/s/abc")
@@ -53,7 +54,7 @@ describe("las direcciones de antes llevan a las de ahora", () => {
     expect(currentPath("/s/abc/settings/payment-methods?mp=prueba")).toBe(
       "/s/abc/settings/payment-methods?mp=test",
     )
-    expect(currentPath("/s/abc/argos?vista=hara#x")).toBe("/s/abc/argos?view=planned#x")
+    expect(currentPath("/s/abc/argos?vista=hara#x")).toBe("/s/abc/settings/argos?view=planned#x")
     expect(currentPath("/tiendas/abc/clientes?desde=inicio")).toBe("/s/abc/customers?from=home")
   })
   it("una dirección de ahora no cambia", () => {

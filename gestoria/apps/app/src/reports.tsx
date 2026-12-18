@@ -255,7 +255,7 @@ function Returns({ report, period }: { report: StoreReport["returns"]; period: P
                     gestorIA propone que Sofi diga cómo calza.{" "}
                     <Link
                       className="font-medium text-primary underline-offset-4 hover:underline"
-                      to="/s/$id/sofi"
+                      to="/s/$id/settings/sofi"
                       params={{ id: store.id }}
                       search={{ part: "learned" }}
                     >

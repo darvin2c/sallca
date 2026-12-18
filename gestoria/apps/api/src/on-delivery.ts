@@ -27,9 +27,9 @@ import { chargesOrders, linkStateIn } from "./payment-gateway.js"
 import { inStore, StoreError } from "./stores.js"
 
 /**
- * El pago contra entrega (lienzo de Pedidos, tablero 12; decisiones 4, 5 y 10). La tienda decide si
- * lo acepta, hasta cuánto, si pide adelantar algo con el link y si es solo para clientas con compras
- * (`store_on_delivery_policy`); en qué zonas es lo de cada zona de Entregas (`payOnDeliveryOf`) y
+ * El pago contra entrega (lienzo de Pedidos, tablero 12; decisiones 4, 5 y 10; ADR 0260). Lo acepta
+ * la tienda que tiene con qué cobrar en la puerta (`hasDoorMethodIn`). Ella decide hasta cuánto, si
+ * pide adelantar algo con el link y si es solo para clientas con compras (`store_on_delivery_policy`); en qué zonas es lo de cada zona de Entregas (`payOnDeliveryOf`) y
  * quién paga el viaje que no se entregó, `store.failed_trip`. Por agencia, nunca, tampoco para el
  * equipo (decisión 10): gestorIA no tiene cómo seguir un cobro que hace la agencia.
  *
@@ -42,8 +42,6 @@ import { inStore, StoreError } from "./stores.js"
  */
 
 export interface OnDeliveryPolicy {
-  /** Si la tienda acepta pagar al recibir. */
-  enabled: boolean
   /** El monto máximo de un pedido al recibir; null: sin tope. */
   maxCents: number | null
   /** Lo que pide adelantar antes de que salga: nada, el envío, la mitad o un porcentaje. */
@@ -61,7 +59,6 @@ export interface OnDeliveryPolicy {
 
 /** Sin guardarla vale la de siempre: lo acepta donde la zona lo acepta, sin tope ni adelanto. */
 export const DEFAULT_ON_DELIVERY: OnDeliveryPolicy = {
-  enabled: true,
   maxCents: null,
   advance: "none",
   advancePercent: null,
@@ -81,7 +78,6 @@ export async function onDeliveryPolicyIn(
   if (!row) return { policy: DEFAULT_ON_DELIVERY, saved: false }
   return {
     policy: {
-      enabled: row.enabled,
       maxCents: row.maxCents,
       advance: row.advance,
       advancePercent: row.advancePercent,
@@ -97,6 +93,8 @@ export async function onDeliveryPolicyIn(
 /** Lo que se sabe de un pedido (o de lo que pide) para decir si se paga al recibir. */
 export interface OnDeliveryFacts {
   deliveryType: DeliveryType
+  /** Si la tienda tiene con qué cobrar en la puerta (`hasDoorMethodIn`). */
+  doorMethod: boolean
   /** Dónde, como se dice: el distrito («Carabayllo») o la zona; null si no tiene. */
   place: string | null
   /** Si esa zona (o la forma de entrega) acepta pago al recibir (`payOnDeliveryOf`). */
@@ -187,7 +185,7 @@ export function keptOnCancelOf(args: {
 
 /**
  * ¿Se puede pagar al recibir? La única regla, en este orden: nunca por agencia (tampoco para el
- * equipo, `onDeliveryBlocks`), si la tienda lo acepta, la zona, el monto máximo y si es solo para
+ * equipo, `onDeliveryBlocks`), si hay con qué cobrar en la puerta, la zona, el monto máximo y si es solo para
  * clientas con compras. Si se puede, cuánto pide adelantar.
  */
 export function checkOnDelivery(
@@ -201,7 +199,7 @@ export function checkOnDelivery(
       code: "agencia",
       rule: "Por agencia no hay pago al recibir: se paga antes de que salga.",
     }
-  if (!policy.enabled)
+  if (!facts.doorMethod)
     return { ok: false, code: "apagado", rule: "La tienda no acepta pago al recibir." }
   if (!facts.placeAccepts)
     return {
@@ -250,8 +248,7 @@ const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1
 
 /** Cómo paga antes si no se puede al recibir: su link, o la captura, o lo que diga una persona. */
 export function payBeforeWords(ways: Pick<OnDeliveryWays, "link" | "captures">): string {
-  if (ways.link)
-    return "Te dejo tu link de pago: pagas en línea y tu pedido sale igual en su día."
+  if (ways.link) return "Te dejo tu link de pago: pagas en línea y tu pedido sale igual en su día."
   if (ways.captures.length > 0)
     return `Puedes pagarlo antes por ${listOf(ways.captures)} y me mandas la captura: tu pedido sale igual en su día.`
   return "Una persona de la tienda te dice cómo pagarlo antes, y tu pedido sale igual en su día."
@@ -403,14 +400,16 @@ export async function onDeliveryCheckIn(
   },
 ): Promise<{ check: OnDeliveryCheck; facts: OnDeliveryFacts; policy: OnDeliveryPolicy }> {
   const { policy } = await onDeliveryPolicyIn(tx, storeId)
+  const doorMethod = await hasDoorMethodIn(tx, storeId)
   const facts: OnDeliveryFacts = {
     deliveryType: args.delivery.type,
+    doorMethod,
     place: placeOf(args.zone, args.district),
     placeAccepts: payOnDeliveryOf(args.delivery, args.zone),
     totalCents: args.totalCents,
     deliveryCents: args.deliveryCents,
     purchases:
-      policy.onlyReturning && policy.enabled
+      policy.onlyReturning && doorMethod
         ? await purchasesIn(tx, storeId, {
             customerId: args.customerId,
             conversationId: args.conversationId,
@@ -523,6 +522,7 @@ export function onDeliveryExamples(
     const agency = c.id === "agencia"
     const facts: OnDeliveryFacts = {
       deliveryType: agency ? "ParcelService" : (c.place?.type ?? "DeliveryModeOwnFleet"),
+      doorMethod: ways.door !== "",
       place: agency ? "Trujillo" : said(c.place),
       placeAccepts: agency ? false : (c.place?.accepts ?? true),
       totalCents: c.totalCents,
@@ -547,9 +547,11 @@ export function onDeliveryExamples(
   })
 }
 
-/** Lo que guarda la pantalla: todo se elige, nada escrito a mano. */
+/**
+ * Lo que guarda la pantalla: todo se elige, nada escrito a mano. Si lo acepta no se guarda: sale de
+ * tener efectivo o POS. Una pantalla de antes que todavía mande `enabled` no cambia nada con eso.
+ */
 export const onDeliveryInput = z.object({
-  enabled: z.boolean(),
   maxCents: z.number().int().min(1, "Elige un monto").max(100_000_000).nullable(),
   advance: z.enum(ON_DELIVERY_ADVANCES),
   /** Con «Un porcentaje»: de 1 a 99. */
@@ -573,7 +575,6 @@ const policyOf = (input: OnDeliveryInput): OnDeliveryPolicy => {
       advancePercent: "Escribe el porcentaje que adelanta",
     })
   return {
-    enabled: input.enabled,
     maxCents: input.maxCents,
     advance: input.advance,
     advancePercent: input.advance === "percent" ? input.advancePercent : null,
@@ -604,8 +605,8 @@ async function screenOf(
     places,
     /** Con qué se cobra en la puerta hoy; vacío: la tienda no tiene un medio al recibir encendido. */
     door: ways.door,
-    /** Si hay efectivo o POS encendido (la misma cuenta que Entregas, `hasDoorMethodIn`). */
-    hasDoorMethod: await hasDoorMethodIn(tx, storeId),
+    /** Si hay con qué cobrar en la puerta: sin eso, ningún lugar lo acepta, aunque esté marcado. */
+    hasDoorMethod: ways.door !== "",
     examples: onDeliveryExamples(policy, places, ways, currency),
   }
 }

@@ -68,7 +68,6 @@ import {
   quoteOrderIn,
   variantPrices,
 } from "../orders.js"
-import { chargesOrders, linkStateIn } from "../payment-gateway.js"
 import { LINK_REVOKED } from "../payment-link.js"
 import { autoUnitCents, floorOf, type PricedVariant, type Quote } from "../pricing.js"
 import { addQuestionIn } from "../questions.js"
@@ -904,7 +903,7 @@ function parcelFacts(method: DeliveryRow, money: (cents: number) => string) {
 }
 
 /** El recojo en tienda, con su dirección, su horario y cuándo está listo (S2). */
-function pickupFacts(method: Method) {
+function pickupFacts(method: Method, doorMethod: boolean) {
   return {
     delivery_id: method.id,
     method: method.name,
@@ -913,7 +912,7 @@ function pickupFacts(method: Method) {
       ? { hours: method.openingHours.map(hoursWords).join(" y ") }
       : { hours: "La tienda no anotó el horario: no lo inventes" }),
     ...(method.readyIn ? { ready: READY_WORDS[method.readyIn] } : {}),
-    pay_on_pickup: method.acceptsPayOnDelivery ? "sí" : "no: paga antes de recoger",
+    pay_on_pickup: doorMethod && method.acceptsPayOnDelivery ? "sí" : "no: paga antes de recoger",
     setting: "Recojo en tienda",
   }
 }
@@ -1009,10 +1008,7 @@ async function paymentMethodFor(tx: Db, storeId: string, wanted: string | undefi
   // El pedido de Sofi va con un medio con que se cobra (`chargingPaymentsIn`), el que pidió la
   // clienta o el primero en el orden de cobro; uno que no está ahí no se acepta. El link, solo si
   // la pasarela cobra de verdad (no en modo prueba ni sin permiso).
-  const linked = chargesOrders(await linkStateIn(tx, storeId))
-  const payments = (await chargingPaymentsIn(tx, storeId)).payments.filter(
-    (m) => m.collection !== "link" || linked,
-  )
+  const payments = await chargingPaymentsIn(tx, storeId)
   if (wanted) {
     if (payments.some((m) => m.id === wanted)) return wanted
     throw new ToolProblem("Ese medio de pago no cobra ahora: usa uno de MEDIOS DE PAGO")
@@ -2422,11 +2418,11 @@ async function deliveryTo(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.vie
       return formatMoney(cents, ctx.currency)
     }
     const { policy } = await onDeliveryPolicyIn(tx, ctx.storeId)
-    const door = (accepts: boolean) => doorRule(policy, accepts, money)
     const config = await deliveryConfigIn(tx, ctx.storeId, ctx.now)
+    const door = (accepts: boolean) => doorRule(policy, config.doorMethod, accepts, money)
     const facts: PlaceFacts = placeFacts(config, point ? { point } : { words: args.district ?? "" })
     const city = cityName(config)
-    const pickups = facts.pickups.map(pickupFacts)
+    const pickups = facts.pickups.map((method) => pickupFacts(method, config.doorMethod))
     const pickup = pickups.length
       ? { pickup: pickups }
       : { pickup: "La tienda no tiene recojo en tienda: no lo ofrezcas" }
@@ -2609,8 +2605,13 @@ async function doorWords(
  * máximo, lo que pide adelantar, si es solo para quien ya compró). Lo exacto de su pedido lo dice
  * cotizar.
  */
-function doorRule(policy: OnDeliveryPolicy, accepts: boolean, money: (cents: number) => string) {
-  if (!policy.enabled) return "no: la tienda no cobra al recibir"
+function doorRule(
+  policy: OnDeliveryPolicy,
+  doorMethod: boolean,
+  accepts: boolean,
+  money: (cents: number) => string,
+) {
+  if (!doorMethod) return "no: la tienda no cobra al recibir"
   if (!accepts) return "no: en esa zona la tienda no cobra al recibir; paga antes"
   const rules = [
     policy.maxCents !== null ? `pedidos de hasta ${money(policy.maxCents)}` : null,

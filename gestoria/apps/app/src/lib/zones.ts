@@ -31,11 +31,11 @@ export interface DeliverySetup {
   failedTrip: FailedTrip
   /** Lo decidido en Cobros sobre el pago al recibir, para que Entregas muestre el mismo resultado. */
   onDelivery: {
-    enabled: boolean
     maxCents: number | null
     advance: "none" | "shipping" | "half" | "percent"
     advancePercent: number | null
     onlyReturning: boolean
+    /** Sin con qué cobrar en la puerta, ninguna zona vale aunque esté marcada. */
     hasDoorMethod: boolean
   }
   timeZone: string

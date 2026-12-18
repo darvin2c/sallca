@@ -81,6 +81,7 @@ const config: DeliveryConfig = {
   today: "2026-11-25",
   now: new Date("2026-11-25T15:00:00Z"),
   holidays: new Map<string, string>(),
+  doorMethod: true,
 }
 /** Lo que dice, con espacios comunes en lugar del espacio fijo de los montos («S/ 8»). */
 const say = (q: string, c = config) => {
@@ -122,14 +123,11 @@ describe("«Así lo dice Sofi»", () => {
     expect(facts.pickups).toHaveLength(1)
   })
 
-  it("con el pago al recibir apagado en Cobros, Sofi lo dice y el recojo no promete pago al recoger", () => {
-    const off: DeliveryConfig = {
-      ...config,
-      onDeliveryPolicy: { ...DEFAULT_ON_DELIVERY, enabled: false },
-    }
+  it("sin Efectivo ni POS en Cobros, Sofi dice que no cobra al recibir y el recojo no promete pago al recoger", () => {
+    const off: DeliveryConfig = { ...config, doorMethod: false }
     const door = say("¿puedo pagar al recibir en Lince?", off)
     expect(door.text).toContain("no cobra al recibir")
-    expect(door.why[0]?.text).toContain("apagado en Cobros")
+    expect(door.why[0]?.text).toContain("no tienes Efectivo ni POS")
     const pick = say("¿puedo recogerlo en tienda?", off)
     expect(pick.text).toContain("Se paga antes de recoger")
   })

@@ -21,6 +21,7 @@ import {
   storeDeliveryMethod,
   storeEvent,
   storePaymentMethod,
+  storeSetup,
   storeWhatsapp,
   whatsappSend,
 } from "@gestoria/db"
@@ -266,6 +267,16 @@ export async function setAgentEnabled(
       .update(storeAgent)
       .set({ enabled: input.enabled, updatedBy: person.userId })
       .where(eq(storeAgent.storeId, storeId))
+    // Quien la enciende ya la usa: deja de valer «No la uso», y apagarla después se avisa.
+    if (input.enabled)
+      await tx
+        .update(storeSetup)
+        .set({
+          skipped: sql`array_remove(${storeSetup.skipped}, 'sofi')`,
+          updatedBy: person.userId,
+          updatedAt: new Date(),
+        })
+        .where(eq(storeSetup.storeId, storeId))
     await tx.insert(storeEvent).values({
       storeId,
       actorUserId: person.userId,
@@ -793,8 +804,8 @@ async function viewIn(
               }
             : {}),
           // Un aviso del pedido que ya entró a la cola: la misma forma que el que todavía no sale.
-        ...(typeof m.detail.orderNotice === "string" ? { orderNotice: { held: null } } : {}),
-        ...(m.author === "customer" && Array.isArray(m.detail.cart) ? { fromCart: true } : {}),
+          ...(typeof m.detail.orderNotice === "string" ? { orderNotice: { held: null } } : {}),
+          ...(m.author === "customer" && Array.isArray(m.detail.cart) ? { fromCart: true } : {}),
           // El pedido donde quedó su ubicación (lo anotó el sistema al llegar) o el que se anotó de su
           // carrito de WhatsApp (la historia del pedido), y si el carrito todavía se puede anotar.
           ...(m.author === "customer" ? customerLinksOf(m, cartsAnnotated) : {}),

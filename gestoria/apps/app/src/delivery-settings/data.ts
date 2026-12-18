@@ -93,7 +93,6 @@ export function useRefresh(storeId: string) {
   return async () => {
     await queryClient.invalidateQueries({ queryKey: LISTS_PREFIX(storeId) })
     await queryClient.invalidateQueries({ queryKey: ["cobros-al-recibir", storeId] })
-    await queryClient.invalidateQueries({ queryKey: ["configuracion-resumen", storeId] })
     await queryClient.invalidateQueries({ queryKey: HOME_KEY(storeId) })
     await queryClient.invalidateQueries({ queryKey: PREVIEW_KEY(storeId) })
   }
@@ -160,8 +159,22 @@ export interface Preview {
   answers: Answer[]
 }
 
+/** Con qué te pagan en la puerta, si la tienda todavía no tiene con qué. */
+export type DoorChoice = "cash" | "pos"
+
+export const DOOR_NAMES: Record<DoorChoice, string> = {
+  cash: "Efectivo",
+  pos: "Tarjeta con tu POS",
+}
+
+/** Lo que se dice al guardar un lugar que encendió un medio. */
+export const turnedOnText = (door: DoorChoice | "") =>
+  door ? ` ${DOOR_NAMES[door]}: encendido en Cobros.` : ""
+
 /** Lo que se está escribiendo en un cajón: Sofi lo dice como quedaría, sin guardar. */
 export interface Draft {
+  /** Con qué se cobraría en la puerta, elegido en el cajón y sin encender todavía. */
+  doorMethod?: DoorChoice
   rules?: {
     failedTrip: FailedTrip
     freeFromCents: number | null
@@ -241,7 +254,7 @@ export interface TryResult {
     ok: boolean
     code: string | null
     rule: string | null
-    policyEnabled: boolean
+    hasDoorMethod: boolean
     maxCents: number | null
     onlyReturning: boolean
   }

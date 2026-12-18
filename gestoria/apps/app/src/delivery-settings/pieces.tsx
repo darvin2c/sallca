@@ -9,13 +9,13 @@ import {
   cn,
   toast,
 } from "@shared/ui"
-import { LoadingState } from "@shared/ui-patterns"
+import { LoadingState, RadioChips } from "@shared/ui-patterns"
 import { Check, Search, Sparkles } from "lucide-react"
 import { lazy, Suspense, useId, useMemo, useState } from "react"
 import { zoneTone } from "../lib/zones"
 import { MapBoundary, ZONES_HINT } from "../map/unavailable"
 import { useStoreContext } from "../stores"
-import { type Draft, type Topic, usePreview } from "./data"
+import { DOOR_NAMES, type DoorChoice, type Draft, type Topic, usePreview } from "./data"
 import type { MapProps } from "./map"
 
 /** El mapa va en su propio pedazo: se baja solo al abrir Entregas. */
@@ -243,15 +243,34 @@ export function ZoneChips({
   zones,
   onChange,
   label,
+  none,
+  unanswered = false,
 }: {
   value: string[]
   zones: string[]
   onChange: (next: string[]) => void
   label: string
+  /** La opción que las quita todas, como «En ninguna zona». */
+  none?: string
+  /** Todavía no se eligió: «En ninguna zona» tampoco va marcada. */
+  unanswered?: boolean
 }) {
+  const noneOn = value.length === 0 && !unanswered
   return (
     <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
       <legend className="sr-only">{label}</legend>
+      {none ? (
+        <Button
+          type="button"
+          variant={noneOn ? "default" : "outline"}
+          className="min-h-11"
+          aria-pressed={noneOn}
+          onClick={() => onChange([])}
+        >
+          {noneOn ? <Check aria-hidden /> : null}
+          {none}
+        </Button>
+      ) : null}
       {zones.map((name) => {
         const on = value.includes(name)
         return (
@@ -269,5 +288,35 @@ export function ZoneChips({
         )
       })}
     </fieldset>
+  )
+}
+
+/**
+ * Con qué te pagan en la puerta, al aceptar pago al recibir sin tener todavía con qué: se elige ahí
+ * mismo y se enciende en Cobros al guardar (ADR 0260). Ninguno va marcado: lo decide la persona.
+ */
+export function DoorMethodChoice({
+  id,
+  labelledBy,
+  value,
+  onChange,
+}: {
+  id: string
+  labelledBy: string
+  value: DoorChoice | ""
+  onChange: (next: DoorChoice) => void
+}) {
+  return (
+    <RadioChips
+      className="[&_label]:min-h-11"
+      id={id}
+      aria-labelledby={labelledBy}
+      value={value}
+      options={[
+        { value: "cash", label: DOOR_NAMES.cash },
+        { value: "pos", label: DOOR_NAMES.pos },
+      ]}
+      onChange={(next) => onChange(next as DoorChoice)}
+    />
   )
 }

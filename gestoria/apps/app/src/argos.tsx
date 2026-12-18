@@ -155,7 +155,7 @@ function Argos() {
   const tab = argosTabOf(readUrl("view", search.view))
   const go = (next: ArgosTab) =>
     void navigate({
-      to: "/s/$id/argos",
+      to: "/s/$id/settings/argos",
       params: { id: store.id },
       search: next === "done" ? {} : { view: toUrl("view", next) },
     })
@@ -1328,7 +1328,7 @@ function SofiTasksCard({ view, titleOf }: { view: ArgosView; titleOf: Map<ArgosA
         <p className="rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground">
           Sofi está en pausa: estos mensajes no salen.{" "}
           <Link
-            to="/s/$id/sofi"
+            to="/s/$id/settings/sofi"
             params={{ id: store.id }}
             className="font-medium underline underline-offset-4"
           >

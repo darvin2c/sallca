@@ -17,6 +17,7 @@ import { z } from "zod"
 import { GatewaySwitchNotice } from "./gateway-switch"
 import { IntegrationsCrumb } from "./integrations-crumb"
 import { ApiError, api } from "./lib/api"
+import { HOME_KEY } from "./lib/home"
 import { when } from "./lib/orders"
 import type { LinkStatus } from "./lib/payment-methods"
 import { fractionDigits, money } from "./lib/store"
@@ -349,7 +350,7 @@ function KeysDrawer({
       await save.mutateAsync(value.accessToken)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: LINK_KEY(storeId) }),
-        queryClient.invalidateQueries({ queryKey: ["configuracion-resumen", storeId] }),
+        queryClient.invalidateQueries({ queryKey: HOME_KEY(storeId) }),
         queryClient.invalidateQueries({ queryKey: ["pagos-y-entregas", storeId] }),
       ])
       toast.success(
@@ -566,7 +567,7 @@ function DisconnectDrawer({
           onSuccess: async () => {
             await Promise.all([
               queryClient.invalidateQueries({ queryKey: LINK_KEY(storeId) }),
-              queryClient.invalidateQueries({ queryKey: ["configuracion-resumen", storeId] }),
+              queryClient.invalidateQueries({ queryKey: HOME_KEY(storeId) }),
               queryClient.invalidateQueries({ queryKey: ["pagos-y-entregas", storeId] }),
             ])
             toast.success("Mercado Pago desconectado")

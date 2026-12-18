@@ -188,7 +188,7 @@ function ToDo({
         <p className="rounded-xl bg-muted px-4 py-5 text-sm text-muted-foreground">
           {cards
             ? "Nada por ahora. Cuando lleguen pedidos, aquí verás lo que te toca, con su botón."
-            : "Todo al día en la tienda. Lo de cada clienta está en su fila de la Bandeja."}
+            : "Nada por atender en la tienda. Lo de cada clienta está en su fila de la Bandeja."}
         </p>
       ) : null}
       {taxItems.map((item) => (
@@ -499,7 +499,10 @@ function ArgosToDoLine({ line }: { line: ArgosLine }) {
         <p className="text-sm">{argosWaitingText(line)}</p>
       </div>
       <div className="shrink-0 self-start sm:self-center">
-        <Button size="sm" render={<Link to={`/s/${store.id}/argos`} search={ARGOS_PLAN_SEARCH} />}>
+        <Button
+          size="sm"
+          render={<Link to={`/s/${store.id}/settings/argos`} search={ARGOS_PLAN_SEARCH} />}
+        >
           Ver lo que hará
         </Button>
       </div>

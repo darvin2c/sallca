@@ -569,7 +569,7 @@ export function NoPickup({ canSettings }: { canSettings: boolean }) {
             void navigate({ to: "/s/$id/settings/delivery", params: { id: store.id } })
           }
         >
-          Ir a Entregas
+          Ir a Formas de entrega
         </Button>
       ) : (
         <p>Pídeselo a quien maneja la tienda.</p>
