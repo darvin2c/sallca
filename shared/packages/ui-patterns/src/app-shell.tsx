@@ -155,9 +155,13 @@ const LABELED_RAIL_MENU = "gap-0 group-data-[collapsible=icon]:gap-0.5 [@media(m
 /**
  * El mismo menú, abierto: el alto de cada entrada baja con el de la ventana, y con él los títulos y el
  * espacio entre grupos. Unas trece entradas se ven sin deslizar desde 650 px; en el celular, 40 px.
+ * Si el pie (`sidebarFooter`) muestra algo alto, como una lista abierta, lo marca con `data-nav-tight`:
+ * las entradas se juntan para que siga cabiendo el menú entero.
  */
-const LABELED_NAV_ROW =
-  "[--nav-row:2.5rem] [@media(min-height:820px)_and_(max-height:879px)]:[--nav-row:2.25rem] [@media(min-height:700px)_and_(max-height:819px)]:[--nav-row:2rem] [@media(max-height:699px)]:[--nav-row:1.75rem]"
+const LABELED_NAV_ROW = [
+  "[--nav-row:2.5rem] [@media(min-height:820px)_and_(max-height:879px)]:[--nav-row:2.25rem] [@media(min-height:700px)_and_(max-height:819px)]:[--nav-row:2rem] [@media(max-height:699px)]:[--nav-row:1.75rem]",
+  "[@media(min-height:970px)_and_(max-height:1119px)]:has-[[data-nav-tight]]:[--nav-row:2rem] [@media(min-height:768px)_and_(max-height:969px)]:has-[[data-nav-tight]]:[--nav-row:1.75rem]",
+].join(" ")
 
 export function isNavItemActive(pathname: string, to: string): boolean {
   if (to === "/") return pathname === "/"
