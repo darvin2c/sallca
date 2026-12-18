@@ -170,16 +170,40 @@ test("Cobros por tipo: En línea, billetera con su nombre y QR, transferencia co
   await noSideScroll(page)
   await shot(page, "cobros-ventas-1440")
 
-  // Apagar «Aceptar pago al recibir» en Cobros se refleja en Entregas al instante (regla única).
+  // Sin interruptor propio (ADR 0260): se ofrece si hay con qué cobrar y dónde.
   await as("rosa")
   await page.goto(PAYMENT_METHODS)
-  await page.getByRole("switch", { name: /^Aceptar pago al recibir: encendido/ }).click()
-  await expect(page.getByText("Pago al recibir: apagado, Sofi pide el pago antes")).toBeVisible()
+  await expect(page.getByRole("switch", { name: /^Aceptar pago al recibir/ })).toHaveCount(0)
+  await expect(page.getByText("Se ofrece", { exact: true })).toBeVisible()
+  for (const name of ["Efectivo", "Tarjeta con tu POS"]) {
+    const door = page.getByRole("switch", { name: new RegExp(`^${name}: encendido`) })
+    if (await door.count()) {
+      await door.click()
+      await expect(page.getByRole("switch", { name: `${name}: apagado` })).toBeVisible()
+    }
+  }
+  await expect(page.getByText("No se ofrece", { exact: true })).toBeVisible()
+  await shot(page, "cobros-no-se-ofrece-1440")
+  // Entregas no muestra ninguna zona como vigente, y elegir una deja elegir con qué ahí mismo.
   await page.goto(`/s/${STORE_ID}/settings/delivery`)
-  await expect(page.getByText("Pago al recibir: apagado en Cobros").first()).toBeVisible()
+  await expect(page.getByText("En ninguna zona: la clienta paga antes")).toBeVisible()
+  await page.getByRole("button", { name: /^Editar.*: Reglas$/ }).click()
+  const drawer = surface(page, "Reglas")
+  const zones = drawer.getByRole("group", { name: "Zonas con pago al recibir" })
+  await expect(zones.getByRole("button", { name: "En ninguna zona" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  )
+  await expect(drawer.getByText("¿Con qué te pagan ahí?")).toHaveCount(0)
+  await zones.getByRole("button").nth(1).click()
+  await expect(drawer.getByText("¿Con qué te pagan ahí?")).toBeVisible()
+  await expect(drawer.getByRole("radio", { name: "Efectivo" })).toBeChecked()
+  await shot(page, "entregas-con-que-te-pagan-1440")
+  await drawer.getByRole("button", { name: "Guardar reglas" }).click()
+  await expect(drawer).toBeHidden()
   await page.goto(PAYMENT_METHODS)
-  await page.getByRole("switch", { name: /^Aceptar pago al recibir: apagado/ }).click()
-  await expect(page.getByText("Pago al recibir: encendido")).toBeVisible()
+  await expect(page.getByText("Se ofrece", { exact: true })).toBeVisible()
+  await expect(page.getByRole("switch", { name: "Efectivo: encendido" })).toBeVisible()
 })
 
 test("Mercado Pago entrando a la cuenta: modo prueba con S/ 1, cobrar de verdad y desconectar", async ({

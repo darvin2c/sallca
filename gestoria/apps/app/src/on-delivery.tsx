@@ -13,6 +13,7 @@ import { AlertTriangle, Check, Sparkles, X } from "lucide-react"
 import { type ReactNode, useEffect, useMemo, useState } from "react"
 import { ToggleField } from "./fields"
 import { api } from "./lib/api"
+import { HOME_KEY } from "./lib/home"
 import {
   ADVANCE_ON_FAILURE_OPTIONS,
   ADVANCE_OPTIONS,
@@ -47,9 +48,8 @@ function valuesOf(screen: OnDeliveryScreen): Values {
   }
 }
 
-function bodyOf(values: Values, enabled: boolean): OnDeliveryBody {
+function bodyOf(values: Values): OnDeliveryBody {
   return {
-    enabled,
     maxCents: Number(values.maxCents) > 0 ? Number(values.maxCents) : null,
     advance: values.advance,
     advancePercent:
@@ -82,12 +82,12 @@ export function OnDeliveryRulesDrawer({
     onSubmit: async ({ value }) => {
       const result = await api<OnDeliveryScreen>(`/api/stores/${store.id}/on-delivery-policy`, {
         method: "PUT",
-        body: bodyOf(value, screen.policy.enabled),
+        body: bodyOf(value),
       })
       queryClient.setQueryData(ON_DELIVERY_KEY(store.id), result)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["pagos-y-entregas", store.id] }),
-        queryClient.invalidateQueries({ queryKey: ["configuracion-resumen", store.id] }),
+        queryClient.invalidateQueries({ queryKey: HOME_KEY(store.id) }),
         queryClient.invalidateQueries({ queryKey: ["entregas-sofi", store.id] }),
       ])
       toast.success("Reglas guardadas. Sofi ya las usa al ofrecer el pago al recibir.")
@@ -211,7 +211,9 @@ export function OnDeliveryRulesDrawer({
           <div className="flex flex-col gap-2 rounded-lg bg-surface-muted px-4 py-3 text-sm">
             <div className="flex flex-col gap-0.5">
               <span className="font-medium">Zonas y recojo</span>
-              <span className="text-muted-foreground">{placesSummaryText(screen.places)}</span>
+              <span className="text-muted-foreground">
+                {placesSummaryText(screen.places, screen.hasDoorMethod)}
+              </span>
             </div>
             <div className="flex flex-col gap-0.5">
               <span className="font-medium">Quién paga el viaje (en Entregas)</span>
@@ -248,14 +250,14 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
  * clienta. Se pide un momento después de dejar de tocar.
  */
 function usePreview(storeId: string, values: Values, screen: OnDeliveryScreen) {
-  const body = useMemo(() => bodyOf(values, screen.policy.enabled), [values, screen.policy.enabled])
+  const body = useMemo(() => bodyOf(values), [values])
   const key = JSON.stringify(body)
   const [settled, setSettled] = useState(key)
   useEffect(() => {
     const timer = setTimeout(() => setSettled(key), 350)
     return () => clearTimeout(timer)
   }, [key])
-  const same = settled === JSON.stringify(bodyOf(valuesOf(screen), screen.policy.enabled))
+  const same = settled === JSON.stringify(bodyOf(valuesOf(screen)))
   const query = useQuery({
     queryKey: ["cobros-al-recibir-vista", storeId, settled],
     queryFn: () =>

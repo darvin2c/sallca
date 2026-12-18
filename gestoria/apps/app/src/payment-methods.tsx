@@ -39,15 +39,12 @@ import {
   gatewayMethodsOf,
   gatewayState,
 } from "./lib/integrations"
-import {
-  ADVANCE_ON_FAILURE_OPTIONS,
-  type OnDeliveryBody,
-  type OnDeliveryScreen,
-} from "./lib/on-delivery"
+import { ADVANCE_ON_FAILURE_OPTIONS, type OnDeliveryScreen } from "./lib/on-delivery"
 import {
   type AddKind,
   addKindOf,
   advanceSummaryText,
+  atPlaces,
   type CobrosWarning,
   cciCheck,
   cciDigits,
@@ -58,6 +55,7 @@ import {
   isWallet,
   KINDS,
   type LinkStatus,
+  markedPlacesText,
   type PaymentMethod,
   phoneText,
   placesSummaryText,
@@ -693,36 +691,22 @@ function OnDeliveryBlock({
   onConfigureRules: () => void
 }) {
   const queryClient = useQueryClient()
-  const togglePolicy = useMutation({
-    mutationFn: (enabled: boolean) => {
-      const current = screenQuery.data?.policy
-      if (!current) throw new Error("Aún cargando la política")
-      const body: OnDeliveryBody = { ...current, enabled }
-      return api<OnDeliveryScreen>(`/api/stores/${storeId}/on-delivery-policy`, {
-        method: "PUT",
-        body,
-      })
-    },
-    onSuccess: async (result, enabled) => {
-      queryClient.setQueryData(ON_DELIVERY_KEY(storeId), result)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: LISTS_KEY(storeId) }),
-        queryClient.invalidateQueries({ queryKey: ["configuracion-resumen", storeId] }),
-        queryClient.invalidateQueries({ queryKey: ["entregas-sofi", storeId] }),
-      ])
-      toast.success(
-        enabled
-          ? "Pago al recibir: encendido"
-          : "Pago al recibir: apagado, Sofi pide el pago antes",
-      )
-    },
-    onError: (error) => toast.error(submitErrorMessage(error)),
-  })
-
   const screen = screenQuery.data
-  const enabledShown = togglePolicy.isPending
-    ? Boolean(togglePolicy.variables)
-    : (screen?.policy.enabled ?? true)
+  // Se ofrece si hay con qué (aquí) y dónde (en Entregas): no hay otro interruptor (ADR 0260).
+  const marked = markedPlacesText(screen?.places ?? [])
+  const offered = Boolean(screen?.hasDoorMethod && marked)
+  const doorsOn = [cashMethod, posMethod, ...otherDoorMethods].filter((m) => m?.isActive)
+  /** Lo que cambia al encender el primero o apagar el último: si se ofrece, y «Vender». */
+  const doorWords = (name: string, method: PaymentMethod | null) => (isActive: boolean) => {
+    const others = doorsOn.filter((m) => m?.id !== method?.id)
+    if (isActive)
+      return marked
+        ? `${name}: encendido. Vale ${atPlaces(marked)}, y en «Vender»`
+        : `${name}: encendido en «Vender». Para ofrecerlo al recibir, elige dónde en Entregas`
+    return others.length > 0
+      ? `${name}: apagado, al recibir y en «Vender»`
+      : `${name}: apagado, también en «Vender». Ya no se ofrece pago al recibir`
+  }
 
   const failureLabel = screen
     ? (ADVANCE_ON_FAILURE_OPTIONS.find((o) => o.value === screen.policy.advanceOnFailure)?.label ??
@@ -759,19 +743,19 @@ function OnDeliveryBlock({
         </div>
       ) : screen ? (
         <div className="flex flex-col divide-y">
-          <div className="flex items-center justify-between gap-3 px-5 py-4">
-            <span className="text-sm font-semibold">Aceptar pago al recibir</span>
-            {canEdit ? (
-              <Switch
-                className="after:-inset-y-3.5"
-                checked={enabledShown}
-                disabled={togglePolicy.isPending}
-                onCheckedChange={(next) => togglePolicy.mutate(next)}
-                aria-label={`Aceptar pago al recibir: ${enabledShown ? "encendido" : "apagado"}`}
-              />
-            ) : (
-              <Badge variant="outline">{enabledShown ? "Encendido" : "Apagado"}</Badge>
-            )}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-4 text-sm">
+            <p role="status" className="min-w-0 flex-1 basis-56">
+              {offered
+                ? `Sofi lo ofrece ${atPlaces(marked)}.`
+                : screen.hasDoorMethod
+                  ? "Hoy no se ofrece: ningún lugar lo acepta."
+                  : marked
+                    ? `Hoy no se ofrece: enciende Efectivo o tu POS y valdrá ${atPlaces(marked)}.`
+                    : "Hoy no se ofrece: enciende Efectivo o tu POS y elige dónde, en Entregas."}
+            </p>
+            <Badge variant={offered ? "success" : "outline"}>
+              {offered ? "Se ofrece" : "No se ofrece"}
+            </Badge>
           </div>
 
           {warnings.length > 0 ? (
@@ -816,23 +800,25 @@ function OnDeliveryBlock({
             </div>
           ) : null}
 
-          <div className={cn("flex flex-col gap-3 px-5 py-4", !enabledShown && "opacity-70")}>
+          <div className="flex flex-col gap-3 px-5 py-4">
             <h3 className="text-sm font-semibold">Con qué se paga en la puerta</h3>
             <ul className="flex flex-col divide-y rounded-lg border">
               <DoorMethodRow
                 storeId={storeId}
                 kind="cash"
                 title="Efectivo"
-                description="Se le pregunta con cuánto paga, para llevar su vuelto."
+                description="Se le pregunta con cuánto paga, para llevar su vuelto. También sirve para cobrar en «Vender»."
                 method={cashMethod}
+                words={doorWords("Efectivo", cashMethod)}
                 canEdit={canEdit}
               />
               <DoorMethodRow
                 storeId={storeId}
                 kind="pos"
                 title="Tarjeta con tu POS"
-                description='La app le pide la foto del voucher. Si no puede tomarla, entrega igual y Caja ve "Sin foto del voucher" para revisarlo con tu POS.'
+                description='La app le pide la foto del voucher. Si no puede tomarla, entrega igual y Caja ve "Sin foto del voucher" para revisarlo con tu POS. También sirve para cobrar en «Vender».'
                 method={posMethod}
+                words={doorWords("Tarjeta con tu POS", posMethod)}
                 canEdit={canEdit}
               />
               {wallets.length > 0 ? (
@@ -848,9 +834,11 @@ function OnDeliveryBlock({
                         {method.phone ? ` · ${phoneText(method.phone)}` : ""}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {method.isActive
-                          ? "La clienta te paga en la puerta con esta billetera; quien entrega toma la foto de su captura y una persona la confirma antes de entregar. Se enciende y se apaga en «Con captura»."
-                          : "Apagada en «Con captura»: tampoco se cobra en la puerta."}
+                        {method.isActive && !screen.hasDoorMethod
+                          ? "Encendida en «Con captura». En la puerta, cuando enciendas Efectivo o tu POS."
+                          : method.isActive
+                            ? "La clienta te paga en la puerta con esta billetera; quien entrega toma la foto de su captura y una persona la confirma antes de entregar. Se enciende y se apaga en «Con captura»."
+                            : "Apagada en «Con captura»: tampoco se cobra en la puerta."}
                       </span>
                     </div>
                     <div className="flex items-center gap-3">
@@ -866,7 +854,13 @@ function OnDeliveryBlock({
                           Editar
                         </Button>
                       ) : null}
-                      <Badge variant="outline">{method.isActive ? "Encendida" : "Apagada"}</Badge>
+                      <Badge variant="outline">
+                        {method.isActive
+                          ? screen.hasDoorMethod
+                            ? "Encendida"
+                            : "Solo con captura"
+                          : "Apagada"}
+                      </Badge>
                     </div>
                   </li>
                 ))
@@ -918,14 +912,19 @@ function OnDeliveryBlock({
                         Editar
                       </Button>
                     ) : null}
-                    <ActiveSwitch storeId={storeId} method={method} canEdit={canEdit} />
+                    <ActiveSwitch
+                      storeId={storeId}
+                      method={method}
+                      canEdit={canEdit}
+                      words={doorWords(method.name, method)}
+                    />
                   </div>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className={cn("flex flex-col gap-3 px-5 py-4", !enabledShown && "opacity-70")}>
+          <div className="flex flex-col gap-3 px-5 py-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">Tus reglas del pago al recibir</h3>
               {canEdit ? (
@@ -960,7 +959,7 @@ function OnDeliveryBlock({
 
               <dt className="text-muted-foreground max-sm:-mb-1.5">Zonas</dt>
               <dd className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                <span>{placesSummaryText(screen.places)}</span>
+                <span>{placesSummaryText(screen.places, screen.hasDoorMethod)}</span>
                 {canEdit ? (
                   <Link
                     to="/s/$storeId/settings/delivery"
@@ -1006,6 +1005,7 @@ function DoorMethodRow({
   description,
   method,
   canEdit,
+  words,
 }: {
   storeId: string
   kind: "cash" | "pos"
@@ -1013,6 +1013,8 @@ function DoorMethodRow({
   description: string
   method: PaymentMethod | null
   canEdit: boolean
+  /** Lo que dice al encender o apagar: dónde vale. */
+  words: (isActive: boolean) => string
 }) {
   const queryClient = useQueryClient()
   const mark = KINDS[kind]
@@ -1028,7 +1030,7 @@ function DoorMethodRow({
         queryClient.invalidateQueries({ queryKey: ON_DELIVERY_KEY(storeId) }),
         queryClient.invalidateQueries({ queryKey: HOME_KEY(storeId) }),
       ])
-      toast.success(`${title}: encendido`)
+      toast.success(words(true))
     },
     onError: (error) => toast.error(submitErrorMessage(error)),
   })
@@ -1040,7 +1042,12 @@ function DoorMethodRow({
         <span className="text-xs text-muted-foreground">{description}</span>
       </div>
       {method ? (
-        <ActiveSwitch storeId={storeId} method={{ ...method, name: title }} canEdit={canEdit} />
+        <ActiveSwitch
+          storeId={storeId}
+          method={{ ...method, name: title }}
+          canEdit={canEdit}
+          words={words}
+        />
       ) : canEdit ? (
         <Switch
           className="after:-inset-y-3.5"
@@ -1110,10 +1117,12 @@ function ActiveSwitch({
   storeId,
   method,
   canEdit,
+  words,
 }: {
   storeId: string
   method: Pick<PaymentMethod, "id" | "name" | "isActive">
   canEdit: boolean
+  words?: (isActive: boolean) => string
 }) {
   const queryClient = useQueryClient()
   const toggle = useMutation({
@@ -1128,9 +1137,13 @@ function ActiveSwitch({
         queryClient.invalidateQueries({ queryKey: LINK_KEY(storeId) }),
         queryClient.invalidateQueries({ queryKey: ON_DELIVERY_KEY(storeId) }),
         queryClient.invalidateQueries({ queryKey: HOME_KEY(storeId) }),
+        queryClient.invalidateQueries({ queryKey: ["entregas-sofi", storeId] }),
       ])
       toast.success(
-        isActive ? `${method.name}: encendido` : `${method.name}: apagado, Sofi ya no lo ofrece`,
+        words?.(isActive) ??
+          (isActive
+            ? `${method.name}: encendido`
+            : `${method.name}: apagado, Sofi ya no lo ofrece`),
       )
     },
     onError: (error) => toast.error(submitErrorMessage(error)),

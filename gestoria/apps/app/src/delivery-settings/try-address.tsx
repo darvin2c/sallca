@@ -169,18 +169,9 @@ export function TryAddress({
                   <span className="text-sm">
                     Si pide ahora, le llega {zone.dayText}
                     {result.slotText ? `, ${result.slotText}` : ""}
-                    {!result.onDelivery.policyEnabled
-                      ? " · Pago al recibir: apagado en Cobros"
-                      : result.onDelivery.ok
-                        ? ` · ${onDeliverySummaryLine(
-                            {
-                              enabled: true,
-                              maxCents: result.onDelivery.maxCents,
-                              onlyReturning: result.onDelivery.onlyReturning,
-                            },
-                            store.currency,
-                          )}`
-                        : " · paga antes"}
+                    {result.onDelivery.ok
+                      ? ` · ${onDeliverySummaryLine(result.onDelivery, store.currency)}`
+                      : " · paga antes"}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     La regla de «{zone.name}»: {leadText(zone)}

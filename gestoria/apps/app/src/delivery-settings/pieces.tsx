@@ -9,13 +9,13 @@ import {
   cn,
   toast,
 } from "@shared/ui"
-import { LoadingState } from "@shared/ui-patterns"
+import { LoadingState, RadioChips } from "@shared/ui-patterns"
 import { Check, Search, Sparkles } from "lucide-react"
 import { lazy, Suspense, useId, useMemo, useState } from "react"
 import { zoneTone } from "../lib/zones"
 import { MapBoundary, ZONES_HINT } from "../map/unavailable"
 import { useStoreContext } from "../stores"
-import { type Draft, type Topic, usePreview } from "./data"
+import { type DoorChoice, type Draft, type Topic, usePreview } from "./data"
 import type { MapProps } from "./map"
 
 /** El mapa va en su propio pedazo: se baja solo al abrir Entregas. */
@@ -243,15 +243,30 @@ export function ZoneChips({
   zones,
   onChange,
   label,
+  none,
 }: {
   value: string[]
   zones: string[]
   onChange: (next: string[]) => void
   label: string
+  /** La opción que las quita todas, como «En ninguna zona». */
+  none?: string
 }) {
   return (
     <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
       <legend className="sr-only">{label}</legend>
+      {none ? (
+        <Button
+          type="button"
+          variant={value.length === 0 ? "default" : "outline"}
+          className="min-h-11"
+          aria-pressed={value.length === 0}
+          onClick={() => onChange([])}
+        >
+          {value.length === 0 ? <Check aria-hidden /> : null}
+          {none}
+        </Button>
+      ) : null}
       {zones.map((name) => {
         const on = value.includes(name)
         return (
@@ -269,5 +284,39 @@ export function ZoneChips({
         )
       })}
     </fieldset>
+  )
+}
+
+/**
+ * Con qué te pagan en la puerta, al aceptar pago al recibir sin tener todavía con qué: se elige ahí
+ * mismo y se enciende en Cobros al guardar (ADR 0260).
+ */
+export function DoorMethodChoice({
+  value,
+  onChange,
+}: {
+  value: DoorChoice
+  onChange: (next: DoorChoice) => void
+}) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border bg-surface-muted/60 p-3">
+      <span id={id} className="text-sm font-medium">
+        ¿Con qué te pagan ahí?
+      </span>
+      <RadioChips
+        className="[&_label]:min-h-11"
+        aria-labelledby={id}
+        value={value}
+        options={[
+          { value: "cash", label: "Efectivo" },
+          { value: "pos", label: "Tarjeta con tu POS" },
+        ]}
+        onChange={(next) => onChange(next as DoorChoice)}
+      />
+      <p className="text-xs text-muted-foreground">
+        Al guardar se enciende en Cobros, y también sirve para cobrar en «Vender».
+      </p>
+    </div>
   )
 }

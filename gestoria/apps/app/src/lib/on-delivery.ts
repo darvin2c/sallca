@@ -13,7 +13,6 @@ export type OnDeliveryAdvance = "none" | "shipping" | "half" | "percent"
 export type OnDeliveryAdvanceOnFailure = "cover_trip" | "keep" | "refund_all"
 
 export interface OnDeliveryPolicy {
-  enabled: boolean
   maxCents: number | null
   advance: OnDeliveryAdvance
   /** Con «Un porcentaje»: de 1 a 99; null en lo demás. */
@@ -48,7 +47,7 @@ export interface OnDeliveryScreen {
   places: OnDeliveryPlace[]
   /** Con qué se cobra en la puerta («en efectivo o con tarjeta»); vacío: sin un medio al recibir. */
   door: string
-  /** Si hay efectivo o POS encendido: la misma cuenta del servidor que usa Entregas. */
+  /** Si hay con qué cobrar en la puerta (efectivo, POS…): sin eso, ningún lugar lo acepta. */
   hasDoorMethod: boolean
   examples: OnDeliveryExample[]
 }

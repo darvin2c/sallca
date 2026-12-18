@@ -11,7 +11,7 @@ import {
   storePaymentQr,
   store as storeTable,
 } from "@gestoria/db"
-import { and, count, eq, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "./account.js"
 import { imageType } from "./catalog.js"
@@ -353,6 +353,69 @@ export async function paymentMethodsIn(tx: Db, storeId: string) {
     .orderBy(storePaymentMethod.createdAt)
 }
 
+async function roomForMethodIn(tx: Db, storeId: string): Promise<void> {
+  const [methods] = await tx
+    .select({ n: count() })
+    .from(storePaymentMethod)
+    .where(eq(storePaymentMethod.storeId, storeId))
+  if (Number(methods?.n ?? 0) >= MAX_METHODS)
+    throw new StoreError(
+      409,
+      "TOO_MANY",
+      `Hasta ${MAX_METHODS} por tienda. Borra los que ya no usas.`,
+    )
+}
+
+/** Con qué se enciende el pago en la puerta desde Entregas, al marcar dónde se acepta. */
+export const doorMethodInput = z.enum(["cash", "pos"]).nullable().default(null)
+
+/**
+ * Enciende efectivo o POS en la misma transacción que marca dónde se acepta (ADR 0260): si la
+ * tienda ya lo tenía apagado se enciende ese, nunca se crea otro igual.
+ */
+export async function turnOnDoorMethodIn(
+  tx: Db,
+  storeId: string,
+  kind: z.infer<typeof doorMethodInput>,
+  actorUserId: string,
+): Promise<void> {
+  if (!kind) return
+  const rule = KIND_RULES[kind]
+  const [found] = await tx
+    .select({
+      id: storePaymentMethod.id,
+      name: storePaymentMethod.name,
+      isActive: storePaymentMethod.isActive,
+    })
+    .from(storePaymentMethod)
+    .where(
+      and(
+        eq(storePaymentMethod.storeId, storeId),
+        eq(storePaymentMethod.collection, rule.collection),
+        eq(storePaymentMethod.typeCode, rule.typeCode),
+      ),
+    )
+    .orderBy(desc(storePaymentMethod.isActive), asc(storePaymentMethod.createdAt))
+    .limit(1)
+  if (found?.isActive) return
+  if (found)
+    await tx
+      .update(storePaymentMethod)
+      .set({ isActive: true, updatedAt: new Date() })
+      .where(eq(storePaymentMethod.id, found.id))
+  else {
+    await roomForMethodIn(tx, storeId)
+    await tx.insert(storePaymentMethod).values({ storeId, kind, ...rule, isActive: true })
+  }
+  await tx.insert(storeEvent).values({
+    storeId,
+    actorUserId,
+    action: "settings.payment",
+    subject: found?.name ?? rule.name,
+    detail: { isActive: true, from: "delivery" },
+  })
+}
+
 export async function createPayment(
   appDb: Db,
   person: Person,
@@ -360,16 +423,7 @@ export async function createPayment(
   input: PaymentValues,
 ) {
   return inStore(appDb, person, storeId, "settings", async (tx) => {
-    const [methods] = await tx
-      .select({ n: count() })
-      .from(storePaymentMethod)
-      .where(eq(storePaymentMethod.storeId, storeId))
-    if (Number(methods?.n ?? 0) >= MAX_METHODS)
-      throw new StoreError(
-        409,
-        "TOO_MANY",
-        `Hasta ${MAX_METHODS} por tienda. Borra los que ya no usas.`,
-      )
+    await roomForMethodIn(tx, storeId)
     const values = await completedIn(tx, storeId, input)
     const [row] = await tx
       .insert(storePaymentMethod)
