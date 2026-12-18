@@ -26,26 +26,20 @@ import { inStore } from "./stores.js"
  */
 type Rows<T> = T[]
 
+/** Una promoción y qué pedidos suyos se cuentan. */
+interface SoldOf {
+  promo: { id: string; startsAt: Date; endsAt: Date; endedAt: Date | null }
+  condition: ReturnType<typeof sql>
+}
+
 /**
  * Lo vendido y pagado de unos pedidos que llegaron por una publicación o un anuncio, pero solo de
  * esta promoción: las líneas que llevan su `promotion_id`, de pedidos hechos dentro de sus fechas.
  * Un carrito con `?p=` que además lleva otras cosas no suma lo demás. Lo devuelto en parte resta en
  * proporción de las líneas del pedido, como en el reporte de promociones.
  */
-async function soldBy(
-  tx: Db,
-  storeId: string,
-  promo: { id: string; startsAt: Date; endsAt: Date; endedAt: Date | null },
-  condition: ReturnType<typeof sql>,
-) {
-  const until = lastMoment(promo)
-  const [row] = (await tx.execute<{
-    orders: string
-    sold: string
-    cost: string
-    without_cost: string
-  }>(sql`
-    with attributed as (
+const soldSql = (storeId: string, { promo, condition }: SoldOf, index: number) => sql`
+    (with attributed as (
       select o.id, l.quantity, l.unit_cost_cents, l.cost_captured,
         (l.unit_cents::bigint * l.quantity) as line_cents, b.refunded_cents,
         (select coalesce(sum(a.unit_cents::bigint * a.quantity), 0) from sale_order_line a
@@ -56,25 +50,56 @@ async function soldBy(
       where o.store_id = ${storeId} and o.test = false and b.paid
         and l.promotion_id = ${promo.id}::uuid
         and o.created_at >= ${promo.startsAt.toISOString()}::timestamptz
-        and o.created_at <= ${until.toISOString()}::timestamptz
+        and o.created_at <= ${lastMoment(promo).toISOString()}::timestamptz
         and (${condition})
     )
     select
+      ${index}::int as index,
       count(distinct id) as orders,
       coalesce(sum(line_cents - case when all_cents > 0
         then least(line_cents, round(refunded_cents::numeric * line_cents / all_cents)) else 0 end), 0) as sold,
       coalesce(sum(case when cost_captured and unit_cost_cents is not null
         then unit_cost_cents::bigint * quantity else 0 end), 0) as cost,
       coalesce(sum(case when cost_captured and unit_cost_cents is not null then 0 else quantity end), 0) as without_cost
-    from attributed
-  `)) as Rows<{ orders: string; sold: string; cost: string; without_cost: string }>
-  return {
-    orders: Number(row?.orders ?? 0),
-    soldCents: Number(row?.sold ?? 0),
-    costCents: Number(row?.cost ?? 0),
-    withoutCost: Number(row?.without_cost ?? 0),
-  }
+    from attributed)`
+
+interface SoldRow extends Record<string, unknown> {
+  index: number
+  orders: string
+  sold: string
+  cost: string
+  without_cost: string
 }
+
+/** La misma cuenta para varias, en una sola consulta y en el orden en que se piden. */
+async function soldByEach(tx: Db, storeId: string, asked: SoldOf[]) {
+  if (!asked.length) return []
+  const rows = (await tx.execute<SoldRow>(
+    sql.join(
+      asked.map((one, index) => soldSql(storeId, one, index)),
+      sql` union all `,
+    ),
+  )) as Rows<SoldRow>
+  const byIndex = new Map(rows.map((row) => [Number(row.index), row]))
+  return asked.map((_, index) => {
+    const row = byIndex.get(index)
+    return {
+      orders: Number(row?.orders ?? 0),
+      soldCents: Number(row?.sold ?? 0),
+      costCents: Number(row?.cost ?? 0),
+      withoutCost: Number(row?.without_cost ?? 0),
+    }
+  })
+}
+
+type Sold = Awaited<ReturnType<typeof soldByEach>>[number]
+
+const soldBy = async (
+  tx: Db,
+  storeId: string,
+  promo: SoldOf["promo"],
+  condition: SoldOf["condition"],
+) => (await soldByEach(tx, storeId, [{ promo, condition }]))[0] as Sold
 
 const idsSql = (ids: string[]) =>
   sql.join(
@@ -82,28 +107,20 @@ const idsSql = (ids: string[]) =>
     sql`, `,
   )
 
-/** Lo vendido que trajo un anuncio: los chats que abrió y los pedidos de su publicación en sus fechas. */
-function adSoldBy(
-  tx: Db,
+/** Los pedidos que trajo un anuncio: los chats que abrió y los de su publicación en sus fechas. */
+const fromAd = (
   storeId: string,
-  promo: Parameters<typeof soldBy>[2],
   ad: Pick<typeof promotionAd.$inferSelect, "adId" | "postId" | "startsAt" | "endsAt">,
-) {
-  return soldBy(
-    tx,
-    storeId,
-    promo,
-    sql`${
-      ad.adId
-        ? sql`o.conversation_id in (select id from conversation where store_id = ${storeId} and ad_source_id = ${ad.adId})`
-        : sql`false`
-    } or (${
-      ad.postId
-        ? sql`o.promotion_post_id = ${ad.postId}::uuid and o.created_at >= ${ad.startsAt.toISOString()}::timestamptz and o.created_at < ${ad.endsAt.toISOString()}::timestamptz`
-        : sql`false`
-    })`,
-  )
-}
+) =>
+  sql`${
+    ad.adId
+      ? sql`o.conversation_id in (select id from conversation where store_id = ${storeId} and ad_source_id = ${ad.adId})`
+      : sql`false`
+  } or (${
+    ad.postId
+      ? sql`o.promotion_post_id = ${ad.postId}::uuid and o.created_at >= ${ad.startsAt.toISOString()}::timestamptz and o.created_at < ${ad.endsAt.toISOString()}::timestamptz`
+      : sql`false`
+  })`
 
 /** Lo que la tienda puede hacer en Meta y lo que falta dar, dicho para la pantalla. */
 const availabilityOf = (features: MetaFeatures) => ({
@@ -144,12 +161,25 @@ export async function promotionAdsView(db: Db, person: Person, storeId: string) 
       .orderBy(desc(promotionAd.createdAt))
     const postsOf = Map.groupBy(posts, (p) => p.promotionId)
     const adsOf = Map.groupBy(ads, (a) => a.promotionId)
-    const rows = []
-    for (const promo of promos) {
+    // El último, como en la ficha: es el que se puede pausar o mirar.
+    const lastAd = promos.flatMap((promo) => {
+      const ad = adsOf.get(promo.id)?.[0]
+      return ad ? [{ promo, ad }] : []
+    })
+    const sold = seesResults
+      ? await soldByEach(
+          tx,
+          storeId,
+          lastAd.map(({ promo, ad }) => ({ promo, condition: fromAd(storeId, ad) })),
+        )
+      : []
+    const adOf = new Map(
+      lastAd.map(({ promo, ad }, i) => [promo.id, { ad, soldCents: sold[i]?.soldCents ?? null }]),
+    )
+    const rows = promos.map((promo) => {
       const own = postsOf.get(promo.id) ?? []
-      // El último, como en la ficha: es el que se puede pausar o mirar.
-      const ad = adsOf.get(promo.id)?.[0] ?? null
-      rows.push({
+      const { ad, soldCents } = adOf.get(promo.id) ?? { ad: null, soldCents: null }
+      return {
         promotionId: promo.id,
         posts: own.map(({ network, state }) => ({ network, state })),
         viewed: seesResults ? viewedOf(own) : null,
@@ -161,11 +191,11 @@ export async function promotionAdsView(db: Db, person: Person, storeId: string) 
               spendCents: ad.spendCents,
               spendCurrency: ad.spendCurrency,
               clicks: ad.clicks,
-              soldCents: seesResults ? (await adSoldBy(tx, storeId, promo, ad)).soldCents : null,
+              soldCents,
             }
           : null,
-      })
-    }
+      }
+    })
     return { availability: availabilityOf(features), promotions: rows }
   })
 }
@@ -288,7 +318,7 @@ export async function promotionMetaView(
     const wroteByLink = [...perPost.values()].reduce((sum, p) => sum + p.wrote, 0)
     const adBalance = await (async () => {
       if (!ad) return null
-      const sold = await adSoldBy(tx, storeId, promo, ad)
+      const sold = await soldBy(tx, storeId, promo, fromAd(storeId, ad))
       // El gasto cuenta en lo que te quedó solo si viene en la moneda de la tienda.
       const sameCurrency = ad.spendCurrency === currency && ad.spendCents !== null
       const spend = sameCurrency ? ad.spendCents! : null
