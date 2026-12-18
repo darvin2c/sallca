@@ -32,6 +32,8 @@ import { Route as SignedInSIdPromotionsRouteImport } from './routes/_signed-in/s
 import { Route as SignedInSIdReportsRouteImport } from './routes/_signed-in/s/$id/reports'
 import { Route as SignedInSIdSellRouteImport } from './routes/_signed-in/s/$id/sell'
 import { Route as SignedInSIdSofiRouteImport } from './routes/_signed-in/s/$id/sofi'
+import { Route as SignedInSIdAdsIndexRouteImport } from './routes/_signed-in/s/$id/ads/index'
+import { Route as SignedInSIdAdsPromotionIdRouteImport } from './routes/_signed-in/s/$id/ads/$promotionId'
 import { Route as SignedInSIdCatalogIndexRouteImport } from './routes/_signed-in/s/$id/catalog/index'
 import { Route as SignedInSIdCatalogProductIdRouteImport } from './routes/_signed-in/s/$id/catalog/$productId'
 import { Route as SignedInSIdCatalogImportRouteImport } from './routes/_signed-in/s/$id/catalog/import'
@@ -180,6 +182,17 @@ const SignedInSIdSofiRoute = SignedInSIdSofiRouteImport.update({
   path: '/sofi',
   getParentRoute: () => SignedInSIdRoute,
 } as any)
+const SignedInSIdAdsIndexRoute = SignedInSIdAdsIndexRouteImport.update({
+  id: '/ads/',
+  path: '/ads/',
+  getParentRoute: () => SignedInSIdRoute,
+} as any)
+const SignedInSIdAdsPromotionIdRoute =
+  SignedInSIdAdsPromotionIdRouteImport.update({
+    id: '/ads/$promotionId',
+    path: '/ads/$promotionId',
+    getParentRoute: () => SignedInSIdRoute,
+  } as any)
 const SignedInSIdCatalogIndexRoute = SignedInSIdCatalogIndexRouteImport.update({
   id: '/catalog/',
   path: '/catalog/',
@@ -391,6 +404,7 @@ export interface FileRoutesByFullPath {
   '/s/$id/sell': typeof SignedInSIdSellRoute
   '/s/$id/sofi': typeof SignedInSIdSofiRoute
   '/s/$id/': typeof SignedInSIdIndexRoute
+  '/s/$id/ads/$promotionId': typeof SignedInSIdAdsPromotionIdRoute
   '/s/$id/catalog/$productId': typeof SignedInSIdCatalogProductIdRoute
   '/s/$id/catalog/import': typeof SignedInSIdCatalogImportRoute
   '/s/$id/catalog/inventory': typeof SignedInSIdCatalogInventoryRoute
@@ -405,6 +419,7 @@ export interface FileRoutesByFullPath {
   '/s/$id/settings/plan': typeof SignedInSIdSettingsPlanRoute
   '/s/$id/settings/returns': typeof SignedInSIdSettingsReturnsRoute
   '/s/$id/settings/team': typeof SignedInSIdSettingsTeamRoute
+  '/s/$id/ads/': typeof SignedInSIdAdsIndexRoute
   '/s/$id/catalog/': typeof SignedInSIdCatalogIndexRoute
   '/s/$id/customers/': typeof SignedInSIdCustomersIndexRoute
   '/s/$id/orders/': typeof SignedInSIdOrdersIndexRoute
@@ -445,6 +460,7 @@ export interface FileRoutesByTo {
   '/s/$id/sell': typeof SignedInSIdSellRoute
   '/s/$id/sofi': typeof SignedInSIdSofiRoute
   '/s/$id': typeof SignedInSIdIndexRoute
+  '/s/$id/ads/$promotionId': typeof SignedInSIdAdsPromotionIdRoute
   '/s/$id/catalog/$productId': typeof SignedInSIdCatalogProductIdRoute
   '/s/$id/catalog/import': typeof SignedInSIdCatalogImportRoute
   '/s/$id/catalog/inventory': typeof SignedInSIdCatalogInventoryRoute
@@ -459,6 +475,7 @@ export interface FileRoutesByTo {
   '/s/$id/settings/plan': typeof SignedInSIdSettingsPlanRoute
   '/s/$id/settings/returns': typeof SignedInSIdSettingsReturnsRoute
   '/s/$id/settings/team': typeof SignedInSIdSettingsTeamRoute
+  '/s/$id/ads': typeof SignedInSIdAdsIndexRoute
   '/s/$id/catalog': typeof SignedInSIdCatalogIndexRoute
   '/s/$id/customers': typeof SignedInSIdCustomersIndexRoute
   '/s/$id/orders': typeof SignedInSIdOrdersIndexRoute
@@ -503,6 +520,7 @@ export interface FileRoutesById {
   '/_signed-in/s/$id/sell': typeof SignedInSIdSellRoute
   '/_signed-in/s/$id/sofi': typeof SignedInSIdSofiRoute
   '/_signed-in/s/$id/': typeof SignedInSIdIndexRoute
+  '/_signed-in/s/$id/ads/$promotionId': typeof SignedInSIdAdsPromotionIdRoute
   '/_signed-in/s/$id/catalog/$productId': typeof SignedInSIdCatalogProductIdRoute
   '/_signed-in/s/$id/catalog/import': typeof SignedInSIdCatalogImportRoute
   '/_signed-in/s/$id/catalog/inventory': typeof SignedInSIdCatalogInventoryRoute
@@ -517,6 +535,7 @@ export interface FileRoutesById {
   '/_signed-in/s/$id/settings/plan': typeof SignedInSIdSettingsPlanRoute
   '/_signed-in/s/$id/settings/returns': typeof SignedInSIdSettingsReturnsRoute
   '/_signed-in/s/$id/settings/team': typeof SignedInSIdSettingsTeamRoute
+  '/_signed-in/s/$id/ads/': typeof SignedInSIdAdsIndexRoute
   '/_signed-in/s/$id/catalog/': typeof SignedInSIdCatalogIndexRoute
   '/_signed-in/s/$id/customers/': typeof SignedInSIdCustomersIndexRoute
   '/_signed-in/s/$id/orders/': typeof SignedInSIdOrdersIndexRoute
@@ -561,6 +580,7 @@ export interface FileRouteTypes {
     | '/s/$id/sell'
     | '/s/$id/sofi'
     | '/s/$id/'
+    | '/s/$id/ads/$promotionId'
     | '/s/$id/catalog/$productId'
     | '/s/$id/catalog/import'
     | '/s/$id/catalog/inventory'
@@ -575,6 +595,7 @@ export interface FileRouteTypes {
     | '/s/$id/settings/plan'
     | '/s/$id/settings/returns'
     | '/s/$id/settings/team'
+    | '/s/$id/ads/'
     | '/s/$id/catalog/'
     | '/s/$id/customers/'
     | '/s/$id/orders/'
@@ -615,6 +636,7 @@ export interface FileRouteTypes {
     | '/s/$id/sell'
     | '/s/$id/sofi'
     | '/s/$id'
+    | '/s/$id/ads/$promotionId'
     | '/s/$id/catalog/$productId'
     | '/s/$id/catalog/import'
     | '/s/$id/catalog/inventory'
@@ -629,6 +651,7 @@ export interface FileRouteTypes {
     | '/s/$id/settings/plan'
     | '/s/$id/settings/returns'
     | '/s/$id/settings/team'
+    | '/s/$id/ads'
     | '/s/$id/catalog'
     | '/s/$id/customers'
     | '/s/$id/orders'
@@ -672,6 +695,7 @@ export interface FileRouteTypes {
     | '/_signed-in/s/$id/sell'
     | '/_signed-in/s/$id/sofi'
     | '/_signed-in/s/$id/'
+    | '/_signed-in/s/$id/ads/$promotionId'
     | '/_signed-in/s/$id/catalog/$productId'
     | '/_signed-in/s/$id/catalog/import'
     | '/_signed-in/s/$id/catalog/inventory'
@@ -686,6 +710,7 @@ export interface FileRouteTypes {
     | '/_signed-in/s/$id/settings/plan'
     | '/_signed-in/s/$id/settings/returns'
     | '/_signed-in/s/$id/settings/team'
+    | '/_signed-in/s/$id/ads/'
     | '/_signed-in/s/$id/catalog/'
     | '/_signed-in/s/$id/customers/'
     | '/_signed-in/s/$id/orders/'
@@ -876,6 +901,20 @@ declare module '@tanstack/react-router' {
       path: '/sofi'
       fullPath: '/s/$id/sofi'
       preLoaderRoute: typeof SignedInSIdSofiRouteImport
+      parentRoute: typeof SignedInSIdRoute
+    }
+    '/_signed-in/s/$id/ads/': {
+      id: '/_signed-in/s/$id/ads/'
+      path: '/ads'
+      fullPath: '/s/$id/ads/'
+      preLoaderRoute: typeof SignedInSIdAdsIndexRouteImport
+      parentRoute: typeof SignedInSIdRoute
+    }
+    '/_signed-in/s/$id/ads/$promotionId': {
+      id: '/_signed-in/s/$id/ads/$promotionId'
+      path: '/ads/$promotionId'
+      fullPath: '/s/$id/ads/$promotionId'
+      preLoaderRoute: typeof SignedInSIdAdsPromotionIdRouteImport
       parentRoute: typeof SignedInSIdRoute
     }
     '/_signed-in/s/$id/catalog/': {
@@ -1129,6 +1168,7 @@ interface SignedInSIdRouteChildren {
   SignedInSIdSellRoute: typeof SignedInSIdSellRoute
   SignedInSIdSofiRoute: typeof SignedInSIdSofiRoute
   SignedInSIdIndexRoute: typeof SignedInSIdIndexRoute
+  SignedInSIdAdsPromotionIdRoute: typeof SignedInSIdAdsPromotionIdRoute
   SignedInSIdCatalogProductIdRoute: typeof SignedInSIdCatalogProductIdRoute
   SignedInSIdCatalogImportRoute: typeof SignedInSIdCatalogImportRoute
   SignedInSIdCatalogInventoryRoute: typeof SignedInSIdCatalogInventoryRoute
@@ -1142,6 +1182,7 @@ interface SignedInSIdRouteChildren {
   SignedInSIdSettingsPlanRoute: typeof SignedInSIdSettingsPlanRoute
   SignedInSIdSettingsReturnsRoute: typeof SignedInSIdSettingsReturnsRoute
   SignedInSIdSettingsTeamRoute: typeof SignedInSIdSettingsTeamRoute
+  SignedInSIdAdsIndexRoute: typeof SignedInSIdAdsIndexRoute
   SignedInSIdCatalogIndexRoute: typeof SignedInSIdCatalogIndexRoute
   SignedInSIdOrdersIndexRoute: typeof SignedInSIdOrdersIndexRoute
   SignedInSIdSettingsIndexRoute: typeof SignedInSIdSettingsIndexRoute
@@ -1172,6 +1213,7 @@ const SignedInSIdRouteChildren: SignedInSIdRouteChildren = {
   SignedInSIdSellRoute: SignedInSIdSellRoute,
   SignedInSIdSofiRoute: SignedInSIdSofiRoute,
   SignedInSIdIndexRoute: SignedInSIdIndexRoute,
+  SignedInSIdAdsPromotionIdRoute: SignedInSIdAdsPromotionIdRoute,
   SignedInSIdCatalogProductIdRoute: SignedInSIdCatalogProductIdRoute,
   SignedInSIdCatalogImportRoute: SignedInSIdCatalogImportRoute,
   SignedInSIdCatalogInventoryRoute: SignedInSIdCatalogInventoryRoute,
@@ -1186,6 +1228,7 @@ const SignedInSIdRouteChildren: SignedInSIdRouteChildren = {
   SignedInSIdSettingsPlanRoute: SignedInSIdSettingsPlanRoute,
   SignedInSIdSettingsReturnsRoute: SignedInSIdSettingsReturnsRoute,
   SignedInSIdSettingsTeamRoute: SignedInSIdSettingsTeamRoute,
+  SignedInSIdAdsIndexRoute: SignedInSIdAdsIndexRoute,
   SignedInSIdCatalogIndexRoute: SignedInSIdCatalogIndexRoute,
   SignedInSIdOrdersIndexRoute: SignedInSIdOrdersIndexRoute,
   SignedInSIdSettingsIndexRoute: SignedInSIdSettingsIndexRoute,

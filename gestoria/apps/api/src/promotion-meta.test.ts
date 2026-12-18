@@ -8,8 +8,8 @@
 import { randomUUID } from "node:crypto"
 import {
   orderPayment,
-  product as productTable,
   productPhoto,
+  product as productTable,
   promotionAd,
   promotionPost,
   promotionVisit,
@@ -18,9 +18,9 @@ import {
   socialConnection,
   store,
   storeAgent,
+  storefrontCart,
   storeLink,
   storeMember,
-  storefrontCart,
 } from "@gestoria/db"
 import { startTestDb, type TestDb } from "@gestoria/db/testing"
 import { metaFeaturePermissions as P } from "@shared/channels"
@@ -687,6 +687,56 @@ describe("anunciar", () => {
   })
 })
 
+describe("Anuncios: todas las promociones en una lista", () => {
+  beforeEach(async () => connect(FULL))
+
+  it("dice dónde se publicó cada una, su último anuncio y lo mismo que su ficha, sin llamar a Meta", async () => {
+    const plain = await promo("Sin publicar")
+    const item = await promo("Con anuncio")
+    const post = await published(item.id, "facebook")
+    const made = await call("POST", `${metaPath(item.id)}/ads`, adBody(post.id))
+    await db.ownerDb
+      .update(promotionAd)
+      .set({ spendCents: 2000, spendCurrency: "PEN", clicks: 98, readAt: clock })
+      .where(eq(promotionAd.id, made.json.ad.id))
+    const detail = await call("GET", metaPath(item.id))
+    calls = []
+    const list = await call("GET", `${base}/meta/promotions`)
+    expect(list.status, JSON.stringify(list.json)).toBe(200)
+    expect(calls).toEqual([])
+    expect(list.json.availability).toEqual(detail.json.availability)
+    const row = (id: string) => (list.json.promotions as Json[]).find((r) => r.promotionId === id)
+    expect(row(plain.id)).toEqual({ promotionId: plain.id, posts: [], viewed: null, ad: null })
+    expect(row(item.id)).toMatchObject({
+      posts: [{ network: "facebook", state: "published" }],
+      viewed: detail.json.balance.viewed,
+      ad: {
+        state: "draft",
+        budgetCents: 6000,
+        spendCents: 2000,
+        clicks: 98,
+        soldCents: detail.json.balance.ad.soldCents,
+      },
+    })
+  })
+
+  it("es de quien puede anunciar: Ventas no la ve, ni otra tienda", async () => {
+    await db.ownerDb
+      .update(storeMember)
+      .set({ role: "sales" })
+      .where(eq(storeMember.storeId, storeId))
+    try {
+      expect((await call("GET", `${base}/meta/promotions`)).status).toBe(403)
+    } finally {
+      await db.ownerDb
+        .update(storeMember)
+        .set({ role: "owner" })
+        .where(eq(storeMember.storeId, storeId))
+    }
+    expect((await call("GET", `/api/stores/${randomUUID()}/meta/promotions`)).status).toBe(404)
+  })
+})
+
 describe("lo que cuenta gestorIA, sin datos de personas (D17)", () => {
   beforeEach(async () => connect(FULL))
 
@@ -772,7 +822,10 @@ describe("lo que cuenta gestorIA, sin datos de personas (D17)", () => {
     expect(byId.get(second.id)!.stats).toMatchObject({ entered: null, enteredByNetwork: 3 })
     // Instagram tiene una sola: sus entradas son de su publicación.
     expect(byId.get(ig.id)!.stats).toMatchObject({ entered: 1, enteredByNetwork: null })
-    expect(view.json.balance).toMatchObject({ entered: 4, enteredBySource: { facebook: 3, instagram: 1 } })
+    expect(view.json.balance).toMatchObject({
+      entered: 4,
+      enteredBySource: { facebook: 3, instagram: 1 },
+    })
   })
 
   it("lo vendido cuenta solo las líneas de la promoción y dentro de sus fechas, no el carrito entero", async () => {
@@ -837,8 +890,18 @@ describe("lo que cuenta gestorIA, sin datos de personas (D17)", () => {
         reviewedAt: new Date(),
       })
     }
-    const mine = { productId: item.productId, variantId: item.variantId, promotionId: item.id, unit: 8000 }
-    const notMine = { productId: other.id, variantId: other.variantId, promotionId: null, unit: 5000 }
+    const mine = {
+      productId: item.productId,
+      variantId: item.variantId,
+      promotionId: item.id,
+      unit: 8000,
+    }
+    const notMine = {
+      productId: other.id,
+      variantId: other.variantId,
+      promotionId: null,
+      unit: 5000,
+    }
     // Un carrito con `?p=` que lleva su producto y otro que no era de la promoción.
     await orderOf([mine, notMine])
     // Un pedido de antes de que empezara: ni se cuenta.
@@ -876,14 +939,20 @@ describe("lo que cuenta gestorIA, sin datos de personas (D17)", () => {
 
   it("la página de la promoción en la vitrina: precio de promoción, hora del servidor y 404 si no es de la tienda", async () => {
     const item = await promo("Pagina", { flash: true, payMinutes: 30 })
-    await db.ownerDb.update(productTable).set({ webVisible: true }).where(eq(productTable.id, item.id))
-    const page = await app.request(
-      `${SERVER}/storefront/calzadosrosa/promo/${item.id}`,
-    )
+    await db.ownerDb
+      .update(productTable)
+      .set({ webVisible: true })
+      .where(eq(productTable.id, item.id))
+    const page = await app.request(`${SERVER}/storefront/calzadosrosa/promo/${item.id}`)
     expect(page.status).toBe(200)
     expect(page.headers.get("cache-control")).toBe("no-store")
     const body = (await page.json()) as Json
-    expect(body.promotion).toMatchObject({ id: item.id, name: "Pagina", state: "active", flash: true })
+    expect(body.promotion).toMatchObject({
+      id: item.id,
+      name: "Pagina",
+      state: "active",
+      flash: true,
+    })
     expect(body.promotion.endsText).toContain("hasta")
     expect(Date.parse(body.promotion.serverNow)).toBeGreaterThan(0)
     expect(body.products).toHaveLength(1)

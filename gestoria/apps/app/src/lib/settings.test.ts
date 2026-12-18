@@ -52,8 +52,6 @@ describe("qué ve cada rol en Ajustes", () => {
       "Formas de entrega",
       "Cambios y devoluciones",
       "Integraciones",
-      "Sofi",
-      "Argos",
       "Equipo y repartidores",
       "Avisos al celular",
       "Plan y pagos",
@@ -64,7 +62,6 @@ describe("qué ve cada rol en Ajustes", () => {
       "Tu tienda",
       "Vender",
       "Conexiones",
-      "Tus agentes",
       "Tu equipo",
       "Para ti",
     ])

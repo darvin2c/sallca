@@ -25,7 +25,6 @@ export type ConfigSectionId =
   | "datos"
   | "marca"
   | "sofi"
-  | "argos"
   | "pagos"
   | "entregas"
   | "politica"
@@ -80,20 +79,13 @@ const SECTIONS: Record<ConfigSectionId, ConfigSection> = {
     needs: "settings",
     support: true,
   },
-  // Los agentes, en Ajustes (lienzo de la Bandeja): sus reglas aquí; lo que piden, en la Bandeja.
+  // Sofi va en el menú, en «Tus agentes», no en los grupos de Ajustes: aquí queda su acceso para el
+  // resumen y el buscador.
   sofi: {
     id: "sofi",
     label: "Sofi",
     path: "/sofi",
     needs: "settings",
-    support: false,
-  },
-  // Argos (ADR 0240): para quien decide las campañas (`reports.view`), como su entrada de antes.
-  argos: {
-    id: "argos",
-    label: "Argos",
-    path: "/argos",
-    needs: "reports.view",
     support: false,
   },
   pagos: {
@@ -165,7 +157,6 @@ export const CONFIG_GROUPS: readonly ConfigGroup[] = [
   { label: "Tu tienda", items: [SECTIONS.datos, SECTIONS.marca] },
   { label: "Vender", items: [SECTIONS.pagos, SECTIONS.entregas, SECTIONS.politica] },
   { label: "Conexiones", items: INTEGRATIONS_READY ? [SECTIONS.integraciones] : [] },
-  { label: "Tus agentes", items: [SECTIONS.sofi, SECTIONS.argos] },
   { label: "Tu equipo", items: [SECTIONS.equipo] },
   { label: "Para ti", items: [SECTIONS.avisos] },
   { label: "Tu cuenta gestorIA", items: [SECTIONS.plan] },
@@ -243,10 +234,7 @@ export function configSectionOf(path: string): ConfigSection | null {
       ? SECTIONS.integraciones.path
       : path
   return (
-    CONFIG_GROUPS.flatMap((group) => group.items)
-      // Sofi y Argos se abren desde Ajustes, pero son sus propias páginas, fuera de `/settings`.
-      .filter((item) => item.path.startsWith(CONFIG_PATH))
-      .find((item) => item.path === sectionPath) ?? null
+    CONFIG_GROUPS.flatMap((group) => group.items).find((item) => item.path === sectionPath) ?? null
   )
 }
 

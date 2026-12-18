@@ -103,9 +103,10 @@ test("una tienda nueva se crea en 3 pasos y «Lo que falta» vive en el menú", 
   await noSideScroll(page)
   await shot(page, "lo-que-falta-tu-tienda-escritorio")
 
-  // En las demás páginas, con el menú abierto, también va en el menú.
+  // En las demás páginas va en el menú: angosto dice cuánto lleva y, al tocarlo, abre la lista.
   await page.goto(`/s/${storeId}/catalog`)
   const menu = page.getByRole("region", { name: "Lo que falta", exact: true })
+  await page.getByRole("button", { name: "Lo que falta: 1 de 4. Abrir la lista" }).click()
   await expect(menu).toBeVisible()
   await expect(menu.getByText("1 de 4", { exact: true })).toBeVisible()
 

@@ -15,6 +15,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { type ReactNode, useRef, useState } from "react"
 import { MoneyInput } from "./fields"
+import {
+  AD_STATE,
+  type AdAvailability,
+  type AdNetwork,
+  type AdPostState,
+  type AdState,
+  NETWORK,
+  POST_STATE,
+} from "./lib/ads"
 import { api } from "./lib/api"
 import { money, readMoney } from "./lib/store"
 import { useStoreContext } from "./stores"
@@ -30,9 +39,8 @@ import { useStoreContext } from "./stores"
  * - Lo que el lienzo marca «Por confirmar» de Meta se marca igual.
  */
 
-type Network = "facebook" | "instagram"
-type PostState = "draft" | "scheduled" | "sending" | "published" | "unknown" | "failed"
-type AdState = "draft" | "in_review" | "active" | "paused" | "rejected" | "ended" | "unknown"
+type Network = AdNetwork
+type PostState = AdPostState
 
 interface Post {
   id: string
@@ -86,14 +94,7 @@ interface AdBalance {
 interface MetaView {
   promotion: { id: string; name: string; endsAt: string; over: boolean }
   currency: string
-  availability: {
-    connected: boolean
-    facebookPublish: boolean
-    instagramPublish: boolean
-    ads: boolean
-    adAccountId: string | null
-    missing: string[]
-  }
+  availability: AdAvailability
   draft: {
     text: string
     link: string | null
@@ -113,27 +114,6 @@ interface MetaView {
   } | null
 }
 
-const NETWORK = { facebook: "Facebook", instagram: "Instagram" } as const
-const POST_STATE: Record<PostState, string> = {
-  draft: "Borrador",
-  scheduled: "Programada",
-  sending: "Enviando…",
-  published: "Publicada",
-  unknown: "En duda",
-  failed: "No salió",
-}
-const AD_STATE: Record<
-  AdState,
-  { label: string; tone: "success" | "warning" | "destructive" | "secondary" }
-> = {
-  draft: { label: "Borrador", tone: "secondary" },
-  in_review: { label: "En revisión", tone: "warning" },
-  active: { label: "Activo", tone: "success" },
-  paused: { label: "Pausado", tone: "secondary" },
-  rejected: { label: "Rechazado", tone: "destructive" },
-  ended: { label: "Terminado", tone: "secondary" },
-  unknown: { label: "En duda", tone: "warning" },
-}
 const PAUSED_WORDS: Record<string, string> = {
   ended: "Se pausó solo porque la promoción terminó.",
   sold_out: "Se pausó solo porque se acabaron las unidades de la promoción.",

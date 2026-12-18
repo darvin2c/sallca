@@ -1,4 +1,4 @@
-import { cn, toast } from "@shared/ui"
+import { cn, toast, useSidebar } from "@shared/ui"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useLocation } from "@tanstack/react-router"
 import { Check, ChevronRight } from "lucide-react"
@@ -57,7 +57,30 @@ export function useStoreChecklist(store: MyStore, userId: string) {
   return { items, progress }
 }
 
-/** Bloque del menú lateral en computadora (se oculta en el riel de íconos y en celular). */
+/**
+ * Con el menú angosto la lista no cabe: queda cuánto falta, y tocarlo abre el menú con ella.
+ */
+function RailSetup({ done, total, onOpen }: { done: number; total: number; onOpen: () => void }) {
+  const { setOpen } = useSidebar()
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onOpen()
+        setOpen(true)
+      }}
+      aria-label={`Lo que falta: ${done} de ${total}. Abrir la lista`}
+      className="mx-auto hidden w-[72px] flex-col items-center gap-1 rounded-xl border border-primary/25 bg-primary-soft/60 px-1 py-1.5 text-center text-[11px] leading-[14px] transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:group-data-[collapsible=icon]:flex"
+    >
+      <span className="font-medium">Lo que falta</span>
+      <span className="font-semibold text-primary tabular-nums">
+        {done} de {total}
+      </span>
+    </button>
+  )
+}
+
+/** Bloque del menú lateral en computadora (en el riel angosto, `RailSetup`; en celular, no va). */
 export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userId: string }) {
   const data = useStoreChecklist(store, userId)
   const { pathname } = useLocation()
@@ -81,77 +104,93 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
     })
   }
 
+  const rail = (
+    <RailSetup
+      done={progress.done}
+      total={progress.total}
+      onOpen={() => {
+        if (collapsed) toggle()
+      }}
+    />
+  )
+
   if (collapsed) {
     return (
-      <div className="hidden group-data-[collapsible=icon]:hidden md:block">
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={false}
-          aria-label="Abrir lo que falta"
-          className="flex w-full flex-col gap-1.5 rounded-xl border border-primary/25 bg-primary-soft/60 px-2.5 py-2 text-left transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className="flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
-            <span className="truncate">
-              Lo que falta{" "}
-              <span className="ml-1 font-semibold text-primary">
-                {progress.done} de {progress.total}
+      <>
+        {rail}
+        <div className="hidden group-data-[collapsible=icon]:hidden md:block">
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={false}
+            aria-label="Abrir lo que falta"
+            className="flex w-full flex-col gap-1.5 rounded-xl border border-primary/25 bg-primary-soft/60 px-2.5 py-2 text-left transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
+              <span className="truncate">
+                Lo que falta{" "}
+                <span className="ml-1 font-semibold text-primary">
+                  {progress.done} de {progress.total}
+                </span>
+              </span>
+              <span aria-hidden className="text-primary">
+                ▸
               </span>
             </span>
-            <span aria-hidden className="text-primary">
-              ▸
+            <span className="h-1.5 w-full overflow-hidden rounded-full bg-primary/15">
+              <span
+                className="block h-full rounded-full bg-primary transition-[width]"
+                style={{ width: `${percent}%` }}
+              />
             </span>
-          </span>
-          <span className="h-1.5 w-full overflow-hidden rounded-full bg-primary/15">
-            <span
-              className="block h-full rounded-full bg-primary transition-[width]"
-              style={{ width: `${percent}%` }}
-            />
-          </span>
-        </button>
-      </div>
+          </button>
+        </div>
+      </>
     )
   }
 
   return (
-    <section
-      aria-label="Lo que falta"
-      className="hidden flex-col gap-1.5 rounded-xl border border-primary/25 bg-primary-soft/60 px-2.5 pt-2.5 pb-2 group-data-[collapsible=icon]:hidden md:flex"
-    >
-      <div className="flex items-center justify-between gap-1 px-0.5">
-        <span className="text-xs font-semibold text-foreground">
-          Lo que falta{" "}
-          <span className="ml-1 font-semibold text-primary">
-            {progress.done} de {progress.total}
+    <>
+      {rail}
+      <section
+        aria-label="Lo que falta"
+        className="hidden flex-col gap-1.5 rounded-xl border border-primary/25 bg-primary-soft/60 px-2.5 pt-2.5 pb-2 group-data-[collapsible=icon]:hidden md:flex"
+      >
+        <div className="flex items-center justify-between gap-1 px-0.5">
+          <span className="text-xs font-semibold text-foreground">
+            Lo que falta{" "}
+            <span className="ml-1 font-semibold text-primary">
+              {progress.done} de {progress.total}
+            </span>
           </span>
-        </span>
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={true}
-          aria-label="Comprimir lo que falta"
-          className="flex size-7 items-center justify-center rounded-md text-sm text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span aria-hidden>▾</span>
-        </button>
-      </div>
-      <div className="mx-0.5 h-1.5 overflow-hidden rounded-full bg-primary/15">
-        <div
-          className="h-full rounded-full bg-primary transition-[width]"
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-      <ul className="flex max-h-52 flex-col gap-0.5 overflow-y-auto pt-0.5">
-        {items.map((item) => (
-          <ChecklistRow
-            key={item.id}
-            item={item}
-            storeId={store.id}
-            active={isChecklistItemActive(item, inside)}
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={true}
+            aria-label="Comprimir lo que falta"
+            className="flex size-7 items-center justify-center rounded-md text-sm text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span aria-hidden>▾</span>
+          </button>
+        </div>
+        <div className="mx-0.5 h-1.5 overflow-hidden rounded-full bg-primary/15">
+          <div
+            className="h-full rounded-full bg-primary transition-[width]"
+            style={{ width: `${percent}%` }}
           />
-        ))}
-      </ul>
-    </section>
+        </div>
+        <ul className="flex max-h-52 flex-col gap-0.5 overflow-y-auto pt-0.5">
+          {items.map((item) => (
+            <ChecklistRow
+              key={item.id}
+              item={item}
+              storeId={store.id}
+              active={isChecklistItemActive(item, inside)}
+            />
+          ))}
+        </ul>
+      </section>
+    </>
   )
 }
 

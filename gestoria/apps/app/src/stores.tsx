@@ -39,17 +39,24 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   Banknote,
+  Bot,
+  ChartColumn,
   ChevronRight,
   CreditCard,
   KeyRound,
   LogOut,
   MailOpen,
+  Megaphone,
   MessageCircle,
   Package,
   Plus,
+  ReceiptText,
   Search,
   Settings,
+  ShoppingCart,
   Store,
+  Tags,
+  Target,
   Truck,
   UserRound,
 } from "lucide-react"
@@ -67,6 +74,7 @@ import { AccountChrome, StaffEntryCard, signOutAccount, useAdminAccess } from ".
 import { HelpMenuItem, StoreHelpButton } from "./help"
 import { accountToken, authClient, forgetToken, forgetUser } from "./lib/account"
 import { ApiError, api, type Me, type MyStore, type MySupportState, ROLES } from "./lib/api"
+import { ARGOS_KEY, type ArgosView } from "./lib/argos"
 import { LINK_DOMAIN } from "./lib/brand"
 import {
   markSelectorSeen,
@@ -77,7 +85,7 @@ import {
 } from "./lib/create-store"
 import { DraftGuard } from "./lib/draft-guard"
 import { elsewhereGroups, useElsewhere } from "./lib/elsewhere"
-import { configEntryFor } from "./lib/settings"
+import { configEntryFor, sectionById, seesSection } from "./lib/settings"
 import { atTime, endedMessage, sentence, stripMessage } from "./lib/support"
 import { readUrl } from "./lib/url-params"
 import { OrderDrawerHost } from "./order/drawer"
@@ -302,6 +310,9 @@ function StoreSwitcher({ me, store }: { me: Me; store: MyStore }) {
   )
 }
 
+/** Si la persona dejó el menú abierto la última vez (lo guarda la barra lateral en este navegador). */
+const sidebarLeftOpen = () => /(?:^|;\s*)sidebar_state=true(?:;|$)/.test(document.cookie)
+
 /**
  * El armazón de gestorIA, el mismo de las clínicas (`AppShell`; lienzo «Una cuenta, todas las
  * apps», tableros 6 y 7): la barra lateral con la marca, el selector de tiendas y las secciones
@@ -330,14 +341,27 @@ export function Shell({
     enabled: canDispatch,
     refetchInterval: 120_000,
   })
+  // Lo que espera el sí de quien decide: el número de Argos en el menú (la misma consulta que su
+  // pantalla, así no se pide dos veces).
+  const decides = store?.permissions.includes("argos.decide") ?? false
+  const argos = useQuery({
+    queryKey: ARGOS_KEY(store?.id ?? ""),
+    queryFn: () => api<ArgosView>(`/api/stores/${store?.id}/argos`),
+    enabled: decides,
+    refetchInterval: 300_000,
+  })
   const items: AppShellNavEntry[] = store
-    ? storeSections(store, dispatch.data?.missed ?? 0)
+    ? storeSections(store, dispatch.data?.missed ?? 0, argos.data?.waiting.length ?? 0)
     : [{ label: "Tus tiendas", to: "/", icon: Store }]
   // `store` deja en la cuenta el enlace para volver a esta tienda, como «Mi perfil» de la
   // clínica; vacía, fuera de una tienda, olvida la de antes. Ya en la cuenta, se conserva.
   const from: { store?: string } = pathname.startsWith("/account") ? {} : { store: store?.id ?? "" }
   return (
     <AppShell
+      // Trece entradas: el menú empieza angosto, con el nombre de cada una, y le deja el ancho al
+      // trabajo. Se abre como siempre y queda como lo dejó la persona.
+      iconLabels
+      defaultSidebarOpen={sidebarLeftOpen()}
       notice={store ? <StoreStrip store={store} /> : undefined}
       items={items}
       LinkComponent={RouterLink}
@@ -398,7 +422,13 @@ export function Shell({
           {/* La estructura no cambia al abrir o cerrar la columna: la página nunca se remonta. */}
           <div className="flex min-w-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
-              {bare ? children : <PageShell className="flex flex-col gap-6">{children}</PageShell>}
+              {bare ? (
+                children
+              ) : (
+                <PageShell className="flex flex-col gap-3 max-sm:px-3.5 max-sm:pt-2.5 sm:px-5 sm:pt-3.5 sm:pb-5">
+                  {children}
+                </PageShell>
+              )}
             </div>
             <SideDockSlot />
           </div>
@@ -830,27 +860,32 @@ export function useStoreContext() {
 }
 
 /**
- * El menú del día (lienzo «gestorIA como odentIA», tablero 4): arriba lo diario, con Inicio
- * primero y Despachos antes de Pedidos, y en «Gestión» lo que se mira de la tienda, con Caja. Solo
- * lo que ya existe: la Bandeja se suma cuando llegue su pantalla, en su lugar. Ajustes y
- * Ayuda van al pie (`storeFooter`). El número de Despachos es lo que no se entregó y todavía no
- * sale; el de Argos, lo que espera el sí de quien decide.
+ * El menú del día. Arriba, lo que se abre a cada rato, con la Bandeja primero (es el inicio); en
+ * «Gestión», lo que se mira de la tienda; en «Tus agentes», quien trabaja por ella. Ajustes va al
+ * pie (`storeFooter`) y la Ayuda, en la cabecera.
+ *
+ * Qué va en el menú: lo que se usa cada día o cada semana, lo que se busca por su nombre y lo que
+ * espera un sí. Cada pantalla está en un solo lugar, con el mismo nombre que su título. La Bandeja
+ * dice qué atender ahora; no reemplaza las listas enteras de Pedidos y Clientes.
+ *
+ * El número de Entregas es lo que no se entregó y todavía no sale; el de Argos, lo que espera el sí
+ * de quien decide.
  */
-function storeSections(store: MyStore, missed: number): AppShellNavEntry[] {
+function storeSections(store: MyStore, missed: number, argosWaiting: number): AppShellNavEntry[] {
   const id = store.id
-  // Cinco entradas (lienzo de la Bandeja): la Bandeja es el inicio y el centro. Inicio, Pedidos y
-  // Clientes viven en ella (cada clienta es una fila; lo de la tienda, «Tu tienda»); «Vender» es su
-  // «+»; Promociones está en Catálogo; Caja y Reportes son Dinero; Sofi y Argos, Ajustes (al pie).
-  // Las páginas de antes siguen en su dirección: solo dejan de ocupar el menú.
   // Soporte de gestorIA solo mira: sin pedidos, clientas ni conversaciones (`sales.handle`).
   const attends = store.permissions.includes("sales.handle")
-  const money = store.permissions.includes("cash")
-    ? `/s/${id}/cash`
-    : store.permissions.includes("reports.view")
-      ? `/s/${id}/reports`
-      : null
+  const seesSofi = seesSection(store, sectionById("sofi"))
+  const seesArgos = store.permissions.includes("reports.view")
   return [
     ...(attends ? [{ label: "Bandeja", to: `/s/${id}/inbox`, icon: MessageCircle }] : []),
+    // «Vender» (la caja): cobrar y entregar en un paso, o anotar lo que se envía.
+    ...(attends &&
+    store.permissions.includes("deliveries") &&
+    store.permissions.includes("payments.confirm")
+      ? [{ label: "Vender", to: `/s/${id}/sell`, icon: ShoppingCart }]
+      : []),
+    ...(attends ? [{ label: "Pedidos", to: `/s/${id}/orders`, icon: ReceiptText }] : []),
     ...(store.permissions.includes("deliveries")
       ? [
           {
@@ -866,8 +901,54 @@ function storeSections(store: MyStore, missed: number): AppShellNavEntry[] {
           },
         ]
       : []),
-    { label: "Catálogo", to: `/s/${id}/catalog`, icon: Package },
-    ...(money ? [{ label: "Dinero", to: money, icon: Banknote }] : []),
+    ...(attends ? [{ label: "Clientes", to: `/s/${id}/customers`, icon: UserRound }] : []),
+    {
+      label: "Gestión",
+      children: [
+        { label: "Catálogo", to: `/s/${id}/catalog`, icon: Package },
+        { label: "Promociones", to: `/s/${id}/promotions`, icon: Tags },
+        // Anuncios (Meta Ads): quien puede publicar y anunciar.
+        ...(store.permissions.includes("settings")
+          ? [{ label: "Anuncios", to: `/s/${id}/ads`, icon: Target }]
+          : []),
+        // Caja y Reportes: solo Dueño y Administrador.
+        ...(store.permissions.includes("cash")
+          ? [{ label: "Caja", to: `/s/${id}/cash`, icon: Banknote }]
+          : []),
+        ...(store.permissions.includes("reports.view")
+          ? [{ label: "Reportes", to: `/s/${id}/reports`, icon: ChartColumn }]
+          : []),
+      ],
+    },
+    ...(seesSofi || seesArgos
+      ? [
+          {
+            label: "Tus agentes",
+            children: [
+              ...(seesSofi ? [{ label: "Sofi", to: `/s/${id}/sofi`, icon: Bot }] : []),
+              ...(seesArgos
+                ? [
+                    // Argos (ADR 0240): sus campañas, lo que hará y sus reglas.
+                    {
+                      label: "Argos",
+                      to: `/s/${id}/argos`,
+                      icon: Megaphone,
+                      ...(argosWaiting > 0
+                        ? {
+                            badge: argosWaiting,
+                            badgeLabel:
+                              argosWaiting === 1
+                                ? "1 encargo espera tu sí"
+                                : `${argosWaiting} encargos esperan tu sí`,
+                          }
+                        : {}),
+                    },
+                  ]
+                : []),
+            ],
+          },
+        ]
+      : []),
   ]
 }
 
@@ -962,7 +1043,7 @@ function NotYours({ me, id }: { me: Me; id: string }) {
       return <OpeningFailed error={state.error} onRetry={retry} />
     return (
       <Shell me={me}>
-        <PageHeader title="Tienda no encontrada" />
+        <PageHeader inline title="Tienda no encontrada" />
         <ErrorState
           title="No encontramos esa tienda en tu cuenta"
           message="Puede que te hayan quitado del equipo."
@@ -984,7 +1065,7 @@ function NotYours({ me, id }: { me: Me; id: string }) {
     <Shell me={me}>
       {found.state === "pending" ? (
         <>
-          <PageHeader title="La tienda todavía no responde" />
+          <PageHeader inline title="La tienda todavía no responde" />
           <p className="max-w-prose text-sm text-muted-foreground">
             Su Dueño o un Administrador decide si entras. Cuando te deje entrar, vuelve a abrirla
             desde la cuenta de la tienda en la administración.
@@ -995,7 +1076,7 @@ function NotYours({ me, id }: { me: Me; id: string }) {
         </>
       ) : found.state === "code_required" ? (
         <>
-          <PageHeader title="Para mirar esta tienda, ábrela desde la administración" />
+          <PageHeader inline title="Para mirar esta tienda, ábrela desde la administración" />
           <p className="max-w-prose text-sm text-muted-foreground">
             Como soporte, se mira desde la cuenta de la tienda en la administración, con tu código.
             Tu acceso sigue hasta {sentence(atTime(found.until))}
@@ -1004,7 +1085,7 @@ function NotYours({ me, id }: { me: Me; id: string }) {
         </>
       ) : found.state === "ended" ? (
         <>
-          <PageHeader title="El acceso terminó" />
+          <PageHeader inline title="El acceso terminó" />
           <div className="flex max-w-prose flex-col gap-2 text-sm">
             <p>{endedMessage(found)}</p>
             <p className="text-muted-foreground">
@@ -1037,13 +1118,13 @@ export function StoreHeader(props: PageHeaderProps) {
           to="/s/$id/inbox"
           params={{ id: store.id }}
           search={{ view: "store" }}
-          className="-mb-3 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:min-h-0"
+          className="-mb-1 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:min-h-0"
         >
           <ArrowLeft aria-hidden className="size-4" />
           Volver a Tu tienda
         </Link>
       ) : null}
-      <PageHeader {...props} />
+      <PageHeader inline {...props} />
       {setupStep ? <SetupStepHint store={store} userId={meId} stepId={setupStep} /> : null}
     </>
   )
