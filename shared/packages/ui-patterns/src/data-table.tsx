@@ -63,11 +63,20 @@ export interface DataTableProps<TData> {
    * que no cabe se recorre de lado en vez de leerse letra por letra.
    */
   wrap?: boolean
+  /**
+   * Filas bajas y encabezado chico, para una lista que se recorre con la vista: entran más registros
+   * sin bajar. Solo cambia la vista `table`. Default `false`.
+   */
+  dense?: boolean
   className?: string
 }
 
 /** Lo que pone `wrap`: un solo lugar para que ninguna tabla parta palabras. */
 const WRAP_CELLS = "[&_td]:whitespace-normal [&_td]:[overflow-wrap:break-word]"
+
+/** Lo que pone `dense`: con una foto o un avatar de 36 px, la fila mide 49. */
+const DENSE_HEAD = "h-9 text-xs text-muted-foreground"
+const DENSE_CELL = "py-1.5"
 
 export interface DataTableSkeletonProps {
   /**
@@ -83,6 +92,8 @@ export interface DataTableSkeletonProps {
   label?: string
   /** Igual que en `DataTable`: el hueco de una tabla que va dentro de una tarjeta. */
   inCard?: boolean
+  /** Igual que en `DataTable`: el hueco de las filas bajas. */
+  dense?: boolean
 }
 
 const skeletonWidths = ["w-40", "w-20", "w-24", "w-16", "w-8"] as const
@@ -106,6 +117,7 @@ interface LayoutProps<TData> {
   isFetching: boolean
   refreshMessage?: string
   inCard?: boolean
+  dense?: boolean
   className?: string
 }
 
@@ -134,6 +146,7 @@ export function DataTable<TData>({
   refreshMessage,
   inCard = false,
   wrap = false,
+  dense = false,
   className,
 }: DataTableProps<TData>) {
   const resolved = useResolvedView(view)
@@ -171,6 +184,7 @@ export function DataTable<TData>({
       isFetching={isFetching}
       refreshMessage={refreshMessage}
       inCard={inCard}
+      dense={dense}
       className={cn(wrap && WRAP_CELLS, className)}
     />
   )
@@ -238,7 +252,7 @@ function useClippedTable(enabled: boolean) {
   return { frame, viewport }
 }
 
-function TableLayout<TData>({ table, onRowClick, isRowActive, isFetching, refreshMessage, inCard, className }: LayoutProps<TData>) {
+function TableLayout<TData>({ table, onRowClick, isRowActive, isFetching, refreshMessage, inCard, dense, className }: LayoutProps<TData>) {
   const actionsId = resolveViewColumns(table).actions?.id
   const { frame, viewport } = useClippedTable(actionsId !== undefined)
   return (
@@ -257,7 +271,7 @@ function TableLayout<TData>({ table, onRowClick, isRowActive, isFetching, refres
                 {headerGroup.headers.map((header) => (
                   <TableHead
                     key={header.id}
-                    className={cn("h-12 px-3 text-sm", header.column.id === actionsId && STICKY_ACTIONS_HEAD)}
+                    className={cn("h-12 px-3 text-sm", dense && DENSE_HEAD, header.column.id === actionsId && STICKY_ACTIONS_HEAD)}
                   >
                     {header.isPlaceholder
                       ? null
@@ -282,7 +296,7 @@ function TableLayout<TData>({ table, onRowClick, isRowActive, isFetching, refres
                   }}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className={cn(cell.column.id === actionsId && STICKY_ACTIONS_CELL)}>
+                    <TableCell key={cell.id} className={cn(dense && DENSE_CELL, cell.column.id === actionsId && STICKY_ACTIONS_CELL)}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
@@ -511,6 +525,7 @@ interface SkeletonShape {
   showPagination: boolean
   label: string
   inCard: boolean
+  dense: boolean
 }
 
 /**
@@ -526,9 +541,10 @@ export function DataTableSkeleton({
   showPagination = false,
   label = common.states.loading,
   inCard = false,
+  dense = false,
 }: DataTableSkeletonProps) {
   const resolved = useResolvedView(view)
-  const shape: SkeletonShape = { columnCount, rowCount, showPagination, label, inCard }
+  const shape: SkeletonShape = { columnCount, rowCount, showPagination, label, inCard, dense }
 
   if (resolved === "list") return <ListSkeleton {...shape} />
   if (resolved === "card") return <CardSkeleton {...shape} />
@@ -552,7 +568,7 @@ function SkeletonPagination({ className }: { className?: string }) {
   )
 }
 
-function TableSkeleton({ columnCount, rowCount, showPagination, label, inCard }: SkeletonShape) {
+function TableSkeleton({ columnCount, rowCount, showPagination, label, inCard, dense }: SkeletonShape) {
   const columns = slotKeys(columnCount, "column")
   const rows = slotKeys(rowCount, "row")
 
@@ -562,7 +578,7 @@ function TableSkeleton({ columnCount, rowCount, showPagination, label, inCard }:
         <TableHeader>
           <TableRow>
             {columns.map((columnKey, columnIndex) => (
-              <TableHead key={columnKey}>
+              <TableHead key={columnKey} className={cn(dense && DENSE_HEAD)}>
                 <Skeleton className={cn("h-3", widthAt(skeletonWidths, columnIndex))} />
               </TableHead>
             ))}
@@ -572,7 +588,7 @@ function TableSkeleton({ columnCount, rowCount, showPagination, label, inCard }:
           {rows.map((rowKey, rowIndex) => (
             <TableRow key={rowKey}>
               {columns.map((columnKey, columnIndex) => (
-                <TableCell key={columnKey}>
+                <TableCell key={columnKey} className={cn(dense && cn("h-12", DENSE_CELL))}>
                   <Skeleton
                     className={cn("h-4", widthAt(skeletonWidths, columnIndex + rowIndex + 1))}
                   />

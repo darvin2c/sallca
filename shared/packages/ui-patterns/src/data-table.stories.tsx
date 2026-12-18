@@ -80,6 +80,20 @@ export const Card: Story = {
   render: () => <DemoStage view="card" columns={[AVATAR_COLUMN, ...BASE_COLUMNS]} />,
 }
 
+/** `dense`: filas bajas y encabezado chico, para que entren más registros sin bajar. */
+function DenseStage() {
+  const table = useDemoTable(BASE_COLUMNS)
+  return (
+    <DemoPage>
+      <DataTable dense table={table} />
+    </DemoPage>
+  )
+}
+
+export const FilasBajas: Story = {
+  render: () => <DenseStage />,
+}
+
 /**
  * Fila activa: `isRowActive` marca el registro abierto en el detalle. Un click
  * sobre un control interno (checkbox, RowActions) no dispara `onRowClick`.
