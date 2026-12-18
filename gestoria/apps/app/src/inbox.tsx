@@ -704,14 +704,14 @@ function Inbox() {
           ) : null}
         </div>
         <Tabs value={view} onValueChange={(next) => setView(next as View)}>
-          <TabsList aria-label="Chats" className="grid h-auto w-full grid-cols-2">
-            <TabsTrigger value="toca" className="min-h-11 sm:min-h-9">
+          <TabsList aria-label="Chats" className="grid w-full grid-cols-2 content-center">
+            <TabsTrigger value="toca" className="touch:min-h-11">
               Te toca
               {list.data ? (
                 <span className="tabular-nums opacity-80"> · {rowsOf("toca").length}</span>
               ) : null}
             </TabsTrigger>
-            <TabsTrigger value="todos" className="min-h-11 sm:min-h-9">
+            <TabsTrigger value="todos" className="touch:min-h-11">
               Todos
             </TabsTrigger>
           </TabsList>
@@ -1211,11 +1211,11 @@ function Inbox() {
         onValueChange={(next) => setSideTab(next as "order" | "customer")}
         className={desktop ? "" : "border-b p-2"}
       >
-        <TabsList aria-label="Pedido y clienta" className="grid h-auto w-full grid-cols-2">
-          <TabsTrigger value="order" className="min-h-11 sm:min-h-9">
+        <TabsList aria-label="Pedido y clienta" className="grid w-full grid-cols-2 content-center">
+          <TabsTrigger value="order" className="touch:min-h-11">
             Pedido
           </TabsTrigger>
-          <TabsTrigger value="customer" className="min-h-11 sm:min-h-9">
+          <TabsTrigger value="customer" className="touch:min-h-11">
             Clienta
           </TabsTrigger>
         </TabsList>

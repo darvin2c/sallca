@@ -253,7 +253,11 @@ export function PromotionMeta({ promotionId }: { promotionId: string }) {
     refetchInterval: 60_000,
   })
   const [mode, setMode] = useState<"publish" | "ad" | null>(null)
-  const refresh = () => queryClient.invalidateQueries({ queryKey: key })
+  const refresh = () => {
+    // La lista de Anuncios dice lo mismo: al volver a ella ya está al día.
+    void queryClient.invalidateQueries({ queryKey: ["anuncios", store.id] })
+    return queryClient.invalidateQueries({ queryKey: key })
+  }
   const act = useMutation({
     mutationFn: ({
       url,

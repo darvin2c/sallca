@@ -672,6 +672,11 @@ describe("anunciar", () => {
       impressions: 4100,
     })
     expect(view.json.balance.ad.perUnitCents).toBe(Math.round((order!.subtotalCents * 100) / 2000))
+    // En la lista de Anuncios, lo mismo: lo que trajo el anuncio, sin el envío.
+    const list = await call("GET", `${base}/meta/promotions`)
+    expect(
+      (list.json.promotions as Json[]).find((r) => r.promotionId === item.id).ad,
+    ).toMatchObject({ spendCents: 2000, soldCents: order!.subtotalCents })
   })
 
   it("«por cada S/ 1 de anuncio» solo si el gasto viene en la moneda de la tienda", async () => {

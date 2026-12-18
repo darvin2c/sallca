@@ -1073,7 +1073,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué es «Te toca» en Pedidos?",
         a: [
           "En el encabezado de Pedidos, «Te toca» con cuántas cosas te esperan (en el celular, bajo el título). Abre las tarjetas de lo que necesita a una persona; cada una abre el pedido con lo que toca y, al cerrarlo, vuelves a «Te toca» para seguir con la siguiente.",
-          "En la lista, el botón de la columna «Te toca» abre lo mismo. Tocar la fila abre el pedido al lado, con la lista en su lugar; en el celular, abre su página.",
+          "En la lista, el botón de la columna «Te toca» abre lo mismo. Tocar la fila abre el pedido al lado, con la lista en su lugar; en el celular o en una ventana angosta, abre su página.",
         ],
         needs: "sales.handle",
         screen: "pedidos",
@@ -1082,7 +1082,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "pagina-pedido",
         q: "¿Dónde veo todo lo que pasó con un pedido?",
         a: [
-          "En su página: con el pedido abierto, en el menú ⋯, «Ver la página del pedido» (en el celular, toca el pedido en la lista). Arriba dice qué pasa ahora: lo que te toca, con su botón, o que sigue solo. Debajo, los pasos a lo ancho, con quién hizo cada uno y cuándo, y quién moverá el que falta.",
+          "En su página: con el pedido abierto, en el menú ⋯, «Ver la página del pedido» (en el celular o en una ventana angosta, toca el pedido en la lista). Arriba dice qué pasa ahora: lo que te toca, con su botón, o que sigue solo. Debajo, los pasos a lo ancho, con quién hizo cada uno y cuándo, y quién moverá el que falta.",
           "A la izquierda, «El carrito», «El saldo y los pagos» y «La entrega»; a la derecha, «El seguimiento»: cada cosa que pasó con quién la hizo (gestorIA, Sofi, la pasarela o la persona), lo que escribió la clienta en el chat, la captura, cada aviso a la clienta y «Lo que falta». Las correcciones a mano están en el menú ⋯ del encabezado.",
         ],
         needs: "sales.handle",

@@ -66,9 +66,9 @@ function AdsList() {
   const ads = useQuery({
     queryKey: ["anuncios", store.id],
     queryFn: () => api<AdsView>(`/api/stores/${store.id}/meta/promotions`),
-    refetchInterval: 60_000,
   })
-  const failed = list.isError ? list : ads.isError ? ads : null
+  // Con la lista ya a la vista, un corte de red al actualizar no la borra.
+  const failed = list.isError && !list.data ? list : ads.isError && !ads.data ? ads : null
   const adOf = new Map((ads.data?.promotions ?? []).map((row) => [row.promotionId, row]))
   // Una terminada que nunca se publicó ya no se puede anunciar: no ocupa la lista.
   const rows = (list.data ?? [])
@@ -269,7 +269,12 @@ function AdDetail() {
           <ChevronLeft aria-hidden className="size-4" />
           Anuncios
         </Link>
-        <Link to={`/s/${store.id}/promotions?id=${promo.id}`} className={link}>
+        <Link
+          to="/s/$id/promotions"
+          params={{ id: store.id }}
+          search={{ id: promo.id }}
+          className={link}
+        >
           Ver la promoción
           <ChevronRight aria-hidden className="size-4" />
         </Link>

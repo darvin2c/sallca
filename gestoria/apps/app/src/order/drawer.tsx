@@ -42,6 +42,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -218,7 +219,8 @@ const beside = {
 }
 
 export function useOrderDrawerBeside(on: boolean) {
-  useEffect(() => {
+  // Antes de pintar: con `?order=` en la dirección, el pedido sale directo al lado, sin parpadeo.
+  useLayoutEffect(() => {
     if (!on) return
     beside.set(1)
     return () => beside.set(-1)
