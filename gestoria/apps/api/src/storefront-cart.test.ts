@@ -72,11 +72,14 @@ const cartRow = async (id: string) =>
   (await db.ownerDb.select().from(storefrontCart).where(eq(storefrontCart.id, id)))[0]!
 
 /** Un producto con una variante por talla y su stock; devuelve el id de cada variante por talla. */
-async function product(name: string, sizes: Record<string, number>) {
+async function product(name: string, sizes: Record<string, number>, color?: string) {
   const made = await call("POST", `${base}/products`, {
     name,
     listPriceCents: 12900,
-    options: [{ name: "Talla", values: Object.keys(sizes) }],
+    options: [
+      { name: "Talla", values: Object.keys(sizes) },
+      ...(color ? [{ name: "Color", values: [color] }] : []),
+    ],
   })
   expect(made.status, JSON.stringify(made.json)).toBe(201)
   const detail = await call("GET", `${base}/products/${made.json.product.id}`)
@@ -688,7 +691,7 @@ it("al recibir sin adelanto, el pedido queda por enviar y tiene un solo enlace d
     priceCents: 1500,
     acceptsPayOnDelivery: true,
   })
-  const variantId = (await product("Zapatilla a tu puerta", { "41": 3 }))["41"]!
+  const variantId = (await product("Zapatilla a tu puerta", { "41": 3 }, "negra"))["41"]!
   const cart = await newCart()
   await call(
     "PUT",
@@ -727,6 +730,7 @@ it("al recibir sin adelanto, el pedido queda por enviar y tiene un solo enlace d
   const page = await call("GET", `/public/stores/calzadosrosa/orders/${token}`)
   expect(page.status).toBe(200)
   expect(page.json).toMatchObject({ code: order.code, state: "to_ship", totalCents: 14400 })
+  expect(page.json.lines[0]).toMatchObject({ color: "negra" })
   expect(JSON.stringify(page.json)).not.toContain(DELIVERY.address)
   expect((await call("GET", `/public/stores/otratienda/orders/${token}`)).status).toBe(404)
   const links = (actor: typeof STOREFRONT_ACTOR | typeof SOFI_ACTOR, id: string) =>

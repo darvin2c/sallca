@@ -76,6 +76,7 @@ export interface PublicOrderSummary {
     quantity: number
     unitCents: number
     slug?: string | null
+    color?: string | null
   }[]
   subtotalCents?: number
   discountCents?: number
@@ -109,6 +110,19 @@ export interface PublicOrderSummary {
   invoice?: PublicOrderInvoice
   proofs?: PublicOrderProof[]
   manualMethods?: ManualMethodInfo[]
+}
+
+function OrderPhoto({ line }: { line: PublicOrderSummary["lines"][number] }) {
+  const [failed, setFailed] = useState(false)
+  if (!line.slug || failed) {
+    return (
+      <span className="vp-it-ph">
+        <ShoppingBag className="size-6 opacity-30" aria-hidden="true" />
+      </span>
+    )
+  }
+  const query = line.color ? `?color=${encodeURIComponent(line.color)}` : ""
+  return <img src={`/photo/${line.slug}${query}`} alt="" onError={() => setFailed(true)} />
 }
 
 function cn(...parts: (string | false | null | undefined)[]) {
@@ -498,13 +512,7 @@ export function OrderPageView({
         {summary.lines.map((line, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: líneas fijas del pedido
           <div key={i} className="vp-it">
-            {line.slug ? (
-              <img src={`/photo/${line.slug}`} alt="" />
-            ) : (
-              <span className="vp-it-ph">
-                <ShoppingBag className="size-6 opacity-30" aria-hidden="true" />
-              </span>
-            )}
+            <OrderPhoto line={line} />
             <div>
               <b>{line.name}</b>
               <p className="vp-muted">

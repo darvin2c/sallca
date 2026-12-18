@@ -5,6 +5,7 @@ import {
   buyingLines,
   clock,
   colorSoldOut,
+  coverPhoto,
   firstChoice,
   mediaFor,
   needsSize,
@@ -136,6 +137,15 @@ describe("la página del producto en la vitrina", () => {
 
   it("la foto del color elegido va primero", () => {
     expect(mediaFor(page(), "negra").photos.map((f) => f.id)).toEqual(["f2", "f1"])
+  })
+
+  it("una miniatura de compra no presenta la foto de otro color", () => {
+    const { media } = page()
+    expect(coverPhoto(media, "negra")?.id).toBe("f2")
+    expect(coverPhoto(media, "azul")).toBeUndefined()
+    expect(coverPhoto(media, null)?.id).toBe("f1")
+    media.photos[1]!.chosenFor = ["Azul"]
+    expect(coverPhoto(media, "azul")?.id).toBe("f2")
   })
 
   it("sin fotos marcadas de ese color, va primero la que el color eligió (el negro no muestra la marrón)", () => {

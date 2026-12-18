@@ -1,7 +1,7 @@
 import { money } from "@gestoria/app/money"
 import {
   type Choice,
-  mediaFor,
+  coverPhoto,
   type Showcase,
   shownPrice,
   variantOf,
@@ -70,7 +70,7 @@ export function ChangeItemSheet({
 
   const picked = page ? variantOf(page, choice) : undefined
   const shown = page ? shownPrice(page, choice, quantity + otherUnits) : null
-  const photo = page ? mediaFor(page, choice.color).photos[0]?.thumbnail : null
+  const photo = page ? coverPhoto(page.media, choice.color)?.thumbnail : null
   const unitCents = shown?.priceCents ?? line.unitCents ?? 0
   // La misma variante se puede dejar como está, salvo que se haya agotado estando en el carrito.
   const keeps = (id: string) => id === line.variantId && line.problem?.code !== "sold_out"

@@ -5,6 +5,7 @@ import {
   type GatewayMethod,
   paymentAttempt,
   product,
+  productVariant,
   saleOrderLine,
   store,
   storeDeliveryMethod,
@@ -179,6 +180,9 @@ export async function publicOrder(db: Db, link: string, token: string) {
         quantity: saleOrderLine.quantity,
         unitCents: saleOrderLine.unitCents,
         warranty: saleOrderLine.warranty,
+        // La opción del color empieza en cero y los arreglos de PostgreSQL en uno.
+        color: sql<string | null>`case when ${product.webVisible}
+          then (${productVariant.optionValues})[${product.colorOption} + 1] end`,
         slug: sql<
           string | null
         >`case when ${product.webVisible} then coalesce(${product.webSlug}, ${product.id}::text) else null end`,
@@ -187,6 +191,14 @@ export async function publicOrder(db: Db, link: string, token: string) {
       .leftJoin(
         product,
         and(eq(product.storeId, saleOrderLine.storeId), eq(product.id, saleOrderLine.productId)),
+      )
+      .leftJoin(
+        productVariant,
+        and(
+          eq(productVariant.storeId, saleOrderLine.storeId),
+          eq(productVariant.productId, product.id),
+          eq(productVariant.id, saleOrderLine.variantId),
+        ),
       )
       .where(and(eq(saleOrderLine.storeId, order.storeId), eq(saleOrderLine.orderId, order.id)))
       .orderBy(asc(saleOrderLine.position))

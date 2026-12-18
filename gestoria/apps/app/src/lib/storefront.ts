@@ -265,19 +265,33 @@ export function shownPrice(page: Showcase, choice: Choice, quantity = 1) {
   return ofColor.find((v) => !v.promotion) ?? ofColor[0] ?? page.product.variants[0] ?? null
 }
 
-/** Las fotos y el video, con los del color elegido primero (así entra su foto al cambiarlo). */
-export function mediaFor(page: Showcase, color: string | null) {
-  // Primero la que el color eligió como suya («la que manda Sofi»), después las marcadas de ese
-  // color y al final las demás.
-  const mine = <T extends { color: string | null; chosenFor?: string[] }>(items: T[]) => {
-    const chosen = (m: T) => color !== null && (m.chosenFor ?? []).some((c) => same(c, color))
-    const marked = (m: T) => color !== null && !chosen(m) && same(m.color, color)
-    return [
-      ...items.filter(chosen),
-      ...items.filter(marked),
-      ...items.filter((m) => !chosen(m) && !marked(m)),
-    ]
+type ColorMedia = { color: string | null; chosenFor?: string[] }
+
+function mediaRank(item: ColorMedia, color: string | null) {
+  if (color === null || item.chosenFor?.some((c) => same(c, color))) return 0
+  if (same(item.color, color)) return 1
+  return item.color === null && !item.chosenFor?.length ? 2 : 3
+}
+
+/** En la miniatura de compra cabe una foto del color elegido o una general, nunca la de otro color. */
+export function coverPhoto(media: Showcase["media"], color: string | null) {
+  let best: ShowcasePhoto | undefined
+  let rank = 3
+  for (const photo of media.photos) {
+    const priority = mediaRank(photo, color)
+    if (priority < rank) {
+      best = photo
+      rank = priority
+    }
+    if (!rank) break
   }
+  return best
+}
+
+/** La galería sí deja ver todas las fotos y videos, empezando por los del color elegido. */
+export function mediaFor(page: Showcase, color: string | null) {
+  const mine = <T extends ColorMedia>(items: T[]) =>
+    [...items].sort((a, b) => mediaRank(a, color) - mediaRank(b, color))
   return { photos: mine(page.media.photos), videos: mine(page.media.videos) }
 }
 

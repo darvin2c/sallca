@@ -3,8 +3,8 @@ import { ClockBoxes, clockText, remainingText, useFlashLeft } from "@gestoria/ap
 import { brandStyle, SofiOrb } from "@gestoria/app/storefront/frames"
 import {
   type Choice,
+  coverPhoto,
   firstChoice,
-  mediaFor,
   needsSize,
   type Showcase,
   shownPrice,
@@ -229,7 +229,7 @@ function QuickBuySheet({
   const shown = page ? shownPrice(page, choice, quantity + inCart) : null
   const ready = Boolean(picked?.available)
   const full = picked?.available && limit(picked) === 0
-  const photo = page ? mediaFor(page, choice.color).photos[0]?.thumbnail : product.photo?.thumbnail
+  const photo = page ? coverPhoto(page.media, choice.color)?.thumbnail : product.photo?.thumbnail
   const unitCents = shown?.priceCents ?? product.priceCents
   const colLabel = (page?.product.columnLabel ?? "talla").toLowerCase()
   const soldOut = page ? soldOutOf(page, choice) : null

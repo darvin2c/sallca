@@ -1,7 +1,7 @@
 import { money } from "@gestoria/app/money"
 import { clockText, type FlashView, useFlashLeft } from "@gestoria/app/storefront/flash"
 import { brandStyle, SofiOrb } from "@gestoria/app/storefront/frames"
-import { mediaFor, type Showcase, storeFreeFrom } from "@gestoria/app/storefront/lib"
+import { coverPhoto, type Showcase, storeFreeFrom } from "@gestoria/app/storefront/lib"
 import {
   VpFooter,
   VpFreeBar,
@@ -550,7 +550,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
             const page = prodId ? pages[prodId] : undefined
             const v = varId ? page?.product.variants.find((item) => item.id === varId) : undefined
             const photo = page
-              ? (mediaFor(page, v?.color ?? null).photos[0]?.thumbnail ?? null)
+              ? (coverPhoto(page.media, v?.color ?? null)?.thumbnail ?? null)
               : null
             return {
               variantId: varId ?? `${idx}`,
@@ -566,7 +566,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
             const page = l.productId ? pages[l.productId] : undefined
             const v = page?.product.variants.find((item) => item.id === l.variantId)
             const photo = page
-              ? (mediaFor(page, v?.color ?? null).photos[0]?.thumbnail ?? null)
+              ? (coverPhoto(page.media, v?.color ?? null)?.thumbnail ?? null)
               : null
             const formattedVariant = v
               ? [v.color, v.size ? `${page?.product.columnLabel ?? "Talla"} ${v.size}` : null]
@@ -1189,7 +1189,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                           ? page?.product.variants.find((item) => item.id === varId)
                           : undefined
                         const photo = page
-                          ? mediaFor(page, v?.color ?? null).photos[0]?.thumbnail
+                          ? coverPhoto(page.media, v?.color ?? null)?.thumbnail
                           : null
                         return (
                           <div
@@ -1224,7 +1224,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                         const page = line.productId ? pages[line.productId] : undefined
                         const v = page?.product.variants.find((item) => item.id === line.variantId)
                         const photo = page
-                          ? mediaFor(page, v?.color ?? null).photos[0]?.thumbnail
+                          ? coverPhoto(page.media, v?.color ?? null)?.thumbnail
                           : null
                         const detailParts = [
                           v?.size ? v.color : null,
