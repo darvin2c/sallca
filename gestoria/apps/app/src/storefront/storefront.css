@@ -3349,6 +3349,10 @@ html.sofi-open .vp.web .sofi-cab {
   .vp.flow .pie-t .wsp {
     margin: 0;
   }
+  /* La dirección puede ocupar varias líneas. Los enlaces conservan sus palabras completas. */
+  .vp.flow .pie-t > :is(.wsp, span:has(a), :last-child) {
+    flex: none;
+  }
   .vp.flow .volver {
     padding: 0;
   }
@@ -3563,6 +3567,11 @@ html.sofi-open .vp.web .sofi-cab {
     }
     .vp.flow .cat {
       grid-template-columns: repeat(auto-fit, minmax(min(200px, 45%), 1fr));
+    }
+    .vp.flow .pie-t {
+      flex-direction: column;
+      gap: 4px;
+      text-align: center;
     }
     .vp.flow .vp-thumbs {
       order: 1;
