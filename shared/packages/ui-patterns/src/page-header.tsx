@@ -178,7 +178,8 @@ export function PageHeader({
 
   // Si no cabe, en su propia fila.
   const viewsRow = views ? (
-    <div className="order-2 min-w-0 basis-full @5xl/page-header:order-none @5xl/page-header:shrink-0 @5xl/page-header:basis-auto">
+    // En la fila del título no le suman alto: el título queda a la misma altura con pestañas y sin ellas.
+    <div className="order-2 min-w-0 basis-full @5xl/page-header:order-none @5xl/page-header:-my-1 @5xl/page-header:shrink-0 @5xl/page-header:basis-auto">
       {views}
     </div>
   ) : null
