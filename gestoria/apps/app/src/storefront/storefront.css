@@ -3539,6 +3539,62 @@ html.sofi-open .vp.web .sofi-cab {
       padding: 16px 24px;
     }
   }
+  /* Con Sofi abierta, la vitrina se adapta al espacio que le queda. */
+  @container tienda (max-width: 839px) {
+    .vp.flow .c-t {
+      display: none;
+    }
+    .vp.flow .stage,
+    .vp.flow .vp-pdp {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .vp.flow .stage .media {
+      order: 0;
+      min-height: 250px;
+    }
+    .vp.flow .stage .info .vp-row {
+      flex-direction: row;
+      align-items: baseline;
+    }
+    .vp.flow .stage h1 {
+      font-size: 32px;
+    }
+    .vp.flow .cat {
+      grid-template-columns: repeat(auto-fit, minmax(min(200px, 45%), 1fr));
+    }
+    .vp.flow .vp-thumbs {
+      order: 1;
+      flex-direction: row;
+    }
+    .vp.flow .vp-thumbs button {
+      width: 64px;
+    }
+    .vp.flow .vp-side {
+      order: 2;
+      position: static;
+    }
+    .vp.flow .vp-big {
+      height: min(46dvh, 420px);
+      min-height: 240px;
+    }
+    .vp.flow main.co {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .vp.flow main.co > .vp-col:last-child {
+      position: static;
+    }
+  }
+  @container tienda (max-width: 570px) {
+    .vp.flow header.vp-hd {
+      padding-inline: 14px;
+      gap: 8px;
+    }
+    .vp.flow .marca b {
+      font-size: 17px;
+    }
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .vp *,
