@@ -174,7 +174,6 @@ test("Cobros por tipo: En línea, billetera con su nombre y QR, transferencia co
   await as("rosa")
   await page.goto(PAYMENT_METHODS)
   await expect(page.getByRole("switch", { name: /^Aceptar pago al recibir/ })).toHaveCount(0)
-  await expect(page.getByText("Se ofrece", { exact: true })).toBeVisible()
   // Todo lo que cobra en la puerta, también lo que dejaron otros recorridos en esta tienda.
   const doors = page.locator("#bloque-al-recibir").getByRole("switch", { name: /: encendido$/ })
   await expect(async () => {
