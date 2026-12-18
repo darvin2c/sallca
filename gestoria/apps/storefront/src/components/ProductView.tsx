@@ -1,7 +1,7 @@
 import { type Choice, type Showcase, variantOf } from "@gestoria/app/storefront/lib"
 import { ProductPhone } from "@gestoria/app/storefront/product"
 import { useEffect, useState } from "react"
-import { productQuantity } from "../lib/cart"
+import { limitFor, productQuantity } from "../lib/cart"
 import { homeHref } from "../lib/catalog"
 import { choiceOf, choiceQuery } from "../lib/choice"
 import { AddedSheet, Notice, useStorefront, whatsapp } from "./useStorefront"
@@ -61,6 +61,8 @@ export function ProductView({
         page={page}
         choice={choice}
         onChoose={choose}
+        onEdit={dismiss}
+        limit={limitFor(live?.orderCode ? undefined : live?.lines)}
         onWant={(id, quantity = 1) => addProduct(page, id, quantity)}
         onChat={() => chat()}
         onRestock={(prompt) => chat(undefined, prompt)}

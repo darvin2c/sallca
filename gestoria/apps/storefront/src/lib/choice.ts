@@ -16,11 +16,14 @@ export function choiceOf(page: Showcase, params: URLSearchParams, first: Choice)
     page.product.colors.map((c) => c.value),
     "color",
   )
-  // Al filtrar por talla, se muestra un color que sí la tenga. Un enlace con color lo conserva.
+  // La talla abre el precio «desde» del catálogo. Si empatan, se conserva el color inicial.
   if (size && !color) {
     const available = page.product.variants.filter((v) => v.available && v.size === size)
-    if (available.length && !available.some((v) => v.color === first.color))
-      return { color: available[0]!.color, size }
+    let best = available.find((v) => v.color === first.color)
+    for (const v of available) {
+      if (!best || v.priceCents < best.priceCents) best = v
+    }
+    if (best) return { color: best.color, size }
   }
   return { color: color ?? first.color, size }
 }

@@ -29,6 +29,7 @@ import {
   photoColorNotice,
   promotionFor,
   type Showcase,
+  type ShowcaseVariant,
   shownPrice,
   soldOutOf,
   storeFooterInfo,
@@ -45,10 +46,14 @@ import { brandStyle, type SofiMood } from "./frames"
 import { CustomerReturns } from "./returns"
 import { SofiOrb } from "./sofi-orb"
 
+type QuantityLimit = (variant: ShowcaseVariant) => number
+
 export interface ProductPageProps {
   page: Showcase
   choice: Choice
   onChoose: (choice: Choice) => void
+  onEdit?: () => void
+  limit?: QuantityLimit
   /** «Agregar al carrito» con la variante y la cantidad elegidas. */
   onWant?: (variantId: string, quantity?: number) => void
   /** El carrito: cuántos lleva y el total; sin nada, la barra invita a preguntarle a Sofi. */
@@ -763,6 +768,8 @@ export function VpProductOptions({
   quantity,
   onChoose,
   onQuantity,
+  onEdit,
+  limit,
   onChat,
   onGuide,
   sizesRef,
@@ -772,14 +779,28 @@ export function VpProductOptions({
   quantity: number
   onChoose: (choice: Choice) => void
   onQuantity: (next: number) => void
+  onEdit?: () => void
+  limit?: QuantityLimit
   onChat?: () => void
   /** Abre la hoja «Guía de tallas». */
   onGuide?: () => void
   sizesRef?: React.RefObject<HTMLFieldSetElement | null>
 }) {
   const colorGroup = useId()
+  const [adjusted, setAdjusted] = useState(false)
+  const maxFor = (v: ShowcaseVariant | null) =>
+    v?.available ? (limit?.(v) ?? v.left ?? undefined) : undefined
+  const choose = (next: Choice) => {
+    const left = maxFor(variantOf(page, next))
+    const reduce = left != null && left > 0 && quantity > left
+    onEdit?.()
+    onChoose(next)
+    if (reduce) onQuantity(left)
+    setAdjusted(reduce)
+  }
   const { product } = page
   const chosen = variantOf(page, choice)
+  const max = maxFor(chosen)
   const soldOut = soldOutOf(page, choice)
   const colLabel = product.columnLabel ?? "Talla"
   return (
@@ -801,7 +822,7 @@ export function VpProductOptions({
                     name={colorGroup}
                     value={c.value}
                     checked={on}
-                    onChange={() => onChoose({ ...choice, color: c.value })}
+                    onChange={() => choose({ ...choice, color: c.value })}
                   />
                   <span
                     className="pt"
@@ -840,7 +861,7 @@ export function VpProductOptions({
                   className={cn(on && "on")}
                   aria-pressed={on}
                   aria-label={`${colLabel} ${size}${out ? ", agotada" : ""}`}
-                  onClick={() => onChoose({ ...choice, size })}
+                  onClick={() => choose({ ...choice, size })}
                 >
                   {size}
                 </button>
@@ -848,11 +869,13 @@ export function VpProductOptions({
             })}
           </fieldset>
           {product.sections.fit ? <p className="calce">{product.sections.fit}</p> : null}
-          {chosen?.available ? (
+          {max === 0 ? null : chosen?.available ? (
             <p className={cn("quedan", chosen.left ? "pocas" : undefined)}>
-              {chosen.left
-                ? `${chosen.left === 1 ? "Queda 1" : `Quedan ${chosen.left}`} en ${colLabel.toLowerCase()} ${choice.size}`
-                : `Hay en ${colLabel.toLowerCase()} ${choice.size}`}
+              {chosen.left && max !== undefined && max < chosen.left
+                ? `Puedes agregar ${max} más en ${colLabel.toLowerCase()} ${choice.size}`
+                : chosen.left
+                  ? `${chosen.left === 1 ? "Queda 1" : `Quedan ${chosen.left}`} en ${colLabel.toLowerCase()} ${choice.size}`
+                  : `Hay en ${colLabel.toLowerCase()} ${choice.size}`}
             </p>
           ) : soldOut ? (
             // Todo el color agotado: no se pide talla, se dice y se ofrece el aviso.
@@ -870,7 +893,26 @@ export function VpProductOptions({
         </>
       ) : null}
 
-      <VpQuantity quantity={quantity} onQuantity={onQuantity} />
+      {max === 0 ? (
+        <p className="vp-muted" role="status">
+          Ya tienes el máximo disponible de esta opción en el carrito.
+        </p>
+      ) : (
+        <VpQuantity
+          quantity={quantity}
+          max={max}
+          onQuantity={(next) => {
+            onEdit?.()
+            setAdjusted(false)
+            onQuantity(next)
+          }}
+        />
+      )}
+      {adjusted && max !== 0 ? (
+        <p className="vp-muted" role="status">
+          Ajustamos la cantidad a {quantity} por disponibilidad.
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -1006,7 +1048,8 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
   const units = quantity + (cart?.productQuantity ?? 0)
   const shown = shownPrice(page, choice, units)
   const picked = variantOf(page, choice)
-  const readyToAdd = Boolean(picked?.available)
+  const full = picked?.available && props.limit?.(picked) === 0
+  const readyToAdd = Boolean(picked?.available && !full)
   const tier = tierFor(page, choice, units)
   const count = cart?.count ?? 0
   const m = (c: number) => money(c, store.currency)
@@ -1030,16 +1073,18 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
     else onChat?.()
   }
   // Sin tallas nunca se pide talla; con tallas y ninguna elegida, sí.
-  const mainLabel = soldOut
-    ? canNotify
-      ? props.flow
-        ? "Pregúntale a Sofi"
-        : "Avísame cuando vuelva"
-      : "Agotado por ahora"
-    : asksSize && !choice.size
-      ? `Elige tu ${colLabel}`
-      : "No disponible por ahora"
-  const mainClass = cn("vp-btn", soldOut ? "line" : !readyToAdd && "floja")
+  const mainLabel = full
+    ? "Ver carrito"
+    : soldOut
+      ? canNotify
+        ? props.flow
+          ? "Pregúntale a Sofi"
+          : "Avísame cuando vuelva"
+        : "Agotado por ahora"
+      : asksSize && !choice.size
+        ? `Elige tu ${colLabel}`
+        : "No disponible por ahora"
+  const mainClass = cn("vp-btn", soldOut ? "line" : !readyToAdd && !full && "floja")
 
   const triggerAdd = () => {
     const v = variantOf(page, choice)
@@ -1052,7 +1097,7 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
     }
     props.onWant?.(v.id, quantity)
   }
-  const mainAction = soldOut ? notify : triggerAdd
+  const mainAction = full ? onOpenCart : soldOut ? notify : triggerAdd
 
   const said = bubble(page, choice, units)
   // Feliz al elegir su talla o al agregar (como en el prototipo); si no, atenta.
@@ -1245,6 +1290,8 @@ function ProductSurface(props: ProductPageProps & { forceWeb?: boolean }) {
                   quantity={quantity}
                   onChoose={onChoose}
                   onQuantity={setQuantity}
+                  onEdit={props.onEdit}
+                  limit={props.limit}
                   onChat={onChat}
                   onGuide={() => setGuide(true)}
                   sizesRef={sizesRef}

@@ -3,7 +3,6 @@ import { clockText, type FlashView, useFlashLeft } from "@gestoria/app/storefron
 import { brandStyle, SofiOrb } from "@gestoria/app/storefront/frames"
 import { mediaFor, type Showcase, storeFreeFrom } from "@gestoria/app/storefront/lib"
 import {
-  type FreeNote,
   VpFooter,
   VpFreeBar,
   VpHeader,
@@ -14,16 +13,16 @@ import { CustomerReturns, returnsInBrief } from "@gestoria/app/storefront/return
 import { ShoppingBag } from "lucide-react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import {
-  type Cart,
   type CartDelivery,
   type CartLineView,
   type CartPreviewQuote,
   type CartView,
+  cartAmounts,
   changeVariant,
   countOf,
   type DeliveryOption,
-  freeNoteOf,
   hoursText,
+  limitFor,
   orderPath,
   type PaymentOption,
   paymentOptions,
@@ -47,20 +46,6 @@ import { PlacePicker } from "./PlacePicker"
 import { useCart } from "./useCart"
 import "./cart.css"
 
-/** Lo que el servidor cotizó con el lugar ya elegido (o sin lugar que elegir); null si falta. */
-function placedQuote(view: Cart | null | undefined): Cart["quote"] {
-  if (view?.quote) return view.quote
-  const def = view?.defaultQuote
-  return def && def.deliveryCents !== null
-    ? {
-        subtotalCents: def.subtotalCents,
-        deliveryCents: def.deliveryCents,
-        totalCents: def.totalCents ?? def.subtotalCents,
-        freeFromCents: def.freeFromCents,
-      }
-    : null
-}
-
 /**
  * La ficha para «Cambiar» con lo que dijo el servidor de esa línea: la ficha se cargó antes y no
  * sabe que su talla se agotó estando en el carrito, así que no la ofrece como disponible.
@@ -76,13 +61,6 @@ function withLineStock(page: Showcase | undefined, line: CartLineView): Showcase
       ),
     },
   }
-}
-
-/** El envío gratis del carrito: con su lugar, su regla; sin lugar, «gratis desde» sin prometer. */
-function viewFreeNote(view: Cart | null | undefined, storeFree: number | null): FreeNote | null {
-  if (view?.order) return null
-  const quote = placedQuote(view)
-  return freeNoteOf(quote, quote !== null, storeFree)
 }
 
 /**
@@ -105,11 +83,6 @@ function promoSavingOf(lines: CartLineView[]): { name: string | null; cents: num
   if (cents <= 0) return null
   const names = [...new Set(promoted.map((l) => l.promotion?.name ?? null))]
   return { name: names.length === 1 ? (names[0] ?? null) : null, cents }
-}
-
-/** El total todavía no lleva el envío: falta elegir el distrito o la zona. */
-function deliveryPendingOf(view: Cart | null): boolean {
-  return Boolean(view && !view.order && view.lines.length > 0 && !placedQuote(view))
 }
 
 /** En el carrito cada línea de relámpago dice su propia hora (D14): el contador es del servidor. */
@@ -486,13 +459,12 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   }, [link, deliveryKey, deliveryOptionsKey])
 
   // Pedir al servidor (`POST /api/cart/quote`) la cotización cuando cambia método, distrito o zona antes de guardar la entrega.
-  const selectedMethodForQuote = useMemo(() => {
-    const orderable = options?.deliveries.filter((d) => d.orderable) ?? []
-    return orderable.find((d) => d.id === form.deliveryMethodId) ?? orderable[0]
-  }, [options?.deliveries, form.deliveryMethodId])
-  const wantedMethodId = selectedMethodForQuote?.id ?? ""
-  const wantedZone = selectedMethodForQuote?.zoneBy === "zone" ? form.zone : null
-  const wantedDistrict = selectedMethodForQuote?.zoneBy === "district" ? form.district : null
+  const orderableDeliveries = options?.deliveries.filter((d) => d.orderable) ?? []
+  const method =
+    orderableDeliveries.find((d) => d.id === form.deliveryMethodId) ?? orderableDeliveries[0]
+  const wantedMethodId = method?.id ?? ""
+  const wantedZone = method?.zoneBy === "zone" ? form.zone : null
+  const wantedDistrict = method?.zoneBy === "district" ? form.district : null
   const linesSignature = useMemo(
     () => (data?.lines ?? []).map((l) => `${l.variantId}:${l.quantity}`).join(","),
     [data?.lines],
@@ -542,6 +514,22 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   ])
 
   const storeFree = storeFreeFrom(store)
+  const pending = data?.order ?? null
+  const matchingPreview =
+    [previewQuote, data?.defaultQuote].find(
+      (q) =>
+        q &&
+        q.deliveryMethodId === wantedMethodId &&
+        q.zone === wantedZone &&
+        q.district === wantedDistrict,
+    ) ?? null
+  // Al borrar el distrito no se vuelve a cobrar en pantalla el envío del lugar anterior.
+  const activeQuote = open && (editingDelivery || !data?.quote) ? matchingPreview : undefined
+  const amounts = useMemo(
+    () => cartAmounts(data, storeFree, activeQuote),
+    [data, storeFree, activeQuote],
+  )
+  const { subtotalCents, discountCents, deliveryCents, totalCents, free: freeNote } = amounts
   const holdHours = options?.holdHours ?? store.holdHours ?? 24
 
   // Emitir estado enriquecido (`cartLive`) para portada, producto y panel de Sofi.
@@ -612,33 +600,10 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
 
   useEffect(() => {
     if (!cart.loaded) return
-    const sub = data?.subtotalCents ?? null
-    // Lo que la clienta tiene elegido en pantalla (aunque no lo haya guardado): la misma cotización
-    // del servidor que ve el carrito, para que Sofi y la portada digan el mismo total.
-    const shown =
-      !data?.order && previewQuote && (editingDelivery || !data?.quote) ? previewQuote : null
-    const shownPlaced =
-      shown && shown.deliveryCents !== null
-        ? {
-            subtotalCents: shown.subtotalCents,
-            deliveryCents: shown.deliveryCents,
-            totalCents: shown.totalCents ?? shown.subtotalCents,
-            freeFromCents: shown.freeFromCents,
-          }
-        : null
-    const free = shownPlaced
-      ? freeNoteOf(shownPlaced, true, storeFree)
-      : viewFreeNote(data, storeFree)
     const detail: CartLiveDetail = {
       store: link,
       count,
-      totalCents:
-        data?.order?.totalCents ??
-        shownPlaced?.totalCents ??
-        data?.quote?.totalCents ??
-        data?.defaultQuote?.totalCents ??
-        sub,
-      deliveryPending: !shownPlaced && deliveryPendingOf(data ?? null),
+      ...amounts,
       currency: data?.currency ?? store.currency,
       cartOpen: open,
       holdHours,
@@ -648,7 +613,6 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         data?.order?.customerName || data?.delivery?.customerName?.split(/\s+/)[0] || null,
       orderCode: data?.order?.code ?? null,
       orderUrl: data?.order?.url ?? null,
-      free,
       lines: liveLines,
     }
     const tell = () =>
@@ -664,14 +628,12 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     count,
     heldUntil,
     data,
-    editingDelivery,
+    amounts,
     holdHours,
     link,
     liveLines,
     open,
-    previewQuote,
     store.currency,
-    storeFree,
   ])
 
   const adding = useRef(false)
@@ -690,7 +652,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         adding.current = false
         const showCart = Boolean(detail.openCart || prob?.code === "ORDER_OPEN")
         const line = now?.cart.lines.find((l) => l.variantId === detail.variantId)
-        const sub = now?.cart.subtotalCents ?? null
+        const updated = cartAmounts(now?.cart, storeFree)
         const addedDetail: AddedResultDetail = {
           store: link,
           ok,
@@ -698,13 +660,9 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
           productName: line?.productName ?? detail.productName,
           variantName: line?.variantName ?? null,
           quantity: line?.quantity ?? detail.quantity,
-          totalCents:
-            now?.cart.order?.totalCents ??
-            now?.cart.quote?.totalCents ??
-            now?.cart.defaultQuote?.totalCents ??
-            sub,
-          deliveryPending: deliveryPendingOf(now?.cart ?? null),
-          free: viewFreeNote(now?.cart ?? null, storeFree),
+          totalCents: updated.totalCents,
+          deliveryPending: updated.deliveryPending,
+          free: updated.free,
           problem: ok ? null : (prob?.message ?? "No pudimos agregar ese producto."),
         }
         window.dispatchEvent(
@@ -785,56 +743,13 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
 
   const currency = data?.currency ?? store.currency
   const m = (cents: number) => money(cents, currency)
-  const orderableDeliveries = options?.deliveries.filter((d) => d.orderable) ?? []
-  const method =
-    orderableDeliveries.find((d) => d.id === form.deliveryMethodId) ?? orderableDeliveries[0]
   const districts = method?.zones.flatMap((z) => z.districts.map((d) => ({ ...d, zone: z }))) ?? []
 
-  const pending = data?.order ?? null
-  const currentZone = method?.zoneBy === "zone" ? form.zone : null
-  const currentDistrict = method?.zoneBy === "district" ? form.district : null
-  const matchingPreview =
-    previewQuote &&
-    method &&
-    previewQuote.deliveryMethodId === method.id &&
-    previewQuote.zone === currentZone &&
-    previewQuote.district === currentDistrict
-      ? previewQuote
-      : data?.defaultQuote &&
-          method &&
-          data.defaultQuote.deliveryMethodId === method.id &&
-          data.defaultQuote.zone === currentZone &&
-          data.defaultQuote.district === currentDistrict
-        ? data.defaultQuote
-        : null
-
-  const activeQuote = !editingDelivery && data?.quote ? data.quote : matchingPreview
-
-  const subtotalCents = pending
-    ? (pending.subtotalCents ?? null)
-    : (activeQuote?.subtotalCents ?? data?.subtotalCents ?? null)
-  const discountCents = pending?.discountCents ?? 0
-  const deliveryCents = pending ? pending.deliveryCents : (activeQuote?.deliveryCents ?? null)
-  const totalCents = pending
-    ? pending.totalCents
-    : (activeQuote?.totalCents ?? data?.subtotalCents ?? null)
   // Sin el distrito o la zona, el total todavía no lleva el envío: se dice, no se esconde.
   const totalText =
     totalCents === null
       ? "—"
       : `${m(totalCents)}${!pending && deliveryCents === null ? " + envío" : ""}`
-
-  // Con el lugar ya cotizado (o una entrega sin zonas), su regla; sin lugar, «gratis desde».
-  const placedPreview =
-    activeQuote && activeQuote.deliveryCents !== null
-      ? {
-          subtotalCents: activeQuote.subtotalCents,
-          deliveryCents: activeQuote.deliveryCents,
-          totalCents: activeQuote.totalCents ?? activeQuote.subtotalCents,
-          freeFromCents: activeQuote.freeFromCents,
-        }
-      : null
-  const freeNote = pending ? null : freeNoteOf(placedPreview, placedPreview !== null, storeFree)
 
   // Lo que ahorra con las promociones de hoy (precio de lista menos el que da el servidor).
   const promoSaving = pending ? null : promoSavingOf(data?.lines ?? [])
@@ -1807,11 +1722,13 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       {changingLine ? (
         <ChangeItemSheet
           line={changingLine}
+          limit={limitFor(data?.lines, changingLine.variantId)}
           otherUnits={Math.max(
             0,
             productQuantity(data?.lines, changingLine.productId) - changingLine.quantity,
           )}
           error={cart.problem?.message}
+          onEdit={clearProblem}
           page={changePage}
           currency={currency}
           busy={busy}

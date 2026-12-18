@@ -426,7 +426,12 @@ async function checkLinesIn(tx: Db, storeId: string, lines: StorefrontCartLine[]
             { code: "sold_out", message: "Se acaba de agotar: cámbialo o quítalo" }
           : {
               code: "not_enough",
-              message: row.stock <= FEW ? `Quedan ${row.stock}` : "No hay tantas: elige menos",
+              message:
+                row.stock === 1
+                  ? "Queda 1 unidad"
+                  : row.stock <= FEW
+                    ? `Quedan ${row.stock} unidades`
+                    : "No hay tantas. Elige menos unidades.",
             },
     }
   })

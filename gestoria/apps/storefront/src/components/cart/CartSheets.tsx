@@ -9,7 +9,13 @@ import {
 import { focusSizes, VpProductOptions, VpQuantity, VpSheet } from "@gestoria/app/storefront/product"
 import { ShoppingBag } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { type CartLineView, centsOf, MAX_QUANTITY, type PaymentOption } from "../../lib/cart"
+import {
+  type CartLineView,
+  centsOf,
+  type limitFor,
+  MAX_QUANTITY,
+  type PaymentOption,
+} from "../../lib/cart"
 import { cleanRuc, type InvoiceDraft, isValidRuc, validateInvoiceForm } from "../../lib/invoice"
 
 function cn(...parts: (string | false | null | undefined)[]) {
@@ -20,22 +26,26 @@ function cn(...parts: (string | false | null | undefined)[]) {
 export function ChangeItemSheet({
   line,
   otherUnits,
+  limit,
   page,
   currency,
   busy,
   onClose,
   onSave,
+  onEdit,
   onRemove,
   error,
   onChat,
 }: {
   line: CartLineView
   otherUnits: number
+  limit: ReturnType<typeof limitFor>
   page: Showcase | undefined
   currency: string
   busy: boolean
   onClose: () => void
   onSave: (toVariantId: string, quantity: number) => void
+  onEdit: () => void
   onRemove: () => void
   error?: string
   onChat: () => void
@@ -64,6 +74,7 @@ export function ChangeItemSheet({
   const unitCents = shown?.priceCents ?? line.unitCents ?? 0
   // La misma variante se puede dejar como está, salvo que se haya agotado estando en el carrito.
   const keeps = (id: string) => id === line.variantId && line.problem?.code !== "sold_out"
+  const full = picked?.available && limit(picked) === 0
   const ready = page ? Boolean(picked && (picked.available || keeps(picked.id))) : true
 
   return (
@@ -94,6 +105,8 @@ export function ChangeItemSheet({
           quantity={quantity}
           onChoose={setChoice}
           onQuantity={setQuantity}
+          onEdit={onEdit}
+          limit={limit}
           onChat={() => {
             onClose()
             onChat()
@@ -101,7 +114,14 @@ export function ChangeItemSheet({
           sizesRef={sizesRef}
         />
       ) : (
-        <VpQuantity quantity={quantity} onQuantity={setQuantity} max={MAX_QUANTITY} />
+        <VpQuantity
+          quantity={quantity}
+          onQuantity={(next) => {
+            onEdit()
+            setQuantity(next)
+          }}
+          max={MAX_QUANTITY}
+        />
       )}
 
       {error ? (
@@ -113,7 +133,7 @@ export function ChangeItemSheet({
         <button
           type="button"
           className={cn("vp-btn", !ready && "floja")}
-          disabled={busy}
+          disabled={busy || full}
           onClick={() => {
             if (page) {
               if (!picked || (!picked.available && !keeps(picked.id))) {

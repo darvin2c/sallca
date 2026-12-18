@@ -94,6 +94,9 @@ export interface CartLiveDetail {
   count: number
   totalCents: number | null
   currency: string
+  subtotalCents: number | null
+  deliveryCents: number | null
+  discountCents: number
   cartOpen: boolean
   holdHours: number
   heldUntil: string | null

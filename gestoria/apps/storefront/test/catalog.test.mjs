@@ -190,6 +190,25 @@ test("la talla del catálogo abre un color disponible sin sustituir un color exp
   })
 })
 
+test("la talla abre el precio anunciado y respeta la elección de color", () => {
+  const first = { color: "blanca", size: null }
+  const item = {
+    ...page,
+    product: {
+      ...page.product,
+      variants: [
+        { color: "blanca", size: "38", priceCents: 10320, available: true },
+        { color: "negra", size: "38", priceCents: 7120, available: true },
+        { color: "azul", size: "38", priceCents: 6000, available: false },
+      ],
+    },
+  }
+  assert.equal(choiceOf(item, new URLSearchParams("size=38"), first).color, "negra")
+  assert.equal(choiceOf(item, new URLSearchParams("size=38&color=blanca"), first).color, "blanca")
+  item.product.variants[0].priceCents = 7120
+  assert.equal(choiceOf(item, new URLSearchParams("size=38"), first).color, "blanca")
+})
+
 test("la tarjeta y las ofertas corresponden a la talla elegida sin cambiar el catálogo", () => {
   const item = product({
     sizes: ["M", "L"],

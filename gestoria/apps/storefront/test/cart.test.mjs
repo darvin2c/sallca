@@ -2,11 +2,13 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import {
   addLine,
+  cartAmounts,
   centsOf,
   changeVariant,
   freeDelivery,
   freeNoteOf,
   hoursText,
+  limitFor,
   orderPath,
   paymentOptions,
   placePriceText,
@@ -20,6 +22,31 @@ const lines = [
   { variantId: "a", quantity: 1 },
   { variantId: "b", quantity: 19 },
 ]
+
+test("el límite descuenta solo lo que ya lleva de esa variante, salvo al editarla", () => {
+  const last = { id: "a", left: 1 }
+  assert.equal(limitFor()(last), 1)
+  assert.equal(limitFor(lines)(last), 0)
+  assert.equal(limitFor(lines)({ id: "a", left: 3 }), 2)
+  assert.equal(limitFor(lines)({ id: "b", left: null }), 1)
+  assert.equal(limitFor(lines, "a")(last), 1)
+  assert.equal(limitFor(lines, "a")({ id: "b", left: null }), 1)
+})
+
+test("al cambiar el distrito, Sofi y el carrito muestran solo el envío de la nueva cotización", () => {
+  const quote = { subtotalCents: 7120, deliveryCents: 1200, totalCents: 8320, freeFromCents: null }
+  const cart = { lines, order: null, subtotalCents: 7120, quote }
+  assert.equal(cartAmounts(cart, null).totalCents, 8320)
+  const pending = cartAmounts(cart, null, null)
+  assert.equal(pending.deliveryCents, null)
+  assert.equal(pending.deliveryPending, true)
+  assert.equal(pending.totalCents, 7120)
+  const next = { ...quote, deliveryCents: 1500, totalCents: 8620 }
+  assert.equal(cartAmounts(cart, null, next).totalCents, 8620)
+  assert.equal(totalOf({ ...cart, quote: null, defaultQuote: next }), 8620)
+  const order = { ...quote, discountCents: 500, totalCents: 7820 }
+  assert.equal(cartAmounts({ ...cart, order }, null, next).totalCents, 7820)
+})
 
 test("una variante no se repite y no pasa de 20", () => {
   assert.deepEqual(addLine(lines, { variantId: "b", quantity: 5 })[1], {

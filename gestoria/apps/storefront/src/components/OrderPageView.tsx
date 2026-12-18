@@ -994,7 +994,7 @@ export function OrderPageView({
       </div>
 
       {showPayBar ? (
-        <div className="vp-bar sf-pay-bar">
+        <section className="vp-bar sf-pay-bar" aria-label="Total y pago">
           <button
             type="button"
             className="sofi-tap salta"
@@ -1008,7 +1008,7 @@ export function OrderPageView({
             <b className="disp">{m(summary.payNowCents)}</b>
           </span>
           {actions(true)}
-        </div>
+        </section>
       ) : null}
 
       {/* Formulario oculto de respaldo para que Culqi/Izipay puedan reenviar «Pagar ahora» si hace falta */}

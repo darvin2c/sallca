@@ -219,6 +219,15 @@ export interface CartLineInput {
   quantity: number
 }
 
+/** Al editar se reemplaza la línea original. Las demás se suman si coinciden en la variante. */
+export function limitFor(lines?: readonly CartLineInput[], replacing?: string) {
+  return (variant: { id: string; left: number | null }) => {
+    const other =
+      variant.id === replacing ? 0 : (lines?.find((l) => l.variantId === variant.id)?.quantity ?? 0)
+    return Math.max(0, (variant.left ?? MAX_QUANTITY) - other)
+  }
+}
+
 const clamp = (quantity: number) => Math.min(MAX_QUANTITY, Math.max(1, quantity))
 
 /** Las líneas como se mandan: se reemplazan enteras. */
@@ -281,9 +290,34 @@ export const countOf = (cart: Cart | null): number =>
  */
 export const holdWords = (hours: number): string => (hours === 1 ? "1 hora" : `${hours} horas`)
 
-/** El total que dio el servidor (del pedido, de la cotización o del subtotal de líneas). */
-export const totalOf = (cart: Cart | null): number | null =>
-  cart?.order?.totalCents ?? cart?.quote?.totalCents ?? cart?.subtotalCents ?? null
+/**
+ * El carrito, la ficha y Sofi comparten el mismo desglose del servidor. Al cambiar el lugar se
+ * pasa su nueva cotización o null mientras falta elegirlo. El pedido ya confirmado tiene prioridad.
+ */
+export function cartAmounts(
+  cart: Cart | null | undefined,
+  storeFromCents: number | null,
+  quote: Cart["quote"] | CartPreviewQuote = cart?.quote ?? cart?.defaultQuote ?? null,
+) {
+  const order = cart?.order
+  const placed =
+    quote && quote.deliveryCents !== null && quote.totalCents !== null
+      ? { ...quote, deliveryCents: quote.deliveryCents, totalCents: quote.totalCents }
+      : null
+  const subtotalCents = order
+    ? (order.subtotalCents ?? null)
+    : (quote?.subtotalCents ?? cart?.subtotalCents ?? null)
+  return {
+    subtotalCents,
+    discountCents: order?.discountCents ?? 0,
+    deliveryCents: order?.deliveryCents ?? placed?.deliveryCents ?? null,
+    totalCents: order?.totalCents ?? placed?.totalCents ?? subtotalCents,
+    deliveryPending: Boolean(!order && cart?.lines?.length && !placed),
+    free: order ? null : freeNoteOf(placed, placed !== null, storeFromCents),
+  }
+}
+
+export const totalOf = (cart: Cart | null): number | null => cartAmounts(cart, null).totalCents
 
 /**
  * Lo que se dice del envío gratis, siempre con lo que dio el servidor: «gratis» o «te faltan» solo

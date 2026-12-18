@@ -26,7 +26,7 @@ import {
 } from "@gestoria/app/storefront/product"
 import { ChevronDown, ChevronLeft, ChevronRight, ShoppingBag, X, Zap } from "lucide-react"
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react"
-import { productQuantity } from "../lib/cart"
+import { limitFor, productQuantity } from "../lib/cart"
 import {
   type Catalog,
   type CatalogProduct,
@@ -170,20 +170,26 @@ function QuickBuySheet({
   product,
   preferredSize,
   inCart,
+  limit,
+  onOpenCart,
   adding,
   notice,
   currency,
   onClose,
+  onEdit,
   onAdd,
   onChat,
 }: {
   product: CatalogProduct
   preferredSize: string
   inCart: number
+  limit: ReturnType<typeof limitFor>
+  onOpenCart: () => void
   adding: boolean
   notice: string | null
   currency: string
   onClose: () => void
+  onEdit: () => void
   onAdd: (page: Showcase, variantId: string, quantity: number) => void
   onChat: (productId: string, prompt?: string) => void
 }) {
@@ -222,6 +228,7 @@ function QuickBuySheet({
   const picked = page ? variantOf(page, choice) : undefined
   const shown = page ? shownPrice(page, choice, quantity + inCart) : null
   const ready = Boolean(picked?.available)
+  const full = picked?.available && limit(picked) === 0
   const photo = page ? mediaFor(page, choice.color).photos[0]?.thumbnail : product.photo?.thumbnail
   const unitCents = shown?.priceCents ?? product.priceCents
   const colLabel = (page?.product.columnLabel ?? "talla").toLowerCase()
@@ -267,6 +274,8 @@ function QuickBuySheet({
               quantity={quantity}
               onChoose={setChoice}
               onQuantity={setQuantity}
+              onEdit={onEdit}
+              limit={limit}
               onChat={() => {
                 onClose()
                 onChat(product.id)
@@ -285,6 +294,10 @@ function QuickBuySheet({
               disabled={adding}
               className={cn("vp-btn", soldOut ? "line" : !ready && "floja")}
               onClick={() => {
+                if (full) {
+                  onOpenCart()
+                  return
+                }
                 if (soldOut) {
                   onClose()
                   onChat(
@@ -303,9 +316,11 @@ function QuickBuySheet({
             >
               {adding
                 ? "Agregando…"
-                : ready
-                  ? `Agregar al carrito · ${money(unitCents * quantity, currency)}`
-                  : idleLabel}
+                : full
+                  ? "Ver carrito"
+                  : ready
+                    ? `Agregar al carrito · ${money(unitCents * quantity, currency)}`
+                    : idleLabel}
             </button>
           </div>
         </>
@@ -800,9 +815,12 @@ export function CatalogView({
           <QuickBuySheet
             product={quickProduct}
             preferredSize={filters.size}
+            onOpenCart={openCart}
+            limit={limitFor(live?.orderCode ? undefined : live?.lines)}
             inCart={live?.orderCode ? 0 : productQuantity(live?.lines, quickProduct.id)}
             adding={adding}
             notice={notice}
+            onEdit={dismiss}
             currency={store.currency}
             onClose={() => {
               setQuickProduct(null)

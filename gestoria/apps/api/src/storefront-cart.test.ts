@@ -331,6 +331,7 @@ describe("cambiar de talla sin stock", () => {
       cart.key,
     )
     expect(tooMany.status).toBe(400)
+    expect(tooMany.json.error.message).toBe("Quedan 2 unidades")
     const row = await cartRow(cart.id)
     expect(row.lines).toEqual([{ variantId: sizes["38"], quantity: 1 }])
     expect(row.version).toBe(2)
@@ -381,6 +382,7 @@ describe("cambiar de talla sin stock", () => {
       cart.key,
     )
     expect(raise.status).toBe(400)
+    expect(raise.json.error.message).toBe("Queda 1 unidad")
     expect((await cartRow(cart.id)).version).toBe(3)
   })
 })

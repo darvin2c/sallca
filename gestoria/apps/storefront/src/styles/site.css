@@ -354,8 +354,37 @@ html:has(.flow .vp-scrim[open]) body {
     white-space: nowrap;
   }
 }
+/* Los enlaces de la política siguen al alcance aunque el detalle de la compra esté plegado. */
+.vp.flow .pie-t a.underline {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 4px;
+  text-underline-offset: 3px;
+}
+
 /* La respuesta visual no espera a la animación ni mueve los controles contiguos. */
 @media (prefers-reduced-motion: no-preference) {
+  /* Ambas páginas participan en la navegación. Solo se anima el paso entre catálogo y ficha. */
+  @view-transition {
+    navigation: auto;
+  }
+  .vp.flow:has(.vit, .pp) .vp-hd {
+    view-transition-name: cabecera-tienda;
+  }
+  ::view-transition-group(root),
+  ::view-transition-group(cabecera-tienda) {
+    animation-duration: 180ms;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+  html:not(:has(.vit, .pp)),
+  html.cart-open {
+    view-transition-name: none;
+  }
+  html:not(:has(.vit, .pp))::view-transition-group(*),
+  html.cart-open::view-transition-group(*) {
+    animation-duration: 0s;
+  }
   .vp.flow :is(button, .vp-btn, .cats a, .sf-applied a) {
     transition:
       transform 170ms cubic-bezier(0.2, 0.8, 0.25, 1),

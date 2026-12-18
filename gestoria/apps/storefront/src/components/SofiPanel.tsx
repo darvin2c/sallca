@@ -391,6 +391,26 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
                     ) : null}
                   </div>
                 ))}
+              {live.lines.length > 1 &&
+              live.subtotalCents !== null &&
+              (live.discountCents > 0 || live.deliveryCents) ? (
+                <div className="vp-row">
+                  <span>Productos</span>
+                  <span>{money(live.subtotalCents, live.currency)}</span>
+                </div>
+              ) : null}
+              {live.discountCents > 0 ? (
+                <div className="vp-row">
+                  <span>Oferta de Sofi</span>
+                  <span>−{money(live.discountCents, live.currency)}</span>
+                </div>
+              ) : null}
+              {live.deliveryCents !== null && live.deliveryCents > 0 ? (
+                <div className="vp-row">
+                  <span>Envío</span>
+                  <span>{money(live.deliveryCents, live.currency)}</span>
+                </div>
+              ) : null}
               {live.cartOpen ? (
                 <div className="vp-row">
                   <span>{live.deliveryPending ? "Subtotal" : "Total"}</span>
