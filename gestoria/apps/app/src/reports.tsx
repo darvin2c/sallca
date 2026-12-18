@@ -313,24 +313,24 @@ function PromotionsReport() {
               <table className="w-full text-sm">
                 <thead className="bg-surface-muted text-xs text-muted-foreground">
                   <tr>
-                    <th scope="col" className="px-4 py-2 text-left font-semibold">
+                    <th scope="col" className="px-4 py-2 text-left font-medium">
                       Promoción
                     </th>
-                    <th scope="col" className="px-4 py-2 text-right font-semibold">
+                    <th scope="col" className="px-4 py-2 text-right font-medium">
                       Pedidos
                     </th>
-                    <th scope="col" className="px-4 py-2 text-right font-semibold">
+                    <th scope="col" className="px-4 py-2 text-right font-medium">
                       Vendido
                     </th>
                     {seesCosts ? (
                       <>
-                        <th scope="col" className="px-4 py-2 text-right font-semibold">
+                        <th scope="col" className="px-4 py-2 text-right font-medium">
                           Dejaste de cobrar
                         </th>
-                        <th scope="col" className="px-4 py-2 text-right font-semibold">
+                        <th scope="col" className="px-4 py-2 text-right font-medium">
                           Te quedó
                         </th>
-                        <th scope="col" className="px-4 py-2 text-right font-semibold">
+                        <th scope="col" className="px-4 py-2 text-right font-medium">
                           Antes, sin promo
                         </th>
                       </>
@@ -445,7 +445,7 @@ function Table({
                 <th
                   key={h}
                   scope="col"
-                  className={`px-4 py-2 font-semibold ${i ? "text-right" : "text-left"}`}
+                  className={`px-4 py-2 font-medium ${i ? "text-right" : "text-left"}`}
                 >
                   {h}
                 </th>

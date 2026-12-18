@@ -1021,7 +1021,7 @@ function CampaignsTab({ view }: { view: ArgosView }) {
           description={`${money(t.soldCents, cur)} en pedidos pagados`}
         />
       </section>
-      <DataTable table={table} onRowClick={(row) => setOpen(row.action)} />
+      <DataTable dense table={table} onRowClick={(row) => setOpen(row.action)} />
       <p className="text-xs text-muted-foreground">
         Las últimas 4 semanas. Una venta de la campaña es un pedido de esa clienta pagado en los 7
         días después del mensaje de Sofi; lo pedido y sin pagar no suma. Es para medir.

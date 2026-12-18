@@ -477,13 +477,13 @@ function PartsIndex({
                         <span className="shrink-0 font-medium sm:w-48 xl:w-auto xl:min-w-36">
                           {item.label}
                         </span>
-                        {/* En el teléfono la línea se parte en dos y no se corta a la mitad. */}
+                        {/* La línea se parte en dos y no se corta a la mitad. */}
                         {line ? (
-                          <span className="min-w-0 text-sm break-words text-muted-foreground max-sm:line-clamp-2 sm:truncate">
+                          <span className="min-w-0 text-sm break-words text-muted-foreground line-clamp-2">
                             {line.summary}
                           </span>
                         ) : PLAIN_SUMMARY[item.id] ? (
-                          <span className="min-w-0 text-sm break-words text-muted-foreground max-sm:line-clamp-2 sm:truncate">
+                          <span className="min-w-0 text-sm break-words text-muted-foreground line-clamp-2">
                             {PLAIN_SUMMARY[item.id]}
                           </span>
                         ) : null}

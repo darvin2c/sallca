@@ -206,7 +206,12 @@ export function CatalogPage() {
         header: "Foto",
         meta: { view: { role: "media" } },
         cell: ({ row }) => (
-          <Photo storeId={store.id} photoId={row.original.photoId} alt="" className="size-11" />
+          <Photo
+            storeId={store.id}
+            photoId={row.original.photoId}
+            alt=""
+            className="size-11 md:size-9"
+          />
         ),
       },
       {
@@ -391,7 +396,7 @@ export function CatalogPage() {
       ) : null}
 
       {catalog.isPending ? (
-        <DataTableSkeleton columnCount={7} rowCount={4} label="Cargando el catálogo" />
+        <DataTableSkeleton dense columnCount={7} rowCount={4} label="Cargando el catálogo" />
       ) : null}
       {catalog.isError ? (
         <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />
@@ -414,6 +419,7 @@ export function CatalogPage() {
       ) : null}
       {products.length > 0 ? (
         <DataTable
+          dense
           table={table}
           isFetching={catalog.isFetching}
           onRowClick={(item) =>

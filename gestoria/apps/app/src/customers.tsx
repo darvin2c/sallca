@@ -407,6 +407,7 @@ export function CustomersIndex() {
         ) : null}
         {customers.length > 0 ? (
           <DataTable
+            dense
             table={table}
             isFetching={list.isFetching && !list.isPending}
             onRowClick={(c) =>
@@ -439,7 +440,7 @@ export function CustomersIndex() {
 
 /** Lo que se ve mientras llega la lista: la tabla (o las filas, en el teléfono) en su lugar. */
 function CustomersSkeleton() {
-  return <DataTableSkeleton columnCount={7} rowCount={6} label="Cargando clientes…" />
+  return <DataTableSkeleton dense columnCount={7} rowCount={6} label="Cargando clientes…" />
 }
 
 /**

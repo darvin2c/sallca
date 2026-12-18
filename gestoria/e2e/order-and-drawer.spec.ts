@@ -170,6 +170,13 @@ test("la fila abre el pedido al lado y de ahí su página; «Confirmar el pago»
   await expect(row).toBeVisible()
   await noSideScroll(page)
   await shot(page, "pedido-al-lado-escritorio")
+  // Con el teclado también: Escape lo cierra, el foco vuelve a su pedido y Enter lo abre otra vez.
+  const link = row.getByRole("link", { name: `${orders.carla.number} · Carla Cajón` })
+  await page.keyboard.press("Escape")
+  await expect(beside).toHaveCount(0)
+  await expect(link).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(beside).toBeVisible()
   await beside.getByRole("button", { name: /^Más: corregir el pedido/ }).click()
   await page.getByRole("menuitem", { name: "Ver la página del pedido" }).click()
   await expect(page).toHaveURL(new RegExp(`/orders/${orders.carla.id}$`))

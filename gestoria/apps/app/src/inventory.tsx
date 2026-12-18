@@ -347,7 +347,12 @@ export function InventoryPage() {
         </Button>
       </div>
       {movements.isPending ? (
-        <DataTableSkeleton columnCount={costs ? 7 : 5} rowCount={5} label="Cargando el kardex" />
+        <DataTableSkeleton
+          dense
+          columnCount={costs ? 7 : 5}
+          rowCount={5}
+          label="Cargando el kardex"
+        />
       ) : null}
       {movements.isError ? (
         <ErrorState error={movements.error} onRetry={() => void movements.refetch()} />
@@ -367,7 +372,7 @@ export function InventoryPage() {
       ) : null}
       {rows.length > 0 ? (
         <>
-          <DataTable table={table} isFetching={movements.isFetching} />
+          <DataTable dense table={table} isFetching={movements.isFetching} />
           <p className="text-xs text-muted-foreground">
             Del más nuevo al más viejo.
             {data?.more

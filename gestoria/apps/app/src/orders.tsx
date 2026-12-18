@@ -12,7 +12,7 @@ import {
   ViewTabs,
 } from "@shared/ui-patterns"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import { useNavigate, useSearch } from "@tanstack/react-router"
+import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table"
 import {
   Banknote,
@@ -179,6 +179,36 @@ function Stage({ order }: { order: OrderRow }) {
   )
 }
 
+/** Desde qué ancho el pedido cabe al lado de la lista. */
+const BESIDE = "(min-width: 1280px)"
+
+const orderLinkId = (id: string) => `order-${id}`
+
+/**
+ * El número y la clienta son el enlace del pedido: con Tab se llega, Enter lo abre donde lo abre la
+ * fila (al lado, o su página si no cabe) y se puede abrir en otra pestaña.
+ */
+function OrderLink({ order }: { order: OrderRow }) {
+  const { store } = useStoreContext()
+  const drawer = useOrderDrawer()
+  return (
+    <Link
+      id={orderLinkId(order.id)}
+      to="/s/$id/orders/$orderId"
+      params={{ id: store.id, orderId: order.id }}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        if (!window.matchMedia(BESIDE).matches) return
+        event.preventDefault()
+        drawer.open(order.id)
+      }}
+      className="truncate rounded-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-3 focus-visible:ring-ring/40"
+    >
+      {order.number} · {order.customerName}
+    </Link>
+  )
+}
+
 /** El botón de lo que toca en una fila: abre el cajón del pedido, nunca actúa solo. */
 function TaskButton({ order, row }: { order: OrderRow; row?: boolean }) {
   const { store } = useStoreContext()
@@ -220,7 +250,7 @@ export function OrdersPage() {
   const search = ordersSearch(raw)
   const view = (search.view as OrderView | undefined) ?? "open"
   const [adding, setAdding] = useState(false)
-  const beside = useMediaQuery("(min-width: 1280px)")
+  const beside = useMediaQuery(BESIDE)
   useOrderDrawerBeside(beside)
   const query = new URLSearchParams({ view })
   for (const key of LIST_KEYS)
@@ -306,7 +336,7 @@ export function OrdersPage() {
         // En el celular la foto va dentro de la tarjeta (el título), no aparte.
         meta: { view: isMobile ? { tableOnly: true } : { role: "media" } },
         cell: ({ row }) => (
-          <Photo storeId={store.id} photoId={row.original.photoId} alt="" className="size-12" />
+          <Photo storeId={store.id} photoId={row.original.photoId} alt="" className="size-9" />
         ),
       },
       {
@@ -322,9 +352,7 @@ export function OrdersPage() {
               <span className="flex min-w-0 items-start gap-3">
                 <Photo storeId={store.id} photoId={o.photoId} alt="" className="size-12" />
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="truncate font-semibold">
-                    {o.number} · {o.customerName}
-                  </span>
+                  <OrderLink order={o} />
                   <span className="truncate text-xs font-normal text-muted-foreground">
                     {lineSummary(o.lines)}
                   </span>
@@ -345,13 +373,9 @@ export function OrdersPage() {
             )
           return (
             <span className="flex min-w-0 flex-col">
-              <span className="truncate font-semibold">
-                {o.number} · {o.customerName}
-                {o.test ? (
-                  <Badge variant="outline" className="ml-2">
-                    Prueba
-                  </Badge>
-                ) : null}
+              <span className="flex min-w-0 items-center gap-2">
+                <OrderLink order={o} />
+                {o.test ? <Badge variant="outline">Prueba</Badge> : null}
               </span>
               <span className="truncate text-xs text-muted-foreground">
                 {lineSummary(o.lines)}
@@ -405,10 +429,15 @@ export function OrdersPage() {
   const filtered = LIST_KEYS.some((key) => key !== "view" && search[key])
   // En computadora el pedido se abre al lado, con la lista en su lugar; donde no cabe (celular y
   // tableta) va a su página, que también se abre desde el ⋯ del pedido.
-  const open = (id: string) =>
-    beside
-      ? drawer.open(id)
-      : void navigate({ to: "/s/$id/orders/$orderId", params: { id: store.id, orderId: id } })
+  const open = (id: string) => {
+    if (!beside) {
+      void navigate({ to: "/s/$id/orders/$orderId", params: { id: store.id, orderId: id } })
+      return
+    }
+    // Al cerrar el pedido, el foco vuelve a su fila, también si se abrió con el mouse.
+    document.getElementById(orderLinkId(id))?.focus({ preventScroll: true })
+    drawer.open(id)
+  }
   const teTocaButton = toDo.length
     ? {
         label: `Te toca · ${toDo.length}`,
@@ -494,6 +523,7 @@ export function OrdersPage() {
         ) : null}
         {orders.length > 0 ? (
           <DataTable
+            dense
             table={table}
             onRowClick={(o) => open(o.id)}
             isRowActive={(o) => beside && o.id === raw.order}
@@ -547,7 +577,7 @@ const ORIGIN_LABELS: Record<string, string> = {
 
 /** El esqueleto de la lista: la misma tabla, mientras llegan los pedidos. */
 function OrdersSkeleton() {
-  return <DataTableSkeleton columnCount={5} rowCount={8} label="Cargando pedidos" />
+  return <DataTableSkeleton dense columnCount={5} rowCount={8} label="Cargando pedidos" />
 }
 
 /**
