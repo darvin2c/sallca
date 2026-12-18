@@ -122,17 +122,23 @@ test("Ajustes abre en «Lo que falta», con sus grupos y cada parte en una líne
     "Sofi",
     "Argos",
   ])
-  // En una laptop baja se ven todas sin deslizar, con el menú angosto y abierto.
+  // Se ven todas sin deslizar, también en una laptop baja: con el menú angosto, abierto y con su
+  // lista («Lo que falta» o «Para vender más») abierta.
   await page.setViewportSize({ width: 1366, height: 650 })
   const allInView = async () => {
     for (const link of await nav.getByRole("link").all())
       await expect(link).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole("link", { name: "Ajustes" })).toBeInViewport({ ratio: 1 })
   }
   await allInView()
   await page.getByRole("button", { name: "Expandir el panel lateral" }).click()
   await expect(nav.getByRole("button", { name: "Tus agentes" })).toBeVisible()
   await allInView()
   await page.setViewportSize({ width: 1440, height: 900 })
+  await allInView()
+  await page.getByRole("button", { name: /^Abrir: (Lo que falta|Para vender más)$/ }).click()
+  await allInView()
+  await page.setViewportSize({ width: 1366, height: 768 })
   await allInView()
   await page.getByRole("button", { name: "Contraer el panel lateral" }).click()
   await page.setViewportSize(DESKTOP)

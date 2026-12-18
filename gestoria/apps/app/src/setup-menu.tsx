@@ -23,7 +23,8 @@ import {
  * - Lo ve solo quien puede completarlo (`settings`: Dueño y Administrador).
  * - Nace en una línea, para que el menú se vea entero; se abre con `▸` y se comprime con `▾`,
  *   recordando cómo lo dejó cada persona.
- * - Abierta, la lista se desplaza dentro de su caja; en una ventana baja no va en el menú.
+ * - Abierta, la lista se desplaza dentro de su caja y las entradas del menú se juntan: siguen todas a
+ *   la vista. En una ventana baja no va en el menú.
  * - Cuando ya puede vender, avisa una sola vez «Tu tienda está lista para vender» y la lista pasa a
  *   «Para vender más», la de Ajustes, hasta que no quede nada. Si algo deja de funcionar, vuelve lo
  *   que falta: es la misma lista de Ajustes (`setupItems`).
@@ -200,6 +201,7 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
       {rail}
       <section
         aria-label={title}
+        data-nav-tight
         className={cn(
           "hidden flex-col gap-1.5 rounded-xl border border-primary/25 bg-primary-soft/60 px-2.5 pt-2.5 pb-2 group-data-[collapsible=icon]:hidden md:flex",
           LOW_WINDOW,
@@ -228,7 +230,8 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
             style={{ width: `${percent}%` }}
           />
         </div>
-        <ul className="flex max-h-52 flex-col gap-0.5 overflow-y-auto pt-0.5">
+        {/* Su alto es el que deja el menú entero: lo demás se desliza aquí dentro. */}
+        <ul className="flex max-h-[min(13rem,calc(100svh-var(--notice-strip-h,0px)-43rem))] flex-col gap-0.5 overflow-y-auto pt-0.5 [scrollbar-color:color-mix(in_oklab,var(--primary)_45%,transparent)_transparent] [scrollbar-width:thin]">
           {items.map((item) => (
             <ChecklistRow
               key={item.id}

@@ -110,6 +110,10 @@ test("una tienda nueva se crea en 3 pasos y «Lo que falta» vive en el menú", 
   await page.getByRole("button", { name: "Lo que falta: 0 de 4. Abrir la lista" }).click()
   await expect(menu).toBeVisible()
   await expect(menu.getByText("0 de 4", { exact: true })).toBeVisible()
+  // Con la lista abierta, el menú sigue entero.
+  const nav = page.getByRole("navigation", { name: "Principal" })
+  for (const link of await nav.getByRole("link").all())
+    await expect(link).toBeInViewport({ ratio: 1 })
 
   // Se marca solo con lo guardado.
   await call(storeId, "POST", "/payment-methods", {
