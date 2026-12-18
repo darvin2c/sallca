@@ -895,7 +895,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "primeros-pasos",
         q: "Acabo de crear mi tienda, ¿qué me falta para vender?",
         a: [
-          "En computadora lo ves en el menú de la izquierda, en «Lo que falta»: con el menú angosto dice cuánto llevas y, al tocarlo, abre la lista (la puedes comprimir a una línea cuando quieras); en el celular sale en la Bandeja, en «Tu tienda», en «Lo que falta para vender». Cada paso abre su apartado con una línea corta arriba que te recuerda qué toca hacer.",
+          "En computadora lo ves en el menú de la izquierda, en «Lo que falta»: dice cuánto llevas y, al tocarlo, abre la lista (la puedes comprimir a una línea cuando quieras). Si la ventana es baja no sale en el menú, para que quepan todas sus entradas: está en la Bandeja y en Ajustes. En el celular sale en la Bandeja, en «Tu tienda», en «Lo que falta para vender». Cada paso abre su apartado con una línea corta arriba que te recuerda qué toca hacer.",
           "Los pasos se marcan solos apenas guardas en cada apartado: nadie los marca a mano. Puedes vender sin terminarlos y, cuando no queda ninguno pendiente, el bloque desaparece y te avisa «Tu tienda está lista para vender».",
         ],
         needs: "settings",

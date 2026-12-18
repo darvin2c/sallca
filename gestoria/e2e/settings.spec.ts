@@ -122,6 +122,20 @@ test("Ajustes abre en «Lo que falta», con sus grupos y cada parte en una líne
     "Sofi",
     "Argos",
   ])
+  // En una laptop baja se ven todas sin deslizar, con el menú angosto y abierto.
+  await page.setViewportSize({ width: 1366, height: 650 })
+  const allInView = async () => {
+    for (const link of await nav.getByRole("link").all())
+      await expect(link).toBeInViewport({ ratio: 1 })
+  }
+  await allInView()
+  await page.getByRole("button", { name: "Expandir el panel lateral" }).click()
+  await expect(nav.getByRole("button", { name: "Tus agentes" })).toBeVisible()
+  await allInView()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await allInView()
+  await page.getByRole("button", { name: "Contraer el panel lateral" }).click()
+  await page.setViewportSize(DESKTOP)
   // Lo que sigue en Ajustes no está en el menú del día.
   for (const name of ["Pagos y entregas", "Equipo"])
     await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0)

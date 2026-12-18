@@ -160,11 +160,12 @@ export function isSetupItemActive(item: SetupItem, insidePath: string): boolean 
 const COLLAPSED_PREFIX = "gestoria.lo-que-falta.comprimido"
 const READY_TOAST_PREFIX = "gestoria.lo-que-falta.lista-vista"
 
+/** Nace en una línea: abierta empuja a Sofi y Argos fuera de la vista del menú. */
 export function readChecklistCollapsed(userId: string): boolean {
   try {
-    return window.localStorage.getItem(`${COLLAPSED_PREFIX}.${userId}`) === "1"
+    return window.localStorage.getItem(`${COLLAPSED_PREFIX}.${userId}`) !== "0"
   } catch {
-    return false
+    return true
   }
 }
 

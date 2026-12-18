@@ -33,7 +33,7 @@ import { dayName } from "./lib/orders"
  */
 
 /** El alto que les queda a las columnas en una ventana ancha: la pantalla menos lo de arriba. */
-export const BOARD_HEIGHT = "h-[calc(100svh-var(--notice-strip-h,0px)-11.5rem)] min-h-[26rem]"
+export const BOARD_HEIGHT = "h-[calc(100svh-var(--notice-strip-h,0px)-11.75rem)] min-h-[26rem]"
 
 /**
  * Con el pedido abierto al lado: cada columna, un tercio de lo que se ve (`100cqw` es el ancho del

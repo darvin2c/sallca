@@ -265,7 +265,7 @@ function SofiContent() {
           {toAnswer > 0 && part !== "aprendio" ? (
             <Button
               variant="outline"
-              className="h-auto min-h-11 w-full justify-between whitespace-normal text-left @3xl:hidden"
+              className="h-auto min-h-11 w-full justify-between rounded-xl px-4 py-2 whitespace-normal text-left @3xl:hidden"
               onClick={() => setPart("aprendio")}
             >
               <span>{learnedWords(questions, fits)}</span>

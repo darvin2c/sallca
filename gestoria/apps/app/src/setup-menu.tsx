@@ -21,8 +21,9 @@ import {
  * «Lo que falta» en el espacio libre del menú lateral de la tienda (tablero 09 del lienzo
  * «gestorIA · Crear tu tienda», decisiones A, B y C):
  * - Lo ve solo quien puede completarlo (`settings`: Dueño y Administrador).
- * - Se comprime a una línea con `▾` y se abre con `▸`, recordando cómo lo dejó cada persona.
- * - En pantallas bajas, la lista se desplaza dentro de su caja sin tapar el menú ni el trabajo.
+ * - Nace en una línea, para que el menú se vea entero; se abre con `▸` y se comprime con `▾`,
+ *   recordando cómo lo dejó cada persona.
+ * - Abierta, la lista se desplaza dentro de su caja; en una ventana baja no va en el menú.
  * - Cuando ya puede vender, avisa una sola vez «Tu tienda está lista para vender» y la lista pasa a
  *   «Para vender más», la de Ajustes, hasta que no quede nada. Si algo deja de funcionar, vuelve lo
  *   que falta: es la misma lista de Ajustes (`setupItems`).
@@ -82,9 +83,12 @@ function useSellMore(store: MyStore) {
 }
 
 /**
- * Con el menú angosto la lista no cabe: queda cuánto falta, y tocarlo abre el menú con ella.
- * En una ventana baja no va: taparía entradas del menú, y la lista sigue en Ajustes.
+ * En una ventana baja la lista no va en el menú, ni angosto ni abierto: taparía entradas suyas. Sigue
+ * en Ajustes y, lo que falta para vender, en la Bandeja.
  */
+const LOW_WINDOW = "[@media(max-height:767px)]:hidden!"
+
+/** Con el menú angosto la lista no cabe: queda cuánto falta, y tocarlo abre el menú con ella. */
 function RailSetup({
   title,
   done,
@@ -105,7 +109,10 @@ function RailSetup({
         setOpen(true)
       }}
       aria-label={`${title}: ${done} de ${total}. Abrir la lista`}
-      className="mx-auto hidden w-[72px] flex-col items-center gap-1 rounded-xl border border-primary/25 bg-primary-soft/60 px-1 py-1.5 text-center text-[11px] leading-[14px] transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:group-data-[collapsible=icon]:flex [@media(max-height:767px)]:hidden!"
+      className={cn(
+        "mx-auto hidden w-[72px] flex-col items-center gap-1 rounded-xl border border-primary/25 bg-primary-soft/60 px-1 py-1.5 text-center text-[11px] leading-[14px] transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:group-data-[collapsible=icon]:flex",
+        LOW_WINDOW,
+      )}
     >
       <span className="font-medium">{title}</span>
       <span className="font-semibold text-primary tabular-nums">
@@ -157,7 +164,7 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
     return (
       <>
         {rail}
-        <div className="hidden group-data-[collapsible=icon]:hidden md:block">
+        <div className={cn("hidden group-data-[collapsible=icon]:hidden md:block", LOW_WINDOW)}>
           <button
             type="button"
             onClick={toggle}
@@ -193,7 +200,10 @@ export function SidebarSetupChecklist({ store, userId }: { store: MyStore; userI
       {rail}
       <section
         aria-label={title}
-        className="hidden flex-col gap-1.5 rounded-xl border border-primary/25 bg-primary-soft/60 px-2.5 pt-2.5 pb-2 group-data-[collapsible=icon]:hidden md:flex"
+        className={cn(
+          "hidden flex-col gap-1.5 rounded-xl border border-primary/25 bg-primary-soft/60 px-2.5 pt-2.5 pb-2 group-data-[collapsible=icon]:hidden md:flex",
+          LOW_WINDOW,
+        )}
       >
         <div className="flex items-center justify-between gap-1 px-0.5">
           <span className="text-xs font-semibold text-foreground">
