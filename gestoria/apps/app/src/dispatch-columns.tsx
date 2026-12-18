@@ -33,7 +33,7 @@ import { dayName } from "./lib/orders"
  */
 
 /** El alto que les queda a las columnas en una ventana ancha: la pantalla menos lo de arriba. */
-export const BOARD_HEIGHT = "h-[calc(100svh-var(--notice-strip-h,0px)-14.5rem)] min-h-[26rem]"
+export const BOARD_HEIGHT = "h-[calc(100svh-var(--notice-strip-h,0px)-11.75rem)] min-h-[26rem]"
 
 /**
  * Con el pedido abierto al lado: cada columna, un tercio de lo que se ve (`100cqw` es el ancho del
@@ -297,8 +297,8 @@ function ColumnPager({ labels, children }: { labels: string[]; children: ReactNo
           <ChevronRight aria-hidden />
         </Button>
       </div>
-      <ScrollArea horizontal viewportRef={viewport} className="-mx-4 min-w-0">
-        <div className="flex w-max gap-2 px-4 pb-3">
+      <ScrollArea horizontal viewportRef={viewport} className="-mx-3.5 min-w-0 sm:-mx-5">
+        <div className="flex w-max gap-2 px-3.5 pb-3 sm:px-5">
           {items.map((item, i) => (
             <div
               // biome-ignore lint/suspicious/noArrayIndexKey: las columnas son fijas: su lugar es lo que son.

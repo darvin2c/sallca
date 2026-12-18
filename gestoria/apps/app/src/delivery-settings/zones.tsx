@@ -25,9 +25,7 @@ import {
 } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import {
-  AlertTriangle,
   Bike,
   Check,
   Clock,
@@ -516,8 +514,10 @@ export function ProposalStep({
                         : ""}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {zone.payOnDelivery ? "Pago al recibir" : "Paga antes"} ·{" "}
-                      {zone.freeShipping ? "cuenta para el envío gratis" : "sin envío gratis"}
+                      {setup.onDelivery.hasDoorMethod && zone.payOnDelivery
+                        ? "Pago al recibir"
+                        : "Paga antes"}{" "}
+                      · {zone.freeShipping ? "cuenta para el envío gratis" : "sin envío gratis"}
                     </span>
                   </div>
                   <form.AppField name={`prices[${i}]`}>
@@ -630,7 +630,7 @@ function viewColors(fleet: DeliveryMethod, setup: DeliverySetup, view: MapView) 
     else
       out[code] = (
         view === "pay"
-          ? setup.onDelivery.enabled && zone.payOnDelivery
+          ? setup.onDelivery.hasDoorMethod && zone.payOnDelivery
           : fleet.freeFromCents !== null && zone.freeShipping
       )
         ? 0
@@ -720,11 +720,9 @@ export function Zones({
     const extra = !zone
       ? ""
       : view === "pay"
-        ? !setup.onDelivery.enabled
-          ? ", pago al recibir apagado en Cobros"
-          : zone.payOnDelivery
-            ? ", pago al recibir"
-            : ", paga antes"
+        ? setup.onDelivery.hasDoorMethod && zone.payOnDelivery
+          ? ", pago al recibir"
+          : ", paga antes"
         : view === "free"
           ? fleet.freeFromCents !== null && zone.freeShipping
             ? ", envío gratis"
@@ -862,30 +860,6 @@ export function Zones({
                 </TabsContent>
               </Tabs>
             )}
-            {setup.onDelivery.enabled &&
-            fleet.zones.some((z) => z.payOnDelivery) &&
-            !setup.onDelivery.hasDoorMethod ? (
-              <p
-                role="status"
-                className="flex flex-wrap items-start gap-2 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground"
-              >
-                <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span>
-                    En la puerta no hay con qué cobrar: enciende efectivo o tu POS en Cobros.
-                  </span>
-                  {canEdit ? (
-                    <Link
-                      to="/s/$storeId/settings/payment-methods"
-                      params={{ storeId: store.id }}
-                      className="font-medium underline underline-offset-2"
-                    >
-                      Ir a Cobros
-                    </Link>
-                  ) : null}
-                </span>
-              </p>
-            ) : null}
             {canEdit ? (
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -1080,7 +1054,7 @@ function Legend({
       ? fleet.freeFromCents === null
         ? null
         : `Envío gratis desde ${money(fleet.freeFromCents, store.currency)}`
-      : setup.onDelivery.enabled
+      : setup.onDelivery.hasDoorMethod && fleet.zones.some((z) => z.payOnDelivery)
         ? onDeliverySummaryLine(setup.onDelivery, store.currency)
         : null
     return (
@@ -1096,13 +1070,7 @@ function Legend({
         ) : null}
         <li className={chip}>
           <Swatch index={3} />
-          {free
-            ? yes
-              ? "No vale: se cobra el envío"
-              : "Sin envío gratis"
-            : setup.onDelivery.enabled
-              ? "Paga antes"
-              : "Pago al recibir: apagado en Cobros"}
+          {free ? (yes ? "No vale: se cobra el envío" : "Sin envío gratis") : "Paga antes"}
         </li>
         <li className={chip}>
           <Swatch index={null} />

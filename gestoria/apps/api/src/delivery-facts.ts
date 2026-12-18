@@ -18,6 +18,7 @@ import {
   shipPointOf,
 } from "./delivery.js"
 import { type DistrictRead, districtFromWords } from "./districts.js"
+import { hasDoorMethodIn } from "./door-methods.js"
 import {
   type CityArea,
   cityArea,
@@ -62,6 +63,8 @@ export interface DeliveryConfig {
   holidays: Map<string, string>
   /** La política de pago al recibir (de Cobros): la misma regla que usa Sofi (`checkOnDelivery`). */
   onDeliveryPolicy?: OnDeliveryPolicy
+  /** Si hay con qué cobrar en la puerta (`hasDoorMethodIn`). */
+  doorMethod: boolean
 }
 
 export async function deliveryConfigIn(
@@ -97,6 +100,7 @@ export async function deliveryConfigIn(
     now,
     holidays: await holidaysIn(tx, storeId, today, addDays(today, 90)),
     onDeliveryPolicy,
+    doorMethod: await hasDoorMethodIn(tx, storeId),
   }
 }
 

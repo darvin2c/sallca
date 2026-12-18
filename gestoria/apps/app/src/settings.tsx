@@ -8,6 +8,7 @@ import {
   ComboboxList,
   cn,
   Skeleton,
+  toast,
 } from "@shared/ui"
 import {
   EmptyState,
@@ -15,12 +16,14 @@ import {
   SectionNav,
   type SectionNavGroup,
   SkeletonRegion,
+  submitErrorMessage,
 } from "@shared/ui-patterns"
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, Navigate, useLocation, useNavigate } from "@tanstack/react-router"
 import { Check, ChevronLeft, ChevronRight, Info, Minus, Search, Settings } from "lucide-react"
 import { type ReactNode, useId, useMemo, useState } from "react"
 import { api, type MyStore } from "./lib/api"
+import { HOME_KEY, SUMMARY_KEY } from "./lib/home"
 import {
   CONFIG_HOME_PATH,
   type ConfigLine,
@@ -38,11 +41,11 @@ import {
   type SearchResult,
   searchConfig,
   seesSection,
-  setupProgress,
   type ToDoItem,
   toDoItems,
   toDoTitle,
 } from "./lib/settings"
+import { type SetupItem, setupItems, setupProgress } from "./lib/setup-checklist"
 import { RouterLink, StoreHeader, useStoreContext } from "./stores"
 
 /** Datos de la tienda vive en su propio archivo; se abre desde aquí como las demás partes. */
@@ -63,7 +66,7 @@ const PLAIN_SUMMARY: Partial<Record<ConfigSectionId, string>> = {
 function useConfigOverview(store: MyStore) {
   const home = configSectionOf(CONFIG_HOME_PATH)
   return useQuery({
-    queryKey: ["configuracion-resumen", store.id],
+    queryKey: SUMMARY_KEY(store.id),
     queryFn: () => api<ConfigOverview>(`/api/stores/${store.id}/settings/summary`),
     enabled: home !== null && seesSection(store, home),
   })
@@ -82,8 +85,10 @@ export function ConfigFrame({ children }: { children: ReactNode }) {
   const base = `/s/${store.id}`
   const visible = configGroupsFor(store)
   const overview = useConfigOverview(store)
-  // La misma cuenta que «Lo que falta» y que Inicio.
-  const left = overview.data ? setupProgress(overview.data.steps).left : 0
+  // La misma cuenta que «Lo que falta», el menú y la Bandeja.
+  const left = overview.data
+    ? setupProgress(setupItems(overview.data.steps, overview.data.facts)).left
+    : 0
   const groups: SectionNavGroup[] = visible.map((group) => ({
     label: group.label,
     items: group.items.map((item) => ({
@@ -129,10 +134,12 @@ export function ConfigFrame({ children }: { children: ReactNode }) {
       </div>
     )
   return (
-    <div className="relative">
+    // Con un panel al lado (una prueba, un cajón) en una laptop no caben los dos: el índice se esconde
+    // hasta cerrarlo, y la parte abierta se sigue leyendo.
+    <div className="relative lg:@container/ajustes">
       {hasHome ? (
         // El buscador va sobre la lista de partes; en el teléfono, en la portada.
-        <div className="hidden lg:absolute lg:top-0 lg:left-0 lg:block lg:w-64">
+        <div className="hidden lg:absolute lg:top-0 lg:left-0 lg:block lg:w-64 lg:@max-[700px]/ajustes:hidden">
           <ConfigSearch store={store} overview={overview.data} />
         </div>
       ) : null}
@@ -146,15 +153,16 @@ export function ConfigFrame({ children }: { children: ReactNode }) {
         // quien tiene una sola parte). `SectionNav` todavía no tiene ese modo: se esconde su barra
         // desde aquí.
         className={cn(
+          "lg:@max-[700px]/ajustes:[&>nav]:hidden",
           (hasHome || single) && "max-lg:min-h-0! max-lg:[&>nav]:hidden",
           hasHome && "lg:[&>nav]:mt-14",
         )}
       >
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-3">
           {hasHome && !isHome ? (
             <Link
               to={`${base}${CONFIG_HOME_PATH}`}
-              className="-mb-3 inline-flex min-h-11 w-fit items-center gap-1 rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 lg:hidden"
+              className="-mb-1 inline-flex min-h-11 w-fit items-center gap-1 rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 lg:hidden"
             >
               <ChevronLeft aria-hidden className="size-4" />
               Ajustes
@@ -304,18 +312,36 @@ export function ConfigHomePage() {
 }
 
 /** Cómo se dice el estado de cada cosa, al lector de pantalla y a la vista. */
-const ROW_WORDS: Record<ToDoItem["state"], string> = {
+const ROW_WORDS: Record<ToDoItem["state"] | SetupItem["state"], string> = {
   hecho: "Listo",
   falta: "Falta",
-  saltado: "Saltado",
+  saltado: "No la usas",
   opcional: "Cuando quieras",
+}
+
+/** Lo corto, de dos en dos donde cabe: lo que falta y cada parte se ven sin bajar. */
+const TWO_COLUMNS = "grid gap-x-6 max-xl:divide-y xl:grid-cols-2"
+
+/** «No la uso»: deja de contar en la lista, en el menú y en la Bandeja. Encenderla la vuelve a contar. */
+function useSkipStep(storeId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (step: SetupItem["id"]) =>
+      api(`/api/stores/${storeId}/onboarding/skip`, { method: "POST", body: { step } }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: HOME_KEY(storeId) })
+      toast.success("Listo: ya no te lo recordamos. Puedes encender a Sofi cuando quieras.")
+    },
+    onError: (error) => toast.error(submitErrorMessage(error)),
+  })
 }
 
 function ToDoCard({ store, overview }: { store: MyStore; overview: ConfigOverview }) {
   const canChange = store.permissions.includes("settings")
   const { selling, more } = toDoItems(overview, store)
-  const progress = setupProgress(overview.steps)
-  const title = toDoTitle(overview.steps)
+  const progress = setupProgress(selling)
+  const title = toDoTitle(selling)
+  const skip = useSkipStep(store.id)
   const moreLeft = more.filter((item) => item.state === "opcional")
   // Solo lo primero que falta lleva el botón principal; lo demás, el secundario.
   const first = selling.find((item) => item.state === "falta")?.id
@@ -332,11 +358,11 @@ function ToDoCard({ store, overview }: { store: MyStore; overview: ConfigOvervie
       </section>
     )
   let number = 0
-  const row = (item: ToDoItem) => {
+  const row = (item: ToDoItem | SetupItem) => {
     const pending = item.state === "falta" || item.state === "opcional"
     if (item.state === "falta") number += 1
     return (
-      <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+      <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 xl:py-2">
         <span
           className={cn(
             "flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
@@ -362,17 +388,28 @@ function ToDoCard({ store, overview }: { store: MyStore; overview: ConfigOvervie
           <span className="text-sm text-muted-foreground">{item.detail}</span>
         </div>
         {pending && canChange ? (
-          <Button
-            size="sm"
-            variant={item.id === first ? "default" : "outline"}
-            className="max-sm:ml-11"
-            render={<Link to={`/s/${store.id}${item.action.path}`} />}
-          >
-            {item.action.label}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 max-sm:ml-11">
+            {"skippable" in item && item.skippable ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={skip.isPending}
+                onClick={() => skip.mutate(item.id)}
+              >
+                No la uso
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant={item.id === first ? "default" : "outline"}
+              render={<Link to={`/s/${store.id}${item.action.path}`} />}
+            >
+              {item.action.label}
+            </Button>
+          </div>
         ) : (
           <span className="text-sm text-muted-foreground max-sm:ml-11">
-            {item.state === "saltado" ? "No lo necesitas" : ROW_WORDS[item.state]}
+            {ROW_WORDS[item.state]}
           </span>
         )}
       </li>
@@ -383,7 +420,7 @@ function ToDoCard({ store, overview }: { store: MyStore; overview: ConfigOvervie
       aria-labelledby="lo-que-falta"
       className="elevated flex flex-col gap-1 rounded-xl border bg-card p-5"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1">
         <h2 id="lo-que-falta" className="text-lg font-bold">
           {title}
         </h2>
@@ -391,10 +428,10 @@ function ToDoCard({ store, overview }: { store: MyStore; overview: ConfigOvervie
           {progress.done} de {progress.total} listas
         </span>
       </div>
-      <ol className="flex flex-col divide-y">{selling.map(row)}</ol>
+      <ol className={TWO_COLUMNS}>{selling.map(row)}</ol>
       {/* Lo que no frena la venta: ayuda a vender más, y no se cuenta como falta. */}
       <h3 className="pt-4 text-sm font-semibold text-muted-foreground">Para vender más</h3>
-      <ul className="flex flex-col divide-y">{more.map(row)}</ul>
+      <ul className={TWO_COLUMNS}>{more.map(row)}</ul>
     </section>
   )
 }
@@ -421,57 +458,61 @@ function PartsIndex({
       <h2 id="cada-parte" className="text-lg font-bold">
         Cómo está cada parte
       </h2>
-      {groups.map((group) => (
-        <div key={group.label} className="flex flex-col gap-1.5">
-          <h3 className="px-1 text-xs font-bold tracking-wide text-muted-foreground uppercase">
-            {group.label}
-          </h3>
-          <ul className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card">
-            {group.items.map((item) => {
-              const line = lines[item.id]
-              return (
-                <li key={item.id}>
-                  <Link
-                    to={`/s/${store.id}${item.path}`}
-                    className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:ring-inset"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-3">
-                      <span className="shrink-0 font-medium sm:w-48">{item.label}</span>
-                      {/* En el teléfono la línea se parte en dos y no se corta a la mitad. */}
-                      {line ? (
-                        <span className="min-w-0 text-sm break-words text-muted-foreground max-sm:line-clamp-2 sm:truncate">
-                          {line.summary}
+      <div className="grid items-start gap-x-4 gap-y-3.5 xl:grid-cols-2">
+        {groups.map((group) => (
+          <div key={group.label} className="flex min-w-0 flex-col gap-1.5">
+            <h3 className="px-1 text-xs font-bold tracking-wide text-muted-foreground uppercase">
+              {group.label}
+            </h3>
+            <ul className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card">
+              {group.items.map((item) => {
+                const line = lines[item.id]
+                return (
+                  <li key={item.id}>
+                    <Link
+                      to={`/s/${store.id}${item.path}`}
+                      className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:ring-inset"
+                    >
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-3">
+                        <span className="shrink-0 font-medium sm:w-48 xl:w-auto xl:min-w-36">
+                          {item.label}
                         </span>
-                      ) : PLAIN_SUMMARY[item.id] ? (
-                        <span className="min-w-0 text-sm break-words text-muted-foreground max-sm:line-clamp-2 sm:truncate">
-                          {PLAIN_SUMMARY[item.id]}
+                        {/* La línea se parte en dos y no se corta a la mitad. */}
+                        {line ? (
+                          <span className="min-w-0 text-sm break-words text-muted-foreground line-clamp-2">
+                            {line.summary}
+                          </span>
+                        ) : PLAIN_SUMMARY[item.id] ? (
+                          <span className="min-w-0 text-sm break-words text-muted-foreground line-clamp-2">
+                            {PLAIN_SUMMARY[item.id]}
+                          </span>
+                        ) : null}
+                      </span>
+                      {line ? (
+                        <span
+                          className={cn(
+                            "flex shrink-0 items-center gap-1.5 text-sm",
+                            line.pending ? "font-medium text-foreground" : "text-muted-foreground",
+                          )}
+                        >
+                          {line.pending ? (
+                            <>
+                              <span aria-hidden className="size-2 rounded-full bg-warning" />
+                              <span className="sr-only">Pendiente:</span>
+                            </>
+                          ) : null}
+                          {line.status}
                         </span>
                       ) : null}
-                    </span>
-                    {line ? (
-                      <span
-                        className={cn(
-                          "flex shrink-0 items-center gap-1.5 text-sm",
-                          line.pending ? "font-medium text-foreground" : "text-muted-foreground",
-                        )}
-                      >
-                        {line.pending ? (
-                          <>
-                            <span aria-hidden className="size-2 rounded-full bg-warning" />
-                            <span className="sr-only">Pendiente:</span>
-                          </>
-                        ) : null}
-                        {line.status}
-                      </span>
-                    ) : null}
-                    <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      ))}
+                      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
     </section>
   )
 }

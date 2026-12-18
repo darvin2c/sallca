@@ -1401,9 +1401,9 @@ export function PhotoCarousel() {
   const videos = media.data?.videos ?? []
   const count = sheet.photos.length + videos.length
   return (
-    <div className="-mx-4 flex flex-col gap-2">
+    <div className="max-sm:-mx-3.5 sm:-mx-5 flex flex-col gap-2">
       <div
-        className="flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 [scrollbar-width:none]"
+        className="flex snap-x snap-mandatory gap-2 overflow-x-auto px-3.5 sm:px-5 [scrollbar-width:none]"
         onScroll={(e) => {
           const el = e.currentTarget
           setIndex(Math.round(el.scrollLeft / Math.max(1, el.clientWidth - 24)))

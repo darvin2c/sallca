@@ -12,7 +12,7 @@ import {
   submitAd,
   toggleAd,
 } from "./promotion-ads.js"
-import { promotionMetaView } from "./promotion-balance.js"
+import { promotionAdsView, promotionMetaView } from "./promotion-balance.js"
 import {
   createPost,
   deletePost,
@@ -192,6 +192,12 @@ export function registerPromotionMetaRoutes(app: Hono<Env>, deps: PromotionMetaR
     return c.json(
       await adDays(deps.appDb, person(c), storeId, promotionId, c.req.param("adId"), deps.meta),
     )
+  })
+
+  // Anuncios: todas las promociones con lo suyo en Meta, de lo guardado.
+  app.get("/api/stores/:id/meta/promotions", async (c) => {
+    c.header("cache-control", "no-store")
+    return c.json(await promotionAdsView(deps.appDb, person(c), store(c)))
   })
 
   // Integraciones: las cuentas de anuncios que deja ver la conexión de la tienda, para elegir una.

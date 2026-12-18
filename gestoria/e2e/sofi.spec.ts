@@ -175,14 +175,14 @@ test("el horario de atención se pone en Datos de la tienda, y en el teléfono l
   await page.setViewportSize(DESKTOP)
   // El horario es de la tienda: se pone en Datos de la tienda (decisión 10).
   await page.goto(`${BASE}/settings/details`)
+  await page.getByRole("button", { name: "Cambiar: Atención y local" }).click()
   await page.getByRole("switch", { name: "Horario de atención" }).click()
   await expect(page.getByRole("button", { name: "Domingo" })).toHaveAttribute(
     "aria-pressed",
     "false",
   )
-  const bar = page.getByRole("region", { name: "Cambios sin guardar" })
-  await bar.getByRole("button", { name: "Guardar" }).click()
-  await expect(bar).toBeHidden()
+  await page.getByRole("button", { name: "Guardar" }).click()
+  await expect(page.getByText("Datos de la tienda guardados")).toBeVisible()
   await page.goto(`${BASE}/sofi`)
   await page.getByRole("tab", { name: "Cuándo te deja un mensaje" }).click()
   await expect(page.getByText("Lunes a sábado, de 9 a. m. a 7 p. m.")).toBeVisible()
@@ -211,7 +211,7 @@ test("«Lo que sabe» muestra lo que Sofi lee de cada página, y «Después de l
   await page.getByRole("tab", { name: "Lo que sabe" }).click()
   for (const group of [
     "Cómo entregas",
-    "Cómo cobras",
+    "Cómo te pagan",
     "Cambios, devoluciones y garantía",
     "Tu tienda y cómo te contactan",
     "Tus productos",

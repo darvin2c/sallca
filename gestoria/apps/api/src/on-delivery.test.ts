@@ -165,7 +165,6 @@ const detail = async (id: string, who: Who = "lucia") =>
 const policy = async ({ failedTrip, ...over }: Json = {}) => {
   if (failedTrip) await db.ownerDb.update(store).set({ failedTrip }).where(eq(store.id, storeId))
   return call("rosa", "PUT", `${base}/on-delivery-policy`, {
-    enabled: true,
     maxCents: null,
     advance: "none",
     onlyReturning: false,
@@ -302,6 +301,7 @@ afterAll(async () => {
 describe("la regla única «¿se puede al recibir?»", () => {
   const facts: OnDeliveryFacts = {
     deliveryType: "DeliveryModeOwnFleet",
+    doorMethod: true,
     place: "Miraflores",
     placeAccepts: true,
     totalCents: 13900,
@@ -318,8 +318,10 @@ describe("la regla única «¿se puede al recibir?»", () => {
       advanceCents: 0,
       rule: "Al recibir, todo en la puerta.",
     })
-    const off = { ...DEFAULT_ON_DELIVERY, enabled: false }
-    expect(checkOnDelivery(off, facts, "PEN")).toMatchObject({ ok: false, code: "apagado" })
+    // Sin efectivo ni POS no se cobra en la puerta, aunque la zona esté marcada.
+    expect(
+      checkOnDelivery(DEFAULT_ON_DELIVERY, { ...facts, doorMethod: false }, "PEN"),
+    ).toMatchObject({ ok: false, code: "apagado" })
     // Por agencia nunca, aunque la forma de entrega diga que sí.
     expect(
       checkOnDelivery(
@@ -377,7 +379,7 @@ describe("la regla única «¿se puede al recibir?»", () => {
     )
     // Sin pasarela ni captura, nunca se queda sin cómo pagar: lo dice una persona.
     const none = onDeliveryWords(
-      checkOnDelivery({ ...DEFAULT_ON_DELIVERY, enabled: false }, facts, "PEN"),
+      checkOnDelivery(DEFAULT_ON_DELIVERY, { ...facts, doorMethod: false }, "PEN"),
       facts,
       { customerName: null, currency: "PEN", policy: DEFAULT_ON_DELIVERY },
       { ...ways, link: false, captures: [] },
@@ -401,7 +403,8 @@ describe("la política en Ajustes › Cobros", () => {
     expect(screen.status).toBe(200)
     expect(screen.json).toMatchObject({
       saved: false,
-      policy: { enabled: true, maxCents: null, advance: "none", onlyReturning: false },
+      policy: { maxCents: null, advance: "none", onlyReturning: false },
+      hasDoorMethod: true,
       failedTrip: "first_store",
       door: "en efectivo o con tarjeta",
     })
@@ -422,14 +425,13 @@ describe("la política en Ajustes › Cobros", () => {
   })
 
   it("la vista cambia mientras se edita, sin guardar", async () => {
-    const off = await call("rosa", "POST", `${base}/on-delivery-policy/preview`, {
-      enabled: false,
-      maxCents: null,
+    const draft = await call("rosa", "POST", `${base}/on-delivery-policy/preview`, {
+      maxCents: 10000,
       advance: "none",
       onlyReturning: false,
     })
-    expect((off.json.examples as Json[]).every((e) => !e.ok)).toBe(true)
-    expect(off.json.examples[0].sofi).toContain("por ahora la tienda no cobra al recibir")
+    expect(draft.json.examples[0]).toMatchObject({ ok: false })
+    expect(draft.json.examples[0].rule).toMatch(/^Al recibir, hasta S\/\s100\.$/)
     expect((await call("rosa", "GET", `${base}/on-delivery-policy`)).json.saved).toBe(false)
   })
 
@@ -441,7 +443,6 @@ describe("la política en Ajustes › Cobros", () => {
     expect(saved.json.examples[2].rule).toMatch(/^Al recibir, hasta S\/\s400\.$/)
     // Cobros no cambia zonas ni el viaje, aunque una llamada vieja los mande.
     const ignored = await call("rosa", "PUT", `${base}/on-delivery-policy`, {
-      enabled: true,
       maxCents: 40000,
       advance: "none",
       onlyReturning: false,
@@ -460,14 +461,13 @@ describe("la política en Ajustes › Cobros", () => {
     // Ventas puede abrir Cobros solo para mirar.
     const view = await call("lucia", "GET", `${base}/on-delivery-policy`)
     expect(view.status).toBe(200)
-    expect(view.json.policy).toMatchObject({ enabled: true, maxCents: 40000 })
+    expect(view.json.policy).toMatchObject({ maxCents: 40000 })
     expect((await call("lucia", "GET", `${base}/payments-and-delivery`)).status).toBe(200)
     expect((await call("lucia", "GET", `${base}/payment-gateways`)).status).toBe(200)
     // Ventas recibe 403 al intentar cambiar la política o cualquier medio de pago.
     expect(
       (
         await call("lucia", "PUT", `${base}/on-delivery-policy`, {
-          enabled: false,
           maxCents: null,
           advance: "none",
           onlyReturning: false,
@@ -477,7 +477,6 @@ describe("la política en Ajustes › Cobros", () => {
     expect(
       (
         await call("lucia", "POST", `${base}/on-delivery-policy/preview`, {
-          enabled: false,
           maxCents: null,
           advance: "none",
           onlyReturning: false,
@@ -505,7 +504,6 @@ describe("la política en Ajustes › Cobros", () => {
     expect((await call("otra", "GET", `${base}/payment-link`)).status).toBe(404)
     // Guardar la política sin `failedTrip` ni `places` (como hace Cobros ahora) conserva lo de Entregas.
     const kept = await call("rosa", "PUT", `${base}/on-delivery-policy`, {
-      enabled: true,
       maxCents: 40000,
       advance: "none",
       onlyReturning: false,
@@ -514,42 +512,73 @@ describe("la política en Ajustes › Cobros", () => {
     expect(kept.json.failedTrip).toBe("customer")
   })
 
-  it("«Probar una dirección» y Entregas usan la misma regla de Cobros (`checkOnDelivery`)", async () => {
-    await call("rosa", "PUT", `${base}/on-delivery-policy`, {
-      enabled: false,
-      maxCents: 30000,
-      advance: "none",
-      onlyReturning: false,
-    })
+  it("sin efectivo ni POS, ningún lugar lo acepta: ni Cobros, ni Entregas, ni Sofi, ni la prueba", async () => {
+    const door = async (isActive: boolean) => {
+      for (const id of [ids.efectivo, ids.pos])
+        expect(
+          (await call("rosa", "PATCH", `${base}/payment-methods/${id}`, { isActive })).status,
+        ).toBe(200)
+    }
+    await door(false)
+    const screen = (await call("rosa", "GET", `${base}/on-delivery-policy`)).json
+    expect(screen).toMatchObject({ hasDoorMethod: false, door: "" })
+    // Antes decía «Sí, Lorena: puedes pagar al recibir» sin tener con qué cobrarle.
+    expect((screen.examples as Json[]).every((e) => !e.ok)).toBe(true)
+    expect(screen.examples[0].sofi).toContain("por ahora la tienda no cobra al recibir")
     const setup = await call("rosa", "GET", `${base}/delivery`)
-    expect(setup.status).toBe(200)
-    expect(setup.json.onDelivery).toMatchObject({
-      enabled: false,
-      maxCents: 30000,
-      onlyReturning: false,
-      hasDoorMethod: true,
-    })
+    expect(setup.json.onDelivery).toMatchObject({ hasDoorMethod: false })
+    expect(setup.json.onDelivery).not.toHaveProperty("enabled")
     const tried = await call("rosa", "POST", `${base}/delivery/try`, {
       point: [-77.0297, -12.1211],
       district: MIRAFLORES,
     })
-    expect(tried.status).toBe(200)
-    expect(tried.json.zone.payOnDelivery).toBe(false)
-    expect(tried.json.zone.zonePayOnDelivery).toBe(true)
+    expect(tried.json.zone).toMatchObject({ payOnDelivery: false, zonePayOnDelivery: true })
     expect(tried.json.onDelivery).toMatchObject({
       ok: false,
       code: "apagado",
-      policyEnabled: false,
-      maxCents: 30000,
-      onlyReturning: false,
+      hasDoorMethod: false,
     })
-    // Vuelve a encenderla para los recorridos que siguen.
-    await call("rosa", "PUT", `${base}/on-delivery-policy`, {
-      enabled: true,
-      maxCents: 40000,
-      advance: "none",
-      onlyReturning: false,
+    // Una pantalla de antes que mande `enabled` no lo enciende: manda tener con qué cobrar.
+    expect((await policy({ enabled: true, maxCents: 40000 })).json.hasDoorMethod).toBe(false)
+
+    // Marcar las zonas con efectivo, en un solo guardado: enciende el que ya estaba, sin otro igual.
+    const before = (await call("rosa", "GET", `${base}/payments-and-delivery`)).json
+    const reparto = (before.deliveries as Json[]).find((d) => d.id === ids.reparto)!
+    const rules = {
+      failedTrip: "customer",
+      fleet: {
+        id: ids.reparto,
+        version: reparto.updatedAt,
+        freeFromCents: reparto.freeFromCents,
+        freeZones: [],
+        payZones: ["Lima Moderna"],
+      },
+    }
+    // Sobre una versión vieja no se guarda nada: tampoco enciende el efectivo.
+    const stale = await call("rosa", "PUT", `${base}/delivery/rules`, {
+      ...rules,
+      fleet: { ...rules.fleet, version: "2020-01-01T00:00:00.000Z" },
+      doorMethod: "cash",
     })
+    expect(stale.status).toBe(409)
+    expect((await call("rosa", "GET", `${base}/on-delivery-policy`)).json.hasDoorMethod).toBe(false)
+    expect(
+      (await call("lucia", "PUT", `${base}/delivery/rules`, { ...rules, doorMethod: "cash" }))
+        .status,
+    ).toBe(403)
+    const saved = await call("rosa", "PUT", `${base}/delivery/rules`, {
+      ...rules,
+      doorMethod: "cash",
+    })
+    expect(saved.status).toBe(200)
+    const after = (await call("rosa", "GET", `${base}/payments-and-delivery`)).json
+    expect(after.payments).toHaveLength((before.payments as Json[]).length)
+    expect((after.payments as Json[]).find((p) => p.id === ids.efectivo)?.isActive).toBe(true)
+    expect((after.payments as Json[]).find((p) => p.id === ids.pos)?.isActive).toBe(false)
+    const again = (await call("rosa", "GET", `${base}/on-delivery-policy`)).json
+    expect(again).toMatchObject({ hasDoorMethod: true, door: "en efectivo" })
+    expect(again.examples[0].ok).toBe(true)
+    await door(true)
   })
 })
 

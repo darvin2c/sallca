@@ -42,6 +42,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -204,8 +205,8 @@ export function extraOf(item: CardToDo | null): Extra {
 }
 
 /**
- * En «El día» de Entregas, en una ventana ancha, el cajón va en la columna lateral y el día pasa a
- * una columna (decisión 15 del lienzo de Entregas); en las demás pantallas, encima. La pantalla lo
+ * En Pedidos y en «El día» de Entregas, en una ventana ancha, el cajón va en la columna lateral y la
+ * lista sigue a la vista; en las demás pantallas, encima. La pantalla lo
  * pide mientras está montada (`useOrderDrawerBeside`), sin pisar a otra.
  */
 const beside = {
@@ -218,7 +219,8 @@ const beside = {
 }
 
 export function useOrderDrawerBeside(on: boolean) {
-  useEffect(() => {
+  // Antes de pintar: con `?order=` en la dirección, el pedido sale directo al lado, sin parpadeo.
+  useLayoutEffect(() => {
     if (!on) return
     beside.set(1)
     return () => beside.set(-1)
@@ -268,6 +270,34 @@ function useInPage(): boolean {
     () => inPage.on > 0,
     () => false,
   )
+}
+
+/**
+ * Abrir, cambiar o cerrar el pedido (también con «Atrás») no mueve la pantalla de abajo: el
+ * enrutador la sube al principio en cada cambio de la dirección, y la lista perdería su lugar.
+ */
+function useKeepPlace() {
+  const router = useRouter()
+  useEffect(() => {
+    let place: number | null = null
+    const shown = (search: unknown) => {
+      const { order, topic, action } = search as Record<string, unknown>
+      return [order, topic, action].join("~")
+    }
+    const before = router.subscribe("onBeforeLoad", ({ pathChanged, fromLocation, toLocation }) => {
+      const drawerOnly =
+        !pathChanged && fromLocation && shown(fromLocation.search) !== shown(toLocation.search)
+      place = drawerOnly ? window.scrollY : null
+    })
+    const after = router.subscribe("onRendered", () => {
+      if (place !== null) window.scrollTo({ top: place })
+      place = null
+    })
+    return () => {
+      before()
+      after()
+    }
+  }, [router])
 }
 
 /** Si el cajón lo abrió esta pantalla (agregó un paso al historial): al cerrar, se vuelve atrás. */
@@ -370,6 +400,7 @@ export function useOrder(orderId: string, options: { enabled?: boolean } = {}) {
 export function OrderDrawerHost({ inPage: here = false }: { inPage?: boolean }) {
   const search = orderDrawerSearch(useSearch({ strict: false }) as Record<string, unknown>)
   const pageHasIt = useInPage()
+  useKeepPlace()
   // En la página de un pedido, «?action=…» basta: es el de la página.
   const { orderId: page } = useParams({ strict: false }) as { orderId?: string }
   const drawer = useOrderDrawer()

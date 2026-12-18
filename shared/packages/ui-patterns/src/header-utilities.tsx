@@ -58,6 +58,9 @@ export function HeaderCompactProvider({ value, children }: { value: boolean; chi
 export function useHeaderFit<TTitle extends HTMLElement, TActions extends HTMLElement>(measureKey: string) {
   const titleRef = React.useRef<TTitle>(null)
   const actionsRef = React.useRef<TActions>(null)
+  // El hueco de la fila que el título puede tomar (en línea, lo que ocupa el contexto). Si está en
+  // otra fila, no cuenta.
+  const spareRef = React.useRef<HTMLDivElement>(null)
   const [compact, setCompact] = React.useState(false)
   const compactRef = React.useRef(false)
   const fullActionsWidth = React.useRef(0)
@@ -73,21 +76,25 @@ export function useHeaderFit<TTitle extends HTMLElement, TActions extends HTMLEl
     }
     const check = () => {
       const wanted = Math.min(title.scrollWidth, MIN_TITLE_WIDTH)
+      const spare = spareRef.current
+      const beside =
+        spare && spare.offsetTop < title.offsetTop + title.offsetHeight ? spare.clientWidth : 0
       if (!compactRef.current) {
         fullActionsWidth.current = actions.offsetWidth
         if (title.clientWidth < wanted) update(true)
         return
       }
       // Lo que tendría el título si las acciones volvieran a su ancho completo.
-      const room = title.clientWidth + actions.offsetWidth - fullActionsWidth.current
+      const room = title.clientWidth + beside + actions.offsetWidth - fullActionsWidth.current
       if (room >= wanted) update(false)
     }
     const observer = new ResizeObserver(check)
     observer.observe(title)
     observer.observe(actions)
+    if (spareRef.current) observer.observe(spareRef.current)
     check()
     return () => observer.disconnect()
   }, [measureKey])
 
-  return { compact, titleRef, actionsRef }
+  return { compact, titleRef, actionsRef, spareRef }
 }

@@ -44,16 +44,22 @@ async function as(who: Who) {
 
 test.describe.configure({ mode: "serial" })
 
-test("Sofi y Argos están en «Tus agentes» de Ajustes; la dirección vieja abre Sofi", async ({
+test("Sofi y Argos están en «Tus agentes» del menú; la dirección vieja abre Sofi", async ({
   page,
 }) => {
   await as("rosa")
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`${BASE}/settings`)
+  const nav = page.getByRole("navigation", { name: "Principal" })
+  // El menú empieza angosto, con el nombre de cada entrada; abierto, también el de cada grupo.
+  await page.getByRole("button", { name: "Expandir el panel lateral" }).click()
+  await expect(nav.getByRole("button", { name: "Tus agentes" })).toBeVisible()
+  await expect(nav.getByRole("link", { name: /^Argos/ })).toBeVisible()
+  // En Ajustes no se repiten: cada pantalla está en un solo lugar.
   const sections = page.getByRole("navigation", { name: "Ajustes" })
-  const agents = sections.getByText("Tus agentes", { exact: true }).locator("..")
-  await expect(agents.getByRole("link")).toHaveText(["Sofi", /Argos/])
-  await sections.getByRole("link", { name: "Sofi", exact: true }).click()
+  for (const name of ["Sofi", "Argos"])
+    await expect(sections.getByRole("link", { name, exact: true })).toHaveCount(0)
+  await nav.getByRole("link", { name: "Sofi", exact: true }).click()
   await expect(page).toHaveURL(`${BASE}/sofi`)
   await expect(page.getByRole("heading", { name: "Sofi", level: 1 })).toBeVisible()
   await page.goto(`${BASE}/settings/sofi`)
@@ -63,6 +69,37 @@ test("Sofi y Argos están en «Tus agentes» de Ajustes; la dirección vieja abr
   await noSideScroll(page)
 })
 
+test("Anuncios está en el menú: las promociones con su anuncio, y cada una se abre para anunciar", async ({
+  page,
+}) => {
+  await as("rosa")
+  await page.setViewportSize(DESKTOP)
+  await page.goto(`${BASE}/promotions`)
+  const nav = page.getByRole("navigation", { name: "Principal" })
+  await nav.getByRole("link", { name: "Anuncios", exact: true }).click()
+  await expect(page).toHaveURL(`${BASE}/ads`)
+  await expect(page.getByRole("heading", { name: "Anuncios", level: 1 })).toBeVisible()
+  // Con promociones, la lista; sin ninguna, a dónde ir para crear la primera.
+  const list = page.getByRole("list", { name: "Promociones y sus anuncios" })
+  const empty = page.getByRole("button", { name: "Ir a Promociones" })
+  await expect(list.or(empty)).toBeVisible()
+  if (await list.isVisible()) {
+    await list.getByRole("link").first().click()
+    await expect(page.getByRole("heading", { name: "Publicar y anunciar en Meta" })).toBeVisible()
+    await page.getByRole("main").getByRole("link", { name: "Anuncios", exact: true }).click()
+    await expect(list).toBeVisible()
+  }
+  await page.setViewportSize(PHONE)
+  await noSideScroll(page)
+  await shot(page, "anuncios-telefono")
+  // Ventas no lo tiene en el menú y, con la dirección, se le dice de quién es.
+  await as("lucia")
+  await page.setViewportSize(DESKTOP)
+  await page.goto(`${BASE}/ads`)
+  await expect(page.getByText("Anuncios es del Dueño y del Administrador")).toBeVisible()
+  await expect(nav.getByRole("link", { name: "Anuncios", exact: true })).toHaveCount(0)
+})
+
 test("Ajustes abre en «Lo que falta», con sus grupos y cada parte en una línea", async ({
   page,
 }) => {
@@ -70,9 +107,46 @@ test("Ajustes abre en «Lo que falta», con sus grupos y cada parte en una líne
   await page.setViewportSize(DESKTOP)
   await page.goto(`${BASE}/orders`)
   const nav = page.getByRole("navigation", { name: "Principal" })
-  // El menú, de cinco: lo demás está dentro de cada uno.
-  for (const name of ["Bandeja", "Entregas", "Catálogo", "Dinero"])
-    await expect(nav.getByRole("link", { name, exact: true })).toBeVisible()
+  // El menú entero del Dueño, en su orden: lo de cada día, la gestión y los agentes.
+  await expect(nav.getByRole("link")).toHaveText([
+    "Bandeja",
+    "Vender",
+    "Pedidos",
+    "Entregas",
+    "Clientes",
+    "Catálogo",
+    "Promociones",
+    "Anuncios",
+    "Caja",
+    "Reportes",
+    "Sofi",
+    "Argos",
+  ])
+  // Se ven todas sin deslizar, también en una laptop baja: con el menú angosto, abierto y con su
+  // lista («Lo que falta» o «Para vender más») abierta.
+  await page.setViewportSize({ width: 1366, height: 650 })
+  const allInView = async () => {
+    for (const link of await nav.getByRole("link").all())
+      await expect(link).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole("link", { name: "Ajustes" })).toBeInViewport({ ratio: 1 })
+  }
+  await allInView()
+  await page.getByRole("button", { name: "Expandir el panel lateral" }).click()
+  await expect(nav.getByRole("button", { name: "Tus agentes" })).toBeVisible()
+  await allInView()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await allInView()
+  await page.getByRole("button", { name: /^Abrir: (Lo que falta|Para vender más)$/ }).click()
+  await allInView()
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await allInView()
+  // Donde la lista no cabe entera, se abre en lo primero que falta.
+  await page.getByRole("button", { name: /^Comprimir: / }).click()
+  await page.getByRole("button", { name: /^Abrir: / }).click()
+  const pending = page.getByRole("region", { name: /^(Lo que falta|Para vender más)$/ })
+  await expect(pending.getByRole("link").first()).toBeInViewport({ ratio: 1 })
+  await page.getByRole("button", { name: "Contraer el panel lateral" }).click()
+  await page.setViewportSize(DESKTOP)
   // Lo que sigue en Ajustes no está en el menú del día.
   for (const name of ["Pagos y entregas", "Equipo"])
     await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0)
@@ -86,8 +160,6 @@ test("Ajustes abre en «Lo que falta», con sus grupos y cada parte en una líne
     "Tu marca",
     "Cobros",
     "Formas de entrega",
-    "Sofi",
-    "Argos",
     "Equipo y repartidores",
     "Avisos al celular",
     "Plan y pagos",
@@ -95,11 +167,7 @@ test("Ajustes abre en «Lo que falta», con sus grupos y cada parte en una líne
     await expect(sections.getByRole("link", { name, exact: true })).toBeVisible()
   // Lo que falta, con lo guardado: o la lista con su cuenta, o una sola línea con todo listo.
   await expect(
-    page
-      .getByText(
-        /^(Para (que Sofi venda sola|vender) te faltan? \d+ cosas?|Tienes todo para vender)/,
-      )
-      .first(),
+    page.getByText(/^(Para vender te faltan? \d+ cosas?|Tienes todo para vender)/).first(),
   ).toBeVisible()
   const parts = page.getByRole("region", { name: "Cómo está cada parte" })
   await expect(parts.getByRole("link", { name: /^Cobros/ })).toBeVisible()
@@ -194,22 +262,28 @@ test("la hora de la tienda se cambia en Datos de la tienda", async ({ page }) =>
   await page.setViewportSize(DESKTOP)
   await page.goto(`${BASE}/settings/details`)
   const zone = page.getByRole("combobox", { name: "Hora de la tienda" })
+  const business = page.getByRole("region", { name: "Tu negocio", exact: true })
+  const change = business.getByRole("button", { name: "Cambiar: Tu negocio" })
+  await expect(business).toContainText("Lima")
+  await change.click()
   await expect(zone).toHaveText(/Lima/)
   await zone.click()
   await page.getByRole("option", { name: /^Bogota/ }).click()
-  await expect(page.getByText("Tienes cambios sin guardar")).toBeVisible()
   await page.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Datos de la tienda guardados")).toBeVisible()
-  await expect(zone).toHaveText(/Bogota/)
+  await expect(zone).toHaveCount(0)
+  await expect(business).toContainText("Bogota")
   await shot(page, "datos-de-la-tienda-escritorio")
   // Vuelve a la de Lima, con el teclado.
+  await change.focus()
+  await page.keyboard.press("Enter")
   await zone.focus()
   await page.keyboard.press("Enter")
   await page.getByRole("option", { name: /^Lima/ }).press("Enter")
   await page.getByRole("button", { name: "Guardar" }).focus()
   await page.keyboard.press("Enter")
-  await expect(zone).toHaveText(/Lima/)
-  await expect(page.getByText("Tienes cambios sin guardar")).toHaveCount(0)
+  await expect(zone).toHaveCount(0)
+  await expect(business).toContainText("Lima")
 })
 
 test("Tu marca: se suelta o se pega el logo, sus colores se eligen con un toque y se guarda todo de una vez", async ({
@@ -302,7 +376,7 @@ test("Tu marca: se suelta o se pega el logo, sus colores se eligen con un toque 
   await link.blur()
   await expect(link).toHaveValue("calzados-rosa")
   await expect(page.getByText(/Está libre/)).toBeVisible()
-  // La clienta lo ve al lado, en grande: catálogo, carrito y link.
+  // La clienta lo ve al lado, en grande: su tienda de verdad y el link.
   const preview = page.getByRole("complementary", { name: "Así lo ve tu clienta" })
   await expect(preview.getByText("calzados-rosa.gestoria24.com").first()).toBeVisible()
   await preview.getByRole("tab", { name: "Link en WhatsApp" }).click()
@@ -351,8 +425,16 @@ test("Ventas, al abrir Ajustes, ve Cobros (solo mirar) y sus avisos al celular",
   await expect(page.getByRole("navigation", { name: "Principal" })).toBeVisible()
   const nav = page.getByRole("navigation", { name: "Principal" })
   await expect(nav.getByText("Tus agentes", { exact: true })).toHaveCount(0)
-  for (const name of ["Sofi", "Argos"])
-    await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0)
+  // Ventas ve lo que usa: ni Anuncios, ni Caja, ni Reportes, ni los agentes.
+  await expect(nav.getByRole("link")).toHaveText([
+    "Bandeja",
+    "Vender",
+    "Pedidos",
+    "Entregas",
+    "Clientes",
+    "Catálogo",
+    "Promociones",
+  ])
   // La Ayuda es el botón de la cabecera, no un enlace del menú.
   await expect(page.getByRole("button", { name: "Ayuda", exact: true })).toBeVisible()
   await expect(page.getByRole("link", { name: "Ayuda" })).toHaveCount(0)

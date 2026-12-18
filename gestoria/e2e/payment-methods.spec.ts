@@ -148,10 +148,10 @@ test("Cobros por tipo: En línea, billetera con su nombre y QR, transferencia co
   await expect(
     page.getByText(/Cuenta 191-2345678-0-12 · CCI 002 191 002345678012 53/).first(),
   ).toBeVisible()
-  // «Configurar reglas» abre las reglas de Cobros sin interruptores de zonas (se eligen en Entregas).
+  // «Configurar reglas» abre las reglas de Cobros sin interruptores de zonas (se eligen en Formas de entrega).
   await page.getByRole("button", { name: "Configurar reglas" }).click()
   const rules = surface(page, "Reglas del pago al recibir")
-  await expect(rules.getByRole("link", { name: "Cambiar en Entregas" })).toBeVisible()
+  await expect(rules.getByRole("link", { name: "Cambiar en Formas de entrega" })).toBeVisible()
   await expect(rules.getByText("En qué zonas")).toHaveCount(0)
   await page.keyboard.press("Escape")
   await expect(rules).toBeHidden()
@@ -170,16 +170,43 @@ test("Cobros por tipo: En línea, billetera con su nombre y QR, transferencia co
   await noSideScroll(page)
   await shot(page, "cobros-ventas-1440")
 
-  // Apagar «Aceptar pago al recibir» en Cobros se refleja en Entregas al instante (regla única).
+  // Sin interruptor propio (ADR 0260): se ofrece si hay con qué cobrar y dónde.
   await as("rosa")
   await page.goto(PAYMENT_METHODS)
-  await page.getByRole("switch", { name: /^Aceptar pago al recibir: encendido/ }).click()
-  await expect(page.getByText("Pago al recibir: apagado, Sofi pide el pago antes")).toBeVisible()
+  await expect(page.getByRole("switch", { name: /^Aceptar pago al recibir/ })).toHaveCount(0)
+  // Todo lo que cobra en la puerta, también lo que dejaron otros recorridos en esta tienda.
+  const doors = page.locator("#bloque-al-recibir").getByRole("switch", { name: /: encendido$/ })
+  await expect(async () => {
+    const left = await doors.count()
+    if (left > 0) await doors.first().click()
+    expect(await doors.count()).toBe(0)
+    await expect(page.getByText("No se ofrece", { exact: true })).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
+  await expect(page.getByText("No se ofrece", { exact: true })).toBeVisible()
+  await shot(page, "cobros-no-se-ofrece-1440")
+  // Entregas no muestra ninguna zona como vigente, y elegir una deja elegir con qué ahí mismo.
   await page.goto(`/s/${STORE_ID}/settings/delivery`)
-  await expect(page.getByText("Pago al recibir: apagado en Cobros").first()).toBeVisible()
+  await expect(page.getByText("Hoy no se ofrece: la clienta paga antes")).toBeVisible()
+  await page.getByRole("button", { name: /^Editar.*: Reglas$/ }).click()
+  const drawer = surface(page, "Reglas")
+  const zones = drawer.getByRole("group", { name: "Zonas con pago al recibir" })
+  // Sus marcas siguen guardadas: ni las zonas ni «En ninguna zona» van marcadas hasta que elija.
+  await expect(zones.locator('[aria-pressed="true"]')).toHaveCount(0)
+  await expect(drawer.getByText(/^Hoy no vale: no tienes efectivo ni POS/)).toBeVisible()
+  await expect(drawer.getByText("¿Con qué te pagan ahí?")).toHaveCount(0)
+  await zones.getByRole("button").nth(1).click()
+  await expect(drawer.getByText("¿Con qué te pagan ahí?")).toBeVisible()
+  await expect(drawer.getByRole("radio", { name: "Efectivo" })).not.toBeChecked()
+  await drawer.getByRole("button", { name: "Guardar reglas" }).click()
+  await expect(drawer.getByText("Elige con qué te pagan ahí")).toBeVisible()
+  await drawer.getByRole("radio", { name: "Efectivo" }).click()
+  await shot(page, "entregas-con-que-te-pagan-1440")
+  const saveRules = drawer.getByRole("button", { name: "Guardar reglas" })
+  await saveRules.click()
+  await expect(saveRules).toBeHidden()
   await page.goto(PAYMENT_METHODS)
-  await page.getByRole("switch", { name: /^Aceptar pago al recibir: apagado/ }).click()
-  await expect(page.getByText("Pago al recibir: encendido")).toBeVisible()
+  await expect(page.getByText("Se ofrece", { exact: true })).toBeVisible()
+  await expect(page.getByRole("switch", { name: "Efectivo: encendido" })).toBeVisible()
 })
 
 test("Mercado Pago entrando a la cuenta: modo prueba con S/ 1, cobrar de verdad y desconectar", async ({

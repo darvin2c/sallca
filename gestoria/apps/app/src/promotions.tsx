@@ -3,7 +3,6 @@ import { ConfirmDialog, EmptyState, ErrorState, LoadingState, ViewTabs } from "@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronRight, Pencil, Plus, Square, Tags } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { CatalogTabs } from "./inventory"
 import { api } from "./lib/api"
 import {
   daysWindow,
@@ -52,7 +51,7 @@ function initialView(): View {
   return { kind: "list" }
 }
 
-function usePromotions() {
+export function usePromotions() {
   const { store } = useStoreContext()
   const received = useRef(Date.now())
   const list = useQuery({
@@ -79,7 +78,7 @@ function useTick() {
   }, [])
 }
 
-function StateBadge({ promo, now }: { promo: Promo; now: number }) {
+export function StateBadge({ promo, now }: { promo: Promo; now: number }) {
   const left = Date.parse(promo.endsAt) - now
   if (promo.state === "active" && promo.flash)
     return <Badge variant="warning">● Quedan {leftText(left)}</Badge>
@@ -212,6 +211,18 @@ export function PromotionsPage() {
     <>
       <StoreHeader
         title="Promociones"
+        views={
+          <ViewTabs
+            label="Qué promociones ver"
+            value={tab}
+            onValueChange={setTab}
+            options={(Object.keys(TITLES) as PromoState[]).map((value) => ({
+              value,
+              label: TITLES[value],
+              count: rows.filter((p) => p.state === value).length,
+            }))}
+          />
+        }
         primary={
           canEdit
             ? {
@@ -221,17 +232,6 @@ export function PromotionsPage() {
               }
             : undefined
         }
-      />
-      <CatalogTabs value="promotions" />
-      <ViewTabs
-        label="Qué promociones ver"
-        value={tab}
-        onValueChange={setTab}
-        options={(Object.keys(TITLES) as PromoState[]).map((value) => ({
-          value,
-          label: TITLES[value],
-          count: rows.filter((p) => p.state === value).length,
-        }))}
       />
       {list.isPending ? (
         <LoadingState message="Cargando promociones" />
@@ -249,7 +249,7 @@ export function PromotionsPage() {
           ) : null}
           {shown.length ? (
             <div className="divide-y overflow-hidden rounded-xl border bg-card">
-              <div className="hidden grid-cols-[3rem_2fr_1.5fr_1.4fr_1.2fr_1.4fr_1rem] gap-4 bg-muted/40 px-4 py-2 text-xs font-medium uppercase text-muted-foreground md:grid">
+              <div className="hidden grid-cols-[3rem_2fr_1.5fr_1.4fr_1.2fr_1.4fr_1rem] gap-4 px-4 py-2 text-xs font-medium text-muted-foreground md:grid">
                 <span />
                 <span>Promoción</span>
                 <span>Productos</span>
@@ -390,7 +390,7 @@ function PromotionDetail({
       <button
         type="button"
         onClick={onBack}
-        className="-mt-3 inline-flex w-fit items-center text-sm text-primary hover:underline max-sm:min-h-11"
+        className="-mt-1 inline-flex w-fit items-center text-sm text-primary hover:underline max-sm:min-h-11"
       >
         ← Promociones
       </button>

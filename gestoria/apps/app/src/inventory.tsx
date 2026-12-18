@@ -55,14 +55,12 @@ export type MovementKind = "entry" | "adjustment" | "cost_correction"
 export const MOVEMENTS_KEY = (storeId: string) => ["movimientos", storeId]
 
 /** Las dos pestañas del catálogo: lo que vendes y lo que entra y sale. */
-export function CatalogTabs({ value }: { value: "products" | "inventory" | "promotions" }) {
+export function CatalogTabs({ value }: { value: "products" | "inventory" }) {
   const { store } = useStoreContext()
   const navigate = useNavigate()
-  // Promociones vive en Catálogo (lienzo de la Bandeja: cinco entradas en el menú).
   const paths = {
     products: "/s/$id/catalog",
     inventory: "/s/$id/catalog/inventory",
-    promotions: "/s/$id/promotions",
   } as const
   return (
     <ViewTabs
@@ -74,7 +72,6 @@ export function CatalogTabs({ value }: { value: "products" | "inventory" | "prom
       options={[
         { value: "products", label: "Productos" },
         { value: "inventory", label: "Inventario" },
-        { value: "promotions", label: "Promociones" },
       ]}
     />
   )
@@ -268,9 +265,10 @@ export function InventoryPage() {
         title="Catálogo"
         subtitle={
           data
-            ? `${data.units} ${data.units === 1 ? "unidad" : "unidades"}${data.valueCents !== null ? ` · valen ${fmt(data.valueCents)}` : ""}`
+            ? `${data.units} ${data.units === 1 ? "unidad" : "unidades"}${data.valueCents !== null ? ` · valen ${fmt(data.valueCents)}` : ""}${data.valueCents !== null && data.unitsWithoutCost ? ` · ${data.unitsWithoutCost} sin costo, no ${data.unitsWithoutCost === 1 ? "suma" : "suman"}` : ""}`
             : "Lo que entra y sale de tu tienda."
         }
+        views={<CatalogTabs value="inventory" />}
         primary={
           canEdit
             ? {
@@ -281,20 +279,7 @@ export function InventoryPage() {
             : undefined
         }
       />
-      <CatalogTabs value="inventory" />
-      {data && data.valueCents !== null ? (
-        <div className="flex flex-col gap-1 rounded-lg border p-4">
-          <span className="text-sm text-muted-foreground">Lo que tienes vale</span>
-          <span className="text-2xl font-semibold tabular-nums">{fmt(data.valueCents)}</span>
-          <span className="text-sm text-muted-foreground">
-            Lo que te costó lo que hay hoy, al costo promedio de cada talla.
-            {data.unitsWithoutCost
-              ? ` ${data.unitsWithoutCost} ${data.unitsWithoutCost === 1 ? "unidad no suma: no tiene" : "unidades no suman: no tienen"} costo.`
-              : ""}
-          </span>
-        </div>
-      ) : null}
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Select
           items={productNames}
           value={productId}
@@ -333,28 +318,24 @@ export function InventoryPage() {
             ))}
           </SelectContent>
         </Select>
-        <Field className="w-[calc(50%-0.375rem)] sm:w-40">
-          <FieldLabel htmlFor="movimientos-desde">Desde</FieldLabel>
-          <DatePickerButton
-            id="movimientos-desde"
-            value={from}
-            max={to || undefined}
-            onChange={setFrom}
-            emptyLabel="Cualquier día"
-            className="w-full"
-          />
-        </Field>
-        <Field className="w-[calc(50%-0.375rem)] sm:w-40">
-          <FieldLabel htmlFor="movimientos-hasta">Hasta</FieldLabel>
-          <DatePickerButton
-            id="movimientos-hasta"
-            value={to}
-            min={from || undefined}
-            onChange={setTo}
-            emptyLabel="Cualquier día"
-            className="w-full"
-          />
-        </Field>
+        <DatePickerButton
+          aria-label="Desde"
+          prefix="Desde"
+          value={from}
+          max={to || undefined}
+          onChange={setFrom}
+          emptyLabel="Cualquier día"
+          className="w-full sm:w-52"
+        />
+        <DatePickerButton
+          aria-label="Hasta"
+          prefix="Hasta"
+          value={to}
+          min={from || undefined}
+          onChange={setTo}
+          emptyLabel="Cualquier día"
+          className="w-full sm:w-52"
+        />
         <Button
           variant="outline"
           className="sm:ml-auto"
@@ -366,7 +347,12 @@ export function InventoryPage() {
         </Button>
       </div>
       {movements.isPending ? (
-        <DataTableSkeleton columnCount={costs ? 7 : 5} rowCount={5} label="Cargando el kardex" />
+        <DataTableSkeleton
+          dense
+          columnCount={costs ? 7 : 5}
+          rowCount={5}
+          label="Cargando el kardex"
+        />
       ) : null}
       {movements.isError ? (
         <ErrorState error={movements.error} onRetry={() => void movements.refetch()} />
@@ -386,7 +372,7 @@ export function InventoryPage() {
       ) : null}
       {rows.length > 0 ? (
         <>
-          <DataTable table={table} isFetching={movements.isFetching} />
+          <DataTable dense table={table} isFetching={movements.isFetching} />
           <p className="text-xs text-muted-foreground">
             Del más nuevo al más viejo.
             {data?.more

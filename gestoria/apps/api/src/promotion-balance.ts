@@ -1,6 +1,7 @@
-import { type Db, promotionAd, promotionPost, promotionVisit, store } from "@gestoria/db"
+import { type Db, promotion, promotionAd, promotionPost, promotionVisit, store } from "@gestoria/db"
 import { asc, desc, eq, sql } from "drizzle-orm"
 import type { Person } from "./account.js"
+import type { MetaFeatures } from "./meta-features.js"
 import { fractionDigits } from "./money.js"
 import { can } from "./permissions.js"
 import { lastMoment, OPEN_AD_STATES } from "./promotion-ads.js"
@@ -81,6 +82,94 @@ const idsSql = (ids: string[]) =>
     sql`, `,
   )
 
+/** Lo vendido que trajo un anuncio: los chats que abrió y los pedidos de su publicación en sus fechas. */
+function adSoldBy(
+  tx: Db,
+  storeId: string,
+  promo: Parameters<typeof soldBy>[2],
+  ad: Pick<typeof promotionAd.$inferSelect, "adId" | "postId" | "startsAt" | "endsAt">,
+) {
+  return soldBy(
+    tx,
+    storeId,
+    promo,
+    sql`${
+      ad.adId
+        ? sql`o.conversation_id in (select id from conversation where store_id = ${storeId} and ad_source_id = ${ad.adId})`
+        : sql`false`
+    } or (${
+      ad.postId
+        ? sql`o.promotion_post_id = ${ad.postId}::uuid and o.created_at >= ${ad.startsAt.toISOString()}::timestamptz and o.created_at < ${ad.endsAt.toISOString()}::timestamptz`
+        : sql`false`
+    })`,
+  )
+}
+
+/** Lo que la tienda puede hacer en Meta y lo que falta dar, dicho para la pantalla. */
+const availabilityOf = (features: MetaFeatures) => ({
+  ...features,
+  missing: [
+    ...(features.facebookPublish ? [] : ["publicar en tu página"]),
+    ...(features.instagramPublish ? [] : ["publicar en tu Instagram"]),
+    ...(features.ads ? [] : ["usar tu cuenta de anuncios"]),
+  ],
+})
+
+/** Cuántas veces la vieron, según Meta: null si todavía no se sabe de ninguna. */
+const viewedOf = (posts: Pick<typeof promotionPost.$inferSelect, "insights">[]) =>
+  posts.reduce<number | null>(
+    (sum, p) => (p.insights?.views === undefined ? sum : (sum ?? 0) + p.insights.views),
+    null,
+  )
+
+/**
+ * La pantalla Anuncios: cada promoción con dónde se publicó, su último anuncio, lo que gastó y lo
+ * que vendió. Es lo guardado (lo que Meta contó la última vez): abrir la lista no llama a Meta. Los
+ * mismos permisos y la misma cuenta que `promotionMetaView`: lo vendido, solo con `reports.view`.
+ */
+export async function promotionAdsView(db: Db, person: Person, storeId: string) {
+  return inStore(db, person, storeId, "settings", async (tx, role) => {
+    const { features } = await featuresIn(tx, storeId)
+    const seesResults = can(role, "reports.view")
+    const promos = await tx.select().from(promotion).where(eq(promotion.storeId, storeId))
+    const posts = await tx
+      .select()
+      .from(promotionPost)
+      .where(eq(promotionPost.storeId, storeId))
+      .orderBy(asc(promotionPost.createdAt))
+    const ads = await tx
+      .select()
+      .from(promotionAd)
+      .where(eq(promotionAd.storeId, storeId))
+      .orderBy(desc(promotionAd.createdAt))
+    const postsOf = Map.groupBy(posts, (p) => p.promotionId)
+    const adsOf = Map.groupBy(ads, (a) => a.promotionId)
+    const rows = []
+    for (const promo of promos) {
+      const own = postsOf.get(promo.id) ?? []
+      // El último, como en la ficha: es el que se puede pausar o mirar.
+      const ad = adsOf.get(promo.id)?.[0] ?? null
+      rows.push({
+        promotionId: promo.id,
+        posts: own.map(({ network, state }) => ({ network, state })),
+        viewed: seesResults ? viewedOf(own) : null,
+        ad: ad
+          ? {
+              state: ad.state,
+              budgetCents: ad.budgetCents,
+              currency: ad.currency,
+              spendCents: ad.spendCents,
+              spendCurrency: ad.spendCurrency,
+              clicks: ad.clicks,
+              soldCents: seesResults ? (await adSoldBy(tx, storeId, promo, ad)).soldCents : null,
+            }
+          : null,
+      })
+    }
+    return { availability: availabilityOf(features), promotions: rows }
+  })
+}
+
 export async function promotionMetaView(
   db: Db,
   person: Person,
@@ -118,15 +207,7 @@ export async function promotionMetaView(
         over: isOver(promo, now),
       },
       currency,
-      availability: {
-        ...features,
-        // Lo que falta dar en Meta, dicho para la pantalla.
-        missing: [
-          ...(features.facebookPublish ? [] : ["publicar en tu página"]),
-          ...(features.instagramPublish ? [] : ["publicar en tu Instagram"]),
-          ...(features.ads ? [] : ["usar tu cuenta de anuncios"]),
-        ],
-      },
+      availability: availabilityOf(features),
       draft: { text: draft.text, link: draft.link, photos },
       posts: posts.map((p) => ({
         ...p,
@@ -203,27 +284,11 @@ export async function promotionMetaView(
         : sql`false`,
     ]
     const total = await soldBy(tx, storeId, promo, sql`${postOrAd[0]} or ${postOrAd[1]}`)
-    const viewed = posts.reduce<number | null>(
-      (sum, p) => (p.insights?.views === undefined ? sum : (sum ?? 0) + p.insights.views),
-      null,
-    )
+    const viewed = viewedOf(posts)
     const wroteByLink = [...perPost.values()].reduce((sum, p) => sum + p.wrote, 0)
     const adBalance = await (async () => {
       if (!ad) return null
-      const sold = await soldBy(
-        tx,
-        storeId,
-        promo,
-        sql`${
-          ad.adId
-            ? sql`o.conversation_id in (select id from conversation where store_id = ${storeId} and ad_source_id = ${ad.adId})`
-            : sql`false`
-        } or (${
-          ad.postId
-            ? sql`o.promotion_post_id = ${ad.postId}::uuid and o.created_at >= ${ad.startsAt.toISOString()}::timestamptz and o.created_at < ${ad.endsAt.toISOString()}::timestamptz`
-            : sql`false`
-        })`,
-      )
+      const sold = await adSoldBy(tx, storeId, promo, ad)
       // El gasto cuenta en lo que te quedó solo si viene en la moneda de la tienda.
       const sameCurrency = ad.spendCurrency === currency && ad.spendCents !== null
       const spend = sameCurrency ? ad.spendCents! : null

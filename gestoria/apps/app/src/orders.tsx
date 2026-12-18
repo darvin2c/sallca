@@ -12,7 +12,7 @@ import {
   ViewTabs,
 } from "@shared/ui-patterns"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import { useNavigate, useSearch } from "@tanstack/react-router"
+import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table"
 import {
   Banknote,
@@ -51,7 +51,8 @@ import { caseOpen } from "./lib/return-cases"
 import { sectionById, seesSection } from "./lib/settings"
 import { money } from "./lib/store"
 import { readUrl } from "./lib/url-params"
-import { useOrder, useOrderDrawer } from "./order/drawer"
+import { useMediaQuery } from "./order/action-slot"
+import { useOrder, useOrderDrawer, useOrderDrawerBeside } from "./order/drawer"
 import { CaseBadge, ChargeText, Photo, StepBadge } from "./parts"
 import { CajaSheet } from "./sell"
 import { StoreHeader, useStoreContext } from "./stores"
@@ -61,7 +62,8 @@ import { StoreHeader, useStoreContext } from "./stores"
  * por etapa, con sus filtros en la dirección y sin tarjetas de cifras. Lo que necesita a una
  * persona va en «Te toca · N», en el encabezado (en el celular, bajo el título): abre las tarjetas
  * de dos filas y cada una abre el cajón de su pedido; al cerrarlo, vuelve a «Te toca». Tocar una
- * fila abre la página del pedido; el botón de una fila abre el cajón, donde se confirma.
+ * fila abre el pedido al lado de la lista (en el celular, su página); el botón de una fila abre lo
+ * que toca, donde se confirma.
  *
  * Las etapas, los filtros y cuántos hay en cada uno los cuenta el servidor (`listOrders`, con las
  * definiciones de `apps/api/src/order-steps.ts` que usa también Entregas). La pantalla no cuenta nada.
@@ -112,42 +114,54 @@ function lineSummary(
 }
 
 /** «Vie 28 · 2 a 6 p. m. · Kevin», «Shalom · N.º 77812», «Lo recoge en la tienda». */
-export function deliveryText(
-  order: Pick<
-    OrderRow,
-    "deliveryType" | "agency" | "tracking" | "deliverOn" | "slot" | "courierName"
-  >,
-  today: string,
-): string {
+export function deliveryText(order: DeliveryFacts, today: string): string {
+  return deliveryParts(order, today).filter(Boolean).join(" · ")
+}
+
+type DeliveryFacts = Pick<
+  OrderRow,
+  "deliveryType" | "agency" | "tracking" | "deliverOn" | "slot" | "courierName"
+>
+
+/** Lo mismo en dos partes: cuándo (o por qué agencia) y quién la lleva. */
+function deliveryParts(order: DeliveryFacts, today: string): [string, string | null] {
   if (order.deliveryType === "ParcelService")
     return [order.agency ?? "Por agencia", order.tracking ? `N.º ${order.tracking}` : null]
-      .filter(Boolean)
-      .join(" · ")
   const day = order.deliverOn
     ? dayName(order.deliverOn, today).replace(/^./, (c) => c.toUpperCase())
     : "Sin día"
-  if (order.deliveryType === "OnSitePickup") return `${day} · lo recoge en la tienda`
-  return [day, order.slot?.label, order.courierName ?? "sin repartidor"].filter(Boolean).join(" · ")
+  if (order.deliveryType === "OnSitePickup") return [day, "lo recoge en la tienda"]
+  return [
+    [day, order.slot?.label].filter(Boolean).join(" · "),
+    order.courierName ?? "sin repartidor",
+  ]
 }
 
-/** El cobro de la fila: el total y «pagado», «al recibir» o «falta S/ …», del saldo único. */
-function Charge({ order }: { order: OrderRow }) {
+/**
+ * El cobro de la fila: el total y «pagado», «al recibir» o «falta S/ …», del saldo único. En la
+ * tabla, debajo del total (`stacked`): la columna queda angosta y las cifras se comparan de corrido.
+ */
+function Charge({ order, stacked }: { order: OrderRow; stacked?: boolean }) {
   const { store } = useStoreContext()
   const m = (cents: number) => money(cents, order.currency ?? store.currency)
   if (order.step === "cancelled" || order.charge === null)
     return <span className="text-muted-foreground">—</span>
+  const [text, tone] =
+    order.charge === "paid"
+      ? ["pagado", "text-success"]
+      : order.charge === "on_delivery" && order.balance.confirmedCents === 0
+        ? ["al recibir", "text-muted-foreground"]
+        : order.balance.dueCents > 0
+          ? [`falta ${m(order.balance.dueCents)}`, "text-warning"]
+          : [`por confirmar ${m(order.balance.pendingCents)}`, "text-warning"]
   return (
-    <span className="whitespace-nowrap tabular-nums">
-      {m(order.totalCents)}{" "}
-      {order.charge === "paid" ? (
-        <span className="text-success">· pagado</span>
-      ) : order.charge === "on_delivery" && order.balance.confirmedCents === 0 ? (
-        <span className="text-muted-foreground">· al recibir</span>
-      ) : order.balance.dueCents > 0 ? (
-        <span className="text-warning">· falta {m(order.balance.dueCents)}</span>
-      ) : (
-        <span className="text-warning">· por confirmar {m(order.balance.pendingCents)}</span>
-      )}
+    <span className={cn("whitespace-nowrap tabular-nums", stacked && "flex flex-col")}>
+      {m(order.totalCents)}
+      {stacked ? null : " "}
+      <span className={cn(tone, stacked && "text-xs")}>
+        {stacked ? "" : "· "}
+        {text}
+      </span>
     </span>
   )
 }
@@ -165,6 +179,36 @@ function Stage({ order }: { order: OrderRow }) {
   )
 }
 
+/** Desde qué ancho el pedido cabe al lado de la lista. */
+const BESIDE = "(min-width: 1280px)"
+
+const orderLinkId = (id: string) => `order-${id}`
+
+/**
+ * El número y la clienta son el enlace del pedido: con Tab se llega, Enter lo abre donde lo abre la
+ * fila (al lado, o su página si no cabe) y se puede abrir en otra pestaña.
+ */
+function OrderLink({ order }: { order: OrderRow }) {
+  const { store } = useStoreContext()
+  const drawer = useOrderDrawer()
+  return (
+    <Link
+      id={orderLinkId(order.id)}
+      to="/s/$id/orders/$orderId"
+      params={{ id: store.id, orderId: order.id }}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        if (!window.matchMedia(BESIDE).matches) return
+        event.preventDefault()
+        drawer.open(order.id)
+      }}
+      className="truncate rounded-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-3 focus-visible:ring-ring/40"
+    >
+      {order.number} · {order.customerName}
+    </Link>
+  )
+}
+
 /** El botón de lo que toca en una fila: abre el cajón del pedido, nunca actúa solo. */
 function TaskButton({ order, row }: { order: OrderRow; row?: boolean }) {
   const { store } = useStoreContext()
@@ -175,7 +219,10 @@ function TaskButton({ order, row }: { order: OrderRow; row?: boolean }) {
   const button = (
     <Button
       size={row ? "default" : "sm"}
-      className={cn("shrink-0 whitespace-nowrap touch:min-h-11", row && "min-h-11")}
+      className={cn(
+        "shrink-0 whitespace-nowrap touch:min-h-11",
+        row ? "min-h-11" : "pointer-fine:h-[30px]",
+      )}
       aria-label={`${task.button}: ${order.customerName}, pedido ${order.number}`}
       onClick={(event) => {
         event.stopPropagation()
@@ -203,6 +250,8 @@ export function OrdersPage() {
   const search = ordersSearch(raw)
   const view = (search.view as OrderView | undefined) ?? "open"
   const [adding, setAdding] = useState(false)
+  const beside = useMediaQuery(BESIDE)
+  useOrderDrawerBeside(beside)
   const query = new URLSearchParams({ view })
   for (const key of LIST_KEYS)
     if (key !== "view" && search[key]) query.set(key, search[key] as string)
@@ -287,7 +336,7 @@ export function OrdersPage() {
         // En el celular la foto va dentro de la tarjeta (el título), no aparte.
         meta: { view: isMobile ? { tableOnly: true } : { role: "media" } },
         cell: ({ row }) => (
-          <Photo storeId={store.id} photoId={row.original.photoId} alt="" className="size-12" />
+          <Photo storeId={store.id} photoId={row.original.photoId} alt="" className="size-9" />
         ),
       },
       {
@@ -303,9 +352,7 @@ export function OrdersPage() {
               <span className="flex min-w-0 items-start gap-3">
                 <Photo storeId={store.id} photoId={o.photoId} alt="" className="size-12" />
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="truncate font-semibold">
-                    {o.number} · {o.customerName}
-                  </span>
+                  <OrderLink order={o} />
                   <span className="truncate text-xs font-normal text-muted-foreground">
                     {lineSummary(o.lines)}
                   </span>
@@ -326,13 +373,9 @@ export function OrdersPage() {
             )
           return (
             <span className="flex min-w-0 flex-col">
-              <span className="truncate font-semibold">
-                {o.number} · {o.customerName}
-                {o.test ? (
-                  <Badge variant="outline" className="ml-2">
-                    Prueba
-                  </Badge>
-                ) : null}
+              <span className="flex min-w-0 items-center gap-2">
+                <OrderLink order={o} />
+                {o.test ? <Badge variant="outline">Prueba</Badge> : null}
               </span>
               <span className="truncate text-xs text-muted-foreground">
                 {lineSummary(o.lines)}
@@ -358,25 +401,43 @@ export function OrdersPage() {
         id: "charge",
         header: "Cobro",
         meta: { view: { primary: true, tableOnly: isMobile } },
-        cell: ({ row }) => <Charge order={row.original} />,
+        cell: ({ row }) => <Charge order={row.original} stacked />,
       },
       {
         id: "entrega",
         header: "Entrega",
         meta: { view: { primary: true, tableOnly: isMobile } },
-        cell: ({ row }) => (
-          <span className="truncate text-sm">
-            {row.original.step === "cancelled" ? "—" : deliveryText(row.original, today)}
-          </span>
-        ),
+        cell: ({ row }) => {
+          if (row.original.step === "cancelled") return "—"
+          const [when, who] = deliveryParts(row.original, today)
+          return (
+            <span className="flex min-w-0 flex-col text-sm">
+              <span className="truncate">{when}</span>
+              {who ? (
+                <span className="truncate text-xs text-muted-foreground first-letter:uppercase">
+                  {who}
+                </span>
+              ) : null}
+            </span>
+          )
+        },
       },
     ],
     [isMobile, store.id, today],
   )
   const table = useReactTable({ data: orders, columns, getCoreRowModel: getCoreRowModel() })
   const filtered = LIST_KEYS.some((key) => key !== "view" && search[key])
-  const open = (id: string) =>
-    void navigate({ to: "/s/$id/orders/$orderId", params: { id: store.id, orderId: id } })
+  // En computadora el pedido se abre al lado, con la lista en su lugar; donde no cabe (celular y
+  // tableta) va a su página, que también se abre desde el ⋯ del pedido.
+  const open = (id: string) => {
+    if (!beside) {
+      void navigate({ to: "/s/$id/orders/$orderId", params: { id: store.id, orderId: id } })
+      return
+    }
+    // Al cerrar el pedido, el foco vuelve a su fila, también si se abrió con el mouse.
+    document.getElementById(orderLinkId(id))?.focus({ preventScroll: true })
+    drawer.open(id)
+  }
   const teTocaButton = toDo.length
     ? {
         label: `Te toca · ${toDo.length}`,
@@ -462,8 +523,10 @@ export function OrdersPage() {
         ) : null}
         {orders.length > 0 ? (
           <DataTable
+            dense
             table={table}
             onRowClick={(o) => open(o.id)}
+            isRowActive={(o) => beside && o.id === raw.order}
             isFetching={list.isFetching && !list.isPending}
           />
         ) : null}
@@ -514,7 +577,7 @@ const ORIGIN_LABELS: Record<string, string> = {
 
 /** El esqueleto de la lista: la misma tabla, mientras llegan los pedidos. */
 function OrdersSkeleton() {
-  return <DataTableSkeleton columnCount={5} rowCount={8} label="Cargando pedidos" />
+  return <DataTableSkeleton dense columnCount={5} rowCount={8} label="Cargando pedidos" />
 }
 
 /**

@@ -188,7 +188,7 @@ function ToDo({
         <p className="rounded-xl bg-muted px-4 py-5 text-sm text-muted-foreground">
           {cards
             ? "Nada por ahora. Cuando lleguen pedidos, aquí verás lo que te toca, con su botón."
-            : "Todo al día en la tienda. Lo de cada clienta está en su fila de la Bandeja."}
+            : "Nada por atender en la tienda. Lo de cada clienta está en su fila de la Bandeja."}
         </p>
       ) : null}
       {taxItems.map((item) => (
@@ -300,7 +300,7 @@ function ToDoLine({
           variant="outline"
           render={<Link to="/s/$id/cash" params={{ id: store.id }} />}
         >
-          Ir a Dinero
+          Ir a Caja
         </Button>
       )
       break
@@ -592,15 +592,6 @@ export function StorePending({ created = false }: { created?: boolean }) {
       ) : null}
       {/* Las cifras de hoy, debajo de lo que toca; una tienda que recién empieza no las ve en cero. */}
       {data && !quietDay(data, argos) ? <Figures figures={data.figures} /> : null}
-      {/* Las listas enteras, que salieron del menú: cada clienta ya es una fila de la Bandeja. */}
-      <nav aria-label="Listas de la tienda" className="flex flex-wrap gap-2">
-        <Button variant="outline" render={<Link to="/s/$id/orders" params={{ id: store.id }} />}>
-          Todos los pedidos
-        </Button>
-        <Button variant="outline" render={<Link to="/s/$id/customers" params={{ id: store.id }} />}>
-          Todas las clientas
-        </Button>
-      </nav>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { Badge, Button, Collapsible, CollapsibleContent, CollapsibleTrigger } from "@shared/ui"
+import { Badge, Button, Collapsible, CollapsibleContent, CollapsibleTrigger, cn } from "@shared/ui"
 import {
   AgentMark,
   AgentSurface,
@@ -11,14 +11,13 @@ import {
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { BarChart3, ChevronDown } from "lucide-react"
-import { useState } from "react"
+import { type ComponentProps, useState } from "react"
 import { api } from "./lib/api"
 import { CHANNELS, when } from "./lib/orders"
 import { type ArgosBoard, type StoreReport, usd } from "./lib/sofi"
 import { money } from "./lib/store"
 import { toUrl } from "./lib/url-params"
 import { Row } from "./order/parts"
-import { MoneyTabs } from "./page-tabs"
 import type { PromotionProfitData } from "./promotion-profit"
 import { StoreHeader, useStoreContext } from "./stores"
 
@@ -28,7 +27,7 @@ import { StoreHeader, useStoreContext } from "./stores"
  * pagos, el kardex y las conversaciones; los pedidos de prueba no cuentan. «Cambios y
  * devoluciones» dice, de lo entregado en el periodo, cuánto se pidió cambiar o devolver y por qué
  * vuelve cada producto (tablero 10 de Pedidos); lo
- * que gestorIA propone de la horma se decide en Ajustes › Sofi › «Lo que aprendió».
+ * que gestorIA propone de la horma se decide en Sofi › «Lo que aprendió».
  */
 
 type Period = StoreReport["period"]
@@ -51,7 +50,7 @@ export function ReportsPage() {
   if (!store.permissions.includes("reports.view"))
     return (
       <>
-        <StoreHeader title="Dinero" />
+        <StoreHeader title="Reportes" />
         <EmptyState
           icon={BarChart3}
           title="Reportes lo ven el Dueño y el Administrador"
@@ -77,14 +76,17 @@ function ReportsView() {
   const r = report.data
   return (
     <>
-      <StoreHeader title="Dinero" subtitle="Reportes: cómo va la tienda." />
-      <MoneyTabs value="reports" />
-      <Argos />
-      <ViewTabs
-        label="Qué periodo ver"
-        value={period}
-        onValueChange={setPeriod}
-        options={PERIODS}
+      <StoreHeader
+        title="Reportes"
+        viewsAt="actions"
+        views={
+          <ViewTabs
+            label="Qué periodo ver"
+            value={period}
+            onValueChange={setPeriod}
+            options={PERIODS}
+          />
+        }
       />
       {report.isPending ? <LoadingState message="Cargando el reporte…" /> : null}
       {report.isError ? (
@@ -92,8 +94,8 @@ function ReportsView() {
       ) : null}
       {r ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <KpiCard
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Kpi
               title="Vendido y cobrado"
               value={m(r.sold.cents)}
               description={[
@@ -105,7 +107,7 @@ function ReportsView() {
                 .filter(Boolean)
                 .join(" · ")}
             />
-            <KpiCard
+            <Kpi
               title="Falta cobrar"
               value={m(r.pending.due.cents)}
               description={[
@@ -117,7 +119,7 @@ function ReportsView() {
                 .filter(Boolean)
                 .join(" · ")}
             />
-            <KpiCard
+            <Kpi
               title="Compraron"
               value={
                 r.conversations.total
@@ -126,14 +128,14 @@ function ReportsView() {
               }
               description={`${r.conversations.bought} de ${r.conversations.total} conversaciones`}
             />
-            <KpiCard
+            <Kpi
               title="Volvieron a comprar"
               value={r.returning}
               description="Clientes con 2 o más pedidos"
             />
           </div>
-          {r.tax ? <Taxes tax={r.tax} money={m} /> : null}
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className={cn("grid grid-cols-1 gap-3 lg:grid-cols-2", r.tax && "xl:grid-cols-3")}>
+            {r.tax ? <Taxes tax={r.tax} money={m} /> : null}
             <Table
               title="De dónde vienen las ventas"
               head={["Canal", "Pedidos", "Vendido"]}
@@ -159,40 +161,48 @@ function ReportsView() {
               empty="Sin productos"
             />
           </div>
-          <Returns report={r.returns} period={period} />
-          <PromotionsReport />
-          <section aria-labelledby="reporte-sofi" className="flex flex-col gap-3">
-            <h2 id="reporte-sofi" className="flex items-center gap-2 text-lg font-bold">
-              <AgentMark size="sm" />
-              Sofi
-            </h2>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <KpiCard
-                title="Atendió"
-                value={r.agent.conversations}
-                description={`${r.agent.conversations === 1 ? "Conversación" : "Conversaciones"}; pasó ${r.agent.passedToPerson} a una persona`}
-              />
-              <KpiCard
-                title="Pedidos que armó"
-                value={m(r.agent.cents)}
-                description={`${r.agent.orders} ${r.agent.orders === 1 ? "pedido" : "pedidos"} sin anular${r.agent.returnedCents > 0 ? `; volvieron ${m(r.agent.returnedCents)} en cambios y devoluciones` : ""}`}
-              />
-              <KpiCard
-                title="Margen que usó"
-                value={m(r.agent.marginUsedCents)}
-                description={`De ${m(r.agent.marginCents)} que tenía hasta tus mínimos`}
-              />
-              <KpiCard
-                title="Costo por conversación"
-                value={usd(r.agent.costPerConversationMicros)}
-                description={`${usd(r.agent.costMicros)} en el periodo`}
-              />
-            </div>
-          </section>
+          <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+            <PromotionsReport />
+            <Returns report={r.returns} period={period} />
+            <section aria-labelledby="reporte-sofi" className="flex flex-col gap-3">
+              <h2 id="reporte-sofi" className="flex items-center gap-2 text-lg font-bold">
+                <AgentMark size="sm" />
+                Sofi
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Kpi
+                  title="Atendió"
+                  value={r.agent.conversations}
+                  description={`${r.agent.conversations === 1 ? "Conversación" : "Conversaciones"}; pasó ${r.agent.passedToPerson} a una persona`}
+                />
+                <Kpi
+                  title="Pedidos que armó"
+                  value={m(r.agent.cents)}
+                  description={`${r.agent.orders} ${r.agent.orders === 1 ? "pedido" : "pedidos"} sin anular${r.agent.returnedCents > 0 ? `; volvieron ${m(r.agent.returnedCents)} en cambios y devoluciones` : ""}`}
+                />
+                <Kpi
+                  title="Margen que usó"
+                  value={m(r.agent.marginUsedCents)}
+                  description={`De ${m(r.agent.marginCents)} que tenía hasta tus mínimos`}
+                />
+                <Kpi
+                  title="Costo por conversación"
+                  value={usd(r.agent.costPerConversationMicros)}
+                  description={`${usd(r.agent.costMicros)} en el periodo`}
+                />
+              </div>
+            </section>
+            <Argos />
+          </div>
         </>
       ) : null}
     </>
   )
+}
+
+/** La cifra de Reportes: la de siempre, más baja, para que las tablas empiecen antes. */
+function Kpi(props: ComponentProps<typeof KpiCard>) {
+  return <KpiCard {...props} className="px-4 py-3 [&_.text-3xl]:mt-1.5 [&_.text-3xl]:text-2xl" />
 }
 
 /**
@@ -207,13 +217,13 @@ function Returns({ report, period }: { report: StoreReport["returns"]; period: P
       <h2 id="reporte-vueltas" className="text-lg font-bold">
         Cambios y devoluciones
       </h2>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Kpi
           title="Tasa de cambios y devoluciones"
           value={report.percent === null ? "—" : `${report.percent} %`}
           description={`${report.returned} de ${report.delivered} ${report.delivered === 1 ? "unidad entregada" : "unidades entregadas"}`}
         />
-        <KpiCard
+        <Kpi
           title="Por qué vuelve más"
           value={top ? top.name : "—"}
           description={
@@ -303,24 +313,24 @@ function PromotionsReport() {
               <table className="w-full text-sm">
                 <thead className="bg-surface-muted text-xs text-muted-foreground">
                   <tr>
-                    <th scope="col" className="px-4 py-2 text-left font-semibold">
+                    <th scope="col" className="px-4 py-2 text-left font-medium">
                       Promoción
                     </th>
-                    <th scope="col" className="px-4 py-2 text-right font-semibold">
+                    <th scope="col" className="px-4 py-2 text-right font-medium">
                       Pedidos
                     </th>
-                    <th scope="col" className="px-4 py-2 text-right font-semibold">
+                    <th scope="col" className="px-4 py-2 text-right font-medium">
                       Vendido
                     </th>
                     {seesCosts ? (
                       <>
-                        <th scope="col" className="px-4 py-2 text-right font-semibold">
+                        <th scope="col" className="px-4 py-2 text-right font-medium">
                           Dejaste de cobrar
                         </th>
-                        <th scope="col" className="px-4 py-2 text-right font-semibold">
+                        <th scope="col" className="px-4 py-2 text-right font-medium">
                           Te quedó
                         </th>
-                        <th scope="col" className="px-4 py-2 text-right font-semibold">
+                        <th scope="col" className="px-4 py-2 text-right font-medium">
                           Antes, sin promo
                         </th>
                       </>
@@ -435,7 +445,7 @@ function Table({
                 <th
                   key={h}
                   scope="col"
-                  className={`px-4 py-2 font-semibold ${i ? "text-right" : "text-left"}`}
+                  className={`px-4 py-2 font-medium ${i ? "text-right" : "text-left"}`}
                 >
                   {h}
                 </th>
@@ -577,7 +587,7 @@ function Taxes({
   return (
     <section
       aria-labelledby="tax-report"
-      className="elevated flex max-w-xl flex-col gap-2 rounded-xl border bg-card p-4"
+      className="elevated flex flex-col gap-2 rounded-xl border bg-card p-4 lg:max-xl:col-span-2"
     >
       <h2 id="tax-report" className="font-bold">
         IGV de lo vendido y cobrado

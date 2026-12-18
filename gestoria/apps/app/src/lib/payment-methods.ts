@@ -54,8 +54,12 @@ export const KINDS: Record<AddKind, { name: string; hint: string; badge: string 
     badge: "BIL",
   },
   transfer: { name: "Transferencia", hint: "A tu cuenta de banco.", badge: "BAN" },
-  cash: { name: "Efectivo", hint: "Al recibir. Lo cobra quien entrega.", badge: "EFE" },
-  pos: { name: "Tarjeta con tu POS", hint: "Al recibir, con tu propio POS.", badge: "POS" },
+  cash: { name: "Efectivo", hint: "Al recibir y en «Vender».", badge: "EFE" },
+  pos: {
+    name: "Tarjeta con tu POS",
+    hint: "Al recibir y en «Vender», con tu propio POS.",
+    badge: "POS",
+  },
   other: { name: "Otra", hint: "La escribes con tus palabras.", badge: "+" },
 }
 
@@ -206,39 +210,49 @@ export function advanceSummaryText(
   return "Nada: paga todo en la puerta."
 }
 
-/**
- * Cómo se muestran las zonas y el recojo con pago al recibir en Cobros (se eligen en Entregas):
- * «Lima Centro y Lima Norte, y al recoger en tienda. Se eligen en Entregas.»
- */
-export function placesSummaryText(places: readonly OnDeliveryPlace[]): string {
+/** «Lima Centro y Lima Norte, y al recoger en tienda»: los lugares marcados en Entregas; vacío si ninguno. */
+export function markedPlacesText(places: readonly OnDeliveryPlace[]): string {
   const accepting = places.filter((p) => p.accepts)
   const zones = accepting
     .filter((p) => p.type === "DeliveryModeOwnFleet")
     .map((p) => p.zone ?? p.method)
   const pickup = accepting.some((p) => p.type === "OnSitePickup")
-  if (zones.length > 0 && pickup)
-    return `${joinList(zones)}, y al recoger en tienda. Se eligen en Entregas.`
-  if (zones.length > 0) return `${joinList(zones)}. Se eligen en Entregas.`
-  if (pickup) return "Al recoger en tienda. Se elige en Entregas."
-  return "Ninguna zona ni recojo lo acepta. Se eligen en Entregas."
+  if (zones.length > 0) return `${joinList(zones)}${pickup ? ", y al recoger en tienda" : ""}`
+  return pickup ? "al recoger en tienda" : ""
 }
 
 /**
- * Cómo resume Entregas lo configurado en Cobros sobre el pago al recibir:
- * «Pago al recibir: apagado en Cobros» o «Pago al recibir, hasta S/ 300, para todas».
+ * Dónde vale hoy el pago al recibir, en Cobros (se elige en Entregas): hace falta un lugar marcado y
+ * con qué cobrar ahí. Sin efectivo ni POS no vale en ninguno, aunque guarde sus marcas.
  */
+export function placesSummaryText(
+  places: readonly OnDeliveryPlace[],
+  hasDoorMethod: boolean,
+): string {
+  const marked = markedPlacesText(places)
+  if (!marked) return "En ninguna zona ni al recoger. Se elige en Formas de entrega."
+  if (!hasDoorMethod)
+    return `Hoy no se ofrece: no tienes efectivo ni POS. Al encender uno valdrá ${atPlaces(marked)}.`
+  return `${marked.charAt(0).toUpperCase()}${marked.slice(1)}. Se eligen en Formas de entrega.`
+}
+
+/** «en Lima Centro» o «al recoger en tienda». */
+export const atPlaces = (marked: string) =>
+  marked.startsWith("al recoger") ? marked : `en ${marked}`
+
+/** Cómo resume Entregas las reglas de Cobros: «Pago al recibir, hasta S/ 300, para todas las clientas». */
 export function onDeliverySummaryLine(
-  policy: Pick<OnDeliveryPolicy, "enabled" | "maxCents" | "onlyReturning">,
+  policy: Pick<OnDeliveryPolicy, "maxCents" | "onlyReturning">,
   currency: string,
 ): string {
-  if (!policy.enabled) return "Pago al recibir: apagado en Cobros"
   const cap = policy.maxCents !== null ? `, hasta ${money(policy.maxCents, currency)}` : ""
-  const who = policy.onlyReturning ? ", solo para clientas que ya compraron" : ", para todas"
+  const who = policy.onlyReturning
+    ? ", solo para clientas que ya compraron"
+    : ", para todas las clientas"
   return `Pago al recibir${cap}${who}`
 }
 
 export type CobrosWarningId =
-  | "no_door_method"
   | "trip_covered_by_store"
   | "no_places_accept"
   | "advance_without_prepay"
@@ -255,7 +269,7 @@ export interface CobrosWarning {
  * decide; nada se cambia solo).
  */
 export function cobrosWarnings(args: {
-  policy: Pick<OnDeliveryPolicy, "enabled" | "advance" | "advanceOnFailure">
+  policy: Pick<OnDeliveryPolicy, "advance" | "advanceOnFailure">
   failedTrip: FailedTrip
   places: readonly OnDeliveryPlace[]
   onlineActive: boolean
@@ -263,18 +277,15 @@ export function cobrosWarnings(args: {
   hasCashOrPos: boolean
 }): CobrosWarning[] {
   const { policy, failedTrip, places, onlineActive, proofActive, hasCashOrPos } = args
-  if (!policy.enabled) return []
+  // Sin con qué cobrar en la puerta no se ofrece: el bloque lo dice y lo demás no aplica.
+  if (!hasCashOrPos) return []
   const out: CobrosWarning[] = []
   const anyPlaceAccepts = places.some((p) => p.accepts)
-  if (anyPlaceAccepts && !hasCashOrPos)
-    out.push({
-      id: "no_door_method",
-      message: "En la puerta no hay con qué cobrar: enciende efectivo o tu POS en Cobros.",
-    })
   if (!anyPlaceAccepts)
     out.push({
       id: "no_places_accept",
-      message: "Ninguna zona acepta pago al recibir. Elige en cuáles, en Entregas.",
+      message:
+        "Ninguna zona ni el recojo acepta pago al recibir. Elige dónde, en Formas de entrega.",
       linkTo: "delivery",
     })
   if (
@@ -285,7 +296,7 @@ export function cobrosWarnings(args: {
     out.push({
       id: "trip_covered_by_store",
       message:
-        "El viaje lo asumes tú (en Entregas): no hay viaje que cubrir y se le devuelve todo el adelanto.",
+        "El viaje lo asumes tú (en Formas de entrega): no hay viaje que cubrir y se le devuelve todo el adelanto.",
       linkTo: "delivery",
     })
   if (policy.advance !== "none" && !onlineActive && !proofActive)

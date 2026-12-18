@@ -78,9 +78,10 @@ const SORT_OPTIONS: SortOption[] = [
   { value: "recientes", label: "Recientes" },
 ]
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({ children, iconLabels }: { children: ReactNode; iconLabels?: boolean }) {
   return (
     <AppShell
+      iconLabels={iconLabels}
       items={NAV_ITEMS}
       LinkComponent={AnchorLink}
       pathname="/contacts"
@@ -202,6 +203,23 @@ export const Tablero: Story = {
               </ul>
             </section>
           </div>
+        </PageShell>
+      </Shell>
+    </StoryRouter>
+  ),
+}
+
+/**
+ * El riel con nombres (`iconLabels`): pliega el menú (Ctrl/⌘ + B) para verlo. Cada entrada lleva su
+ * nombre debajo del icono; con poca altura se juntan en vez de quedar fuera.
+ */
+export const RielConNombres: Story = {
+  render: () => (
+    <StoryRouter>
+      <Shell iconLabels>
+        <PageShell className="flex flex-col gap-4">
+          <PageHeader inline title="Contactos" subtitle="Pacientes y conversaciones asociadas" />
+          <DemoTable />
         </PageShell>
       </Shell>
     </StoryRouter>

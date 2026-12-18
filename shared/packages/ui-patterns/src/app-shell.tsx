@@ -122,8 +122,46 @@ export interface AppShellProps {
    * lateral, que se corre lo que la franja mide (`--notice-strip-h`).
    */
   notice?: React.ReactNode
+  /**
+   * El menú en íconos lleva el nombre debajo de cada uno (riel de 84 px en vez de 48): para apps con
+   * muchas entradas, donde un icono solo no alcanza a decir adónde lleva. Apagado, el riel de siempre.
+   */
+  iconLabels?: boolean
+  /** Cómo empieza el menú en computadora: abierto (lo de siempre) o plegado en su riel. */
+  defaultSidebarOpen?: boolean
   children: React.ReactNode
 }
+
+/** El riel con nombres (`iconLabels`), para cada entrada del menú. */
+const IconLabelsContext = React.createContext(false)
+
+/**
+ * Una entrada del riel con nombre: icono arriba y nombre debajo. Con poca altura (una laptop de
+ * 1366 × 650) se juntan para que el menú entero quepa sin bajar; nunca se corta el nombre.
+ */
+const LABELED_RAIL_ITEM = [
+  "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:w-[72px]! group-data-[collapsible=icon]:min-h-[46px] group-data-[collapsible=icon]:overflow-visible! group-data-[collapsible=icon]:rounded-[12px]",
+  "group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-[3px] group-data-[collapsible=icon]:px-0.5! group-data-[collapsible=icon]:py-[5px]!",
+  "group-data-[collapsible=icon]:[&>svg]:size-[18px]",
+  "group-data-[collapsible=icon]:[&>span]:overflow-visible! group-data-[collapsible=icon]:[&>span]:text-clip! group-data-[collapsible=icon]:[&>span]:text-[11px] group-data-[collapsible=icon]:[&>span]:leading-[14px]",
+  "[@media(max-height:820px)]:group-data-[collapsible=icon]:min-h-[37px] [@media(max-height:820px)]:group-data-[collapsible=icon]:gap-px [@media(max-height:820px)]:group-data-[collapsible=icon]:py-[3px]!",
+].join(" ")
+const LABELED_RAIL_GROUP =
+  "py-[calc((var(--nav-row,2.5rem)-1.5rem)/2)] group-data-[collapsible=icon]:px-1.5 group-data-[collapsible=icon]:py-0.5 [@media(max-height:820px)]:group-data-[collapsible=icon]:py-px"
+// En una ventana baja, la marca y el lugar van en la misma línea: así cabe el menú entero.
+const LABELED_RAIL_HEADER =
+  "[@media(max-height:820px)]:group-data-[collapsible=icon]:flex-row [@media(max-height:820px)]:group-data-[collapsible=icon]:items-center [@media(max-height:820px)]:group-data-[collapsible=icon]:justify-center [@media(max-height:820px)]:group-data-[collapsible=icon]:gap-0.5 [@media(max-height:820px)]:group-data-[collapsible=icon]:px-1 [@media(max-height:820px)]:group-data-[collapsible=icon]:[&_[data-slot=avatar]]:size-7"
+const LABELED_RAIL_MENU = "gap-0 group-data-[collapsible=icon]:gap-0.5 [@media(max-height:820px)]:group-data-[collapsible=icon]:gap-0"
+/**
+ * El mismo menú, abierto: el alto de cada entrada baja con el de la ventana, y con él los títulos y el
+ * espacio entre grupos. Unas trece entradas se ven sin deslizar desde 650 px; en el celular, 40 px.
+ * Si el pie (`sidebarFooter`) muestra algo alto, como una lista abierta, lo marca con `data-nav-tight`:
+ * las entradas se juntan para que siga cabiendo el menú entero.
+ */
+const LABELED_NAV_ROW = [
+  "[--nav-row:2.5rem] [@media(min-height:820px)_and_(max-height:879px)]:[--nav-row:2.25rem] [@media(min-height:700px)_and_(max-height:819px)]:[--nav-row:2rem] [@media(max-height:699px)]:[--nav-row:1.75rem]",
+  "[@media(min-height:970px)_and_(max-height:1119px)]:has-[[data-nav-tight]]:[--nav-row:2rem] [@media(min-height:768px)_and_(max-height:969px)]:has-[[data-nav-tight]]:[--nav-row:1.75rem]",
+].join(" ")
 
 export function isNavItemActive(pathname: string, to: string): boolean {
   if (to === "/") return pathname === "/"
@@ -169,15 +207,20 @@ function NavItemButton({
   LinkComponent: AppShellProps["LinkComponent"]
 }) {
   const { setOpenMobile } = useSidebar()
+  const labels = React.useContext(IconLabelsContext)
   const active = item.to === activeTo
+  const counted = item.badge && item.badgeLabel ? `${item.label}: ${item.badge} ${item.badgeLabel}` : null
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
         isActive={active}
-        tooltip={item.badge && item.badgeLabel ? `${item.label}: ${item.badge} ${item.badgeLabel}` : item.label}
+        // Con el nombre a la vista, el globo solo hace falta para decir qué cuenta el punto.
+        tooltip={counted ?? (labels ? undefined : item.label)}
         aria-current={active ? "page" : undefined}
         className={cn(
           "h-10 [&>svg]:text-muted-foreground",
+          labels && "h-[var(--nav-row,2.5rem)]",
+          labels && LABELED_RAIL_ITEM,
           // El activo se distingue por fondo, peso e icono relleno, no solo por color.
           active &&
             "data-active:bg-primary-soft data-active:font-semibold data-active:text-primary-soft-foreground hover:bg-primary-soft hover:text-primary-soft-foreground [&>svg]:fill-primary/25 [&>svg]:text-primary",
@@ -204,12 +247,21 @@ function NavItemButton({
       </SidebarMenuButton>
       {item.badge ? (
         <>
-          <SidebarMenuBadge className="top-2.5! h-5 min-w-5 rounded-full bg-secondary px-1.5 text-xs font-semibold">
+          <SidebarMenuBadge
+            className={cn(
+              "top-2.5! h-5 min-w-5 rounded-full bg-secondary px-1.5 text-xs font-semibold",
+              labels && "top-[calc((var(--nav-row,2.5rem)-1.25rem)/2)]!",
+            )}
+          >
             {item.badge}
             {item.badgeLabel ? <span className="sr-only"> {item.badgeLabel}</span> : null}
           </SidebarMenuBadge>
           {/* Con el menú en íconos el número no cabe: queda un punto sobre el icono. */}
-          <span aria-hidden className="pointer-events-none absolute top-1.5 right-1.5 hidden size-2 rounded-full bg-primary group-data-[collapsible=icon]:block" />
+          <span aria-hidden className={cn(
+              "pointer-events-none absolute top-1.5 right-1.5 hidden size-2 rounded-full bg-primary group-data-[collapsible=icon]:block",
+              labels && "top-[5px] right-[22px]",
+            )}
+          />
         </>
       ) : null}
     </SidebarMenuItem>
@@ -226,13 +278,29 @@ function NavGroup({
   LinkComponent: AppShellProps["LinkComponent"]
 }) {
   const [open, setOpen] = React.useState(group.defaultOpen ?? true)
+  const { state, isMobile } = useSidebar()
+  const labels = React.useContext(IconLabelsContext)
+  // En el riel con nombres no está el título que abre y cierra el grupo: lo suyo se ve siempre.
+  const shown = open || (labels && state === "collapsed" && !isMobile)
   return (
-    <SidebarGroup>
+    <SidebarGroup
+      className={
+        labels
+          ? cn(
+              LABELED_RAIL_GROUP,
+              "group-data-[collapsible=icon]:mt-0.5 group-data-[collapsible=icon]:border-t group-data-[collapsible=icon]:pt-1",
+            )
+          : undefined
+      }
+    >
       <SidebarGroupLabel
         render={
           <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)} />
         }
-        className="group/label w-full justify-between text-xs font-bold tracking-wider text-muted-foreground uppercase hover:text-sidebar-accent-foreground"
+        className={cn(
+          "group/label w-full justify-between text-xs font-bold tracking-wider text-muted-foreground uppercase hover:text-sidebar-accent-foreground",
+          labels && "h-[calc(var(--nav-row,2.5rem)-0.5rem)] group-data-[collapsible=icon]:hidden",
+        )}
       >
         <span className="truncate">{group.label}</span>
         <ChevronDown
@@ -242,9 +310,9 @@ function NavGroup({
           )}
         />
       </SidebarGroupLabel>
-      {open ? (
+      {shown ? (
         <SidebarGroupContent>
-          <SidebarMenu>
+          <SidebarMenu className={labels ? LABELED_RAIL_MENU : undefined}>
             {group.children.map((child) => (
               <NavItemButton
                 key={child.to}
@@ -274,6 +342,7 @@ function SidebarNav({
   activeTo: string | undefined
   LinkComponent: AppShellProps["LinkComponent"]
 }) {
+  const labels = React.useContext(IconLabelsContext)
   const runs: AppShellNavEntry[][] = []
   for (const entry of items) {
     if (isGroup(entry)) {
@@ -286,7 +355,17 @@ function SidebarNav({
   }
 
   return (
-    <SidebarContent role="navigation" aria-label="Principal">
+    <SidebarContent
+      role="navigation"
+      aria-label="Principal"
+      // Si aun así no cabe todo, el riel se recorre, sin barra (no hay ancho para ella): ninguna
+      // entrada queda fuera de alcance.
+      className={
+        labels
+          ? "gap-0 group-data-[collapsible=icon]:overflow-y-auto [scrollbar-width:none]"
+          : undefined
+      }
+    >
       {runs.map((run, runIndex) => {
         const first = run[0]!
         if (isGroup(first)) {
@@ -300,9 +379,9 @@ function SidebarNav({
           )
         }
         return (
-          <SidebarGroup key={`run-${runIndex}`}>
+          <SidebarGroup key={`run-${runIndex}`} className={labels ? LABELED_RAIL_GROUP : undefined}>
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className={labels ? LABELED_RAIL_MENU : undefined}>
                 {run.map((entry) => {
                   const item = entry as AppShellNavItem
                   return (
@@ -384,6 +463,7 @@ function ShellSidebarHeader({
   switcher?: React.ReactNode
 }) {
   const { toggleSidebar } = useSidebar()
+  const iconLabels = React.useContext(IconLabelsContext)
   const tip = (label: string) => (
     <TooltipContent side="right" align="center" className="flex items-center gap-2">
       {label}
@@ -391,8 +471,8 @@ function ShellSidebarHeader({
     </TooltipContent>
   )
   return (
-    <SidebarHeader>
-      <div className="flex min-w-0 items-center gap-2 px-1 group-data-[collapsible=icon]:justify-center">
+    <SidebarHeader className={iconLabels ? LABELED_RAIL_HEADER : undefined}>
+      <div className="flex min-w-0 items-center gap-2 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
         <div className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:hidden">{brand}</div>
         <Tooltip>
           <TooltipTrigger
@@ -441,7 +521,10 @@ function ShellSidebarHeader({
           </Tooltip>
         )}
       </div>
-      {switcher ? <div className="group-data-[collapsible=icon]:hidden">{switcher}</div> : null}
+      {/* Con nombres en el riel, el lugar (cambiar de tienda, su plan) sigue a la mano: su logo. */}
+      {switcher ? (
+        <div className={cn(!iconLabels && "group-data-[collapsible=icon]:hidden")}>{switcher}</div>
+      ) : null}
     </SidebarHeader>
   )
 }
@@ -467,6 +550,8 @@ export function AppShell(props: AppShellProps): React.JSX.Element {
     sidebarFooter,
     footerItems,
     notice,
+    iconLabels = false,
+    defaultSidebarOpen = true,
     children,
   } = props
   const { mode: themeMode, setMode: setThemeMode } = useTheme({
@@ -526,8 +611,13 @@ export function AppShell(props: AppShellProps): React.JSX.Element {
 
   return (
     <TooltipProvider>
+      <IconLabelsContext.Provider value={iconLabels}>
       {notice}
-      <SidebarProvider className="min-h-[calc(100svh-var(--notice-strip-h,0px))]">
+      <SidebarProvider
+        defaultOpen={defaultSidebarOpen}
+        className="min-h-[calc(100svh-var(--notice-strip-h,0px))]"
+        style={iconLabels ? ({ "--sidebar-width-icon": "5.25rem" } as React.CSSProperties) : undefined}
+      >
         {/* Con teclado, lo primero: saltar el menú y llegar al contenido (WCAG 2.4.1). */}
         <a
           href="#contenido"
@@ -538,7 +628,10 @@ export function AppShell(props: AppShellProps): React.JSX.Element {
         <CloseFloatingSidebarOnNavigate pathname={pathname} />
         <Sidebar
           collapsible="icon"
-          className="top-[var(--notice-strip-h,0px)] h-[calc(100svh-var(--notice-strip-h,0px))]"
+          className={cn(
+            "top-[var(--notice-strip-h,0px)] h-[calc(100svh-var(--notice-strip-h,0px))]",
+            iconLabels && LABELED_NAV_ROW,
+          )}
         >
           <ShellSidebarHeader brand={brand} brandIcon={brandIcon} switcher={switcher} />
           <SidebarNav items={items} activeTo={activeTo} LinkComponent={LinkComponent} />
@@ -597,6 +690,7 @@ export function AppShell(props: AppShellProps): React.JSX.Element {
           {children}
         </SidebarInset>
       </SidebarProvider>
+      </IconLabelsContext.Provider>
     </TooltipProvider>
   )
 }

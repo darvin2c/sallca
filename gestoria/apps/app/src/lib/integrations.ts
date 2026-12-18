@@ -1,3 +1,4 @@
+import { HOME_KEY } from "./home"
 import type { LinkStatus } from "./payment-methods"
 
 export type IntegrationState =
@@ -179,6 +180,6 @@ export const GATEWAY_RELATED_KEYS = (storeId: string) => [
   ["izipay", storeId],
   ["niubiz", storeId],
   ["link-de-pago", storeId],
-  ["configuracion-resumen", storeId],
+  HOME_KEY(storeId),
   ["pagos-y-entregas", storeId],
 ]
