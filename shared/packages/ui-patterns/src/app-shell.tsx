@@ -342,10 +342,11 @@ function SidebarNav({
     <SidebarContent
       role="navigation"
       aria-label="Principal"
-      // Si aun así no cabe todo, el riel se recorre: ninguna entrada queda fuera de alcance.
+      // Si aun así no cabe todo, el riel se recorre, sin barra (no hay ancho para ella): ninguna
+      // entrada queda fuera de alcance.
       className={
         labels
-          ? "group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:overflow-y-auto"
+          ? "group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:overflow-y-auto [scrollbar-width:none]"
           : undefined
       }
     >
