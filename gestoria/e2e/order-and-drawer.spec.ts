@@ -424,5 +424,20 @@ test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ br
     await expect(page).toHaveURL(/\/orders$/)
     await expect(last).toBeInViewport()
   }
+  // Tras un buen rato en el pedido, la lista ya no está guardada: se carga otra vez y, al
+  // aparecer, queda en el mismo lugar.
+  await page.clock.install()
+  await last.scrollIntoViewIfNeeded()
+  await last.tap()
+  const link = page.getByRole("link", { name: "Volver a Pedidos" })
+  await expect(link).toBeVisible()
+  await page.clock.fastForward("10:00")
+  await page.route("**/orders?view=*", async (route) => {
+    await new Promise((done) => setTimeout(done, 400))
+    await route.continue()
+  })
+  await link.tap()
+  await expect(page).toHaveURL(/\/orders$/)
+  await expect(last).toBeInViewport()
   await context.close()
 })

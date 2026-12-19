@@ -276,6 +276,33 @@ function useInPage(): boolean {
 /** Dónde quedó la pantalla en cada paso del historial, para reponerla al volver con «Atrás». */
 const places = new Map<string, number>()
 
+/** Lo que hace quien ya se desliza por su cuenta: desde ahí no se le mueve la pantalla. */
+const OWN_SCROLL = ["wheel", "touchstart", "pointerdown", "keydown"] as const
+
+/**
+ * Pone la ventana en ese lugar. Si la lista se está cargando otra vez (la app la guarda cinco
+ * minutos) todavía no llega hasta ahí: se espera a que crezca.
+ */
+function scrollToPlace(top: number) {
+  const arrived = () => {
+    window.scrollTo({ top })
+    return window.scrollY >= top - 1
+  }
+  if (arrived()) return () => {}
+  const observer = new ResizeObserver(() => {
+    if (arrived()) stop()
+  })
+  const limit = setTimeout(() => stop(), 10_000)
+  const stop = () => {
+    observer.disconnect()
+    clearTimeout(limit)
+    for (const own of OWN_SCROLL) window.removeEventListener(own, stop)
+  }
+  for (const own of OWN_SCROLL) window.addEventListener(own, stop, { passive: true })
+  observer.observe(document.body)
+  return stop
+}
+
 /**
  * Abrir, cambiar o cerrar el pedido (también con «Atrás») no mueve la pantalla de abajo: el
  * enrutador la sube al principio en cada cambio de la dirección, y la lista perdería su lugar.
@@ -287,6 +314,7 @@ function useKeepPlace() {
   const router = useRouter()
   useEffect(() => {
     let place: number | null = null
+    let stop = () => {}
     // Cada paso del historial tiene su clave; avanzar estrena una, volver repite la de antes.
     const stepOf = (location: { state: unknown }) =>
       (location.state as { __TSR_key?: string }).__TSR_key ?? ""
@@ -297,14 +325,21 @@ function useKeepPlace() {
     const before = router.subscribe("onBeforeLoad", ({ pathChanged, fromLocation, toLocation }) => {
       const drawerOnly =
         !pathChanged && fromLocation && shown(fromLocation.search) !== shown(toLocation.search)
+      stop()
+      // Se sale a otra pantalla con el cajón abierto: cerrar otro después ya no es «Atrás».
+      if (pathChanged) openedHere = false
       if (fromLocation) places.set(stepOf(fromLocation), window.scrollY)
-      place = drawerOnly ? window.scrollY : (places.get(stepOf(toLocation)) ?? null)
+      // Volver a cargar la misma pantalla no la mueve.
+      const same = fromLocation && stepOf(fromLocation) === stepOf(toLocation)
+      if (drawerOnly) place = window.scrollY
+      else place = same ? null : (places.get(stepOf(toLocation)) ?? null)
     })
     const after = router.subscribe("onRendered", () => {
-      if (place !== null) window.scrollTo({ top: place })
+      if (place !== null) stop = scrollToPlace(place)
       place = null
     })
     return () => {
+      stop()
       before()
       after()
     }
