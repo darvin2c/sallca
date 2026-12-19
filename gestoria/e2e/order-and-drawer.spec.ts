@@ -397,8 +397,7 @@ test("a 390 px con el dedo, el botón de una fila abre el cajón y no actúa sol
 test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ browser }) => {
   await as("rosa")
   const context = await browser.newContext({
-    // Baja a propósito, y en «Todos»: la lista se desliza aunque haya pocos pedidos.
-    viewport: { width: 390, height: 360 },
+    viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
     locale: "es-PE",
@@ -406,6 +405,19 @@ test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ br
     reducedMotion: "reduce",
   })
   const page = await context.newPage()
+  // Una lista larga, como la de una tienda real: los pedidos de siempre, repetidos antes de ellos.
+  // Con pocos, la espera ya mide lo mismo que la lista y no se vería si pierde su lugar.
+  let slow = 0
+  await page.route(/\/api\/stores\/[^/]+\/orders\?/, async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as { orders: { id: string }[] }
+    const copies = Array.from({ length: 30 }, (_, n) => {
+      const order = body.orders[n % body.orders.length]!
+      return { ...order, id: `${order.id}-${n}` }
+    })
+    if (slow) await new Promise((done) => setTimeout(done, slow))
+    await route.fulfill({ response, json: { ...body, orders: [...copies, ...body.orders] } })
+  })
   await page.goto(`${WEB}${BASE}/orders?view=all`)
   const last = page.locator('a[id^="order-"]').last()
   await expect(last).toBeVisible()
@@ -413,7 +425,7 @@ test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ br
     expect(async () => {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
       const place = await page.evaluate(() => window.scrollY)
-      expect(place, "la lista se desliza").toBeGreaterThan(200)
+      expect(place, "la lista se desliza").toBeGreaterThan(2000)
     }).toPass({ timeout: 10_000 })
   for (const back of ["Volver a Pedidos", "Atrás"]) {
     await toTheEnd()
@@ -436,10 +448,7 @@ test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ br
   const link = page.getByRole("link", { name: "Volver a Pedidos" })
   await expect(link).toBeVisible()
   await page.clock.fastForward("10:00")
-  await page.route("**/orders?view=*", async (route) => {
-    await new Promise((done) => setTimeout(done, 400))
-    await route.continue()
-  })
+  slow = 400
   await link.tap()
   await expect(page).toHaveURL(/\/orders\?view=all$/)
   await expect(last).toBeInViewport()
