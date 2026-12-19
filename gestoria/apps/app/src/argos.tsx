@@ -903,7 +903,15 @@ function CampaignsTab({ view }: { view: ArgosView }) {
           <span className="flex min-w-0 items-center gap-2.5">
             <CampaignIcon action={row.original.action} small />
             <span className="flex min-w-0 flex-col">
-              <span className="truncate font-medium">{row.original.title}</span>
+              {/* El nombre es el botón que la abre: con Tab se llega y Enter la abre. Toda la fila
+                  también la abre con el mouse. */}
+              <button
+                type="button"
+                onClick={() => setOpen(row.original.action)}
+                className="truncate rounded-sm text-left font-semibold underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-3 focus-visible:ring-ring/40"
+              >
+                {row.original.title}
+              </button>
               {whoOf.get(row.original.action) ? (
                 <span className="truncate text-xs text-muted-foreground">
                   {whoOf.get(row.original.action)}

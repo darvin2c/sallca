@@ -39,6 +39,7 @@ import {
   createContext,
   type FormEvent,
   type ReactNode,
+  type Ref,
   useCallback,
   useContext,
   useEffect,
@@ -272,14 +273,51 @@ function useInPage(): boolean {
   )
 }
 
+/** Dónde quedó la pantalla en cada paso del historial, para reponerla al volver con «Atrás». */
+const places = new Map<string, number>()
+
+/** Lo que hace quien ya se desliza por su cuenta: desde ahí no se le mueve la pantalla. */
+const OWN_SCROLL = ["wheel", "touchstart", "pointerdown", "keydown"] as const
+
+/**
+ * Pone la ventana en ese lugar. Si la lista se está cargando otra vez (la app la guarda cinco
+ * minutos) todavía no llega hasta ahí: se espera a que crezca.
+ */
+function scrollToPlace(top: number) {
+  const arrived = () => {
+    window.scrollTo({ top })
+    return window.scrollY >= top - 1
+  }
+  if (arrived()) return () => {}
+  const observer = new ResizeObserver(() => {
+    if (arrived()) stop()
+  })
+  const limit = setTimeout(() => stop(), 10_000)
+  const stop = () => {
+    observer.disconnect()
+    clearTimeout(limit)
+    for (const own of OWN_SCROLL) window.removeEventListener(own, stop)
+  }
+  for (const own of OWN_SCROLL) window.addEventListener(own, stop, { passive: true })
+  observer.observe(document.body)
+  return stop
+}
+
 /**
  * Abrir, cambiar o cerrar el pedido (también con «Atrás») no mueve la pantalla de abajo: el
  * enrutador la sube al principio en cada cambio de la dirección, y la lista perdería su lugar.
+ * Volver a una pantalla anterior (de la página de un pedido a la lista) la repone donde quedó. No
+ * se usa `scrollRestoration` del enrutador: repone también lo que se desliza por dentro (el chat
+ * de la Bandeja, las columnas de Entregas), que ya decide cada pantalla.
  */
 function useKeepPlace() {
   const router = useRouter()
   useEffect(() => {
     let place: number | null = null
+    let stop = () => {}
+    // Cada paso del historial tiene su clave; avanzar estrena una, volver repite la de antes.
+    const stepOf = (location: { state: unknown }) =>
+      (location.state as { __TSR_key?: string }).__TSR_key ?? ""
     const shown = (search: unknown) => {
       const { order, topic, action } = search as Record<string, unknown>
       return [order, topic, action].join("~")
@@ -287,13 +325,21 @@ function useKeepPlace() {
     const before = router.subscribe("onBeforeLoad", ({ pathChanged, fromLocation, toLocation }) => {
       const drawerOnly =
         !pathChanged && fromLocation && shown(fromLocation.search) !== shown(toLocation.search)
-      place = drawerOnly ? window.scrollY : null
+      stop()
+      // Se sale a otra pantalla con el cajón abierto: cerrar otro después ya no es «Atrás».
+      if (pathChanged) openedHere = false
+      if (fromLocation) places.set(stepOf(fromLocation), window.scrollY)
+      // Volver a cargar la misma pantalla no la mueve.
+      const same = fromLocation && stepOf(fromLocation) === stepOf(toLocation)
+      if (drawerOnly) place = window.scrollY
+      else place = same ? null : (places.get(stepOf(toLocation)) ?? null)
     })
     const after = router.subscribe("onRendered", () => {
-      if (place !== null) window.scrollTo({ top: place })
+      if (place !== null) stop = scrollToPlace(place)
       place = null
     })
     return () => {
+      stop()
       before()
       after()
     }
@@ -453,7 +499,10 @@ interface DrawerContext {
   back: (() => void) | null
   /** Pasar a otra acción del mismo pedido. */
   go: (action: OrderAction, extra?: Extra) => void
-  /** Hecho: se cierra el cajón y se vuelve a donde estaba (o a lo que seguía, `luego`). */
+  /**
+   * Hecho: se vuelve a donde se estaba. Con el pedido ya abierto, al pedido, como en la Bandeja y
+   * en su página; si la acción se abrió directo desde una lista, se cierra (o a lo que seguía, `next`).
+   */
   done: () => void
   /** Se cambió de acción dentro del cajón: la nueva lleva el foco a su título. */
   switched: boolean
@@ -665,6 +714,7 @@ function CorrectionsMenu({
  * (`children`) y se confirma. Es la misma en el cajón de Entregas y en la Bandeja.
  */
 function TeToca({
+  ref,
   label,
   person,
   text,
@@ -673,6 +723,8 @@ function TeToca({
   menu,
   children,
 }: {
+  /** Recibe el foco al terminar una acción. */
+  ref?: Ref<HTMLElement>
   label: string
   person: boolean
   text: string
@@ -686,9 +738,11 @@ function TeToca({
   return (
     // Una sola tarjeta, como en el lienzo de la Bandeja: «Te toca» arriba, lo que toca y su botón.
     <section
+      ref={ref}
+      tabIndex={-1}
       aria-label={label}
       className={cn(
-        "flex flex-col gap-3 rounded-2xl border p-4",
+        "flex flex-col gap-3 rounded-2xl border p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
         person ? "border-primary/25 bg-primary-soft/60" : "bg-card",
       )}
     >
@@ -1032,6 +1086,18 @@ export function useOrderPanel({
   // Lo que se abrió primero: al cambiar de acción, la nueva lleva el foco a su título.
   const opened = `${asked ?? ""}-${paymentId ?? ""}-${askedCase ?? ""}-${topicId ?? ""}`
   const first = useRef(opened)
+  // El pedido ya estuvo abierto sin ninguna acción: al terminar una, se vuelve a él.
+  const orderWasOpen = useRef(false)
+  const { orderId: page } = useParams({ strict: false }) as { orderId?: string }
+  if (!asked) orderWasOpen.current = true
+  // Terminada la acción, su botón ya no está: el foco queda en lo que sigue del pedido.
+  const landing = useRef(false)
+  const nowBox = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (asked || !landing.current) return
+    landing.current = false
+    nowBox.current?.focus({ preventScroll: true })
+  }, [asked])
   const order = detail.data
   const m = (cents: number) => money(cents, order?.currency ?? store.currency)
   const task = order?.toDo ? taskOf(order.toDo, m, storeToday(store.timeZone)) : null
@@ -1061,7 +1127,13 @@ export function useOrderPanel({
         ? () => drawer.switchTo(orderId, undefined)
         : null,
     go: (next, extra) => drawer.switchTo(orderId, next, extra),
-    done: next ? () => drawer.switchTo(orderId, next) : onClose,
+    done: () => {
+      if (next) return drawer.switchTo(orderId, next)
+      // En su página el pedido ya está detrás; y si se cerró su caja a propósito, no se abre otra vez.
+      if (!orderWasOpen.current || page === orderId || (beside && orderShut)) return onClose()
+      landing.current = true
+      drawer.switchTo(orderId, undefined)
+    },
     switched: first.current !== opened,
     setDirty,
   }
@@ -1088,6 +1160,7 @@ export function useOrderPanel({
         {/* Con su acción abierta en la caja de al lado, «Te toca» no se repite aquí. */}
         {action ? null : (
           <TeToca
+            ref={nowBox}
             label={person ? "Te toca" : (follow?.label ?? "Sigue solo")}
             person={person}
             text={task ? task.text : (follow?.text ?? "")}

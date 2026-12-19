@@ -63,6 +63,16 @@ test("el Dueño ve las cuatro pestañas de Argos y pausa una campaña", async ({
   const campaign = surface(page, "Campaña «Cumpleaños»")
   await expect(campaign).toBeVisible()
   await campaign.getByRole("button", { name: "Listo" }).click()
+  await expect(campaign).toHaveCount(0)
+  // Con el teclado también: su nombre es el botón que la abre.
+  await page
+    .getByRole("row", { name: /Cumpleaños/ })
+    .getByRole("button", { name: "Cumpleaños" })
+    .focus()
+  await page.keyboard.press("Enter")
+  await expect(campaign).toBeVisible()
+  await campaign.getByRole("button", { name: "Listo" }).click()
+  await expect(campaign).toHaveCount(0)
   await shot(page, "argos-campanas")
 
   await tabs.getByRole("tab", { name: "Reglas" }).click()

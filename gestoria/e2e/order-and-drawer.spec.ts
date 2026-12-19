@@ -14,6 +14,9 @@ import { ACCOUNT, API_PORT, actionSheet, STORE_ID, surface, WEB, type Who } from
  * - La etapa y los filtros quedan en la dirección: al volver a cargar, la lista sigue igual.
  * - Con el teclado, Escape cierra el cajón y el foco vuelve al botón que lo abrió.
  * - A 390 px, con el dedo: tocar el botón de una fila abre el cajón y nunca actúa solo.
+ * - Al terminar una acción se vuelve a donde se estaba: al pedido, si ya estaba abierto; a la
+ *   lista, si la acción se abrió desde su fila.
+ * - A 390 px, «Volver a Pedidos» y «Atrás» dejan la lista donde estaba, no al principio.
  */
 
 const SHOTS = resolve("capturas")
@@ -279,6 +282,43 @@ test("«Te toca · N» abre las tarjetas; empacar se confirma en el cajón y se 
     .toBe("preparing")
 })
 
+test("al terminar una acción se vuelve a donde se estaba: al pedido abierto o a la lista", async ({
+  page,
+}) => {
+  await as("rosa")
+  await page.setViewportSize(DESKTOP)
+  await page.goto(`${BASE}/orders`)
+  const row = page.getByRole("row").filter({ hasText: `${orders.lucero.number} · Lucero Cajón` })
+  const drawer = surface(page, `Pedido ${orders.lucero.number}`)
+  const pack = actionSheet(page, "Empacar")
+  const undo = async () => {
+    await call("POST", `/orders/${orders.lucero.id}/packed/undo`, {})
+    await page.reload()
+    await expect(row).toBeVisible()
+  }
+  // Desde el botón de su fila: al terminar, la lista.
+  await row.getByRole("button", { name: /^Empacar/ }).click()
+  await pack.getByRole("button", { name: "Empacar", exact: true }).click()
+  await expect(pack).toHaveCount(0)
+  await expect(drawer).toHaveCount(0)
+  await undo()
+  // Con el pedido abierto: al terminar, el mismo pedido, ya empacado.
+  await row.getByRole("link", { name: `${orders.lucero.number} · Lucero Cajón` }).click()
+  await expect(drawer).toBeVisible()
+  await drawer.getByRole("button", { name: "Empacar", exact: true }).click()
+  await pack.getByRole("button", { name: "Empacar", exact: true }).click()
+  await expect(pack).toHaveCount(0)
+  await expect(drawer).toBeVisible()
+  await expect(drawer.getByRole("button", { name: "Empacar", exact: true })).toHaveCount(0)
+  // El botón que la abrió ya no está: el foco sigue en el pedido, en lo que viene ahora.
+  await expect(drawer.getByRole("region", { name: /^(Te toca|Sigue solo)$/ })).toBeFocused()
+  // Cerrarlo deja la lista, sin pasos de más en el historial.
+  await page.keyboard.press("Escape")
+  await expect(drawer).toHaveCount(0)
+  await expect(page).toHaveURL(/\/orders$/)
+  await undo()
+})
+
 test("la etapa y los filtros quedan en la dirección", async ({ page }) => {
   await as("rosa")
   await page.setViewportSize(DESKTOP)
@@ -351,5 +391,66 @@ test("a 390 px con el dedo, el botón de una fila abre el cajón y no actúa sol
   ).toBeVisible()
   await noSideScroll(page)
   await shot(page, "pedido-pagina-telefono")
+  await context.close()
+})
+
+test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ browser }) => {
+  await as("rosa")
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    locale: "es-PE",
+    timezoneId: "America/Lima",
+    reducedMotion: "reduce",
+  })
+  const page = await context.newPage()
+  // Una lista larga, como la de una tienda real: los pedidos de siempre, repetidos antes de ellos.
+  // Con pocos, la espera ya mide lo mismo que la lista y no se vería si pierde su lugar.
+  let slow = 0
+  await page.route(/\/api\/stores\/[^/]+\/orders\?/, async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as { orders: { id: string }[] }
+    const copies = Array.from({ length: 30 }, (_, n) => {
+      const order = body.orders[n % body.orders.length]!
+      return { ...order, id: `${order.id}-${n}` }
+    })
+    if (slow) await new Promise((done) => setTimeout(done, slow))
+    await route.fulfill({ response, json: { ...body, orders: [...copies, ...body.orders] } })
+  })
+  await page.goto(`${WEB}${BASE}/orders?view=all`)
+  const last = page.locator('a[id^="order-"]').last()
+  await expect(last).toBeVisible()
+  const toTheEnd = () =>
+    expect(async () => {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      const place = await page.evaluate(() => window.scrollY)
+      expect(place, "la lista se desliza").toBeGreaterThan(2000)
+    }).toPass({ timeout: 10_000 })
+  for (const back of ["Volver a Pedidos", "Atrás"]) {
+    await toTheEnd()
+    await last.tap()
+    await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/)
+    const link = page.getByRole("link", { name: "Volver a Pedidos" })
+    await expect(link).toBeVisible()
+    // Su página empieza arriba: solo se repone el lugar al volver.
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    if (back === "Atrás") await page.goBack()
+    else await link.tap()
+    await expect(page).toHaveURL(/\/orders\?view=all$/)
+    await expect(last).toBeInViewport()
+  }
+  // Tras un buen rato en el pedido, la lista ya no está guardada: se carga otra vez y, al
+  // aparecer, queda en el mismo lugar.
+  await page.clock.install()
+  await toTheEnd()
+  await last.tap()
+  const link = page.getByRole("link", { name: "Volver a Pedidos" })
+  await expect(link).toBeVisible()
+  await page.clock.fastForward("10:00")
+  slow = 400
+  await link.tap()
+  await expect(page).toHaveURL(/\/orders\?view=all$/)
+  await expect(last).toBeInViewport()
   await context.close()
 })
