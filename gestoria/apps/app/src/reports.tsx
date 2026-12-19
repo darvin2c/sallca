@@ -144,7 +144,7 @@ function ReportsView() {
                 String(c.orders),
                 m(c.cents),
               ])}
-              note="Los pedidos hechos en este periodo, cobrados o no. Por eso no suma lo mismo que «Vendido y cobrado»."
+              note="Los pedidos hechos en este periodo, cobrados o no, sin los anulados. Por eso no suma lo mismo que «Vendido y cobrado»."
               empty="Sin pedidos en este periodo"
             />
             <Table

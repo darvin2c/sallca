@@ -396,9 +396,9 @@ test("a 390 px con el dedo, el botón de una fila abre el cajón y no actúa sol
 
 test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ browser }) => {
   await as("rosa")
-  // Baja a propósito: con pocos pedidos la lista también se desliza.
   const context = await browser.newContext({
-    viewport: { width: 390, height: 560 },
+    // Baja a propósito, y en «Todos»: la lista se desliza aunque haya pocos pedidos.
+    viewport: { width: 390, height: 360 },
     isMobile: true,
     hasTouch: true,
     locale: "es-PE",
@@ -406,13 +406,17 @@ test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ br
     reducedMotion: "reduce",
   })
   const page = await context.newPage()
-  await page.goto(`${WEB}${BASE}/orders`)
+  await page.goto(`${WEB}${BASE}/orders?view=all`)
   const last = page.locator('a[id^="order-"]').last()
   await expect(last).toBeVisible()
+  const toTheEnd = () =>
+    expect(async () => {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      const place = await page.evaluate(() => window.scrollY)
+      expect(place, "la lista se desliza").toBeGreaterThan(200)
+    }).toPass({ timeout: 10_000 })
   for (const back of ["Volver a Pedidos", "Atrás"]) {
-    await last.scrollIntoViewIfNeeded()
-    const before = await page.evaluate(() => window.scrollY)
-    expect(before, "la lista se desliza").toBeGreaterThan(200)
+    await toTheEnd()
     await last.tap()
     await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/)
     const link = page.getByRole("link", { name: "Volver a Pedidos" })
@@ -421,13 +425,13 @@ test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ br
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
     if (back === "Atrás") await page.goBack()
     else await link.tap()
-    await expect(page).toHaveURL(/\/orders$/)
+    await expect(page).toHaveURL(/\/orders\?view=all$/)
     await expect(last).toBeInViewport()
   }
   // Tras un buen rato en el pedido, la lista ya no está guardada: se carga otra vez y, al
   // aparecer, queda en el mismo lugar.
   await page.clock.install()
-  await last.scrollIntoViewIfNeeded()
+  await toTheEnd()
   await last.tap()
   const link = page.getByRole("link", { name: "Volver a Pedidos" })
   await expect(link).toBeVisible()
@@ -437,7 +441,7 @@ test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ br
     await route.continue()
   })
   await link.tap()
-  await expect(page).toHaveURL(/\/orders$/)
+  await expect(page).toHaveURL(/\/orders\?view=all$/)
   await expect(last).toBeInViewport()
   await context.close()
 })

@@ -2489,7 +2489,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "reportes",
         q: "¿Dónde veo cuánto vendí?",
         a: [
-          "En Reportes: lo vendido y cobrado, lo que falta cobrar, quiénes volvieron a comprar, lo más vendido y lo que se acaba, los cambios y devoluciones con sus motivos, lo que dejó cada promoción y lo que hicieron Sofi y Argos. «De dónde vienen las ventas» cuenta los pedidos hechos en el periodo, cobrados o no: por eso no suma lo mismo que «Vendido y cobrado». Si tu régimen separa el IGV, también el «IGV de lo vendido y cobrado». Lo de hoy y lo que queda pendiente está en la Bandeja, en «Te toca».",
+          "En Reportes: lo vendido y cobrado, lo que falta cobrar, quiénes volvieron a comprar, lo más vendido y lo que se acaba, los cambios y devoluciones con sus motivos, lo que dejó cada promoción y lo que hicieron Sofi y Argos. «De dónde vienen las ventas» cuenta los pedidos hechos en el periodo, cobrados o no, sin los anulados: por eso no suma lo mismo que «Vendido y cobrado». Si tu régimen separa el IGV, también el «IGV de lo vendido y cobrado». Lo de hoy y lo que queda pendiente está en la Bandeja, en «Te toca».",
         ],
         needs: "reports.view",
         screen: "reportes",
