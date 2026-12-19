@@ -1,5 +1,3 @@
-import { returnPolicyIn } from "./return-cases.js"
-import { customerPolicy, customerWarranty } from "./return-policy.js"
 import { createHash, randomBytes } from "node:crypto"
 import {
   type Db,
@@ -7,13 +5,13 @@ import {
   type GatewayMethod,
   paymentAttempt,
   product,
+  productVariant,
   saleOrderLine,
   store,
   storeDeliveryMethod,
   storeImage,
   storeLink,
   storePaymentLink,
-  storePaymentMethod,
 } from "@gestoria/db"
 import { and, asc, eq, inArray, isNotNull, isNull, like, sql } from "drizzle-orm"
 import { z } from "zod"
@@ -38,8 +36,11 @@ import {
   type CulqiAdapter,
 } from "./payment-culqi.js"
 import { chargesOrders, linkAdapterOf, linkStateIn, linkTokenIn } from "./payment-gateway.js"
+import { returnPolicyIn } from "./return-cases.js"
+import { customerPolicy, customerWarranty } from "./return-policy.js"
 import { openSecret, sealSecret } from "./secrets.js"
 import { contactLinks } from "./store-rules.js"
+import { storefrontPaymentsIn } from "./storefront.js"
 import { friendlySlot } from "./storefront-cart.js"
 import {
   confirmIzipayNumbers,
@@ -50,6 +51,7 @@ import {
 import { openNiubizWindow } from "./storefront-niubiz.js"
 import { inStore, StoreError } from "./stores.js"
 import { salePdfKey, saleTaxInProgress } from "./tax/service.js"
+import { momentWords, zoneOr } from "./time.js"
 
 const missing = () => new StoreError(404, "NOT_FOUND", "No encontramos ese pedido.")
 const hashOf = (token: string) => createHash("sha256").update(token).digest("hex")
@@ -140,6 +142,13 @@ export async function findOrder(tx: Db, link: string, token: string) {
   return order
 }
 
+/** La página y el inicio del cobro tienen que coincidir incluso si ya hay algo en revisión. */
+function availableBalance(balance: Awaited<ReturnType<typeof balanceIn>>, amount: number) {
+  return (
+    !balance.pendingCents && !balance.confirmedCents && amount > 0 && amount <= balance.dueCents
+  )
+}
+
 export async function publicOrder(db: Db, link: string, token: string) {
   return db.transaction(async (raw) => {
     const tx = raw as unknown as Db
@@ -149,6 +158,7 @@ export async function publicOrder(db: Db, link: string, token: string) {
         name: sql<string>`coalesce(${store.publicName}, ${store.name})`,
         currency: store.currency,
         color: store.brandColor,
+        timeZone: store.timeZone,
         issuesInvoices: store.issuesInvoices,
         contactWhatsapp: store.contactWhatsapp,
         contactEmail: store.contactEmail,
@@ -162,24 +172,7 @@ export async function publicOrder(db: Db, link: string, token: string) {
       .select({ kind: storeImage.kind })
       .from(storeImage)
       .where(and(eq(storeImage.storeId, order.storeId), eq(storeImage.kind, "logo")))
-    const paymentRows = await tx
-      .select({
-        id: storePaymentMethod.id,
-        name: storePaymentMethod.name,
-        kind: storePaymentMethod.kind,
-        collection: storePaymentMethod.collection,
-        phone: storePaymentMethod.phone,
-        alias: storePaymentMethod.alias,
-        holder: storePaymentMethod.holder,
-        cci: storePaymentMethod.cci,
-        accountNumber: storePaymentMethod.accountNumber,
-        details: storePaymentMethod.details,
-      })
-      .from(storePaymentMethod)
-      .where(
-        and(eq(storePaymentMethod.storeId, order.storeId), eq(storePaymentMethod.isActive, true)),
-      )
-      .orderBy(asc(storePaymentMethod.createdAt))
+    const paymentRows = await storefrontPaymentsIn(tx, order.storeId)
     const lines = await tx
       .select({
         name: saleOrderLine.productName,
@@ -187,6 +180,9 @@ export async function publicOrder(db: Db, link: string, token: string) {
         quantity: saleOrderLine.quantity,
         unitCents: saleOrderLine.unitCents,
         warranty: saleOrderLine.warranty,
+        // La opción del color empieza en cero y los arreglos de PostgreSQL en uno.
+        color: sql<string | null>`case when ${product.webVisible}
+          then (${productVariant.optionValues})[${product.colorOption} + 1] end`,
         slug: sql<
           string | null
         >`case when ${product.webVisible} then coalesce(${product.webSlug}, ${product.id}::text) else null end`,
@@ -195,6 +191,14 @@ export async function publicOrder(db: Db, link: string, token: string) {
       .leftJoin(
         product,
         and(eq(product.storeId, saleOrderLine.storeId), eq(product.id, saleOrderLine.productId)),
+      )
+      .leftJoin(
+        productVariant,
+        and(
+          eq(productVariant.storeId, saleOrderLine.storeId),
+          eq(productVariant.productId, product.id),
+          eq(productVariant.id, saleOrderLine.variantId),
+        ),
       )
       .where(and(eq(saleOrderLine.storeId, order.storeId), eq(saleOrderLine.orderId, order.id)))
       .orderBy(asc(saleOrderLine.position))
@@ -322,12 +326,17 @@ export async function publicOrder(db: Db, link: string, token: string) {
       paymentName: order.paymentName,
       paymentCollection: order.paymentCollection,
       heldUntil: order.heldUntil,
+      heldUntilText: order.heldUntil ? momentWords(zoneOr(shop!.timeZone), order.heldUntil) : null,
       paid: balance.paid && order.state !== "cancelled",
       confirmedCents: balance.confirmedCents,
       pendingCents: balance.pendingCents,
       dueCents: balance.dueCents,
       // Lo que cobra «Pagar ahora»: el total o, si paga al recibir con adelanto, solo el adelanto.
       payNowCents: advanceDue(order),
+      canPayOnline:
+        order.state === "to_pay" &&
+        availableBalance(balance, advanceDue(order)) &&
+        paymentRows.some((p) => p.collection === "link"),
       invoice: {
         ...invoice,
         receiptPdf: electronic?.kind === "receipt",
@@ -339,6 +348,10 @@ export async function publicOrder(db: Db, link: string, token: string) {
       proofs,
       manualMethods: paymentRows
         .filter((p) => p.collection === "proof")
+        // Al volver a su pedido ve primero el medio que eligió, aunque se llamen igual.
+        .sort(
+          (a, b) => Number(b.id === order.paymentMethodId) - Number(a.id === order.paymentMethodId),
+        )
         .map((p) => ({
           id: p.id,
           name: p.name,
@@ -385,7 +398,7 @@ export async function startPublicPayment(
     }
     const balance = await balanceIn(tx, order)
     const amount = advanceDue(order)
-    if (balance.pendingCents || balance.confirmedCents || amount <= 0 || amount > balance.dueCents)
+    if (!availableBalance(balance, amount))
       throw new StoreError(
         409,
         "ORDER_NOT_PAYABLE",

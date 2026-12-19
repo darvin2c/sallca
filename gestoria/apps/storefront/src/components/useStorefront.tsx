@@ -3,7 +3,7 @@ import type { Showcase } from "@gestoria/app/storefront/lib"
 import { VpFreeBar, VpSheet, VpSofiBubble } from "@gestoria/app/storefront/product"
 import { X } from "lucide-react"
 import { useEffect, useState } from "react"
-import { holdWords } from "../lib/cart"
+import { ambiguousVariant } from "../lib/choice"
 import {
   type AddedResultDetail,
   type CartLiveDetail,
@@ -20,6 +20,7 @@ import {
 export function useStorefront(link: string) {
   const [cart, setCart] = useState({ count: 0, totalCents: null as number | null })
   const [live, setLive] = useState<CartLiveDetail | null>(null)
+  const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState<AddedResultDetail | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   useEffect(() => {
@@ -34,6 +35,8 @@ export function useStorefront(link: string) {
     const onAdded = (event: Event) => {
       const detail = (event as CustomEvent<AddedResultDetail>).detail
       if (detail?.store !== link) return
+      setAdding(false)
+      if (detail.openCart) return
       if (detail.ok) setAdded(detail)
       else if (detail.problem) setNotice(detail.problem)
     }
@@ -47,11 +50,46 @@ export function useStorefront(link: string) {
       window.removeEventListener(EVENTS.added, onAdded)
     }
   }, [link])
-  const ask = <K extends keyof Details>(unhandled: string, name: K, detail: Details[K]) =>
-    setNotice(request(name, detail) ? null : unhandled)
+  const ask = <K extends keyof Details>(unhandled: string, name: K, detail: Details[K]) => {
+    const handled = request(name, detail)
+    setNotice(handled ? null : unhandled)
+    return handled
+  }
+  const addProduct = (page: Showcase, variantId: string, quantity: number) => {
+    if (adding) return
+    const { product, store } = page
+    const variant = product.variants.find((v) => v.id === variantId)
+    if (!variant || ambiguousVariant(page, variantId)) {
+      ask("Este producto tiene más opciones. Escríbele a la tienda.", "chat", {
+        store: link,
+        productId: product.id,
+        variantId: null,
+        color: variant?.color ?? null,
+        size: variant?.size ?? null,
+        prompt: `Me interesa ${product.name}. ¿Qué opciones hay?`,
+      })
+      return
+    }
+    setAdding(
+      ask("El carrito todavía no está disponible en esta página.", "add", {
+        store: link,
+        productId: product.id,
+        productSlug: product.slug ?? product.id,
+        productName: product.name,
+        variantId,
+        color: variant.color,
+        size: variant.size,
+        quantity,
+        unitCents: variant.priceCents,
+        currency: store.currency,
+      }),
+    )
+  }
   return {
     cart,
     live,
+    adding,
+    addProduct,
     added,
     clearAdded: () => setAdded(null),
     notice,
@@ -72,14 +110,12 @@ export function AddedSheet({
   onOpenCart: () => void
 }) {
   if (!added) return null
-  const hours = added.holdHours
   return (
-    <VpSheet title="Agregado" onClose={onClose}>
+    <VpSheet title="Agregado al carrito" onClose={onClose}>
       <VpSofiBubble mood="happy">
-        {added.productName}
-        {added.size ? ` talla ${added.size}` : ""} está en tu carrito.
-        {/* Agregar no separa (lo separa el pedido): se dice lo que pasará al pedir. */}
-        {hours > 0 ? ` Al pedir, te lo separamos ${holdWords(hours)}.` : ""}
+        <b>{added.productName}</b>
+        {added.variantName ? ` · ${added.variantName}` : ""}
+        {added.quantity > 1 ? ` · ${added.quantity} unidades en tu carrito` : ""}
       </VpSofiBubble>
       {added.free ? <VpFreeBar currency={currency} note={added.free} /> : null}
       <button
@@ -90,13 +126,13 @@ export function AddedSheet({
           onOpenCart()
         }}
       >
-        Ir a pagar
+        Ver carrito
         {added.totalCents !== null
           ? ` · ${money(added.totalCents, currency)}${added.deliveryPending ? " + envío" : ""}`
           : ""}
       </button>
       <button type="button" className="vp-btn line" onClick={onClose}>
-        Seguir mirando
+        Seguir comprando
       </button>
     </VpSheet>
   )

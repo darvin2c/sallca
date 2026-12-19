@@ -4,7 +4,7 @@
  * «Ya no lo quiero» respeta un pago recién abierto, el tope de pedidos abiertos y las reglas de la
  * base (0130): Sofi solo ve los carritos atados a su conversación.
  */
-import { randomUUID } from "node:crypto"
+import { randomBytes, randomUUID } from "node:crypto"
 import {
   conversation,
   paymentAttempt,
@@ -13,9 +13,12 @@ import {
   storeAgent,
   storefrontCart,
   storefrontCartOrder,
+  storefrontOrderLink,
   storeHoliday,
   storeLink,
   storeMember,
+  storeOnDeliveryPolicy,
+  storePaymentLink,
 } from "@gestoria/db"
 import { startTestDb, type TestDb } from "@gestoria/db/testing"
 import { and, eq, gte } from "drizzle-orm"
@@ -24,6 +27,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { SOFI_ACTOR, STOREFRONT_ACTOR, withAgent } from "./agent.js"
 import { createApp } from "./app.js"
 import { memoryBuckets } from "./files.js"
+import { defaultLinkAdapters } from "./payment-link.js"
 import { availableOf, heldIn } from "./stock-holds.js"
 import { createConversationCartIn, OPEN_WEB_ORDERS } from "./storefront-cart.js"
 
@@ -68,11 +72,14 @@ const cartRow = async (id: string) =>
   (await db.ownerDb.select().from(storefrontCart).where(eq(storefrontCart.id, id)))[0]!
 
 /** Un producto con una variante por talla y su stock; devuelve el id de cada variante por talla. */
-async function product(name: string, sizes: Record<string, number>) {
+async function product(name: string, sizes: Record<string, number>, color?: string) {
   const made = await call("POST", `${base}/products`, {
     name,
     listPriceCents: 12900,
-    options: [{ name: "Talla", values: Object.keys(sizes) }],
+    options: [
+      { name: "Talla", values: Object.keys(sizes) },
+      ...(color ? [{ name: "Color", values: [color] }] : []),
+    ],
   })
   expect(made.status, JSON.stringify(made.json)).toBe(201)
   const detail = await call("GET", `${base}/products/${made.json.product.id}`)
@@ -130,6 +137,7 @@ beforeAll(async () => {
     ownerDb: db.ownerDb,
     account: { url: ACCOUNT, eventsSecret: "", keys: createLocalJWKSet({ keys: [jwk] }) },
     webURL: WEB,
+    link: { adapters: defaultLinkAdapters(), secretsKey: randomBytes(32), apiURL: SERVER },
     storage: buckets.store,
     attachments: buckets.attachments,
   })
@@ -238,6 +246,16 @@ describe("pedir", () => {
     expect(again.status, JSON.stringify(again.json)).toBe(200)
     expect(again.json.created).toBe(false)
     expect(again.json.cart.order.id).toBe(orderId)
+    expect(json.cart.order.url).toMatch(
+      /^https:\/\/calzadosrosa\.gestoria24\.com\/order\/[\w-]{22}$/,
+    )
+    expect(again.json.cart.order.url).toBe(json.cart.order.url)
+    const page = await call(
+      "GET",
+      `/public/stores/calzadosrosa/orders/${new URL(json.cart.order.url).pathname.split("/").pop()}`,
+    )
+    expect(page.json.heldUntilText).toContain("a las")
+    expect(page.json.heldUntilText).toBe(json.cart.order.heldUntilText)
     const links = await db.ownerDb
       .select()
       .from(storefrontCartOrder)
@@ -316,6 +334,7 @@ describe("cambiar de talla sin stock", () => {
       cart.key,
     )
     expect(tooMany.status).toBe(400)
+    expect(tooMany.json.error.message).toBe("Quedan 2 unidades")
     const row = await cartRow(cart.id)
     expect(row.lines).toEqual([{ variantId: sizes["38"], quantity: 1 }])
     expect(row.version).toBe(2)
@@ -366,6 +385,7 @@ describe("cambiar de talla sin stock", () => {
       cart.key,
     )
     expect(raise.status).toBe(400)
+    expect(raise.json.error.message).toBe("Queda 1 unidad")
     expect((await cartRow(cart.id)).version).toBe(3)
   })
 })
@@ -585,4 +605,224 @@ describe("día de entrega y cotización en servidor", () => {
     )
     expect(holiday.status).toBe(400)
   })
+})
+
+it("la vitrina solo ofrece una pasarela que cobra pedidos y comprueba de nuevo al confirmar", async () => {
+  const link = await call("POST", `${base}/payment-methods`, {
+    name: "Pago en línea",
+    typeCode: "48",
+    collection: "link",
+  })
+  expect(link.status).toBe(201)
+  const variantId = (await product("Zapatilla para pago en línea", { "36": 2 }))["36"]!
+  const cart = await newCart()
+  await call(
+    "PUT",
+    `${cart.path}/lines`,
+    { version: 1, lines: [{ variantId, quantity: 1 }] },
+    cart.key,
+  )
+  await call(
+    "PUT",
+    `${cart.path}/delivery`,
+    { version: 2, deliveryMethodId, ...DELIVERY },
+    cart.key,
+  )
+  const methods = async () =>
+    ((await call("GET", cart.path, undefined, cart.key)).json.options.payments as Json[]).map(
+      (p) => p.collection,
+    )
+  const catalog = async () =>
+    ((await call("GET", "/storefront/calzadosrosa")).json.store.payNow as Json[]).map((p) => p.id)
+  expect(await methods()).toEqual(["proof"])
+  expect(await catalog()).not.toContain(link.json.method.id)
+  await db.ownerDb.insert(storePaymentLink).values({
+    storeId,
+    provider: "mercadopago",
+    connectedBy: "u-rosa",
+    mode: "test",
+    accessTokenEnc: "prueba",
+    hint: "1234",
+  })
+  await db.ownerDb
+    .update(store)
+    .set({ paymentProvider: "mercadopago" })
+    .where(eq(store.id, storeId))
+  expect(await methods()).toEqual(["proof"])
+  await db.ownerDb
+    .update(storePaymentLink)
+    .set({ mode: "live" })
+    .where(eq(storePaymentLink.storeId, storeId))
+  expect(await methods()).toEqual(["link", "proof"])
+  expect(await catalog()).toContain(link.json.method.id)
+  await db.ownerDb
+    .update(storePaymentLink)
+    .set({ revokedAt: new Date() })
+    .where(eq(storePaymentLink.storeId, storeId))
+  const confirm = (id: string) =>
+    call("POST", `${cart.path}/orders`, { version: 3, paymentMethodId: id }, cart.key)
+  expect((await confirm(link.json.method.id)).status).toBe(409)
+  expect(await available(variantId)).toBe(2)
+  const placed = await confirm(paymentMethodId)
+  expect(placed.status).toBe(201)
+  const order = placed.json.cart.order
+  const path = `/public/stores/calzadosrosa/orders/${new URL(order.url).pathname.split("/").pop()}`
+  const summary = (await call("GET", path)).json
+  expect(summary).toMatchObject({ canPayOnline: false, manualMethods: [{ id: paymentMethodId }] })
+  await db.ownerDb
+    .update(storePaymentLink)
+    .set({ revokedAt: null })
+    .where(eq(storePaymentLink.storeId, storeId))
+  expect((await call("GET", path)).json.canPayOnline).toBe(true)
+  await db.ownerDb.update(store).set({ paymentProvider: null }).where(eq(store.id, storeId))
+  await db.ownerDb.delete(storePaymentLink).where(eq(storePaymentLink.storeId, storeId))
+})
+
+it("al recibir sin adelanto, el pedido queda por enviar y tiene un solo enlace de su tienda", async () => {
+  const cash = await call("POST", `${base}/payment-methods`, {
+    name: "Efectivo en casa",
+    typeCode: "10",
+    collection: "on_delivery",
+  })
+  const delivery = await call("POST", `${base}/delivery-methods`, {
+    name: "A tu puerta",
+    type: "DeliveryModeOwnFleet",
+    cost: "fixed",
+    priceCents: 1500,
+    acceptsPayOnDelivery: true,
+  })
+  const variantId = (await product("Zapatilla a tu puerta", { "41": 3 }, "negra"))["41"]!
+  const cart = await newCart()
+  await call(
+    "PUT",
+    `${cart.path}/lines`,
+    { version: 1, lines: [{ variantId, quantity: 1 }] },
+    cart.key,
+  )
+  const saved = await call(
+    "PUT",
+    `${cart.path}/delivery`,
+    {
+      version: 2,
+      deliveryMethodId: delivery.json.method.id,
+      ...DELIVERY,
+    },
+    cart.key,
+  )
+  expect(saved.json.cart.quote.onDeliveryAdvanceCents).toBe(0)
+  const confirm = () =>
+    call(
+      "POST",
+      `${cart.path}/orders`,
+      {
+        version: 3,
+        paymentMethodId: cash.json.method.id,
+        seenTotalCents: 14400,
+        seenAdvanceCents: 0,
+      },
+      cart.key,
+    )
+  const placed = await confirm()
+  expect(placed.status, JSON.stringify(placed.json)).toBe(201)
+  const [order] = placed.json.cart.orders
+  expect(order.state).toBe("to_ship")
+  const token = new URL(order.url).pathname.split("/").pop()
+  const page = await call("GET", `/public/stores/calzadosrosa/orders/${token}`)
+  expect(page.status).toBe(200)
+  expect(page.json).toMatchObject({ code: order.code, state: "to_ship", totalCents: 14400 })
+  expect(page.json.lines[0]).toMatchObject({ color: "negra" })
+  expect(JSON.stringify(page.json)).not.toContain(DELIVERY.address)
+  expect((await call("GET", `/public/stores/otratienda/orders/${token}`)).status).toBe(404)
+  const links = (actor: typeof STOREFRONT_ACTOR | typeof SOFI_ACTOR, id: string) =>
+    withAgent(db.appDb, actor, id, async (tx) =>
+      tx
+        .select({ id: storefrontOrderLink.orderId })
+        .from(storefrontOrderLink)
+        .where(eq(storefrontOrderLink.orderId, order.id)),
+    )
+  expect(await links(STOREFRONT_ACTOR, otherId)).toEqual([])
+  expect(await links(SOFI_ACTOR, storeId)).toEqual([])
+  // Aun con el id de la venta, no se puede emitir otro enlace desde otra tienda o como Sofi.
+  const issue = (actor: typeof STOREFRONT_ACTOR | typeof SOFI_ACTOR, id: string) =>
+    withAgent(db.appDb, actor, id, async (tx) =>
+      tx.insert(storefrontOrderLink).values({
+        storeId,
+        orderId: order.id,
+        tokenHash: randomBytes(32).toString("hex"),
+        tokenEnc: "prueba",
+      }),
+    )
+  await expect(issue(STOREFRONT_ACTOR, otherId)).rejects.toMatchObject({ cause: { code: "42501" } })
+  await expect(issue(SOFI_ACTOR, storeId)).rejects.toMatchObject({ cause: { code: "42501" } })
+  const again = await confirm()
+  expect(again.status).toBe(200)
+  expect(again.json.created).toBe(false)
+  expect(again.json.cart.orders).toEqual([order])
+  expect(await available(variantId)).toBe(2)
+})
+
+it("la cotización dice si se puede pagar al recibir y el pedido respeta el adelanto visto", async () => {
+  const cash = await call("POST", `${base}/payment-methods`, {
+    name: "Efectivo",
+    typeCode: "10",
+    collection: "on_delivery",
+  })
+  const delivery = await call("POST", `${base}/delivery-methods`, {
+    name: "Reparto al recibir",
+    type: "DeliveryModeOwnFleet",
+    cost: "fixed",
+    priceCents: 1500,
+    acceptsPayOnDelivery: true,
+  })
+  const variantId = (await product("Zapatilla al recibir", { "40": 2 }))["40"]!
+  const cart = await newCart()
+  await call(
+    "PUT",
+    `${cart.path}/lines`,
+    { version: 1, lines: [{ variantId, quantity: 1 }] },
+    cart.key,
+  )
+  const set = (version: number, id: string) =>
+    call(
+      "PUT",
+      `${cart.path}/delivery`,
+      {
+        version,
+        deliveryMethodId: id,
+        ...DELIVERY,
+      },
+      cart.key,
+    )
+  const unavailable = await set(2, deliveryMethodId)
+  expect(unavailable.json.cart.quote.onDeliveryAdvanceCents).toBeNull()
+  const allowed = await set(3, delivery.json.method.id)
+  expect(allowed.json.cart.quote.onDeliveryAdvanceCents).toBe(0)
+  await db.ownerDb
+    .insert(storeOnDeliveryPolicy)
+    .values({
+      storeId,
+      advance: "shipping",
+      updatedBy: "u-rosa",
+    })
+    .onConflictDoUpdate({ target: storeOnDeliveryPolicy.storeId, set: { advance: "shipping" } })
+  const confirm = (seenAdvanceCents: number) =>
+    call(
+      "POST",
+      `${cart.path}/orders`,
+      {
+        version: 4,
+        paymentMethodId: cash.json.method.id,
+        seenTotalCents: 14400,
+        seenAdvanceCents,
+      },
+      cart.key,
+    )
+  expect((await confirm(0)).status).toBe(409)
+  const changed = (await call("GET", cart.path, undefined, cart.key)).json.cart
+  expect(changed.order).toBeNull()
+  expect(changed.quote.onDeliveryAdvanceCents).toBe(1500)
+  expect(await available(variantId)).toBe(2)
+  const ordered = await confirm(1500)
+  expect(ordered.json.cart.order).toMatchObject({ advanceCents: 1500, totalCents: 14400 })
+  expect(await available(variantId)).toBe(1)
 })

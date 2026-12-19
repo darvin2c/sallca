@@ -3,7 +3,7 @@ import type { Showcase } from "@gestoria/app/storefront/lib"
 import { VpFooter, VpHeader } from "@gestoria/app/storefront/product"
 import { CustomerReturns, PolicyLink, PolicyText } from "@gestoria/app/storefront/returns"
 import { homeHref } from "../lib/catalog"
-import { useStorefront } from "./useStorefront"
+import { Notice, useStorefront } from "./useStorefront"
 
 /**
  * Las páginas «Cambios y devoluciones» y «Garantía» de la tienda en línea: arriba el resumen exacto
@@ -26,7 +26,20 @@ export function PolicyPageView({
 }) {
   const policy = store.returns
   const link = store.link ?? ""
-  const { cart, ask } = useStorefront(link)
+  const { cart, ask, notice, dismiss } = useStorefront(link)
+  const askSofi = () =>
+    ask("El chat todavía no está disponible en esta página.", "chat", {
+      store: link,
+      productId: null,
+      variantId: null,
+      color: null,
+      size: null,
+      prompt:
+        kind === "returns"
+          ? "¿Cómo puedo hacer un cambio o una devolución?"
+          : "¿Qué cubre la garantía?",
+    })
+
   if (!policy) return null
   const blocks = store.policyPages?.[kind] ?? null
   const other: PolicyPageKind = kind === "returns" ? "warranty" : "returns"
@@ -41,9 +54,8 @@ export function PolicyPageView({
             categories={store.categories ?? []}
             homeHref="/"
             categoryHref={(c) => homeHref({ category: c })}
-            onSearch={(q) => {
-              if (q.trim().length >= 2) window.location.assign(homeHref({ q: q.trim() }))
-            }}
+            sofiContext="¿Tienes dudas?"
+            onChat={askSofi}
             cartCount={cart.count}
             cartTotalCents={cart.totalCents}
             onOpenCart={() =>
@@ -63,8 +75,11 @@ export function PolicyPageView({
                 <article className="flex flex-col gap-2.5 text-base leading-relaxed sm:text-[17px]">
                   {blocks.map((block, i) =>
                     block.kind === "h" ? (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: el texto no cambia de orden
-                      <h2 key={i} className="mt-2 mb-0 text-[22px] leading-tight font-extrabold sm:text-[26px]">
+                      <h2
+                        // biome-ignore lint/suspicious/noArrayIndexKey: el texto no cambia de orden
+                        key={i}
+                        className="mt-2 mb-0 text-[22px] leading-tight font-extrabold sm:text-[26px]"
+                      >
                         <PolicyText text={block.text} />
                       </h2>
                     ) : (
@@ -99,6 +114,9 @@ export function PolicyPageView({
                   </ul>
                 </section>
               ) : null}
+              <button type="button" className="vp-btn line min-[900px]:hidden!" onClick={askSofi}>
+                Pregúntale a Sofi
+              </button>
               <PolicyLink
                 href={`/${other}`}
                 lead={
@@ -113,7 +131,8 @@ export function PolicyPageView({
               </a>
             </div>
           </main>
-          <VpFooter store={store} />
+          <VpFooter store={store} policyLinks />
+          <Notice text={notice} store={store} onClose={dismiss} />
         </div>
       </div>
     </div>

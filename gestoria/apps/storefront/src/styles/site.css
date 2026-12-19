@@ -73,11 +73,11 @@ body {
 /* La franja de la relámpago: lo que termina primero, con su contador (D14). */
 .vv .sf-flash-band {
   display: block;
-  margin: 0 0 12px;
+  margin: 0;
   padding: 10px 14px;
   border-radius: 12px;
-  background: var(--vv-brand);
-  color: var(--vv-on);
+  background: var(--brand);
+  color: var(--brand-fg, #fff);
   font-weight: 600;
   font-size: 14px;
   text-decoration: none;
@@ -87,7 +87,7 @@ body {
   background: var(--vv-brand-soft);
   color: var(--vv-brand-ink);
 }
-.vv .sf-promo h2 {
+.vv .sf-promo h1 {
   margin: 0 0 4px;
   font-size: 18px;
 }
@@ -105,15 +105,16 @@ body {
   font-variant-numeric: tabular-nums;
   font-weight: 800;
 }
-/* La franja de varias o una relámpago es oscura, con el contador en cajas (tablero 06). */
 .vv a.sf-flash-band {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 8px 12px;
-  background: #17171a;
-  color: #fff;
+  gap: 4px 10px;
+  background: var(--screen);
+  color: var(--ink);
+  padding: 7px 10px;
+  min-height: 44px;
 }
 .vv .sf-clock {
   display: inline-flex;
@@ -142,9 +143,324 @@ body {
 }
 .vv a.sf-flash-band .sf-clock b {
   background: #fff;
-  color: #17171a;
+  color: var(--brand-ink);
 }
 .vv .gal-chip.sale[data-flash] {
   background: #17171a;
   color: #fff;
+}
+
+.vp.flow .vp-big img {
+  object-fit: contain;
+  background: var(--surface);
+}
+/* La cabecera y los resultados comparten el ancho de la vitrina. */
+.vp.flow:has(.vit),
+.vp.flow:has(.pp) {
+  background: white;
+}
+html:has(.flow .vp-scrim[open]),
+html:has(.flow .vp-scrim[open]) body {
+  overflow: hidden;
+}
+.vp.flow .vp-hd .busca input::placeholder,
+.vp.flow .vp-field input::placeholder,
+.vp.sf-sofi input::placeholder {
+  color: #686e7b;
+}
+.vp.flow .vp-hd .busca input:focus,
+.vp.flow .vp-field :is(input, select, textarea):focus,
+.vp.sf-sofi .escribe input:focus {
+  outline: 2px solid var(--brand-ink);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 6px var(--soft);
+}
+.vp.flow .vp-field :is(input, select, textarea) {
+  scroll-margin-block: 125px 150px;
+}
+.vp.flow .vp-sheet .vp-field :is(input, select, textarea) {
+  scroll-margin-block: 14px;
+}
+.vp.flow .vp-nav {
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.vp.flow .vp-nav a {
+  flex: none;
+}
+.vp.flow .sf-band-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.vp.flow .sf-band-text svg {
+  fill: var(--brand);
+  color: var(--brand);
+}
+.vp.flow .sf-returns summary {
+  cursor: pointer;
+  padding-block: 12px;
+  font-weight: 700;
+}
+.vp.flow .stage .vp-muted {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 16px;
+}
+.vp .sf-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.vp .sf-item .vp-btn {
+  margin-top: auto;
+  min-height: 44px;
+  padding: 6px;
+  font-size: 15px;
+  background: var(--soft);
+  border: none;
+  color: var(--brand-ink);
+}
+.vp.flow .sf-filters {
+  display: grid;
+  gap: 6px;
+  padding-top: 6px;
+}
+.vp .sf-results,
+.vp .sf-applied,
+.vp .sf-applied a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vp .sf-results {
+  justify-content: space-between;
+}
+.vp .sf-results :is(h1, h2) {
+  font-size: 24px;
+}
+.vp .sf-size {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.vp .sf-size select {
+  max-width: 100%;
+  appearance: none;
+  background: white;
+  min-height: 44px;
+  padding: 0 36px 0 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+}
+.vp .sf-size svg {
+  position: absolute;
+  right: 12px;
+  pointer-events: none;
+}
+.vp .sf-applied {
+  flex-wrap: wrap;
+}
+.vp .sf-applied a {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand-ink);
+  padding: 4px 12px;
+  background: var(--soft);
+  border-radius: 14px;
+}
+.vp .sf-applied svg {
+  flex: none;
+}
+.vp .sf-applied a:last-child:not([aria-label]) {
+  background: none;
+  text-decoration: underline;
+}
+@media (max-width: 899px) {
+  .vp.flow header.vp-hd {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 14px;
+  }
+  .vp.flow .marca {
+    flex: 1;
+  }
+  .vp.flow .busca {
+    display: block;
+    position: relative;
+    order: 3;
+    flex-basis: 100%;
+  }
+  .vp.flow .vit {
+    gap: 14px;
+    padding-top: 6px;
+  }
+  .vp.flow .sf-filters,
+  .vp.flow .sf-flash-band {
+    margin-inline: 14px;
+  }
+  .vp.flow .stage .info {
+    padding-bottom: 0;
+  }
+  .vp.flow .sf-filters .cats {
+    margin-inline: -4px;
+  }
+  .vp.flow .stage .media {
+    max-height: 32dvh;
+    width: calc(100% - 28px);
+    margin-inline: 14px;
+    border-radius: 22px;
+    background: linear-gradient(115deg, var(--soft), var(--screen));
+  }
+  .vp.flow .vp-big {
+    max-height: 44dvh;
+    width: 100%;
+  }
+
+  .vp.flow .vp-bar .vp-btn {
+    padding: 6px 10px;
+    line-height: 1.2;
+  }
+}
+@media (max-width: 460px) {
+  .vp.flow a.sf-flash-band {
+    font-size: 13px;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .vp.flow a.sf-flash-band .sf-clock {
+    gap: 1px;
+  }
+  .vp.flow a.sf-flash-band .sf-clock b {
+    min-width: 1.65em;
+    padding: 3px;
+  }
+  .vp.flow .stage .vp-price {
+    font-size: 22px;
+  }
+  .vp.flow .vp-bar {
+    gap: 0 8px;
+  }
+  .vp.flow .vp-bar .tot small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+/* Los enlaces de la política siguen al alcance aunque el detalle de la compra esté plegado. */
+.vp.flow .pie-t a.underline {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 4px;
+  text-underline-offset: 3px;
+}
+
+/* La respuesta visual no espera a la animación ni mueve los controles contiguos. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Solo se anima el paso entre catálogo y ficha. */
+  .vp.flow:has(.vit, .pp) .vp-hd {
+    view-transition-name: cabecera-tienda;
+  }
+  ::view-transition-group(root),
+  ::view-transition-group(cabecera-tienda) {
+    animation-duration: 180ms;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+  html:not(:has(.vit, .pp)),
+  html.cart-open {
+    view-transition-name: none;
+  }
+  html:not(:has(.vit, .pp))::view-transition-group(*),
+  html.cart-open::view-transition-group(*) {
+    animation-duration: 0s;
+  }
+  .vp.flow :is(button, .vp-btn, .cats a, .sf-applied a) {
+    transition:
+      transform 170ms cubic-bezier(0.2, 0.8, 0.25, 1),
+      background-color 180ms,
+      box-shadow 180ms,
+      color 140ms;
+  }
+  .vp.flow :is(button:enabled, .vp-btn, .cats a, .sf-applied a):active {
+    transform: scale(0.97);
+  }
+  .vp.flow
+    :is(
+      .stage img,
+      .stage .info,
+      .vp-big img,
+      .sf-item,
+      .co,
+      .sf-applied,
+      .place-list,
+      .gratis,
+      .sf-notice > div
+    ) {
+    animation: sf-enter 260ms cubic-bezier(0.22, 0.8, 0.25, 1);
+  }
+  .vp.flow .vp-scrim {
+    animation: sf-dim 180ms ease-out;
+  }
+  .vp.flow .carrito i {
+    animation: sf-added 340ms cubic-bezier(0.22, 0.8, 0.25, 1);
+  }
+}
+@media (hover: hover) {
+  .vp.flow .vp-btn:not(.line, .floja, :disabled):hover {
+    box-shadow: 0 6px 18px color-mix(in oklab, var(--brand) 20%, transparent);
+  }
+  .vp.flow
+    :is(
+      .vp-btn.line,
+      .cats a:not(.on),
+      .pasos button,
+      .tallas button:enabled,
+      .chips2 button,
+      .chips2 label
+    ):hover {
+    background: var(--soft);
+    color: var(--brand-ink);
+  }
+}
+@keyframes sf-dim {
+  from {
+    background: transparent;
+  }
+}
+@keyframes sf-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes sf-added {
+  0% {
+    transform: scale(0.7);
+  }
+  55% {
+    transform: scale(1.14);
+  }
+}
+
+.vp.flow .sf-pay-bar .sf-online {
+  display: flex;
+  flex: 1;
+}
+.vp.flow .sf-pay-bar :is(.vp-btn.line:not(a), .sf-online:has(.line)) {
+  flex-basis: 100%;
+  min-height: 40px;
+  color: var(--brand-ink);
+  border: 0;
+  background: none;
+}
+.vp.flow:has(.sf-pay-bar button.line) .tienda::after {
+  height: calc(124px + env(safe-area-inset-bottom, 0px));
 }

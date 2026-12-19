@@ -9,14 +9,14 @@
   display: flex;
   flex-direction: column;
   background: var(--chat);
-  animation: sf-sofi-in 0.22s ease-out;
+  animation: sf-sofi-in 260ms cubic-bezier(0.2, 0.85, 0.2, 1);
 }
 .vv.sf-sofi[hidden] {
   display: none;
 }
 @keyframes sf-sofi-in {
   from {
-    transform: translateX(30%);
+    transform: translateX(32px);
     opacity: 0;
   }
 }
@@ -42,7 +42,9 @@
   border-bottom: 1px solid var(--line);
   flex: none;
 }
-.sf-sofi .sp-cab b {
+.sf-sofi .sp-cab h2 {
+  outline: none;
+  font-weight: 760;
   font-size: 20px;
   line-height: 1.1;
   display: block;
@@ -109,7 +111,7 @@
 }
 .sf-sofi .msg.me {
   align-self: flex-end;
-  background: #dce6ed;
+  background: var(--soft);
   border-bottom-right-radius: 6px;
 }
 .sf-sofi .msg.so {
@@ -117,16 +119,6 @@
   background: var(--surface);
   border-bottom-left-radius: 6px;
   box-shadow: none;
-}
-.sf-sofi .dia {
-  align-self: center;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink2);
-  background: var(--surface);
-  border-radius: 8px;
-  padding: 2px 10px;
-  flex: none;
 }
 .sf-sofi .tarj {
   align-self: stretch;
@@ -138,7 +130,7 @@
   flex-direction: column;
   gap: 8px;
   flex: none;
-  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--brand) 35%, transparent);
+  box-shadow: 0 4px 20px rgb(17 24 39 / 0.06);
 }
 .sf-sofi .tarj .vp-it img,
 .sf-sofi .tarj .vp-it .vp-it-ph {
@@ -161,18 +153,20 @@
   font-size: 13px;
   color: var(--ink2);
 }
-.sf-sofi .sp-pie .chips2 {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin: 0 -12px;
-  padding: 0 12px;
-}
-.sf-sofi .sp-pie .chips2::-webkit-scrollbar {
-  display: none;
-}
 .sf-sofi .sp-pie .chips2 button {
-  flex: none;
+  min-height: 44px;
+  padding-inline: 10px;
+}
+@media (max-width: 370px) {
+  .sf-sofi .sp-pie .chips2 {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+  }
+  .sf-sofi .sp-pie .chips2 button {
+    text-align: center;
+    line-height: 1.15;
+    padding: 6px 10px;
+  }
 }
 .sf-sofi .escribe {
   display: flex;
@@ -183,8 +177,8 @@
   min-width: 0;
   min-height: 46px;
   border-radius: 999px;
-  border: 1px solid transparent;
-  background: var(--screen);
+  border: 1px solid var(--line);
+  background: var(--surface);
   padding: 0 16px;
   font-size: 16px;
 }
@@ -194,7 +188,7 @@
   border-radius: 50%;
   border: 0;
   background: var(--brand);
-  color: #fff;
+  color: var(--brand-fg, #fff);
   flex: none;
   display: grid;
   place-items: center;
@@ -203,8 +197,10 @@
   opacity: 0.5;
   cursor: default;
 }
-html.sofi-open {
-  overflow: hidden;
+@media (max-width: 899.98px) {
+  html.sofi-open {
+    overflow: hidden;
+  }
 }
 @media (min-width: 900px) {
   .vv.sf-sofi {
@@ -218,13 +214,37 @@ html.sofi-open {
   .sf-sofi .sp-close {
     display: flex;
   }
-  .sf-sofi .sp-pie .chips2 {
-    flex-wrap: wrap;
-    overflow: visible;
-  }
   html.sofi-open body {
-    height: 100dvh;
-    overflow-y: auto;
     margin-right: 384px;
+  }
+}
+
+.sf-sofi .escribe input:focus {
+  border-color: transparent;
+}
+.sf-sofi .tarj .cab,
+.sf-sofi .vp-btn.cart-button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sf-sofi .msg:last-of-type {
+    animation: sf-sofi-message 180ms ease-out;
+  }
+  .sf-sofi .escribe button {
+    transition:
+      transform 180ms ease-out,
+      opacity 140ms linear;
+  }
+  .sf-sofi .escribe button:enabled:active {
+    transform: scale(0.94);
+  }
+}
+@keyframes sf-sofi-message {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
 }

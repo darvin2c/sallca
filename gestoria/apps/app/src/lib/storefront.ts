@@ -251,9 +251,13 @@ export function variantOf(page: Showcase, choice: Choice): ShowcaseVariant | nul
 }
 
 /** El precio que se muestra: el de la variante elegida o, sin talla, el de su color. */
-export function shownPrice(page: Showcase, choice: Choice) {
+export function shownPrice(page: Showcase, choice: Choice, quantity = 1) {
   const exact = variantOf(page, choice)
-  if (exact) return exact
+  if (exact) {
+    // Los tramos vienen ordenados y calculados por el servidor. El carrito confirma el total.
+    const tier = exact.tiers.findLast((t) => t.minQuantity <= quantity)
+    return tier ? { ...exact, priceCents: tier.unitCents } : exact
+  }
   const ofColor = page.product.variants.filter(
     (v) => choice.color === null || v.color === null || same(v.color, choice.color),
   )
@@ -261,19 +265,33 @@ export function shownPrice(page: Showcase, choice: Choice) {
   return ofColor.find((v) => !v.promotion) ?? ofColor[0] ?? page.product.variants[0] ?? null
 }
 
-/** Las fotos y el video, con los del color elegido primero (así entra su foto al cambiarlo). */
-export function mediaFor(page: Showcase, color: string | null) {
-  // Primero la que el color eligió como suya («la que manda Sofi»), después las marcadas de ese
-  // color y al final las demás.
-  const mine = <T extends { color: string | null; chosenFor?: string[] }>(items: T[]) => {
-    const chosen = (m: T) => color !== null && (m.chosenFor ?? []).some((c) => same(c, color))
-    const marked = (m: T) => color !== null && !chosen(m) && same(m.color, color)
-    return [
-      ...items.filter(chosen),
-      ...items.filter(marked),
-      ...items.filter((m) => !chosen(m) && !marked(m)),
-    ]
+type ColorMedia = { color: string | null; chosenFor?: string[] }
+
+function mediaRank(item: ColorMedia, color: string | null) {
+  if (color === null || item.chosenFor?.some((c) => same(c, color))) return 0
+  if (same(item.color, color)) return 1
+  return item.color === null && !item.chosenFor?.length ? 2 : 3
+}
+
+/** En la miniatura de compra cabe una foto del color elegido o una general, nunca la de otro color. */
+export function coverPhoto(media: Showcase["media"], color: string | null) {
+  let best: ShowcasePhoto | undefined
+  let rank = 3
+  for (const photo of media.photos) {
+    const priority = mediaRank(photo, color)
+    if (priority < rank) {
+      best = photo
+      rank = priority
+    }
+    if (!rank) break
   }
+  return best
+}
+
+/** La galería sí deja ver todas las fotos y videos, empezando por los del color elegido. */
+export function mediaFor(page: Showcase, color: string | null) {
+  const mine = <T extends ColorMedia>(items: T[]) =>
+    [...items].sort((a, b) => mediaRank(a, color) - mediaRank(b, color))
   return { photos: mine(page.media.photos), videos: mine(page.media.videos) }
 }
 
@@ -439,9 +457,9 @@ export function promotionFor(
   return { promotion: first, sizes: [...new Set(sizes)] }
 }
 
-/** «2 o más: S/ 110 cada uno»: el primer escalón de la variante elegida (o del precio que se ve). */
-export function tierFor(page: Showcase, choice: Choice) {
-  return shownPrice(page, choice)?.tiers[0] ?? null
+/** «2 o más: S/ 110 cada uno»: el siguiente escalón de la variante elegida (o del precio que se ve). */
+export function tierFor(page: Showcase, choice: Choice, quantity = 1) {
+  return shownPrice(page, choice)?.tiers.find((t) => t.minQuantity > quantity) ?? null
 }
 
 /**
@@ -453,6 +471,7 @@ export function tierFor(page: Showcase, choice: Choice) {
 export function bubble(
   page: Showcase,
   choice: Choice,
+  quantity = 1,
 ): { text: string; action: { label: string; color: string } | null; promo: boolean } {
   const { product } = page
   const m = (cents: number) => money(cents, page.store.currency)
@@ -477,7 +496,13 @@ export function bubble(
     ? `${here.left === 1 ? "queda 1" : `quedan ${here.left}`} en tu ${choice.size}${choice.color && product.colors.length > 1 ? ` en ${choice.color}` : ""}`
     : null
   const andLeft = left ? ` y ${left}` : ""
-  const shown = shownPrice(page, choice)
+  const shown = shownPrice(page, choice, quantity)
+  if (shown && here && shown.priceCents !== here.priceCents)
+    return {
+      text: `Por la cantidad que llevas, cada unidad te sale a ${m(shown.priceCents)}.`,
+      action: null,
+      promo: false,
+    }
   if (product.state === "clearance" && shown)
     return {
       text: `¡Está en Liquidación! ${m(shown.priceCents)} precio final${andLeft}.`,

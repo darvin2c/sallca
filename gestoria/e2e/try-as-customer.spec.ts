@@ -270,7 +270,7 @@ test("la vitrina anuncia lo de la variante elegida y su carrito cobra lo que arm
     // Dos pares de la 38: el carrito dice lo que arma el servidor (2 × 110 + 10 de envío).
     await panel.getByRole("button", { name: "Agregar al carrito" }).first().click()
     await panel.getByRole("button", { name: "Agregar al carrito" }).first().click()
-    await panel.getByRole("button", { name: /^Tu carrito, 2/ }).click()
+    await panel.getByRole("button", { name: /^Ver carrito, 2/ }).click()
     const cart = panel.getByRole("dialog", { name: "Tu carrito" })
     const payNow = cart.getByRole("button", { name: /^Pagar ahora/ })
     await expect(payNow).toHaveText("Pagar ahora · S/ 230")

@@ -40,10 +40,11 @@ export interface AddDetail {
 export interface AddedResultDetail {
   store: string
   ok: boolean
+  openCart: boolean
   productName: string
-  size: string | null
+  variantName: string | null
+  quantity: number
   totalCents: number | null
-  holdHours: number
   /** El total todavía no lleva el envío: falta elegir el distrito o la zona. */
   deliveryPending: boolean
   free: FreeNote | null
@@ -93,9 +94,13 @@ export interface CartLiveDetail {
   count: number
   totalCents: number | null
   currency: string
+  subtotalCents: number | null
+  deliveryCents: number | null
+  discountCents: number
   cartOpen: boolean
   holdHours: number
   heldUntil: string | null
+  heldUntilText: string | null
   customerName: string | null
   orderCode: string | null
   orderUrl: string | null

@@ -5,6 +5,7 @@ import {
   buyingLines,
   clock,
   colorSoldOut,
+  coverPhoto,
   firstChoice,
   mediaFor,
   needsSize,
@@ -136,6 +137,15 @@ describe("la página del producto en la vitrina", () => {
 
   it("la foto del color elegido va primero", () => {
     expect(mediaFor(page(), "negra").photos.map((f) => f.id)).toEqual(["f2", "f1"])
+  })
+
+  it("una miniatura de compra no presenta la foto de otro color", () => {
+    const { media } = page()
+    expect(coverPhoto(media, "negra")?.id).toBe("f2")
+    expect(coverPhoto(media, "azul")).toBeUndefined()
+    expect(coverPhoto(media, null)?.id).toBe("f1")
+    media.photos[1]!.chosenFor = ["Azul"]
+    expect(coverPhoto(media, "azul")?.id).toBe("f2")
   })
 
   it("sin fotos marcadas de ese color, va primero la que el color eligió (el negro no muestra la marrón)", () => {
@@ -294,6 +304,17 @@ describe("la página del producto en la vitrina", () => {
     // «2 o más» es de la variante: la 38 lo tiene; la 35 (con promoción) no.
     expect(tierFor(p, { color: "negra", size: "38" })).toEqual({ minQuantity: 2, unitCents: 11000 })
     expect(tierFor(p, { color: "negra", size: "35" })).toBeNull()
+  })
+
+  it("la cantidad muestra el tramo cotizado por el servidor para esa variante", () => {
+    const p = page()
+    const choice = { color: "negra", size: "38" }
+    const variant = variantOf(p, choice)!
+    variant.tiers.push({ minQuantity: 5, unitCents: 10000 })
+    expect(shownPrice(p, choice, 2)?.priceCents).toBe(11000)
+    expect(shownPrice(p, choice, 5)?.priceCents).toBe(10000)
+    expect(shownPrice(p, choice, 1)?.priceCents).toBe(11900)
+    expect(shownPrice(p, { ...choice, size: "35" }, 5)?.priceCents).toBe(9030)
   })
 
   it("el reloj de lo acordado", () => {

@@ -3,8 +3,8 @@ import { ClockBoxes, clockText, remainingText, useFlashLeft } from "@gestoria/ap
 import { brandStyle, SofiOrb } from "@gestoria/app/storefront/frames"
 import {
   type Choice,
+  coverPhoto,
   firstChoice,
-  mediaFor,
   needsSize,
   type Showcase,
   shownPrice,
@@ -15,6 +15,8 @@ import {
 } from "@gestoria/app/storefront/lib"
 import {
   type FreeNote,
+  focusSizes,
+  VpCartButton,
   VpFooter,
   VpFreeBar,
   VpHeader,
@@ -22,8 +24,9 @@ import {
   VpSheet,
   VpSofiBubble,
 } from "@gestoria/app/storefront/product"
-import { ShoppingBag } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight, ShoppingBag, X, Zap } from "lucide-react"
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react"
+import { limitFor, productQuantity } from "../lib/cart"
 import {
   type Catalog,
   type CatalogProduct,
@@ -33,36 +36,17 @@ import {
   filterProducts,
   filtersOf,
   GROUPS,
-  hasSize,
   homeHref,
   NO_FILTERS,
   type PromotionInfo,
   sizesOf,
   storyTagOf,
 } from "../lib/catalog"
-import { ambiguousVariant, choiceQuery } from "../lib/choice"
+import { ambiguousVariant, choiceOf, choiceQuery } from "../lib/choice"
 import { AddedSheet, Notice, useStorefront, whatsapp } from "./useStorefront"
 
 function cn(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ")
-}
-
-function untilWords(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return "pronto"
-  const now = new Date()
-  const sameDay = date.toDateString() === now.toDateString()
-  const tomorrow = new Date(now)
-  tomorrow.setDate(now.getDate() + 1)
-  const isTomorrow = date.toDateString() === tomorrow.toDateString()
-  const time = new Intl.DateTimeFormat("es-PE", {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date)
-  if (sameDay) return `hoy ${time}`
-  if (isTomorrow) return `mañana ${time}`
-  const day = new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "short" }).format(date)
-  return `${day} ${time}`
 }
 
 /** Un filtro es un enlace: sin JavaScript carga la página filtrada; con él, cambia ahí mismo. */
@@ -129,7 +113,8 @@ function FlashBandBody({
       onGo={go}
     >
       <span className="sf-band-text">
-        ⚡ {count === 1 ? "Oferta relámpago ahora" : `${count} ofertas relámpago ahora`} ·{" "}
+        <Zap size={16} aria-hidden />{" "}
+        {count === 1 ? "Oferta relámpago" : `${count} ofertas relámpago`} ·{" "}
         {count === 1 ? "termina en" : "la primera termina en"}
       </span>
       <ClockBoxes endsAt={first.endsAt} left={left} />
@@ -147,7 +132,7 @@ function PromoBanner({ promotion }: { promotion: PromotionInfo }) {
   const countdown = promotion.state === "active" && promotion.flash && !over
   return (
     <section className="sf-flash-band sf-promo" data-state={over ? "ended" : promotion.state}>
-      <h2>{promotion.name}</h2>
+      <h1>{promotion.name}</h1>
       {over ? (
         <p>Esta promoción terminó el {promotion.endsOn}. Los precios que ves son los de hoy.</p>
       ) : promotion.state === "scheduled" ? (
@@ -180,19 +165,31 @@ function CardClock({
   return <ClockBoxes endsAt={flash.endsAt} left={left} />
 }
 
-/** Hoja «Elige color y talla» al tocar «Lo quiero» en la historia de la portada. */
+/** El destacado y el catálogo abren las mismas opciones, con la talla que ya se eligió. */
 function QuickBuySheet({
   product,
   preferredSize,
+  inCart,
+  limit,
+  onOpenCart,
+  adding,
+  notice,
   currency,
   onClose,
+  onEdit,
   onAdd,
   onChat,
 }: {
   product: CatalogProduct
   preferredSize: string
+  inCart: number
+  limit: ReturnType<typeof limitFor>
+  onOpenCart: () => void
+  adding: boolean
+  notice: string | null
   currency: string
   onClose: () => void
+  onEdit: () => void
   onAdd: (page: Showcase, variantId: string, quantity: number) => void
   onChat: (productId: string, prompt?: string) => void
 }) {
@@ -200,7 +197,7 @@ function QuickBuySheet({
   const [failed, setFailed] = useState(false)
   const [choice, setChoice] = useState<Choice>({ color: null, size: null })
   const [quantity, setQuantity] = useState(1)
-  const sizesRef = useRef<HTMLDivElement>(null)
+  const sizesRef = useRef<HTMLFieldSetElement>(null)
 
   useEffect(() => {
     let alive = true
@@ -215,18 +212,9 @@ function QuickBuySheet({
           setFailed(true)
           return
         }
-        const first = firstChoice(loaded)
-        const matchingSize = preferredSize
-          ? loaded.product.sizes.find(
-              (s) =>
-                s.localeCompare(preferredSize, "es", { sensitivity: "base" }) === 0 &&
-                variantOf(loaded, { color: first.color, size: s })?.available,
-            )
-          : null
-        setChoice({
-          color: first.color,
-          size: matchingSize ?? (loaded.product.sizes.length <= 1 ? first.size : null),
-        })
+        setChoice(
+          choiceOf(loaded, new URLSearchParams({ size: preferredSize }), firstChoice(loaded)),
+        )
         setPage(loaded)
       })
       .catch(() => {
@@ -238,18 +226,19 @@ function QuickBuySheet({
   }, [product.id, preferredSize])
 
   const picked = page ? variantOf(page, choice) : undefined
-  const shown = page ? shownPrice(page, choice) : null
+  const shown = page ? shownPrice(page, choice, quantity + inCart) : null
   const ready = Boolean(picked?.available)
-  const photo = page ? mediaFor(page, choice.color).photos[0]?.thumbnail : product.photo?.thumbnail
+  const full = picked?.available && limit(picked) === 0
+  const photo = page ? coverPhoto(page.media, choice.color)?.thumbnail : product.photo?.thumbnail
   const unitCents = shown?.priceCents ?? product.priceCents
   const colLabel = (page?.product.columnLabel ?? "talla").toLowerCase()
   const soldOut = page ? soldOutOf(page, choice) : null
   // Sin tallas nunca se pide talla; con tallas y ninguna elegida, sí.
   const pending = page && needsSize(page) && !choice.size ? `Elige tu ${colLabel}` : null
-  const idleLabel = soldOut ? "Avísame cuando vuelva" : (pending ?? "No disponible por ahora")
+  const idleLabel = soldOut ? "Pregúntale a Sofi" : (pending ?? "No disponible por ahora")
 
   return (
-    <VpSheet title="Elige color y talla" onClose={onClose}>
+    <VpSheet title="Elige las opciones" busy={adding} onClose={onClose}>
       <div className="mini">
         {photo ? (
           <img src={photo} alt="" />
@@ -260,7 +249,10 @@ function QuickBuySheet({
         )}
         <div>
           <h1>{product.name}</h1>
-          <span className="vp-price">{money(unitCents, currency)}</span>
+          <span className="vp-price">
+            {money(unitCents, currency)}
+            {quantity > 1 ? " c/u" : ""}
+          </span>
         </div>
       </div>
 
@@ -275,42 +267,60 @@ function QuickBuySheet({
         <p className="vp-muted">Cargando opciones…</p>
       ) : (
         <>
-          <VpProductOptions
-            page={page}
-            choice={choice}
-            quantity={quantity}
-            onChoose={setChoice}
-            onQuantity={setQuantity}
-            onChat={() => {
-              onClose()
-              onChat(product.id)
-            }}
-            sizesRef={sizesRef}
-          />
+          <fieldset disabled={adding}>
+            <VpProductOptions
+              page={page}
+              choice={choice}
+              quantity={quantity}
+              onChoose={setChoice}
+              onQuantity={setQuantity}
+              onEdit={onEdit}
+              limit={limit}
+              onChat={() => {
+                onClose()
+                onChat(product.id)
+              }}
+              sizesRef={sizesRef}
+            />
+          </fieldset>
+          {notice ? (
+            <p className="mal" role="alert">
+              {notice}
+            </p>
+          ) : null}
           <div className="pie">
             <button
               type="button"
+              disabled={adding}
               className={cn("vp-btn", soldOut ? "line" : !ready && "floja")}
               onClick={() => {
+                if (full) {
+                  onOpenCart()
+                  return
+                }
                 if (soldOut) {
                   onClose()
-                  onChat(product.id, soldOut.prompt)
+                  onChat(
+                    product.id,
+                    `Busco ${product.name}. ${soldOut.label}. ¿Qué otras opciones hay?`,
+                  )
                   return
                 }
                 if (!picked || !picked.available) {
                   const box = sizesRef.current
-                  if (box) {
-                    box.scrollIntoView({ behavior: "smooth", block: "center" })
-                    box.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus()
-                  }
+                  if (box) focusSizes(box)
                   return
                 }
                 onAdd(page, picked.id, quantity)
               }}
             >
-              {ready
-                ? `Agregar al carrito · ${money(unitCents * quantity, currency)}`
-                : idleLabel}
+              {adding
+                ? "Agregando…"
+                : full
+                  ? "Ver carrito"
+                  : ready
+                    ? `Agregar al carrito · ${money(unitCents * quantity, currency)}`
+                    : idleLabel}
             </button>
           </div>
         </>
@@ -324,56 +334,67 @@ function ShelfCard({
   currency,
   selectedSize,
   eager,
+  onQuick,
 }: {
   product: CatalogProduct
   currency: string
   selectedSize: string
   eager: boolean
+  onQuick: () => void
 }) {
-  const sizeOk = hasSize(product, selectedSize)
-  const chosenSize = selectedSize && sizeOk ? selectedSize : null
   const badge = cardBadgeOf(product)
   return (
-    <a
-      className={cn("card2", (!sizeOk || !product.available) && "dim")}
-      href={`/${product.slug}${choiceQuery({ color: null, size: chosenSize })}`}
-    >
-      <span className="ph">
-        {product.photo ? (
-          <img
-            src={product.photo.storefront}
-            alt=""
-            width={600}
-            height={750}
-            loading={eager ? "eager" : "lazy"}
-          />
-        ) : (
-          <ShoppingBag className="size-12 opacity-30" aria-hidden="true" />
-        )}
-        {badge ? <span className="badge2">{badge}</span> : null}
-      </span>
-      <b className="card2-name">{product.name}</b>
-      <span className="pr">
-        {product.from ? (
-          <small style={{ fontFamily: "inherit", fontSize: "0.72em", fontWeight: 600 }}>
-            Desde{" "}
-          </small>
+    <article className="sf-item">
+      <a
+        className="card2"
+        href={`/${product.slug}${choiceQuery({ color: null, size: selectedSize || null })}`}
+      >
+        <span className="ph">
+          {product.photo ? (
+            <img
+              src={product.photo.storefront}
+              alt=""
+              width={600}
+              height={750}
+              loading={eager ? "eager" : "lazy"}
+            />
+          ) : (
+            <ShoppingBag className="size-12 opacity-30" aria-hidden="true" />
+          )}
+          {badge ? <span className="badge2">{badge}</span> : null}
+        </span>
+        <b className="card2-name">{product.name}</b>
+        <span className="pr">
+          {product.from ? (
+            <small style={{ fontFamily: "inherit", fontSize: "0.72em", fontWeight: 600 }}>
+              Desde{" "}
+            </small>
+          ) : null}
+          {money(product.priceCents, currency)}
+          {product.priceCents < product.listCents ? (
+            <s>{money(product.listCents, currency)}</s>
+          ) : null}
+        </span>
+        {product.available && product.sale?.flash ? (
+          <>
+            <CardClock flash={product.sale.flash} />
+            <span className="vp-muted">
+              {remainingText(product.sale.flash) ?? product.sale.flash.endsText}
+            </span>
+          </>
         ) : null}
-        {money(product.priceCents, currency)}
-        {product.priceCents < product.listCents ? (
-          <s>{money(product.listCents, currency)}</s>
-        ) : null}
-      </span>
-      {product.available && product.sale?.flash ? (
-        <>
-          <CardClock flash={product.sale.flash} />
-          <span className="vp-muted">
-            {remainingText(product.sale.flash) ?? product.sale.flash.endsText}
-          </span>
-        </>
+      </a>
+      {product.available ? (
+        <button
+          type="button"
+          className="vp-btn line"
+          onClick={onQuick}
+          aria-label={`Elegir opciones de ${product.name}`}
+        >
+          Elegir opciones
+        </button>
       ) : null}
-      {selectedSize && !sizeOk ? <span className="vp-muted">Sin talla {selectedSize}</span> : null}
-    </a>
+    </article>
   )
 }
 
@@ -393,7 +414,8 @@ export function CatalogView({
   const [filters, setFilters] = useState(initial)
   const [storyIndex, setStoryIndex] = useState(0)
   const [quickProduct, setQuickProduct] = useState<CatalogProduct | null>(null)
-  const { cart, live, added, clearAdded, notice, ask, dismiss } = useStorefront(link)
+  const { cart, live, adding, addProduct, added, clearAdded, notice, ask, dismiss } =
+    useStorefront(link)
 
   useEffect(() => {
     const back = () => {
@@ -404,26 +426,36 @@ export function CatalogView({
     return () => window.removeEventListener("popstate", back)
   }, [])
 
+  useEffect(() => {
+    if (added || live?.cartOpen) setQuickProduct(null)
+  }, [added, live?.cartOpen])
+
+  const quickBuy = (product: CatalogProduct) => {
+    dismiss()
+    setQuickProduct(product)
+  }
+
   const go = (next: Filters, mode: "push" | "replace" = "push") => {
     setFilters(next)
+    window.scrollTo(0, 0)
     window.history[mode === "push" ? "pushState" : "replaceState"](null, "", homeHref(next))
   }
 
   const categories = store.categories?.length ? store.categories : categoriesOf(products)
   const sizes = sizesOf(products)
-  const groups = GROUPS.map((g) => ({ ...g, items: products.filter(g.has) })).filter(
-    (g) => g.items.length > 0,
-  )
-  // En el estante del prototipo, elegir «¿Qué talla eres?» atenúa lo que no tiene esa talla (`dim` + «Sin talla X»).
-  const shelf = filterProducts(products, { ...filters, size: "" })
+  const groups = GROUPS.filter((g) => products.some(g.has))
+  const shelf = filterProducts(products, filters)
+  const filtered = Boolean(filters.q.trim() || filters.category || filters.size || filters.group)
   // El destacado no luce un agotado si hay otros que sí se pueden pedir.
   const onSale = products.filter((p) => p.available)
   const storyItems = (onSale.length ? onSale : products).slice(0, 6)
   const hero = storyItems[storyIndex % Math.max(1, storyItems.length)] ?? null
-  const heroSizes = hero ? (hero.allSizes?.length ? hero.allSizes : hero.sizes) : []
+  const ResultTitle = filtered ? "h1" : "h2"
   const benefits = storeBenefits(store, (c) => money(c, store.currency))
 
-  const toggle = (key: "category" | "size" | "group", value: string): Filters => ({
+  const selectedCategory = (value: string) =>
+    filters.category.localeCompare(value, "es", { sensitivity: "base" }) === 0
+  const toggle = (key: "category" | "group", value: string): Filters => ({
     ...filters,
     [key]: filters[key].localeCompare(value, "es", { sensitivity: "base" }) === 0 ? "" : value,
   })
@@ -456,22 +488,10 @@ export function CatalogView({
           <VpHeader
             store={store}
             longSubtitle
-            categories={categories}
-            activeCategory={filters.category || null}
-            homeActive={!filters.category && !filters.group}
             homeHref="/"
-            onGoHome={() => go(NO_FILTERS)}
-            categoryHref={(c) => homeHref({ ...filters, category: c, group: "" })}
-            onSelectCategory={(c) =>
-              go({
-                ...filters,
-                category:
-                  filters.category.localeCompare(c, "es", { sensitivity: "base" }) === 0 ? "" : c,
-                group: "",
-              })
-            }
-            searchQuery={filters.q}
-            onSearch={(q) => go({ ...filters, q }, "replace")}
+            onGoHome={promotion ? undefined : () => go(NO_FILTERS)}
+            searchQuery={promotion ? undefined : filters.q}
+            onSearch={promotion ? undefined : (q) => go({ ...filters, q }, "replace")}
             sofiContext="Te ayudo a elegir"
             sofiMood={sofiMood}
             onChat={() => chat(null)}
@@ -484,18 +504,18 @@ export function CatalogView({
             <div className="vit">
               {promotion ? (
                 <PromoBanner promotion={promotion} />
-              ) : (
+              ) : !filtered ? (
                 <FlashBand products={products} go={go} />
-              )}
+              ) : null}
 
-              {live?.heldUntil && cart.count > 0 ? (
+              {live?.heldUntilText && cart.count > 0 ? (
                 <VpSofiBubble>
                   {live.customerName
                     ? `${live.customerName}, tu pedido sigue separado`
                     : "Tu pedido sigue separado"}{" "}
-                  hasta {untilWords(live.heldUntil)}.{" "}
+                  hasta {live.heldUntilText}.{" "}
                   <button type="button" className="vp-link en" onClick={openCart}>
-                    Ver mi carrito
+                    Ver carrito
                   </button>
                 </VpSofiBubble>
               ) : null}
@@ -504,58 +524,46 @@ export function CatalogView({
                 <VpFreeBar currency={store.currency} note={freeNote} />
               ) : null}
 
-              {hero && !promotion ? (
+              {hero && !promotion && !filtered ? (
                 <section className="stage" aria-label="Destacados">
                   <div className="media">
                     {hero.photo ? (
-                      <img src={hero.photo.storefront} alt={hero.name} />
+                      <img
+                        key={hero.id}
+                        src={hero.photo.storefront}
+                        alt={hero.name}
+                        fetchPriority="high"
+                      />
                     ) : store.cover ? (
                       <img src={store.cover} alt={store.name} />
                     ) : (
                       <ShoppingBag className="size-16 opacity-30" aria-hidden="true" />
                     )}
-                    {storyItems.length > 1 ? (
-                      <span className="barras" aria-hidden="true">
-                        {storyItems.map((item, idx) => (
-                          <i key={item.id} className={idx <= storyIndex ? "on" : undefined} />
-                        ))}
-                      </span>
-                    ) : null}
-                    {hero.sale || hero.state === "clearance" ? (
-                      // Con una oferta de verdad, Sofi la anuncia junto a la etiqueta.
-                      <span className="tag con-sofi" key={hero.id}>
-                        <SofiOrb size={22} mood="happy" />
-                        {storyTagOf(hero)}
-                      </span>
-                    ) : (
-                      <span className="tag">{storyTagOf(hero)}</span>
-                    )}
+                    <span className="tag">{storyTagOf(hero)}</span>
                     {storyItems.length > 1 ? (
                       <span className="pasos">
                         <button
                           type="button"
-                          aria-label="Historia anterior"
+                          aria-label="Producto anterior"
                           onClick={() =>
                             setStoryIndex((storyIndex - 1 + storyItems.length) % storyItems.length)
                           }
                         >
-                          ‹
+                          <ChevronLeft size={18} aria-hidden />
                         </button>
                         {storyIndex + 1} de {storyItems.length}
                         <button
                           type="button"
-                          aria-label="Historia siguiente"
+                          aria-label="Producto siguiente"
                           onClick={() => setStoryIndex((storyIndex + 1) % storyItems.length)}
                         >
-                          ›
+                          <ChevronRight size={18} aria-hidden />
                         </button>
                       </span>
                     ) : null}
                   </div>
-                  <div className="info">
-                    <span className="ceja">
-                      {storyTagOf(hero)} en {store.name}
-                    </span>
+                  <div className="info" key={hero.id} aria-live="polite">
+                    <span className="ceja">{storyTagOf(hero)}</span>
                     <div className="vp-row">
                       <h1>{hero.name}</h1>
                       <span className="vp-price">
@@ -568,56 +576,25 @@ export function CatalogView({
                         ) : null}
                       </span>
                     </div>
-                    {hero.colors[0]?.value || hero.stateText || hero.description ? (
-                      <p className="vp-muted">
-                        {[hero.colors[0]?.value, hero.stateText ?? hero.description]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                    ) : null}
-                    {heroSizes.length > 0 ? (
-                      <div className="sz-row" role="group" aria-label="Tallas del destacado">
-                        {heroSizes.map((s) => {
-                          const soldOut = !hasSize(hero, s)
-                          const on =
-                            filters.size.localeCompare(s, "es", { sensitivity: "base" }) === 0
-                          return (
-                            <button
-                              key={s}
-                              type="button"
-                              disabled={soldOut}
-                              className={on ? "on" : undefined}
-                              aria-pressed={on}
-                              onClick={() => go(toggle("size", s))}
-                            >
-                              {s}
-                            </button>
-                          )
-                        })}
-                      </div>
+                    {hero.stateText || hero.description ? (
+                      <p className="vp-muted">{hero.stateText || hero.description}</p>
                     ) : null}
                     <div className="dos">
                       <button
                         type="button"
                         className={cn("vp-btn", !hero.available && "line")}
                         disabled={!hero.available}
-                        onClick={() => setQuickProduct(hero)}
+                        onClick={() => quickBuy(hero)}
                       >
-                        {hero.available ? "Lo quiero" : "Agotado"}
+                        {hero.available ? "Elegir opciones" : "Agotado"}
                       </button>
-                      <a
-                        className="vp-btn line"
-                        href={`/${hero.slug}${choiceQuery({
-                          color: null,
-                          size: filters.size && hasSize(hero, filters.size) ? filters.size : null,
-                        })}`}
-                      >
+                      <a className="vp-btn line" href={`/${hero.slug}`}>
                         Ver detalle
                       </a>
                     </div>
                   </div>
                 </section>
-              ) : store.cover && !promotion ? (
+              ) : store.cover && !promotion && !filtered ? (
                 <section className="stage">
                   <div className="media">
                     <img src={store.cover} alt={store.name} />
@@ -628,107 +605,118 @@ export function CatalogView({
                 </section>
               ) : null}
 
-              {benefits.length > 0 && !promotion ? (
-                <div className="benef" aria-label="Ventajas de la tienda">
+              {benefits.length > 0 && !promotion && !filtered ? (
+                <section className="benef" aria-label="Ventajas de la tienda">
                   {benefits.map((b) => (
                     <div key={b.title}>
                       <b>{b.title}</b>
                       <span>{b.sub}</span>
                     </div>
                   ))}
-                </div>
+                </section>
               ) : null}
 
               {products.length > 0 ? (
                 <>
-                  <div className="filtros" hidden={Boolean(promotion)}>
-                    {groups.length > 0 ? (
-                      <nav className="grupos" aria-label="Grupos">
-                        {groups.map((g) => {
-                          const photo = g.items.find((p) => p.photo)?.photo
-                          return (
+                  {!promotion ? (
+                    <div className="sf-filters">
+                      <div className="sf-results">
+                        <ResultTitle aria-live="polite">
+                          {filtered
+                            ? `${shelf.length} ${shelf.length === 1 ? "resultado" : "resultados"}`
+                            : "Productos"}
+                        </ResultTitle>
+                        {sizes.length > 0 ? (
+                          <label className="sf-size">
+                            <select
+                              value={filters.size}
+                              aria-label="Filtrar por talla"
+                              onChange={(e) => go({ ...filters, size: e.target.value })}
+                            >
+                              <option value="">Todas las tallas</option>
+                              {sizes.map((size) => (
+                                <option key={size} value={size}>
+                                  Talla {size}
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown size={16} aria-hidden />
+                          </label>
+                        ) : null}
+                      </div>
+                      {categories.length || groups.length ? (
+                        <nav className="cats" aria-label="Categorías y ofertas">
+                          <FilterLink
+                            to={{ ...filters, category: "", group: "" }}
+                            on={!filters.category && !filters.group}
+                            onGo={go}
+                          >
+                            Todo
+                          </FilterLink>
+                          {categories.map((category) => (
+                            <FilterLink
+                              key={category}
+                              to={toggle("category", category)}
+                              on={selectedCategory(category)}
+                              onGo={go}
+                            >
+                              {category}
+                            </FilterLink>
+                          ))}
+                          {groups.map((g) => (
                             <FilterLink
                               key={g.id}
                               to={toggle("group", g.id)}
                               on={filters.group === g.id}
-                              className={photo ? "" : "bare"}
                               onGo={go}
                             >
-                              {photo ? (
-                                <img src={photo.thumbnail} alt="" width={38} height={38} />
-                              ) : null}
                               {g.label}
                             </FilterLink>
-                          )
-                        })}
-                      </nav>
-                    ) : null}
-
-                    {sizes.length > 0 ? (
-                      <div className="talla-q" role="region" aria-label="¿Qué talla eres?">
-                        <b>¿Qué talla eres?</b>
-                        <div className="sz-row">
-                          {sizes.map((s) => {
-                            const on =
-                              filters.size.localeCompare(s, "es", { sensitivity: "base" }) === 0
+                          ))}
+                        </nav>
+                      ) : null}
+                      {filtered ? (
+                        <nav className="sf-applied" aria-label="Filtros aplicados">
+                          {(["q", "category", "group", "size"] as const).map((key) => {
+                            const value = filters[key].trim()
+                            if (!value) return null
+                            const text =
+                              key === "size"
+                                ? `Talla ${value}`
+                                : key === "group"
+                                  ? (GROUPS.find((g) => g.id === value)?.label ?? value)
+                                  : key === "q"
+                                    ? `«${value}»`
+                                    : value
                             return (
                               <FilterLink
-                                key={s}
-                                to={toggle("size", s)}
-                                on={on}
-                                label={on ? `Talla ${s}, quitar` : `Talla ${s}`}
+                                key={key}
+                                label={`Quitar ${text}`}
+                                on={false}
+                                to={{ ...filters, [key]: "" }}
                                 onGo={go}
                               >
-                                {s}
+                                {text} <X size={15} aria-hidden />
                               </FilterLink>
                             )
                           })}
-                        </div>
-                      </div>
-                    ) : null}
+                          {Object.values(filters).filter(Boolean).length > 1 ? (
+                            <FilterLink to={NO_FILTERS} on={false} onGo={go}>
+                              Limpiar filtros
+                            </FilterLink>
+                          ) : null}
+                        </nav>
+                      ) : null}
+                    </div>
+                  ) : null}
 
-                    {categories.length > 0 ? (
-                      <nav className="cats" aria-label="Categorías">
-                        <FilterLink
-                          to={{ ...filters, category: "", group: "" }}
-                          on={!filters.category}
-                          onGo={go}
-                        >
-                          Todo
-                        </FilterLink>
-                        {categories.map((c) => (
-                          <FilterLink
-                            key={c}
-                            to={{
-                              ...filters,
-                              category:
-                                filters.category.localeCompare(c, "es", {
-                                  sensitivity: "base",
-                                }) === 0
-                                  ? ""
-                                  : c,
-                              group: "",
-                            }}
-                            on={
-                              filters.category.localeCompare(c, "es", {
-                                sensitivity: "base",
-                              }) === 0
-                            }
-                            onGo={go}
-                          >
-                            {c}
-                          </FilterLink>
-                        ))}
-                      </nav>
-                    ) : null}
-                  </div>
-
-                  <div className="cat" aria-label="Productos">
+                  <section className="cat" aria-label="Productos">
                     {shelf.length > 0 ? (
                       shelf.map((product, index) => (
                         <ShelfCard
                           key={product.id}
                           product={product}
+                          onQuick={() => quickBuy(product)}
                           currency={store.currency}
                           selectedSize={filters.size}
                           eager={index < 4}
@@ -741,23 +729,31 @@ export function CatalogView({
                           {filters.q.trim() ? `«${filters.q.trim()}»` : "productos con ese filtro"}.
                         </b>
                         <span className="vp-muted">
-                          Sofi puede buscarlo por ti o avisarte cuando llegue.
+                          Prueba con otro filtro o pregúntale a Sofi.
                         </span>
                         <button
                           type="button"
                           className="vp-btn line"
                           style={{ width: "auto" }}
-                          onClick={() => chat(null)}
+                          onClick={() =>
+                            chat(
+                              null,
+                              filters.q.trim()
+                                ? `Busco ${filters.q.trim()}${filters.size ? ` en talla ${filters.size}` : ""}. ¿Qué opciones hay?`
+                                : null,
+                            )
+                          }
                         >
                           Pregúntale a Sofi
                         </button>
                       </div>
                     )}
-                  </div>
+                  </section>
                 </>
               ) : (
                 <div className="cat">
                   <div className="nada" role="status">
+                    {!promotion && !store.cover ? <h1>{store.name}</h1> : null}
                     <b>
                       {promotion
                         ? "Los productos de esta promoción no están en la web."
@@ -784,8 +780,8 @@ export function CatalogView({
         </div>
 
         <div className="vp-bar">
-          {live?.heldUntil && cart.count > 0 ? (
-            <div className="bar-up2">⏱ Te lo separamos hasta {untilWords(live.heldUntil)}</div>
+          {live?.heldUntilText && cart.count > 0 ? (
+            <div className="bar-up2">⏱ Te lo separamos hasta {live.heldUntilText}</div>
           ) : null}
           {cart.count > 0 ? (
             <>
@@ -797,64 +793,43 @@ export function CatalogView({
               >
                 <SofiOrb size={46} mood={sofiMood} />
               </button>
-              <button type="button" className="sofi-tap ancho" onClick={openCart}>
-                <span>
-                  <small>
-                    Tu carrito ({cart.count}){live?.deliveryPending ? " · sin envío" : ""}
-                  </small>
-                  <b className="disp" style={{ fontSize: 19 }}>
-                    {cart.totalCents !== null
-                      ? money(cart.totalCents, store.currency)
-                      : "Ver carrito"}
-                  </b>
-                </span>
-              </button>
-              <button
-                type="button"
-                className="vp-btn"
-                style={{ flex: "none", width: "auto" }}
+              <VpCartButton
+                totalCents={cart.totalCents}
+                currency={store.currency}
+                deliveryPending={live?.deliveryPending}
                 onClick={openCart}
-              >
-                Pagar ahora
-              </button>
+              />
             </>
           ) : (
             <button type="button" className="sofi-tap ancho salta" onClick={() => chat(null)}>
               <SofiOrb size={48} />
               <span>
-                <b>¿Dudas? Pregúntale a Sofi</b>
-                <small>Responde con lo que dice {store.name}</small>
+                <b>Pregúntale a Sofi</b>
+                <small>Te ayudo a elegir y a hacer tu pedido</small>
               </span>
             </button>
           )}
         </div>
 
-        {quickProduct ? (
+        {quickProduct && !added && !live?.cartOpen ? (
           <QuickBuySheet
             product={quickProduct}
             preferredSize={filters.size}
+            onOpenCart={openCart}
+            limit={limitFor(live?.orderCode ? undefined : live?.lines)}
+            inCart={live?.orderCode ? 0 : productQuantity(live?.lines, quickProduct.id)}
+            adding={adding}
+            notice={notice}
+            onEdit={dismiss}
             currency={store.currency}
-            onClose={() => setQuickProduct(null)}
-            onChat={(productId, prompt) => chat(productId, prompt ?? null)}
-            onAdd={(page, variantId, quantity) => {
-              const variant = page.product.variants.find((v) => v.id === variantId)
+            onClose={() => {
               setQuickProduct(null)
-              if (!variant || ambiguousVariant(page, variantId)) {
-                chat(page.product.id)
-                return
-              }
-              ask("El carrito todavía no está disponible en esta página.", "add", {
-                store: link,
-                productId: page.product.id,
-                productSlug: page.product.slug ?? page.product.id,
-                productName: page.product.name,
-                variantId,
-                color: variant.color,
-                size: variant.size,
-                quantity,
-                unitCents: variant.priceCents,
-                currency: store.currency,
-              })
+              dismiss()
+            }}
+            onChat={(productId, prompt) => chat(productId, prompt ?? null)}
+            onAdd={(page, id, quantity) => {
+              if (ambiguousVariant(page, id)) setQuickProduct(null)
+              addProduct(page, id, quantity)
             }}
           />
         ) : null}
@@ -866,7 +841,7 @@ export function CatalogView({
           onOpenCart={openCart}
         />
 
-        <Notice text={notice} store={store} onClose={dismiss} />
+        <Notice text={quickProduct ? null : notice} store={store} onClose={dismiss} />
       </div>
     </div>
   )
