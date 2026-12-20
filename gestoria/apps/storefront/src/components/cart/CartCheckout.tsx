@@ -517,7 +517,8 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         defaultZone !== saved.zone ||
         (chosenMethod?.type === "ParcelService"
           ? agency !== saved.agency
-          : (saved.deliverOn && defaultDay !== saved.deliverOn) || (saved.slot && defaultSlot !== saved.slot)))
+          : (saved.deliverOn && defaultDay !== saved.deliverOn) ||
+            (saved.slot && defaultSlot !== saved.slot)))
     )
       setEditingDelivery(true)
     setOtherPickup(Boolean(base.pickupName && base.pickupName !== base.customerName))
@@ -699,17 +700,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     window.addEventListener(EVENTS.ready, onReady)
     tell()
     return () => window.removeEventListener(EVENTS.ready, onReady)
-  }, [
-    cart.loaded,
-    count,
-    heldUntil,
-    data,
-    amounts,
-    link,
-    liveLines,
-    open,
-    store.currency,
-  ])
+  }, [cart.loaded, count, heldUntil, data, amounts, link, liveLines, open, store.currency])
 
   const adding = useRef(false)
   // Escuchar eventos `add`, `cart` y `whatsapp`.
@@ -776,17 +767,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       window.removeEventListener(EVENTS.whatsapp, onWhatsApp)
       window.removeEventListener("gestoria:storefront:cart-refresh", onRefresh)
     }
-  }, [
-    add,
-    cart.lastProblem,
-    cart.latest,
-    clearProblem,
-    closeCart,
-    link,
-    openCart,
-    refresh,
-    storeFree,
-  ])
+  }, [add, cart.lastProblem, cart.latest, clearProblem, closeCart, link, openCart, refresh])
 
   const hasItems = Boolean(data?.order ? data.order.lines.length : data?.lines.length)
 
@@ -1272,11 +1253,16 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     <div className="sh-sum sh-rule">
       <span>{shippingLabel}</span>
       <b>
+        {/* Ya eligió el lugar y su precio está por llegar: no se le pide otra vez. */}
         {fee ??
           (method.zoneBy === "district"
-            ? "Elige tu distrito"
+            ? form.district
+              ? "Por calcular"
+              : "Elige tu distrito"
             : method.zoneBy === "zone"
-              ? "Elige tu zona"
+              ? form.zone
+                ? "Por calcular"
+                : "Elige tu zona"
               : "Se acuerda")}
       </b>
     </div>

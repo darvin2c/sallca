@@ -299,9 +299,7 @@ function ProductSurface({ mode, ...props }: ProductPageProps & { mode: ShopMode 
   )
 
   const held =
-    deal && count && !order ? (
-      <HeldFor label={deal.label} until={deal.expiresAt} />
-    ) : null
+    deal && count && !order ? <HeldFor label={deal.label} until={deal.expiresAt} /> : null
   const free: FreeNote | null =
     cart?.free !== undefined ? cart.free : freeFrom ? { kind: "from", fromCents: freeFrom } : null
   const asks = productAsks(page)

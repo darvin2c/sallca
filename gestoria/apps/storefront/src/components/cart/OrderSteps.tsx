@@ -65,9 +65,7 @@ export function dayOption(day: { date: string; label: string }, short = false): 
   })
     .format(at)
     .replace(".", "")
-  return tomorrow
-    ? `Mañana, ${word} ${at.getUTCDate()}`
-    : `${upper(word)} ${at.getUTCDate()}`
+  return tomorrow ? `Mañana, ${word} ${at.getUTCDate()}` : `${upper(word)} ${at.getUTCDate()}`
 }
 
 /** Cuándo llega, solo con lo que se eligió o lo que escribió la tienda. */

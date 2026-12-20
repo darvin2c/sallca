@@ -313,7 +313,11 @@ function ManualPay({
         disabled={uploading}
         onClick={() => fileInput.current?.click()}
       >
-        {uploading ? "Subiendo comprobante…" : again ? "Subir otro comprobante" : "Subir comprobante"}
+        {uploading
+          ? "Subiendo comprobante…"
+          : again
+            ? "Subir otro comprobante"
+            : "Subir comprobante"}
       </button>
     </div>
   )
