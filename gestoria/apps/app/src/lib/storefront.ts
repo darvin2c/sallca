@@ -225,7 +225,8 @@ export interface TestCart {
   paymentName: string
 }
 
-const same = (a: string | null | undefined, b: string | null | undefined) =>
+/** Lo mismo escrito con otras mayúsculas o tildes. */
+export const same = (a: string | null | undefined, b: string | null | undefined) =>
   (a ?? "").localeCompare(b ?? "", "es", { sensitivity: "base" }) === 0
 
 /** El color que se muestra al abrir: el primero que tiene algo para vender. */

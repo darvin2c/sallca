@@ -228,10 +228,6 @@ const spaced = (text: string) =>
     .trim()} `
 
 /**
- * Lo que usó de la ficha para responder: lo que leyó y está en lo que escribió (palabra por
- * palabra, sin tildes). No le pregunta al modelo: sale de lo que corrió y de lo que dijo.
- */
-/**
  * A dónde lleva el botón «Ver en la tienda» de una respuesta por WhatsApp: a lo que lleva si acaba
  * de agregar algo, al producto del que habla o, si son varios, a la tienda. Null si no habla de
  * ninguno. Lo decide el servidor con lo que Sofi buscó; ella no escribe enlaces.
@@ -254,6 +250,10 @@ export function storeLinkOf(
   return ids.size === 1 ? { productId: [...ids][0]! } : {}
 }
 
+/**
+ * Lo que usó de la ficha para responder: lo que leyó y está en lo que escribió (palabra por
+ * palabra, sin tildes). No le pregunta al modelo: sale de lo que corrió y de lo que dijo.
+ */
 export function usedIn(
   trace: Pick<TurnTrace, "facts">,
   reply: string,
@@ -970,6 +970,12 @@ export function documentOf(words: string): string | null {
 /** Lo que va en el pedido por agencia en lugar de la dirección (Sofi y la vitrina). */
 export const pickupLine = (agency: string, destination: string, name: string, document: string) =>
   `Recoge en ${agency}, ${destination.trim()}: ${name.trim()}, ${document}`.slice(0, 300)
+
+/** Lo que se puede mostrar de `pickupLine`: la agencia y la ciudad, nunca quién recoge ni su DNI. */
+export const pickupPlace = (address: string): string | null => {
+  const place = /^Recoge en (.+?): /.exec(address)?.[1]
+  return place ? place.replace(", ", " · ") : null
+}
 
 /**
  * Por agencia, lo que va en el pedido en lugar de la dirección: la agencia, el destino y quién

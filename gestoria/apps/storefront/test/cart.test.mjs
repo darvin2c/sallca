@@ -5,6 +5,8 @@ import {
   cartAmounts,
   centsOf,
   changeVariant,
+  dayFor,
+  daysOf,
   freeDelivery,
   freeNoteOf,
   hoursText,
@@ -182,4 +184,20 @@ test("un cambio de carrito, costo, adelanto o medio de pago invalida la revisió
       v.cart.quote = null
     }),
   )
+})
+
+test("para recoger se ofrecen los días que abre la tienda, y al cambiar de entrega el día sigue valiendo", () => {
+  const sunday = { date: "2026-12-20", label: "Mañana" }
+  const monday = { date: "2026-12-21", label: "Lunes" }
+  const options = { days: [sunday, monday] }
+  const pickup = { days: [monday] }
+  const route = { days: null }
+  assert.deepEqual(daysOf(pickup, options), [monday])
+  assert.deepEqual(daysOf(route, options), [sunday, monday])
+  // Eligió el domingo para el reparto y cambia a recojo: pasa al primer día que abre.
+  assert.equal(dayFor(pickup, options, sunday.date), monday.date)
+  assert.equal(dayFor(route, options, monday.date), monday.date)
+  assert.equal(dayFor(route, options, null), sunday.date)
+  assert.equal(dayFor(pickup, null, null), monday.date)
+  assert.equal(dayFor(undefined, null, sunday.date), null)
 })

@@ -39,6 +39,7 @@ import { chargesOrders, linkAdapterOf, linkStateIn, linkTokenIn } from "./paymen
 import { returnPolicyIn } from "./return-cases.js"
 import { customerPolicy, customerWarranty } from "./return-policy.js"
 import { openSecret, sealSecret } from "./secrets.js"
+import { pickupPlace } from "./sofi/tools.js"
 import { contactLinks } from "./store-rules.js"
 import { sizeOptionOf, storefrontPaymentsIn } from "./storefront.js"
 import { friendlySlot } from "./storefront-cart.js"
@@ -347,6 +348,8 @@ export async function publicOrder(db: Db, link: string, token: string) {
         name: order.deliveryName,
         type: order.deliveryType,
         zone: order.deliveryZone,
+        /** Por agencia, cuál y a qué ciudad; ni quién recoge ni su documento. */
+        place: order.deliveryType === "ParcelService" ? pickupPlace(order.address) : null,
         on: order.deliverOn,
         slot:
           order.slotStart !== null && order.slotEnd !== null

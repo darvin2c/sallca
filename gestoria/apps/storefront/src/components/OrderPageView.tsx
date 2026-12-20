@@ -1,6 +1,5 @@
 import { money } from "@gestoria/app/money"
 import type { CustomerPolicy, Showcase } from "@gestoria/app/storefront/lib"
-import { VpSheet } from "@gestoria/app/storefront/product"
 import { CustomerReturns } from "@gestoria/app/storefront/returns"
 import { ShopFrame, unitsText } from "@gestoria/app/storefront/shop"
 import { Check, House, Package, ReceiptText, Store } from "lucide-react"
@@ -95,6 +94,8 @@ export interface PublicOrderSummary {
     name: string
     type?: string
     zone: string | null
+    /** Por agencia: cuál y a qué ciudad. */
+    place?: string | null
     on: string | null
     slot?: string | null
   }
@@ -137,16 +138,16 @@ function phoneDisplay(phone: string | null): string | null {
   return m ? `${m[1]} ${m[2]} ${m[3]}` : phone
 }
 
-/** Hoja para subir captura o constancia (`Yape o Plin` / `Transferencia`, `vitrina.src.html` líneas 624-625). */
-function ManualProofSheet({
+/** A dónde pagar y el botón para subir el comprobante, en la misma página del pedido. */
+function ManualPay({
   token,
   methods,
   initialMethodId,
   amountCents,
   isAdvance,
   currency,
+  again,
   onUploaded,
-  onClose,
 }: {
   token: string
   methods: ManualMethodInfo[]
@@ -154,8 +155,9 @@ function ManualProofSheet({
   amountCents: number
   isAdvance: boolean
   currency: string
+  /** El anterior no llegó: se sube otro. */
+  again: boolean
   onUploaded: (proofs: PublicOrderProof[], looksLess: boolean) => void
-  onClose: () => void
 }) {
   const [selectedId, setSelectedId] = useState(
     () => methods.find((m) => m.id === initialMethodId)?.id ?? methods[0]?.id ?? "",
@@ -205,11 +207,7 @@ function ManualProofSheet({
   }
 
   return (
-    <VpSheet
-      title={methods.length > 1 ? "Pagar y subir comprobante" : chosen.name}
-      onClose={onClose}
-      busy={uploading}
-    >
+    <div className="sh-form" aria-busy={uploading || undefined}>
       {methods.length > 1 ? (
         <fieldset className="sh-pay-ways" aria-label="Forma de pago">
           {methods.map((item) => {
@@ -236,7 +234,10 @@ function ManualProofSheet({
       ) : null}
 
       <div className="sh-total">
-        <span>{isAdvance ? "Adelanto" : "Monto exacto"}</span>
+        <span>
+          {isAdvance ? "Adelanto" : "Monto exacto"}
+          {methods.length > 1 ? "" : ` por ${chosen.name}`}
+        </span>
         <b>{money(amountCents, currency)}</b>
       </div>
 
@@ -312,9 +313,9 @@ function ManualProofSheet({
         disabled={uploading}
         onClick={() => fileInput.current?.click()}
       >
-        {uploading ? "Subiendo comprobante…" : "Subir comprobante"}
+        {uploading ? "Subiendo comprobante…" : again ? "Subir otro comprobante" : "Subir comprobante"}
       </button>
-    </VpSheet>
+    </div>
   )
 }
 
@@ -354,13 +355,14 @@ export function OrderPageView({
   const [invoiceSaving, setInvoiceSaving] = useState(false)
   const [invoiceError, setInvoiceError] = useState<string | null>(null)
   const [manualOpenId, setManualOpenId] = useState<string | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const [lessWarning, setLessWarning] = useState(false)
   const [startingPay, setStartingPay] = useState(false)
   // Desde el pedido, WhatsApp abre con su número de pedido ya escrito (sin el carrito).
   const orderWhatsApp = () =>
     void openWhatsApp(storeObj, `Hola, es sobre mi pedido ${summary.code}.`, { withCart: false })
 
-  // Desde la confirmación, se abre una vez el medio elegido si sigue activo.
+  // Desde la confirmación llega el medio elegido: se muestra si sigue activo.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const manual = params.get("manual")
@@ -420,7 +422,13 @@ export function OrderPageView({
 
   const pickup = summary.delivery.type === "OnSitePickup"
   const later = pickup ? "Al recoger" : "Al recibir"
-  const place = publicZone(summary.delivery.zone)
+  const place = summary.delivery.place ?? publicZone(summary.delivery.zone)
+  // A dónde ir a recogerlo, como lo escribió la tienda.
+  const spot = pickup
+    ? summary.shop.deliveries?.find(
+        (d) => d.type === summary.delivery.type && d.name === summary.delivery.name,
+      )?.details
+    : null
 
   // ---- La factura o la boleta, como una línea más de su pedido -----------------------------
   const canEditInvoice =
@@ -620,6 +628,7 @@ export function OrderPageView({
             {summary.name || place ? (
               <small>{[summary.name, place].filter(Boolean).join(" · ")}</small>
             ) : null}
+            {spot ? <small>{spot}</small> : null}
             {when && summary.state !== "cancelled" ? <small className="ok">{when}</small> : null}
           </div>
           <div className="sh-end">
@@ -669,27 +678,38 @@ export function OrderPageView({
   const manual = payable ? manualMethods[0] : null
   const online = payable && summary.canPayOnline
   const preferProof = manual && (proofRejected || !online || summary.paymentCollection === "proof")
+  const showManual = manual && (preferProof || manualOpenId !== null)
   const actions = () => {
     const onlineButton = online ? (
       <form method="post" className="sf-online" onSubmit={handlePaySubmit}>
-        <button type="submit" className={preferProof ? "sh-alt" : "sh-main"}>
-          Pagar en línea{preferProof ? "" : ` · ${m(summary.payNowCents)}`}
+        <button type="submit" className={showManual ? "sh-alt" : "sh-main"}>
+          Pagar en línea{showManual ? "" : ` · ${m(summary.payNowCents)}`}
         </button>
       </form>
     ) : null
-    const proofButton = manual ? (
-      <button
-        type="button"
-        className={preferProof ? "sh-main" : "sh-alt"}
-        onClick={() => setManualOpenId(manual.id)}
-      >
-        {proofRejected
-          ? "Subir otro comprobante"
-          : manualMethods.length === 1 || summary.paymentCollection === "proof"
-            ? `Pagar con ${manual.name}`
-            : "Subir comprobante"}
+    const proof = !manual ? null : showManual ? (
+      <ManualPay
+        key={manualOpenId ?? ""}
+        token={token}
+        methods={manualMethods}
+        initialMethodId={manualOpenId}
+        amountCents={summary.payNowCents}
+        isAdvance={isAdvance}
+        currency={summary.shop.currency}
+        again={proofRejected}
+        onUploaded={(nextProofs, looksLess) => {
+          setProofs(nextProofs)
+          setLessWarning(looksLess)
+          setManualOpenId(null)
+          window.scrollTo(0, 0)
+          heading.current?.focus({ preventScroll: true })
+        }}
+      />
+    ) : (
+      <button type="button" className="sh-alt" onClick={() => setManualOpenId(manual.id)}>
+        {manualMethods.length === 1 ? `Pagar con ${manual.name}` : "Subir comprobante"}
       </button>
-    ) : null
+    )
     if (!manual && !online)
       return expired ? (
         <a className="sh-alt" href="/">
@@ -700,15 +720,15 @@ export function OrderPageView({
           El pago por esta página no está disponible. Consulta con la tienda.
         </p>
       )
-    return preferProof ? (
+    return showManual ? (
       <>
-        {proofButton}
+        {proof}
         {onlineButton}
       </>
     ) : (
       <>
         {onlineButton}
-        {proofButton}
+        {proof}
       </>
     )
   }
@@ -811,6 +831,7 @@ export function OrderPageView({
         first="pick"
         turn={now.turn}
         turnLevel="h1"
+        turnRef={heading}
         homeHref="/"
         onWhatsApp={orderWhatsApp}
         pick={<div className="sh-form">{now.pick}</div>}
@@ -853,24 +874,6 @@ export function OrderPageView({
                     setInvoiceError("No pudimos guardar tu factura. Inténtalo en un momento.")
                   }
                   setInvoiceSaving(false)
-                }}
-              />
-            ) : null}
-
-            {manualOpenId && manual ? (
-              <ManualProofSheet
-                token={token}
-                methods={manualMethods}
-                initialMethodId={manualOpenId}
-                amountCents={summary.payNowCents}
-                isAdvance={isAdvance}
-                currency={summary.shop.currency}
-                onClose={() => setManualOpenId(null)}
-                onUploaded={(nextProofs, looksLess) => {
-                  setProofs(nextProofs)
-                  setLessWarning(looksLess)
-                  setManualOpenId(null)
-                  window.scrollTo(0, 0)
                 }}
               />
             ) : null}

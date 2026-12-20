@@ -6,6 +6,8 @@ import {
   cartOrdersIn,
   conversationCartIn,
   holdConversation,
+  MAX_LINES,
+  MAX_QUANTITY,
 } from "./storefront-cart.js"
 import { endChatSession, redeemChat } from "./storefront-chat.js"
 import { StoreError } from "./stores.js"
@@ -17,10 +19,6 @@ import { putLinesIn } from "./whatsapp-chat.js"
  * que pone Sofi. Pasan solo los productos: ni los pedidos, ni el nombre, el teléfono o la dirección
  * que alguien haya escrito aquí antes (el enlace pudo abrirlo otra persona).
  */
-
-/** Lo más que lleva una línea y un carrito (`storefront-cart.ts`). */
-const MAX_QUANTITY = 20
-const MAX_LINES = 10
 
 export const openSessionInput = z.object({
   token: z.string().max(100).default(""),

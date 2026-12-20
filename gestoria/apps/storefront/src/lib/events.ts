@@ -55,10 +55,6 @@ export interface AddedResultDetail {
   productName: string
   variantName: string | null
   quantity: number
-  totalCents: number | null
-  /** El total todavía no lleva el envío: falta elegir el distrito o la zona. */
-  deliveryPending: boolean
-  free: FreeNote | null
   problem: string | null
 }
 
@@ -107,11 +103,7 @@ export interface CartLiveDetail {
   count: number
   totalCents: number | null
   currency: string
-  subtotalCents: number | null
-  deliveryCents: number | null
-  discountCents: number
   cartOpen: boolean
-  holdHours: number
   heldUntil: string | null
   heldUntilText: string | null
   customerName: string | null

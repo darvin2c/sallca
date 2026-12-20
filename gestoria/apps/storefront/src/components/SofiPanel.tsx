@@ -33,10 +33,11 @@ interface Private {
 
 const RETRIES = 5
 
-// Un borrador del chat web puede acompañar a la clienta entre páginas de su tienda.
-// El de la conversación privada se queda en la página y nunca pasa a otra sesión.
 const EXPIRED =
   "Este enlace ya venció. Abre el último que te mandé por WhatsApp para ver tu compra."
+
+// Un borrador del chat web puede acompañar a la clienta entre páginas de su tienda.
+// El de la conversación privada se queda en la página y nunca pasa a otra sesión.
 const draftKey = (link: string) => `gestoria-web-draft:${link}`
 const shownKey = (link: string) => `gestoria-web-talk:${link}`
 function webDraft(link: string): Draft | null {
@@ -105,13 +106,11 @@ function Text({ text }: { text: string }) {
 export function SofiPanel({
   store,
   productId = null,
-  hint = "Escríbele a Sofi…",
   asks = [],
 }: {
   store: Showcase["store"]
   /** El producto de esta página: Sofi sabe de qué se habla. */
   productId?: string | null
-  hint?: string
   asks?: string[]
 }) {
   const link = store.link ?? ""
@@ -120,6 +119,8 @@ export function SofiPanel({
   const [view, setView] = useState<View>({ status: "ready", messages: [] })
   const [shown, setShown] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  /** Lo que acaba de agregar: se va solo al abrir el pedido, donde ya se ve. */
+  const [added, setAdded] = useState<string | null>(null)
   const [text, setText] = useState("")
   const [status, setStatus] = useState("")
   const [busy, setBusy] = useState(false)
@@ -159,7 +160,7 @@ export function SofiPanel({
   }, [])
 
   useEffect(() => {
-    setNote(takeNote(link))
+    setAdded(takeNote(link))
     // En el celular, al cambiar de página lo hablado no vuelve a tapar el producto.
     try {
       setShown(
@@ -170,6 +171,11 @@ export function SofiPanel({
       // Sin almacenamiento empieza cerrado.
     }
   }, [link])
+
+  const cartOpen = Boolean(live?.cartOpen)
+  useEffect(() => {
+    if (cartOpen) setAdded(null)
+  }, [cartOpen])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: cada cambio de persona vuelve a leer, aunque la lectura anterior siga en camino
   useEffect(() => {
@@ -243,6 +249,7 @@ export function SofiPanel({
     setStatus("")
     setAsked(draft.text)
     setNote(null)
+    setAdded(null)
     show(true)
     try {
       const next = await post<View>(mine ? "/api/chat/private" : "/api/chat", {
@@ -344,11 +351,7 @@ export function SofiPanel({
     : Boolean(view.whatsapp || store.contact.some((c) => c.id === "whatsapp"))
   const talking = shown && (view.messages.length > 0 || asked !== null)
   const problem = chat === "error" ? "No pudimos abrir tu conversación con Sofi." : status
-  const placeholder = live?.cartOpen
-    ? live.orderCode
-      ? "Pregunta por tu pedido…"
-      : "¿Alguna duda antes de pagar?"
-    : hint
+  const told = note ?? added
 
   return (
     <aside
@@ -415,9 +418,20 @@ export function SofiPanel({
                       </div>
                     ) : null}
                   </>
-                ) : note ? (
-                  <div className="sh-said">
-                    <p>{note}</p>
+                ) : told ? (
+                  <div className="sh-said note">
+                    <p>{told}</p>
+                    <button
+                      type="button"
+                      className="x"
+                      aria-label="Cerrar el aviso"
+                      onClick={() => {
+                        setNote(null)
+                        setAdded(null)
+                      }}
+                    >
+                      <X aria-hidden />
+                    </button>
                   </div>
                 ) : null}
               </div>
@@ -444,7 +458,7 @@ export function SofiPanel({
                   ) : null}
                 </p>
               ) : null}
-              {!talking && !note && !view.messages.length && !live?.cartOpen ? (
+              {!talking && !told && !view.messages.length && !cartOpen ? (
                 <ShopAsks asks={asks} onAsk={(ask) => send(undefined, ask)} className="wide" />
               ) : null}
               <form className="sh-ask" onSubmit={send}>
@@ -455,7 +469,7 @@ export function SofiPanel({
                   rows={1}
                   maxLength={1000}
                   value={text}
-                  placeholder={placeholder}
+                  placeholder="Escríbele a Sofi…"
                   aria-label="Escríbele a Sofi"
                   autoComplete="off"
                   enterKeyHint="send"

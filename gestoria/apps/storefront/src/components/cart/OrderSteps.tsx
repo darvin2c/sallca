@@ -22,6 +22,7 @@ import {
   type CartDelivery,
   type CartOptions,
   type DeliveryOption,
+  daysOf,
   type PaymentOption,
   together,
 } from "../../lib/cart"
@@ -53,12 +54,18 @@ export function methodPrice(m: DeliveryOption, subtotal: number | null, currency
   return m.priceCents === 0 || free ? "Gratis" : money(m.priceCents, currency)
 }
 
-/** «Mañana, domingo 20» o «Lunes 21». */
-export function dayOption(day: { date: string; label: string }): string {
+/** «Mañana, domingo 20» o «Lunes 21»; en una lista angosta, «Mañana, dom 20». */
+export function dayOption(day: { date: string; label: string }, short = false): string {
   const at = new Date(`${day.date}T12:00:00Z`)
   if (Number.isNaN(at.getTime())) return day.label
-  const word = new Intl.DateTimeFormat("es-PE", { weekday: "long", timeZone: "UTC" }).format(at)
-  return day.label === "Mañana"
+  const tomorrow = day.label === "Mañana"
+  const word = new Intl.DateTimeFormat("es-PE", {
+    weekday: tomorrow && short ? "short" : "long",
+    timeZone: "UTC",
+  })
+    .format(at)
+    .replace(".", "")
+  return tomorrow
     ? `Mañana, ${word} ${at.getUTCDate()}`
     : `${upper(word)} ${at.getUTCDate()}`
 }
@@ -70,7 +77,7 @@ export function arrivalWords(
   options: Pick<CartOptions, "days" | "slots"> | null,
 ): string | null {
   if (isParcel(method)) return method.eta ? upper(method.eta) : null
-  const day = options?.days?.find((d) => d.date === form.deliverOn)
+  const day = daysOf(method, options).find((d) => d.date === form.deliverOn)
   if (!day) return method.eta ? upper(method.eta) : null
   const slot = options?.slots?.find((s) => s.start === form.slot?.start && s.end === form.slot?.end)
   const when = dayOption(day).replace(/^./, (c) => c.toLocaleLowerCase("es"))
@@ -140,9 +147,18 @@ export const ContactIcon = () => (
 )
 
 /** El botón que sigue, con su flecha. */
-export function Next({ disabled, children }: { disabled?: boolean; children: ReactNode }) {
+export function Next({
+  disabled,
+  form,
+  children,
+}: {
+  disabled?: boolean
+  /** El formulario que envía, si el botón está fuera de él. */
+  form?: string
+  children: ReactNode
+}) {
   return (
-    <button type="submit" className="sh-main" disabled={disabled}>
+    <button type="submit" form={form} className="sh-main" disabled={disabled}>
       {children}
       <ArrowRight aria-hidden />
     </button>

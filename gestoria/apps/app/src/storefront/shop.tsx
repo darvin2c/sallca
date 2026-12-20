@@ -33,6 +33,7 @@ import {
   initials,
   needsSize,
   openingSummary,
+  same,
   type Showcase,
   type ShowcaseDelivery,
   type ShowcaseVariant,
@@ -252,7 +253,11 @@ export function ShopFrame({
                   {brand}
                 </button>
               )}
-              <div className="sh-nav">
+              {/* Con un nombre corto entra también la palabra «WhatsApp» en el celular. */}
+              <div
+                className="sh-nav"
+                data-roomy={(store.name.length <= 16 && !orderCount) || undefined}
+              >
                 {orderCount > 0 && onOpenOrder ? (
                   <button
                     type="button"
@@ -525,14 +530,11 @@ export interface ShelfProduct {
   photo: ShelfPhoto | null
 }
 
-const same = (a: string | null, b: string | null) =>
-  (a ?? "").localeCompare(b ?? "", "es", { sensitivity: "base" }) === 0
-
 /**
  * El precio de la tarjeta para un color y una talla: el que tiene la mayoría de las tallas que se
  * pueden pedir. Si no hay uno que mande, «Desde» el menor: nunca se promete el de una sola talla.
  */
-export function shelfPrice(product: ShelfProduct, color: string | null, size: string | null) {
+function shelfPrice(product: ShelfProduct, color: string | null, size: string | null) {
   const own = product.variants.filter(
     (v) =>
       (color === null || v.color === null || same(v.color, color)) && (!size || same(v.size, size)),

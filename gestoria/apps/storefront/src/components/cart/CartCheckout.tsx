@@ -25,6 +25,8 @@ import {
   changeVariant,
   countOf,
   type DeliveryOption,
+  dayFor,
+  daysOf,
   hoursText,
   limitFor,
   orderPath,
@@ -489,9 +491,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       chosenMethod?.zoneBy === "zone" && chosenMethod.zones.some((z) => z.name === base.zone)
         ? base.zone
         : null
-    const validBaseDay =
-      base.deliverOn && options.days?.some((d) => d.date === base.deliverOn) ? base.deliverOn : null
-    const defaultDay = validBaseDay ?? options.days?.[0]?.date ?? null
+    const defaultDay = dayFor(chosenMethod, options, base.deliverOn)
     const defaultSlot =
       (options.slots?.some((s) => s.start === base.slot?.start && s.end === base.slot?.end)
         ? base.slot
@@ -517,7 +517,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         defaultZone !== saved.zone ||
         (chosenMethod?.type === "ParcelService"
           ? agency !== saved.agency
-          : (saved.deliverOn && !validBaseDay) || (saved.slot && defaultSlot !== saved.slot)))
+          : (saved.deliverOn && defaultDay !== saved.deliverOn) || (saved.slot && defaultSlot !== saved.slot)))
     )
       setEditingDelivery(true)
     setOtherPickup(Boolean(base.pickupName && base.pickupName !== base.customerName))
@@ -606,7 +606,6 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     [data, storeFree, activeQuote],
   )
   const { subtotalCents, discountCents, deliveryCents, totalCents, free: freeNote } = amounts
-  const holdHours = options?.holdHours ?? store.holdHours ?? 24
 
   // Emitir estado enriquecido (`cartLive`) para portada, producto y panel de Sofi.
   const count = countOf(data)
@@ -679,10 +678,11 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     const detail: CartLiveDetail = {
       store: link,
       count,
-      ...amounts,
+      totalCents: amounts.totalCents,
+      deliveryPending: amounts.deliveryPending,
+      free: amounts.free,
       currency: data?.currency ?? store.currency,
       cartOpen: open,
-      holdHours,
       heldUntil,
       heldUntilText: data?.order?.heldUntilText ?? null,
       customerName:
@@ -705,7 +705,6 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     heldUntil,
     data,
     amounts,
-    holdHours,
     link,
     liveLines,
     open,
@@ -728,7 +727,6 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         adding.current = false
         const showCart = Boolean(detail.openCart || prob?.code === "ORDER_OPEN")
         const line = now?.cart.lines.find((l) => l.variantId === detail.variantId)
-        const updated = cartAmounts(now?.cart, storeFree)
         const addedDetail: AddedResultDetail = {
           store: link,
           ok,
@@ -736,9 +734,6 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
           productName: line?.productName ?? detail.productName,
           variantName: line?.variantName ?? null,
           quantity: line?.quantity ?? detail.quantity,
-          totalCents: updated.totalCents,
-          deliveryPending: updated.deliveryPending,
-          free: updated.free,
           problem: ok ? null : (prob?.message ?? "No pudimos agregar ese producto."),
         }
         window.dispatchEvent(
@@ -884,7 +879,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     (form.customerName.trim() ? form.customerName.trim().split(/\s+/)[0] : "")
 
   const busy = cart.busy !== null || finishing
-  const days = options?.days ?? []
+  const days = daysOf(method, options)
   const slots = options?.slots ?? []
 
   const updateForm = (patch: Partial<CartDelivery>) => {
@@ -1211,7 +1206,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
 
   const pendingWhen = pending
     ? [
-        dayWords(pending.deliverOn, days),
+        dayWords(pending.deliverOn, options?.days),
         pending.slot?.label ? `de ${together(pending.slot.label)}` : null,
       ]
         .filter(Boolean)
@@ -1290,17 +1285,21 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   const invoice =
     stage === "pay" && !pending && options?.issuesInvoices ? (
       <div className="sh-item sh-rule">
-        <span className="sh-ico">
-          <ReceiptText aria-hidden />
-        </span>
-        <div>
-          <b>{invoiceDraft ? "Factura" : "Boleta"}</b>
-          <small>
-            {invoiceDraft
-              ? `${invoiceDraft.legalName} · RUC ${invoiceDraft.taxId}`
-              : "¿Necesitas factura?"}
-          </small>
-        </div>
+        {invoiceDraft ? (
+          <>
+            <span className="sh-ico">
+              <ReceiptText aria-hidden />
+            </span>
+            <div>
+              <b>Factura</b>
+              <small>
+                {invoiceDraft.legalName} · RUC {invoiceDraft.taxId}
+              </small>
+            </div>
+          </>
+        ) : (
+          <div>Boleta</div>
+        )}
         <div className="sh-end">
           <button
             type="button"
@@ -1398,13 +1397,16 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
           <small className="sh-later">El costo del envío depende de dónde lo recibes.</small>
         ) : null}
       </div>
-      {freeNote ? <VpFreeBar currency={currency} note={freeNote} /> : null}
+      {freeNote && stage !== "pay" ? <VpFreeBar currency={currency} note={freeNote} /> : null}
       {stage === "pay" || pending ? <Sure store={store} /> : null}
     </section>
   )
 
   // ---- Lo que toca responder ---------------------------------------------------------------
-  const steps: Record<Step, () => { turn: string; aside?: ReactNode; pick: ReactNode }> = {
+  const steps: Record<
+    Step,
+    () => { turn: string; aside?: ReactNode; pick: ReactNode; bar?: ReactNode }
+  > = {
     shipping: () => ({
       turn: editing ? "¿Qué quieres cambiar?" : "¿Cómo quieres recibirlo?",
       aside: editing ? back("pay") : null,
@@ -1426,6 +1428,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                     agency: d.agencies.length === 1 ? d.agencies[0]! : "",
                     district: null,
                     zone: null,
+                    deliverOn: dayFor(d, options, form.deliverOn),
                   })
                 goStep("address")
               }}
@@ -1567,7 +1570,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                   >
                     {days.map((d) => (
                       <option key={d.date} value={d.date}>
-                        {dayOption(d)}
+                        {dayOption(d, true)}
                       </option>
                     ))}
                   </select>
@@ -1718,10 +1721,18 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       const cash = chosen?.kind === "cash" && chosen.collection === "on_delivery"
       const due = data.quote.totalCents - (data.quote.onDeliveryAdvanceCents ?? 0)
       const paying = cash && paysWith.trim() ? centsOf(paysWith, currency) : null
+      const confirm = chosen ? (
+        <Next form="pago" disabled={busy || !paymentOpen}>
+          {busy
+            ? "Confirmando tu pedido…"
+            : `${chosen.collection === "link" ? "Pedir y pagar" : "Confirmar pedido"} · ${m(data.quote.totalCents)}`}
+        </Next>
+      ) : null
       return {
         turn: methods.length > 1 ? "¿Cómo quieres pagar?" : "Confirma tu pedido",
         pick: (
           <form
+            id="pago"
             className="sh-form"
             noValidate
             onSubmit={(event) => {
@@ -1774,15 +1785,11 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                 </div>
               ) : null}
             </PayChoices>
-            {chosen ? (
-              <Next disabled={busy || !paymentOpen}>
-                {busy
-                  ? "Confirmando tu pedido…"
-                  : `${chosen.collection === "link" ? "Pedir y pagar" : "Confirmar pedido"} · ${m(data.quote.totalCents)}`}
-              </Next>
-            ) : null}
+            {confirm ? <div className="sh-buy">{confirm}</div> : null}
           </form>
         ),
+        // En el celular, confirmar queda a la vista, como «Comprar ahora» en el producto.
+        bar: confirm,
       }
     },
   }
@@ -1798,6 +1805,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     pick?: ReactNode
     lead?: ReactNode
     receiptFirst?: boolean
+    bar?: ReactNode
   } = !cart.loaded
     ? {
         turn: "Tu pedido",
@@ -1973,6 +1981,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       say={cart.loaded && !localDone ? told : null}
       pick={now.pick}
       lead={now.lead}
+      bar={now.bar}
       sheets={
         <>
           {/* Hoja «Cambiar» producto */}

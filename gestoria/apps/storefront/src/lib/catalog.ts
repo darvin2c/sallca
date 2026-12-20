@@ -189,15 +189,9 @@ export function sizesOf(products: CatalogProduct[]): string[] {
   })
 }
 
-const middle = <T>(items: T[]): T | undefined => items[Math.floor((items.length - 1) / 2)]
-
-/** Cómo se le puede pedir a Sofi, con lo que esta tienda vende: «Ej. Zapatillas en talla 38». */
-export function catalogHint({ store, products }: Catalog): string {
-  const what = (store.categories?.length ? store.categories : categoriesOf(products)).at(-1)
-  if (!what) return "Escríbele a Sofi…"
-  const size = middle(sizesOf(products.filter((p) => plain(p.category ?? "") === plain(what))))
-  return `Ej. ${what}${size ? ` en talla ${size}` : ""}`
-}
+/** Las categorías en el orden que les dio la tienda; si no las ordenó, las de sus productos. */
+export const shopCategories = ({ store, products }: Catalog): string[] =>
+  store.categories?.length ? store.categories : categoriesOf(products)
 
 /** Lo que se suele preguntar al entrar. Solo sale lo que la tienda puede responder. */
 export function catalogAsks({ store, products }: Catalog): string[] {

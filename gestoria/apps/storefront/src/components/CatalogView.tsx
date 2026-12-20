@@ -1,5 +1,6 @@
 import { money } from "@gestoria/app/money"
 import { ClockBoxes, clockText, useFlashLeft } from "@gestoria/app/storefront/flash"
+import { same } from "@gestoria/app/storefront/lib"
 import {
   ModelCard,
   plainClick,
@@ -15,7 +16,6 @@ import {
   type CatalogProduct,
   cardBadgeOf,
   catalogAsks,
-  categoriesOf,
   type Filters,
   filterProducts,
   filtersOf,
@@ -23,6 +23,7 @@ import {
   homeHref,
   NO_FILTERS,
   type PromotionInfo,
+  shopCategories,
   sizesOf,
 } from "../lib/catalog"
 import { choiceQuery } from "../lib/choice"
@@ -158,7 +159,7 @@ export function CatalogView({
     window.history[mode === "push" ? "pushState" : "replaceState"](null, "", homeHref(next))
   }
 
-  const categories = store.categories?.length ? store.categories : categoriesOf(products)
+  const categories = shopCategories(catalog)
   const groups = GROUPS.filter((g) => products.some(g.has))
   const shelf = filterProducts(products, filters)
   const applied = (["q", "category", "group", "size"] as const).filter((key) => filters[key].trim())
@@ -167,7 +168,6 @@ export function CatalogView({
   const many = products.length > MANY
   // Donde no hay tallas (una pastelería, una librería) no se habla de «modelos».
   const thing = sizes.length ? "modelo" : "producto"
-  const same = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "base" }) === 0
 
   const openOrder = () =>
     ask("Tu pedido todavía no se puede abrir en esta página.", "cart", { store: link })

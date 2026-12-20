@@ -607,6 +607,82 @@ describe("día de entrega y cotización en servidor", () => {
   })
 })
 
+describe("recojo y agencia", () => {
+  const made = async (body: Record<string, unknown>) => {
+    const { status, json } = await call("POST", `${base}/delivery-methods`, body)
+    expect(status, JSON.stringify(json)).toBe(201)
+    return json.method.id as string
+  }
+  const withLine = async (name: string) => {
+    const variantId = (await product(name, { "38": 5 }))["38"]!
+    const cart = await newCart()
+    const lines = [{ variantId, quantity: 1 }]
+    await call("PUT", `${cart.path}/lines`, { version: 1, lines }, cart.key)
+    return cart
+  }
+  const save = (cart: Cart, body: Record<string, unknown>) =>
+    call("PUT", `${cart.path}/delivery`, { version: 2, ...DELIVERY, ...body }, cart.key)
+
+  it("para recoger solo ofrece los días que la tienda abre", async () => {
+    // Abre un solo día de la semana: el de pasado mañana.
+    const dayAfter = new Date(Date.now() + 2 * 86_400_000)
+    const pickupId = await made({
+      name: "Recojo en la tienda",
+      type: "OnSitePickup",
+      cost: "free",
+      openingHours: [{ days: [dayAfter.getUTCDay() || 7], opens: 600, closes: 1140 }],
+    })
+    const cart = await withLine("Zapatilla para recoger")
+    const { options } = (await call("GET", cart.path, undefined, cart.key)).json
+    const pickup = options.deliveries.find((d: { id: string }) => d.id === pickupId)
+    const weekdays = pickup.days.map((d: { date: string }) => new Date(d.date).getUTCDay())
+    expect(weekdays).toEqual([dayAfter.getUTCDay(), dayAfter.getUTCDay(), dayAfter.getUTCDay()])
+    expect(
+      options.deliveries.find((d: { id: string }) => d.id === deliveryMethodId).days,
+    ).toBeNull()
+
+    const closed = new Date(new Date(pickup.days[0].date).getTime() + 86_400_000)
+    const no = await save(cart, {
+      deliveryMethodId: pickupId,
+      deliverOn: closed.toISOString().slice(0, 10),
+    })
+    expect(no.status).toBe(400)
+    expect(no.json.error.message).toBe("Ese día la tienda no abre: elige otro")
+    const yes = await save(cart, { deliveryMethodId: pickupId, deliverOn: pickup.days[0].date })
+    expect(yes.status, JSON.stringify(yes.json)).toBe(200)
+  })
+
+  it("la página de un pedido por agencia dice cuál y a qué ciudad, sin quién recoge ni su DNI", async () => {
+    const agencyId = await made({
+      name: "Envío a provincia",
+      type: "ParcelService",
+      cost: "fixed",
+      priceCents: 800,
+      agencies: ["Shalom", "Olva"],
+    })
+    const cart = await withLine("Zapatilla a provincia")
+    const saved = await save(cart, {
+      deliveryMethodId: agencyId,
+      agency: "Shalom",
+      destination: "Arequipa",
+      pickupName: "Luis Rojas",
+      pickupDocument: "45678912",
+    })
+    expect(saved.status, JSON.stringify(saved.json)).toBe(200)
+    const placed = await call(
+      "POST",
+      `${cart.path}/orders`,
+      { version: 3, paymentMethodId },
+      cart.key,
+    )
+    const token = new URL(placed.json.cart.order.url).pathname.split("/").pop()
+    const page = (await call("GET", `/public/stores/calzadosrosa/orders/${token}`)).json
+    expect(page.delivery).toMatchObject({ type: "ParcelService", place: "Shalom · Arequipa" })
+    expect(JSON.stringify(page)).not.toContain("45678912")
+    expect(JSON.stringify(page)).not.toContain("Luis Rojas")
+  })
+})
+
 it("la vitrina solo ofrece una pasarela que cobra pedidos y comprueba de nuevo al confirmar", async () => {
   const link = await call("POST", `${base}/payment-methods`, {
     name: "Pago en línea",

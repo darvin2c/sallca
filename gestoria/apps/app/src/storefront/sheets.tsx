@@ -88,7 +88,8 @@ function Sheet({
   )
 }
 
-function useNow() {
+/** La hora, al segundo: en lo que lo muestra, no en la página entera. */
+export function useNow() {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000)

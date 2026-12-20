@@ -149,6 +149,8 @@ export interface DeliveryOption {
   eta: string
   /** Días 1 (lunes) a 7; `opens` y `closes`, en minutos desde la medianoche. */
   openingHours: { days: number[]; opens: number; closes: number }[]
+  /** Los días para recoger: los que la tienda abre. Null: los de todos (`CartOptions.days`). */
+  days?: { date: string; label: string }[] | null
   cost: "free" | "fixed" | "by_zone" | "negotiated"
   priceCents: number | null
   freeFromCents: number | null
@@ -195,6 +197,22 @@ export interface CartOptions {
   slots?: { start: number; end: number; label: string }[]
   deliveries: DeliveryOption[]
   payments: PaymentOption[]
+}
+
+/** Los días que se pueden elegir con esa forma de entrega. */
+export const daysOf = (
+  method: DeliveryOption | undefined,
+  options: Pick<CartOptions, "days"> | null | undefined,
+) => method?.days ?? options?.days ?? []
+
+/** El día ya elegido, si esa forma de entrega lo tiene; si no, el primero que ofrece. */
+export function dayFor(
+  method: DeliveryOption | undefined,
+  options: Pick<CartOptions, "days"> | null | undefined,
+  chosen: string | null | undefined,
+): string | null {
+  const days = daysOf(method, options)
+  return (days.find((d) => d.date === chosen) ?? days[0])?.date ?? null
 }
 
 export interface CartView {
@@ -294,12 +312,6 @@ export function productQuantity(
 
 export const countOf = (cart: Cart | null): number =>
   (cart?.order?.lines ?? cart?.lines ?? []).reduce((sum, l) => sum + l.quantity, 0)
-
-/**
- * Las horas que la tienda separa un pedido, en palabras («1 hora», «24 horas»). El carrito no
- * separa: se dice antes de pedir como lo que pasará al pedir, nunca como algo ya separado.
- */
-export const holdWords = (hours: number): string => (hours === 1 ? "1 hora" : `${hours} horas`)
 
 /**
  * El carrito, la ficha y Sofi comparten el mismo desglose del servidor. Al cambiar el lugar se

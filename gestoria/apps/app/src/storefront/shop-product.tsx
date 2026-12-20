@@ -32,6 +32,7 @@ import {
 import { FlashNote } from "./flash"
 import { Clip, type FreeNote, spansOf, VpDescription, VpFreeBar, VpSheet } from "./product"
 import { PolicyText } from "./returns"
+import { useNow } from "./sheets"
 import {
   BackLink,
   deliveryPrice,
@@ -87,16 +88,6 @@ export interface ProductPageProps {
   productHref?: (slugOrId: string) => string
 }
 
-function useNow(active: boolean) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!active) return
-    const id = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(id)
-  }, [active])
-  return now
-}
-
 /** Lo que se suele preguntar de este producto: lo que otras ya preguntaron y lo de siempre. */
 export function productAsks(page: Showcase): string[] {
   const asked = page.product.answers.map((a) => a.question)
@@ -137,15 +128,19 @@ function ZonesSheet({
   )
 }
 
+function HeldFor({ label, until }: { label: string; until: string }) {
+  const now = useNow()
+  return (
+    <p className="sh-told">
+      {label} · vence en {clock(new Date(until).getTime() - now)}
+    </p>
+  )
+}
+
 function Gallery({ page, choice }: { page: Showcase; choice: Choice }) {
   const { product } = page
   const [selected, setSelected] = useState(0)
   const [zoom, setZoom] = useState(false)
-  // Al cambiar de color o de producto vuelve a la primera foto.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reinicia al cambiar color o producto
-  useEffect(() => {
-    setSelected(0)
-  }, [product.id, choice.color])
   const { photos, videos } = mediaFor(page, choice.color)
   const items = [
     ...photos.slice(0, 1).map((photo) => ({ photo, video: null })),
@@ -217,7 +212,6 @@ function Gallery({ page, choice }: { page: Showcase; choice: Choice }) {
 function ProductSurface({ mode, ...props }: ProductPageProps & { mode: ShopMode }) {
   const { page, choice, onChoose, cart, deal, order, homeHref, productHref, onChat } = props
   const { product, store } = page
-  const now = useNow(Boolean(deal))
   const [quantity, setQuantity] = useState(1)
   const [zones, setZones] = useState<ShowcaseDelivery | null>(null)
   const sizes = useRef<HTMLDivElement>(null)
@@ -306,9 +300,7 @@ function ProductSurface({ mode, ...props }: ProductPageProps & { mode: ShopMode 
 
   const held =
     deal && count && !order ? (
-      <p className="sh-told">
-        {deal.label} · vence en {clock(new Date(deal.expiresAt).getTime() - now)}
-      </p>
+      <HeldFor label={deal.label} until={deal.expiresAt} />
     ) : null
   const free: FreeNote | null =
     cart?.free !== undefined ? cart.free : freeFrom ? { kind: "from", fromCents: freeFrom } : null
@@ -369,7 +361,8 @@ function ProductSurface({ mode, ...props }: ProductPageProps & { mode: ShopMode 
       }
       lead={
         <>
-          <Gallery page={page} choice={choice} />
+          {/* Al cambiar de color o de producto vuelve a la primera foto. */}
+          <Gallery key={`${product.id}:${choice.color}`} page={page} choice={choice} />
           <div className="sh-what">
             <h1>{product.name || "Producto sin nombre"}</h1>
             {shown ? (

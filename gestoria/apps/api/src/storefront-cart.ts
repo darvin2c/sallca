@@ -19,7 +19,7 @@ import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, or, sql } from
 import { z } from "zod"
 import { STOREFRONT_ACTOR, withAgent } from "./agent.js"
 import { balanceIn } from "./balance.js"
-import { holidaysIn, openDaysOf } from "./courier-availability.js"
+import { holidaysIn, openDaysOf, opensOn } from "./courier-availability.js"
 import { checkSlotIn, slotInput, storeSlotsIn } from "./couriers.js"
 import { deliveryPriceOf, freeFromOf } from "./delivery.js"
 import { districtNameOf } from "./geo/geo.js"
@@ -63,8 +63,9 @@ import { addDays, momentWords, storeClockIn } from "./time.js"
  * - Solo lo vendible: ni costos, ni mínimos, ni el stock exacto (solo «quedan», hasta 3).
  */
 
-const MAX_QUANTITY = 20
-const MAX_LINES = 10
+/** Lo más que lleva una línea y un carrito. */
+export const MAX_QUANTITY = 20
+export const MAX_LINES = 10
 /** Cuánto frena «Ya no lo quiero» un «Pagar ahora» recién tocado. */
 const RECENT_PAYMENT_MS = 10 * 60_000
 /** Cuántos pedidos de la web por pagar puede tener una tienda a la vez. */
@@ -573,6 +574,8 @@ async function resolveDeliveryIn(
     if (deliverOn < today) fail("deliverOn", "Elige hoy o un día que viene")
     const holiday = await holidaysIn(tx, storeId, deliverOn, deliverOn)
     if (holiday.has(deliverOn)) fail("deliverOn", "Ese día la tienda no reparte: elige otro")
+    if (method.type === "OnSitePickup" && !opensOn(method.openingHours, deliverOn))
+      fail("deliverOn", "Ese día la tienda no abre: elige otro")
   }
   if (slot) await checkSlotIn(tx, storeId, slot, null)
   return { method, zone, district, deliverOn, slot, address: address.slice(0, 300) }
@@ -886,6 +889,11 @@ async function viewIn(deps: CartAccess, tx: Db, storeId: string, cart: CartRow) 
           details: m.details,
           eta: m.eta,
           openingHours: m.openingHours,
+          /** Los días para recoger: los que la tienda abre. Null: los de la tienda (`days`). */
+          days:
+            m.type === "OnSitePickup" && m.openingHours.length
+              ? openDaysOf(today, holidays, m.openingHours)
+              : null,
           cost: m.cost,
           priceCents: directPrice?.ok ? directPrice.listCents : null,
           freeFromCents: freeFromOf(m, null),

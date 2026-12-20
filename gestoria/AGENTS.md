@@ -1291,6 +1291,11 @@ siempre primero: antes que cualquier función, opción o botón.
 - «WhatsApp» en la tienda abre su chat tal cual, sin mensaje escrito, cuando ya se sabe quién es.
 - Del anuncio de una promoción de un solo producto, Sofi ya sabe por cuál llega (`adProductOf`); con
   varios no se adivina.
+- Los días para recoger son los que la tienda abre (`openDaysOf` con su horario): el día va con cada
+  forma de entrega (`days`) y el servidor rechaza uno cerrado.
+- A dónde pagar (número, monto y «Subir comprobante») va en la misma página del pedido, sin cajón, y
+  en el celular «Confirmar pedido» queda a la vista. Por agencia, esa página dice cuál y la ciudad,
+  nunca quién recoge ni su documento.
 
 ## Conversar con Sofi desde la vitrina (`apps/api/src/storefront-messages.ts`)
 

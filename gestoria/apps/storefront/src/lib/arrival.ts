@@ -4,7 +4,7 @@
  */
 const TOKEN = /^#([A-Za-z0-9_-]{43})$/
 
-export type Arrival = "open" | "spent" | "unavailable"
+type Arrival = "open" | "spent" | "unavailable"
 
 /**
  * Llama `open` con el primer toque o la primera tecla. Si no se pudo (`false`, sin señal), espera el
