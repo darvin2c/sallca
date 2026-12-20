@@ -112,7 +112,7 @@ siempre primero: antes que cualquier función, opción o botón.
   `apps/web/src/scripts/delivery-tracking.ts` (con `lib/courier.ts` y sus estilos): el link del
   pedido la monta, no la repite. Esa página va con `noindex`, fuera del mapa del sitio y sin dar
   su dirección a otros.
-- Mientras va en camino, esa página muestra a Sofi en su moto (`scripts/courier-scooter.ts`, ADR
+- Mientras va en camino, esa página muestra a Sofi en su moto (`gestoria/apps/web/src/scripts/courier-scooter.ts`, ADR
   0252) con el color de la tienda (`lib/sofi-palette.ts`; sin color, el naranja). Es un adorno:
   three.js se carga solo entonces y, sin WebGL o si falla, no se muestra y el seguimiento sigue
   igual. Quieta con «reducir movimiento», no dibuja sin verse y suelta el contexto al quitarse.
@@ -1318,7 +1318,7 @@ siempre primero: antes que cualquier función, opción o botón.
   `gestoria-sitio`, aparte de la app (`gestoria-web`) y de las webs de las clínicas. No usa nada
   de `clinics/apps/web` de las clínicas (lo vigila `src/lib/boundaries.test.ts`).
 - Existen siempre `/terminos`, `/privacidad` y `/contacto`: los enlazan los correos de la cuenta.
-  El armado lo comprueba (`scripts/check-build.mjs`) y no se publica sin ellas.
+  El armado lo comprueba (`gestoria/apps/web/scripts/check-build.mjs`) y no se publica sin ellas.
 - Solo dice lo que gestorIA hace; lo que todavía no existe va como «pronto» y nunca se muestra como
   pantalla. El precio es el que definió el usuario: USD 19 al mes, que vuelven como saldo, más el
   1 % del total (con el envío) de cada venta completada: pagada y entregada, o despachada por

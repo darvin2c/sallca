@@ -350,7 +350,21 @@ Las stories consumen los componentes reales; únicamente sus demoras, almacén s
 - TypeScript del workspace y `typescript-language-server` son dependencias de desarrollo raíz. `pnpm install` instala el servidor; OMP lo detecta por binario local y marcador de proyecto. Tras instalar, recargar LSP (`reload`, `file: "*"`).
 - En VS Code usar la versión TypeScript del workspace (`node_modules/typescript/lib`); Biome conserva formato y lint. No confundir lint con navegación semántica.
 - Antes de cambios de contratos consultar definiciones/referencias mediante LSP. No guardar mapas de símbolos en Markdown.
-- Skills propias en `.claude/skills`, donde Claude Code las descubre solo; UX en `odentia-ux`, arquitectura en `odentia-arch`. Otro cliente que no las descubra lee su `SKILL.md` desde `AGENTS.md`. No requieren instalar skills globales. Las de terceros (`ai-elements`, `i-have-adhd`) siguen en `.agents/skills`, donde las deja `skills-lock.json`.
+- Skills propias en `.claude/skills`, donde las descubre Claude Code. Codex mira `.agents/skills`: ahí cada una tiene un enlace simbólico, nunca una copia, junto a las de terceros (`ai-elements`, `i-have-adhd`) que deja `skills-lock.json`. En Windows, los enlaces piden `git config core.symlinks true` antes de clonar; sin eso, Codex lee el `SKILL.md` desde `AGENTS.md`.
+- `.claude/checks/skills.test.mjs` comprueba en cada PR que los archivos, las skills y las voces que se citan existan, que cada skill quepa en los límites de Claude y Codex, que tenga su enlace y que un ADR nuevo no repita número. Aquí: `node --test .claude/checks/skills.test.mjs`.
+- Para programar se usan dos plugins de terceros, fijados en `.claude/settings.json`. Ese archivo los enciende, pero no los descarga. Cada persona los instala una vez, desde la carpeta principal del repositorio y con las mismas versiones, y valen para todas sus copias de trabajo:
+
+  ```bash
+  claude plugin marketplace add DietrichGebert/ponytail@v5.4.0 --scope project
+  claude plugin marketplace add cursor/plugins@6e5454d3122958dd6a90e7299668a37cf2440ec3 --scope project
+  claude plugin install ponytail@ponytail --scope project
+  claude plugin install pstack@cursor-plugins --scope project
+  ```
+
+  Subir de versión es cambiar su `ref` en un PR, después de leer qué cambió en sus hooks.
+  - Ponytail pone tres hooks locales y lleva una cuenta de gasto en `~/.config/ponytail`. Solo usa la red si alguien configura su webhook, que viene vacío. `PONYTAIL_SUBAGENT_MATCHER` lo aparta de las voces de la QA. Se apaga en una sesión con `/ponytail off`.
+  - pstack no pone hooks. Sus modelos por papel están en `.claude/rules/pstack-models.md`.
+  - En Codex solo hay Ponytail: `codex plugin marketplace add DietrichGebert/ponytail --ref v5.4.0` y `codex plugin add ponytail@ponytail`, y se aprueban sus hooks en `/hooks`. Ahí sigue la rama `main` del autor, no la versión fijada.
 - El plugin `parallax-threejs` (depurar three.js) está apagado en `.claude/settings.json`: cada sesión que lo carga deja su propio Chrome abierto aunque nadie lo use. En la copia que trabaja una escena 3D se prende en `.claude/settings.local.json` con `{ "enabledPlugins": { "parallax-threejs@synced": true } }`.
 
 ## Problemas operativos conocidos

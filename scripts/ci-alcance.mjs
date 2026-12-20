@@ -285,7 +285,12 @@ function comprobarReglas() {
   const tipo = (archivos) => clasificar(archivos).tipo
   espera(
     "skills, subagentes y docs",
-    tipo([".claude/skills/odentia-qa/SKILL.md", ".claude/agents/voz-ux.md", "docs/development.md"]),
+    tipo([
+      ".claude/skills/odentia-qa/SKILL.md",
+      ".claude/checks/skills.test.mjs",
+      ".agents/skills/odentia-qa",
+      "docs/development.md",
+    ]),
     "nada",
   )
   espera("este script con docs", tipo(["scripts/ci-alcance.mjs", "gestoria/AGENTS.md"]), "nada")
@@ -368,7 +373,22 @@ function comprobarReglas() {
   }
 }
 
+// Lo escrito para los agentes (skills, AGENTS.md, números de ADR) se comprueba aquí porque este job
+// corre en todos los PR, también en los de solo documentación. En main solo avisa: dos PR pueden
+// chocar al unirse, y una ruta vieja en un texto no frena un despliegue.
+function comprobarSkills() {
+  try {
+    execFileSync(process.execPath, ["--test", ".claude/checks/skills.test.mjs"], {
+      stdio: "inherit",
+    })
+  } catch {
+    if (process.env.GITHUB_EVENT_NAME === "pull_request") process.exit(1)
+    console.log("::warning::Lo escrito para los agentes no coincide con el repositorio")
+  }
+}
+
 comprobarReglas()
+comprobarSkills()
 const decision = decidir()
 const salidas = salidasDe(decision)
 

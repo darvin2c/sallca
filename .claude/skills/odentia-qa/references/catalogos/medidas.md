@@ -524,7 +524,7 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 
 ### M-DOC-01 Subir varios papeles con su fecha
 **Quién:** el clínico o quien sube por él; al recibir a un paciente de otra clínica y con cada papel que trae (supuesto).
-**Dónde:** `CA/document-upload-dialog.tsx` («Para todos», una fila por archivo), `CA/documentos-panel.tsx`.
+**Dónde:** `CA/patient/document-upload-dialog.tsx` («Para todos», una fila por archivo), `CA/patient/documentos-panel.tsx`.
 **Medida (390 px):** seis papeles con la misma fecha y una radiografía, con «Para todos» 14 clics; fila por fila 42 antes de abrir cada calendario en la fecha común. Uno sin fecha, 6; uno con fecha de la semana, 8. 38 paradas de Tab hasta «Subir» con seis archivos (QA del 12 nov).
 - [ ] «Para todos» copia a las filas que no tienen una propia y no pisa lo hecho a mano (fecha, categoría, tipo de imagen).
 - [ ] Cada calendario abre cerca de la fecha ya elegida, no en el mes de hoy.
@@ -536,7 +536,7 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 
 ### M-DOC-02 Corregir la fecha de un papel
 **Quién:** quien atiende; alguna vez a la semana (supuesto).
-**Dónde:** `CA/document-viewer.tsx` («Corregir la fecha», «Cambios del archivo»).
+**Dónde:** `CA/patient/document-viewer.tsx` («Corregir la fecha», «Cambios del archivo»).
 **Medida:** desde la lista de Documentos, 7 clics y 1 tecleo a 1440; 8 y 1 a 390. Con teclado, unas 20 paradas desde «Anterior» hasta el botón, 15 dentro del PDF (Chromium sin interfaz).
 - [ ] El diálogo pide la fecha y el motivo, y dice que la anterior queda con su nombre.
 - [ ] Si otra pestaña cambió el archivo, avisa, conserva fecha y motivo y pide guardar de nuevo.
@@ -546,7 +546,7 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 
 ### M-DOC-03 Leer la Historia con papeles viejos
 **Quién:** el clínico; con cada paciente que trae historia de otra clínica (supuesto).
-**Dónde:** `CA/timeline.tsx`.
+**Dónde:** `CA/patient/timeline.tsx`.
 - [ ] Cada papel va el día de su fecha y dice «Subido el …» cuando entró otro día, entero a 390 px.
 - [ ] Lo retirado queda plegado, con su motivo legible y sin «Abrir».
 - [ ] Los papeles del mismo día salen en el mismo orden en Documentos y en la Historia (hoy no siempre).

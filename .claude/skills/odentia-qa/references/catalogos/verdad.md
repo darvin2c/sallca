@@ -121,7 +121,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 **Caso:** marzo: alquiler S/ 1,200 (se repite), luz propuesta S/ 670 y pagada el 12 por S/ 280, y un gasto de S/ 100 del 2 de marzo que se anula el 7 de abril. Gastado en marzo: 1,580, con la luz en 280 y no en 670. Tras anular: 1,480 en Gastos y en Reportes, y los 100 no suman en ningún mes.
 
 ## V-EST-01 «Sesión N de M»
-**Aparece en:** la atención («Hoy viene a…», «Hecho hoy») (`CA/patient/encounter-visit.tsx`, `encounter-treatments.tsx`), el cierre, ficha › Plan, «Qué sigue», «Reservar lo aceptado» (`CA/agenda/booking-drawer.tsx`), la cita en la Agenda y el portal.
+**Aparece en:** la atención («Hoy viene a…», «Hecho hoy») (`CA/patient/encounter-visit.tsx`, `CA/patient/encounter-plan-panel.tsx`), el cierre, ficha › Plan, «Qué sigue», «Reservar lo aceptado» (`CA/agenda/booking-drawer.tsx`), la cita en la Agenda y el portal.
 **A mano:** N = sesiones firmadas + la de hoy. M = las previstas en el plan. N nunca pasa de M sin que alguien diga «Falta otra sesión». Una cita pasada no cuenta como sesión hecha.
 - [ ] La sesión de hoy lleva el mismo número en la atención, el Plan y el cierre.
 - [ ] La sesión que se ofrece reservar es la que sigue a lo firmado.

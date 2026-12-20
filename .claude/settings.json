@@ -1,5 +1,22 @@
 {
   "enabledPlugins": {
-    "parallax-threejs@synced": false
+    "parallax-threejs@synced": false,
+    "ponytail@ponytail": true,
+    "pstack@cursor-plugins": true
+  },
+  "extraKnownMarketplaces": {
+    "ponytail": {
+      "source": { "source": "github", "repo": "DietrichGebert/ponytail", "ref": "v5.4.0" }
+    },
+    "cursor-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "cursor/plugins",
+        "ref": "6e5454d3122958dd6a90e7299668a37cf2440ec3"
+      }
+    }
+  },
+  "env": {
+    "PONYTAIL_SUBAGENT_MATCHER": "^(?!voz-)"
   }
 }

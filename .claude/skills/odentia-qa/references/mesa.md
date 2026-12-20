@@ -1,6 +1,6 @@
 # La mesa
 
-La mesa es la forma de convocar a las voces de `voces.md` y de conducirlas. Sirve para dos cosas, y solo cuando el usuario la pide. Antes de entregar no hay mesa: va una sola pasada (apartado 8 de `SKILL.md`).
+La mesa es la forma de convocar a las voces de `voces.md` y de conducirlas. Sirve para dos cosas, y solo cuando el usuario la pide. Antes de entregar no hay mesa: va una sola pasada (etapa 7 de `odentia-entrega`).
 
 Las dos cosas:
 

@@ -54,13 +54,24 @@ Cada sistema en su carpeta: las clínicas en `clinics/` (`apps/`, `packages/` y 
 - `clinics/packages/agent/AGENTS.md`: contexto, herramientas y autonomía.
 - `shared/packages/ui/AGENTS.md` y `shared/packages/ui-patterns/AGENTS.md`: primitivas y composición de interfaz.
 - `clinics/e2e/AGENTS.md`: aislamiento y verificación de recorridos.
-- `.claude/skills/odentia-ux/SKILL.md`: usar al diseñar o cambiar interfaces y recorridos.
-- `.claude/skills/odentia-arch/SKILL.md`: usar para stack, topología, tenancy, adaptadores y storage.
-- `.claude/skills/odentia-carga/SKILL.md`: usar al traer los pacientes de una clínica nueva desde sus archivos.
-- `.claude/skills/odentia-entrega/SKILL.md`: usar al construir una función o corregir un error, en un solo PR desde la mesa hasta que está desplegado.
-- `.claude/skills/odentia-qa/SKILL.md`: usar para una ronda de QA en la demo de producción, sin corregir de paso.
 - `docs/development.md`: instalación, operación local y herramientas.
 - `docs/decisions/README.md`: cuándo registrar una decisión y formato MADR breve.
+
+Los `AGENTS.md` de `gestoria/`, `clinics/apps`, `clinics/packages/services` y `clinics/packages/agent` son muy largos: se busca con `grep -n` el tema que se toca y se leen esas secciones, no el archivo entero.
+
+## Skills
+
+Programar lo saben los plugins Ponytail y pstack. Las nuestras (`.claude/skills/<nombre>/SKILL.md`) saben del negocio y mandan donde choquen:
+
+- `negocio-gestoria`: antes de diseñar, programar o proponer algo de gestorIA.
+- `negocio-clinicas`: antes de diseñar, programar o proponer algo de odentIA, latidIA o vistIA.
+- `odentia-ux`: al diseñar o cambiar una pantalla o un recorrido, y para hacer un lienzo.
+- `odentia-entrega`: al construir una función o corregir un error, en un solo PR hasta que está desplegado.
+- `odentia-qa`: para una ronda de QA en local, sin corregir de paso.
+- `odentia-arch`: para stack, topología, tenancy, adaptadores y storage.
+- `odentia-carga`: al traer los datos de una clínica nueva desde sus archivos.
+
+Unir a `main` despliega a producción: ninguna skill ni plugin une sin el sí del usuario.
 
 ## Trabajo y evidencia
 
@@ -69,4 +80,5 @@ Cada sistema en su carpeta: las clínicas en `clinics/` (`apps/`, `packages/` y 
 - Verificar el recorrido afectado en runtime; para UI, observar la superficie real y sus estados. Informar exactamente lo ejecutado y sus límites.
 - Comandos raíz: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm typecheck`; por paquete: `pnpm --filter @<sistema>/<paquete> test|typecheck` (`@clinics/`, `@admin/`, `@shared/`, `@gestoria/`).
 - Mantener contexto breve y sin duplicación: objetivos/reglas en AGENTS, procedimientos especializados en skills, motivos duraderos en ADR, ejemplos en código/stories. No crear `design.md`.
+- Lo que el usuario corrige no se repite: termina en algo que falla solo (tipo, prueba o chequeo) o, si no se puede, en la línea que lo habría evitado, en el lugar de la que estaba mal («Lo que el usuario corrigió», en `odentia-entrega`). `node --test .claude/checks/skills.test.mjs` comprueba lo escrito para los agentes.
 - Resultados de ejecuciones, tiempos, IDs y fallos transitorios van en el reporte o PR, no en instrucciones permanentes. Conservar aquí solo restricciones vigentes y referencias necesarias.

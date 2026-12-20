@@ -253,7 +253,7 @@ Fuentes que se suman: Little y Falace, *Dental Management of the Medically Compr
 
 ## P-ODO-30 Guías y plantillas públicas de la web
 
-**Dónde:** las guías de odentIA (`clinics/apps/web/src/lib/guides/`, molde `clinics/apps/web/src/components/guides/GuidePage.astro`) y sus plantillas en PDF (`clinics/packages/services/src/blank-sheets.ts`, en `clinics/apps/web/public/guias/`).
+**Dónde:** las guías de odentIA (`clinics/apps/web/src/lib/guides/`, molde `clinics/apps/web/src/components/guides/GuidePage.astro`) y sus plantillas en PDF (`clinics/packages/services/src/dental/blank-sheets.ts`, en `clinics/apps/web/public/guias/`).
 
 - [ ] Lo que enseña la guía coincide con lo que dibuja la app: colores, siglas, aspa, recuadro de la corona y línea de la endodoncia.
 - [ ] La figura de las caras coincide con la hoja que se descarga: vestibular hacia afuera, arriba en los dientes de arriba y abajo en los de abajo.
@@ -403,7 +403,7 @@ Fuentes que se suman: AAE Consensus Conference on Diagnostic Terminology (J Endo
 
 ## P-ODO-11 Procedimientos de hoy
 
-**Dónde:** «Realizado hoy» (`CA/encounter-procedures.tsx`), el servicio de procedimientos en `S/encounters.ts` y los materiales (`CA/encounter-materials.tsx`).
+**Dónde:** los procedimientos de la atención (`CA/encounter-procedures.tsx`), el servicio de procedimientos en `S/encounters.ts` y los materiales (`CA/encounter-materials.tsx`).
 
 - [ ] «Registrar lo de hoy» ofrece primero lo aceptado y en curso, y el tratamiento aceptado no es el último campo.
 - [ ] Se registra la pieza, las caras y una nota de lo que se hizo en la sesión.

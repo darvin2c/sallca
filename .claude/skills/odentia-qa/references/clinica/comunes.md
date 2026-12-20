@@ -100,7 +100,7 @@ Lo que rodea a la atención y es igual en odentIA, latidIA y vistIA: lo que hay 
 
 ## P-COM-06 Datos personales, historia bloqueada y copia de la historia
 
-**Dónde:** Protección de datos (`R/_org/settings.data-protection.tsx`), `R/_org/people.locked.tsx` y las tablas `patient_data_consent`, `patient_data_request` y `patient_record_opening`; la copia: el bloque «Copia de su historia» (`CA/patient/record-copy-block.tsx`), la página del enlace (`CA/public/record-copy-page.tsx`) y el armado (`S/patient-record-copy.ts`, `S/patient-record.ts`).
+**Dónde:** Protección de datos (`R/_org/settings.data-protection.tsx`), `R/_org/people.locked.tsx` y las tablas `patient_data_consent`, `patient_data_request` y `patient_record_opening`; la copia: el bloque «Copia de su historia» (`CA/record-copy-block.tsx`), la página del enlace (`clinics/packages/clinic-app/src/components/public/record-copy-page.tsx`) y el armado (`S/patient-record-copy.ts`, `S/patient-record.ts`).
 
 - [ ] Al registrar se pide el consentimiento para el tratamiento de los datos personales, con sus finalidades, y se puede revocar.
 - [ ] Un pedido de la persona (copia, corrección o borrado) se atiende y deja rastro.
@@ -288,7 +288,7 @@ No tiene camino en el código.
 
 ## P-COM-23 La hoja membretada de la clínica en los papeles
 
-**Dónde:** Configuración › Datos de la clínica › «Hoja membretada» (`CA/settings/clinic-letterhead.tsx`); el dibujo en `S/document-kit.ts` (`embedSheet`, `sheetLetterhead`) y la hoja de cada momento en `S/letterhead.ts` (`getLetterheadAt`), tabla `clinic_letterhead`.
+**Dónde:** Configuración › Datos de la clínica › «Hoja membretada» (`clinics/packages/clinic-app/src/components/settings/clinic-letterhead.tsx`); el dibujo en `S/document-kit.ts` (`embedSheet`, `sheetLetterhead`) y la hoja de cada momento en `S/letterhead.ts` (`getLetterheadAt`), tabla `clinic_letterhead`.
 
 - [ ] Receta, orden, descanso, hoja de atención, consentimiento, presupuesto, historia y comprobante en A4 salen sobre la hoja en **todas** sus páginas; el ticket térmico, sin ella.
 - [ ] Cada papel lleva la firma dibujada y el sello (nombre, título y colegiatura) de quien lo emite, y la razón social y el RUC en la línea chica bajo la hoja.

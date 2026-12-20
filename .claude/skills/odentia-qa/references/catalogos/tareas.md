@@ -184,7 +184,7 @@ Las tareas de un día de consulta. Hasta el estudio de la atención (16 nov 2026
 **Ya falló:** la Ayuda le explicó «Nuevo paciente» a la odontóloga, que no tiene ese botón (16 nov).
 
 ### T-ODO-02 La sesión siguiente de un tratamiento
-**Dónde:** «Hoy viene a…» y «Realizado hoy» de la atención (`C/patient/encounter-visit.tsx`, `C/patient/encounter-treatments.tsx`).
+**Dónde:** por qué viene (`C/patient/encounter-visit.tsx`) y los tratamientos de hoy, en su fila del Plan (`C/patient/encounter-plan-panel.tsx`).
 - [ ] La atención me dice qué sesión toca y la retomo en un toque.
 - [ ] Al terminar, me ofrece reservar la sesión que sigue o lo aceptado.
 

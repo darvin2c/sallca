@@ -1,37 +1,27 @@
 ---
 name: odentia-arch
-description: Arquitectura de odentIA. Usar al cambiar stack, topología, tenancy, runtime, almacenamiento S3 o adaptadores de canales y pagos. No es roadmap de producto.
+description: Arquitectura de odentIA, latidIA, vistIA y gestorIA. Usar al cambiar stack, topología, tenancy, runtime, colas, almacenamiento S3, dominios, correo o adaptadores de canales y pagos, y antes de sumar un proveedor o un servicio. No es roadmap de producto.
 ---
 
-# Arquitectura de odentIA
+# Arquitectura
 
-Objetivos y restricciones globales: `AGENTS.md` raíz. Límites de aplicaciones/paquetes: sus AGENTS. Operación local: `docs/development.md`. Rutas relativas a la raíz del repositorio; no depender de artefactos privados de una sesión.
+Aquí va lo que no se ve leyendo un solo paquete: cómo encajan las piezas y qué frontera no se cruza. Los límites de cada aplicación y paquete están en su `AGENTS.md`; las versiones, en los manifiestos; la operación local, en `docs/development.md`, y la productiva, en `docs/deployment.md`. Una decisión duradera con alternativas reales lleva su ADR (`docs/decisions/README.md`).
 
-## Método
+## Cómo encajan las piezas
 
-1. Identificar frontera afectada y leer su contrato y consumidores con LSP.
-2. Reutilizar el servicio/adaptador existente; separar reglas de negocio de transporte y proveedor.
-3. Comprobar aislamiento por organización, autorización, concurrencia e idempotencia de efectos.
-4. Si cambia una decisión duradera con alternativas reales, usar `docs/decisions/README.md`; no crear ADR para una modificación rutinaria.
-5. Ejecutar la integración afectada. Distinguir proveedor real, respuesta controlada y simulación en la evidencia.
-
-## Stack y topología
-
-- Node >=24, TypeScript strict, pnpm workspaces y Turbo. Versiones exactas: manifiestos y lockfile, no duplicarlas aquí.
-- Web: TanStack Start/Router/Query/Form, Tailwind, shadcn/ui y lucide-react. Composición propia en `ui-patterns`; gráficos encapsulados en `ui`/`ui-patterns`.
-- API: Hono, Zod, Drizzle; identidad/membresías mediante Better Auth y permisos canónicos del repo.
-- PostgreSQL con RLS, PGMQ y pg_cron. API y worker ejecutan los mismos servicios; el modelo usa herramientas autorizadas, nunca SQL directo.
-- SSE navegador y LISTEN/NOTIFY entre procesos: aviso mínimo, estado persistido en PostgreSQL y conciliación al reconectar.
-- Dev/E2E con Portless; PostgreSQL, SMTP y API S3 usan sus puertos de protocolo. SSR local mediante `scripts/local-network.mjs`.
-- RustFS en local (`infra/dev/compose.yaml`; MinIO se archivó en 2026) y contrato S3-compatible; R2 para almacenamiento productivo. OpenShip administra el borde HTTPS del VPS compartido. El Compose de odentIA conserva rutas estándar y su PostgreSQL independiente; operación y gate de CI en `docs/deployment.md`.
+- **Dos sistemas.** Las clínicas (`clinics/`) y gestorIA (`gestoria/`) tienen cada uno su base, su servidor y su despliegue. Comparten la cuenta de la persona y `shared/packages/`, nada más (ADR 0203; «Límites» de `gestoria/AGENTS.md`).
+- **PostgreSQL es también la cola y el reloj:** RLS, PGMQ y pg_cron. La API y el worker ejecutan los mismos servicios; el modelo usa herramientas autorizadas, nunca SQL directo.
+- **Tiempo real:** SSE al navegador y LISTEN/NOTIFY entre procesos llevan un aviso mínimo. El estado vive en PostgreSQL y se concilia al reconectar.
+- **Archivos:** RustFS en local (`infra/dev/compose.yaml`) y R2 en producción, los dos por el contrato S3.
+- **Publicación:** las pantallas van a Cloudflare Workers y los servidores al VPS compartido, donde OpenShip administra el borde HTTPS. Una pantalla nunca sale antes que su servidor (`scripts/ci-orden.test.mjs`).
 
 ## Fronteras que revisar
 
-- **Tenancy:** organización como aislamiento, sucursal como unidad operativa. Resolver organización y verificar membresía; un host o id del cliente por sí solo no autoriza. Aislar también cachés, búsquedas, archivos, exportaciones y memoria.
-- **Archivos:** buckets privados; autorización antes de URL firmada de corta duración. Dominio sin SDK del proveedor. Validar tamaño/tipo; adjuntos externos no confiables. Localización preferida de R2 no garantiza residencia.
-- **Canales:** separar canal, proveedor y conexión de organización. Adaptadores declaran capacidades y normalizan eventos/estados; añadir proveedor no reescribe CRM o agenda.
-- **Correo:** SMTP transaccional de plataforma distinto de buzones de organización. OAuth requiere configuración y permisos reales; no tocar MX como requisito implícito.
-- **Pagos:** separar paciente→organización de organización→SaaS. Webhooks autenticados/deduplicados; redirección no acredita pago. Conciliar resultado incierto antes de reintentar. Facturación electrónica es otra integración, por país/emisor; no afirmar cobros en línea implementados por documentar el contrato.
-- **País:** idioma, moneda y zona horaria por configuración; no reinterpretar históricos al cambiarla. Reglas nacionales encapsuladas y procedencia clínica conservada.
+- **Tenancy:** la organización aísla; la sucursal opera. Se resuelve la organización y se verifica la membresía; un host o un id del cliente por sí solo no autoriza. También se aíslan cachés, búsquedas, archivos, exportaciones y memoria.
+- **Archivos:** buckets privados y autorización antes de firmar una URL de corta duración. El dominio no conoce el SDK del proveedor. Se validan tamaño y tipo; un adjunto externo no es confiable. La localización preferida de R2 no garantiza residencia.
+- **Canales:** canal, proveedor y conexión de la organización son cosas distintas. El adaptador declara sus capacidades y normaliza eventos y estados; sumar un proveedor no reescribe el CRM ni la agenda.
+- **Correo:** el SMTP transaccional de la plataforma no es el buzón de la organización. OAuth pide configuración y permisos reales; no se toca el MX como requisito implícito.
+- **Pagos:** lo que el paciente le paga a la clínica no se mezcla con lo que la clínica nos paga. Los webhooks se autentican y se deduplican; una redirección no acredita un pago. Un resultado incierto se concilia antes de reintentar. La facturación electrónica es otra integración, por país y emisor.
+- **País:** idioma, moneda y zona horaria por configuración. Cambiarla no reinterpreta lo histórico. Las reglas nacionales van encapsuladas.
 
-No introducir proveedores, servicios o abstracciones por previsión. Confirmar implementación y necesidad antes de ampliar el stack.
+No se suma un proveedor, un servicio ni una abstracción por previsión. En la evidencia se distingue proveedor real, respuesta controlada y simulación.

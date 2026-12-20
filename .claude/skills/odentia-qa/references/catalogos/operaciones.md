@@ -363,12 +363,12 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 
 ## O-COP-01 La copia de la historia (descargarla y enviarla)
 
-**Dónde:** `S/patient-record-copy.ts` (`buildPatientRecordCopy`, `patientRecordSummary`), `S/patient-record.ts` (lo que trae, el PDF y el FHIR), `API/patient-data-requests.ts` (`/record`, `/record/summary`, `/send`), `API/lib/record-copy-zip.ts`, `S/portal-papers.ts`, `S/issued-papers.ts`, `S/data-requests.ts`, `S/record-copy-link.ts` y `S/record-copy-public.ts` (el enlace de la persona).
+**Dónde:** `S/patient-record-copy.ts` (`buildPatientRecordCopy`, `patientRecordSummary`), `S/patient-record.ts` (lo que trae, el PDF y el FHIR), `API/patient-data-requests.ts` (`/record`, `/record/summary`, `/send`), `clinics/apps/api/src/lib/record-copy-zip.ts`, `S/portal-papers.ts`, `S/issued-papers.ts`, `S/data-requests.ts`, `S/record-copy-link.ts` y `S/record-copy-public.ts` (el enlace de la persona).
 
 - [ ] La copia compone lo que ya calcula la ficha (plan con su decisión, alergias, papeles del portal, odontograma del producto); no tiene consultas propias que digan otra cosa.
 - [ ] Lo que dice la pantalla (cuántos papeles, imágenes, tamaño) sale de la misma lista que arma el ZIP.
 - [ ] Un archivo o un papel que no se puede leer no corta la copia ni queda vacío en silencio: se nombra en «No se pudo incluir» y en el LÉEME.
-- [ ] Más de 4 GiB o más de 65.535 archivos: se avisa antes, o el ZIP lleva ZIP64 (`API/lib/zip-stream.ts` no lo menciona: probarlo).
+- [ ] Más de 4 GiB o más de 65.535 archivos: se avisa antes, o el ZIP lleva ZIP64 (`clinics/apps/api/src/lib/zip-stream.ts` no lo menciona: probarlo).
 - [ ] Los papeles emitidos van con sus bytes guardados (su huella); no se rehacen para la copia.
 - [ ] En FHIR, cada referencia resuelve dentro del paquete (`urn:uuid`) y cada recurso pasa el esquema JSON de R4 (`dental/patient-record-copy.test.ts`). La pantalla nombra un estándar solo si la prueba lo verifica (FHIR con el esquema, PDF/A con veraPDF, DICOMDIR con un verificador).
 - [ ] Enviarla dice «se le envió» solo cuando salió; fuera de las 24 horas de WhatsApp sale con una plantilla aprobada o la pantalla dice por dónde sí.
@@ -467,9 +467,9 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 
 **Ya falló:** las demostraciones crecían y se encogían y corrían hasta 384 enlaces y botones por web; al girar, el alto se volvía a medir a mitad de camino; la entrada de las secciones bajaba 16 px al cargar; en pausa, el chat de Sofi quedaba en blanco (2026-11-11).
 
-## O-WEB-02 Formularios públicos de la web (la solicitud y el aviso de una guía)
+## O-WEB-02 Formulario público de la web (el aviso de una guía)
 
-**Dónde:** `S/saas-founders.ts` (`submitWaitlistRequest`), `S/web-contacts.ts` (`submitWebContact`), `S/admin-clients.ts` (`clientForWaitlistRequest`, `clientForWebContact`), `API/public-founders.ts`, `clinics/apps/web/src/components/founders/` y `clinics/apps/web/src/components/guides/GuideDownloads.tsx`.
+**Dónde:** `S/web-contacts.ts` (`submitWebContact`), `S/admin-clients.ts` (`clientForWebContact`), `API/public-website.ts` y `clinics/apps/web/src/components/guides/GuideDownloads.tsx`.
 
 - [ ] La web se publica antes que la API: un dato nuevo del envío no hace que la API anterior lo rechace (con `strictObject`, va en la dirección o la API lo acepta en una entrega previa).
 - [ ] Un correo a una dirección que escribió el visitante sale una vez por buzón y día (la «+etiqueta» y los puntos de Gmail no cuentan como otro), con los topes guardados en la base; el cuerpo es solo JSON.
