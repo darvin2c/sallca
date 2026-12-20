@@ -1,6 +1,7 @@
 ---
 name: odentia-entrega
 description: Llevar un cambio de las clínicas (odentIA, latidIA, vistIA), de gestorIA, de la administración o de la web de punta a punta en un solo PR, hasta que esté unido y desplegado en producción. Pone las puertas propias de este negocio (lienzo aprobado, pruebas, revisión, pasada de QA, capturas y el sí del usuario) y deja el cómo programar a Ponytail y pstack. Usar cuando se aprueba un lienzo («aprobado», «empieza», «implementa el lienzo»), cuando piden construir una función nueva o corregir un error reportado, aunque no mencionen PR ni merge. No usar para preguntas, ideas o estudios sin construir, ni para una etapa suelta como «corre las pruebas» o «revisa este diff».
+allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/recorrido.mjs")
 ---
 
 # Entregar un cambio
@@ -25,26 +26,18 @@ Vale siempre: con plugins o sin ellos, en Claude o en Codex, y aunque la convers
 
 ## Cómo se programa
 
-Programar lo saben los plugins. Ponytail está activo en toda la sesión. pstack se lee del disco **antes de buscar en el código**, porque la herramienta `Skill` rechaza casi todas sus skills:
-
-`ls -d ~/.claude/plugins/cache/cursor-plugins/pstack/*/ | sort -V | tail -1` da `<pstack>`. Se lee primero `<pstack>/docs/harness/claude-code.md` y después solo lo que toca:
-
-| El trabajo | Se lee en `<pstack>/skills/` |
-|---|---|
-| Función nueva | `poteto-mode/playbooks/feature.md` |
-| Error | `poteto-mode/playbooks/bug-fix.md` y `tdd/SKILL.md` |
-| Ordenar código sin cambiar lo que hace | `poteto-mode/playbooks/refactoring.md` |
-| Algo lento | `poteto-mode/playbooks/perf-issue.md` |
-| Entender un área o qué rompe un cambio | `how/SKILL.md`, `blast-radius/SKILL.md` |
-
-Donde choquen, manda esta skill:
+Con Ponytail, que está activo en toda la sesión, y con el recorrido de pstack que sale al final de este apartado. Donde choquen, manda esta skill:
 
 - El paso final «Opening a PR» y los playbooks Babysit, Shipping y Autopilot no se usan: el PR y la unión van por las etapas 9 a 11.
 - Nada de `arena` ni de paneles de varios modelos sin que el usuario lo pida. Un cambio de un solo hilo lo escribe esta sesión, sin delegarlo. El modelo de cada papel está en `.claude/rules/pstack-models.md`.
 - `no-comments` no se usa: aquí los comentarios dicen el porqué y citan su ADR.
 - Lo que escribe para la gente va en español simple, no en el formato de pstack.
 
-Sin los plugins (en Codex no hay pstack), las etapas valen igual: se hace lo mínimo que reutiliza lo existente y un error se reproduce antes de tocarlo. Cómo se instalan: «Herramientas de contexto» de `docs/development.md`.
+Lo demás de pstack se lee del disco, en `<pstack>/skills/`, porque la herramienta `Skill` lo rechaza: `poteto-mode/playbooks/refactoring.md` para ordenar código sin cambiar lo que hace, `poteto-mode/playbooks/perf-issue.md` para algo lento, `tdd/SKILL.md` para un error con prueba barata, y `how/SKILL.md` y `blast-radius/SKILL.md` para entender un área o qué rompe un cambio. Está escrito para Cursor: las equivalencias están en `<pstack>/docs/harness/claude-code.md`.
+
+Si debajo hay un comando y no el recorrido, tu herramienta no lo corre al abrir la skill: se corre a mano, `node .claude/skills/odentia-entrega/scripts/recorrido.mjs`. Sin pstack (en Codex no hay), las etapas valen igual: se hace lo mínimo que reutiliza lo existente y un error se reproduce antes de tocarlo.
+
+!`node "${CLAUDE_SKILL_DIR}/scripts/recorrido.mjs"`
 
 ## El gasto
 

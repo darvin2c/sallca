@@ -20,6 +20,9 @@
       }
     }
   },
+  "permissions": {
+    "allow": ["Skill(odentia-entrega)"]
+  },
   "env": {
     "PONYTAIL_SUBAGENT_MATCHER": "^(?!voz-)"
   }
