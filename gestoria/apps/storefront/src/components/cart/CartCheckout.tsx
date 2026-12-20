@@ -3,7 +3,7 @@ import { clockText, type FlashView, useFlashLeft } from "@gestoria/app/storefron
 import { coverPhoto, type Showcase, storeFreeFrom } from "@gestoria/app/storefront/lib"
 import { VpFreeBar, VpSheet } from "@gestoria/app/storefront/product"
 import { BackLink, ShopFrame, unitsText } from "@gestoria/app/storefront/shop"
-import { Plus, ReceiptText, Truck } from "lucide-react"
+import { Plus, ReceiptText } from "lucide-react"
 import {
   type InputHTMLAttributes,
   type ReactNode,
@@ -793,15 +793,19 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     storeFree,
   ])
 
+  const hasItems = Boolean(data?.order ? data.order.lines.length : data?.lines.length)
+
   // Algo cambió sin que lo tocara (otra pestaña, Sofi, el precio): se avisa y vuelve a elegir.
   useEffect(() => {
     if (review && !paymentOpen && !finishing) {
       setReview(null)
       setPayId(null)
       setChanged(true)
-      setNotice("Tu pedido o la forma de pago cambió. Revisa el total antes de confirmar.")
+      // Sin productos ya lo dice el título, y no hay total que revisar.
+      if (hasItems)
+        setNotice("Tu pedido o la forma de pago cambió. Revisa el total antes de confirmar.")
     }
-  }, [review, paymentOpen, finishing])
+  }, [review, paymentOpen, finishing, hasItems])
 
   // Al cerrar una hoja, el aviso del servidor puede quedar varias pantallas más arriba.
   const problem =
@@ -870,8 +874,10 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   const methods = paymentOptions(options?.payments ?? [], data?.quote ?? null)
   const hasPayment = Boolean(options?.payments.length)
   const canOrder = Boolean(method && hasPayment)
+  // Con una sola forma de pagar no hay nada que elegir; el medio se puede cambiar ahí mismo.
+  const oneWay = new Set(methods.map((p) => p.collection)).size === 1
   const chosen =
-    methods.find((p) => p.id === payId) ?? (methods.length === 1 && !changed ? methods[0]! : null)
+    methods.find((p) => p.id === payId) ?? (oneWay && !changed ? (methods[0] ?? null) : null)
   const pendingPath = orderPath(pending?.url ?? null)
   const firstName =
     pending?.customerName ||
@@ -1085,7 +1091,6 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     void placeWithPayment(chosen, cents)
   }
 
-  const hasItems = Boolean(pending ? pending.lines.length : data?.lines.length)
   const expired = Boolean(pending?.heldUntil && Date.parse(pending.heldUntil) <= Date.now())
   const pickup = method?.type === "OnSitePickup"
   const parcel = method?.type === "ParcelService"
@@ -1140,21 +1145,37 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   // Con un producto y sin nada que sumar, su precio ya es la cuenta.
   const plain = oneLine && discountCents === 0 && (!knowsDelivery || deliveryCents === 0)
 
+  /** «Negra · Talla 37 · 2 unidades», igual antes y después de pedir. */
+  const detailOf = (
+    page: ReturnType<typeof photoOf>["page"],
+    variant: ReturnType<typeof photoOf>["variant"],
+    line: { variantName: string | null; quantity: number },
+  ) =>
+    [
+      variant?.size ? variant.color : null,
+      variant?.size ? `${page?.product.columnLabel ?? "Talla"} ${variant.size}` : line.variantName,
+      line.quantity > 1 ? unitsText(line.quantity) : null,
+    ]
+      .filter(Boolean)
+      .join(" · ")
+
   const items = pending
     ? pending.lines.map((line, index) => {
         const matching = line.variantId
           ? data?.lines.find((x) => x.variantId === line.variantId)
           : data?.lines.find((x) => x.productName === line.productName)
         const variantId = line.variantId ?? matching?.variantId ?? null
+        const { page, variant, photo } = photoOf(
+          line.productId ?? matching?.productId ?? null,
+          variantId,
+        )
         return (
           <ItemRow
             key={variantId ?? `${line.productName}-${line.variantName}`}
             big={index === 0}
-            photo={photoOf(line.productId ?? matching?.productId ?? null, variantId).photo}
+            photo={photo}
             name={line.productName}
-            detail={[line.variantName, line.quantity > 1 ? unitsText(line.quantity) : null]
-              .filter(Boolean)
-              .join(" · ")}
+            detail={detailOf(page, variant, line)}
             price={m(line.unitCents * line.quantity)}
           />
         )
@@ -1167,15 +1188,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
             big={index === 0}
             photo={photo}
             name={line.productName ?? "Producto ya no disponible"}
-            detail={[
-              variant?.size ? variant.color : null,
-              variant?.size
-                ? `${page?.product.columnLabel ?? "Talla"} ${variant.size}`
-                : line.variantName,
-              line.quantity > 1 ? unitsText(line.quantity) : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            detail={detailOf(page, variant, line)}
             label={plain ? (knowsDelivery ? "Total" : "Subtotal") : null}
             price={line.unitCents !== null ? m(line.unitCents * line.quantity) : null}
             action={
@@ -1206,9 +1219,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     : ""
   const where = pending ? (
     <div className="sh-item sh-rule">
-      <span className="sh-ico">
-        <Truck aria-hidden />
-      </span>
+      <MethodIcon method={options?.deliveries.find((d) => d.name === pending.deliveryName)} />
       <div>
         <b>{pending.deliveryName || "Entrega coordinada"}</b>
         <small>
@@ -1321,6 +1332,8 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     keepDraft(link, null)
     setEditingDelivery(false)
     setForm(EMPTY_DELIVERY)
+    setReview(null)
+    setPayId(null)
     await cart.leave()
   }
 
@@ -1337,7 +1350,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         {person ? (
           <p className="sh-person">
             <span>
-              Compras como <b>{person.name ?? maskPhone(person.phone ?? "")}</b>, por tu WhatsApp
+              Compras como <b>{person.name ?? maskPhone(person.phone ?? "")}</b>
             </span>
             <button type="button" className="sh-link" onClick={() => void notMe()}>
               No soy yo
@@ -1847,7 +1860,6 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
               turn: "Tu pedido está vacío",
               pick: (
                 <div className="sh-form">
-                  {notice ? <p role="status">{notice}</p> : null}
                   <a className="sh-main" href="/">
                     Ver productos
                   </a>

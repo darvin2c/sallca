@@ -1,7 +1,6 @@
 import type { OrderState } from "./orders"
 import type { SaleState } from "./product"
 import type { CustomerPolicy, CustomerWarranty, PolicyPageBlock } from "./return-policy"
-import { money } from "./store"
 
 export type { CustomerPolicy }
 
@@ -366,60 +365,10 @@ export function benefitsOf(blocks: DescriptionBlock[]): {
   return { benefits, rest }
 }
 
-/**
- * El envío y el pago como los diría la clienta (tablero 04): solo lo que la tienda configuró; si no
- * dijo cuándo llega o cuánto cuesta, no se inventa.
- */
-export function buyingLines(
-  store: Showcase["store"],
-  formatMoney: (cents: number) => string,
-): { title: string; detail: string | null }[] {
-  const out: { title: string; detail: string | null }[] = []
-  const primary = store.deliveries[0]
-  if (primary) {
-    const cost =
-      primary.cost === "free"
-        ? `${primary.name}: gratis.`
-        : primary.cost === "fixed" && primary.priceCents
-          ? `${primary.name}: ${formatMoney(primary.priceCents)}.`
-          : primary.cost === "by_zone" && primary.zones.length
-            ? `${primary.name}: desde ${formatMoney(Math.min(...primary.zones.map((z) => z.priceCents)))}, según tu zona.`
-            : primary.cost === "negotiated"
-              ? "El costo del envío lo ves con la tienda por chat."
-              : null
-    const freeFrom = storeFreeFrom(store)
-    const free =
-      freeFrom && primary.cost !== "free" ? `Gratis desde ${formatMoney(freeFrom)}.` : null
-    const title = primaryDeliveryTitle(primary) ?? primary.name
-    out.push({
-      title,
-      detail:
-        [cost?.startsWith(`${title}:`) ? cost.slice(title.length + 1).trim() : cost, free]
-          .filter(Boolean)
-          .join(" ") || null,
-    })
-  }
-  if (store.payments.length) {
-    const words = [...payWords(store.payments), ...(store.hasOnDelivery ? ["al recibir"] : [])]
-    out.push({
-      title: `Paga con ${words.length ? orList(words) : shortPayments(store.payments)}`,
-      detail: null,
-    })
-  }
-  return out
-}
-
 /** El fondo de una muestra de color: uno, o dos en diagonal si es bicolor. */
 export function swatch(hex: string | null, hex2: string | null): string {
   const one = hex ?? "#d4d4d4"
   return hex2 ? `linear-gradient(135deg, ${one} 50%, ${hex2} 50%)` : one
-}
-
-/** El fondo de la foto, teñido apenas con el color elegido (el blanco queda blanco). */
-export function tint(hex: string | null): string | undefined {
-  if (!hex) return undefined
-  const pct = hex.toLowerCase() === "#ffffff" ? 0 : 18
-  return `color-mix(in oklab, ${hex} ${pct}%, white)`
 }
 
 /** Las iniciales de la tienda para su logo («CR»). */
@@ -465,93 +414,6 @@ export function tierFor(page: Showcase, choice: Choice, quantity = 1) {
   return shownPrice(page, choice)?.tiers.find((t) => t.minQuantity > quantity) ?? null
 }
 
-/**
- * Lo que dice Sofi junto a la foto, en la vitrina: lo que hay en su talla, la promoción o un dato
- * de la ficha. Sale solo de la ficha: si no hay qué decir, invita a preguntarle. La promoción y la
- * liquidación las dice con ganas y con lo que es verdad (el precio, lo que ahorra, lo que queda y
- * hasta cuándo vale), nunca con una urgencia inventada; `promo` pide invitar a llevarlo.
- */
-export function bubble(
-  page: Showcase,
-  choice: Choice,
-  quantity = 1,
-): { text: string; action: { label: string; color: string } | null; promo: boolean } {
-  const { product } = page
-  const m = (cents: number) => money(cents, page.store.currency)
-  const here = choice.size ? variantOf(page, choice) : null
-  if (choice.size && here && !here.available) {
-    const other = product.variants.find(
-      (v) => same(v.size, choice.size) && v.available && !same(v.color, choice.color),
-    )
-    if (other?.color)
-      return {
-        text: `En ${other.color} sí hay ${choice.size}.`,
-        action: { label: `Ver en ${other.color}`, color: other.color },
-        promo: false,
-      }
-    return {
-      text: `Se agotó la ${choice.size}. Pregúntame y te aviso cuando vuelva.`,
-      action: null,
-      promo: false,
-    }
-  }
-  const left = here?.left
-    ? `${here.left === 1 ? "queda 1" : `quedan ${here.left}`} en tu ${choice.size}${choice.color && product.colors.length > 1 ? ` en ${choice.color}` : ""}`
-    : null
-  const andLeft = left ? ` y ${left}` : ""
-  const shown = shownPrice(page, choice, quantity)
-  if (shown && here && shown.priceCents !== here.priceCents)
-    return {
-      text: `Por la cantidad que llevas, cada unidad te sale a ${m(shown.priceCents)}.`,
-      action: null,
-      promo: false,
-    }
-  if (product.state === "clearance" && shown)
-    return {
-      text: `¡Está en Liquidación! ${m(shown.priceCents)} precio final${andLeft}.`,
-      action: null,
-      promo: true,
-    }
-  const promo = promotionFor(page, choice)
-  if (promo) {
-    const { name, percentOff, until } = promo.promotion
-    const cut = percentOff ? `${percentOff} % menos` : "precio especial"
-    const untilText = until ? ` hasta el ${until}` : ""
-    if (promo.sizes?.length)
-      return {
-        text: `¡${name}! ${cut} en ${promo.sizes.length === 1 ? "la" : "las"} ${listOf(promo.sizes)}${untilText}.`,
-        action: null,
-        promo: true,
-      }
-    if (shown && shown.priceCents < shown.listCents)
-      return {
-        text: `¡${name}! Hoy está ${m(shown.priceCents)} en vez de ${m(shown.listCents)}: te ahorras ${m(shown.listCents - shown.priceCents)}${andLeft}.`,
-        action: null,
-        promo: true,
-      }
-    return {
-      text: `¡${name}! ${cut}${untilText}${andLeft}.`,
-      action: null,
-      promo: true,
-    }
-  }
-  if (left)
-    return { text: `${left[0]!.toUpperCase()}${left.slice(1)}.`, action: null, promo: false }
-  if (product.stateText) return { text: `${product.stateText}.`, action: null, promo: false }
-  const fact = product.sections.details[0]
-  if (fact)
-    return { text: `${fact.label}: ${fact.value.toLowerCase()}.`, action: null, promo: false }
-  return {
-    text: `Pregúntame lo que quieras de ${product.name.toLowerCase()}.`,
-    action: null,
-    promo: false,
-  }
-}
-
-/** «35, 36 y 37». */
-const listOf = (items: string[]) =>
-  items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} y ${items.at(-1)}`
-
 /** Lo que cuesta llegar con una forma de entrega, antes de saber la zona: el menor. */
 export function deliveryFrom(d: ShowcaseDelivery): number | null {
   if (d.cost === "free") return 0
@@ -585,84 +447,6 @@ export function primaryDeliveryTitle(d: ShowcaseDelivery | undefined): string | 
   return d.name
 }
 
-/** «Yape, tarjeta o al recibir»: varias cosas, con «o» antes de la última. */
-const orList = (items: string[]) =>
-  items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} o ${items.at(-1)}`
-
-/** Cómo se paga ya, en palabras de la clienta (sin lo que se paga al recibir). */
-function payWords(payments: string[]): string[] {
-  const clean = payments
-    .filter((p) => !/recibir|contra\s*entrega/i.test(p))
-    .slice(0, 3)
-    .map((p) =>
-      /mercado\s*pago|link|tarjeta|culqi|izipay|niubiz|en\s*l[ií]nea/i.test(p) ? "tarjeta" : p,
-    )
-    // En medio de la frase: «transferencia BCP», no «Transferencia BCP»; las marcas quedan igual.
-    .map((p) =>
-      /^(transferencia|efectivo|dep[oó]sito|pago)\b/i.test(p)
-        ? p.charAt(0).toLocaleLowerCase("es") + p.slice(1)
-        : p,
-    )
-  return [...new Set(clean)]
-}
-
-function shortPayments(payments: string[]): string {
-  const uniq = payWords(payments)
-  if (!uniq.length) return payments.slice(0, 2).join(" o ")
-  return orList(uniq)
-}
-
-/** La línea corta bajo el nombre de la tienda en la cabecera. */
-export function storeTagline(store: Showcase["store"]): string {
-  const first = primaryDeliveryTitle(store.deliveries[0])
-  const pay = store.hasOnDelivery
-    ? "Pagas al recibir."
-    : store.payments.length
-      ? `Pagas con ${shortPayments(store.payments)}.`
-      : ""
-  return [first ? `${first}.` : "", pay].filter(Boolean).join(" ")
-}
-
-/** Las 4 cajas de beneficios de la portada en computadora, solo con lo que la tienda configuró. */
-export function storeBenefits(
-  store: Showcase["store"],
-  formatMoney: (cents: number) => string,
-): { title: string; sub: string }[] {
-  const out: { title: string; sub: string }[] = []
-  const primary = store.deliveries[0]
-  const parcel = store.deliveries.find(
-    (d) => d.type === "ParcelService" || /agencia|provincia/i.test(d.name),
-  )
-  const freeFrom = storeFreeFrom(store)
-  if (primary) {
-    out.push({
-      title: primaryDeliveryTitle(primary) ?? primary.name,
-      sub:
-        primary.eta && !/mañana|hoy/i.test(primary.eta) ? primary.eta : "Eliges el día y la hora",
-    })
-  }
-  if (freeFrom) {
-    out.push({
-      title: `Envío gratis desde ${formatMoney(freeFrom)}`,
-      sub: parcel ? `${parcel.name}${parcel.eta ? ` · ${parcel.eta}` : ""}` : "En zonas de reparto",
-    })
-  } else if (parcel && parcel !== primary) {
-    out.push({ title: parcel.name, sub: parcel.eta || "Envíos por agencia" })
-  }
-  if (store.payments.length) {
-    const label = shortPayments(store.payments)
-    out.push({
-      title: label.charAt(0).toUpperCase() + label.slice(1),
-      sub: store.hasOnDelivery ? "También al recibir" : "Pago directo y seguro",
-    })
-  }
-  out.push({
-    title: store.returnHeadline ?? "Atención con Sofi",
-    sub: "Sofi lo coordina contigo",
-  })
-  return out.slice(0, 4)
-}
-
 const WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 export function openingSummary(
   hours: NonNullable<ShowcaseDelivery["openingHours"]>[number],
@@ -680,15 +464,4 @@ export function openingSummary(
     return `${m ? `${h12}:${String(m).padStart(2, "0")}` : h12} ${p}`
   }
   return `${span}, ${fmt(hours.opens)} a ${fmt(hours.closes)}`
-}
-
-/** La línea de dirección y horario del pie de la tienda, con lo guardado en Entregas y Datos. */
-export function storeFooterInfo(store: Showcase["store"]): string {
-  const pickup = store.deliveries.find(
-    (d) => d.type === "OnSitePickup" || /recojo|tienda/i.test(d.name),
-  )
-  const parts = [store.name]
-  if (pickup?.details) parts.push(pickup.details)
-  if (pickup?.openingHours?.[0]) parts.push(openingSummary(pickup.openingHours[0]))
-  return parts.join(" · ")
 }

@@ -38,15 +38,6 @@ export function Logo(props: { name: string; size?: number; src?: string | null }
   )
 }
 
-/** Sofi, la figura de la vitrina: el globo con ojos, del color de la tienda. */
-export function SofiFig({ className, mood }: { className?: string; mood?: SofiMood }) {
-  return (
-    <span className={cn("sofi", className)}>
-      <SofiOrb size={46} mood={mood} />
-    </span>
-  )
-}
-
 export function SofiMini({ size = 18, mood }: { size?: number; mood?: SofiMood }) {
   return <SofiOrb size={size} mood={mood} />
 }

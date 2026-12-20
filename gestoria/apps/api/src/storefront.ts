@@ -578,7 +578,7 @@ export interface CatalogProduct extends CatalogPrice {
 }
 
 /** La opción que es la talla: la que no es el color y se llama así (en la plantilla o a mano). */
-function sizeOptionOf(row: {
+export function sizeOptionOf(row: {
   options: { name: string }[]
   colorOption: number | null
   industry: IndustryKey | null

@@ -40,7 +40,7 @@ import { returnPolicyIn } from "./return-cases.js"
 import { customerPolicy, customerWarranty } from "./return-policy.js"
 import { openSecret, sealSecret } from "./secrets.js"
 import { contactLinks } from "./store-rules.js"
-import { storefrontPaymentsIn } from "./storefront.js"
+import { sizeOptionOf, storefrontPaymentsIn } from "./storefront.js"
 import { friendlySlot } from "./storefront-cart.js"
 import {
   confirmIzipayNumbers,
@@ -149,6 +149,25 @@ function availableBalance(balance: Awaited<ReturnType<typeof balanceIn>>, amount
   )
 }
 
+/** «Negra · Talla 39», como lo eligió en la tienda; lo demás queda como se anotó en el pedido. */
+function namedSize(line: {
+  variant: string
+  options: { name: string }[] | null
+  colorOption: number | null
+  industry: Parameters<typeof sizeOptionOf>[0]["industry"]
+  values: string[] | null
+}) {
+  const { options, values } = line
+  if (!options || !values) return line.variant
+  const size = sizeOptionOf({ ...line, options })
+  const name = options[size]?.name
+  if (!name) return line.variant
+  return line.variant
+    .split(" · ")
+    .map((part, i) => (i === size && part === values[size] ? `${name} ${part}` : part))
+    .join(" · ")
+}
+
 export async function publicOrder(db: Db, link: string, token: string) {
   return db.transaction(async (raw) => {
     const tx = raw as unknown as Db
@@ -180,6 +199,10 @@ export async function publicOrder(db: Db, link: string, token: string) {
         quantity: saleOrderLine.quantity,
         unitCents: saleOrderLine.unitCents,
         warranty: saleOrderLine.warranty,
+        options: product.options,
+        colorOption: product.colorOption,
+        industry: product.industry,
+        values: productVariant.optionValues,
         // La opción del color empieza en cero y los arreglos de PostgreSQL en uno.
         color: sql<string | null>`case when ${product.webVisible}
           then (${productVariant.optionValues})[${product.colorOption} + 1] end`,
@@ -301,7 +324,14 @@ export async function publicOrder(db: Db, link: string, token: string) {
       code: order.code,
       state: order.state,
       name: order.customerName.split(/\s+/)[0],
-      lines: lines.map(({ warranty: _warranty, ...line }) => line),
+      lines: lines.map((line) => ({
+        name: line.name,
+        variant: namedSize(line),
+        quantity: line.quantity,
+        unitCents: line.unitCents,
+        color: line.color,
+        slug: line.slug,
+      })),
       subtotalCents: order.subtotalCents,
       discountCents: order.discountCents,
       totalCents: order.totalCents,

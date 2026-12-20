@@ -749,14 +749,6 @@
 .sh-band time {
   font-variant-numeric: tabular-nums;
 }
-.sh-promo {
-  margin-bottom: 16px;
-}
-.sh-promo p {
-  margin-top: 4px;
-  color: var(--ink2);
-  font-size: 15px;
-}
 .sh-rack {
   --ph: 45cqw;
   --tw: 50px;
@@ -1340,17 +1332,24 @@
 }
 .sh-person {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 12px;
+  gap: 12px;
   margin: 0 0 12px;
   font-size: 14px;
+}
+.sh-person > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sh-person > button {
+  flex: none;
 }
 .sh .sh-order > .gratis {
   margin: 12px 0 0;
   padding: 0;
-  border: 0;
+  border-radius: 0;
   background: none;
+  box-shadow: none;
   font-size: 14.5px;
 }
 .sh .sh-add {

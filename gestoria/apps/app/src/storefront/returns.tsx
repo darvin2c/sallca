@@ -192,9 +192,3 @@ export function CustomerReturns({
     </section>
   )
 }
-
-/** El resumen del carrito, después del titular del cambio: la devolución, en una línea. */
-export function returnsInBrief(policy: CustomerPolicy): string {
-  const back = policy.lines.find((l) => l.key === "return")
-  return back?.on ? `Devolución ${back.until ?? ""}.`.replace(" .", ".") : "Sin devolución."
-}

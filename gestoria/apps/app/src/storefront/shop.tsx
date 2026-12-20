@@ -74,6 +74,8 @@ function ShopSplit() {
   const bar = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState({ now: START, min: 30, max: 60 })
   const [moving, setMoving] = useState(false)
+  /** Lo que eligió: una ventana angosta lo acomoda, y al agrandarla vuelve. */
+  const chosen = useRef(START)
 
   const limits = () => {
     const width = bar.current?.parentElement?.clientWidth || 1440
@@ -86,6 +88,7 @@ function ShopSplit() {
     document.documentElement.style.setProperty("--left", `${now}%`)
     setAt({ now, min, max })
     if (!keep) return
+    chosen.current = now
     try {
       localStorage.setItem(LEFT_KEY, String(now))
     } catch {
@@ -95,13 +98,12 @@ function ShopSplit() {
   const last = useRef(put)
   last.current = put
   useEffect(() => {
-    const read = () => {
-      const saved = document.documentElement.style.getPropertyValue("--left")
-      last.current(Number.parseFloat(saved) || START, false)
-    }
-    read()
-    window.addEventListener("resize", read)
-    return () => window.removeEventListener("resize", read)
+    const saved = document.documentElement.style.getPropertyValue("--left")
+    chosen.current = Number.parseFloat(saved) || START
+    const fit = () => last.current(chosen.current, false)
+    fit()
+    window.addEventListener("resize", fit)
+    return () => window.removeEventListener("resize", fit)
   }, [])
 
   const follow = (event: PointerEvent<HTMLDivElement>) => {

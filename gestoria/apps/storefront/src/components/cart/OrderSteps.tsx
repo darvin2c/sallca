@@ -79,8 +79,15 @@ export function arrivalWords(
   }`
 }
 
-export function MethodIcon({ method, choice }: { method: DeliveryOption; choice?: boolean }) {
-  const Icon = isPickup(method) ? Store : isParcel(method) ? Package : choice ? Truck : House
+export function MethodIcon({ method, choice }: { method?: DeliveryOption; choice?: boolean }) {
+  const Icon =
+    method && isPickup(method)
+      ? Store
+      : method && isParcel(method)
+        ? Package
+        : choice
+          ? Truck
+          : House
   return (
     <span className="sh-ico">
       <Icon aria-hidden />
