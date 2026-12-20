@@ -1,14 +1,13 @@
-import { money } from "@gestoria/app/money"
 import { FormattedText } from "@gestoria/app/storefront/formatted"
-import { brandStyle, SofiOrb } from "@gestoria/app/storefront/frames"
+import { brandStyle } from "@gestoria/app/storefront/frames"
 import type { Showcase } from "@gestoria/app/storefront/lib"
-import { VpWhatsAppIcon } from "@gestoria/app/storefront/product"
-import { ShoppingBag } from "lucide-react"
-import { type SyntheticEvent, useEffect, useRef, useState } from "react"
-import { type ChatDetail, EVENTS, request } from "../lib/events"
+import { ShopAsks, SofiFace } from "@gestoria/app/storefront/shop"
+import { ArrowUp, X } from "lucide-react"
+import { type SyntheticEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type ChatDetail, EVENTS, type PersonDetail, request } from "../lib/events"
 import { newId } from "../lib/new-id"
+import { takeNote } from "../lib/notes"
 import { useStorefront } from "./useStorefront"
-import "./sofi-panel.css"
 
 interface Message {
   author: "customer" | "sofi" | "person"
@@ -26,29 +25,33 @@ interface Draft {
 }
 interface Private {
   private: true
-  code: string | null
+  /** Con el enlace del pago ve la conversación completa; desde la tienda, solo lo de la web. */
+  full: boolean
   whatsapp: string | null
   messages: Message[]
 }
 
-const SUGGESTIONS = ["¿Qué talla me queda?", "¿Cuánto cuesta el envío?", "¿Cuándo llega?"]
-const DRAFT_KEY = "gestoria_sofi_draft"
 const RETRIES = 5
 
-// El borrador, también en memoria: con el almacenamiento bloqueado, repetir un envío conserva su id.
-let held: Draft | null = null
-function stored(): Draft | null {
+const EXPIRED =
+  "Este enlace ya venció. Abre el último que te mandé por WhatsApp para ver tu compra."
+
+// Un borrador del chat web puede acompañar a la clienta entre páginas de su tienda.
+// El de la conversación privada se queda en la página y nunca pasa a otra sesión.
+const draftKey = (link: string) => `gestoria-web-draft:${link}`
+const shownKey = (link: string) => `gestoria-web-talk:${link}`
+function webDraft(link: string): Draft | null {
   try {
-    return JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null") ?? held
+    const draft = JSON.parse(sessionStorage.getItem(draftKey(link)) ?? "null")
+    return typeof draft?.id === "string" && typeof draft.text === "string" ? draft : null
   } catch {
-    return held
+    return null
   }
 }
-function keep(draft: Draft | null) {
-  held = draft
+function saveWebDraft(link: string, draft: Draft | null) {
   try {
-    if (draft) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
-    else sessionStorage.removeItem(DRAFT_KEY)
+    if (draft) sessionStorage.setItem(draftKey(link), JSON.stringify(draft))
+    else sessionStorage.removeItem(draftKey(link))
   } catch {
     // Sin almacenamiento el borrador vive mientras la página esté abierta.
   }
@@ -67,6 +70,14 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     throw error
   }
   return data as T
+}
+
+function statusOf(view: View, personal: boolean) {
+  if (view.status === "person")
+    return personal
+      ? "El equipo de la tienda te responde por WhatsApp."
+      : "Para hablar con el equipo de la tienda, sigue por WhatsApp."
+  return view.status === "pending" ? "Tu mensaje llegó. Sofi todavía no responde." : ""
 }
 
 function Text({ text }: { text: string }) {
@@ -88,125 +99,168 @@ function Text({ text }: { text: string }) {
 }
 
 /**
- * Sofi dentro de la tienda (tablero 16 y `vitrina.src.html`): pantalla entera en celular y panel de
- * 384 px a toda la altura desde 900 px que corre la tienda sin taparla, mostrando la tarjeta viva
- * del mismo carrito.
+ * Sofi, siempre a la vista (lienzo V18): su caja al pie de la columna izquierda en computadora y al
+ * pie de la pantalla en el celular, con lo hablado encima. Nunca tapa la tienda: la página reserva
+ * el alto que ocupa (`--dock`). Se cierra lo hablado, no a Sofi.
  */
-export function SofiPanel({ store }: { store: Showcase["store"] }) {
+export function SofiPanel({
+  store,
+  productId = null,
+  asks = [],
+}: {
+  store: Showcase["store"]
+  /** El producto de esta página: Sofi sabe de qué se habla. */
+  productId?: string | null
+  asks?: string[]
+}) {
   const link = store.link ?? ""
   const { live } = useStorefront(link)
-  const [open, setOpen] = useState(false)
-  const [from, setFrom] = useState<string | null>(null)
   const [mine, setMine] = useState<Private | null>(null)
   const [view, setView] = useState<View>({ status: "ready", messages: [] })
+  const [shown, setShown] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  /** Lo que acaba de agregar: se va solo al abrir el pedido, donde ya se ve. */
+  const [added, setAdded] = useState<string | null>(null)
   const [text, setText] = useState("")
   const [status, setStatus] = useState("")
   const [busy, setBusy] = useState(false)
+  const [asked, setAsked] = useState<string | null>(null)
   const [waiting, setWaiting] = useState<Draft | null>(null)
-  const [loaded, setLoaded] = useState(false)
+  const [chat, setChat] = useState<"loading" | "ready" | "error">("loading")
+  /** Cuántas veces cambió de quién es la compra: cada una vuelve a leer lo hablado. */
+  const [turn, setTurn] = useState(0)
+  const held = useRef<Draft | null>(null)
+  const from = useRef(productId)
+  const dock = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
-  const input = useRef<HTMLInputElement>(null)
-  const opener = useRef<HTMLElement | null>(null)
-  const pendingPrompt = useRef<string | null>(null)
-  const shown = useRef(false)
+  const input = useRef<HTMLTextAreaElement>(null)
 
-  useEffect(() => {
-    const asked = (event: Event) => {
-      const detail = (event as CustomEvent<ChatDetail>).detail
-      if (detail?.store !== link) return
-      event.preventDefault()
-      opener.current = document.activeElement as HTMLElement | null
-      setFrom(detail.productId)
-      if (detail.prompt) pendingPrompt.current = detail.prompt
-      setOpen(true)
+  const keep = (draft: Draft | null) => {
+    held.current = draft
+    if (chat === "ready" && !mine) saveWebDraft(link, draft)
+  }
+  const show = (on: boolean) => {
+    setShown(on)
+    try {
+      if (on) sessionStorage.setItem(shownKey(link), "1")
+      else sessionStorage.removeItem(shownKey(link))
+    } catch {
+      // Vale mientras la página esté abierta.
     }
-    window.addEventListener(EVENTS.chat, asked)
-    return () => window.removeEventListener(EVENTS.chat, asked)
-  }, [link])
-
-  useEffect(() => {
-    const body = document.body
-    const changed = shown.current !== open
-    shown.current = open
-    const wide = changed && window.matchMedia("(min-width: 900px)").matches
-    const at = wide ? (open ? window.scrollY : body.scrollTop) : 0
-    document.documentElement.classList.toggle("sofi-open", open)
-    if (wide) {
-      if (open) body.scrollTop = at
-      else window.scrollTo(0, at)
-    }
-    if (!open) return
-    setText((now) => now || stored()?.text || "")
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") hide()
-    }
-    window.addEventListener("keydown", close)
-    return () => window.removeEventListener("keydown", close)
-  }, [open])
-
-  useEffect(() => {
-    if (!open || loaded) return
-    setLoaded(true)
-    void (async () => {
-      try {
-        const own = await fetch("/api/chat/private").then((r) => r.json())
-        if (own?.private) {
-          setMine(own as Private)
-          setView({ status: "ready", messages: (own as Private).messages })
-          return
-        }
-        const response = await fetch("/api/chat")
-        const data = await response.json()
-        if (!response.ok) throw new Error(data?.error?.message)
-        setView(data as View)
-        say(data as View)
-      } catch (error) {
-        setStatus((error instanceof Error && error.message) || "No pudimos cargar tu conversación.")
-      }
-    })()
-  }, [open, loaded])
-
-  // Si se abrió con una consulta sugerida (p. ej. rescate «No sé mi talla»), la coloca lista o envía.
-  useEffect(() => {
-    if (!open || !loaded || !pendingPrompt.current) return
-    const promptText = pendingPrompt.current
-    pendingPrompt.current = null
-    setText(promptText)
-  }, [open, loaded])
-
-  useEffect(() => {
-    const box = list.current
-    if (box) box.scrollTop = box.scrollHeight
-  }, [view.messages.length, live?.count, open])
-
-  const hide = () => {
-    setOpen(false)
-    opener.current?.focus?.()
   }
 
-  const say = (next: View) =>
-    setStatus(
-      next.status === "person"
-        ? mine
-          ? "Una persona de la tienda sigue esto: te responde por WhatsApp."
-          : "Una persona de la tienda tiene que ver esto y por aquí no puede responderte: sigue por WhatsApp."
-        : next.status === "pending"
-          ? "Tu mensaje llegó. Sofi todavía no responde."
-          : "",
-    )
+  // La página deja libre lo que ocupa la caja, también cuando crece con lo hablado.
+  useLayoutEffect(() => {
+    const el = dock.current
+    if (!el) return
+    const root = document.documentElement
+    const size = new ResizeObserver(() => root.style.setProperty("--dock", `${el.offsetHeight}px`))
+    size.observe(el)
+    return () => size.disconnect()
+  }, [])
+
+  useEffect(() => {
+    setAdded(takeNote(link))
+    // En el celular, al cambiar de página lo hablado no vuelve a tapar el producto.
+    try {
+      setShown(
+        sessionStorage.getItem(shownKey(link)) === "1" &&
+          window.matchMedia("(min-width: 901px)").matches,
+      )
+    } catch {
+      // Sin almacenamiento empieza cerrado.
+    }
+  }, [link])
+
+  const cartOpen = Boolean(live?.cartOpen)
+  useEffect(() => {
+    if (cartOpen) setAdded(null)
+  }, [cartOpen])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cada cambio de persona vuelve a leer, aunque la lectura anterior siga en camino
+  useEffect(() => {
+    if (chat !== "loading") return
+    const controller = new AbortController()
+    const read = async (path: string) => {
+      const response = await fetch(path, { signal: controller.signal })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data?.error?.message)
+      return data
+    }
+    void (async () => {
+      try {
+        // Una consulta privada fallida no autoriza a abrir otro chat con el borrador.
+        const own = await read("/api/chat/private")
+        if (own?.private) {
+          setMine(own as Private)
+          setStatus("")
+          setView({ status: "ready", messages: (own as Private).messages })
+        } else {
+          if (own?.private !== false) throw new Error()
+          setMine(null)
+          if (own.expired) setNote(EXPIRED)
+          const data = (await read("/api/chat")) as View
+          if (held.current) saveWebDraft(link, held.current)
+          else {
+            held.current = webDraft(link)
+            if (held.current) setText(held.current.text)
+          }
+          setView(data)
+          setStatus(statusOf(data, false))
+        }
+        setChat("ready")
+      } catch {
+        if (controller.signal.aborted) return
+        setChat("error")
+      }
+    })()
+    return () => controller.abort()
+  }, [chat, link, turn])
+
+  // Cambió de quién es la compra: lo hablado es de otra persona y se vuelve a leer, también si la
+  // primera lectura todavía iba en camino.
+  useEffect(() => {
+    const changed = (event: Event) => {
+      const detail = (event as CustomEvent<PersonDetail>).detail
+      if (detail?.store !== link) return
+      if (detail.how === "offline") {
+        setNote("No pude abrir tu compra de WhatsApp por la señal. Toca otra vez para intentarlo.")
+        return
+      }
+      if (detail.how === "expired") setNote(EXPIRED)
+      else {
+        setNote(null)
+        setView({ status: "ready", messages: [] })
+      }
+      if (detail.how === "left") {
+        // Lo que se escribió como otra persona no pasa a este chat.
+        held.current = null
+        setText("")
+      }
+      setChat("loading")
+      setTurn((n) => n + 1)
+    }
+    window.addEventListener(EVENTS.person, changed)
+    return () => window.removeEventListener(EVENTS.person, changed)
+  }, [link])
 
   const deliver = async (draft: Draft, tries = 0) => {
     setBusy(true)
-    setStatus("Enviando… Sofi puede tardar un momento.")
+    setStatus("")
+    setAsked(draft.text)
+    setNote(null)
+    setAdded(null)
+    show(true)
     try {
       const next = await post<View>(mine ? "/api/chat/private" : "/api/chat", {
         ...draft,
-        productId: from,
+        productId: from.current,
       })
       setText((now) => (now.trim() === draft.text ? "" : now))
-      if (stored()?.id === draft.id) keep(null)
+      if (held.current?.id === draft.id) keep(null)
       setView(next)
-      say(next)
+      setAsked(null)
+      setStatus(statusOf(next, Boolean(mine)))
       window.dispatchEvent(
         new CustomEvent("gestoria:storefront:cart-refresh", { detail: { store: link } }),
       )
@@ -217,6 +271,8 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
         return
       }
     } catch (error) {
+      setAsked(null)
+      setText((now) => now || draft.text)
       setStatus(
         error instanceof Error && error.name === "Rejected"
           ? `${error.message} Tu mensaje sigue aquí.`
@@ -230,20 +286,53 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
     event?.preventDefault()
     const message = (said ?? text).trim()
     if (!message || busy) return
-    const draft = stored()
+    if (chat !== "ready") {
+      // Todavía no abrió la conversación: el mensaje queda escrito, listo para enviar.
+      setText(message)
+      keep({ id: newId(), text: message })
+      if (chat === "error") setChat("loading")
+      return
+    }
+    const draft = held.current
     const next = draft?.text === message ? draft : { id: newId(), text: message }
     keep(next)
-    if (said) setText(said)
     void deliver(next)
   }
 
+  const listen = useRef((_detail: ChatDetail) => {})
+  listen.current = (detail) => {
+    from.current = detail.productId ?? productId
+    if (detail.prompt && detail.send) {
+      send(undefined, detail.prompt)
+      return
+    }
+    setText((now) => now || detail.prompt || "")
+    if (view.messages.length) show(true)
+    input.current?.focus()
+  }
+  useEffect(() => {
+    const onAsk = (event: Event) => {
+      const detail = (event as CustomEvent<ChatDetail>).detail
+      if (detail?.store !== link) return
+      event.preventDefault()
+      listen.current(detail)
+    }
+    window.addEventListener(EVENTS.chat, onAsk)
+    return () => window.removeEventListener(EVENTS.chat, onAsk)
+  }, [link])
+
+  // Se ve la última pregunta con su respuesta, desde el comienzo; lo anterior queda más arriba.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: al llegar un mensaje o volver a abrir lo hablado
+  useEffect(() => {
+    const box = list.current
+    const last = [...(box?.querySelectorAll<HTMLElement>(".me") ?? [])].at(-1)
+    if (box) box.scrollTop = last ? last.offsetTop - 4 : box.scrollHeight
+  }, [view.messages.length, asked, shown])
+
   const follow = async () => {
     if (mine) {
-      const digits = mine.whatsapp?.replace(/\D/g, "") ?? ""
-      const greeting = mine.code
-        ? `Hola, sigo con mi pedido ${mine.code}.`
-        : "Hola, sigo con nuestra conversación."
-      window.location.assign(`https://wa.me/${digits}?text=${encodeURIComponent(greeting)}`)
+      // Vuelve a su chat: no hace falta contarle a Sofi lo que ya sabe.
+      window.location.assign(`https://wa.me/${mine.whatsapp?.replace(/\D/g, "") ?? ""}`)
       return
     }
     if (request("whatsapp", { store: link })) return
@@ -257,187 +346,163 @@ export function SofiPanel({ store }: { store: Showcase["store"] }) {
     }
   }
 
-  const fallbackWa = store.contact.some((c) => c.id === "whatsapp")
   const canFollow = mine
     ? (mine.whatsapp?.replace(/\D/g, "").length ?? 0) >= 8
-    : Boolean(view.whatsapp || fallbackWa)
+    : Boolean(view.whatsapp || store.contact.some((c) => c.id === "whatsapp"))
+  const talking = shown && (view.messages.length > 0 || asked !== null)
+  const problem = chat === "error" ? "No pudimos abrir tu conversación con Sofi." : status
+  const told = note ?? added
 
   return (
     <aside
-      className="vv vp sf-sofi"
+      className="vv vp sh sf-dock"
       style={brandStyle(store.color)}
       aria-label={`Sofi, de ${store.name}`}
-      hidden={!open}
     >
-      <div className="sp">
-        <header className="sp-cab">
-          <button
-            type="button"
-            className="sp-x sp-back"
-            onClick={hide}
-            aria-label="Volver a la vitrina"
-          >
-            ‹ Vitrina
-          </button>
-          <SofiOrb size={54} mood={(live?.count ?? 0) > 0 ? "happy" : "attentive"} />
-          <div>
-            <b className="disp">Sofi</b>
-            <small>de {store.name}</small>
-          </div>
-          <button
-            type="button"
-            className="sp-x fin sp-close"
-            onClick={hide}
-            aria-label="Cerrar a Sofi"
-          >
-            ›
-          </button>
-        </header>
-
-        <p className="sp-nota">
-          {mine ? "Tu misma conversación de WhatsApp" : `Responde con lo que dice ${store.name}`}
-        </p>
-
-        <div className="chat" ref={list} role="log" aria-live="polite">
-          {view.messages.length === 0 ? (
-            <div className="msg so">
-              <Text
-                text={`¡Hola! Soy Sofi, de ${store.name}. Si tienes una duda de talla, envío o pago, pregúntame.`}
-              />
-            </div>
-          ) : (
-            <>
-              <span className="dia">Hoy</span>
-              {view.messages.map((m, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: la conversación solo crece al final
-                <div key={i} className={m.author === "customer" ? "msg me" : "msg so"}>
-                  {/* Lo de Sofi y del equipo, con su formato (negrita, listas); lo de la clienta, tal cual. */}
-                  {m.author === "customer" ? (
-                    <Text text={m.text} />
-                  ) : (
-                    <FormattedText value={m.text} links className="space-y-1.5" />
-                  )}
+      <div className="sh-box">
+        <div className="sh-dock" ref={dock}>
+          <div className="sh-dock-in">
+            <div className="sh-dock-col">
+              {talking ? (
+                <div className="sh-talk-top">
+                  <span>
+                    {mine?.full ? "Tu misma conversación de WhatsApp" : "Tu conversación con Sofi"}
+                  </span>
+                  <button
+                    type="button"
+                    className="x"
+                    aria-label="Cerrar la conversación"
+                    onClick={() => show(false)}
+                  >
+                    <X aria-hidden />
+                  </button>
                 </div>
-              ))}
-            </>
-          )}
-
-          {live && live.count > 0 && live.lines.length > 0 ? (
-            <div className="tarj">
-              <div className="cab">
-                <b>Tu carrito, el mismo de la vitrina</b>
-                <span className="vp-muted">
-                  {live.count === 1 ? "1 par" : `${live.count} unidades`}
-                </span>
-              </div>
-              {live.lines.map((line) => (
-                <div key={line.variantId} className="vp-it">
-                  {line.photo ? (
-                    <img src={line.photo} alt="" />
-                  ) : (
-                    <span className="vp-it-ph">
-                      <ShoppingBag className="size-5 opacity-30" aria-hidden="true" />
-                    </span>
-                  )}
-                  <div>
-                    <b>{line.productName}</b>
-                    {line.variantName || line.quantity > 1 ? (
-                      <p className="vp-muted">
-                        {[line.variantName, line.quantity > 1 ? `${line.quantity} unidades` : null]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                    ) : null}
-                  </div>
-                  {line.unitCents !== null ? (
-                    <b>{money(line.unitCents * line.quantity, live.currency)}</b>
-                  ) : null}
-                </div>
-              ))}
-              {live.cartOpen ? (
-                <div className="vp-row">
-                  <span>{live.deliveryPending ? "Total sin el envío" : "Total con envío"}</span>
-                  <b>{live.totalCents !== null ? money(live.totalCents, live.currency) : "—"}</b>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="vp-btn"
-                  onClick={() => {
-                    if (window.innerWidth < 900) hide()
-                    request("cart", { store: link })
-                  }}
-                >
-                  Ir a pagar
-                  {live.totalCents !== null
-                    ? ` · ${money(live.totalCents, live.currency)}${live.deliveryPending ? " + envío" : ""}`
-                    : ""}
-                </button>
-              )}
-            </div>
-          ) : null}
-        </div>
-
-        <footer className="sp-pie">
-          {status ? (
-            <p className="sp-status" role="status">
-              {status}
-            </p>
-          ) : null}
-          {waiting && !busy ? (
-            <button
-              type="button"
-              className="vp-link"
-              onClick={() => void deliver(waiting, RETRIES)}
-            >
-              Pedir la respuesta otra vez
-            </button>
-          ) : null}
-          {!mine ? (
-            <div className="chips2">
-              {SUGGESTIONS.map((s) => (
-                <button key={s} type="button" disabled={busy} onClick={() => send(undefined, s)}>
-                  {s}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <form className="escribe" onSubmit={send}>
-            <input
-              id="sofi-q"
-              ref={input}
-              maxLength={1000}
-              value={text}
-              placeholder="Escríbele a Sofi"
-              aria-label="Escríbele a Sofi"
-              autoComplete="off"
-              onChange={(e) => {
-                const now = e.target.value
-                setText(now)
-                const draft = stored()
-                if (draft?.text !== now.trim())
-                  keep(now.trim() ? { id: newId(), text: now.trim() } : null)
-              }}
-            />
-            <button type="submit" disabled={busy} aria-label="Enviar">
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
+              ) : null}
+              <div
+                className="sh-talk"
+                ref={list}
+                role="log"
+                aria-label="Conversación con Sofi"
+                // Con el teclado también se recorre lo hablado.
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: la caja se desplaza
+                tabIndex={talking ? 0 : undefined}
               >
-                <path d="M3 20.5 22 12 3 3.5v6.6L15 12 3 13.9z" />
-              </svg>
-            </button>
-          </form>
-          {canFollow ? (
-            <button type="button" className="wsp" onClick={() => void follow()}>
-              <VpWhatsAppIcon />
-              Seguir por WhatsApp
-            </button>
-          ) : null}
-        </footer>
+                {talking ? (
+                  <>
+                    {view.messages.map((m, i) => (
+                      <div
+                        // biome-ignore lint/suspicious/noArrayIndexKey: la conversación solo crece al final
+                        key={i}
+                        className={m.author === "customer" ? "sh-said me" : "sh-said"}
+                      >
+                        {/* Lo de Sofi y del equipo, con su formato (negrita, listas); lo de la clienta, tal cual. */}
+                        {m.author === "customer" ? (
+                          <Text text={m.text} />
+                        ) : (
+                          <FormattedText value={m.text} links className="space-y-1.5" />
+                        )}
+                      </div>
+                    ))}
+                    {asked &&
+                    view.messages.findLast((m) => m.author === "customer")?.text !== asked ? (
+                      <div className="sh-said me">
+                        <Text text={asked} />
+                      </div>
+                    ) : null}
+                    {busy ? (
+                      <div className="sh-said wait">
+                        <span className="sr-only">Sofi está escribiendo…</span>
+                        <i aria-hidden />
+                        <i aria-hidden />
+                        <i aria-hidden />
+                      </div>
+                    ) : null}
+                  </>
+                ) : told ? (
+                  <div className="sh-said note">
+                    <p>{told}</p>
+                    <button
+                      type="button"
+                      className="x"
+                      aria-label="Cerrar el aviso"
+                      onClick={() => {
+                        setNote(null)
+                        setAdded(null)
+                      }}
+                    >
+                      <X aria-hidden />
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+              {problem || (waiting && !busy) || (!talking && view.messages.length > 0) ? (
+                <p className="sh-dock-note" role="status">
+                  {problem ? <span>{problem}</span> : null}
+                  {chat === "error" ? (
+                    <button type="button" onClick={() => setChat("loading")}>
+                      Volver a intentar
+                    </button>
+                  ) : waiting && !busy ? (
+                    <button type="button" onClick={() => void deliver(waiting, RETRIES)}>
+                      Pedir la respuesta otra vez
+                    </button>
+                  ) : view.status === "person" && canFollow ? (
+                    <button type="button" onClick={() => void follow()}>
+                      Abrir WhatsApp
+                    </button>
+                  ) : null}
+                  {!talking && view.messages.length > 0 ? (
+                    <button type="button" onClick={() => show(true)}>
+                      Ver lo que hablamos
+                    </button>
+                  ) : null}
+                </p>
+              ) : null}
+              {!talking && !told && !view.messages.length && !cartOpen ? (
+                <ShopAsks asks={asks} onAsk={(ask) => send(undefined, ask)} className="wide" />
+              ) : null}
+              <form className="sh-ask" onSubmit={send}>
+                <SofiFace />
+                <textarea
+                  id="sofi-q"
+                  ref={input}
+                  rows={1}
+                  maxLength={1000}
+                  value={text}
+                  placeholder="Escríbele a Sofi…"
+                  aria-label="Escríbele a Sofi"
+                  autoComplete="off"
+                  enterKeyHint="send"
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Enter" &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault()
+                      send()
+                    }
+                  }}
+                  onChange={(event) => {
+                    const now = event.target.value
+                    setText(now)
+                    const draft = held.current
+                    if (draft?.text !== now.trim())
+                      keep(now.trim() ? { id: newId(), text: now.trim() } : null)
+                  }}
+                />
+                <button
+                  type="submit"
+                  className="sh-send"
+                  disabled={busy || !text.trim()}
+                  aria-label="Enviar"
+                >
+                  <ArrowUp aria-hidden />
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
       </div>
     </aside>
   )

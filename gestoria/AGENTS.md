@@ -1273,6 +1273,30 @@ siempre primero: antes que cualquier función, opción o botón.
   llegó, nunca lo «sin enviar» ni el detalle de Sofi (`publicMessages`). Con la sesión se escribe en
   esa misma conversación; sin ella, en el chat web del carrito.
 
+## Una sola compra entre WhatsApp y la tienda (`apps/api/src/storefront-session.ts`)
+
+- El pedido en curso, la persona y su entrega son los mismos en los dos lados: el carrito de su
+  conversación. Lo que pone Sofi se ve en la tienda; lo que elige o escribe en la tienda lo lee Sofi.
+  Un dato que falta (nombre, número, dirección) se pide una vez, donde ella esté.
+- El mensaje de Sofi que habla de un solo producto, o que acaba de poner algo en el pedido, sale con
+  el botón «Ver en la tienda» o «Ver lo que llevas». Lo decide el servidor (`storeLinkOf`), no el
+  modelo; el enlace se emite al enviar y nunca queda en el mensaje guardado.
+- Es el enlace personal de arriba, sin pedido: vale 24 horas y una vez, y al usarlo vencen los demás
+  de la tienda de esa conversación. Se canjea con el primer toque en la página. Su sesión abre solo el
+  carrito de esa conversación (`CHAT_CART`) y lo hablado en la web, nunca lo de WhatsApp (`full`). Al
+  responder ahí, Sofi tampoco lo lee ni lo busca (`storeOnly`); por WhatsApp sigue leyendo todo.
+- Quien lo abre ve «Compras como …» y puede decir «No soy yo»: la sesión termina en el servidor y lo
+  que sumó ese navegador (`brought`) vuelve a su carrito. Del carrito que ya tenía pasan solo los
+  productos: nunca sus datos ni un pedido hecho. Con un pedido por pagar no pasa nada.
+- «WhatsApp» en la tienda abre su chat tal cual, sin mensaje escrito, cuando ya se sabe quién es.
+- Del anuncio de una promoción de un solo producto, Sofi ya sabe por cuál llega (`adProductOf`); con
+  varios no se adivina.
+- Los días para recoger son los que la tienda abre (`openDaysOf` con su horario): el día va con cada
+  forma de entrega (`days`) y el servidor rechaza uno cerrado.
+- A dónde pagar (número, monto y «Subir comprobante») va en la misma página del pedido, sin cajón, y
+  en el celular «Confirmar pedido» queda a la vista. Por agencia, esa página dice cuál y la ciudad,
+  nunca quién recoge ni su documento.
+
 ## Conversar con Sofi desde la vitrina (`apps/api/src/storefront-messages.ts`)
 
 - Es la tubería de siempre (`answer`). Sin cuenta, la clave del carrito abre una conversación `web`

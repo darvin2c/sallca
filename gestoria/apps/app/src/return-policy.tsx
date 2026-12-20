@@ -83,7 +83,7 @@ export function ReturnPolicyPage() {
     <>
       <StoreHeader
         title="Cambios y devoluciones"
-        subtitle="Lo que tu clienta puede hacer si se arrepiente y si le llegó fallado. Lo lee igual en tu tienda en línea, el carrito, su pedido y con Sofi."
+        subtitle="Lo que tu clienta puede hacer si se arrepiente y si le llegó fallado. Lo lee igual en tu tienda en línea, en su pedido y con Sofi."
       />
       {screen.isPending ? (
         <SkeletonRegion message="Cargando tu política…" className="h-96">

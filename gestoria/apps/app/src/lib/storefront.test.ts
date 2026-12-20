@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest"
 import {
   benefitsOf,
-  bubble,
-  buyingLines,
   clock,
   colorSoldOut,
+  coverPhoto,
   firstChoice,
   mediaFor,
   needsSize,
@@ -138,6 +137,15 @@ describe("la página del producto en la vitrina", () => {
     expect(mediaFor(page(), "negra").photos.map((f) => f.id)).toEqual(["f2", "f1"])
   })
 
+  it("una miniatura de compra no presenta la foto de otro color", () => {
+    const { media } = page()
+    expect(coverPhoto(media, "negra")?.id).toBe("f2")
+    expect(coverPhoto(media, "azul")).toBeUndefined()
+    expect(coverPhoto(media, null)?.id).toBe("f1")
+    media.photos[1]!.chosenFor = ["Azul"]
+    expect(coverPhoto(media, "azul")?.id).toBe("f2")
+  })
+
   it("sin fotos marcadas de ese color, va primero la que el color eligió (el negro no muestra la marrón)", () => {
     const p = page()
     p.media.photos = [
@@ -219,64 +227,6 @@ describe("la página del producto en la vitrina", () => {
     expect(benefitsOf([paragraph])).toEqual({ benefits: [], rest: [paragraph] })
   })
 
-  it("el envío y el pago como los diría la clienta, sin inventar", () => {
-    const money = (c: number) => `S/ ${c / 100}`
-    expect(buyingLines(page().store, money)).toEqual([
-      { title: "Llega mañana en Lima", detail: "Reparto en Lima: S/ 10. Gratis desde S/ 250." },
-      { title: "Paga con Yape o tarjeta", detail: null },
-    ])
-    const store = { ...page().store, hasOnDelivery: true }
-    store.deliveries = [
-      { ...store.deliveries[0]!, eta: "", cost: "negotiated", freeFromCents: null },
-    ]
-    expect(buyingLines(store, money)).toEqual([
-      { title: "Reparto en Lima", detail: "El costo del envío lo ves con la tienda por chat." },
-      { title: "Paga con Yape, tarjeta o al recibir", detail: null },
-    ])
-    // En palabras de la clienta: sin mayúsculas en medio, y el pago en línea es con tarjeta.
-    const words = { ...page().store, payments: ["Pago en línea", "Plin", "Transferencia BCP"] }
-    expect(buyingLines(words, money).at(-1)?.title).toBe(
-      "Paga con tarjeta, Plin o transferencia BCP",
-    )
-  })
-
-  it("lo que dice Sofi junto a la foto sale de la ficha", () => {
-    const p = page()
-    expect(bubble(p, { color: "negra", size: "38" }).text).toBe("Quedan 2 en tu 38 en negra.")
-    expect(bubble(p, { color: "blanca", size: "35" })).toEqual({
-      text: "En negra sí hay 35.",
-      action: { label: "Ver en negra", color: "negra" },
-      promo: false,
-    })
-    // La promoción de una sola talla se dice con su talla y con el mes, nunca para todo el color.
-    expect(bubble(p, { color: "negra", size: null }).text).toBe(
-      "¡Liquidación talla 35! 30 % menos en la 35 hasta el 7 de diciembre.",
-    )
-    expect(bubble(p, { color: "blanca", size: null }).text).toBe("Material: cuero.")
-    expect(
-      bubble(page({ stateText: "Por encargo · llega en 5 días" }), { color: "blanca", size: null })
-        .text,
-    ).toBe("Por encargo · llega en 5 días.")
-  })
-
-  it("con promoción Sofi dice el precio, lo que ahorra y lo que queda, sin inventar", () => {
-    const p = page()
-    // Con la talla de la promoción elegida: el precio de hoy, el de siempre y el ahorro.
-    const promo = bubble(p, { color: "negra", size: "35" })
-    expect(promo.promo).toBe(true)
-    expect(promo.text).toMatch(
-      /^¡Liquidación talla 35! Hoy está S\/\s?90\.30 en vez de S\/\s?129: te ahorras S\/\s?38\.70/,
-    )
-    // La liquidación de la tienda: precio final y lo que queda en su talla.
-    const clearance = bubble(page({ state: "clearance" }), { color: "negra", size: "38" })
-    expect(clearance).toMatchObject({ promo: true })
-    expect(clearance.text).toMatch(
-      /^¡Está en Liquidación! S\/\s?119 precio final y quedan 2 en tu 38/,
-    )
-    // Sin promoción, tranquila.
-    expect(bubble(p, { color: "blanca", size: null }).promo).toBe(false)
-  })
-
   it("la muestra bicolor va en diagonal", () => {
     expect(swatch("#ffffff", null)).toBe("#ffffff")
     expect(swatch("#ffffff", "#000000")).toContain(
@@ -294,6 +244,17 @@ describe("la página del producto en la vitrina", () => {
     // «2 o más» es de la variante: la 38 lo tiene; la 35 (con promoción) no.
     expect(tierFor(p, { color: "negra", size: "38" })).toEqual({ minQuantity: 2, unitCents: 11000 })
     expect(tierFor(p, { color: "negra", size: "35" })).toBeNull()
+  })
+
+  it("la cantidad muestra el tramo cotizado por el servidor para esa variante", () => {
+    const p = page()
+    const choice = { color: "negra", size: "38" }
+    const variant = variantOf(p, choice)!
+    variant.tiers.push({ minQuantity: 5, unitCents: 10000 })
+    expect(shownPrice(p, choice, 2)?.priceCents).toBe(11000)
+    expect(shownPrice(p, choice, 5)?.priceCents).toBe(10000)
+    expect(shownPrice(p, choice, 1)?.priceCents).toBe(11900)
+    expect(shownPrice(p, { ...choice, size: "35" }, 5)?.priceCents).toBe(9030)
   })
 
   it("el reloj de lo acordado", () => {

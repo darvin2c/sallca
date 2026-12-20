@@ -1,11 +1,11 @@
 ---
+import { CatalogView } from "../components/CatalogView"
 import { CartCheckout } from "../components/cart/CartCheckout"
 import { SofiPanel } from "../components/SofiPanel"
-import { CatalogView } from "../components/CatalogView"
 import Unavailable from "../components/Unavailable.astro"
 import Base from "../layouts/Base.astro"
 import { load, movedTo } from "../lib/api"
-import { type Catalog, filtersOf } from "../lib/catalog"
+import { type Catalog, catalogAsks, filtersOf } from "../lib/catalog"
 import { API_ORIGIN, withVisitor } from "../lib/origin"
 import { catalogDescription, catalogJsonLd } from "../lib/seo"
 import { storeOf } from "../lib/store"
@@ -49,7 +49,11 @@ const image = catalog
     >
       <CatalogView client:load catalog={catalog} initial={filters} />
       <CartCheckout client:load store={catalog.store} />
-      <SofiPanel client:load store={catalog.store} />
+      <SofiPanel
+        client:load
+        store={catalog.store}
+        asks={catalogAsks(catalog)}
+      />
     </Base>
   ) : result.status === "missing" ? (
     <Unavailable

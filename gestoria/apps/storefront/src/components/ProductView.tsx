@@ -1,14 +1,12 @@
 import { type Choice, type Showcase, variantOf } from "@gestoria/app/storefront/lib"
-import { ProductPhone } from "@gestoria/app/storefront/product"
+import { ProductShop } from "@gestoria/app/storefront/shop-product"
 import { useEffect, useState } from "react"
-import { homeHref } from "../lib/catalog"
-import { ambiguousVariant, choiceOf, choiceQuery } from "../lib/choice"
-import { AddedSheet, Notice, useStorefront, whatsapp } from "./useStorefront"
+import { limitFor, productQuantity } from "../lib/cart"
+import { choiceOf, choiceQuery } from "../lib/choice"
+import { leaveNote, listPath } from "../lib/notes"
+import { addedWords, Notice, useStorefront, whatsapp } from "./useStorefront"
 
-/**
- * La página pública de un producto, con las mismas piezas de la vista previa (`.vp.flow`): pasa a
- * computadora desde 900 px por CSS sin duplicar el árbol ni parpadear.
- */
+/** La página pública de un producto, con las mismas piezas de la vista previa del panel. */
 export function ProductView({
   page,
   initial,
@@ -21,10 +19,11 @@ export function ProductView({
   const { product, store } = page
   const link = store.link ?? ""
   const [choice, setChoice] = useState(initial)
-  const [search, setSearch] = useState("")
-  const { cart, live, added, clearAdded, notice, ask, dismiss } = useStorefront(link)
+  const [list, setList] = useState("/")
+  const { cart, live, addProduct, adding, added, notice, ask, dismiss } = useStorefront(link)
 
   useEffect(() => {
+    setList(listPath(document.referrer, window.location.origin))
     const back = () => {
       const params = new URLSearchParams(window.location.search)
       if (!params.has("cart")) setChoice(choiceOf(page, params, first))
@@ -33,87 +32,58 @@ export function ProductView({
     return () => window.removeEventListener("popstate", back)
   }, [page, first])
 
+  // Agregado: vuelve a donde estaba mirando, con su pedido a la vista, por si quiere algo más.
+  useEffect(() => {
+    if (!added) return
+    leaveNote(link, addedWords(added))
+    window.location.assign(list)
+  }, [added, link, list])
+
   const choose = (next: Choice) => {
     setChoice(next)
     dismiss()
     window.history.replaceState(null, "", `${window.location.pathname}${choiceQuery(next)}`)
   }
 
-  const chat = (
-    unhandled = "El chat todavía no está disponible en esta página.",
-    prompt: string | null = null,
-  ) =>
-    ask(unhandled, "chat", {
+  const chat = (prompt: string | null = null, send = false) =>
+    ask("El chat todavía no está disponible en esta página.", "chat", {
       store: link,
       productId: product.id,
       variantId: variantOf(page, choice)?.id ?? null,
       ...choice,
       prompt,
+      send,
     })
-
-  const openCart = () =>
-    ask("El carrito todavía no está disponible en esta página.", "cart", { store: link })
-
-  const want = (variantId: string, quantity = 1) => {
-    const variant = product.variants.find((v) => v.id === variantId)
-    if (!variant || ambiguousVariant(page, variantId))
-      return chat("Este producto tiene más opciones: pídelo por el chat.")
-    ask("El carrito todavía no está disponible en esta página.", "add", {
-      store: link,
-      productId: product.id,
-      productSlug: product.slug ?? product.id,
-      productName: product.name,
-      variantId,
-      color: variant.color,
-      size: variant.size,
-      quantity,
-      unitCents: variant.priceCents,
-      currency: store.currency,
-    })
-  }
-
-  const handleSearch = (query: string) => {
-    setSearch(query)
-    if (query.trim().length >= 2) {
-      window.location.assign(homeHref({ q: query.trim() }))
-    }
-  }
 
   return (
     <div className="sf-page">
-      <ProductPhone
+      <ProductShop
         page={page}
         choice={choice}
         onChoose={choose}
-        onWant={want}
-        onChat={() => chat()}
-        onRestock={(prompt) => chat(undefined, prompt)}
+        onEdit={dismiss}
+        limit={limitFor(live?.orderCode ? undefined : live?.lines)}
+        onWant={(id, quantity) => addProduct(page, id, quantity)}
+        onBuy={(id, quantity) => addProduct(page, id, quantity, true)}
+        onChat={(text) => chat(text ?? null, Boolean(text))}
+        onRestock={(prompt) => chat(prompt, true)}
         onWhatsApp={() => whatsapp(store, link, product.name)}
-        onOpenCart={openCart}
-        searchQuery={search}
-        onSearch={handleSearch}
+        onOpenCart={() =>
+          ask("Tu pedido todavía no se puede abrir en esta página.", "cart", { store: link })
+        }
+        adding={adding || added !== null}
         cart={{
           count: cart.count,
+          productQuantity: live?.orderCode ? 0 : productQuantity(live?.lines, product.id),
           totalCents: cart.totalCents,
           free: live ? live.free : undefined,
           deliveryPending: live?.deliveryPending ?? false,
         }}
         deal={live?.heldUntil ? { label: "Te lo separamos", expiresAt: live.heldUntil } : null}
         homeHref="/"
+        backHref={list}
         productHref={(slugOrId: string) => `/${slugOrId}`}
-        categoryHref={(category: string) => homeHref({ category })}
-        flow
-        sheets={
-          <>
-            <AddedSheet
-              added={added}
-              currency={store.currency}
-              onClose={clearAdded}
-              onOpenCart={openCart}
-            />
-            <Notice text={notice} store={store} onClose={dismiss} />
-          </>
-        }
+        sheets={<Notice text={notice} store={store} onClose={dismiss} />}
       />
     </div>
   )

@@ -4,7 +4,7 @@
  * y la foto que corresponden, y nada de lo que es del equipo.
  */
 import { randomUUID } from "node:crypto"
-import { product, store, storeLink, storeMember } from "@gestoria/db"
+import { product, productVariant, store, storeLink, storeMember } from "@gestoria/db"
 import { startTestDb, type TestDb } from "@gestoria/db/testing"
 import { eq } from "drizzle-orm"
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose"
@@ -25,6 +25,7 @@ let db: TestDb
 let app: ReturnType<typeof createApp>
 let limited: ReturnType<typeof createApp>
 let token = ""
+let negra39Id = ""
 
 async function call(method: string, path: string, body?: unknown) {
   const response = await app.request(`${SERVER}${path}`, {
@@ -102,6 +103,7 @@ beforeAll(async () => {
   const negra39 = (detail.json.product.variants as Json[]).find(
     (v) => v.optionValues.join() === "negra,39",
   )!
+  negra39Id = negra39.id
   await call("POST", `/api/stores/${storeId}/variants/${negra39.id}/movements`, {
     kind: "entry",
     quantity: 7,
@@ -139,6 +141,23 @@ describe("el catálogo público", () => {
         photo: null,
       }),
     ])
+    // Cada talla de cada color, para elegirla en la tarjeta: sin el stock, solo «quedan» si son pocas.
+    const [item] = catalog.products as Json[]
+    expect(item!.variants).toHaveLength(4)
+    expect(item!.variants.find((v: Json) => v.id === negra39Id)).toEqual({
+      id: negra39Id,
+      color: "negra",
+      size: "39",
+      priceCents: 12900,
+      listCents: 12900,
+      available: true,
+      left: null,
+    })
+    expect(item!.variants.filter((v: Json) => v.available)).toHaveLength(1)
+    expect(item!.colors.map((c: Json) => [c.value, c.photo])).toEqual([
+      ["blanca", null],
+      ["negra", null],
+    ])
     for (const secret of ["minPriceCents", '"stock":', "barcode", '"sku"', "u-rosa"])
       expect(text, secret).not.toContain(secret)
   })
@@ -161,4 +180,41 @@ describe("el catálogo público", () => {
     expect(second.status).toBe(429)
     expect(second.headers.get("retry-after")).toBe("60")
   })
+})
+
+it("el precio filtrado por talla solo cuenta las variantes que se pueden pedir", async () => {
+  const id = await create(storeId, "Zapatos con distinto precio", {
+    description: "*Ligeros* y cómodos",
+  })
+  const detail = await call("GET", `/api/stores/${storeId}/products/${id}`)
+  for (const variant of detail.json.product.variants as Json[]) {
+    const [color, size] = variant.optionValues
+    if (size === "38" && color === "blanca") {
+      // Más barata, pero agotada.
+      await db.ownerDb
+        .update(productVariant)
+        .set({ priceCents: 10500 })
+        .where(eq(productVariant.id, variant.id))
+      continue
+    }
+    if (size === "39")
+      await db.ownerDb
+        .update(productVariant)
+        .set({ priceCents: 11200 })
+        .where(eq(productVariant.id, variant.id))
+    await call("POST", `/api/stores/${storeId}/variants/${variant.id}/movements`, {
+      kind: "entry",
+      quantity: 2,
+    })
+  }
+  const response = await app.request(`${SERVER}/storefront/calzadosrosa`)
+  const catalog = (await response.json()) as Json
+  const item = catalog.products.find((p: Json) => p.id === id)
+  expect(item).toMatchObject({ priceCents: 11200, from: true, description: "Ligeros y cómodos" })
+  expect(item.sizePrices).toEqual(
+    expect.arrayContaining([
+      { size: "38", priceCents: 12900, listCents: 12900, from: false, sale: null },
+      { size: "39", priceCents: 11200, listCents: 11200, from: false, sale: null },
+    ]),
+  )
 })

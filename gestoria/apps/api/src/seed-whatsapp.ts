@@ -124,6 +124,22 @@ export async function seedDemoWhatsApp(tx: Db, storeId: string): Promise<void> {
     location: { latitude: -12.1391, longitude: -76.9919 },
   })
 
+  // Milagros: pregunta por un producto y Sofi le manda «Ver en la tienda», que abre la tienda con su compra.
+  const shoe = products.find((p) => p.name === "Zapatilla urbana")
+  if (shoe) {
+    const milagros = await chat("Milagros Paredes", "wa:51987555666", 12)
+    await say(milagros, 12, "customer", "Hola, ¿cuánto está la zapatilla urbana? Soy 38")
+    await say(
+      milagros,
+      11,
+      "sofi",
+      "¡Hola, Milagros! La Zapatilla urbana la tengo en negra y en blanca.",
+      {
+        storeLink: { productId: shoe.id },
+      },
+    )
+  }
+
   // María: un carrito de WhatsApp con algo agotado (tablero 05, pantalla D).
   const maria = await chat("María Torres", "wa:51987333444", 20)
   // La zapatilla blanca 38 se reconoce y pasa al carrito; el mocasín se agotó.

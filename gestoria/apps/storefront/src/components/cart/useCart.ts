@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { leaveArrival, onArrival, openArrival } from "../../lib/arrival"
 import {
   addLine,
   type CartDelivery,
@@ -7,9 +8,11 @@ import {
   type CartView,
   countOf,
   linesOf,
+  type PaymentOption,
+  samePayment,
   totalOf,
 } from "../../lib/cart"
-import { type CartState, EVENTS } from "../../lib/events"
+import { type CartState, EVENTS, type PersonDetail } from "../../lib/events"
 
 export interface Problem {
   code: string
@@ -77,10 +80,19 @@ export function useCart(link: string) {
     setLoaded(true)
   }, [])
 
+  const tell = useCallback(
+    (how: PersonDetail["how"]) =>
+      window.dispatchEvent(
+        new CustomEvent<PersonDetail>(EVENTS.person, { detail: { store: link, how } }),
+      ),
+    [link],
+  )
+
   const read = useCallback(async () => {
-    const data = await ask<CartView | { cart: null }>("/api/cart")
+    const data = await ask<(CartView | { cart: null }) & { expired?: boolean }>("/api/cart")
     keep(data.cart ? (data as CartView) : null)
-  }, [keep])
+    if (data.expired) tell("expired")
+  }, [keep, tell])
 
   const enqueue = useCallback(<T>(job: () => Promise<T>): Promise<T> => {
     const next = queue.current.then(job)
@@ -139,7 +151,7 @@ export function useCart(link: string) {
 
   const add = useCallback(
     (line: CartLineInput) =>
-      change("Agregando a tu carrito…", async () => {
+      change("Agregando a tu pedido…", async () => {
         if (!latest.current) await read()
         if (!latest.current) {
           keep(await ask<CartView>("/api/cart", { lines: [line] }))
@@ -161,28 +173,36 @@ export function useCart(link: string) {
 
   const edit = useCallback(
     (next: (lines: CartLineInput[]) => CartLineInput[]) =>
-      change("Guardando tu carrito…", () =>
+      change("Guardando tu pedido…", () =>
         put("lines", { lines: next(available(latest.current)) }),
       ),
     [change, put],
   )
 
   const saveDelivery = useCallback(
-    (delivery: CartDelivery) =>
-      change("Calculando el total…", () => put("delivery", delivery)),
+    (delivery: CartDelivery) => change("Calculando el total…", () => put("delivery", delivery)),
     [change, put],
   )
 
   const order = useCallback(
-    (paymentMethodId: string, paysWithCents: number | null) =>
-      change("Anotando tu pedido…", () =>
-        // D12: el total que ve ahora; si una oferta cambió antes de pedir, el servidor no pide a ciegas.
-        put("orders", {
-          paymentMethodId,
+    (review: CartView, payment: PaymentOption, paysWithCents: number | null) => {
+      const seen = review.cart
+      return change("Confirmando tu pedido…", async () => {
+        if (!seen.quote || !samePayment(review, latest.current))
+          throw {
+            code: "CART_CHANGED",
+            message: "Cambió tu pedido. Revisa el total.",
+            fields: {},
+          } satisfies Problem
+        await put("orders", {
+          paymentMethodId: payment.id,
           paysWithCents,
-          seenTotalCents: latest.current?.cart.quote?.totalCents ?? null,
-        }),
-      ),
+          seenTotalCents: seen.quote.totalCents,
+          seenAdvanceCents:
+            payment.collection === "on_delivery" ? seen.quote.onDeliveryAdvanceCents : null,
+        })
+      })
+    },
     [change, put],
   )
 
@@ -209,6 +229,38 @@ export function useCart(link: string) {
       }
     },
     [],
+  )
+
+  // Va en la misma fila que los cambios: si su primer toque es «Comprar ahora», primero se sabe de
+  // quién es la compra y después se agrega ahí.
+  useEffect(() => {
+    let stop = () => {}
+    const open = (token: string) =>
+      enqueue(async () => {
+        const result = await openArrival(token)
+        if (result === "unavailable") {
+          tell("offline")
+          return false
+        }
+        await read().catch(() => {})
+        // Volvió a tocar un botón que ya usó aquí: la sesión sigue y no hay nada que decirle.
+        if (result === "open") tell("open")
+        else if (!latest.current?.cart.person) tell("expired")
+        return true
+      })
+    stop = onArrival(open)
+    return () => stop()
+  }, [enqueue, read, tell])
+
+  const leave = useCallback(
+    () =>
+      enqueue(async () => {
+        if (!(await leaveArrival())) return false
+        await read().catch(() => {})
+        tell("left")
+        return true
+      }),
+    [enqueue, read, tell],
   )
 
   useEffect(() => {
@@ -248,6 +300,7 @@ export function useCart(link: string) {
     busy,
     problem,
     lastProblem,
+    leave,
     clearProblem: useCallback(() => {
       lastProblem.current = null
       setProblem(null)

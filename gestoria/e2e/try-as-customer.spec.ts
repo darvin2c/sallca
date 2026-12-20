@@ -12,7 +12,7 @@ import { ACCOUNT, API_PORT, STORE_ID, WEB, type Who } from "./environment"
  *   dice de dónde salió.
  * - «¿Me haces precio?»: el valor y una sola oferta, con su plazo; «Envío gratis» la acepta y Sofi
  *   anota el pedido de prueba.
- * - «Ver y pagar» abre el mismo carrito en la vitrina, con lo acordado y su reloj; «Pagar ahora»
+ * - «Ver y pagar» abre el mismo pedido en la vitrina, con lo acordado y su reloj; «Pagar ahora»
  *   dice «Pago de prueba: no se cobra»; al pagar, Sofi escribe una vez. El stock no se mueve.
  * - En el teléfono es un cajón, sin desborde. La vista previa: celular y web.
  * Las capturas van a `gestoria/e2e/capturas/`.
@@ -147,7 +147,7 @@ test.describe.configure({ mode: "serial" })
 
 let product = { id: "", negra38: "" }
 
-test("probar como clienta: la foto del color, la oferta, el carrito y el pago de prueba", async ({
+test("probar como clienta: la foto del color, la oferta, su pedido y el pago de prueba", async ({
   page,
 }) => {
   await as("rosa")
@@ -186,15 +186,15 @@ test("probar como clienta: la foto del color, la oferta, el carrito y el pago de
   await expect(chat.getByText(/te consigo el envío gratis/)).toBeVisible({ timeout: 20_000 })
   await shot(page, "probar-chat-oferta-1440")
 
-  // La acepta: Sofi anota el pedido de prueba, con su tarjeta del carrito.
+  // La acepta: Sofi anota el pedido de prueba, con su tarjeta del pedido.
   await panel.getByRole("button", { name: "Envío gratis" }).click()
   await expect(chat.getByText(/quedó anotado: S\/ 119, con el envío gratis/)).toBeVisible({
     timeout: 20_000,
   })
   await chat.getByRole("button", { name: "Ver y pagar" }).click()
 
-  // El mismo carrito en la vitrina: lo acordado con su reloj.
-  const cart = panel.getByRole("dialog", { name: "Tu carrito" })
+  // El mismo pedido en la vitrina: lo acordado con su reloj.
+  const cart = panel.getByRole("dialog", { name: "Tu pedido" })
   await expect(cart.getByText("Envío gratis acordado con Sofi")).toBeVisible()
   await expect(cart.getByText(/^\d{2}:\d{2}:\d{2}$/)).toBeVisible()
   await shot(page, "probar-vitrina-carrito-1440")
@@ -205,7 +205,7 @@ test("probar como clienta: la foto del color, la oferta, el carrito y el pago de
   // Los medios de la tienda para pagar ya, no unos fijos.
   await expect(pay.getByRole("button", { name: "Pagar con Tarjeta" })).toHaveCount(0)
   await pay.getByRole("button", { name: "Pagar con Yape de la prueba" }).click()
-  const order = panel.getByRole("dialog", { name: "Tu pedido" })
+  const order = panel.getByRole("dialog", { name: /^Pedido / })
   await expect(order.getByText("Pagaste")).toBeVisible({ timeout: 20_000 })
   await shot(page, "probar-vitrina-pedido-1440")
 
@@ -218,7 +218,7 @@ test("probar como clienta: la foto del color, la oferta, el carrito y el pago de
   await noSideScroll(page)
 })
 
-test("la vitrina anuncia lo de la variante elegida y su carrito cobra lo que arma el servidor", async ({
+test("la vitrina anuncia lo de la variante elegida y su pedido cobra lo que arma el servidor", async ({
   page,
 }) => {
   await as("rosa")
@@ -252,26 +252,24 @@ test("la vitrina anuncia lo de la variante elegida y su carrito cobra lo que arm
       .click()
 
     // La negra sin talla: la promoción es solo de la 39, así que la foto no lleva «−30 %».
-    await panel.getByRole("radio", { name: "negra" }).click()
-    await expect(panel.getByText("−30 %")).toHaveCount(0)
-    await expect(
-      panel.getByText(/¡Cyber! 30 % menos en la 39 hasta el 8 de diciembre/),
-    ).toBeVisible()
+    await panel.getByRole("radio", { name: "negra" }).check({ force: true })
+    await expect(panel.getByText(/^[−-]30\s?%/)).toHaveCount(0)
+    await expect(panel.getByText(/Cyber en talla 39 · Hasta el 8 de diciembre/)).toBeVisible()
     // En la 39 sí, y ahí no se anuncia «2 o más» (ya cuesta menos).
     await panel.getByRole("button", { name: "Talla 39" }).click()
-    await expect(panel.getByText("−30 %")).toBeVisible()
+    await expect(panel.getByText(/^[−-]30\s?%/)).toBeVisible()
     await expect(panel.getByText(/2 o más/)).toHaveCount(0)
     // En la 38: «2 o más: S/ 110», sobre su precio.
     await panel.getByRole("button", { name: "Talla 38" }).click()
-    await expect(panel.getByText("−30 %")).toHaveCount(0)
+    await expect(panel.getByText(/^[−-]30\s?%/)).toHaveCount(0)
     await expect(panel.getByText("2 o más: S/ 110 cada uno")).toBeVisible()
     await shot(page, "probar-vitrina-variante-1440")
 
-    // Dos pares de la 38: el carrito dice lo que arma el servidor (2 × 110 + 10 de envío).
-    await panel.getByRole("button", { name: "Agregar al carrito" }).first().click()
-    await panel.getByRole("button", { name: "Agregar al carrito" }).first().click()
-    await panel.getByRole("button", { name: /^Tu carrito, 2/ }).click()
-    const cart = panel.getByRole("dialog", { name: "Tu carrito" })
+    // Dos pares de la 38: el pedido dice lo que arma el servidor (2 × 110 + 10 de envío).
+    await panel.getByRole("button", { name: "Agregar al pedido" }).first().click()
+    await panel.getByRole("button", { name: "Agregar al pedido" }).first().click()
+    await panel.getByRole("button", { name: /^Ver tu pedido, 2/ }).click()
+    const cart = panel.getByRole("dialog", { name: "Tu pedido" })
     const payNow = cart.getByRole("button", { name: /^Pagar ahora/ })
     await expect(payNow).toHaveText("Pagar ahora · S/ 230")
     await expect(cart.getByText("S/ 220")).toBeVisible()
@@ -288,11 +286,9 @@ test("la vitrina anuncia lo de la variante elegida y su carrito cobra lo que arm
       (shown.store.payNow as { name: string }[]).map((m) => `Pagar con ${m.name}`),
     )
     await pay.getByRole("button", { name: "Pagar con Yape de la prueba" }).click()
-    await expect(panel.getByRole("dialog", { name: "Tu pedido" }).getByText("Pagaste")).toBeVisible(
-      {
-        timeout: 20_000,
-      },
-    )
+    await expect(panel.getByRole("dialog", { name: /^Pedido / }).getByText("Pagaste")).toBeVisible({
+      timeout: 20_000,
+    })
 
     // El pedido de prueba no entra a Pedidos y el servidor no lo deja salir.
     const conversation = await page.evaluate(
@@ -373,4 +369,16 @@ test("en el teléfono la prueba es un cajón, y la vista previa muestra celular 
     .click()
   await expect(preview.getByRole("heading", { name: "Zapatilla de tela", level: 1 })).toBeVisible()
   await shot(page, "vista-previa-web-1440")
+
+  // La foto grande cabe en su ventana y deja libre la ✕ (tomaba el recorte de la foto de la ficha).
+  await preview
+    .getByRole("button", { name: /^Ampliar la foto/ })
+    .first()
+    .click()
+  const large = preview.getByRole("dialog", { name: "Zapatilla de tela" })
+  const close = large.getByRole("button", { name: "Cerrar" })
+  const [photo, x] = [await large.getByRole("img").boundingBox(), await close.boundingBox()]
+  expect(photo?.y ?? 0).toBeGreaterThanOrEqual((x?.y ?? 0) + (x?.height ?? 0))
+  await close.click()
+  await expect(large).toHaveCount(0)
 })

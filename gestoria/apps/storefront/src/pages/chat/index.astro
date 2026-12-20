@@ -7,7 +7,7 @@
 import "@gestoria/app/storefront/frames"
 import ChatComposer from "../../components/ChatComposer.astro"
 import { API_ORIGIN, withVisitor } from "../../lib/origin"
-import { CHAT_COOKIE, CHAT_COOKIE_OPTIONS, CHAT_SECRET } from "../../lib/private-chat"
+import { dropSession, readSession } from "../../lib/private-chat"
 import { storeOf } from "../../lib/store"
 
 export const prerender = false
@@ -26,7 +26,7 @@ headers.set("X-Robots-Tag", "noindex, nofollow")
 headers.set("Content-Security-Policy", "frame-ancestors 'none'; form-action 'self'")
 
 const link = storeOf(Astro.url.hostname, import.meta.env.DEV)
-const session = Astro.cookies.get(CHAT_COOKIE)?.value
+const session = readSession(Astro, import.meta.env.DEV)
 const problem = Astro.url.searchParams.get("link")
 let history: History | null = null
 let message =
@@ -37,7 +37,7 @@ let message =
       : ""
 
 if (!link) Astro.response.status = 404
-else if (session && CHAT_SECRET.test(session)) {
+else if (session) {
   try {
     const response = await withVisitor(fetch, Astro.request)(
       new URL(`/public/stores/${link}/chat/history`, API_ORIGIN),
@@ -48,7 +48,7 @@ else if (session && CHAT_SECRET.test(session)) {
     )
     if (response.ok) history = (await response.json()) as History
     else if (response.status === 401) {
-      Astro.cookies.delete(CHAT_COOKIE, CHAT_COOKIE_OPTIONS)
+      dropSession(Astro, import.meta.env.DEV)
       message ||= "Tu acceso a la conversación terminó."
     } else {
       Astro.response.status = 503

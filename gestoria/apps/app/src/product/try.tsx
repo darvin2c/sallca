@@ -29,8 +29,8 @@ import {
 import { shrinkPhoto } from "../parts"
 import { ChatPhone } from "../storefront/chat"
 import { PhoneFrame } from "../storefront/frames"
-import { ProductPhone } from "../storefront/product"
 import { type SheetKind, Sheets } from "../storefront/sheets"
+import { ProductPhone } from "../storefront/shop-product"
 import { useProductSheetContext } from "./context"
 import { goTo, SofiDot } from "./parts"
 
@@ -228,6 +228,21 @@ function useClientTest({
   })
   // Una cotización de otro carrito (mientras llega la nueva) no da total: no se muestra uno que cambia.
   const quoteFresh = quote.data ?? null
+
+  /** Lo que agrega desde la vitrina; con un pedido por pagar, se ve ese. */
+  const want = (variantId: string, quantity: number) => {
+    if (openOrder) {
+      setSheet("carrito")
+      return
+    }
+    setLines((now) =>
+      now.some((l) => l.variantId === variantId)
+        ? now.map((l) =>
+            l.variantId === variantId ? { ...l, quantity: Math.min(20, l.quantity + quantity) } : l,
+          )
+        : [...now, { variantId, quantity }],
+    )
+  }
 
   const begin = async () => {
     if (conversationId) return conversationId
@@ -528,20 +543,10 @@ function useClientTest({
                 page={page}
                 choice={choice}
                 onChoose={choose}
-                onWant={(variantId) => {
-                  if (openOrder) {
-                    setSheet("carrito")
-                    return
-                  }
-                  setLines((now) =>
-                    now.some((l) => l.variantId === variantId)
-                      ? now.map((l) =>
-                          l.variantId === variantId
-                            ? { ...l, quantity: Math.min(20, l.quantity + 1) }
-                            : l,
-                        )
-                      : [...now, { variantId, quantity: 1 }],
-                  )
+                onWant={want}
+                onBuy={(variantId, quantity) => {
+                  want(variantId, quantity)
+                  setSheet("carrito")
                 }}
                 cart={{
                   count,

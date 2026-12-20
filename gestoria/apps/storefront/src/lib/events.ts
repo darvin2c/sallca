@@ -19,7 +19,18 @@ export const EVENTS = {
   cartState: "gestoria:storefront:cart-state",
   cartLive: "gestoria:storefront:cart-live",
   ready: "gestoria:storefront:ready",
+  /** Cambió de quién es la compra: llegó desde su WhatsApp o dijo que no es ella. */
+  person: "gestoria:storefront:person",
 } as const
+
+export interface PersonDetail {
+  store: string
+  /**
+   * `open`: ya se sabe de quién es. `left`: dijo que no es ella. `expired`: su enlace venció.
+   * `offline`: no se pudo abrir y se vuelve a intentar con el siguiente toque.
+   */
+  how: "open" | "left" | "expired" | "offline"
+}
 
 export interface AddDetail {
   store: string
@@ -33,20 +44,17 @@ export interface AddDetail {
   /** El precio que se vio: informa, no manda. Quien arma el pedido cotiza en el servidor. */
   unitCents: number
   currency: string
-  /** Si debe abrir el carrito de inmediato en vez de mostrar la hoja «Agregado». */
+  /** «Comprar ahora»: agrega y sigue con la entrega. */
   openCart?: boolean
 }
 
 export interface AddedResultDetail {
   store: string
   ok: boolean
+  openCart: boolean
   productName: string
-  size: string | null
-  totalCents: number | null
-  holdHours: number
-  /** El total todavía no lleva el envío: falta elegir el distrito o la zona. */
-  deliveryPending: boolean
-  free: FreeNote | null
+  variantName: string | null
+  quantity: number
   problem: string | null
 }
 
@@ -59,6 +67,8 @@ export interface ChatDetail {
   size: string | null
   /** Mensaje inicial opcional (p. ej. rescate «No sé mi talla»). */
   prompt?: string | null
+  /** El mensaje ya está completo (una pregunta sugerida): se manda sin otro toque. */
+  send?: boolean
 }
 
 export interface CartDetail {
@@ -94,8 +104,8 @@ export interface CartLiveDetail {
   totalCents: number | null
   currency: string
   cartOpen: boolean
-  holdHours: number
   heldUntil: string | null
+  heldUntilText: string | null
   customerName: string | null
   orderCode: string | null
   orderUrl: string | null

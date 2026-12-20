@@ -61,6 +61,7 @@ import {
   storeAgent,
   storeAgentAnswer,
   storeDeliveryMethod,
+  storefrontCart,
   storeOnDeliveryPolicy,
   storePaymentLink,
   storePaymentMethod,
@@ -68,6 +69,7 @@ import {
 } from "@gestoria/db"
 import { startTestDb } from "@gestoria/db/testing"
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
+import { WEB_CHANNEL_ACTOR } from "../agent.js"
 import { plainZone, proposeZones } from "../delivery.js"
 import type { LinkAdapter } from "../payment-link.js"
 import { DEMO_POLICIES, faultDaysCopy, policyColumns } from "../return-policy.js"
@@ -145,6 +147,16 @@ interface Case {
   /** Lo que ya dijo de las promociones en esta conversación (un mensaje suyo y su fila). */
   priorConsent?: { state: "yes" | "no" | "unsubscribed"; text: string }
   brief?: CaseBrief
+  /** Lo que ya puso en su pedido desde la tienda, y la entrega que escribió ahí. */
+  cart?: {
+    takes: [string, string]
+    delivery?: { district: string; address: string; name: string; phone: string }
+  }
+  /**
+   * Lo que habló antes por WhatsApp; los turnos los escribe desde la tienda que abrió con un
+   * mensaje (`storeOnly`): ahí Sofi no lee lo de WhatsApp.
+   */
+  storeAfter?: { author: "customer" | "sofi"; text: string }[]
   turns: string[]
   expected: Expect
 }
@@ -822,6 +834,55 @@ async function writtenCampaign(
   return row!.id
 }
 
+/** El pedido que armó en la tienda (`storefront-session.ts`): el de esta misma conversación. */
+async function cartFromStore(
+  owner: Db,
+  storeId: string,
+  conversationId: string,
+  cart: NonNullable<Case["cart"]>,
+) {
+  const [variant] = await owner
+    .select({ id: productVariant.id })
+    .from(productVariant)
+    .where(
+      and(
+        eq(productVariant.storeId, storeId),
+        sql`${productVariant.optionValues} = ${`{${cart.takes.join(",")}}`}::text[]`,
+      ),
+    )
+  const [method] = await owner
+    .select({ id: storeDeliveryMethod.id })
+    .from(storeDeliveryMethod)
+    .where(
+      and(
+        eq(storeDeliveryMethod.storeId, storeId),
+        eq(storeDeliveryMethod.type, "DeliveryModeOwnFleet"),
+      ),
+    )
+  if (!variant || !method) throw new Error(`El banco no tiene ${cart.takes.join(" ")} o su reparto`)
+  await owner.insert(storefrontCart).values({
+    storeId,
+    conversationId,
+    keyHash: randomBytes(32).toString("hex"),
+    lines: [{ variantId: variant.id, quantity: 1 }],
+    delivery: cart.delivery
+      ? {
+          deliveryMethodId: method.id,
+          zone: null,
+          district: cart.delivery.district,
+          address: cart.delivery.address,
+          agency: "",
+          destination: "",
+          pickupName: "",
+          pickupDocument: "",
+          customerName: cart.delivery.name,
+          customerPhone: cart.delivery.phone,
+          notes: "",
+        }
+      : null,
+  })
+}
+
 async function runCase(
   appDb: Db,
   owner: Db,
@@ -893,6 +954,16 @@ async function runCase(
       createdAt: at,
     })
   }
+  if (item.cart) await cartFromStore(owner, storeId, conversationId, item.cart)
+  for (const said of item.storeAfter ?? [])
+    await owner.insert(conversationMessage).values({
+      storeId,
+      conversationId,
+      author: said.author,
+      text: said.text,
+      ...(said.author === "sofi" ? { delivery: "unsent" as const } : {}),
+      actorUserId: "banco",
+    })
   const briefId = item.brief
     ? await writtenCampaign(owner, storeId, conversationId, record!.id, item.brief)
     : null
@@ -908,7 +979,8 @@ async function runCase(
       conversationId,
       author: "customer",
       text,
-      actorUserId: "banco",
+      actorUserId: item.storeAfter ? WEB_CHANNEL_ACTOR : "banco",
+      ...(item.storeAfter ? { detail: { storeOnly: true } } : {}),
     })
     await owner
       .update(conversation)

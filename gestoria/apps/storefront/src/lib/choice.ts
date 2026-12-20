@@ -11,14 +11,21 @@ export function choiceOf(page: Showcase, params: URLSearchParams, first: Choice)
     const asked = params.get(key)
     return asked ? (values.find((v) => same(v, asked)) ?? null) : null
   }
-  return {
-    color:
-      find(
-        page.product.colors.map((c) => c.value),
-        "color",
-      ) ?? first.color,
-    size: find(page.product.sizes, "size") ?? first.size,
+  const size = find(page.product.sizes, "size") ?? first.size
+  const color = find(
+    page.product.colors.map((c) => c.value),
+    "color",
+  )
+  // La talla abre el precio «desde» del catálogo. Si empatan, se conserva el color inicial.
+  if (size && !color) {
+    const available = page.product.variants.filter((v) => v.available && v.size === size)
+    let best = available.find((v) => v.color === first.color)
+    for (const v of available) {
+      if (!best || v.priceCents < best.priceCents) best = v
+    }
+    if (best) return { color: best.color, size }
   }
+  return { color: color ?? first.color, size }
 }
 
 export function choiceQuery(choice: Choice): string {

@@ -1,39 +1,44 @@
 import { money } from "@gestoria/app/money"
 import {
   type Choice,
-  mediaFor,
+  coverPhoto,
   type Showcase,
   shownPrice,
   variantOf,
 } from "@gestoria/app/storefront/lib"
-import { VpProductOptions, VpSheet, VpSofiBubble } from "@gestoria/app/storefront/product"
+import { VpSheet } from "@gestoria/app/storefront/product"
+import { Counter, focusSizes, ShopOptions } from "@gestoria/app/storefront/shop"
 import { ShoppingBag } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { type CartLineView, centsOf, MAX_QUANTITY, type PaymentOption } from "../../lib/cart"
+import { type CartLineView, type limitFor, MAX_QUANTITY } from "../../lib/cart"
 import { cleanRuc, type InvoiceDraft, isValidRuc, validateInvoiceForm } from "../../lib/invoice"
 
-function cn(...parts: (string | false | null | undefined)[]) {
-  return parts.filter(Boolean).join(" ")
-}
-
-/** Hoja «Cambiar» al tocar «Cambiar» en una línea del carrito (`vitrina.src.html` líneas 605-609). */
+/** Hoja «Cambiar» al tocar «Cambiar» en una línea del pedido (`vitrina.src.html` líneas 605-609). */
 export function ChangeItemSheet({
   line,
+  otherUnits,
+  limit,
   page,
   currency,
   busy,
   onClose,
   onSave,
+  onEdit,
   onRemove,
+  error,
   onChat,
 }: {
   line: CartLineView
+  otherUnits: number
+  limit: ReturnType<typeof limitFor>
   page: Showcase | undefined
   currency: string
   busy: boolean
   onClose: () => void
   onSave: (toVariantId: string, quantity: number) => void
+  onEdit: () => void
   onRemove: () => void
+  error?: string
   onChat: () => void
 }) {
   const currentVariant = page?.product.variants.find((v) => v.id === line.variantId)
@@ -55,15 +60,15 @@ export function ChangeItemSheet({
   }, [page, line.variantId, line.quantity])
 
   const picked = page ? variantOf(page, choice) : undefined
-  const shown = page ? shownPrice(page, choice) : null
-  const photo = page ? mediaFor(page, choice.color).photos[0]?.thumbnail : null
+  const shown = page ? shownPrice(page, choice, quantity + otherUnits) : null
+  const photo = page ? coverPhoto(page.media, choice.color)?.thumbnail : null
   const unitCents = shown?.priceCents ?? line.unitCents ?? 0
-  // La misma variante se puede dejar como está, salvo que se haya agotado estando en el carrito.
+  // La misma variante se puede dejar como está, salvo que se haya agotado estando en el pedido.
   const keeps = (id: string) => id === line.variantId && line.problem?.code !== "sold_out"
-  const ready = page ? Boolean(picked && (picked.available || keeps(picked.id))) : true
+  const full = picked?.available && limit(picked) === 0
 
   return (
-    <VpSheet title="Cambiar" onClose={onClose}>
+    <VpSheet title="Cambiar" busy={busy} onClose={onClose}>
       <div className="mini">
         {photo ? (
           <img src={photo} alt="" />
@@ -74,17 +79,24 @@ export function ChangeItemSheet({
         )}
         <div>
           <h1>{line.productName ?? "Producto"}</h1>
-          {unitCents > 0 ? <span className="vp-price">{money(unitCents, currency)}</span> : null}
+          {unitCents > 0 ? (
+            <span className="vp-price">
+              {money(unitCents, currency)}
+              {quantity > 1 ? " c/u" : ""}
+            </span>
+          ) : null}
         </div>
       </div>
 
       {page ? (
-        <VpProductOptions
+        <ShopOptions
           page={page}
           choice={choice}
           quantity={quantity}
           onChoose={setChoice}
           onQuantity={setQuantity}
+          onEdit={onEdit}
+          limit={limit}
           onChat={() => {
             onClose()
             onChat()
@@ -92,43 +104,34 @@ export function ChangeItemSheet({
           sizesRef={sizesRef}
         />
       ) : (
-        <div className="cab">
-          <p className="t">Cantidad</p>
-          <div className="cant" role="group" aria-label="Cantidad">
-            <button
-              type="button"
-              disabled={quantity <= 1}
-              aria-label="Quitar uno"
-              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-            >
-              −
-            </button>
-            <b>{quantity}</b>
-            <button
-              type="button"
-              disabled={quantity >= MAX_QUANTITY}
-              aria-label="Agregar uno"
-              onClick={() => setQuantity((q) => Math.min(MAX_QUANTITY, q + 1))}
-            >
-              +
-            </button>
-          </div>
+        <div className="sh-count">
+          <b>Cantidad</b>
+          <Counter
+            quantity={quantity}
+            onQuantity={(next) => {
+              onEdit()
+              setQuantity(next)
+            }}
+            max={MAX_QUANTITY}
+          />
         </div>
       )}
 
+      {error ? (
+        <p role="alert" className="mal">
+          {error}
+        </p>
+      ) : null}
       <div className="pie">
         <button
           type="button"
-          className={cn("vp-btn", !ready && "floja")}
-          disabled={busy}
+          className="sh-main"
+          disabled={busy || full}
           onClick={() => {
             if (page) {
               if (!picked || (!picked.available && !keeps(picked.id))) {
                 const box = sizesRef.current
-                if (box) {
-                  box.scrollIntoView({ behavior: "smooth", block: "center" })
-                  box.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus()
-                }
+                if (box) focusSizes(box)
                 return
               }
               onSave(picked.id, quantity)
@@ -137,121 +140,12 @@ export function ChangeItemSheet({
             }
           }}
         >
-          Guardar cambio
+          Guardar cambios
         </button>
-        <button type="button" className="quitar" disabled={busy} onClick={onRemove}>
+        <button type="button" className="sh-link" disabled={busy} onClick={onRemove}>
           Quitar del pedido
         </button>
       </div>
-    </VpSheet>
-  )
-}
-
-export const ABANDON_REASONS = [
-  "Está caro",
-  "No sé mi talla",
-  "Lo compro después",
-  "Ya no lo necesito",
-] as const
-export type AbandonReason = (typeof ABANDON_REASONS)[number]
-
-/** Paso 1 de «Ya no lo quiero»: elegir motivo (`vitrina.src.html` línea 613). */
-export function WhyLeaveSheet({
-  onSelect,
-  onClose,
-}: {
-  onSelect: (reason: AbandonReason) => void
-  onClose: () => void
-}) {
-  return (
-    <VpSheet title="¿Por qué ya no lo quieres?" onClose={onClose}>
-      <p className="vp-muted">Así Sofi te ayuda mejor. Nada se cobra.</p>
-      <div className="chips2">
-        {ABANDON_REASONS.map((reason) => (
-          <button key={reason} type="button" onClick={() => onSelect(reason)}>
-            {reason}
-          </button>
-        ))}
-      </div>
-    </VpSheet>
-  )
-}
-
-/** Paso 2 de «Ya no lo quiero»: rescate de Sofi (`vitrina.src.html` líneas 614-615). */
-export function RescueSheet({
-  reason,
-  hasOnDelivery,
-  untilText,
-  returnHeadline,
-  busy,
-  onAction,
-  onRelease,
-  onClose,
-}: {
-  reason: AbandonReason
-  hasOnDelivery: boolean
-  untilText: string | null
-  returnHeadline?: string | null
-  busy: boolean
-  onAction: (action: "on_delivery" | "catalog" | "sofi" | "stay") => void
-  onRelease: () => void
-  onClose: () => void
-}) {
-  const config: Record<
-    AbandonReason,
-    { text: string; actions: { label: string; id: "on_delivery" | "catalog" | "sofi" | "stay" }[] }
-  > = {
-    "Está caro": {
-      text: hasOnDelivery
-        ? "Te entiendo. Puedes pagar al recibir o mirar otras opciones de la tienda."
-        : "Te entiendo. Si quieres, mira otras opciones de la tienda o pregúntame.",
-      actions: [
-        ...(hasOnDelivery ? [{ label: "Pagar al recibir", id: "on_delivery" as const }] : []),
-        { label: "Ver otros productos", id: "catalog" },
-      ],
-    },
-    "No sé mi talla": {
-      text: `¡Te ayudo! Cuéntame qué talla usas normalmente.${returnHeadline ? ` Si no te queda: ${returnHeadline.toLowerCase()}.` : ""}`,
-      actions: [{ label: "Preguntarle a Sofi", id: "sofi" }],
-    },
-    "Lo compro después": {
-      text: untilText
-        ? `Claro. Te lo separo hasta ${untilText}; después tu carrito queda guardado en este navegador.`
-        : "Claro. Tu carrito queda guardado en este navegador para cuando quieras volver.",
-      actions: [{ label: "Seguir con mi compra", id: "stay" }],
-    },
-    "Ya no lo necesito": {
-      text: "Entendido. Si cambias de opinión, tu carrito queda guardado.",
-      actions: [],
-    },
-  }
-  const current = config[reason]
-  return (
-    <VpSheet title="Antes de irte" onClose={onClose}>
-      <VpSofiBubble mood="determined">{current.text}</VpSofiBubble>
-      {current.actions.length > 0 ? (
-        <div className="vp-col" style={{ gap: 8 }}>
-          {current.actions.map((act) => (
-            <button
-              key={act.id}
-              type="button"
-              className="vp-btn line"
-              onClick={() => onAction(act.id)}
-            >
-              {act.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <button
-        type="button"
-        className="vp-link"
-        style={{ color: "var(--ink2)" }}
-        disabled={busy}
-        onClick={onRelease}
-      >
-        {busy ? "Liberando…" : "Igual, libéralo"}
-      </button>
     </VpSheet>
   )
 }
@@ -322,9 +216,9 @@ export function InvoiceSheet({
   }
 
   return (
-    <VpSheet title="Datos para tu factura" onClose={onClose}>
+    <VpSheet title="Datos para tu factura" onClose={onClose} busy={saving}>
       {maskedHint && !initial ? (
-        <p className="vp-muted">
+        <p className="sh-plain">
           Tienes guardados los datos del RUC {maskedHint.taxId}. Escribe solo lo que quieras cambiar
           o deja vacío para usar esos mismos.
         </p>
@@ -349,7 +243,7 @@ export function InvoiceSheet({
           </span>
         ) : null}
         {rucNotice ? (
-          <span className="vp-muted" role="status">
+          <span className="sh-plain" role="status">
             {rucNotice}
           </span>
         ) : null}
@@ -413,7 +307,7 @@ export function InvoiceSheet({
 
       <button
         type="button"
-        className="vp-btn"
+        className="sh-main"
         disabled={saving}
         onClick={() => {
           const found = validateInvoiceForm(form, Boolean(maskedHint))
@@ -430,126 +324,6 @@ export function InvoiceSheet({
         }}
       >
         {saving ? "Guardando…" : "Guardar datos"}
-      </button>
-    </VpSheet>
-  )
-}
-
-/** Hoja «Otras formas de pagar» (`vitrina.src.html` líneas 619-622). */
-export function OtherPaymentsSheet({
-  methods,
-  initialMethodId,
-  deliveryType,
-  currency,
-  busy,
-  error,
-  onConfirm,
-  onClose,
-}: {
-  methods: PaymentOption[]
-  initialMethodId?: string | null
-  deliveryType?: string
-  currency: string
-  busy: boolean
-  error?: string | null
-  onConfirm: (method: PaymentOption, paysWithCents: number | null) => void
-  onClose: () => void
-}) {
-  const [selectedId, setSelectedId] = useState(
-    () => methods.find((m) => m.id === initialMethodId)?.id ?? methods[0]?.id ?? "",
-  )
-  const [paysWith, setPaysWith] = useState("")
-  const [paysError, setPaysError] = useState<string | null>(null)
-  const chosen = methods.find((m) => m.id === selectedId) ?? methods[0]
-  const isCash = chosen?.kind === "cash" && chosen.collection === "on_delivery"
-  const subtitleOf = (m: PaymentOption) => {
-    if (m.collection === "on_delivery") {
-      return deliveryType === "OnSitePickup" ? "Pagas al recoger" : "Pagas al recibir"
-    }
-    if (m.kind === "transfer") return "Subes la constancia"
-    return "Subes la captura"
-  }
-  const noteOf = (m: PaymentOption | undefined) => {
-    if (!m) return ""
-    if (m.collection === "on_delivery") {
-      return deliveryType === "OnSitePickup"
-        ? "Al pedir, queda separado para que recojas y pagues en la tienda."
-        : "Pagas al recibir tu pedido."
-    }
-    if (m.kind === "transfer") {
-      return "Transfieres y subes la constancia, en foto o PDF. Nada se entrega sin el total pagado."
-    }
-    return `Pagas con ${m.name} y subes la captura. Nada se entrega sin el total pagado.`
-  }
-
-  return (
-    <VpSheet title="Otras formas de pagar" onClose={onClose}>
-      {methods.map((m) => {
-        const on = m.id === chosen?.id
-        return (
-          <button
-            key={m.id}
-            type="button"
-            className={cn("vp-op", on && "on")}
-            onClick={() => {
-              setSelectedId(m.id)
-              setPaysError(null)
-            }}
-          >
-            <i aria-hidden="true" />
-            <span>
-              <b>{m.name}</b>
-              <span className="vp-muted">{subtitleOf(m)}</span>
-            </span>
-          </button>
-        )
-      })}
-
-      {isCash ? (
-        <label className="vp-field" htmlFor="f-cambio">
-          ¿Con cuánto vas a pagar? (opcional)
-          <input
-            id="f-cambio"
-            inputMode="decimal"
-            maxLength={10}
-            placeholder="Ej. 200"
-            value={paysWith}
-            onChange={(e) => {
-              setPaysWith(e.target.value)
-              setPaysError(null)
-            }}
-          />
-          {paysError ? (
-            <span className="mal" role="alert">
-              {paysError}
-            </span>
-          ) : null}
-        </label>
-      ) : null}
-
-      {chosen ? <p className="vp-muted">{noteOf(chosen)}</p> : null}
-
-      {error ? (
-        <p className="mal" role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      <button
-        type="button"
-        className="vp-btn"
-        disabled={busy || !chosen}
-        onClick={() => {
-          if (!chosen) return
-          const cents = isCash && paysWith.trim() ? centsOf(paysWith, currency) : null
-          if (isCash && paysWith.trim() && cents === null) {
-            setPaysError("Escribe solo el monto")
-            return
-          }
-          onConfirm(chosen, cents)
-        }}
-      >
-        {busy ? "Anotando tu pedido…" : "Continuar"}
       </button>
     </VpSheet>
   )

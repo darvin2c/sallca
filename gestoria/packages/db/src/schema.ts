@@ -6444,8 +6444,8 @@ export const storefrontChat = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     storeId: uuid("store_id").notNull(),
     conversationId: uuid("conversation_id").notNull(),
-    /** El pedido por el que Sofi lo emitió. */
-    orderId: uuid("order_id").notNull(),
+    /** El pedido por el que Sofi lo emitió. Sin pedido: el botón «Ver en la tienda» de un mensaje. */
+    orderId: uuid("order_id"),
     tokenHash: text("token_hash").notNull().unique("storefront_chat_token_hash_key"),
     expiresAt: timestamp("expires_at", { withTimezone: true })
       .notNull()
@@ -6453,6 +6453,8 @@ export const storefrontChat = pgTable(
     redeemedAt: timestamp("redeemed_at", { withTimezone: true }),
     sessionHash: text("session_hash").unique("storefront_chat_session_hash_key"),
     sessionExpiresAt: timestamp("session_expires_at", { withTimezone: true }),
+    /** Lo que sumó al pedido el navegador que lo abrió: si dice «No soy yo», vuelve a él. */
+    brought: jsonb("brought").$type<StorefrontCartLine[]>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

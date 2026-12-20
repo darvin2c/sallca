@@ -2,9 +2,13 @@
  * El carrito pasa por el mismo dominio de la tienda: la clave la guarda el navegador en una cookie
  * que ningún script lee, y solo el servidor de la vitrina la manda a la API
  * (`apps/api/src/storefront-cart-routes.ts`). La página recibe el carrito, nunca la clave.
+ *
+ * Quien llegó desde su WhatsApp tiene una sesión (`private-chat.ts`): su carrito es el de esa
+ * conversación, el mismo en el que pone Sofi. Sin sesión, o si terminó, el de este navegador.
  */
 import type { APIContext } from "astro"
 import { API_ORIGIN, withVisitor } from "./origin"
+import { dropSession, readSession } from "./private-chat"
 import { POST_COOKIE, withPost } from "./promo"
 import { storeOf } from "./store"
 
@@ -66,6 +70,9 @@ export function save(context: Context, { id, key }: CartKey, local = false) {
   context.cookies.set(name, `${id}.${key}`, { ...options, maxAge: MAX_AGE })
 }
 
+/** El carrito de la conversación de la sesión (`CHAT_CART` en la API). */
+const chatCart = (session: string): CartKey => ({ id: "chat", key: session })
+
 async function call(path: string, init: RequestInit, send: typeof fetch) {
   const response = await send(new URL(path, API_ORIGIN), {
     ...init,
@@ -90,8 +97,25 @@ export async function readCart(
   const link = storeOf(context.url.hostname, local)
   if (!link) return failed(404, "NOT_FOUND", "No encontramos esa tienda.")
   const { name: cookieName, options: cookieOptions } = cookieJar(context, local)
+  const session = readSession(context, local)
+  // Su enlace venció mientras miraba: se le dice, no aparece un pedido vacío sin explicación.
+  let expired: true | undefined
+  if (session)
+    try {
+      const { id, key } = chatCart(session)
+      const { response, data } = await call(
+        `/public/stores/${link}/carts/${id}`,
+        { headers: { Authorization: `Bearer ${key}` } },
+        send,
+      )
+      if (response.status !== 401) return reply(response.status, data)
+      dropSession(context, local)
+      expired = true
+    } catch {
+      return unavailable()
+    }
   const held = readHeldCart(context, local)
-  if (!held) return reply(200, { cart: null })
+  if (!held) return reply(200, { cart: null, expired })
   try {
     const { response, data } = await call(
       `/public/stores/${link}/carts/${held.id}`,
@@ -101,11 +125,11 @@ export async function readCart(
     // Solo la respuesta de la API de que no existe lo olvida; una caída no.
     if (response.status === 404 && data.error?.code === "NOT_FOUND") {
       context.cookies.delete(cookieName, cookieOptions)
-      return reply(200, { cart: null })
+      return reply(200, { cart: null, expired })
     }
     // Se renueva mientras se usa.
     if (response.ok) save(context, held, local)
-    return reply(response.status, data)
+    return reply(response.status, expired ? { ...data, expired } : data)
   } catch {
     return unavailable()
   }
@@ -134,14 +158,15 @@ export async function writeCart(
   const link = storeOf(context.url.hostname, local)
   if (!link) return failed(404, "NOT_FOUND", "No encontramos esa tienda.")
   if (context.request.headers.get("origin") !== context.url.origin)
-    return failed(403, "FORBIDDEN", "Abre el carrito desde la web de la tienda.")
+    return failed(403, "FORBIDDEN", "Abre tu pedido desde la web de la tienda.")
   if (!context.request.headers.get("content-type")?.startsWith("application/json"))
     return failed(415, "VALIDATION_ERROR", "El pedido no se pudo leer")
   let body = await context.request.text()
   if (body.length > MAX_BODY)
     return failed(413, "VALIDATION_ERROR", "El pedido es demasiado grande")
-  const held = readHeldCart(context, local)
-  if (action && !held) return failed(404, "NOT_FOUND", "No encontramos ese carrito.")
+  const session = action ? readSession(context, local) : null
+  const held = session ? chatCart(session) : readHeldCart(context, local)
+  if (action && !held) return failed(404, "NOT_FOUND", "No encontramos ese pedido.")
   // La publicación de Meta por la que entró viaja al abrir el carrito y al cambiar sus líneas.
   if (!action || action === "lines") body = withPost(body, context.cookies.get(POST_COOKIE)?.value)
   try {
@@ -159,12 +184,20 @@ export async function writeCart(
       },
       send,
     )
+    if (session && response.status === 401) {
+      dropSession(context, local)
+      return failed(
+        409,
+        "CART_CHANGED",
+        "Tu enlace de WhatsApp venció. Abre el último que te mandó Sofi para ver tu compra.",
+      )
+    }
     if (!response.ok) return reply(response.status, data)
     const { key, ...view } = data
     if (!action) {
       if (!key || !view.cart || !cartKeyOf(`${view.cart.id}.${key}`)) return unavailable()
       save(context, { id: view.cart.id, key }, local)
-    } else save(context, held!, local)
+    } else if (!session) save(context, held!, local)
     return reply(response.status, view)
   } catch {
     return unavailable()

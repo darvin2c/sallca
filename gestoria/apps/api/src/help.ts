@@ -443,7 +443,7 @@ export const HELP_SCREENS = {
     panel: "probar-como-clienta",
     opens: "settings",
     purpose:
-      "Lo que vive la clienta con un producto: el chat de WhatsApp con Sofi y la vitrina por link, con el mismo carrito, la oferta con su plazo y el pago de prueba. No es una venta.",
+      "Lo que vive la clienta con un producto: el chat de WhatsApp con Sofi y la vitrina por link, con el mismo pedido, la oferta con su plazo y el pago de prueba. No es una venta.",
     terms: [
       "probar como clienta",
       "probar",
@@ -967,7 +967,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "En Ajustes, en «Cambios y devoluciones». En «Si se arrepiente» hay dos tarjetas, cada una con su interruptor de sí o no: «Cambio», cuando se lleva otro producto (otra talla, color o modelo), y «Devolución», cuando devuelve el producto y recupera lo que pagó. Debajo, «Cómo lo devuelve» y «Productos con otra regla». Aparte, en «Garantía», la de la tienda, para lo que le llegó fallado. Al final, la «Nota para tu clienta».",
           "Viene la recomendada para lo que vendes. Encender o apagar una tarjeta vale al momento, con lo que tenías elegido, y el aviso dice qué quedó, con «Deshacer». Apagada, «Editar» igual la abre y «Guardar y encender» guarda lo que elijas. En «Cambio» eliges hasta cuándo, cuánto le cuesta a ella y qué pasa si lo nuevo cuesta más o menos; en «Devolución», hasta cuándo, cómo recupera lo que pagó y quién paga el recojo. «Así lo leerá tu clienta» cambia mientras eliges.",
-          "Hasta que toques «Usar esta política», Sofi no promete cambios ni devoluciones y tu tienda en línea no muestra nada de cambios. Desde entonces, tu clienta lee lo mismo en tu tienda en línea, el carrito, su pedido y con Sofi. Los cambios ya aprobados no cambian.",
+          "Hasta que toques «Usar esta política», Sofi no promete cambios ni devoluciones y tu tienda en línea no muestra nada de cambios. Desde entonces, tu clienta lee lo mismo en tu tienda en línea, en su pedido y con Sofi. Los cambios ya aprobados no cambian.",
           "«Productos con otra regla»: con «Agregar una regla» eliges a quién (una categoría, un producto o «Lo que se vendió en oferta») y cuál: «Ni cambio ni devolución», «Solo cambio» u «Otro plazo», que vale para el cambio y la devolución que tengas encendidos. Cada regla es una fila con su «Editar», donde también está «Quitar la regla». «✦ Mejorar» ordena tu nota con IA; si la nota promete algo que tu política no da, te avisa y no se muestra.",
           "Revisar lo que volvió y devolver el dinero siempre lo hace una persona. Si tu política deja que ella elija y no dijo qué prefiere, el aviso de aprobación se lo pregunta y, al revisar, anotas si eligió saldo a favor o su dinero: gestorIA no elige por ella.",
         ],
@@ -1212,7 +1212,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "En Integraciones, abre «Boletas y facturas» y enciende «Facturas». Necesita tu RUC y un régimen que permita dar factura. En Nuevo RUS el control queda apagado.",
           "En el pedido, en el menú ⋯, «Pide factura»: su RUC (se revisa al escribirlo), la razón social, la dirección fiscal y el correo. Si ya pidió factura antes en tu tienda, lo que dejes vacío se llena con eso. Pagado, el pedido sale en «Te toca» como «Falta facturar»: copia sus datos, factura en tu sistema y toca «Subir factura (PDF)», o «Ya facturé, sin PDF». Antes de facturar puedes «Corregir la factura» o «Volver a boleta».",
-          "Si subes el PDF, la clienta lo encuentra en el enlace de su pedido con «Ver mi factura (PDF)».",
+          "Si subes el PDF, la clienta lo encuentra en el enlace de su pedido con «Ver mi factura».",
         ],
         needs: "sales.handle",
         screen: "pedidos",
@@ -1875,7 +1875,30 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "En la ficha, «Vista previa», arriba a la derecha. En «Celular» ves la página del producto en la tienda en línea y cómo lo manda Sofi por WhatsApp cuando lo piden; en «Web», la misma página en una computadora, con el color de «Tu marca».",
           "Sale de la ficha de ahora: fotos, colores, tallas que hay, precio y promoción. Debajo del nombre va la frase de venta; los primeros puntos de la descripción salen con su ✓ junto al precio, el resto en «Cómo es», e «Ideal para» como etiquetas. Nunca muestra el mínimo, el costo ni lo que Sofi puede ofrecer. En la web pública solo está si «Se muestra en tu catálogo» está encendido.",
-          "Si un color se agota, la clienta ve “Agotado en <color> por ahora” y un botón “Avísame cuando vuelva” que abre el chat con Sofi ya escrito; Sofi anota el aviso. Si un color no tiene foto propia, se muestra la de otro color con el aviso “Foto del color … · Aún no hay foto del color …”.",
+          "Si un color se agota, la clienta puede preguntarle a Sofi por otras opciones. Si el color elegido no tiene foto, la vitrina indica de qué color es la foto que se muestra.",
+        ],
+        needs: "catalog.view",
+        screen: "producto",
+      },
+      {
+        id: "comprar-en-la-vitrina",
+        q: "¿Cómo compra una clienta en la vitrina?",
+        a: [
+          "Elige su color y su talla desde la lista, o abre el producto para ver sus fotos y todo el detalle en la misma página. «Agregar al pedido» la deja seguir mirando; «Comprar ahora» va directo a terminar.",
+          "Comprar son pocos pasos, siempre con su pedido y el total a la vista: cómo lo recibe, a dónde, a nombre de quién y cómo paga. La tienda calcula el envío y dice si hay adelanto. Si lo recoge, elige solo entre los días que tu tienda abre. El pedido se crea cuando ella confirma.",
+          "Si paga con una billetera o por transferencia, la página de su pedido le dice a dónde y cuánto, y ahí mismo sube el comprobante, que queda en revisión hasta que la tienda confirme el pago. Si paga al recibir, en la página del pedido ve cuánto falta pagar.",
+          "La caja de Sofi está al pie de cada página, para preguntar sin dejar la compra. Para hablar con el equipo toca «WhatsApp», arriba: cuando envía el mensaje, el equipo lo recibe en la Bandeja.",
+        ],
+        needs: "catalog.view",
+        screen: "producto",
+      },
+      {
+        id: "de-whatsapp-a-la-tienda",
+        q: "Mi clienta escribe por WhatsApp y después compra en la tienda en línea, ¿es la misma compra?",
+        a: [
+          "Sí. Cuando Sofi le habla de un producto por WhatsApp, su mensaje lleva el botón «Ver en la tienda». Al abrirlo, tu tienda ya sabe quién es: trae su nombre, su número y lo que eligió en el chat. Lo que agregue o escriba ahí lo ve Sofi, y el pedido queda en la misma conversación.",
+          "El enlace es personal: se usa una vez y vale 24 horas. Después, ese navegador la recuerda 7 días. Si lo abrió otra persona, toca «No soy yo» y sigue con lo suyo. La tienda nunca muestra lo que hablaron por WhatsApp.",
+          "Si llega por un anuncio que hiciste en gestorIA con un solo producto, Sofi ya sabe por cuál pregunta.",
         ],
         needs: "catalog.view",
         screen: "producto",
@@ -2074,8 +2097,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Dónde está la web de mi tienda y qué puede hacer ahí la clienta?",
         a: [
           "Tu tienda tiene su web en tu dirección seguida de «.gestoria24.com» (por ejemplo, calzadosrosa.gestoria24.com). La eliges al abrir tu tienda en «Crea tu tienda» y puedes cambiarla cuando quieras en Tu marca, confirmando antes el aviso: tus últimas 3 direcciones anteriores siguen llevando a tu tienda y, si haces un cuarto cambio, la más antigua deja de funcionar y queda bloqueada 90 días para que otra tienda no la tome enseguida.",
-          "En esa web salen los productos que tienen encendido «Se muestra en tu catálogo», con tu logo, tu color y tu portada. Ahí la clienta mira, busca y filtra por categoría y talla, abre cada producto y lo agrega al carrito sin crear cuenta. El carrito es donde paga: pone su entrega, ve el envío de tus zonas y, si lo tienes, cuánto le falta para el envío gratis de tus Reglas de entrega. Lo que pide queda separado las horas de separado de Datos de la tienda.",
-          "Puede escribirle a Sofi desde la misma web. Cuando Sofi le manda el link de su pedido por WhatsApp, ese link abre su pedido en tu web, con sus datos tapados, para pagarlo. «Pagar ahora» usa Mercado Pago si lo tienes conectado en Integraciones; el pedido se confirma solo cuando Mercado Pago confirma el pago.",
+          "En esa web salen los productos que tienen encendido «Se muestra en tu catálogo», con tu logo y tu color (tu portada se ve mientras no tengas fotos de productos). Ahí la clienta elige su color y su talla, también desde la lista, y toca «Agregar al pedido» para seguir mirando o «Comprar ahora» para terminar, sin crear cuenta. La compra va paso a paso: cómo lo recibe, a dónde, a nombre de quién y cómo paga, con su pedido y el total siempre a la vista. Ve el envío de tus zonas y, si lo tienes, cuánto le falta para el envío gratis de tus Reglas de entrega. Lo que pide queda separado las horas de separado de Datos de la tienda.",
+          "La caja de Sofi está siempre al pie de la web, para preguntarle lo que sea sin dejar la compra. Cuando Sofi le manda el link de su pedido por WhatsApp, ese link abre su pedido en tu web, con sus datos tapados, para pagarlo. «Pagar ahora» usa Mercado Pago si lo tienes conectado en Integraciones; el pedido se confirma solo cuando Mercado Pago confirma el pago.",
         ],
         needs: "settings",
         screen: "marca",

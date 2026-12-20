@@ -6,15 +6,7 @@
 import type { FlashView } from "@gestoria/app/storefront/flash"
 import type { Showcase } from "@gestoria/app/storefront/lib"
 
-export interface CatalogProduct {
-  id: string
-  slug: string
-  name: string
-  description?: string
-  category: string | null
-  keywords: string[]
-  state: Showcase["product"]["state"]
-  stateText: string | null
+interface CatalogPrice {
   priceCents: number
   listCents: number
   from: boolean
@@ -26,12 +18,38 @@ export interface CatalogProduct {
     /** Una relámpago: su hora de fin, cuántas quedan y la hora del servidor. */
     flash: FlashView | null
   } | null
+}
+
+interface CatalogPhoto {
+  thumbnail: string
+  storefront: string
+}
+
+/** Una talla de un color en la tarjeta: con su id se agrega sin abrir la ficha. */
+export type CatalogVariant = Pick<
+  Showcase["product"]["variants"][number],
+  "id" | "color" | "size" | "priceCents" | "listCents" | "available" | "left"
+>
+
+export interface CatalogProduct extends CatalogPrice {
+  id: string
+  slug: string
+  name: string
+  description?: string
+  category: string | null
+  keywords: string[]
+  state: Showcase["product"]["state"]
+  stateText: string | null
+  /** Precio y promoción por talla cuando la ficha general no basta. Solo lo que se puede pedir. */
+  sizePrices?: (CatalogPrice & { size: string })[]
   available: boolean
   arrivedToday?: boolean
-  colors: Showcase["product"]["colors"]
+  /** `photo`: la de ese color; null si no tiene una propia (nunca la de otro color). */
+  colors: (Showcase["product"]["colors"][number] & { photo: CatalogPhoto | null })[]
+  variants: CatalogVariant[]
   sizes: string[]
   allSizes?: string[]
-  photo: { thumbnail: string; storefront: string } | null
+  photo: CatalogPhoto | null
 }
 
 export interface Catalog {
@@ -109,7 +127,14 @@ export function hasSize(product: CatalogProduct, size: string): boolean {
 export function filterProducts(products: CatalogProduct[], filters: Filters): CatalogProduct[] {
   const words = plain(filters.q).split(/\s+/).filter(Boolean)
   const group = GROUPS.find((g) => g.id === filters.group)
-  return products.filter((product) => {
+  const size = plain(filters.size)
+  const priced = size
+    ? products.map((product) => {
+        const match = product.sizePrices?.find((p) => plain(p.size) === size)
+        return match ? { ...product, ...match } : product
+      })
+    : products
+  return priced.filter((product) => {
     if (filters.category && plain(product.category ?? "") !== plain(filters.category)) return false
     if (filters.size && !hasSize(product, filters.size)) return false
     if (group && !group.has(product)) return false
@@ -126,26 +151,15 @@ export function filterProducts(products: CatalogProduct[], filters: Filters): Ca
   })
 }
 
-/** Etiqueta corta en la foto del estante («Oferta», «Nuevo», «Agotado»…). */
+/** Etiqueta corta en la foto cuando no hay una rebaja que decir («Nuevo», «Preventa», «Agotado»…). */
 export function cardBadgeOf(product: CatalogProduct): string | null {
   if (!product.available) return "Agotado"
-  if (product.sale?.flash) return "⚡ Relámpago"
   if (product.sale) return "Oferta"
   if (product.arrivedToday) return "Nuevo"
   if (product.state === "clearance") return "Liquidación"
   if (product.state === "presale") return "Preventa"
   if (product.state === "made_to_order" || product.state === "limited_capacity") return "A pedido"
   return null
-}
-
-/** Nombre del grupo para la historia destacada («Oferta de hoy», «Llegó hoy»…). */
-export function storyTagOf(product: CatalogProduct): string {
-  if (product.sale) return "Oferta de hoy"
-  if (product.arrivedToday) return "Llegó hoy"
-  if (product.state === "clearance") return "Liquidación"
-  if (product.state === "presale") return "Preventa"
-  if (product.state === "made_to_order" || product.state === "limited_capacity") return "A pedido"
-  return product.category ?? "Destacado"
 }
 
 /** Las categorías de la tienda, una vez cada una aunque se hayan escrito distinto. */
@@ -173,4 +187,18 @@ export function sizesOf(products: CatalogProduct[]): string[] {
     const [x, y] = [rank(a), rank(b)]
     return x[0] - y[0] || x[1] - y[1] || a.localeCompare(b, "es", { numeric: true })
   })
+}
+
+/** Las categorías en el orden que les dio la tienda; si no las ordenó, las de sus productos. */
+export const shopCategories = ({ store, products }: Catalog): string[] =>
+  store.categories?.length ? store.categories : categoriesOf(products)
+
+/** Lo que se suele preguntar al entrar. Solo sale lo que la tienda puede responder. */
+export function catalogAsks({ store, products }: Catalog): string[] {
+  const prices = products.filter((p) => p.available).map((p) => p.priceCents)
+  return [
+    ...(products.length > 1 ? ["Ayúdame a elegir"] : []),
+    ...(new Set(prices).size > 1 ? ["¿Qué es lo más económico?"] : []),
+    ...(store.deliveries.length ? ["¿Hacen envíos?"] : []),
+  ].slice(0, 3)
 }

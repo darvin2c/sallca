@@ -74,7 +74,7 @@ import { addQuestionIn } from "../questions.js"
 import { COLLECTION_RANK } from "../settings.js"
 import { availableOf, heldIn } from "../stock-holds.js"
 import { conversationCartLinesIn } from "../storefront-cart.js"
-import { personalChatUrlIn } from "../storefront-chat.js"
+import { personalChatUrlIn, type StoreLinkDetail } from "../storefront-chat.js"
 import { StoreError } from "../stores.js"
 import { momentWords } from "../time.js"
 import { CAROUSEL_CARDS, putLinesIn, type WhatsAppExtra } from "../whatsapp-chat.js"
@@ -173,6 +173,10 @@ export interface TurnTrace {
    * (`usedIn`), contra lo que escribió.
    */
   facts: UsedFact[]
+  /** Los productos que buscó en este turno: de ahí sale a cuál lleva «Ver en la tienda». */
+  products: { id: string; name: string }[]
+  /** Puso algo en lo que lleva la clienta: el botón abre eso. */
+  addedToCart?: boolean
 }
 
 /** Una foto o un video que Sofi manda en su respuesta: lo que la clienta ve en el chat. */
@@ -206,6 +210,7 @@ export function newTrace(): TurnTrace {
     orders: [],
     questions: [],
     facts: [],
+    products: [],
     refused: [],
     read: [],
     gap: null,
@@ -221,6 +226,29 @@ const spaced = (text: string) =>
   ` ${plain(text)
     .replace(/[^a-z0-9]+/g, " ")
     .trim()} `
+
+/**
+ * A dónde lleva el botón «Ver en la tienda» de una respuesta por WhatsApp: a lo que lleva si acaba
+ * de agregar algo, al producto del que habla o, si son varios, a la tienda. Null si no habla de
+ * ninguno. Lo decide el servidor con lo que Sofi buscó; ella no escribe enlaces.
+ */
+export function storeLinkOf(
+  trace: Pick<TurnTrace, "products" | "media" | "addedToCart">,
+  text: string,
+): StoreLinkDetail | null {
+  if (trace.addedToCart) return { cart: true }
+  const said = plain(text)
+  const named = trace.products.filter((p) => said.includes(plain(p.name)))
+  const ids = new Set(
+    named.length
+      ? named.map((p) => p.id)
+      : trace.media.length
+        ? trace.media.map((m) => m.productId)
+        : trace.products.map((p) => p.id),
+  )
+  if (ids.size === 0) return null
+  return ids.size === 1 ? { productId: [...ids][0]! } : {}
+}
 
 /**
  * Lo que usó de la ficha para responder: lo que leyó y está en lo que escribió (palabra por
@@ -451,6 +479,8 @@ export interface SofiToolContext {
   test: boolean
   /** Esta respuesta se lee en la vitrina (`answersOnWeb`). */
   web?: boolean
+  /** Escribe desde la tienda abierta con un mensaje: no busca en lo hablado por WhatsApp. */
+  storeOnly?: boolean
   channel: OrderChannel
   currency: string
   today: string
@@ -941,6 +971,12 @@ export function documentOf(words: string): string | null {
 export const pickupLine = (agency: string, destination: string, name: string, document: string) =>
   `Recoge en ${agency}, ${destination.trim()}: ${name.trim()}, ${document}`.slice(0, 300)
 
+/** Lo que se puede mostrar de `pickupLine`: la agencia y la ciudad, nunca quién recoge ni su DNI. */
+export const pickupPlace = (address: string): string | null => {
+  const place = /^Recoge en (.+?): /.exec(address)?.[1]
+  return place ? place.replace(", ", " · ") : null
+}
+
 /**
  * Por agencia, lo que va en el pedido en lugar de la dirección: la agencia, el destino y quién
  * recoge. Si falta algo, Sofi lo pide (no anota un pedido que la agencia no entregaría).
@@ -1372,6 +1408,7 @@ async function search(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.search_
         const price = fromPrice(p.id)!
         const ficha = facts.get(p.id)
         if (ficha) noteFacts(ctx, ficha, own)
+        ctx.trace.products.push({ id: p.id, name: p.name })
         // La promoción puede ser de un color o de una talla: cuenta la de cada variante.
         for (const v of own) if (v.pricing.percentOff) ctx.trace.percents.add(v.pricing.percentOff)
         const promoted = own.filter((v) => v.promotion)
@@ -2225,6 +2262,7 @@ async function addToCart(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.add_
       [{ variantId: variant.id, quantity: args.quantity }],
       "add",
     )
+    ctx.trace.addedToCart = true
     return {
       ok: true,
       added: `${args.quantity} × ${variant.productName} ${variant.optionValues.join(" ")}`.trim(),
@@ -2760,6 +2798,8 @@ async function noteConsent(ctx: SofiToolContext, state: ConsentState, quote: str
 
 const RUN: Record<SofiToolName, (ctx: SofiToolContext, args: never) => Promise<unknown>> = {
   search_history: async (ctx, args: { query: string }) => {
+    if (ctx.storeOnly)
+      return { ok: false, problem: "En la tienda no se ve lo de WhatsApp: que lo siga por ahí" }
     if (ctx.trace.tools.some((call) => call.name === "search_history"))
       return { ok: false, problem: "Ya consultaste el historial en esta respuesta" }
     const history = await withAgent(ctx.appDb, SOFI_ACTOR, ctx.storeId, (tx) =>

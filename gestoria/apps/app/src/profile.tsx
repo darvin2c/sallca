@@ -630,8 +630,8 @@ export function AssignmentCard({
         ) : null}
       </dl>
       <p className="text-xs text-muted-foreground">
-        Desde aquí Sofi escribe, conversa y vende como siempre: una sola oferta con plazo, el
-        carrito y «Pagar ahora».
+        Desde aquí Sofi escribe, conversa y vende como siempre: una sola oferta con plazo, el pedido
+        y «Pagar ahora».
       </p>
     </div>
   )

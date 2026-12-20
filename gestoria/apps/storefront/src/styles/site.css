@@ -59,62 +59,25 @@ body {
   cursor: pointer;
 }
 
-/* Caja de estado / correo para las pasarelas integradas (Culqi e Izipay) en `/order/:token` */
-.sf-gateway-dock {
-  max-width: 520px;
-  margin: 0 auto 32px;
-  padding: 0 12px;
-  background: transparent;
+/* Lo que pide la pasarela (Culqi, Izipay, Niubiz) en `/order/:token`: sobre la caja de Sofi. */
+.vv.vp.sh.sf-gateway-dock {
+  position: fixed;
+  z-index: 12;
+  inset: auto 0 calc(var(--dock, 92px) + 12px);
+  width: min(100% - 24px, 520px);
+  min-height: 0;
+  margin-inline: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 14px 40px rgb(40 20 35 / 18%);
 }
 .sf-gateway-dock [hidden] {
   display: none !important;
 }
 
 /* La franja de la relámpago: lo que termina primero, con su contador (D14). */
-.vv .sf-flash-band {
-  display: block;
-  margin: 0 0 12px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--vv-brand);
-  color: var(--vv-on);
-  font-weight: 600;
-  font-size: 14px;
-  text-decoration: none;
-}
-.vv .sf-promo[data-state="ended"],
-.vv .sf-promo[data-state="scheduled"] {
-  background: var(--vv-brand-soft);
-  color: var(--vv-brand-ink);
-}
-.vv .sf-promo h2 {
-  margin: 0 0 4px;
-  font-size: 18px;
-}
-.vv .sf-promo p {
-  margin: 0;
-}
-.vv .sf-promo-all {
-  display: inline-block;
-  margin-top: 6px;
-  color: inherit;
-  text-decoration: underline;
-  font-weight: 600;
-}
-.vv .sf-flash-band time {
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-}
-/* La franja de varias o una relámpago es oscura, con el contador en cajas (tablero 06). */
-.vv a.sf-flash-band {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px 12px;
-  background: #17171a;
-  color: #fff;
-}
 .vv .sf-clock {
   display: inline-flex;
   align-items: center;
@@ -140,11 +103,92 @@ body {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.vv a.sf-flash-band .sf-clock b {
-  background: #fff;
-  color: #17171a;
+/* La cabecera y los resultados comparten el ancho de la vitrina. */
+html:has(.flow .vp-scrim[open]),
+html:has(.flow .vp-scrim[open]) body {
+  overflow: hidden;
 }
-.vv .gal-chip.sale[data-flash] {
-  background: #17171a;
-  color: #fff;
+.vp.flow .vp-field input::placeholder {
+  color: #686e7b;
+}
+.vp.flow .vp-field :is(input, select, textarea):focus {
+  outline: 2px solid var(--brand-ink);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 6px var(--soft);
+}
+.vp.flow .vp-field :is(input, select, textarea) {
+  scroll-margin-block: 125px 150px;
+}
+.vp.flow .vp-sheet .vp-field :is(input, select, textarea) {
+  scroll-margin-block: 14px;
+}
+.vp.flow .stage .vp-muted {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 16px;
+}
+@media (max-width: 899px) {
+  .vp.flow .marca {
+    flex: 1;
+  }
+  .vp.flow .busca {
+    display: block;
+    position: relative;
+    order: 3;
+    flex-basis: 100%;
+  }
+  .vp.flow .stage .info {
+    padding-bottom: 0;
+  }
+  .vp.flow .stage .media {
+    max-height: 32dvh;
+    width: calc(100% - 28px);
+    margin-inline: 14px;
+    border-radius: 22px;
+    background: linear-gradient(115deg, var(--soft), var(--screen));
+  }
+}
+@media (max-width: 460px) {
+  .vp.flow .stage .vp-price {
+    font-size: 22px;
+  }
+}
+
+/* La respuesta visual no espera a la animación ni mueve los controles contiguos. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Solo se anima el paso entre catálogo y ficha. */
+  ::view-transition-group(root),
+  ::view-transition-group(cabecera-tienda) {
+    animation-duration: 180ms;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+  html:not(:has(.vit, .pp)),
+  html.cart-open {
+    view-transition-name: none;
+  }
+  html:not(:has(.vit, .pp))::view-transition-group(*),
+  html.cart-open::view-transition-group(*) {
+    animation-duration: 0s;
+  }
+  .vp.flow .vp-scrim {
+    animation: sf-dim 180ms ease-out;
+  }
+  .vp.flow .carrito i {
+    animation: sf-added 340ms cubic-bezier(0.22, 0.8, 0.25, 1);
+  }
+}
+@keyframes sf-dim {
+  from {
+    background: transparent;
+  }
+}
+@keyframes sf-added {
+  0% {
+    transform: scale(0.7);
+  }
+  55% {
+    transform: scale(1.14);
+  }
 }

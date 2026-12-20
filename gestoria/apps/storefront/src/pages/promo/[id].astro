@@ -1,11 +1,11 @@
 ---
-import { CartCheckout } from "../../components/cart/CartCheckout"
 import { CatalogView } from "../../components/CatalogView"
+import { CartCheckout } from "../../components/cart/CartCheckout"
 import { SofiPanel } from "../../components/SofiPanel"
 import Unavailable from "../../components/Unavailable.astro"
 import Base from "../../layouts/Base.astro"
 import { load } from "../../lib/api"
-import { NO_FILTERS, type PromotionPage } from "../../lib/catalog"
+import { catalogAsks, NO_FILTERS, type PromotionPage } from "../../lib/catalog"
 import { API_ORIGIN, withVisitor } from "../../lib/origin"
 import {
   isId,
@@ -69,7 +69,7 @@ if (page && link) {
     >
       <CatalogView client:load catalog={page} initial={NO_FILTERS} promotion={page.promotion} />
       <CartCheckout client:load store={page.store} />
-      <SofiPanel client:load store={page.store} />
+      <SofiPanel client:load store={page.store} asks={catalogAsks(page)} />
     </Base>
   ) : result.status === "missing" ? (
     <Unavailable

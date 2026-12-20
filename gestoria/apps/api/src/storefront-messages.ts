@@ -127,7 +127,13 @@ async function storeWhatsappIn(db: Db, storeId: string) {
  * Lo que ve el navegador. `pending`: su mensaje espera respuesta (repite el envío con su id);
  * `person`: lo sigue una persona del equipo.
  */
-async function viewOf(db: Db, storeId: string, conversationId: string | null) {
+async function viewOf(
+  db: Db,
+  storeId: string,
+  conversationId: string | null,
+  /** Con el enlace de la tienda: solo lo que se habló en la web. */
+  webOnly = false,
+) {
   const whatsapp = Boolean((await storeWhatsappIn(db, storeId)).digits)
   if (!conversationId) return { status: "ready" as const, whatsapp, messages: [] }
   const [state] = await db.execute<{ handler: string; last: string | null }>(sql`
@@ -144,12 +150,18 @@ async function viewOf(db: Db, storeId: string, conversationId: string | null) {
           ? ("pending" as const)
           : ("ready" as const),
     whatsapp,
-    messages: await publicMessages(db, storeId, conversationId),
+    messages: await publicMessages(db, storeId, conversationId, webOnly),
   }
 }
 
 /** Guarda el mensaje una sola vez. No toca `last_customer_at`: la web no abre la de WhatsApp. */
-async function saveMessageIn(tx: Db, thread: Thread, input: WebMessage, allow: () => void) {
+async function saveMessageIn(
+  tx: Db,
+  thread: Thread,
+  input: WebMessage,
+  allow: () => void,
+  storeOnly = false,
+) {
   const { storeId, conversationId } = thread
   // Con la conversación tomada: dos envíos a la vez no pasan el tope ni se duplican.
   await tx
@@ -217,6 +229,8 @@ async function saveMessageIn(tx: Db, thread: Thread, input: WebMessage, allow: (
       detail: {
         inboundReview: "message",
         ...(input.productId ? { productId: input.productId } : {}),
+        // Abrió la tienda desde un mensaje: al responderle, Sofi no lee lo de WhatsApp.
+        ...(storeOnly ? { storeOnly } : {}),
       },
     })
     .returning({ seq: conversationMessage.seq })
@@ -232,7 +246,7 @@ async function saveMessageIn(tx: Db, thread: Thread, input: WebMessage, allow: (
 }
 
 /** Pide la respuesta si el mensaje todavía no tiene una, y devuelve cómo quedó. */
-async function replyTo(deps: StorefrontMessagesDeps, thread: Thread, seq: number) {
+async function replyTo(deps: StorefrontMessagesDeps, thread: Thread, seq: number, webOnly = false) {
   const { storeId, conversationId } = thread
   const [replied] = await deps.ownerDb
     .select({ id: conversationMessage.id })
@@ -253,7 +267,7 @@ async function replyTo(deps: StorefrontMessagesDeps, thread: Thread, seq: number
       // El mensaje ya quedó: se ve pendiente y se puede volver a pedir.
       console.error("gestoria-api: Sofi no pudo responder en la web", error)
     }
-  return viewOf(deps.ownerDb, storeId, conversationId)
+  return viewOf(deps.ownerDb, storeId, conversationId, webOnly)
 }
 
 export async function readCartMessages(
@@ -298,9 +312,17 @@ export async function sendSessionMessage(
   const found = await sessionChat(deps.ownerDb, link, session)
   const thread = { storeId: found.store_id, conversationId: found.conversation_id }
   const seq = await deps.ownerDb.transaction((tx) =>
-    saveMessageIn(tx as unknown as Db, thread, input, () => allow(thread.storeId)),
+    saveMessageIn(tx as unknown as Db, thread, input, () => allow(thread.storeId), !found.full),
   )
-  return replyTo(deps, thread, seq)
+  return replyTo(deps, thread, seq, !found.full)
+}
+
+/** WhatsApp para quien llegó desde ahí: se abre su chat, sin un mensaje ya escrito. */
+export async function sessionWhatsapp(deps: StorefrontMessagesDeps, link: string, session: string) {
+  const { store_id } = await sessionChat(deps.ownerDb, link, session)
+  const { digits } = await storeWhatsappIn(deps.ownerDb, store_id)
+  if (!digits) throw new StoreError(409, "NO_WHATSAPP", "La tienda todavía no tiene WhatsApp.")
+  return { url: `https://wa.me/${digits}` }
 }
 
 /* ---------------------------------------------------------- «Seguir por WhatsApp» */
@@ -416,6 +438,9 @@ export function registerStorefrontMessageRoutes<E extends Env>(
     return c.json(await sendCartMessage(deps, link, cartId, key, await inputOf(c), allow(cartId)))
   })
   app.post(`${cart}/whatsapp`, async (c) => c.json(await followByWhatsapp(deps, ...of(c))))
+  app.post("/public/stores/:link/chat/whatsapp", async (c) =>
+    c.json(await sessionWhatsapp(deps, c.req.param("link") ?? "", bearer(c))),
+  )
   app.post("/public/stores/:link/chat/messages", small, async (c) => {
     const session = bearer(c)
     return c.json(

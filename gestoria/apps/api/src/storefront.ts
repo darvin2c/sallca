@@ -18,8 +18,10 @@ import { and, asc, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "./account.js"
 import { colorsIn, productRow, type SaleState, saleStateOf } from "./catalog.js"
+import { holidaysIn, openDaysOf } from "./courier-availability.js"
 import { descriptionForStorefront, plainDescription } from "./description.js"
 import type { Storage } from "./files.js"
+import { districtNameOf } from "./geo/geo.js"
 import { industryOf, templateIn } from "./industries.js"
 import { photoFile } from "./keys.js"
 import {
@@ -30,10 +32,11 @@ import {
   shownMediaIn,
 } from "./media.js"
 import { variantPrices } from "./orders.js"
+import { chargesOrders, linkStateIn } from "./payment-gateway.js"
+import { basisOf, policyBasisIn, policyFacts, shownPages } from "./policy-pages.js"
 import { autoUnit, autoUnitCents } from "./pricing.js"
 import { promotionStateOf } from "./promotions.js"
 import { returnPolicyIn } from "./return-cases.js"
-import { basisOf, policyBasisIn, policyFacts, shownPages } from "./policy-pages.js"
 import { customerPolicy, customerWarranty, ruleWords } from "./return-policy.js"
 import { soldRulesIn } from "./return-rules.js"
 import { COLLECTION_RANK } from "./settings.js"
@@ -41,7 +44,7 @@ import { dateWords, valueText } from "./sofi/product-sheet.js"
 import { contactLinks } from "./store-rules.js"
 import { showcaseSections } from "./storefront-sections.js"
 import { inStore } from "./stores.js"
-import { dayIn, storeClockIn } from "./time.js"
+import { addDays, dayIn, storeClockIn } from "./time.js"
 import { resolveWarranty, storefrontWarranty, storeWarrantyIn } from "./warranty.js"
 
 /**
@@ -130,6 +133,32 @@ export interface ShowcaseVariant {
   tiers: { minQuantity: number; unitCents: number }[]
 }
 
+/** La vitrina y el pedido solo ofrecen el cobro en línea que acepta la pasarela de la tienda. */
+export async function storefrontPaymentsIn(tx: Db, storeId: string, now = new Date()) {
+  const methods = (
+    await tx
+      .select({
+        id: storePaymentMethod.id,
+        name: storePaymentMethod.name,
+        kind: storePaymentMethod.kind,
+        collection: storePaymentMethod.collection,
+        phone: storePaymentMethod.phone,
+        alias: storePaymentMethod.alias,
+        holder: storePaymentMethod.holder,
+        cci: storePaymentMethod.cci,
+        accountNumber: storePaymentMethod.accountNumber,
+        details: storePaymentMethod.details,
+      })
+      .from(storePaymentMethod)
+      .where(and(eq(storePaymentMethod.storeId, storeId), eq(storePaymentMethod.isActive, true)))
+      .orderBy(asc(storePaymentMethod.createdAt))
+  ).sort((a, b) => COLLECTION_RANK[a.collection] - COLLECTION_RANK[b.collection])
+  return !methods.some((m) => m.collection === "link") ||
+    chargesOrders(await linkStateIn(tx, storeId, now))
+    ? methods
+    : methods.filter((m) => m.collection !== "link")
+}
+
 /**
  * La tienda como la ve la clienta, en el catálogo y en la página de un producto: su marca, cómo
  * llega, cómo paga y cómo escribirle. El logo y la portada son del bucket de la tienda; sin
@@ -174,19 +203,7 @@ export async function storefrontStoreIn(
     .from(storeDeliveryMethod)
     .where(and(eq(storeDeliveryMethod.storeId, storeId), eq(storeDeliveryMethod.isActive, true)))
     .orderBy(asc(storeDeliveryMethod.createdAt))
-  // En el orden en que cobra Sofi: link, captura y al final al recibir.
-  const payments = (
-    await db
-      .select({
-        id: storePaymentMethod.id,
-        name: storePaymentMethod.name,
-        kind: storePaymentMethod.kind,
-        collection: storePaymentMethod.collection,
-      })
-      .from(storePaymentMethod)
-      .where(and(eq(storePaymentMethod.storeId, storeId), eq(storePaymentMethod.isActive, true)))
-      .orderBy(asc(storePaymentMethod.createdAt))
-  ).sort((a, b) => COLLECTION_RANK[a.collection] - COLLECTION_RANK[b.collection])
+  const payments = await storefrontPaymentsIn(db, storeId)
   // La política solo se muestra desde que la tienda toca «Usar esta política»: antes, nada se promete.
   const policy = await returnPolicyIn(db, storeId)
   const returns = policy.adopted
@@ -198,7 +215,10 @@ export async function storefrontStoreIn(
   const facts = basis ? policyFacts(basis) : null
   const policyPages = basis && facts ? shownPages(basis.pageText, facts) : null
   const pagesStale =
-    !!basis && !!facts && basis.pageText?.by !== "person" && basis.pageText?.basis !== basisOf(facts)
+    !!basis &&
+    !!facts &&
+    basis.pageText?.by !== "person" &&
+    basis.pageText?.basis !== basisOf(facts)
   const categoryRows = await db
     .select({ category: product.category })
     .from(product)
@@ -217,6 +237,12 @@ export async function storefrontStoreIn(
     if (key && !seenCat.has(key)) seenCat.set(key, category)
   }
   const categories = [...seenCat.values()].sort((a, b) => a.localeCompare(b, "es"))
+  // El reparto propio se elige por día: el primero que se ofrece al pedir es el que se promete.
+  const own = deliveries.find((d) => d.type === "DeliveryModeOwnFleet")
+  const { today } = await storeClockIn(db, storeId)
+  const [firstDay] = own
+    ? openDaysOf(today, await holidaysIn(db, storeId, today, addDays(today, 30)))
+    : []
   return {
     name: shop!.publicName ?? shop!.name,
     color: shop!.brandColor,
@@ -239,13 +265,24 @@ export async function storefrontStoreIn(
       /** Gratis, fijo, por zona o se acuerda en el chat. */
       cost: d.cost,
       priceCents: d.cost === "fixed" ? (d.priceCents ?? 0) : null,
-      // De una zona solo se dice su nombre y su precio.
+      // De una zona se dice lo que ya da el carrito: su nombre, su precio y sus distritos.
       zones:
         d.cost === "by_zone"
-          ? d.zones.map((z) => ({ name: z.name, priceCents: z.priceCents }))
+          ? d.zones.map((z) => ({
+              name: z.name,
+              priceCents: z.priceCents,
+              districts: (z.districts ?? []).map(districtNameOf),
+            }))
           : [],
       freeFromCents: d.freeFromCents,
     })),
+    /** Desde cuándo puede llegar el reparto propio, con los mismos días del pedido. */
+    soonest: firstDay
+      ? {
+          day: soonestWords(firstDay.date, today),
+          place: /\ben\s+\p{Lu}[\p{L} ]+/u.exec(own!.name)?.[0] ?? null,
+        }
+      : null,
     payments: payments.map((p) => p.name),
     hasOnDelivery: payments.some((p) => p.collection === "on_delivery"),
     /** El titular sale de la línea «Cambio»: plazo y si el primero es gratis. */
@@ -266,6 +303,18 @@ export async function storefrontStoreIn(
       .map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
   }
 }
+
+/** «mañana domingo» o «el lunes». */
+function soonestWords(date: string, today: string): string {
+  const weekday = new Intl.DateTimeFormat("es-PE", { weekday: "long", timeZone: "UTC" }).format(
+    new Date(`${date}T12:00:00Z`),
+  )
+  return date === addDays(today, 1) ? `mañana ${weekday}` : `el ${weekday}`
+}
+
+/** «Quedan pocas»: cuántas, solo si son pocas; null si hay más o se vende sin stock. */
+const fewLeft = (v: { stock: number; sellsWithoutStock: boolean }) =>
+  !v.sellsWithoutStock && v.stock > 0 && v.stock <= FEW ? v.stock : null
 
 /** La página del producto, dentro de la tienda (`db` ya filtra por ella). */
 export async function showcaseIn(
@@ -294,7 +343,7 @@ export async function showcaseIn(
       priceCents: price,
       listCents: v.pricing.listUnitCents,
       available,
-      left: !v.sellsWithoutStock && v.stock > 0 && v.stock <= FEW ? v.stock : null,
+      left: fewLeft(v),
       promotion:
         v.promotion && offer
           ? {
@@ -469,18 +518,7 @@ export async function publicShowcase(
   return showcaseIn(ownerDb, storage, found.storeId, found.productId, PUBLIC_LINK_SECONDS)
 }
 
-/** Un producto en la portada del catálogo: lo justo para mostrarlo, buscarlo y filtrarlo. */
-export interface CatalogProduct {
-  id: string
-  /** Su dirección en la web de la tienda: el nombre en el link o, si no tiene, su id. */
-  slug: string
-  name: string
-  description: string
-  category: string | null
-  /** Las palabras con que lo buscan las clientas: el buscador las lee. */
-  keywords: string[]
-  state: SaleState
-  stateText: string | null
+interface CatalogPrice {
   /** El precio más bajo de lo que se puede pedir (sin nada, el más bajo de sus variantes). */
   priceCents: number
   /** Ese precio sin la promoción: se muestra tachado si es mayor. */
@@ -496,9 +534,42 @@ export interface CatalogProduct {
     /** Una relámpago: hasta cuándo, cuántas quedan y la hora del servidor (D14). */
     flash: FlashOffer | null
   } | null
+}
+
+/** Una variante en la tarjeta de la portada. */
+export type CatalogVariant = Pick<
+  ShowcaseVariant,
+  "id" | "color" | "size" | "priceCents" | "listCents" | "available" | "left"
+>
+
+/** Un producto en la portada del catálogo: lo justo para mostrarlo, buscarlo y filtrarlo. */
+export interface CatalogProduct extends CatalogPrice {
+  id: string
+  /** Su dirección en la web de la tienda: el nombre en el link o, si no tiene, su id. */
+  slug: string
+  name: string
+  description: string
+  category: string | null
+  /** Las palabras con que lo buscan las clientas: el buscador las lee. */
+  keywords: string[]
+  state: SaleState
+  stateText: string | null
+  /** Precio y promoción por talla cuando la ficha general no basta. Solo lo que se puede pedir. */
+  sizePrices?: (CatalogPrice & { size: string })[]
   available: boolean
   arrivedToday?: boolean
-  colors: { value: string; hex: string | null; hex2: string | null }[]
+  /** `photo`: la que eligió la tienda para ese color o una marcada de él; null si no hay ninguna. */
+  colors: {
+    value: string
+    hex: string | null
+    hex2: string | null
+    photo: { thumbnail: string; storefront: string } | null
+  }[]
+  /**
+   * Lo que se elige en la tarjeta sin abrir la ficha: cada talla de cada color, con la misma cuenta
+   * del pedido y sin decir el stock (solo «quedan», hasta 3).
+   */
+  variants: CatalogVariant[]
   /** Las tallas que se pueden pedir; vacío si el producto no va por talla. */
   sizes: string[]
   /** Todas las tallas de la opción (incluidas las agotadas, para tacharlas en la historia). */
@@ -507,7 +578,7 @@ export interface CatalogProduct {
 }
 
 /** La opción que es la talla: la que no es el color y se llama así (en la plantilla o a mano). */
-function sizeOptionOf(row: {
+export function sizeOptionOf(row: {
   options: { name: string }[]
   colorOption: number | null
   industry: IndustryKey | null
@@ -578,7 +649,9 @@ async function catalogIn(
     ids.length && storage
       ? await db
           .select({
+            id: productPhoto.id,
             productId: productPhoto.productId,
+            colorId: productPhoto.colorId,
             objectKey: productPhoto.objectKey,
             cutout: productPhoto.cutout,
             cutoutId: productPhoto.cutoutId,
@@ -593,9 +666,13 @@ async function catalogIn(
           )
           .orderBy(asc(productPhoto.position), asc(productPhoto.createdAt))
       : []
-  const firstPhoto = new Map<string, (typeof photos)[number]>()
-  for (const photo of photos)
-    if (!firstPhoto.has(photo.productId)) firstPhoto.set(photo.productId, photo)
+  const photosBy = Map.groupBy(photos, (photo) => photo.productId)
+  const signed = async (photo: (typeof photos)[number] | undefined) => {
+    if (!photo) return null
+    const sign = (copy: "thumbnail" | "storefront") =>
+      storage!.signedUrl(copyKey(photo.objectKey!, copy, photo), seconds)
+    return { thumbnail: await sign("thumbnail"), storefront: await sign("storefront") }
+  }
 
   const products = await Promise.all(
     rows.map(async (row): Promise<CatalogProduct | null> => {
@@ -606,71 +683,108 @@ async function catalogIn(
       }))
       if (!variants.length) return null
       const orderable = variants.filter((v) => v.available)
-      const pool = orderable.length ? orderable : variants
-      const cheapest = pool.reduce((a, b) => (b.priceCents < a.priceCents ? b : a))
-      // En promoción: la que de verdad baja el precio de una unidad (D14: solo si queda oferta).
-      const promoted = pool.filter(
-        (v) => v.pricing.promotion && autoUnit(v.pricing, 1).reason === "promocion",
-      )
-      const flashes = promoted.flatMap((v) =>
-        v.pricing.promotion?.flash ? [v.pricing.promotion] : [],
-      )
-      const firstFlash = flashes.sort((a, b) => a.endsAt.getTime() - b.endsAt.getTime())[0]
+      const priceOf = (pool: typeof variants): CatalogPrice => {
+        const cheapest = pool.reduce((a, b) => (b.priceCents < a.priceCents ? b : a))
+        // En promoción: la que de verdad baja el precio de una unidad (D14: solo si queda oferta).
+        const promoted = pool.filter(
+          (v) => v.pricing.promotion && autoUnit(v.pricing, 1).reason === "promocion",
+        )
+        const flashes = promoted.flatMap((v) =>
+          v.pricing.promotion?.flash ? [v.pricing.promotion] : [],
+        )
+        const firstFlash = flashes.sort((a, b) => a.endsAt.getTime() - b.endsAt.getTime())[0]
+        return {
+          priceCents: cheapest.priceCents,
+          listCents: cheapest.pricing.listUnitCents,
+          from: pool.some((v) => v.priceCents !== cheapest.priceCents),
+          sale: promoted.length
+            ? {
+                percentOff: promoted.every((v) => v.pricing.percentOff)
+                  ? Math.max(...promoted.map((v) => v.pricing.percentOff!))
+                  : null,
+                all:
+                  promoted.length === pool.length &&
+                  new Set(promoted.map((v) => v.priceCents)).size === 1,
+                name: promoted[0]!.pricing.promotion!.name,
+                flash: firstFlash
+                  ? {
+                      endsAt: firstFlash.endsAt.toISOString(),
+                      endsText: flashEndsText(timeZone, firstFlash.endsAt, now),
+                      serverNow: now.toISOString(),
+                      remaining: firstFlash.remaining,
+                      unitLimit: firstFlash.unitLimit,
+                    }
+                  : null,
+              }
+            : null,
+        }
+      }
+      const price = priceOf(orderable.length ? orderable : variants)
       const sizeIndex = sizeOptionOf(row)
-      const withSize = new Set(orderable.map((v) => v.optionValues[sizeIndex]))
+      // La opción que se elige en la ficha (talla, capacidad, mate o brillante…), como `showcaseIn`.
+      const choiceIndex = row.options.findIndex((_, i) => i !== row.colorOption)
+      const bySize = Map.groupBy(orderable, (v) => v.optionValues[sizeIndex])
+      const sizes = sizeIndex < 0 ? [] : row.options[sizeIndex]!.values.filter((s) => bySize.has(s))
+      const variesBySize =
+        price.from ||
+        (price.sale &&
+          orderable.some(
+            (v) =>
+              v.pricing.listUnitCents !== price.listCents ||
+              v.pricing.promotion?.id !== orderable[0]?.pricing.promotion?.id,
+          ))
+      const sizePrices =
+        sizes.length > 1 && variesBySize
+          ? sizes.map((size) => ({ size, ...priceOf(bySize.get(size)!) }))
+          : undefined
       const stock = variants.reduce((n, v) => n + v.stock, 0)
-      const photo = firstPhoto.get(row.id)
-      const sign = (copy: "thumbnail" | "storefront") =>
-        storage!.signedUrl(copyKey(photo!.objectKey!, copy, photo!), seconds)
+      const mine = photosBy.get(row.id) ?? []
       const colorValues =
         row.colorOption === null ? [] : (row.options[row.colorOption]?.values ?? [])
       return {
         id: row.id,
         slug: row.slug ?? row.id,
         name: row.name,
-        description: row.description,
+        description: plainDescription(row.description),
         category: row.category,
         keywords: row.keywords,
         state: saleStateOf(row.status, stock),
         stateText: stateText(row),
-        priceCents: cheapest.priceCents,
-        listCents: cheapest.pricing.listUnitCents,
-        from: pool.some((v) => v.priceCents !== cheapest.priceCents),
-        sale: promoted.length
-          ? {
-              percentOff: promoted.every((v) => v.pricing.percentOff)
-                ? Math.max(...promoted.map((v) => v.pricing.percentOff!))
-                : null,
-              all:
-                promoted.length === pool.length &&
-                new Set(promoted.map((v) => v.priceCents)).size === 1,
-              name: promoted[0]!.pricing.promotion!.name,
-              flash: firstFlash
-                ? {
-                    endsAt: firstFlash.endsAt.toISOString(),
-                    endsText: flashEndsText(timeZone, firstFlash.endsAt, now),
-                    serverNow: now.toISOString(),
-                    remaining: firstFlash.remaining,
-                    unitLimit: firstFlash.unitLimit,
-                  }
-                : null,
-            }
-          : null,
+        ...price,
+        sizePrices,
         available: orderable.length > 0,
         arrivedToday: dayFmt.format(row.createdAt) === today,
-        colors: colorValues.map((value) => {
-          const look = looks.find(
-            (l) =>
-              l.productId === row.id &&
-              l.value.localeCompare(value, "es", { sensitivity: "base" }) === 0,
-          )
-          return { value, hex: look?.hex ?? null, hex2: look?.hex2 ?? null }
-        }),
-        sizes: sizeIndex < 0 ? [] : row.options[sizeIndex]!.values.filter((s) => withSize.has(s)),
+        colors: await Promise.all(
+          colorValues.map(async (value) => {
+            const look = looks.find(
+              (l) =>
+                l.productId === row.id &&
+                l.value.localeCompare(value, "es", { sensitivity: "base" }) === 0,
+            )
+            // Nunca la de otro color: sin foto propia, la tarjeta muestra su muestra de color.
+            const own = look
+              ? (mine.find((p) => p.id === look.photoId) ?? mine.find((p) => p.colorId === look.id))
+              : undefined
+            return {
+              value,
+              hex: look?.hex ?? null,
+              hex2: look?.hex2 ?? null,
+              photo: await signed(own),
+            }
+          }),
+        ),
+        variants: variants.map((v) => ({
+          id: v.id,
+          color: row.colorOption === null ? null : (v.optionValues[row.colorOption] ?? null),
+          size: choiceIndex < 0 ? null : (v.optionValues[choiceIndex] ?? null),
+          priceCents: v.priceCents,
+          listCents: v.pricing.listUnitCents,
+          available: v.available,
+          left: fewLeft(v),
+        })),
+        sizes,
         allSizes: sizeIndex < 0 ? [] : row.options[sizeIndex]!.values,
-        photo: photo
-          ? { thumbnail: await sign("thumbnail"), storefront: await sign("storefront") }
-          : null,
+        photo: await signed(mine[0]),
       }
     }),
   )
@@ -788,7 +902,10 @@ async function productWarrantyIn(
 ) {
   const policy = await returnPolicyIn(db, storeId)
   if (!policy.adopted) return null
-  const [shop] = await db.select({ currency: store.currency }).from(store).where(eq(store.id, storeId))
+  const [shop] = await db
+    .select({ currency: store.currency })
+    .from(store)
+    .where(eq(store.id, storeId))
   return customerWarranty(
     policy.policy,
     row.name,

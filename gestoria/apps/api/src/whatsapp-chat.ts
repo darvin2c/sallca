@@ -10,6 +10,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 import { mapsLink } from "./maps-link.js"
 import { cartOrdersIn, createConversationCartIn } from "./storefront-cart.js"
+import { storeLinkIn } from "./storefront-chat.js"
 
 /**
  * Lo que solo existe en WhatsApp (lienzo «WhatsApp: lo que nos falta», tableros 04 y 05): el
@@ -374,5 +375,7 @@ export function whatsappViewOf(author: string, text: string, detail: Record<stri
   if (extra?.type === "location_request") return { kind: "location_request" as const }
   const button = orderButtonOf(text)
   if (button) return { kind: "order_button" as const, body: button.body }
+  const store = storeLinkIn(detail)
+  if (store) return { kind: "store_button" as const, cart: Boolean(store.cart) }
   return null
 }

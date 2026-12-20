@@ -34,7 +34,23 @@ const {
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    {/* El navegador decide la transición antes de que termine de cargar la hoja externa. */}
+    <style is:inline>
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+      }
+    </style>
+    {/* El ancho que eligió para las columnas, antes de pintar: así nada salta. */}
+    <script is:inline>
+      try {
+        const left = Number.parseFloat(localStorage.getItem("gestoria-shop-left") ?? "")
+        if (left >= 30 && left <= 60)
+          document.documentElement.style.setProperty("--left", `${left}%`)
+      } catch {}
+    </script>
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
     {noindex && <meta name="robots" content="noindex" />}

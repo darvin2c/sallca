@@ -169,3 +169,61 @@ test("el nombre de antes lleva a la misma página en el de ahora", () => {
   assert.equal(movedTo(url, "rosa", "rosa"), null)
   assert.equal(movedTo(url, "rosa", null), null)
 })
+
+test("la talla del catálogo abre un color disponible sin sustituir un color explícito", () => {
+  const first = { color: "negra", size: null }
+  const item = {
+    ...page,
+    product: {
+      ...page.product,
+      variants: [...page.product.variants, { color: "blanca", size: "40", available: true }],
+      sizes: ["38", "39", "40"],
+    },
+  }
+  assert.deepEqual(choiceOf(item, new URLSearchParams("size=40"), first), {
+    color: "blanca",
+    size: "40",
+  })
+  assert.deepEqual(choiceOf(item, new URLSearchParams("size=40&color=negra"), first), {
+    color: "negra",
+    size: "40",
+  })
+})
+
+test("la talla abre el precio anunciado y respeta la elección de color", () => {
+  const first = { color: "blanca", size: null }
+  const item = {
+    ...page,
+    product: {
+      ...page.product,
+      variants: [
+        { color: "blanca", size: "38", priceCents: 10320, available: true },
+        { color: "negra", size: "38", priceCents: 7120, available: true },
+        { color: "azul", size: "38", priceCents: 6000, available: false },
+      ],
+    },
+  }
+  assert.equal(choiceOf(item, new URLSearchParams("size=38"), first).color, "negra")
+  assert.equal(choiceOf(item, new URLSearchParams("size=38&color=blanca"), first).color, "blanca")
+  item.product.variants[0].priceCents = 7120
+  assert.equal(choiceOf(item, new URLSearchParams("size=38"), first).color, "blanca")
+})
+
+test("la tarjeta y las ofertas corresponden a la talla elegida sin cambiar el catálogo", () => {
+  const item = product({
+    sizes: ["M", "L"],
+    priceCents: 5200,
+    from: true,
+    sale: { name: "Oferta" },
+    sizePrices: [
+      { size: "M", priceCents: 10320, from: false, sale: null },
+      { size: "L", priceCents: 5200, from: false, sale: { name: "Oferta" } },
+    ],
+  })
+  const [medium] = filterProducts([item], { ...NO_FILTERS, size: "m" })
+  assert.equal(medium.priceCents, 10320)
+  assert.equal(medium.from, false)
+  assert.equal(filterProducts([item], { ...NO_FILTERS, size: "M", group: "sale" }).length, 0)
+  assert.equal(filterProducts([item], { ...NO_FILTERS, size: "L", group: "sale" }).length, 1)
+  assert.equal(item.priceCents, 5200)
+})

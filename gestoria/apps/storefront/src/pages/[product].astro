@@ -1,8 +1,9 @@
 ---
 import { firstChoice, type Showcase } from "@gestoria/app/storefront/lib"
+import { productAsks } from "@gestoria/app/storefront/shop-product"
 import { CartCheckout } from "../components/cart/CartCheckout"
-import { SofiPanel } from "../components/SofiPanel"
 import { ProductView } from "../components/ProductView"
+import { SofiPanel } from "../components/SofiPanel"
 import Unavailable from "../components/Unavailable.astro"
 import Base from "../layouts/Base.astro"
 import { load, movedTo } from "../lib/api"
@@ -16,14 +17,21 @@ const link = storeOf(Astro.url.hostname, import.meta.env.DEV)
 const slug = Astro.params.product ?? ""
 const result =
   link && /^[a-z0-9-]{1,80}$/.test(slug)
-    ? await load<Showcase>(API_ORIGIN, `/storefront/${link}/${slug}`, withVisitor(fetch, Astro.request))
+    ? await load<Showcase>(
+        API_ORIGIN,
+        `/storefront/${link}/${slug}`,
+        withVisitor(fetch, Astro.request),
+      )
     : ({ status: "missing" } as const)
 
 // Un enlace con el nombre de antes de la tienda lleva a la misma página en el de ahora.
 if (link && result.status === "missing") {
-  const catalog = await load<Catalog>(API_ORIGIN, `/storefront/${link}`, withVisitor(fetch, Astro.request))
-  const moved =
-    catalog.status === "ok" ? movedTo(Astro.url, link, catalog.data.store.link) : null
+  const catalog = await load<Catalog>(
+    API_ORIGIN,
+    `/storefront/${link}`,
+    withVisitor(fetch, Astro.request),
+  )
+  const moved = catalog.status === "ok" ? movedTo(Astro.url, link, catalog.data.store.link) : null
   if (moved) return Astro.redirect(moved, 302)
 }
 
@@ -59,7 +67,12 @@ const image = page?.media.photos.length ? `${origin}/photo/${slug}` : null
         initial={choiceOf(page, Astro.url.searchParams, first)}
       />
       <CartCheckout client:load store={page.store} />
-      <SofiPanel client:load store={page.store} />
+      <SofiPanel
+        client:load
+        store={page.store}
+        productId={page.product.id}
+        asks={productAsks(page)}
+      />
     </Base>
   ) : result.status === "missing" ? (
     <Unavailable

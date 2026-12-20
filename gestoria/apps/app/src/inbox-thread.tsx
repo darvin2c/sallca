@@ -794,6 +794,12 @@ export function WhatsAppPiece({ bit, currency }: { bit: WhatsAppBit; currency: s
       </div>
     )
   if (bit.kind === "location_request") return <ReadOnlyButton>Enviar ubicación</ReadOnlyButton>
+  if (bit.kind === "store_button")
+    return (
+      <ReadOnlyButton>
+        {bit.cart ? "Ver lo que llevas" : "Ver en la tienda"} · abre tu tienda con su compra
+      </ReadOnlyButton>
+    )
   return <ReadOnlyButton>Ver mi pedido · abre la página del pedido</ReadOnlyButton>
 }
 

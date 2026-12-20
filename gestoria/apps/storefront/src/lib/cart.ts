@@ -72,6 +72,7 @@ export interface PendingOrder {
   /** Si se paga con «Pagar ahora» (pidió con el link o adelanta con él). */
   paysOnline: boolean
   heldUntil: string | null
+  heldUntilText: string | null
   lines: {
     productId?: string | null
     variantId?: string | null
@@ -83,6 +84,15 @@ export interface PendingOrder {
   canAbandon: boolean
   /** La dirección del pedido para pagarlo; null si lo anotó la tienda o no hay. */
   url: string | null
+}
+
+/** «6 p. m.» no se parte entre dos líneas. */
+export const together = (text: string) => text.replace(/([ap])\. m\./g, "$1.\u00a0m.")
+
+/** «Cerca» o «Media» son anillos para la tienda: a quien compra solo se le dice un lugar. */
+export function publicZone(zone: string | null | undefined): string | null {
+  const name = zone?.trim() ?? ""
+  return name && !/^(cerca|media|lejos|muy lejos)$/i.test(name) ? name : null
 }
 
 /** Cotización de envío y total calculada por el servidor (`quoteOrderIn`) antes de pedir. */
@@ -103,6 +113,8 @@ export interface Cart {
   state: "ordered" | "editing"
   /** Llegó desde su chat de WhatsApp con la tienda. */
   fromWhatsapp?: boolean
+  /** De quién es, si llegó con el enlace de su WhatsApp. */
+  person?: { name: string | null; phone: string | null } | null
   currency: string
   lines: CartLineView[]
   subtotalCents?: number | null
@@ -112,6 +124,8 @@ export interface Cart {
     deliveryCents: number
     totalCents: number
     freeFromCents: number | null
+    /** Null si no se puede pagar al recibir. Cero significa que no hay adelanto. */
+    onDeliveryAdvanceCents?: number | null
   } | null
   defaultQuote?: CartPreviewQuote | null
   problem: string | null
@@ -135,6 +149,8 @@ export interface DeliveryOption {
   eta: string
   /** Días 1 (lunes) a 7; `opens` y `closes`, en minutos desde la medianoche. */
   openingHours: { days: number[]; opens: number; closes: number }[]
+  /** Los días para recoger: los que la tienda abre. Null: los de todos (`CartOptions.days`). */
+  days?: { date: string; label: string }[] | null
   cost: "free" | "fixed" | "by_zone" | "negotiated"
   priceCents: number | null
   freeFromCents: number | null
@@ -166,6 +182,14 @@ export interface PaymentOption {
   details?: string
 }
 
+/** Solo la entrega guardada tiene una cotización definitiva para elegir el pago. */
+export function paymentOptions(methods: PaymentOption[], quote: Cart["quote"]) {
+  if (!quote) return []
+  return methods.filter(
+    (m) => m.collection !== "on_delivery" || quote.onDeliveryAdvanceCents != null,
+  )
+}
+
 export interface CartOptions {
   holdHours?: number
   issuesInvoices?: boolean
@@ -175,14 +199,62 @@ export interface CartOptions {
   payments: PaymentOption[]
 }
 
+/** Los días que se pueden elegir con esa forma de entrega. */
+export const daysOf = (
+  method: DeliveryOption | undefined,
+  options: Pick<CartOptions, "days"> | null | undefined,
+) => method?.days ?? options?.days ?? []
+
+/** El día ya elegido, si esa forma de entrega lo tiene; si no, el primero que ofrece. */
+export function dayFor(
+  method: DeliveryOption | undefined,
+  options: Pick<CartOptions, "days"> | null | undefined,
+  chosen: string | null | undefined,
+): string | null {
+  const days = daysOf(method, options)
+  return (days.find((d) => d.date === chosen) ?? days[0])?.date ?? null
+}
+
 export interface CartView {
   cart: Cart
   options: CartOptions
 }
 
+/** Una actualización en segundo plano no confirma por la clienta una entrega o un cobro distinto. */
+export function samePayment(seen: CartView, current: CartView | null): boolean {
+  const before = seen.cart.quote
+  const after = current?.cart.quote
+  if (!current || !before || !after || current.cart.order) return false
+  if (
+    seen.cart.id !== current.cart.id ||
+    seen.cart.version !== current.cart.version ||
+    before.totalCents !== after.totalCents ||
+    before.deliveryCents !== after.deliveryCents ||
+    before.onDeliveryAdvanceCents !== after.onDeliveryAdvanceCents
+  )
+    return false
+  const offered = (view: CartView) =>
+    paymentOptions(view.options.payments, view.cart.quote).map(({ id, name, kind, collection }) => [
+      id,
+      name,
+      kind,
+      collection,
+    ])
+  return JSON.stringify(offered(seen)) === JSON.stringify(offered(current))
+}
+
 export interface CartLineInput {
   variantId: string
   quantity: number
+}
+
+/** Al editar se reemplaza la línea original. Las demás se suman si coinciden en la variante. */
+export function limitFor(lines?: readonly CartLineInput[], replacing?: string) {
+  return (variant: { id: string; left: number | null }) => {
+    const other =
+      variant.id === replacing ? 0 : (lines?.find((l) => l.variantId === variant.id)?.quantity ?? 0)
+    return Math.max(0, (variant.left ?? MAX_QUANTITY) - other)
+  }
 }
 
 const clamp = (quantity: number) => Math.min(MAX_QUANTITY, Math.max(1, quantity))
@@ -212,7 +284,13 @@ export function setQuantity(
 }
 
 /** Cambiar de talla o color; si esa ya estaba, se juntan en su línea. */
-export function changeVariant(lines: CartLineInput[], from: string, to: string): CartLineInput[] {
+export function changeVariant(
+  current: CartLineInput[],
+  from: string,
+  to: string,
+  quantity?: number,
+): CartLineInput[] {
+  const lines = quantity == null ? current : setQuantity(current, from, quantity)
   const moved = lines.find((l) => l.variantId === from)
   if (!moved || from === to) return lines
   if (!lines.some((l) => l.variantId === to))
@@ -223,18 +301,46 @@ export function changeVariant(lines: CartLineInput[], from: string, to: string):
   )
 }
 
+/** Los tramos del servidor cuentan las unidades del producto entre todas sus tallas y colores. */
+export function productQuantity(
+  lines: readonly { productId: string | null; quantity: number }[] | undefined,
+  productId: string | null,
+): number {
+  if (!productId || !lines) return 0
+  return lines.reduce((n, line) => n + (line.productId === productId ? line.quantity : 0), 0)
+}
+
 export const countOf = (cart: Cart | null): number =>
   (cart?.order?.lines ?? cart?.lines ?? []).reduce((sum, l) => sum + l.quantity, 0)
 
 /**
- * Las horas que la tienda separa un pedido, en palabras («1 hora», «24 horas»). El carrito no
- * separa: se dice antes de pedir como lo que pasará al pedir, nunca como algo ya separado.
+ * El carrito, la ficha y Sofi comparten el mismo desglose del servidor. Al cambiar el lugar se
+ * pasa su nueva cotización o null mientras falta elegirlo. El pedido ya confirmado tiene prioridad.
  */
-export const holdWords = (hours: number): string => (hours === 1 ? "1 hora" : `${hours} horas`)
+export function cartAmounts(
+  cart: Cart | null | undefined,
+  storeFromCents: number | null,
+  quote: Cart["quote"] | CartPreviewQuote = cart?.quote ?? cart?.defaultQuote ?? null,
+) {
+  const order = cart?.order
+  const placed =
+    quote && quote.deliveryCents !== null && quote.totalCents !== null
+      ? { ...quote, deliveryCents: quote.deliveryCents, totalCents: quote.totalCents }
+      : null
+  const subtotalCents = order
+    ? (order.subtotalCents ?? null)
+    : (quote?.subtotalCents ?? cart?.subtotalCents ?? null)
+  return {
+    subtotalCents,
+    discountCents: order?.discountCents ?? 0,
+    deliveryCents: order?.deliveryCents ?? placed?.deliveryCents ?? null,
+    totalCents: order?.totalCents ?? placed?.totalCents ?? subtotalCents,
+    deliveryPending: Boolean(!order && cart?.lines?.length && !placed),
+    free: order ? null : freeNoteOf(placed, placed !== null, storeFromCents),
+  }
+}
 
-/** El total que dio el servidor (del pedido, de la cotización o del subtotal de líneas). */
-export const totalOf = (cart: Cart | null): number | null =>
-  cart?.order?.totalCents ?? cart?.quote?.totalCents ?? cart?.subtotalCents ?? null
+export const totalOf = (cart: Cart | null): number | null => cartAmounts(cart, null).totalCents
 
 /**
  * Lo que se dice del envío gratis, siempre con lo que dio el servidor: «gratis» o «te faltan» solo

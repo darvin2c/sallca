@@ -2,6 +2,7 @@ import {
   accountCopy,
   courierAbsence,
   type Db,
+  type OpeningHours,
   storeCourier,
   storeHoliday,
   storeMember,
@@ -177,4 +178,30 @@ export async function placesIn(
       absent: absent.has(c.id),
     }
   })
+}
+
+/** Si ese día abre, según su horario (1 lunes a 7 domingo); sin horario escrito, no se sabe: sí. */
+export function opensOn(hours: OpeningHours[], date: string): boolean {
+  const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() || 7
+  return hours.length === 0 || hours.some((h) => h.days.includes(weekday))
+}
+
+/**
+ * Los próximos 3 días hábiles desde mañana (sin feriados de la tienda), con su nombre corto. Para
+ * recoger, solo los que la tienda abre (`opensOn`).
+ */
+export function openDaysOf(
+  today: string,
+  holidays: ReadonlyMap<string, string>,
+  hours: OpeningHours[] = [],
+) {
+  const out: { date: string; label: string }[] = []
+  const fmt = new Intl.DateTimeFormat("es-PE", { weekday: "long", timeZone: "UTC" })
+  for (let i = 1; i <= 21 && out.length < 3; i++) {
+    const date = addDays(today, i)
+    if (holidays.has(date) || !opensOn(hours, date)) continue
+    const word = i === 1 ? "Mañana" : fmt.format(new Date(`${date}T12:00:00Z`))
+    out.push({ date, label: word.charAt(0).toUpperCase() + word.slice(1) })
+  }
+  return out
 }
