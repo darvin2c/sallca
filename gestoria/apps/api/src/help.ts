@@ -1885,8 +1885,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo compra una clienta en la vitrina?",
         a: [
           "Elige su color y su talla desde la lista, o abre el producto para ver sus fotos y todo el detalle en la misma página. «Agregar al pedido» la deja seguir mirando; «Comprar ahora» va directo a terminar.",
-          "Comprar son pocos pasos, siempre con su pedido y el total a la vista: cómo lo recibe, a dónde, a nombre de quién y cómo paga. La tienda calcula el envío y dice si hay adelanto. El pedido se crea cuando ella confirma.",
-          "Si sube un comprobante, queda en revisión hasta que la tienda confirme el pago. Si paga al recibir, en la página del pedido ve cuánto falta pagar.",
+          "Comprar son pocos pasos, siempre con su pedido y el total a la vista: cómo lo recibe, a dónde, a nombre de quién y cómo paga. La tienda calcula el envío y dice si hay adelanto. Si lo recoge, elige solo entre los días que tu tienda abre. El pedido se crea cuando ella confirma.",
+          "Si paga con una billetera o por transferencia, la página de su pedido le dice a dónde y cuánto, y ahí mismo sube el comprobante, que queda en revisión hasta que la tienda confirme el pago. Si paga al recibir, en la página del pedido ve cuánto falta pagar.",
           "La caja de Sofi está al pie de cada página, para preguntar sin dejar la compra. Para hablar con el equipo toca «WhatsApp», arriba: cuando envía el mensaje, el equipo lo recibe en la Bandeja.",
         ],
         needs: "catalog.view",
