@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto"
-import { conversation, type Db, saleOrder, storeLink } from "@gestoria/db"
+import { conversation, type Db, product, saleOrder, storeLink } from "@gestoria/db"
 import { and, eq, sql } from "drizzle-orm"
+import { z } from "zod"
 import { StoreError } from "./stores.js"
 
 /**
@@ -8,6 +9,10 @@ import { StoreError } from "./stores.js"
  * (`storefront-payment.ts`), que se puede compartir y nunca da acceso a esto. Sofi lo emite; vale 24
  * horas y se canjea una sola vez, con un toque, por la sesión de ese navegador. La conversación sale
  * del secreto, nunca de un teléfono ni de un número de pedido.
+ *
+ * Hay dos: el del pago (`/chat#…`, con su pedido), que abre la conversación completa, y el de la
+ * tienda (el botón «Ver en la tienda» de un mensaje), que abre la tienda con su compra y muestra solo
+ * lo que se habló en la web.
  */
 
 /** Cuánto dura la sesión de un navegador desde que canjea su enlace. */
@@ -16,7 +21,7 @@ export const CHAT_SESSION_SECONDS = 7 * 24 * 60 * 60
 const HISTORY_LIMIT = 200
 /** 32 bytes en base64url. */
 const SECRET = /^[A-Za-z0-9_-]{43}$/
-const PERSONAL_LINK = /https:\/\/[a-z0-9-]+\.gestoria24\.com\/chat#[A-Za-z0-9_-]+/g
+const PERSONAL_LINK = /https:\/\/[a-z0-9-]+\.gestoria24\.com\/[^\s#]*#[A-Za-z0-9_-]{43}/g
 
 const hashOf = (secret: string) => createHash("sha256").update(secret).digest("hex")
 const newSecret = () => randomBytes(32).toString("base64url")
@@ -64,32 +69,118 @@ export async function personalChatUrlIn(
   return `https://${link.name}.gestoria24.com/chat#${token}`
 }
 
-const spent = () =>
-  new StoreError(410, "CHAT_LINK_SPENT", "Este enlace ya se usó o venció.")
+/* ---------------------------------------------------------- «Ver en la tienda» */
+
+/** Lo que abre el botón de un mensaje de Sofi: un producto, lo que lleva o la lista. */
+export const storeLinkDetail = z.object({
+  productId: z.uuid().optional(),
+  cart: z.literal(true).optional(),
+})
+export type StoreLinkDetail = z.infer<typeof storeLinkDetail>
+
+export function storeLinkIn(detail: Record<string, unknown>): StoreLinkDetail | null {
+  const parsed = storeLinkDetail.safeParse(detail.storeLink)
+  return parsed.success ? parsed.data : null
+}
+
+export const storeButtonTitle = (to: StoreLinkDetail) =>
+  to.cart ? "Ver lo que llevas" : "Ver en la tienda"
+
+/**
+ * El enlace de ese botón, emitido al enviar el mensaje y sin guardarlo en ningún texto. Con el
+ * dueño: la aplicación no puede emitir uno sin pedido. Null si la tienda no tiene web o el producto
+ * ya no se muestra.
+ */
+export async function storeChatUrl(
+  ownerDb: Db,
+  storeId: string,
+  conversationId: string,
+  to: StoreLinkDetail,
+): Promise<string | null> {
+  const [link] = await ownerDb
+    .select({ name: storeLink.name })
+    .from(storeLink)
+    .where(and(eq(storeLink.storeId, storeId), eq(storeLink.current, true)))
+  if (!link) return null
+  let path = to.cart ? "?cart=1" : ""
+  if (to.productId) {
+    const [shown] = await ownerDb
+      .select({ id: product.id, slug: product.webSlug })
+      .from(product)
+      .where(
+        and(
+          eq(product.storeId, storeId),
+          eq(product.id, to.productId),
+          eq(product.webVisible, true),
+          sql`${product.status} is distinct from 'discontinued'`,
+        ),
+      )
+    if (!shown) return null
+    path = shown.slug ?? shown.id
+  }
+  const token = newSecret()
+  const issued = await ownerDb.execute(sql`
+    insert into storefront_chat (store_id, conversation_id, token_hash)
+    select c.store_id, c.id, ${hashOf(token)} from conversation c
+    where c.store_id = ${storeId} and c.id = ${conversationId}
+      and c.channel = 'whatsapp' and c.external_thread_id is not null
+    returning id
+  `)
+  return issued.length ? `https://${link.name}.gestoria24.com/${path}#${token}` : null
+}
+
+const spent = () => new StoreError(410, "CHAT_LINK_SPENT", "Este enlace ya se usó o venció.")
 
 /** Canjea el enlace en una sola sentencia: de dos intentos a la vez, entra uno. Con el dueño. */
 export async function redeemChat(ownerDb: Db, link: string, token: string) {
   if (!SECRET.test(token)) throw spent()
   const session = newSecret()
-  const redeemed = await ownerDb.execute(sql`
+  const [redeemed] = await ownerDb.execute<{
+    id: string
+    store_id: string
+    conversation_id: string
+    order_id: string | null
+  }>(sql`
     update storefront_chat c
     set redeemed_at = now(), session_hash = ${hashOf(session)},
       session_expires_at = now() + make_interval(secs => ${CHAT_SESSION_SECONDS})
     from store_link l
     where c.token_hash = ${hashOf(token)} and c.redeemed_at is null and c.expires_at > now()
       and l.store_id = c.store_id and l.current and l.name = ${link}
-    returning c.id
+    returning c.id, c.store_id, c.conversation_id, c.order_id
   `)
-  if (redeemed.length === 0) throw spent()
-  return { session, maxAgeSeconds: CHAT_SESSION_SECONDS }
+  if (!redeemed) throw spent()
+  // Con su compra ya abierta, los demás enlaces de la tienda que no usó dejan de valer: si reenvía
+  // uno de esos mensajes, quien lo abra ve la tienda, no su compra.
+  if (!redeemed.order_id)
+    await ownerDb.execute(sql`
+      update storefront_chat set expires_at = now()
+      where store_id = ${redeemed.store_id} and conversation_id = ${redeemed.conversation_id}
+        and order_id is null and redeemed_at is null and expires_at > now()
+    `)
+  return {
+    session,
+    maxAgeSeconds: CHAT_SESSION_SECONDS,
+    storeId: redeemed.store_id,
+    conversationId: redeemed.conversation_id,
+  }
 }
 
 /**
  * Lo público de una conversación: solo lo que la clienta escribió y lo que de verdad le llegó (por
  * su canal o en la web); nunca un borrador sin enviar, el detalle de Sofi, quién del equipo escribió
- * ni las fotos.
+ * ni las fotos. Con `webOnly`, solo lo que se habló en la web: ni una línea de WhatsApp.
  */
-export async function publicMessages(ownerDb: Db, storeId: string, conversationId: string) {
+export async function publicMessages(
+  ownerDb: Db,
+  storeId: string,
+  conversationId: string,
+  webOnly = false,
+) {
+  const shown = webOnly
+    ? sql`(m.delivery = 'web' or (m.author = 'customer' and m.external_id like 'web:%'))`
+    : sql`(m.author = 'customer' or m.delivery in ('sent_externally', 'web')
+        or w.state in ('sent', 'delivered', 'read'))`
   const messages = await ownerDb.execute<{
     author: "customer" | "sofi" | "person"
     text: string
@@ -100,8 +191,7 @@ export async function publicMessages(ownerDb: Db, storeId: string, conversationI
     from conversation_message m
     left join whatsapp_send w on w.store_id = m.store_id and w.message_id = m.id
     where m.store_id = ${storeId} and m.conversation_id = ${conversationId}
-      and (m.author = 'customer' or m.delivery in ('sent_externally', 'web')
-        or w.state in ('sent', 'delivered', 'read'))
+      and ${shown}
     order by m.seq desc limit ${HISTORY_LIMIT}
   `)
   return [...messages].reverse().map((m) => ({
@@ -124,8 +214,13 @@ export async function sessionChat(ownerDb: Db, link: string, session: string) {
     time_zone: string
     whatsapp: string | null
     code: string | null
+    /** Se abrió con el enlace del pago: ve la conversación completa. */
+    full: boolean
+    customer_name: string | null
+    thread: string | null
   }>(sql`
-    select c.store_id, c.conversation_id, coalesce(s.public_name, s.name) as name,
+    select c.store_id, c.conversation_id, c.order_id is not null as full,
+      v.customer_name, v.external_thread_id as thread, coalesce(s.public_name, s.name) as name,
       s.brand_color as color, s.time_zone,
       coalesce(w.display_number, s.contact_whatsapp) as whatsapp,
       -- El código del carrito de ahora: si Sofi lo volvió a armar, el nuevo.
@@ -135,6 +230,7 @@ export async function sessionChat(ownerDb: Db, link: string, session: string) {
     from storefront_chat c
     join store_link l on l.store_id = c.store_id and l.current
     join store s on s.id = c.store_id
+    join conversation v on v.store_id = c.store_id and v.id = c.conversation_id
     left join store_whatsapp w on w.store_id = c.store_id
     where c.session_hash = ${hashOf(session)} and c.session_expires_at > now() and l.name = ${link}
   `)
@@ -148,6 +244,7 @@ export async function chatHistory(ownerDb: Db, link: string, session: string) {
     shop: { name: found.name, color: found.color, timeZone: found.time_zone },
     whatsapp: found.whatsapp,
     code: found.code,
-    messages: await publicMessages(ownerDb, found.store_id, found.conversation_id),
+    full: found.full,
+    messages: await publicMessages(ownerDb, found.store_id, found.conversation_id, !found.full),
   }
 }

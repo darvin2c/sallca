@@ -47,7 +47,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, or, sql } from "drizzl
 import sharp from "sharp"
 import { z } from "zod"
 import type { Person } from "./account.js"
-import { adSourcesOf, noteAdSource } from "./ad-source.js"
+import { adProductOf, adSourcesOf, noteAdSource } from "./ad-source.js"
 import { balanceIn } from "./balance.js"
 import { imageType } from "./catalog.js"
 import { outboundContext, sendContent, withDeliveryLock } from "./channel-outbox.js"
@@ -62,6 +62,7 @@ import { formatMoney } from "./money.js"
 import { checkPilotVersion, lockSettings, pilotFor } from "./pilot-meta.js"
 import { openSecret, sealSecret } from "./secrets.js"
 import { answer, type SofiDeps } from "./sofi/sofi.js"
+import { storeButtonTitle, storeChatUrl, storeLinkIn } from "./storefront-chat.js"
 import { claimWebCartIn } from "./storefront-messages.js"
 import { storefrontOrderUrl } from "./storefront-payment.js"
 import { inStore, StoreError } from "./stores.js"
@@ -155,6 +156,8 @@ export interface WhatsAppDeps {
 
 /** Lo que dura el enlace de la foto de un producto: Meta la baja al enviarla. */
 const PHOTO_LINK_MS = 3_600_000
+/** Lo más largo que Meta acepta en un mensaje con botón: uno más largo sale como texto. */
+const INTERACTIVE_BODY_MAX = 1024
 
 function photoSignature(key: Buffer, photoId: string, expires: number) {
   return createHmac("sha256", key).update(`foto-whatsapp:${photoId}:${expires}`).digest("base64url")
@@ -1037,6 +1040,8 @@ export async function receiveWhatsApp(
       const adSource = adSources.get(message.externalMessageId)
       if (adSource && !message.fromBusinessApp)
         await noteAdSource(ownerDb, storeId, conversationId, adSource)
+      const adProduct =
+        adSource && !message.fromBusinessApp ? await adProductOf(ownerDb, storeId, adSource) : null
       if (message.fromBusinessApp) {
         await recordBusinessReply(
           ownerDb,
@@ -1060,6 +1065,7 @@ export async function receiveWhatsApp(
         // Trae una foto: si no se puede bajar o guardar, la nota a Sofi dice que no se pudo mirar.
         const detail = {
           inboundReview: message.content.type === "media" ? "attachment" : "message",
+          ...(adProduct ? { productId: adProduct } : {}),
           ...(message.content.type === "media" && message.content.mimeType.startsWith("image/")
             ? { photo: true }
             : {}),
@@ -1584,6 +1590,8 @@ export async function sendWhatsApp(
       }
       let kind: OutboundMessage["kind"] = { type: "text", text: message.text }
       let interactive: WhatsAppInteractive | null = null
+      // El botón de la tienda acompaña al texto: las fotos que mandó Sofi salen igual.
+      let withPhotos = false
       const selected =
         typeof message.detail.templateName === "string" ? message.detail.templateName : null
       const late = !last || now.getTime() - last.getTime() >= SERVICE_WINDOW_MS
@@ -1700,6 +1708,20 @@ export async function sendWhatsApp(
             body: button.body,
             button: { title: "Ver mi pedido", url: button.url },
           }
+        // «Ver en la tienda»: el enlace personal se emite aquí y no queda en ningún texto.
+        const to = shaped || button ? null : storeLinkIn(message.detail)
+        const url =
+          to && message.text.length <= INTERACTIVE_BODY_MAX
+            ? await storeChatUrl(ownerDb, message.storeId, message.chatId, to)
+            : null
+        if (to && url) {
+          interactive = {
+            type: "link",
+            body: message.text,
+            button: { title: storeButtonTitle(to), url },
+          }
+          withPhotos = true
+        }
       }
       // Lo que responde a un mensaje de la clienta sale citándolo, como en WhatsApp.
       const quotedId = typeof message.detail.replyTo === "string" ? message.detail.replyTo : null
@@ -1754,7 +1776,7 @@ export async function sendWhatsApp(
         run.sent++
         // La foto del producto que mandó Sofi (`send_photo`), después del texto. Si no sale, el
         // texto ya salió: no se reintenta ni se marca el mensaje.
-        for (const photo of (kind.type === "text" && !interactive
+        for (const photo of (kind.type === "text" && (!interactive || withPhotos)
           ? photosOf(message.detail)
           : []
         ).slice(0, 3)) {

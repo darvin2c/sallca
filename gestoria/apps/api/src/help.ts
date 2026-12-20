@@ -1212,7 +1212,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "En Integraciones, abre «Boletas y facturas» y enciende «Facturas». Necesita tu RUC y un régimen que permita dar factura. En Nuevo RUS el control queda apagado.",
           "En el pedido, en el menú ⋯, «Pide factura»: su RUC (se revisa al escribirlo), la razón social, la dirección fiscal y el correo. Si ya pidió factura antes en tu tienda, lo que dejes vacío se llena con eso. Pagado, el pedido sale en «Te toca» como «Falta facturar»: copia sus datos, factura en tu sistema y toca «Subir factura (PDF)», o «Ya facturé, sin PDF». Antes de facturar puedes «Corregir la factura» o «Volver a boleta».",
-          "Si subes el PDF, la clienta lo encuentra en el enlace de su pedido con «Ver mi factura (PDF)».",
+          "Si subes el PDF, la clienta lo encuentra en el enlace de su pedido con «Ver mi factura».",
         ],
         needs: "sales.handle",
         screen: "pedidos",
@@ -1884,10 +1884,21 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "comprar-en-la-vitrina",
         q: "¿Cómo compra una clienta en la vitrina?",
         a: [
-          "Puede buscar por nombre, categoría o color y filtrar por talla si el producto tiene tallas. En «Elegir opciones» elige la variante y la cantidad. Con «Agregar al carrito» puede seguir comprando o tocar «Ver carrito».",
-          "Ahí puede cambiar lo que lleva y completar la entrega. La tienda calcula el envío y muestra el total. En «Elegir pago» ve las formas disponibles y si hay adelanto. El pedido se crea cuando ella confirma.",
+          "Elige su color y su talla desde la lista, o abre el producto para ver sus fotos y todo el detalle en la misma página. «Agregar al pedido» la deja seguir mirando; «Comprar ahora» va directo a terminar.",
+          "Comprar son pocos pasos, siempre con su pedido y el total a la vista: cómo lo recibe, a dónde, a nombre de quién y cómo paga. La tienda calcula el envío y dice si hay adelanto. El pedido se crea cuando ella confirma.",
           "Si sube un comprobante, queda en revisión hasta que la tienda confirme el pago. Si paga al recibir, en la página del pedido ve cuánto falta pagar.",
-          "«Pregúntale a Sofi» abre el chat de la web. Para hablar con el equipo puede usar «Seguir por WhatsApp» si la tienda lo ofrece. Cuando envía el mensaje por WhatsApp, el equipo lo recibe en la Bandeja.",
+          "La caja de Sofi está al pie de cada página, para preguntar sin dejar la compra. Para hablar con el equipo toca «WhatsApp», arriba: cuando envía el mensaje, el equipo lo recibe en la Bandeja.",
+        ],
+        needs: "catalog.view",
+        screen: "producto",
+      },
+      {
+        id: "de-whatsapp-a-la-tienda",
+        q: "Mi clienta escribe por WhatsApp y después compra en la tienda en línea, ¿es la misma compra?",
+        a: [
+          "Sí. Cuando Sofi le habla de un producto por WhatsApp, su mensaje lleva el botón «Ver en la tienda». Al abrirlo, tu tienda ya sabe quién es: trae su nombre, su número y lo que eligió en el chat. Lo que agregue o escriba ahí lo ve Sofi, y el pedido queda en la misma conversación.",
+          "El enlace es personal: se usa una vez y vale 24 horas. Después, ese navegador la recuerda 7 días. Si lo abrió otra persona, toca «No soy yo» y sigue con lo suyo. La tienda nunca muestra lo que hablaron por WhatsApp.",
+          "Si llega por un anuncio que hiciste en gestorIA con un solo producto, Sofi ya sabe por cuál pregunta.",
         ],
         needs: "catalog.view",
         screen: "producto",

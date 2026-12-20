@@ -1058,6 +1058,13 @@
       "when": 1797606076647,
       "tag": "0166_enlace_del_pedido_al_recibir",
       "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1797734224484,
+      "tag": "0167_enlace_de_la_tienda",
+      "breakpoints": true
     }
   ]
 }

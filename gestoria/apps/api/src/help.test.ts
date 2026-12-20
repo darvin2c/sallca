@@ -164,9 +164,9 @@ describe("la pantalla donde está", () => {
   it("Ventas puede explicar cuándo se confirma un pedido web y cómo seguir en la Bandeja", () => {
     const reply = helpAnswerFor("sales", STORE, "faq:comprar-en-la-vitrina")
     expect(reply?.restriction).toBeNull()
-    expect(reply?.text).toContain("«Elegir pago»")
+    expect(reply?.text).toContain("El pedido se crea cuando ella confirma")
     expect(reply?.text).toContain("queda en revisión")
-    expect(reply?.text).toContain("«Seguir por WhatsApp»")
+    expect(reply?.text).toContain("«WhatsApp»")
     expect(reply?.text).toContain("Bandeja")
   })
 

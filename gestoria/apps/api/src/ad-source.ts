@@ -51,3 +51,19 @@ export async function noteAdSource(
       ),
     )
 }
+
+/**
+ * El producto del anuncio, si lo armó gestorIA (Anuncios) para uno solo que se vende: la clienta que
+ * llega por él pregunta por ese. Con varios, o un anuncio hecho aparte en Meta, no se adivina.
+ */
+export async function adProductOf(owner: Db, storeId: string, source: string) {
+  const rows = await owner.execute<{ id: string }>(sql`
+    select distinct p.id from promotion_ad a
+    join promotion_item i on i.store_id = a.store_id and i.promotion_id = a.promotion_id
+    join product p on p.store_id = i.store_id and p.id = i.product_id
+    where a.store_id = ${storeId} and a.ad_id = ${source}
+      and p.web_visible and p.status is distinct from 'discontinued'
+    limit 2
+  `)
+  return rows.length === 1 ? rows[0]!.id : null
+}

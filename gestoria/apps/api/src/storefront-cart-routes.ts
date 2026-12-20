@@ -3,12 +3,14 @@ import type { z } from "zod"
 import { clientIp, createRateLimit } from "./rate-limit.js"
 import {
   abandonCartOrder,
+  CHAT_CART,
   cartAbandonInput,
   cartDeliveryInput,
   cartLinesInput,
   cartOrderInput,
   cartQuoteInput,
   createCart,
+  hashOf,
   newCartInput,
   orderCart,
   quoteCart,
@@ -91,9 +93,11 @@ export function registerStorefrontCartRoutes<E extends Env>(
     const input = await bodyOf(c, cartOrderInput)
     const [link, cartId, key] = of(c)
     // Solo cuenta lo que tiene forma de carrito: inventar claves no llena ni vacía los topes.
-    if (!LINK.test(link) || !UUID.test(cartId))
+    const chat = cartId === CHAT_CART
+    if (!LINK.test(link) || !(chat || UUID.test(cartId)))
       throw new StoreError(404, "NOT_FOUND", "No encontramos ese pedido.")
-    hold(ordersByCart.hit(cartId), ordersByStore.hit(link))
+    // Con la sesión del chat, el tope es de esa sesión, no de todas.
+    hold(ordersByCart.hit(chat ? hashOf(key) : cartId), ordersByStore.hit(link))
     const result = await orderCart(deps, link, cartId, key, input)
     return c.json(result, result.created ? 201 : 200)
   })

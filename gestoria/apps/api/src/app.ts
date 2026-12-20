@@ -521,7 +521,7 @@ import {
 import { setStoreData, storeDataInput, storeProfile } from "./store-details.js"
 import { previewShowcase, publicCatalog, publicPromotion, publicShowcase } from "./storefront.js"
 import { registerStorefrontCartRoutes } from "./storefront-cart-routes.js"
-import { chatHistory, redeemChat } from "./storefront-chat.js"
+import { chatHistory } from "./storefront-chat.js"
 import { receiveIzipayNotice } from "./storefront-izipay.js"
 import { registerStorefrontMessageRoutes } from "./storefront-messages.js"
 import { niubizPayInput, payPublicNiubiz } from "./storefront-niubiz.js"
@@ -541,6 +541,7 @@ import {
   startPublicPayment,
   storefrontOrderUrl,
 } from "./storefront-payment.js"
+import { openSession, openSessionInput } from "./storefront-session.js"
 import {
   acceptInvitation,
   answerSupport,
@@ -1136,6 +1137,10 @@ export function createApp(deps: AppDeps) {
       link.secretsKey
         ? storefrontOrderUrl(tx, storeId, orderId, link.secretsKey)
         : Promise.resolve(null),
+    chatOrderUrl: (storeId, orderId) =>
+      link.secretsKey
+        ? storefrontOrderUrl(deps.ownerDb, storeId, orderId, link.secretsKey)
+        : Promise.resolve(null),
   })
   app.use("/public/stores/:link/orders/*", async (c, next) => {
     c.header("cache-control", "private, no-store")
@@ -1287,9 +1292,14 @@ export function createApp(deps: AppDeps) {
     await next()
   })
   app.post("/public/stores/:link/chat/sessions", async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { token?: unknown } | null
-    const token = typeof body?.token === "string" ? body.token : ""
-    return c.json(await redeemChat(deps.ownerDb, c.req.param("link"), token))
+    const input = openSessionInput.safeParse(await c.req.json().catch(() => null))
+    return c.json(
+      await openSession(
+        deps.ownerDb,
+        c.req.param("link"),
+        input.success ? input.data : { token: "" },
+      ),
+    )
   })
   app.get("/public/stores/:link/chat/history", async (c) => {
     const session = /^Bearer (\S+)$/.exec(c.req.header("authorization") ?? "")?.[1] ?? ""
