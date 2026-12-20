@@ -2,6 +2,22 @@
 
 Plataforma odontológica inteligente, centrada en el cliente y omnicanal. Monorepo pnpm 9.15 + Turbo; Node >=24 y TypeScript strict. Comentarios, errores y commits en español (`feat(scope): descripción`).
 
+## Primero, la skill
+
+Antes de la primera búsqueda en el código se abre la skill de lo que piden, con la herramienta `Skill` o leyendo `.claude/skills/<nombre>/SKILL.md`. El código dice cómo está hecho; la skill, qué necesita el negocio y qué ya decidió el usuario.
+
+| Piden | Se abre |
+|---|---|
+| Construir algo o corregir un error, aunque parezca chico | `odentia-entrega` y la del negocio que toca |
+| Una idea, una propuesta o una duda de gestorIA, su vitrina o Reparto | `negocio-gestoria` |
+| Lo mismo de odentIA, latidIA o vistIA | `negocio-clinicas` |
+| Cambiar o revisar una pantalla, o un lienzo | `odentia-ux` y la del negocio que toca |
+| Una ronda de QA, sin corregir de paso | `odentia-qa` |
+| Stack, topología, tenancy, proveedores o storage | `odentia-arch` |
+| Traer los datos de una clínica nueva | `odentia-carga` |
+
+Programar lo saben los plugins Ponytail y pstack; donde choquen, mandan las nuestras. Unir a `main` despliega a producción: ninguna skill ni plugin une sin el sí del usuario.
+
 ## Visión del software
 
 Ser una plataforma que conecte la relación con el cliente y el trabajo de la clínica, con un agente que orqueste sus capacidades y una experiencia que haga sencilla esa coordinación.
@@ -58,20 +74,6 @@ Cada sistema en su carpeta: las clínicas en `clinics/` (`apps/`, `packages/` y 
 - `docs/decisions/README.md`: cuándo registrar una decisión y formato MADR breve.
 
 Los `AGENTS.md` de `gestoria/`, `clinics/apps`, `clinics/packages/services` y `clinics/packages/agent` son muy largos: se busca con `grep -n` el tema que se toca y se leen esas secciones, no el archivo entero.
-
-## Skills
-
-Programar lo saben los plugins Ponytail y pstack. Las nuestras (`.claude/skills/<nombre>/SKILL.md`) saben del negocio y mandan donde choquen:
-
-- `negocio-gestoria`: antes de diseñar, programar o proponer algo de gestorIA.
-- `negocio-clinicas`: antes de diseñar, programar o proponer algo de odentIA, latidIA o vistIA.
-- `odentia-ux`: al diseñar o cambiar una pantalla o un recorrido, y para hacer un lienzo.
-- `odentia-entrega`: al construir una función o corregir un error, en un solo PR hasta que está desplegado.
-- `odentia-qa`: para una ronda de QA en local, sin corregir de paso.
-- `odentia-arch`: para stack, topología, tenancy, adaptadores y storage.
-- `odentia-carga`: al traer los datos de una clínica nueva desde sus archivos.
-
-Unir a `main` despliega a producción: ninguna skill ni plugin une sin el sí del usuario.
 
 ## Trabajo y evidencia
 
