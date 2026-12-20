@@ -19,7 +19,7 @@ import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, or, sql } from
 import { z } from "zod"
 import { STOREFRONT_ACTOR, withAgent } from "./agent.js"
 import { balanceIn } from "./balance.js"
-import { holidaysIn } from "./courier-availability.js"
+import { holidaysIn, openDaysOf } from "./courier-availability.js"
 import { checkSlotIn, slotInput, storeSlotsIn } from "./couriers.js"
 import { deliveryPriceOf, freeFromOf } from "./delivery.js"
 import { districtNameOf } from "./geo/geo.js"
@@ -80,14 +80,14 @@ const linesInput = z
         .max(MAX_QUANTITY, `Hasta ${MAX_QUANTITY} unidades`),
     }),
   )
-  .max(MAX_LINES, `Hasta ${MAX_LINES} productos por carrito`)
+  .max(MAX_LINES, `Hasta ${MAX_LINES} productos por pedido`)
   .superRefine((lines, ctx) => {
     lines.forEach((line, i) => {
       if (lines.findIndex((l) => l.variantId === line.variantId) !== i)
         ctx.addIssue({
           code: "custom",
           path: [i, "variantId"],
-          message: "Ya está en tu carrito: cambia su cantidad",
+          message: "Ya está en tu pedido: cambia su cantidad",
         })
     })
   })
@@ -172,7 +172,7 @@ export interface StorefrontCartDeps {
 
 export type CartRow = typeof storefrontCart.$inferSelect
 
-const missing = () => new StoreError(404, "NOT_FOUND", "No encontramos ese carrito.")
+const missing = () => new StoreError(404, "NOT_FOUND", "No encontramos ese pedido.")
 export const hashOf = (key: string) => createHash("sha256").update(key).digest("hex")
 const newKey = () => randomBytes(32).toString("base64url")
 
@@ -180,9 +180,9 @@ const orderOpen = () =>
   new StoreError(
     409,
     "ORDER_OPEN",
-    "Ya tienes un pedido por pagar: págalo o déjalo para cambiar tu carrito.",
+    "Ya tienes un pedido por pagar: págalo o anúlalo para armar otro.",
   )
-const cartChanged = (message = "Tu carrito cambió. Míralo otra vez antes de seguir.") =>
+const cartChanged = (message = "Tu pedido cambió. Míralo otra vez antes de seguir.") =>
   new StoreError(409, "CART_CHANGED", message)
 
 export async function storeOfLink(ownerDb: Db, link: string): Promise<string> {
@@ -449,7 +449,7 @@ function lineProblemText(line: {
   if (!line.problem) return ""
   if (line.problem.code !== "sold_out" || !line.productName) return line.problem.message
   const what = [line.productName, line.variantName].filter(Boolean).join(" · ")
-  return `${what} se acaba de agotar. Cámbialo o quítalo de tu carrito.`
+  return `${what} se acaba de agotar. Cámbialo o quítalo de tu pedido.`
 }
 
 /** La forma de entrega elegida, revisada contra la de hoy: su zona, fecha/franja y dirección. */
@@ -521,19 +521,6 @@ export function friendlySlot(slot: { start: number; end: number }): string {
   return a.period === b.period
     ? `${a.num} a ${b.num} ${b.period}`
     : `${a.num} ${a.period} a ${b.num} ${b.period}`
-}
-
-/** Los próximos 3 días hábiles desde mañana (sin feriados de la tienda), con su nombre corto. */
-function openDaysOf(today: string, holidays: ReadonlyMap<string, string>) {
-  const out: { date: string; label: string }[] = []
-  const fmt = new Intl.DateTimeFormat("es-PE", { weekday: "long", timeZone: "UTC" })
-  for (let i = 1; i <= 21 && out.length < 3; i++) {
-    const date = addDays(today, i)
-    if (holidays.has(date)) continue
-    const word = i === 1 ? "Mañana" : fmt.format(new Date(`${date}T12:00:00Z`))
-    out.push({ date, label: word.charAt(0).toUpperCase() + word.slice(1) })
-  }
-  return out
 }
 
 /** Qué se elige para saber el precio del envío: el distrito, el nombre de la zona o nada. */
@@ -651,7 +638,7 @@ async function viewIn(deps: StorefrontCartDeps, tx: Db, storeId: string, cart: C
   let problem: string | null = null
   const wrong = lines.find((l) => l.problem)?.problem
   if (!pending) {
-    if (lines.length === 0) problem = "Tu carrito está vacío"
+    if (lines.length === 0) problem = "Tu pedido está vacío"
     else if (wrong) problem = lineProblemText(lines.find((l) => l.problem)!)
     else if (!cart.delivery) problem = "Elige cómo te llega"
     else if (!payments[0]) problem = "La tienda todavía no recibe pedidos por la web: escríbele"
@@ -694,7 +681,7 @@ async function viewIn(deps: StorefrontCartDeps, tx: Db, storeId: string, cart: C
           }
         } else
           problem =
-            Object.values(result.fields ?? {})[0] ?? "Revisa tu carrito: algo cambió en la tienda"
+            Object.values(result.fields ?? {})[0] ?? "Revisa tu pedido: algo cambió en la tienda"
       } catch (error) {
         if (!(error instanceof StoreError) || error.code !== "VALIDATION_ERROR") throw error
         problem = error.message
@@ -1127,8 +1114,8 @@ export async function orderCart(
     if (pending) throw orderOpen()
     if (input.version !== cart.version) throw cartChanged()
     if (consumed || cart.lines.length === 0)
-      throw new StoreError(400, "VALIDATION_ERROR", "Tu carrito está vacío", {
-        lines: "Tu carrito está vacío",
+      throw new StoreError(400, "VALIDATION_ERROR", "Tu pedido está vacío", {
+        lines: "Tu pedido está vacío",
       })
     if (!cart.delivery)
       throw new StoreError(400, "VALIDATION_ERROR", "Elige cómo te llega", {
@@ -1176,7 +1163,7 @@ export async function orderCart(
       })
       if (quoted.quote && quoted.quote.totalCents !== input.seenTotalCents)
         throw cartChanged(
-          "Cambió el precio de algo de tu carrito (una oferta terminó). Revisa tu total.",
+          "Cambió el precio de algo de tu pedido (una oferta terminó). Revisa tu total.",
         )
     }
     const [previous] = await tx

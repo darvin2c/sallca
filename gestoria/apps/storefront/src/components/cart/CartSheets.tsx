@@ -6,23 +6,14 @@ import {
   shownPrice,
   variantOf,
 } from "@gestoria/app/storefront/lib"
-import { focusSizes, VpProductOptions, VpQuantity, VpSheet } from "@gestoria/app/storefront/product"
+import { VpSheet } from "@gestoria/app/storefront/product"
+import { Counter, focusSizes, ShopOptions } from "@gestoria/app/storefront/shop"
 import { ShoppingBag } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import {
-  type CartLineView,
-  centsOf,
-  type limitFor,
-  MAX_QUANTITY,
-  type PaymentOption,
-} from "../../lib/cart"
+import { type CartLineView, type limitFor, MAX_QUANTITY } from "../../lib/cart"
 import { cleanRuc, type InvoiceDraft, isValidRuc, validateInvoiceForm } from "../../lib/invoice"
 
-function cn(...parts: (string | false | null | undefined)[]) {
-  return parts.filter(Boolean).join(" ")
-}
-
-/** Hoja «Cambiar» al tocar «Cambiar» en una línea del carrito (`vitrina.src.html` líneas 605-609). */
+/** Hoja «Cambiar» al tocar «Cambiar» en una línea del pedido (`vitrina.src.html` líneas 605-609). */
 export function ChangeItemSheet({
   line,
   otherUnits,
@@ -56,7 +47,7 @@ export function ChangeItemSheet({
     size: currentVariant?.size ?? null,
   })
   const [quantity, setQuantity] = useState(line.quantity)
-  const sizesRef = useRef<HTMLFieldSetElement>(null)
+  const sizesRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!page) return
@@ -72,7 +63,7 @@ export function ChangeItemSheet({
   const shown = page ? shownPrice(page, choice, quantity + otherUnits) : null
   const photo = page ? coverPhoto(page.media, choice.color)?.thumbnail : null
   const unitCents = shown?.priceCents ?? line.unitCents ?? 0
-  // La misma variante se puede dejar como está, salvo que se haya agotado estando en el carrito.
+  // La misma variante se puede dejar como está, salvo que se haya agotado estando en el pedido.
   const keeps = (id: string) => id === line.variantId && line.problem?.code !== "sold_out"
   const full = picked?.available && limit(picked) === 0
   const ready = page ? Boolean(picked && (picked.available || keeps(picked.id))) : true
@@ -99,7 +90,7 @@ export function ChangeItemSheet({
       </div>
 
       {page ? (
-        <VpProductOptions
+        <ShopOptions
           page={page}
           choice={choice}
           quantity={quantity}
@@ -114,14 +105,17 @@ export function ChangeItemSheet({
           sizesRef={sizesRef}
         />
       ) : (
-        <VpQuantity
-          quantity={quantity}
-          onQuantity={(next) => {
-            onEdit()
-            setQuantity(next)
-          }}
-          max={MAX_QUANTITY}
-        />
+        <div className="sh-count">
+          <b>Cantidad</b>
+          <Counter
+            quantity={quantity}
+            onQuantity={(next) => {
+              onEdit()
+              setQuantity(next)
+            }}
+            max={MAX_QUANTITY}
+          />
+        </div>
       )}
 
       {error ? (
@@ -132,7 +126,7 @@ export function ChangeItemSheet({
       <div className="pie">
         <button
           type="button"
-          className={cn("vp-btn", !ready && "floja")}
+          className="sh-main"
           disabled={busy || full}
           onClick={() => {
             if (page) {
@@ -147,10 +141,10 @@ export function ChangeItemSheet({
             }
           }}
         >
-          Guardar cambio
+          Guardar cambios
         </button>
-        <button type="button" className="quitar" disabled={busy} onClick={onRemove}>
-          Quitar del carrito
+        <button type="button" className="sh-link" disabled={busy} onClick={onRemove}>
+          Quitar del pedido
         </button>
       </div>
     </VpSheet>
@@ -225,7 +219,7 @@ export function InvoiceSheet({
   return (
     <VpSheet title="Datos para tu factura" onClose={onClose} busy={saving}>
       {maskedHint && !initial ? (
-        <p className="vp-muted">
+        <p className="sh-plain">
           Tienes guardados los datos del RUC {maskedHint.taxId}. Escribe solo lo que quieras cambiar
           o deja vacío para usar esos mismos.
         </p>
@@ -250,7 +244,7 @@ export function InvoiceSheet({
           </span>
         ) : null}
         {rucNotice ? (
-          <span className="vp-muted" role="status">
+          <span className="sh-plain" role="status">
             {rucNotice}
           </span>
         ) : null}
@@ -314,7 +308,7 @@ export function InvoiceSheet({
 
       <button
         type="button"
-        className="vp-btn"
+        className="sh-main"
         disabled={saving}
         onClick={() => {
           const found = validateInvoiceForm(form, Boolean(maskedHint))
@@ -332,144 +326,6 @@ export function InvoiceSheet({
       >
         {saving ? "Guardando…" : "Guardar datos"}
       </button>
-    </VpSheet>
-  )
-}
-
-/** Elegir no crea el pedido. El último botón confirma el total que acaba de cotizar la tienda. */
-export function PaymentSheet({
-  methods,
-  totalCents,
-  advanceCents,
-  pickup,
-  currency,
-  busy,
-  error,
-  onConfirm,
-  onEdit,
-  onClose,
-}: {
-  methods: PaymentOption[]
-  totalCents: number
-  advanceCents: number | null
-  pickup: boolean
-  currency: string
-  busy: boolean
-  error?: string | null
-  onEdit: () => void
-  onConfirm: (method: PaymentOption, paysWithCents: number | null) => void
-  onClose: () => void
-}) {
-  const [selectedId, setSelectedId] = useState(methods[0]?.id)
-  const [paysWith, setPaysWith] = useState("")
-  const [paysError, setPaysError] = useState<string | null>(null)
-  const chosen = methods.find((m) => m.id === selectedId)
-  const isCash = chosen?.kind === "cash" && chosen.collection === "on_delivery"
-  const later = pickup ? "al recoger" : "al recibir"
-  const subtitleOf = (m: PaymentOption) => {
-    if (m.collection === "link") return "Continúas al pago al confirmar"
-    if (m.collection === "proof") return "Subes el comprobante"
-    if (advanceCents) return `Adelantas ${money(advanceCents, currency)}`
-    return m.name.toLowerCase().includes(later) ? null : `Pagas ${later}`
-  }
-
-  return (
-    <VpSheet
-      title={methods.length > 1 ? "¿Cómo quieres pagar?" : "Confirma tu pedido"}
-      onClose={onClose}
-      busy={busy}
-    >
-      <div className="sf-payments">
-        {methods.map((m) => {
-          const hint = subtitleOf(m)
-          const Option = methods.length === 1 ? "div" : "label"
-          return (
-            <Option
-              key={m.id}
-              className={cn("vp-op", methods.length > 1 && m.id === selectedId && "on")}
-            >
-              {methods.length > 1 ? (
-                <input
-                  type="radio"
-                  name="payment"
-                  disabled={busy}
-                  value={m.id}
-                  checked={m.id === selectedId}
-                  onChange={() => {
-                    onEdit()
-                    setSelectedId(m.id)
-                    setPaysError(null)
-                  }}
-                />
-              ) : null}
-              <span>
-                <b>{m.kind === "pos" ? "Tarjeta con POS" : m.name}</b>
-                {hint ? <span className="vp-muted">{hint}</span> : null}
-              </span>
-            </Option>
-          )
-        })}
-      </div>
-
-      {isCash ? (
-        <label className="vp-field" htmlFor="f-cambio">
-          ¿Con cuánto vas a pagar? (opcional)
-          <input
-            id="f-cambio"
-            disabled={busy}
-            aria-invalid={Boolean(paysError) || undefined}
-            inputMode="decimal"
-            maxLength={10}
-            placeholder="Ej. 200"
-            value={paysWith}
-            onChange={(e) => {
-              onEdit()
-              setPaysWith(e.target.value)
-              setPaysError(null)
-            }}
-          />
-          {paysError ? (
-            <span className="mal" role="alert">
-              {paysError}
-            </span>
-          ) : null}
-        </label>
-      ) : null}
-
-      {chosen?.collection === "on_delivery" && advanceCents ? (
-        <p className="vp-muted">
-          Pagas {money(advanceCents, currency)} ahora y {money(totalCents - advanceCents, currency)}{" "}
-          {later}.
-        </p>
-      ) : null}
-
-      {error ? (
-        <p className="mal" role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      <div className="pie">
-        <button
-          type="button"
-          className="vp-btn"
-          disabled={busy || !chosen}
-          onClick={() => {
-            if (!chosen) return
-            const cents = isCash && paysWith.trim() ? centsOf(paysWith, currency) : null
-            if (isCash && paysWith.trim() && cents === null) {
-              setPaysError("Escribe el monto con el que vas a pagar.")
-              document.getElementById("f-cambio")?.focus()
-              return
-            }
-            onConfirm(chosen, cents)
-          }}
-        >
-          {busy
-            ? "Confirmando tu pedido…"
-            : `${chosen?.collection === "link" ? "Pedir y pagar" : "Confirmar pedido"} · ${money(totalCents, currency)}`}
-        </button>
-      </div>
     </VpSheet>
   )
 }

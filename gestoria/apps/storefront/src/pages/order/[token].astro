@@ -178,8 +178,7 @@ try {
           urlIPN,
         }
       } else {
-        message =
-          data.error?.message ?? "No pudimos abrir el pago. Revisa el estado de tu pedido."
+        message = data.error?.message ?? "No pudimos abrir el pago. Revisa el estado de tu pedido."
         Astro.response.status = attempt.ok ? 502 : attempt.status
       }
     }
@@ -238,24 +237,24 @@ const sofiStore = summary
       />
 
       {culqi && (
-        <div class="vv vp sf-gateway-dock">
-          <section class="vp-box">
+        <div class="vv vp sh sf-gateway-dock">
+          <section class="sh-form">
             <p id="culqi-status" role="status" aria-live="polite">
               Abriendo el pago de Culqi…
             </p>
-            <form id="culqi-email" class="vp-col" hidden>
+            <form id="culqi-email" class="sh-form" hidden>
               <label class="vp-field" for="culqi-email-input">
                 Tu correo, para el comprobante de Culqi
                 <input id="culqi-email-input" type="email" autocomplete="email" required />
               </label>
-              <button id="culqi-email-go" class="vp-btn">
+              <button id="culqi-email-go" class="sh-main">
                 Pagar
               </button>
             </form>
-            <button id="culqi-again" type="button" class="vp-btn line" hidden>
+            <button id="culqi-again" type="button" class="sh-alt" hidden>
               Probar con otra forma de pago
             </button>
-            <button id="culqi-paid" type="button" class="vp-btn" hidden>
+            <button id="culqi-paid" type="button" class="sh-main" hidden>
               Ya pagué
             </button>
           </section>
@@ -263,12 +262,12 @@ const sofiStore = summary
       )}
 
       {niubiz && (
-        <div class="vv vp sf-gateway-dock">
-          <section class="vp-box">
+        <div class="vv vp sh sf-gateway-dock">
+          <section class="sh-form">
             <p id="niubiz-status" role="status" aria-live="polite">
               Abriendo el pago de Niubiz…
             </p>
-            <button id="niubiz-again" type="button" class="vp-btn line" hidden>
+            <button id="niubiz-again" type="button" class="sh-alt" hidden>
               Abrir otra vez el pago
             </button>
           </section>
@@ -276,44 +275,31 @@ const sofiStore = summary
       )}
 
       {izipay && (
-        <div class="vv vp sf-gateway-dock">
-          <section class="vp-box">
+        <div class="vv vp sh sf-gateway-dock">
+          <section class="sh-form">
             <p id="izipay-status" role="status" aria-live="polite">
               Escribe tu correo para abrir el pago de Izipay.
             </p>
-            <form id="izipay-email" class="vp-col">
+            <form id="izipay-email" class="sh-form">
               <label class="vp-field" for="izipay-email-input">
                 Tu correo, para el comprobante de Izipay
                 <input id="izipay-email-input" type="email" autocomplete="email" required />
               </label>
-              <button id="izipay-email-go" class="vp-btn">
+              <button id="izipay-email-go" class="sh-main">
                 Continuar
               </button>
             </form>
-            <button id="izipay-again" type="button" class="vp-btn line" hidden>
+            <button id="izipay-again" type="button" class="sh-alt" hidden>
               Abrir otra vez el pago
             </button>
-            <button id="izipay-paid" type="button" class="vp-btn" hidden>
+            <button id="izipay-paid" type="button" class="sh-main" hidden>
               Ya pagué
             </button>
           </section>
         </div>
       )}
 
-      <SofiPanel client:load store={sofiStore} />
-
-        {niubiz && (
-        <div class="vv vp sf-gateway-dock">
-          <section class="vp-box">
-            <p id="niubiz-status" role="status" aria-live="polite">
-              Abriendo el pago de Niubiz…
-            </p>
-            <button id="niubiz-again" type="button" class="vp-btn line" hidden>
-              Abrir otra vez el pago
-            </button>
-          </section>
-        </div>
-      )}
+      <SofiPanel client:load store={sofiStore} hint="Pregunta por tu pedido…" />
 
       {izipay && (
           <script

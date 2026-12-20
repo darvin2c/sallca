@@ -1,12 +1,13 @@
 import { money } from "@gestoria/app/money"
-import { brandStyle, SofiOrb } from "@gestoria/app/storefront/frames"
 import type { CustomerPolicy, Showcase } from "@gestoria/app/storefront/lib"
-import { VpFooter, VpHeader, VpSheet, VpSofiBubble } from "@gestoria/app/storefront/product"
+import { VpSheet } from "@gestoria/app/storefront/product"
 import { CustomerReturns } from "@gestoria/app/storefront/returns"
-import { ShoppingBag } from "lucide-react"
-import { type ChangeEvent, useEffect, useRef, useState } from "react"
-import { request } from "../lib/events"
+import { ShopFrame, unitsText } from "@gestoria/app/storefront/shop"
+import { Check, House, Package, ReceiptText, Store } from "lucide-react"
+import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from "react"
+import { publicZone, together } from "../lib/cart"
 import { InvoiceSheet } from "./cart/CartSheets"
+import { ItemRow } from "./cart/OrderSteps"
 import { openWhatsApp } from "./useStorefront"
 
 export interface PublicOrderInvoice {
@@ -112,23 +113,6 @@ export interface PublicOrderSummary {
   manualMethods?: ManualMethodInfo[]
 }
 
-function OrderPhoto({ line }: { line: PublicOrderSummary["lines"][number] }) {
-  const [failed, setFailed] = useState(false)
-  if (!line.slug || failed) {
-    return (
-      <span className="vp-it-ph">
-        <ShoppingBag className="size-6 opacity-30" aria-hidden="true" />
-      </span>
-    )
-  }
-  const query = line.color ? `?color=${encodeURIComponent(line.color)}` : ""
-  return <img src={`/photo/${line.slug}${query}`} alt="" onError={() => setFailed(true)} />
-}
-
-function cn(...parts: (string | false | null | undefined)[]) {
-  return parts.filter(Boolean).join(" ")
-}
-
 function formatDay(on: string | null): string | null {
   if (!on) return null
   const parsed = new Date(`${on}T12:00:00Z`)
@@ -227,7 +211,7 @@ function ManualProofSheet({
       busy={uploading}
     >
       {methods.length > 1 ? (
-        <fieldset className="chips2" aria-label="Forma de pago">
+        <fieldset className="sh-pay-ways" aria-label="Forma de pago">
           {methods.map((item) => {
             const on = item.id === chosen.id
             return (
@@ -236,7 +220,8 @@ function ManualProofSheet({
                 type="button"
                 aria-pressed={on}
                 disabled={uploading}
-                className={cn(on && "on")}
+                className="sh-chip"
+                data-on={on || undefined}
                 onClick={() => {
                   setSelectedId(item.id)
                   setCopied(false)
@@ -250,10 +235,9 @@ function ManualProofSheet({
         </fieldset>
       ) : null}
 
-      <div className="nuevo">
-        <span className="vp-muted">{isAdvance ? "Adelanto" : "Monto exacto"}</span>
-        <br />
-        <b className="disp">{money(amountCents, currency)}</b>
+      <div className="sh-total">
+        <span>{isAdvance ? "Adelanto" : "Monto exacto"}</span>
+        <b>{money(amountCents, currency)}</b>
       </div>
 
       {chosen.accountNumber || chosen.cci || chosen.phone || chosen.alias ? (
@@ -273,18 +257,18 @@ function ManualProofSheet({
           {chosen.holder ? (
             <>
               <br />
-              <span className="vp-muted">A nombre de {chosen.holder}</span>
+              <span className="sh-plain">A nombre de {chosen.holder}</span>
             </>
           ) : null}
         </p>
       ) : chosen.details ? (
-        <p className="vp-muted">{chosen.details}</p>
+        <p className="sh-plain">{chosen.details}</p>
       ) : null}
 
       {copyTarget ? (
         <button
           type="button"
-          className="vp-btn line"
+          className="sh-alt"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(copyTarget)
@@ -324,7 +308,7 @@ function ManualProofSheet({
 
       <button
         type="button"
-        className="vp-btn"
+        className="sh-main"
         disabled={uploading}
         onClick={() => fileInput.current?.click()}
       >
@@ -393,8 +377,6 @@ export function OrderPageView({
   }, [summary.manualMethods])
 
   const m = (cents: number) => money(cents, summary.shop.currency)
-  const subtotal =
-    summary.subtotalCents ?? summary.lines.reduce((s, l) => s + l.unitCents * l.quantity, 0)
   const discount = summary.discountCents ?? 0
   const confirmedCents = summary.confirmedCents ?? (summary.paid ? summary.totalCents : 0)
   const pendingCents = summary.pendingCents ?? 0
@@ -415,335 +397,290 @@ export function OrderPageView({
     (summary.state !== "to_pay" && summary.state !== "to_confirm" && summary.state !== "cancelled")
   const isConfirmingGateway = gatewayActive || startingPay
 
-  const openSofi = () => {
-    request("chat", {
-      store: summary.shop.link,
-      productId: null,
-      variantId: null,
-      color: null,
-      size: null,
-    })
-  }
-
   // Diferir un tick para que el `<form method="post">` siga conectado al despachar el envío nativo.
   const handlePaySubmit = () => {
     setTimeout(() => setStartingPay(true), 0)
   }
 
-  const headerSubtitle = isConfirmingGateway
+  const status = isConfirmingGateway
     ? "Confirmando tu pago"
     : summary.state === "cancelled"
-      ? `Pedido ${summary.code} · anulado`
+      ? "Anulado"
       : inReview
-        ? `Pedido ${summary.code} · en revisión`
+        ? "En revisión"
         : isConfirmedOrder
           ? confirmedCents > 0 && summary.dueCents > 0
-            ? `Pedido ${summary.code} · adelanto pagado`
+            ? "Adelanto pagado"
             : summary.paid
-              ? `Pedido ${summary.code} · pagado`
-              : `Pedido ${summary.code} · confirmado`
-          : `Pedido ${summary.code} · por pagar`
+              ? "Pagado"
+              : "Confirmado"
+          : expired
+            ? "El separado venció"
+            : "Por pagar"
 
-  const RING_TIERS = new Set(["cerca", "media", "lejos", "muy lejos"])
-  const publicZone =
-    summary.delivery.zone && !RING_TIERS.has(summary.delivery.zone.trim().toLowerCase())
-      ? summary.delivery.zone
-      : null
-  const shippingLabel = publicZone ? `Envío a ${publicZone}` : summary.delivery.name || "Envío"
+  const pickup = summary.delivery.type === "OnSitePickup"
+  const later = pickup ? "Al recoger" : "Al recibir"
+  const place = publicZone(summary.delivery.zone)
 
-  const summaryRows = (
-    <>
-      <div className="vp-row">
-        <span>Productos</span>
-        <span>{m(subtotal)}</span>
-      </div>
-      {discount > 0 ? (
-        <div className="vp-row oferta">
-          <span>Oferta de Sofi</span>
-          <span>−{m(discount)}</span>
-        </div>
-      ) : null}
-      <div className="vp-row">
-        <span>{shippingLabel}</span>
-        <span>{summary.deliveryCents ? m(summary.deliveryCents) : "Gratis"}</span>
-      </div>
-      {summary.exchangeFeeCents ? (
-        <div className="vp-row">
-          <span>Cargo por cambio</span>
-          <span>{m(summary.exchangeFeeCents)}</span>
-        </div>
-      ) : null}
-      {summary.returnCreditCents ? (
-        <div className="vp-row">
-          <span>Lo que devuelves</span>
-          <span>−{m(summary.returnCreditCents)}</span>
-        </div>
-      ) : null}
-      {summary.creditCents ? (
-        <div className="vp-row">
-          <span>Tu saldo a favor</span>
-          <span>−{m(summary.creditCents)}</span>
-        </div>
-      ) : null}
-    </>
-  )
-
-  // Cambios y devoluciones va con lo que pidió, completa (tablero 06, 3).
-  const returnsBox = summary.returns ? (
-    <details className="vp-box sf-returns">
-      <summary>Cambios, devoluciones y garantía</summary>
-      <CustomerReturns
-        policy={summary.returns}
-        open
-        returnsHref="/returns"
-        warrantyHref="/warranty"
-      />
-    </details>
-  ) : null
-
-  const itemsBox = (
-    <section className="vp-box" aria-label="Productos">
-      <div className="cab">
-        <h2>
-          {summary.lines.length === 1 ? "Tu pedido" : `Tus ${summary.lines.length} productos`}
-        </h2>
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {summary.lines.map((line, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: líneas fijas del pedido
-          <div key={i} className="vp-it">
-            <OrderPhoto line={line} />
-            <div>
-              <b>{line.name}</b>
-              <p className="vp-muted">
-                {[line.variant, line.quantity === 1 ? "1 unidad" : `${line.quantity} unidades`]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </div>
-            <span className="der">
-              <b>{m(line.unitCents * line.quantity)}</b>
-            </span>
-          </div>
-        ))}
-      </div>
-      <div className="vp-sum">
-        {summaryRows}
-        <div className="vp-row t">
-          <span>Total</span>
-          <b className="disp">{m(summary.totalCents)}</b>
-        </div>
-      </div>
-    </section>
-  )
-
-  const orderItemsBox = (
-    <>
-      {itemsBox}
-      {returnsBox}
-    </>
-  )
-
-  const deliveryBox = (
-    <section className="vp-box" aria-label="Entrega">
-      <h2>Entrega</h2>
-      <p>
-        <b>
-          {[dayText, summary.delivery.slot ? `de ${summary.delivery.slot}` : null]
-            .filter(Boolean)
-            .join(", ") || summary.delivery.name}
-        </b>
-        <br />
-        <span className="vp-muted">
-          {[summary.name, publicZone ?? summary.delivery.name].filter(Boolean).join(" · ")}
-        </span>
-      </p>
-    </section>
-  )
-
+  // ---- La factura o la boleta, como una línea más de su pedido -----------------------------
   const canEditInvoice =
     invoiceState.offered &&
     summary.state !== "cancelled" &&
     !invoiceState.requested?.issued &&
     !invoiceState.receiptPdf &&
     !invoiceState.processing
-
+  const openInvoice = () => {
+    setInvoiceError(null)
+    setInvoiceSheetOpen(true)
+  }
+  const sendInvoice = async (init: RequestInit) => {
+    setInvoiceSaving(true)
+    const res = await fetch(`/api/order/${token}/invoice`, init)
+    const body = (await res.json().catch(() => null)) as { invoice?: PublicOrderInvoice } | null
+    if (res.ok && body?.invoice) setInvoiceState(body.invoice)
+    setInvoiceSaving(false)
+  }
   const creditNoteLink = invoiceState.creditNotePdf ? (
-    <a className="vp-link" href={`/api/order/${token}/invoice/pdf?kind=credit-note`}>
-      Ver mi nota de crédito (PDF)
+    <a className="sh-link" href={`/api/order/${token}/invoice/pdf?kind=credit-note`}>
+      Ver mi nota de crédito
     </a>
   ) : null
+  const paper = (title: string, detail: string | null, actions: ReactNode) => (
+    <div className="sh-item sh-rule">
+      <span className="sh-ico">
+        <ReceiptText aria-hidden />
+      </span>
+      <div>
+        <b>{title}</b>
+        {detail ? <small>{detail}</small> : null}
+      </div>
+      <div className="sh-end">{actions}</div>
+    </div>
+  )
+  const requested = invoiceState.requested
+  const invoiceRow =
+    summary.state === "cancelled" || isConfirmingGateway
+      ? null
+      : invoiceState.processing
+        ? paper(
+            invoiceState.processing === "invoice" ? "Factura" : "Boleta",
+            "Estamos emitiéndola. Podrás descargarla aquí.",
+            null,
+          )
+        : invoiceState.receiptPdf
+          ? paper(
+              invoiceState.voided ? "Boleta sin efecto" : "Tu boleta",
+              invoiceState.number ?? null,
+              <>
+                <a className="sh-link" href={`/api/order/${token}/invoice/pdf`}>
+                  Ver mi boleta
+                </a>
+                {creditNoteLink}
+              </>,
+            )
+          : invoiceState.offered && requested
+            ? paper(
+                invoiceState.voided ? "Factura sin efecto" : "Tu factura",
+                `${requested.legalName} · RUC ${requested.taxId}${
+                  isConfirmedOrder
+                    ? requested.issued
+                      ? " · emitida"
+                      : " · te la envían por WhatsApp o correo"
+                    : ""
+                }`,
+                <>
+                  {requested.hasPdf ? (
+                    <a className="sh-link" href={`/api/order/${token}/invoice/pdf`}>
+                      Ver mi factura
+                    </a>
+                  ) : null}
+                  {creditNoteLink}
+                  {canEditInvoice ? (
+                    <button type="button" className="sh-link" onClick={openInvoice}>
+                      Cambiar
+                    </button>
+                  ) : null}
+                  {canEditInvoice && !isConfirmedOrder ? (
+                    <button
+                      type="button"
+                      className="sh-link"
+                      disabled={invoiceSaving}
+                      onClick={() => void sendInvoice({ method: "DELETE" })}
+                    >
+                      Prefiero boleta
+                    </button>
+                  ) : null}
+                </>,
+              )
+            : invoiceState.offered && !isConfirmedOrder
+              ? paper(
+                  "Boleta",
+                  "¿Necesitas factura?",
+                  invoiceState.saved ? (
+                    <>
+                      <button
+                        type="button"
+                        className="sh-link"
+                        disabled={invoiceSaving}
+                        onClick={() =>
+                          void sendInvoice({
+                            method: "PUT",
+                            headers: { "content-type": "application/json" },
+                            body: "{}",
+                          })
+                        }
+                      >
+                        Usar RUC {invoiceState.saved.taxId}
+                      </button>
+                      <button type="button" className="sh-link" onClick={openInvoice}>
+                        Otro RUC
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="sh-link" onClick={openInvoice}>
+                      Pedir factura
+                    </button>
+                  ),
+                )
+              : null
 
-  const invoiceBox = invoiceState.processing ? (
-    <section className="vp-box" role="status">
-      <div className="cab">
-        <h2>{invoiceState.processing === "invoice" ? "Factura" : "Boleta"}</h2>
-      </div>
-      <p>Estamos emitiendo tu comprobante. Podrás descargarlo aquí.</p>
-    </section>
-  ) : invoiceState.receiptPdf ? (
-    <section className="vp-box">
-      <div className="cab">
-        <h2>{invoiceState.voided ? "Boleta sin efecto" : "Tu boleta"}</h2>
-      </div>
-      <p className="flex justify-between gap-2 vp-muted">
-        <span>{invoiceState.number}</span>
-        <span>{m(summary.totalCents)}</span>
-      </p>
-      <a className="vp-btn line" href={`/api/order/${token}/invoice/pdf`}>
-        Ver mi boleta (PDF)
-      </a>
-      {creditNoteLink}
-    </section>
-  ) : invoiceState.offered ? (
-    invoiceState.requested ? (
-      <section className="vp-box">
-        <div className="cab">
-          <h2>{invoiceState.voided ? "Factura sin efecto" : "Tu factura"}</h2>
-          {canEditInvoice ? (
-            <button
-              type="button"
-              className="edit"
-              onClick={() => {
-                setInvoiceError(null)
-                setInvoiceSheetOpen(true)
-              }}
-            >
-              Cambiar
-            </button>
-          ) : null}
+  // ---- Su pedido ---------------------------------------------------------------------------
+  const transitStep = pickup
+    ? "Listo para recoger"
+    : summary.delivery.type === "ParcelService"
+      ? "En la agencia"
+      : "En camino"
+  const steps = ["Confirmado", "Preparando", transitStep, "Entregado"]
+  const stepNow = summary.state === "delivered" ? 3 : summary.state === "on_the_way" ? 2 : 1
+  const sum = (label: string, cents: number, less = false) => (
+    <div className={less ? "sh-sum sh-rule ok" : "sh-sum sh-rule"}>
+      <span>{label}</span>
+      <b>
+        {less ? "−" : ""}
+        {m(cents)}
+      </b>
+    </div>
+  )
+  const when = [dayText, summary.delivery.slot ? `de ${together(summary.delivery.slot)}` : null]
+    .filter(Boolean)
+    .join(", ")
+  const receipt = (
+    <section className="sh-order named" aria-label={`Pedido ${summary.code}`}>
+      <div className="sh-receipt">
+        <div className="sh-order-top">
+          <h2>Pedido {summary.code}</h2>
+          <b>{status}</b>
         </div>
-        <p>
-          <b>{invoiceState.requested.legalName}</b>
-          <br />
-          <span className="vp-muted">
-            RUC {invoiceState.requested.taxId}
-            {isConfirmedOrder
-              ? invoiceState.requested.issued
-                ? " · emitida"
-                : " · te la envían por WhatsApp o correo"
-              : ""}
+        {isConfirmedOrder && !isConfirmingGateway ? (
+          <ol className="sh-steps" aria-label="Cómo va tu pedido">
+            {steps.map((name, index) => {
+              const done = index <= stepNow
+              return (
+                <li
+                  key={name}
+                  className={done ? "done" : undefined}
+                  aria-current={index === stepNow ? "step" : undefined}
+                >
+                  <span>{done ? <Check aria-hidden /> : null}</span>
+                  {name}
+                </li>
+              )
+            })}
+          </ol>
+        ) : null}
+        {summary.lines.map((line, i) => (
+          <ItemRow
+            // biome-ignore lint/suspicious/noArrayIndexKey: líneas fijas del pedido
+            key={i}
+            big={i === 0}
+            photo={
+              line.slug
+                ? `/photo/${line.slug}${line.color ? `?color=${encodeURIComponent(line.color)}` : ""}`
+                : null
+            }
+            name={line.name}
+            detail={[line.variant, line.quantity > 1 ? unitsText(line.quantity) : null]
+              .filter(Boolean)
+              .join(" · ")}
+            price={m(line.unitCents * line.quantity)}
+          />
+        ))}
+        <div className="sh-item sh-rule">
+          <span className="sh-ico">
+            {pickup ? (
+              <Store aria-hidden />
+            ) : summary.delivery.type === "ParcelService" ? (
+              <Package aria-hidden />
+            ) : (
+              <House aria-hidden />
+            )}
           </span>
-        </p>
-        {invoiceState.requested.hasPdf ? (
-          <a className="vp-btn line" href={`/api/order/${token}/invoice/pdf`}>
-            Ver mi factura (PDF)
-          </a>
-        ) : null}
-        {creditNoteLink}
-        {canEditInvoice && !isConfirmedOrder ? (
-          <button
-            type="button"
-            className="vp-link"
-            style={{ justifyContent: "flex-start" }}
-            disabled={invoiceSaving}
-            onClick={async () => {
-              setInvoiceSaving(true)
-              const res = await fetch(`/api/order/${token}/invoice`, { method: "DELETE" })
-              const body = (await res.json().catch(() => null)) as {
-                invoice?: PublicOrderInvoice
-              } | null
-              if (res.ok && body?.invoice) setInvoiceState(body.invoice)
-              setInvoiceSaving(false)
-            }}
-          >
-            Prefiero boleta
-          </button>
-        ) : null}
-      </section>
-    ) : !isConfirmedOrder && summary.state !== "cancelled" ? (
-      <section className="vp-box">
-        <div className="cab">
           <div>
-            <h2>¿Necesitas factura?</h2>
-            <p className="vp-muted">Si no, recibes boleta.</p>
+            <b>{summary.delivery.name || "Entrega"}</b>
+            {summary.name || place ? (
+              <small>{[summary.name, place].filter(Boolean).join(" · ")}</small>
+            ) : null}
+            {when && summary.state !== "cancelled" ? <small className="ok">{when}</small> : null}
           </div>
-          {invoiceState.saved ? (
-            <div style={{ display: "flex", gap: 8 }}>
-              <button
-                type="button"
-                className="edit"
-                disabled={invoiceSaving}
-                onClick={async () => {
-                  setInvoiceSaving(true)
-                  const res = await fetch(`/api/order/${token}/invoice`, {
-                    method: "PUT",
-                    headers: { "content-type": "application/json" },
-                    body: "{}",
-                  })
-                  const body = (await res.json().catch(() => null)) as {
-                    invoice?: PublicOrderInvoice
-                  } | null
-                  if (res.ok && body?.invoice) setInvoiceState(body.invoice)
-                  setInvoiceSaving(false)
-                }}
-              >
-                Usar RUC {invoiceState.saved.taxId}
-              </button>
-              <button
-                type="button"
-                className="edit"
-                onClick={() => {
-                  setInvoiceError(null)
-                  setInvoiceSheetOpen(true)
-                }}
-              >
-                Otro RUC
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className="edit"
-              onClick={() => {
-                setInvoiceError(null)
-                setInvoiceSheetOpen(true)
-              }}
-            >
-              Pedir factura
-            </button>
-          )}
+          <div className="sh-end">
+            <b>{summary.deliveryCents ? m(summary.deliveryCents) : "Gratis"}</b>
+          </div>
         </div>
-      </section>
-    ) : null
-  ) : null
+        {invoiceRow}
+        {discount > 0 ? sum("Oferta de Sofi", discount, true) : null}
+        {summary.exchangeFeeCents ? sum("Cargo por cambio", summary.exchangeFeeCents) : null}
+        {summary.returnCreditCents
+          ? sum("Lo que devuelves", summary.returnCreditCents, true)
+          : null}
+        {summary.creditCents ? sum("Tu saldo a favor", summary.creditCents, true) : null}
+        <div className="sh-total">
+          <span>Total</span>
+          <b>{m(summary.totalCents)}</b>
+        </div>
+        {isAdvance && summary.state === "to_pay" && !inReview ? (
+          <>
+            {sum("Adelanto ahora", summary.payNowCents)}
+            {sum(later, summary.totalCents - summary.payNowCents)}
+          </>
+        ) : null}
+      </div>
+      {/* Cambios y devoluciones va con lo que pidió, completa y a la vista. */}
+      {summary.returns ? (
+        <div className="sh-policy">
+          <CustomerReturns
+            policy={summary.returns}
+            open
+            returnsHref="/returns"
+            warrantyHref="/warranty"
+          />
+        </div>
+      ) : null}
+    </section>
+  )
 
-  // El estado del pago se muestra con el importe. La entrega avanza por separado.
-  const transitStepLabel =
-    summary.delivery.type === "OnSitePickup"
-      ? "Listo para recoger"
-      : summary.delivery.type === "ParcelService"
-        ? "En la agencia"
-        : "En camino"
-
-  const trackingSteps = ["Confirmado", "Preparando", transitStepLabel, "Entregado"]
-  const currentStepIndex =
-    summary.state === "delivered" ? 3 : summary.state === "on_the_way" ? 2 : 1
-
+  // ---- Lo que toca hacer -------------------------------------------------------------------
   const awaitingPayment =
     !isConfirmingGateway &&
     !inReview &&
     !proofRejected &&
     !isConfirmedOrder &&
     summary.state === "to_pay"
-
   const payable = !expired && (awaitingPayment || proofRejected)
   const manual = payable ? manualMethods[0] : null
   const online = payable && summary.canPayOnline
-  const showPayBar = awaitingPayment && (expired || Boolean(manual) || online)
   const preferProof = manual && (proofRejected || !online || summary.paymentCollection === "proof")
-  const actions = (bar: boolean) => {
+  const actions = () => {
     const onlineButton = online ? (
       <form method="post" className="sf-online" onSubmit={handlePaySubmit}>
-        <button type="submit" className={cn("vp-btn", Boolean(preferProof) && "line")}>
-          Pagar en línea{!bar && !preferProof ? ` · ${m(summary.payNowCents)}` : ""}
+        <button type="submit" className={preferProof ? "sh-alt" : "sh-main"}>
+          Pagar en línea{preferProof ? "" : ` · ${m(summary.payNowCents)}`}
         </button>
       </form>
     ) : null
     const proofButton = manual ? (
       <button
         type="button"
-        className={cn("vp-btn", !preferProof && "line")}
+        className={preferProof ? "sh-main" : "sh-alt"}
         onClick={() => setManualOpenId(manual.id)}
       >
         {proofRejected
@@ -755,11 +692,11 @@ export function OrderPageView({
     ) : null
     if (!manual && !online)
       return expired ? (
-        <a className="vp-btn line" href="/">
-          Volver a la tienda
+        <a className="sh-alt" href="/">
+          Ver productos
         </a>
       ) : (
-        <p className="vp-muted">
+        <p className="sh-plain">
           El pago por esta página no está disponible. Consulta con la tienda.
         </p>
       )
@@ -775,310 +712,173 @@ export function OrderPageView({
       </>
     )
   }
+  const told = message ? (
+    <p className="sh-told warn" role="alert">
+      {message}
+    </p>
+  ) : null
+
+  const now: { turn: string; pick: ReactNode } = isConfirmingGateway
+    ? {
+        turn: "Confirmando tu pago",
+        pick: (
+          <>
+            <p role="status">Unos segundos. No pagues otra vez.</p>
+            {told}
+          </>
+        ),
+      }
+    : summary.state === "cancelled"
+      ? {
+          turn: "Pedido anulado",
+          pick: (
+            <>
+              <p>Este pedido ya no está activo. Puedes armar uno nuevo.</p>
+              <a className="sh-main" href="/">
+                Ver productos
+              </a>
+            </>
+          ),
+        }
+      : inReview
+        ? {
+            turn: "Recibimos tu comprobante",
+            pick: (
+              <>
+                <p>
+                  {isAdvance ? `Adelanto de ${m(pendingCents || summary.payNowCents)}. ` : ""}
+                  {summary.shop.name} lo está revisando. Tu pedido sigue separado y aquí verás la
+                  respuesta.
+                </p>
+                {showLessWarning ? (
+                  <p className="sh-told warn" role="status">
+                    El monto del comprobante parece menor a{" "}
+                    {m(lastProof?.amountCents ?? summary.payNowCents)}. Puede que lo hayamos leído
+                    mal: una persona de la tienda lo revisa igual.
+                  </p>
+                ) : null}
+              </>
+            ),
+          }
+        : proofRejected
+          ? {
+              turn: "No pudimos confirmar tu pago",
+              pick: (
+                <>
+                  <p>La tienda indicó que el pago no llegó a su cuenta.</p>
+                  {told}
+                  {actions()}
+                </>
+              ),
+            }
+          : isConfirmedOrder
+            ? {
+                turn: `¡Gracias${summary.name ? `, ${summary.name}` : ""}!`,
+                pick: (
+                  <>
+                    <p>
+                      {summary.paid
+                        ? `Pagaste ${m(summary.totalCents)}${summary.paymentName ? ` con ${summary.paymentName}` : ""}.`
+                        : confirmedCents > 0
+                          ? `Adelanto de ${m(confirmedCents)} confirmado. ${later} pagas ${m(summary.dueCents)}.`
+                          : `${later} pagas ${m(summary.dueCents)}.`}
+                    </p>
+                    <p className="sh-plain">Guarda esta página para seguir tu pedido.</p>
+                  </>
+                ),
+              }
+            : {
+                turn: expired
+                  ? "El separado venció"
+                  : summary.name
+                    ? `${summary.name}, revisa y paga`
+                    : "Revisa y paga",
+                pick: (
+                  <>
+                    {summary.heldUntilText && !expired ? (
+                      <p>Te lo separamos hasta {summary.heldUntilText}</p>
+                    ) : null}
+                    {told}
+                    {actions()}
+                  </>
+                ),
+              }
 
   return (
-    <div
-      className={cn("vv vp flow", showPayBar && "con-barra")}
-      style={brandStyle(summary.shop.color)}
-    >
-      <div className="tienda">
-        <VpHeader
-          store={storeObj}
-          subtitle={headerSubtitle}
-          homeHref="/"
-          checkout
-          sofiContext={showPayBar ? "¿Dudas antes de pagar?" : "Pregúntame"}
-          sofiMood={isConfirmedOrder ? "happy" : "attentive"}
-          onChat={openSofi}
-        />
+    <>
+      <ShopFrame
+        store={storeObj}
+        first="pick"
+        turn={now.turn}
+        turnLevel="h1"
+        homeHref="/"
+        onWhatsApp={orderWhatsApp}
+        pick={<div className="sh-form">{now.pick}</div>}
+        lead={receipt}
+        sheets={
+          <>
+            {invoiceSheetOpen ? (
+              <InvoiceSheet
+                lookupUrl={`/api/order/${token}/invoice`}
+                initial={null}
+                maskedHint={invoiceState.requested ?? invoiceState.saved ?? null}
+                saving={invoiceSaving}
+                serverError={invoiceError}
+                onClose={() => setInvoiceSheetOpen(false)}
+                onSave={async (draft) => {
+                  setInvoiceSaving(true)
+                  setInvoiceError(null)
+                  try {
+                    const res = await fetch(`/api/order/${token}/invoice`, {
+                      method: "PUT",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({
+                        taxId: draft.taxId || undefined,
+                        legalName: draft.legalName || undefined,
+                        taxAddress: draft.taxAddress || undefined,
+                        email: draft.email || undefined,
+                      }),
+                    })
+                    const body = (await res.json().catch(() => null)) as {
+                      invoice?: PublicOrderInvoice
+                      error?: { message?: string }
+                    } | null
+                    if (!res.ok || !body?.invoice) {
+                      setInvoiceError(body?.error?.message ?? "Revisa los datos de tu factura.")
+                    } else {
+                      setInvoiceState(body.invoice)
+                      setInvoiceSheetOpen(false)
+                    }
+                  } catch {
+                    setInvoiceError("No pudimos guardar tu factura. Inténtalo en un momento.")
+                  }
+                  setInvoiceSaving(false)
+                }}
+              />
+            ) : null}
 
-        <main className={cn("vp-main co", showPayBar && "pagando")}>
-          {isConfirmingGateway ? (
-            <>
-              <div className="vp-col">
-                <div className="estado wait">
-                  <div className="spin" />
-                  <h1>Confirmando tu pago</h1>
-                  <p>Unos segundos. No pagues otra vez.</p>
-                </div>
-                {message ? (
-                  <p className="aviso warn" role="alert">
-                    {message}
-                  </p>
-                ) : null}
-              </div>
-              <div className="vp-col">{orderItemsBox}</div>
-            </>
-          ) : summary.state === "cancelled" ? (
-            <>
-              <div className="vp-col">
-                <div className="estado wait">
-                  <h1>Pedido anulado</h1>
-                  <p>Este pedido ya no está activo. Puedes armar uno nuevo en la tienda.</p>
-                </div>
-                <VpSofiBubble>Si quieres volver a pedir, te ayudo a elegir.</VpSofiBubble>
-              </div>
-              <div className="vp-col">
-                <section className="vp-box">
-                  <a className="vp-btn" href="/">
-                    Ver productos
-                  </a>
-                  <button type="button" className="vp-btn line" onClick={openSofi}>
-                    Pregúntale a Sofi
-                  </button>
-                </section>
-                {orderItemsBox}
-              </div>
-            </>
-          ) : inReview ? (
-            <>
-              <div className="vp-col">
-                <div className="estado wait">
-                  <h1>Recibimos tu comprobante</h1>
-                  <p>
-                    {isAdvance ? `Adelanto de ${m(pendingCents || summary.payNowCents)}. ` : ""}
-                    El pago está pendiente de confirmación.
-                  </p>
-                </div>
-                {showLessWarning ? (
-                  <div className="cambio" role="status">
-                    El monto del comprobante parece menor a{" "}
-                    {m(lastProof?.amountCents ?? summary.payNowCents)}. Puede que hayamos leído mal:
-                    una persona de la tienda la revisa igual, o puedes escribirle a Sofi.
-                  </div>
-                ) : null}
-                <VpSofiBubble>
-                  Tu pedido sigue separado. Aquí verás la respuesta de {summary.shop.name}.
-                </VpSofiBubble>
-              </div>
-              <div className="vp-col">
-                {invoiceBox}
-                {orderItemsBox}
-                {deliveryBox}
-                <button type="button" className="vp-btn line" onClick={openSofi}>
-                  Pregúntale a Sofi
-                </button>
-              </div>
-            </>
-          ) : proofRejected ? (
-            <>
-              <div className="vp-col">
-                <div className="estado wait">
-                  <h1>No pudimos confirmar tu pago</h1>
-                  <p>La tienda indicó que el pago no llegó a su cuenta.</p>
-                </div>
-                {message ? (
-                  <p className="aviso warn" role="alert">
-                    {message}
-                  </p>
-                ) : null}
-              </div>
-              <div className="vp-col">
-                <section className="vp-box">
-                  {actions(false)}
-                  <button type="button" className="vp-link" onClick={openSofi}>
-                    Pregúntale a Sofi
-                  </button>
-                </section>
-                {orderItemsBox}
-              </div>
-            </>
-          ) : isConfirmedOrder ? (
-            <>
-              <div className="vp-col">
-                <div className="estado">
-                  <h1>¡Gracias{summary.name ? `, ${summary.name}` : ""}!</h1>
-                  <p>
-                    {summary.paid
-                      ? `Pagaste ${m(summary.totalCents)}${summary.paymentName ? ` con ${summary.paymentName}` : ""}.`
-                      : confirmedCents > 0
-                        ? `Adelanto de ${m(confirmedCents)} confirmado. ${summary.delivery.type === "OnSitePickup" ? "Al recoger" : "Al recibir"} pagas ${m(summary.dueCents)}.`
-                        : `${summary.delivery.type === "OnSitePickup" ? "Al recoger" : "Al recibir"} pagas ${m(summary.dueCents)}.`}
-                  </p>
-                </div>
-
-                <VpSofiBubble mood="happy">Guarda esta página para seguir tu pedido.</VpSofiBubble>
-
-                <section className="vp-box" aria-label="Cómo va tu pedido">
-                  <h2>Sigue tu pedido</h2>
-                  <ol className="m-0 list-none p-0">
-                    {trackingSteps.map((step, idx) => (
-                      <li
-                        key={step}
-                        aria-current={idx === currentStepIndex ? "step" : undefined}
-                        className={cn(
-                          "paso",
-                          (idx < currentStepIndex || summary.state === "delivered") && "done",
-                          idx === currentStepIndex && summary.state !== "delivered" && "now",
-                        )}
-                      >
-                        <i aria-hidden="true" />
-                        {step}
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-              </div>
-
-              <div className="vp-col">
-                {invoiceBox}
-                {deliveryBox}
-                {orderItemsBox}
-                <button type="button" className="vp-btn line" onClick={openSofi}>
-                  Pregúntale a Sofi
-                </button>
-              </div>
-            </>
-          ) : (
-            /* Estado `to_pay`: pedido por pagar (llegó por el enlace de Sofi o desde el carrito) */
-            <>
-              <div className="vp-col">
-                <a className="volver" href="/">
-                  ‹ Seguir comprando
-                </a>
-                <div className="pad saludo">
-                  <h1>{summary.name ? `${summary.name}, revisa y paga` : "Revisa y paga"}</h1>
-                </div>
-                {summary.heldUntilText ? (
-                  <p className="reloj">
-                    ⏱{" "}
-                    {expired
-                      ? "El separado venció"
-                      : `Te lo separamos hasta ${summary.heldUntilText}`}
-                  </p>
-                ) : null}
-                {message ? (
-                  <p className="aviso warn" role="alert">
-                    {message}
-                  </p>
-                ) : null}
-                {orderItemsBox}
-                {deliveryBox}
-                {invoiceBox}
-              </div>
-
-              <div className="vp-col">
-                <section className={cn("vp-box", showPayBar && "solo")}>
-                  <div className="solo resumen-pago">
-                    <h2>Total a pagar</h2>
-                    {summaryRows}
-                    <div className="vp-row grande">
-                      <span>Total</span>
-                      <b className="disp">{m(summary.totalCents)}</b>
-                    </div>
-                    {isAdvance ? (
-                      <>
-                        <div className="vp-row">
-                          <span>Adelanto ahora</span>
-                          <b>{m(summary.payNowCents)}</b>
-                        </div>
-                        <div className="vp-row vp-muted">
-                          <span>
-                            {summary.delivery.type === "OnSitePickup" ? "Al recoger" : "Al recibir"}
-                          </span>
-                          <span>{m(summary.totalCents - summary.payNowCents)}</span>
-                        </div>
-                      </>
-                    ) : null}
-                  </div>
-
-                  <div className={cn("vp-col", showPayBar && "solo")}>
-                    {actions(false)}
-                    <button type="button" className="vp-link" onClick={openSofi}>
-                      Pregúntale a Sofi
-                    </button>
-                  </div>
-                </section>
-              </div>
-            </>
-          )}
-        </main>
-
-        <VpFooter
-          store={storeObj}
-          policyLinks
-          onWhatsApp={storeObj.contact.some((c) => c.id === "whatsapp") ? orderWhatsApp : undefined}
-        />
-      </div>
-
-      {showPayBar ? (
-        <section className="vp-bar sf-pay-bar" aria-label="Total y pago">
-          <button
-            type="button"
-            className="sofi-tap salta"
-            aria-label="Pregúntale a Sofi"
-            onClick={openSofi}
-          >
-            <SofiOrb size={46} />
-          </button>
-          <span className="tot">
-            <small>{isAdvance ? "Adelanto" : "Total"}</small>
-            <b className="disp">{m(summary.payNowCents)}</b>
-          </span>
-          {actions(true)}
-        </section>
-      ) : null}
-
+            {manualOpenId && manual ? (
+              <ManualProofSheet
+                token={token}
+                methods={manualMethods}
+                initialMethodId={manualOpenId}
+                amountCents={summary.payNowCents}
+                isAdvance={isAdvance}
+                currency={summary.shop.currency}
+                onClose={() => setManualOpenId(null)}
+                onUploaded={(nextProofs, looksLess) => {
+                  setProofs(nextProofs)
+                  setLessWarning(looksLess)
+                  setManualOpenId(null)
+                  window.scrollTo(0, 0)
+                }}
+              />
+            ) : null}
+          </>
+        }
+      />
       {/* Formulario oculto de respaldo para que Culqi/Izipay puedan reenviar «Pagar ahora» si hace falta */}
       <form method="post" hidden />
-
-      {invoiceSheetOpen ? (
-        <InvoiceSheet
-          lookupUrl={`/api/order/${token}/invoice`}
-          initial={null}
-          maskedHint={invoiceState.requested ?? invoiceState.saved ?? null}
-          saving={invoiceSaving}
-          serverError={invoiceError}
-          onClose={() => setInvoiceSheetOpen(false)}
-          onSave={async (draft) => {
-            setInvoiceSaving(true)
-            setInvoiceError(null)
-            try {
-              const res = await fetch(`/api/order/${token}/invoice`, {
-                method: "PUT",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({
-                  taxId: draft.taxId || undefined,
-                  legalName: draft.legalName || undefined,
-                  taxAddress: draft.taxAddress || undefined,
-                  email: draft.email || undefined,
-                }),
-              })
-              const body = (await res.json().catch(() => null)) as {
-                invoice?: PublicOrderInvoice
-                error?: { message?: string }
-              } | null
-              if (!res.ok || !body?.invoice) {
-                setInvoiceError(body?.error?.message ?? "Revisa los datos de tu factura.")
-              } else {
-                setInvoiceState(body.invoice)
-                setInvoiceSheetOpen(false)
-              }
-            } catch {
-              setInvoiceError("No pudimos guardar tu factura. Inténtalo en un momento.")
-            }
-            setInvoiceSaving(false)
-          }}
-        />
-      ) : null}
-
-      {manualOpenId && manual ? (
-        <ManualProofSheet
-          token={token}
-          methods={manualMethods}
-          initialMethodId={manualOpenId}
-          amountCents={summary.payNowCents}
-          isAdvance={isAdvance}
-          currency={summary.shop.currency}
-          onClose={() => setManualOpenId(null)}
-          onUploaded={(nextProofs, looksLess) => {
-            setProofs(nextProofs)
-            setLessWarning(looksLess)
-            setManualOpenId(null)
-            window.scrollTo(0, 0)
-          }}
-        />
-      ) : null}
-    </div>
+    </>
   )
 }

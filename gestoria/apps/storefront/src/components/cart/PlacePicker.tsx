@@ -20,6 +20,7 @@ export function PlacePicker({
   id,
   label,
   placeholder,
+  note,
   options,
   value,
   error,
@@ -29,6 +30,8 @@ export function PlacePicker({
   id: string
   label: string
   placeholder: string
+  /** Lo que cuesta llegar ahí, junto al nombre del campo. */
+  note?: string
   options: PlaceOption[]
   value: string | null
   error?: string
@@ -92,7 +95,10 @@ export function PlacePicker({
 
   return (
     <div className="vp-field place">
-      <label htmlFor={id}>{label}</label>
+      <span className="place-top">
+        <label htmlFor={id}>{label}</label>
+        {note ? <span className="note">{note}</span> : null}
+      </span>
       {error ? (
         <span className="mal" id={`${listId}-error`} role="alert">
           {error}

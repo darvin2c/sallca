@@ -134,14 +134,14 @@ export async function writeCart(
   const link = storeOf(context.url.hostname, local)
   if (!link) return failed(404, "NOT_FOUND", "No encontramos esa tienda.")
   if (context.request.headers.get("origin") !== context.url.origin)
-    return failed(403, "FORBIDDEN", "Abre el carrito desde la web de la tienda.")
+    return failed(403, "FORBIDDEN", "Abre tu pedido desde la web de la tienda.")
   if (!context.request.headers.get("content-type")?.startsWith("application/json"))
     return failed(415, "VALIDATION_ERROR", "El pedido no se pudo leer")
   let body = await context.request.text()
   if (body.length > MAX_BODY)
     return failed(413, "VALIDATION_ERROR", "El pedido es demasiado grande")
   const held = readHeldCart(context, local)
-  if (action && !held) return failed(404, "NOT_FOUND", "No encontramos ese carrito.")
+  if (action && !held) return failed(404, "NOT_FOUND", "No encontramos ese pedido.")
   // La publicación de Meta por la que entró viaja al abrir el carrito y al cambiar sus líneas.
   if (!action || action === "lines") body = withPost(body, context.cookies.get(POST_COOKIE)?.value)
   try {

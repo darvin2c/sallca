@@ -1,23 +1,26 @@
 import { money } from "@gestoria/app/money"
 import { clockText, type FlashView, useFlashLeft } from "@gestoria/app/storefront/flash"
-import { brandStyle, SofiOrb } from "@gestoria/app/storefront/frames"
 import { coverPhoto, type Showcase, storeFreeFrom } from "@gestoria/app/storefront/lib"
+import { VpFreeBar, VpSheet } from "@gestoria/app/storefront/product"
+import { BackLink, ShopFrame, unitsText } from "@gestoria/app/storefront/shop"
+import { Plus, ReceiptText, Truck } from "lucide-react"
 import {
-  VpFooter,
-  VpFreeBar,
-  VpHeader,
-  VpSheet,
-  VpSofiBubble,
-} from "@gestoria/app/storefront/product"
-import { CustomerReturns, returnsInBrief } from "@gestoria/app/storefront/returns"
-import { ShoppingBag } from "lucide-react"
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+  type InputHTMLAttributes,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import {
   type CartDelivery,
   type CartLineView,
   type CartPreviewQuote,
   type CartView,
   cartAmounts,
+  centsOf,
   changeVariant,
   countOf,
   type DeliveryOption,
@@ -28,8 +31,10 @@ import {
   paymentOptions,
   placePriceText,
   productQuantity,
+  publicZone,
   samePayment,
   setQuantity,
+  together,
 } from "../../lib/cart"
 import {
   type AddDetail,
@@ -41,14 +46,27 @@ import {
 } from "../../lib/events"
 import { type InvoiceDraft, readInvoiceDraft, writeInvoiceDraft } from "../../lib/invoice"
 import { openWhatsApp, whatsappMessage } from "../useStorefront"
-import { ChangeItemSheet, InvoiceSheet, PaymentSheet } from "./CartSheets"
+import { ChangeItemSheet, InvoiceSheet } from "./CartSheets"
+import {
+  arrivalWords,
+  Choice,
+  ContactIcon,
+  dayOption,
+  ItemRow,
+  MethodIcon,
+  methodPrice,
+  Next,
+  PayChoices,
+  type Step,
+  Sure,
+} from "./OrderSteps"
 import { PlacePicker } from "./PlacePicker"
 import { useCart } from "./useCart"
 import "./cart.css"
 
 /**
  * La ficha para «Cambiar» con lo que dijo el servidor de esa línea: la ficha se cargó antes y no
- * sabe que su talla se agotó estando en el carrito, así que no la ofrece como disponible.
+ * sabe que su talla se agotó estando en el pedido, así que no la ofrece como disponible.
  */
 function withLineStock(page: Showcase | undefined, line: CartLineView): Showcase | undefined {
   if (!page || line.problem?.code !== "sold_out") return page
@@ -85,21 +103,16 @@ function promoSavingOf(lines: CartLineView[]): { name: string | null; cents: num
   return { name: names.length === 1 ? (names[0] ?? null) : null, cents }
 }
 
-/** En el carrito cada línea de relámpago dice su propia hora (D14): el contador es del servidor. */
+/** En el pedido cada línea de relámpago dice su propia hora (D14): el contador es del servidor. */
 function LineFlash({ flash }: { flash: FlashView }) {
   const left = useFlashLeft(flash)
-  if (left <= 0)
-    return <p className="vp-muted">La oferta relámpago terminó: tu total se actualiza al pedir.</p>
+  if (left <= 0) return <small>La oferta relámpago terminó: tu total se actualiza al pedir.</small>
   return (
-    <p className="vp-muted">
+    <small>
       ⚡ Pide antes de que termine ({flash.endsText.replace("hoy hasta", "hoy a")}) para llevarla a
       este precio. Quedan <time dateTime={flash.endsAt}>{clockText(left)}</time>
-    </p>
+    </small>
   )
-}
-
-function cn(...parts: (string | false | null | undefined)[]) {
-  return parts.filter(Boolean).join(" ")
 }
 
 /** El pago en línea empieza en la página del pedido, con el mismo envío POST de su botón. */
@@ -188,6 +201,7 @@ function keepDraft(link: string, draft: CartDelivery | null) {
   }
 }
 
+/** Sin otra persona, recoge en la agencia quien compra. */
 function payloadOf(form: CartDelivery, method: DeliveryOption): CartDelivery {
   const parcel = method.type === "ParcelService"
   const home = !parcel && method.type !== "OnSitePickup"
@@ -199,7 +213,7 @@ function payloadOf(form: CartDelivery, method: DeliveryOption): CartDelivery {
     address: only(home, form.address),
     agency: only(parcel, form.agency),
     destination: only(parcel, form.destination),
-    pickupName: only(parcel, form.pickupName),
+    pickupName: only(parcel, form.pickupName.trim() || form.customerName),
     pickupDocument: only(parcel, form.pickupDocument),
     customerName: form.customerName.trim(),
     customerPhone: form.customerPhone.trim(),
@@ -244,22 +258,35 @@ const FIELD_HINT: Record<MissingFieldKey, string> = {
   pickupDocument: "Escribe el DNI o carné de quien recoge.",
 }
 
+/** El paso donde se escribe cada dato: lo que falta se pide ahí mismo. */
+const CONTACT_FIELDS: MissingFieldKey[] = [
+  "customerName",
+  "customerPhone",
+  "pickupName",
+  "pickupDocument",
+]
+const stepOf = (field: MissingFieldKey): Step =>
+  CONTACT_FIELDS.includes(field) ? "contact" : "address"
+
+/** Lo primero que falta, en el orden en que se pregunta. */
 function firstMissingField(
   form: CartDelivery,
   method: DeliveryOption | undefined,
+  otherPickup: boolean,
 ): MissingFieldKey | null {
   if (!method) return null
-  if (form.customerName.trim().length < 2) return "customerName"
-  if (form.customerPhone.replace(/\D/g, "").length < 6) return "customerPhone"
+  const parcel = method.type === "ParcelService"
   if (method.zoneBy === "district" && !form.district) return "district"
   if (method.zoneBy === "zone" && !form.zone) return "zone"
-  if (method.type === "ParcelService") {
-    if (!form.agency.trim()) return "agency"
+  if (parcel) {
     if (!form.destination.trim()) return "destination"
-    if (!form.pickupName.trim()) return "pickupName"
+    if (!form.agency.trim()) return "agency"
+  } else if (method.type !== "OnSitePickup" && form.address.trim().length < 5) return "address"
+  if (form.customerName.trim().length < 2) return "customerName"
+  if (form.customerPhone.replace(/\D/g, "").length < 6) return "customerPhone"
+  if (parcel) {
+    if (otherPickup && !form.pickupName.trim()) return "pickupName"
     if (form.pickupDocument.trim().length < 6) return "pickupDocument"
-  } else if (method.type !== "OnSitePickup") {
-    if (form.address.trim().length < 5) return "address"
   }
   return null
 }
@@ -279,10 +306,18 @@ export function maskPhone(phone: string): string {
   return `•••• ${digits.slice(-3)}`
 }
 
+/** Lo que guarda el navegador de cada paso: «Volver» y el botón atrás hacen lo mismo. */
+interface Place {
+  fromStore?: boolean
+  step?: Step
+  /** Cuántos pasos lleva desde que abrió el pedido. */
+  depth?: number
+}
+const placeNow = () => (window.history.state ?? {}) as Place
+
 /**
- * El carrito de la tienda es el checkout (tablero 16 y `vitrina.src.html`): página completa de dos
- * columnas en computadora y una columna con barra fija en celular, con cambio de talla/color,
- * entrega con día y franja, factura y pago.
+ * La compra por pasos (lienzo V18): lo que toca responder a la izquierda y su pedido a la derecha;
+ * en el celular, una sola columna. Cómo lo recibe, a dónde, a nombre de quién y cómo paga.
  */
 export function CartCheckout({ store }: { store: Showcase["store"] }) {
   const link = store.link ?? ""
@@ -296,11 +331,20 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   const [cancelOpen, setCancelOpen] = useState(false)
   const [invoiceOpen, setInvoiceOpen] = useState(false)
   const [invoiceDraft, setInvoiceDraft] = useState<InvoiceDraft | null>(null)
-  const [review, setReview] = useState<{ view: CartView; opener: HTMLButtonElement } | null>(null)
+  const [step, setStep] = useState<Step | null>(null)
+  const [otherPickup, setOtherPickup] = useState(false)
+  const [noteOpen, setNoteOpen] = useState(false)
+  /** Lo que tiene a la vista al elegir el pago: solo eso se puede confirmar. */
+  const [review, setReview] = useState<{ view: CartView } | null>(null)
+  const [payId, setPayId] = useState<string | null>(null)
+  /** El total cambió solo: aunque haya un único medio, lo vuelve a elegir. */
+  const [changed, setChanged] = useState(false)
+  const [paysWith, setPaysWith] = useState("")
+  const [paysError, setPaysError] = useState<string | null>(null)
   const paymentOpen = review !== null && samePayment(review.view, cart.view)
   const [finishing, setFinishing] = useState(false)
   const returnTo = useRef<{ scroll: number; element: HTMLElement | null } | null>(null)
-  const surface = useRef<HTMLDivElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const [localDone, setLocalDone] = useState<{ code: string; path?: string } | null>(null)
   const [form, setForm] = useState<CartDelivery>(EMPTY_DELIVERY)
   const [previewQuote, setPreviewQuote] = useState<CartPreviewQuote | null>(null)
@@ -326,11 +370,16 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   // Inicializar ?cart=1 y factura guardada en esta sesión.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    if (params.has("cart")) setOpen(true)
+    if (params.has("cart")) {
+      setOpen(true)
+      setStep(placeNow().step ?? null)
+    }
     setInvoiceDraft(readInvoiceDraft(link))
     const onPop = () => {
       const p = new URLSearchParams(window.location.search)
       setOpen(p.has("cart"))
+      setStep(placeNow().step ?? null)
+      setMissingField(null)
       setReview(null)
       setFinishing(false)
       setCancelOpen(false)
@@ -348,7 +397,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     }
   }, [link])
 
-  // La vuelta conserva la posición y el foco, incluso al entrar por la hoja de «Agregado».
+  // La vuelta conserva la posición y el foco.
   useLayoutEffect(() => {
     if (!open) return
     const root = document.documentElement
@@ -358,7 +407,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     if (target?.isConnected && !target.closest("dialog")) back.element = target
     root.classList.add("cart-open")
     window.scrollTo(0, 0)
-    surface.current?.focus({ preventScroll: true })
+    heading.current?.focus({ preventScroll: true })
     return () => {
       root.classList.remove("cart-open")
       window.scrollTo(0, back.scroll)
@@ -375,20 +424,36 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         element: document.activeElement as HTMLElement | null,
       }
       url.searchParams.set("cart", "1")
-      window.history.pushState({ fromStore: true }, "", url)
+      window.history.pushState({ fromStore: true, depth: 0 } satisfies Place, "", url)
+      setStep(null)
     }
     setOpen(true)
   }, [])
 
   const closeCart = useCallback(() => {
-    if (window.history.state?.fromStore) {
-      window.history.back()
+    const place = placeNow()
+    if (place.fromStore) {
+      window.history.go(-1 - (place.depth ?? 0))
       return
     }
     const url = new URL(window.location.href)
     url.searchParams.delete("cart")
     window.history.replaceState(null, "", url)
     setOpen(false)
+  }, [])
+
+  const goStep = useCallback((next: Step) => {
+    const place = placeNow()
+    window.history.pushState(
+      { ...place, step: next, depth: (place.depth ?? 0) + 1 } satisfies Place,
+      "",
+      window.location.href,
+    )
+    setStep(next)
+    requestAnimationFrame(() => {
+      window.scrollTo(0, 0)
+      heading.current?.focus({ preventScroll: true })
+    })
   }, [])
 
   // Sincronizar formulario de entrega con el borrador o lo que ya guardó el carrito, sin pisar una edición abierta.
@@ -446,6 +511,8 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
           : (saved.deliverOn && !validBaseDay) || (saved.slot && defaultSlot !== saved.slot)))
     )
       setEditingDelivery(true)
+    setOtherPickup(Boolean(base.pickupName && base.pickupName !== base.customerName))
+    setNoteOpen(Boolean(base.notes))
     setForm({
       ...EMPTY_DELIVERY,
       ...base,
@@ -717,27 +784,47 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     storeFree,
   ])
 
+  // Algo cambió sin que lo tocara (otra pestaña, Sofi, el precio): se avisa y vuelve a elegir.
   useEffect(() => {
     if (review && !paymentOpen && !finishing) {
       setReview(null)
-      setNotice("Cambió el carrito o la forma de pago. Revisa la entrega y el total.")
+      setPayId(null)
+      setChanged(true)
+      setNotice("Tu pedido o la forma de pago cambió. Revisa el total antes de confirmar.")
     }
   }, [review, paymentOpen, finishing])
-
-  // El botón queda temporalmente desactivado al calcular el envío y el navegador suelta el foco.
-  useEffect(() => {
-    if (!review) return
-    return () => review.opener.focus({ preventScroll: true })
-  }, [review])
 
   // Al cerrar una hoja, el aviso del servidor puede quedar varias pantallas más arriba.
   const problem =
     cart.problem?.message ?? (data?.delivery && !editingDelivery ? data.problem : null)
-  const showProblem = !paymentOpen && !cancelOpen && !changingLine && !missingField
+  const showProblem = !cancelOpen && !changingLine && !missingField
   useEffect(() => {
     if (open && showProblem && (notice || problem))
       message.current?.scrollIntoView({ block: "nearest" })
   }, [open, showProblem, notice, problem])
+
+  // Llegó al pago con la entrega guardada: lo que ve ahora es lo que puede confirmar.
+  const deliverySaved = Boolean(data?.delivery && data.quote && !editingDelivery)
+  const deliveryKept = Boolean(data?.delivery && !editingDelivery)
+  const single = orderableDeliveries.length === 1
+  const first: Step = single ? "address" : "shipping"
+  const wanted: Step = step ?? (deliveryKept ? "pay" : first)
+  // Volver atrás hasta el pago deja la entrega como estaba guardada.
+  const stage: Step = wanted === "pay" && !data?.delivery ? first : wanted
+  const restoring = open && stage === "pay" && editingDelivery && Boolean(data?.quote)
+  useEffect(() => {
+    if (!restoring || !data?.delivery) return
+    keepDraft(link, null)
+    setEditingDelivery(false)
+    setForm({ ...EMPTY_DELIVERY, ...data.delivery })
+    setOtherPickup(
+      Boolean(data.delivery.pickupName && data.delivery.pickupName !== data.delivery.customerName),
+    )
+  }, [restoring, data?.delivery, link])
+  useEffect(() => {
+    if (!open || stage !== "pay" || !deliverySaved || review || changingLine || finishing) return
+    if (cart.view && !cart.view.cart.order) setReview({ view: cart.view })
+  }, [open, stage, deliverySaved, review, changingLine, finishing, cart.view])
 
   if (!open) return null
 
@@ -755,7 +842,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   const promoSaving = pending ? null : promoSavingOf(data?.lines ?? [])
 
   const placeName = pending
-    ? pending.deliveryZone
+    ? publicZone(pending.deliveryZone)
     : (matchingPreview?.placeLabel ??
       (method?.zoneBy === "district"
         ? (districts.find((d) => d.code === form.district)?.name ?? null)
@@ -763,23 +850,25 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
           ? form.zone
           : null))
   const shippingLabel = pending
-    ? [pending.deliveryName, pending.deliveryZone].filter(Boolean).join(" · ") || "Envío"
+    ? [pending.deliveryName, publicZone(pending.deliveryZone)].filter(Boolean).join(" · ") ||
+      "Envío"
     : method?.type === "OnSitePickup"
-      ? method.name
+      ? "Recojo"
       : placeName
         ? `Envío a ${placeName}`
-        : (method?.name ?? "Envío")
+        : "Envío"
 
   const methods = paymentOptions(options?.payments ?? [], data?.quote ?? null)
   const hasPayment = Boolean(options?.payments.length)
   const canOrder = Boolean(method && hasPayment)
+  const chosen =
+    methods.find((p) => p.id === payId) ?? (methods.length === 1 && !changed ? methods[0]! : null)
   const pendingPath = orderPath(pending?.url ?? null)
   const firstName =
     pending?.customerName ||
     (form.customerName.trim() ? form.customerName.trim().split(/\s+/)[0] : "")
 
   const busy = cart.busy !== null || finishing
-  const deliverySaved = Boolean(data?.delivery && data.quote && !editingDelivery)
   const days = options?.days ?? []
   const slots = options?.slots ?? []
 
@@ -841,20 +930,40 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
 
   const fieldError = (key: MissingFieldKey) =>
     missingField === key ? cart.problem?.fields[key] || FIELD_HINT[key] : undefined
-  const feedback = (key: MissingFieldKey) =>
-    fieldError(key) ? (
-      <span className="mal" id="d-error" role="alert">
-        {fieldError(key)}
-      </span>
-    ) : null
-  const validation = (key: MissingFieldKey) =>
-    missingField === key
-      ? { className: "falta", "aria-invalid": true, "aria-describedby": "d-error" }
-      : {}
+
+  /** Un dato de la entrega: se escribe una vez y vale para WhatsApp y para la tienda. */
+  const field = (
+    key: MissingFieldKey,
+    label: string,
+    value: string,
+    onValue: (value: string) => void,
+    more: InputHTMLAttributes<HTMLInputElement>,
+  ) => {
+    const error = fieldError(key)
+    return (
+      <label className="vp-field" htmlFor={FIELD_DOM_ID[key]}>
+        {label}
+        <input
+          id={FIELD_DOM_ID[key]}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "d-error" : undefined}
+          {...more}
+          value={value}
+          onChange={(e) => onValue(e.target.value)}
+        />
+        {error ? (
+          <span className="mal" id="d-error" role="alert">
+            {error}
+          </span>
+        ) : null}
+      </label>
+    )
+  }
 
   const focusField = (field: MissingFieldKey) => {
     setMissingField(field)
     setEditingDelivery(true)
+    if (stepOf(field) !== stage) goStep(stepOf(field))
     requestAnimationFrame(() => {
       const el = document.getElementById(FIELD_DOM_ID[field])
       el?.focus({ preventScroll: true })
@@ -863,7 +972,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   }
 
   // Una sola entrada al pago. Guardar la entrega nunca confirma el pedido.
-  const choosePayment = async (opener: HTMLButtonElement) => {
+  const choosePayment = async () => {
     if (busy) return
     clearProblem()
     setNotice("")
@@ -875,7 +984,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       return
     }
     if (!method || !hasPayment) return openSofi()
-    const missing = firstMissingField(form, method)
+    const missing = firstMissingField(form, method, otherPickup)
     if (missing) {
       focusField(missing)
       return
@@ -899,7 +1008,18 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       setEditingDelivery(true)
       return
     }
-    setReview({ view: current, opener })
+    setReview({ view: current })
+    goStep("pay")
+  }
+
+  /** Lo de este paso está completo: sigue el que falte, o el pago. */
+  const next = () => {
+    clearProblem()
+    setNotice("")
+    const missing = firstMissingField(form, method, otherPickup)
+    if (missing && stepOf(missing) === "address") return focusField(missing)
+    if (missing && stage === "address") return goStep("contact")
+    void choosePayment()
   }
 
   const placeWithPayment = async (payment: PaymentOption, paysWithCents: number | null) => {
@@ -907,8 +1027,11 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     setFinishing(true)
     if (!(await cart.order(review.view, payment, paysWithCents))) {
       setFinishing(false)
-      if (cart.lastProblem.current?.code === "CART_CHANGED" || !cart.latest.current?.cart.quote)
+      if (cart.lastProblem.current?.code === "CART_CHANGED" || !cart.latest.current?.cart.quote) {
         setReview(null)
+        setPayId(null)
+        setChanged(true)
+      }
       return
     }
     setReview(null)
@@ -941,896 +1064,972 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     if (latestOrder) setLocalDone({ code: latestOrder.code })
   }
 
+  const confirmPayment = () => {
+    if (!chosen || !data?.quote) return
+    const cash = chosen.kind === "cash" && chosen.collection === "on_delivery"
+    const cents = cash && paysWith.trim() ? centsOf(paysWith, currency) : null
+    if (cash && paysWith.trim() && cents === null) {
+      setPaysError("Escribe el monto con el que vas a pagar.")
+      document.getElementById("f-cambio")?.focus()
+      return
+    }
+    void placeWithPayment(chosen, cents)
+  }
+
   const hasItems = Boolean(pending ? pending.lines.length : data?.lines.length)
-  const activeHeldUntil = pending?.heldUntilText
   const expired = Boolean(pending?.heldUntil && Date.parse(pending.heldUntil) <= Date.now())
-  const headerSubtitle = pending ? "Por pagar" : ""
-  const missing = !pending && firstMissingField(form, method)
-  const needsHelp = pending ? !pendingPath : !canOrder
-  const actionLabel =
-    cart.busy ??
-    (finishing
-      ? "Un momento…"
-      : needsHelp
-        ? "Pregúntale a Sofi"
-        : pending
-          ? "Ver pedido"
-          : missing
-            ? "Completar entrega"
-            : "Elegir pago")
-  const action = (
-    <button
-      type="button"
-      className="vp-btn"
-      disabled={busy}
-      onClick={(event) => void choosePayment(event.currentTarget)}
-    >
-      {actionLabel}
-    </button>
+  const pickup = method?.type === "OnSitePickup"
+  const parcel = method?.type === "ParcelService"
+  /** Cambia algo de una entrega que ya estaba guardada. */
+  const editing = editingDelivery && Boolean(data?.delivery)
+  // Ya dio sus datos: del lugar pasa directo al pago.
+  const contactReady =
+    form.customerName.trim().length > 1 &&
+    form.customerPhone.replace(/\D/g, "").length > 5 &&
+    (!parcel ||
+      (form.pickupDocument.trim().length > 5 && (!otherPickup || Boolean(form.pickupName.trim()))))
+  const nextLabel = cart.busy ?? (editing ? "Guardar cambios" : "Elegir pago")
+
+  const told =
+    showProblem && (problem || notice) ? (
+      <p
+        ref={message}
+        className={problem || changed ? "sh-told warn" : "sh-told"}
+        role={problem ? "alert" : "status"}
+      >
+        {problem || notice}
+      </p>
+    ) : null
+
+  const back = (to: Step) => (
+    <BackLink
+      onBack={() => {
+        setMissingField(null)
+        if ((placeNow().depth ?? 0) > 0) window.history.back()
+        else {
+          window.history.replaceState({ ...placeNow(), step: to }, "", window.location.href)
+          setStep(to)
+        }
+      }}
+    />
   )
 
-  const summaryRows = (
-    <>
-      <div className="vp-row">
-        <span>Productos</span>
-        <span>{subtotalCents !== null ? m(subtotalCents) : "—"}</span>
-      </div>
-      {discountCents > 0 ? (
-        <div className="vp-row oferta">
-          <span>Oferta de Sofi</span>
-          <span>−{m(discountCents)}</span>
-        </div>
-      ) : null}
-      <div className="vp-row">
-        <span>{shippingLabel}</span>
-        <span>
-          {deliveryCents === null
-            ? method?.zoneBy === "district"
-              ? "Elige tu distrito"
-              : method?.zoneBy === "zone"
-                ? "Elige tu zona"
-                : "Según tu entrega"
-            : deliveryCents === 0
-              ? "Gratis"
-              : m(deliveryCents)}
-        </span>
-      </div>
-    </>
-  )
+  // ---- El pedido, siempre a la vista -------------------------------------------------------
+  const photoOf = (productId: string | null, variantId: string | null) => {
+    const page = productId ? pages[productId] : undefined
+    const variant = page?.product.variants.find((item) => item.id === variantId)
+    return {
+      page,
+      variant,
+      photo: page ? (coverPhoto(page.media, variant?.color ?? null)?.thumbnail ?? null) : null,
+    }
+  }
+  const knowsDelivery = !pending && stage !== "shipping"
+  const showsWhere = stage === "contact" || stage === "pay"
+  const oneLine = !pending && data?.lines.length === 1
+  const fee = deliveryCents === null ? null : deliveryCents === 0 ? "Gratis" : m(deliveryCents)
+  // Con un producto y sin nada que sumar, su precio ya es la cuenta.
+  const plain = oneLine && discountCents === 0 && (!knowsDelivery || deliveryCents === 0)
 
-  return (
-    <div
-      ref={surface}
-      tabIndex={-1}
-      className={cn("vv vp flow sf-checkout", hasItems && !localDone && "con-barra")}
-      style={brandStyle(store.color)}
-    >
-      <div className="tienda">
-        <VpHeader
-          store={store}
-          subtitle={headerSubtitle}
-          homeHref="/"
-          checkout
-          sofiContext="Te ayudo con tu pedido"
-          onChat={() => openSofi()}
-        />
-
-        {!cart.loaded ? (
-          <main className="vp-main">
-            <div className="vacio">
-              {cart.problem ? (
-                <>
-                  <p className="mal" role="alert">
-                    {cart.problem.message}
-                  </p>
-                  <button
-                    type="button"
-                    className="vp-btn"
-                    onClick={() => {
-                      clearProblem()
-                      void refresh()
-                    }}
-                  >
-                    Volver a intentar
-                  </button>
-                </>
-              ) : (
-                <p className="vp-muted">Cargando tu carrito…</p>
-              )}
-            </div>
-          </main>
-        ) : localDone ? (
-          <main className="vp-main co">
-            <div className="vp-col">
-              <div className="estado">
-                <h1>¡Gracias{firstName ? `, ${firstName}` : ""}!</h1>
-                <p>Tu pedido {localDone.code} quedó registrado.</p>
-              </div>
-              {localDone.path ? (
-                <p role="alert" className="aviso warn">
-                  {notice}
-                </p>
-              ) : (
-                <VpSofiBubble mood="happy">Guarda el número para consultar tu pedido.</VpSofiBubble>
-              )}
-            </div>
-            <div className="vp-col">
-              <section className="vp-box">
-                {localDone.path ? (
-                  <>
-                    <button type="button" className="vp-btn" onClick={() => setInvoiceOpen(true)}>
-                      Revisar factura
-                    </button>
-                    <a className="vp-btn line" href={localDone.path}>
-                      Ver pedido
-                    </a>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="vp-btn"
-                      onClick={() => {
-                        setLocalDone(null)
-                        closeCart()
-                      }}
-                    >
-                      Seguir comprando
-                    </button>
-                    <button type="button" className="vp-btn line" onClick={() => openSofi()}>
-                      Pregúntale a Sofi
-                    </button>
-                  </>
-                )}
-              </section>
-            </div>
-          </main>
-        ) : !hasItems && finishing ? (
-          <main className="vp-main">
-            <div className="vacio" role="status">
-              Abriendo tu pedido…
-            </div>
-          </main>
-        ) : !hasItems ? (
-          <main className="vp-main">
-            <div className="vacio">
-              <SofiOrb size={84} />
-              <h1>Tu carrito está vacío</h1>
-              {notice ? <p role="status">{notice}</p> : null}
-              <p className="vp-muted">
-                Explora los productos o pídele a Sofi que te ayude a elegir.
-              </p>
-              <button type="button" className="vp-btn" onClick={closeCart}>
-                Ver productos
-              </button>
-              <button type="button" className="vp-btn line" onClick={() => openSofi()}>
-                Pregúntale a Sofi
-              </button>
-            </div>
-            {data && data.orders.length > 0 ? (
-              <section
-                className="vp-box"
-                style={{ maxWidth: 520, width: "calc(100% - 24px)", alignSelf: "center" }}
-                aria-label="Tus pedidos"
+  const items = pending
+    ? pending.lines.map((line, index) => {
+        const matching = line.variantId
+          ? data?.lines.find((x) => x.variantId === line.variantId)
+          : data?.lines.find((x) => x.productName === line.productName)
+        const variantId = line.variantId ?? matching?.variantId ?? null
+        return (
+          <ItemRow
+            key={variantId ?? `${line.productName}-${line.variantName}`}
+            big={index === 0}
+            photo={photoOf(line.productId ?? matching?.productId ?? null, variantId).photo}
+            name={line.productName}
+            detail={[line.variantName, line.quantity > 1 ? unitsText(line.quantity) : null]
+              .filter(Boolean)
+              .join(" · ")}
+            price={m(line.unitCents * line.quantity)}
+          />
+        )
+      })
+    : (data?.lines ?? []).map((line, index) => {
+        const { page, variant, photo } = photoOf(line.productId, line.variantId)
+        return (
+          <ItemRow
+            key={line.variantId}
+            big={index === 0}
+            photo={photo}
+            name={line.productName ?? "Producto ya no disponible"}
+            detail={[
+              variant?.size ? variant.color : null,
+              variant?.size
+                ? `${page?.product.columnLabel ?? "Talla"} ${variant.size}`
+                : line.variantName,
+              line.quantity > 1 ? unitsText(line.quantity) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            label={plain ? (knowsDelivery ? "Total" : "Subtotal") : null}
+            price={line.unitCents !== null ? m(line.unitCents * line.quantity) : null}
+            action={
+              <button
+                type="button"
+                className="sh-link"
+                aria-label={`Cambiar ${line.productName ?? "este producto"}`}
+                disabled={busy}
+                onClick={() => setChangingLine(line)}
               >
-                <h2>Tus pedidos</h2>
-                {data.orders.slice(0, 5).map((o) => {
-                  const p = orderPath(o.url ?? null)
-                  return (
-                    <div key={o.id} className="vp-row">
-                      <span>
-                        <b>Pedido {o.code}</b>
-                      </span>
-                      {p ? (
-                        <a className="vp-link en" href={p}>
-                          Ver pedido · {m(o.totalCents)}
-                        </a>
-                      ) : (
-                        <b>{m(o.totalCents)}</b>
-                      )}
-                    </div>
-                  )
-                })}
-              </section>
-            ) : null}
-          </main>
-        ) : (
-          <main className="vp-main co pagando">
-            <div className="vp-col">
-              <button type="button" className="volver" onClick={closeCart}>
-                ‹ Seguir comprando
+                Cambiar
               </button>
+            }
+          >
+            {line.problem ? <small className="mal">{line.problem.message}</small> : null}
+            {line.promotion?.flash ? <LineFlash flash={line.promotion.flash} /> : null}
+          </ItemRow>
+        )
+      })
 
-              <div className="pad saludo">
-                <h1>{pending ? `Pedido ${pending.code}` : "Tu carrito"}</h1>
-              </div>
-
-              {activeHeldUntil ? (
-                <p className="reloj">
-                  ⏱ {expired ? "El separado venció" : `Te lo separamos hasta ${activeHeldUntil}`}
-                </p>
-              ) : null}
-
-              {showProblem && (problem || notice) ? (
-                <p
-                  ref={message}
-                  className={cn("aviso", Boolean(problem) && "warn")}
-                  role={problem ? "alert" : "status"}
-                >
-                  {problem || notice}
-                </p>
-              ) : null}
-
-              {promoSaving ? (
-                <VpSofiBubble mood="happy">
-                  {promoSaving.name ? `Con «${promoSaving.name}»` : "Con las ofertas de hoy"} te
-                  ahorras <b>{m(promoSaving.cents)}</b>.
-                </VpSofiBubble>
-              ) : null}
-
-              {freeNote ? <VpFreeBar currency={currency} note={freeNote} /> : null}
-
-              {/* Caja 1: Productos del carrito / pedido */}
-              <section className="vp-box">
-                <div className="cab">
-                  <h2>{count === 1 ? "1 producto" : `${count} productos`}</h2>
-                </div>
-
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  {pending
-                    ? pending.lines.map((line) => {
-                        const matching = line.variantId
-                          ? data?.lines.find((x) => x.variantId === line.variantId)
-                          : data?.lines.find((x) => x.productName === line.productName)
-                        const prodId = line.productId ?? matching?.productId ?? null
-                        const varId = line.variantId ?? matching?.variantId ?? null
-                        const page = prodId ? pages[prodId] : undefined
-                        const v = varId
-                          ? page?.product.variants.find((item) => item.id === varId)
-                          : undefined
-                        const photo = page
-                          ? coverPhoto(page.media, v?.color ?? null)?.thumbnail
-                          : null
-                        return (
-                          <div
-                            key={varId ?? `${line.productName}-${line.variantName}`}
-                            className="vp-it"
-                          >
-                            {photo ? (
-                              <img src={photo} alt="" />
-                            ) : (
-                              <span className="vp-it-ph">
-                                <ShoppingBag className="size-6 opacity-30" aria-hidden="true" />
-                              </span>
-                            )}
-                            <div>
-                              <b>{line.productName}</b>
-                              <p className="vp-muted">
-                                {[
-                                  line.variantName,
-                                  line.quantity === 1 ? "1 unidad" : `${line.quantity} unidades`,
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </p>
-                            </div>
-                            <span className="der">
-                              <b>{m(line.unitCents * line.quantity)}</b>
-                            </span>
-                          </div>
-                        )
-                      })
-                    : data!.lines.map((line) => {
-                        const page = line.productId ? pages[line.productId] : undefined
-                        const v = page?.product.variants.find((item) => item.id === line.variantId)
-                        const photo = page
-                          ? coverPhoto(page.media, v?.color ?? null)?.thumbnail
-                          : null
-                        const detailParts = [
-                          v?.size ? v.color : null,
-                          v?.size
-                            ? `${page?.product.columnLabel ?? "Talla"} ${v.size}`
-                            : line.variantName,
-                          line.quantity === 1 ? null : `${line.quantity} unidades`,
-                        ].filter(Boolean)
-                        return (
-                          <div key={line.variantId} className="vp-it">
-                            {photo ? (
-                              <img src={photo} alt="" />
-                            ) : (
-                              <span className="vp-it-ph">
-                                <ShoppingBag className="size-6 opacity-30" aria-hidden="true" />
-                              </span>
-                            )}
-                            <div>
-                              <b>{line.productName ?? "Producto ya no disponible"}</b>
-                              <p className="vp-muted">{detailParts.join(" · ")}</p>
-                              {line.problem ? <p className="mal">{line.problem.message}</p> : null}
-                              {line.promotion?.flash ? (
-                                <LineFlash flash={line.promotion.flash} />
-                              ) : null}
-                            </div>
-                            <span className="der">
-                              {line.unitCents !== null ? (
-                                <b>{m(line.unitCents * line.quantity)}</b>
-                              ) : null}
-                              <button
-                                type="button"
-                                className="edit"
-                                disabled={busy}
-                                onClick={() => setChangingLine(line)}
-                              >
-                                Cambiar
-                              </button>
-                            </span>
-                          </div>
-                        )
-                      })}
-                </div>
-
-                <div className="vp-sum">
-                  {summaryRows}
-                  <div className="vp-row t">
-                    <span>Total</span>
-                    <b className="disp">{totalText}</b>
-                  </div>
-                </div>
-                {/* El titular y los otros dos sí o no; la política entera, al tocar (tablero 06, 2). */}
-                {store.returns ? (
-                  <div className="vp-col" style={{ gap: 4, fontSize: 14 }}>
-                    <details>
-                      <summary style={{ minHeight: 44, cursor: "pointer", alignContent: "center" }}>
-                        {store.returns.headline ?? "Cambios y devoluciones"}
-                      </summary>
-                      <span className="vp-muted">{returnsInBrief(store.returns)}</span>
-                      <CustomerReturns
-                        policy={store.returns}
-                        returnsHref="/returns"
-                        warrantyHref="/warranty"
-                      />
-                    </details>
-                  </div>
-                ) : null}
-              </section>
-
-              {/* Caja 2: Entrega o ¿A quién y dónde? */}
-              {pending ? (
-                <section className="vp-box">
-                  <div className="cab">
-                    <h2>Entrega</h2>
-                  </div>
-                  <p>
-                    <b>
-                      {[
-                        dayWords(pending.deliverOn, days),
-                        pending.slot?.label ? `de ${pending.slot.label}` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(", ") ||
-                        pending.deliveryName ||
-                        "Entrega coordinada"}
-                    </b>
-                    <br />
-                    <span className="vp-muted">
-                      {[pending.customerName, pending.deliveryZone].filter(Boolean).join(" · ")}
-                    </span>
-                  </p>
-                </section>
-              ) : !method ? (
-                <section className="vp-box">
-                  <h2>Entrega</h2>
-                  <p className="vp-muted">
-                    La entrega de esta tienda se coordina por chat: escríbele a Sofi o por WhatsApp.
-                  </p>
-                </section>
-              ) : deliverySaved ? (
-                <section className="vp-box">
-                  <div className="cab">
-                    <h2>Entrega</h2>
-                    <button
-                      type="button"
-                      className="edit"
-                      onClick={() => {
-                        setEditingDelivery(true)
-                        requestAnimationFrame(() => document.getElementById("d-nombre")?.focus())
-                      }}
-                    >
-                      Cambiar
-                    </button>
-                  </div>
-                  {method.type !== "ParcelService" && form.deliverOn ? (
-                    <p>
-                      {[
-                        dayWords(form.deliverOn, days),
-                        slots.find((s) => s.start === form.slot?.start && s.end === form.slot?.end)
-                          ?.label,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  ) : null}
-                  <p>
-                    {form.customerName}
-                    <br />
-                    <span className="vp-muted">
-                      {[
-                        method.type === "OnSitePickup"
-                          ? method.details || method.name
-                          : method.type === "ParcelService"
-                            ? `${form.agency} · ${form.destination}`
-                            : maskAddress(form.address),
-                        placeName,
-                        form.customerPhone ? `celular ${maskPhone(form.customerPhone)}` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                  </p>
-                </section>
-              ) : (
-                <fieldset className="vp-box" id="datosBox" disabled={busy}>
-                  <h2>Entrega</h2>
-                  {orderableDeliveries.length > 1 ? (
-                    <fieldset className="chips2" aria-label="Forma de entrega">
-                      {orderableDeliveries.map((d) => {
-                        const on = d.id === method.id
-                        return (
-                          <button
-                            key={d.id}
-                            type="button"
-                            aria-pressed={on}
-                            className={cn(on && "on")}
-                            onClick={() =>
-                              !on &&
-                              updateForm({
-                                deliveryMethodId: d.id,
-                                agency: d.agencies.length === 1 ? d.agencies[0]! : "",
-                                district: null,
-                                zone: null,
-                              })
-                            }
-                          >
-                            {d.name}
-                          </button>
-                        )
-                      })}
-                    </fieldset>
-                  ) : null}
-
-                  {method.type === "OnSitePickup" &&
-                  (method.details || method.openingHours.length > 0) ? (
-                    <p className="vp-muted">
-                      {[method.details, ...method.openingHours.map(hoursText)]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  ) : null}
-
-                  <label className="vp-field" htmlFor="d-nombre">
-                    Tu nombre
-                    <input
-                      id="d-nombre"
-                      autoComplete="name"
-                      maxLength={120}
-                      placeholder="Ej. Sara Pérez"
-                      {...validation("customerName")}
-                      value={form.customerName}
-                      onChange={(e) => updateForm({ customerName: e.target.value })}
-                    />
-                    {feedback("customerName")}
-                  </label>
-
-                  <label className="vp-field" htmlFor="d-cel">
-                    Tu WhatsApp
-                    <input
-                      id="d-cel"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      maxLength={30}
-                      placeholder="Número de celular"
-                      {...validation("customerPhone")}
-                      value={form.customerPhone}
-                      onChange={(e) => updateForm({ customerPhone: e.target.value })}
-                    />
-                    {feedback("customerPhone")}
-                  </label>
-
-                  {method.zoneBy === "district" ? (
-                    <PlacePicker
-                      id="d-distrito"
-                      label="Distrito"
-                      sorted
-                      placeholder="Escribe tu distrito"
-                      error={fieldError("district")}
-                      value={form.district}
-                      onChange={(district) => updateForm({ district })}
-                      options={districts.map((d) => ({
-                        value: d.code,
-                        name: d.name,
-                        price: placePriceText(d.zone, m),
-                      }))}
-                    />
-                  ) : null}
-
-                  {method.zoneBy === "zone" ? (
-                    <PlacePicker
-                      id="d-zona"
-                      label="Distrito / Zona"
-                      placeholder="Escribe tu zona"
-                      error={fieldError("zone")}
-                      value={form.zone}
-                      onChange={(zone) => updateForm({ zone })}
-                      options={method.zones.map((z) => ({
-                        value: z.name,
-                        name: z.name,
-                        price: placePriceText(z, m),
-                      }))}
-                    />
-                  ) : null}
-
-                  {method.type === "ParcelService" ? (
-                    <>
-                      <label className="vp-field" htmlFor="d-agencia">
-                        Agencia
-                        {method.agencies.length > 0 ? (
-                          <select
-                            id="d-agencia"
-                            {...validation("agency")}
-                            value={form.agency}
-                            onChange={(e) => updateForm({ agency: e.target.value })}
-                          >
-                            <option value="">Elige la agencia</option>
-                            {method.agencies.map((a) => (
-                              <option key={a} value={a}>
-                                {a}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <input
-                            id="d-agencia"
-                            maxLength={60}
-                            placeholder="Ej. Shalom"
-                            {...validation("agency")}
-                            value={form.agency}
-                            onChange={(e) => updateForm({ agency: e.target.value })}
-                          />
-                        )}
-                        {feedback("agency")}
-                      </label>
-                      <label className="vp-field" htmlFor="d-destino">
-                        Ciudad de destino
-                        <input
-                          id="d-destino"
-                          maxLength={80}
-                          autoComplete="address-level2"
-                          placeholder="Ej. Trujillo"
-                          {...validation("destination")}
-                          value={form.destination}
-                          onChange={(e) => updateForm({ destination: e.target.value })}
-                        />
-                        {feedback("destination")}
-                      </label>
-                      <label className="vp-field" htmlFor="d-recoge">
-                        Quién recoge
-                        <input
-                          id="d-recoge"
-                          maxLength={80}
-                          placeholder="Nombre completo"
-                          {...validation("pickupName")}
-                          value={form.pickupName}
-                          onChange={(e) => updateForm({ pickupName: e.target.value })}
-                        />
-                        {feedback("pickupName")}
-                      </label>
-                      <label className="vp-field" htmlFor="d-dni">
-                        DNI o carné de extranjería
-                        <input
-                          id="d-dni"
-                          maxLength={20}
-                          placeholder="Número de documento"
-                          {...validation("pickupDocument")}
-                          value={form.pickupDocument}
-                          onChange={(e) => updateForm({ pickupDocument: e.target.value })}
-                        />
-                        {feedback("pickupDocument")}
-                      </label>
-                    </>
-                  ) : method.type !== "OnSitePickup" ? (
-                    <label className="vp-field" htmlFor="d-calle">
-                      Dirección
-                      <input
-                        id="d-calle"
-                        autoComplete="street-address"
-                        maxLength={240}
-                        placeholder="Av., número"
-                        {...validation("address")}
-                        value={form.address}
-                        onChange={(e) => updateForm({ address: e.target.value })}
-                      />
-                      {feedback("address")}
-                    </label>
-                  ) : null}
-
-                  <details className="sf-notes" open={form.notes ? true : undefined}>
-                    <summary>Agregar una referencia o nota (opcional)</summary>
-                    <label className="vp-field" htmlFor="d-ref">
-                      Referencia o nota
-                      <input
-                        id="d-ref"
-                        maxLength={500}
-                        placeholder={
-                          method.type === "OnSitePickup"
-                            ? "Nota para la tienda"
-                            : "Ej. Frente al parque"
-                        }
-                        value={form.notes}
-                        onChange={(e) => updateForm({ notes: e.target.value })}
-                      />
-                    </label>
-                  </details>
-
-                  {days.length > 0 && method.type !== "ParcelService" ? (
-                    <>
-                      <p className="vp-muted">Día de entrega</p>
-                      <div className="chips2">
-                        {days.map((d) => (
-                          <button
-                            key={d.date}
-                            type="button"
-                            aria-pressed={form.deliverOn === d.date}
-                            className={cn(form.deliverOn === d.date && "on")}
-                            onClick={() => updateForm({ deliverOn: d.date })}
-                          >
-                            {d.label}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  ) : null}
-
-                  {slots.length > 0 && method.type !== "ParcelService" ? (
-                    <fieldset className="chips2" aria-label="Horario de entrega">
-                      {slots.map((s) => {
-                        const on = form.slot?.start === s.start && form.slot?.end === s.end
-                        return (
-                          <button
-                            key={`${s.start}-${s.end}`}
-                            type="button"
-                            className={cn(on && "on")}
-                            aria-pressed={on}
-                            onClick={() => updateForm({ slot: { start: s.start, end: s.end } })}
-                          >
-                            {s.label}
-                          </button>
-                        )
-                      })}
-                    </fieldset>
-                  ) : null}
-                </fieldset>
-              )}
-
-              {/* Caja 3: Factura opcional si la tienda da factura */}
-              {options?.issuesInvoices ? (
-                invoiceDraft ? (
-                  <section className="vp-box">
-                    <div className="cab">
-                      <h2>Factura</h2>
-                      <button type="button" className="edit" onClick={() => setInvoiceOpen(true)}>
-                        Cambiar
-                      </button>
-                    </div>
-                    <p>
-                      <b>{invoiceDraft.legalName}</b>
-                      <br />
-                      <span className="vp-muted">RUC {invoiceDraft.taxId}</span>
-                    </p>
-                    <button
-                      type="button"
-                      className="vp-link"
-                      style={{ justifyContent: "flex-start" }}
-                      onClick={() => {
-                        setInvoiceDraft(null)
-                        writeInvoiceDraft(link, null)
-                      }}
-                    >
-                      Prefiero boleta
-                    </button>
-                  </section>
-                ) : (
-                  <section className="vp-box">
-                    <div className="cab">
-                      <div>
-                        <h2>¿Necesitas factura?</h2>
-                        <p className="vp-muted">Si no, recibes boleta.</p>
-                      </div>
-                      <button type="button" className="edit" onClick={() => setInvoiceOpen(true)}>
-                        Pedir factura
-                      </button>
-                    </div>
-                  </section>
-                )
-              ) : null}
-            </div>
-
-            {/* Columna derecha (sticky en computadora) */}
-            <div className={cn("vp-col", !pending?.canAbandon && "solo")}>
-              <section className="vp-box">
-                <div className="solo resumen-pago">
-                  <h2>Total a pagar</h2>
-                  {summaryRows}
-                  <div className="vp-row grande">
-                    <span>Total</span>
-                    <b className="disp">{totalText}</b>
-                  </div>
-                </div>
-
-                <div className="solo vp-col">
-                  {needsHelp ? (
-                    <p className="vp-muted">Coordina este pedido con la tienda.</p>
-                  ) : null}
-                  {action}
-                </div>
-
-                {pending?.canAbandon ? (
-                  <button
-                    type="button"
-                    className="vp-link"
-                    disabled={busy}
-                    onClick={() => setCancelOpen(true)}
-                  >
-                    Anular pedido
-                  </button>
-                ) : null}
-              </section>
-            </div>
-          </main>
-        )}
-
-        <VpFooter
-          store={store}
-          policyLinks
-          onWhatsApp={
-            store.contact.some((c) => c.id === "whatsapp") || data?.fromWhatsapp
-              ? () => startWhatsApp.current(null)
-              : undefined
-          }
-        />
+  const pendingWhen = pending
+    ? [
+        dayWords(pending.deliverOn, days),
+        pending.slot?.label ? `de ${together(pending.slot.label)}` : null,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : ""
+  const where = pending ? (
+    <div className="sh-item sh-rule">
+      <span className="sh-ico">
+        <Truck aria-hidden />
+      </span>
+      <div>
+        <b>{pending.deliveryName || "Entrega coordinada"}</b>
+        <small>
+          {[pending.customerName, publicZone(pending.deliveryZone)].filter(Boolean).join(" · ")}
+        </small>
+        {pendingWhen ? <small className="ok">{pendingWhen}</small> : null}
       </div>
-
-      {/* Barra fija inferior en celular cuando hay carrito activo */}
-      {hasItems && !localDone ? (
-        <section className="vp-bar" aria-label="Total y siguiente paso">
+      <div className="sh-end">
+        <b>{fee ?? "—"}</b>
+      </div>
+    </div>
+  ) : method && showsWhere ? (
+    <div className="sh-item sh-rule">
+      <MethodIcon method={method} />
+      <div>
+        <b>{method.name}</b>
+        <small>
+          {pickup
+            ? method.details
+            : parcel
+              ? [form.agency, form.destination].filter(Boolean).join(" · ")
+              : [form.address.trim(), placeName].filter(Boolean).join(", ")}
+        </small>
+        {arrivalWords(method, form, options) ? (
+          <small className="ok">{arrivalWords(method, form, options)}</small>
+        ) : null}
+        {stage === "pay" ? (
+          <small>
+            {form.customerName} · {form.customerPhone}
+          </small>
+        ) : null}
+        {stage === "pay" && parcel && otherPickup ? <small>Recoge {form.pickupName}</small> : null}
+      </div>
+      <div className="sh-end">
+        <b>{fee ?? "—"}</b>
+        {stage === "pay" ? (
           <button
             type="button"
-            className="sofi-tap salta"
-            aria-label="Pregúntale a Sofi"
-            onClick={() => openSofi()}
-          >
-            <SofiOrb size={46} />
-          </button>
-          <span className="tot" aria-live="polite">
-            <small>{deliveryCents === null ? "Subtotal" : "Total"}</small>
-            <b className="disp">{totalCents == null ? "—" : m(totalCents)}</b>
-          </span>
-          {action}
-        </section>
-      ) : null}
-
-      {/* Hoja «Cambiar» producto */}
-      {changingLine ? (
-        <ChangeItemSheet
-          line={changingLine}
-          limit={limitFor(data?.lines, changingLine.variantId)}
-          otherUnits={Math.max(
-            0,
-            productQuantity(data?.lines, changingLine.productId) - changingLine.quantity,
-          )}
-          error={cart.problem?.message}
-          onEdit={clearProblem}
-          page={changePage}
-          currency={currency}
-          busy={busy}
-          onClose={() => setChangingLine(null)}
-          onChat={() => openSofi()}
-          onSave={async (toVariantId, nextQty) => {
-            const fromVariantId = changingLine.variantId
-            const ok = await cart.edit((lines) =>
-              changeVariant(lines, fromVariantId, toVariantId, nextQty),
-            )
-            if (ok) {
-              setChangingLine(null)
-              setNotice("Cambio guardado.")
-            }
-          }}
-          onRemove={async () => {
-            const fromVariantId = changingLine.variantId
-            const ok = await cart.edit((lines) => setQuantity(lines, fromVariantId, 0))
-            if (ok) {
-              setChangingLine(null)
-              setNotice("Quitamos ese producto.")
-            }
-          }}
-        />
-      ) : null}
-
-      {cancelOpen && pending?.canAbandon ? (
-        <VpSheet title={`¿Anular el pedido ${pending.code}?`} onClose={() => setCancelOpen(false)}>
-          <p>Los productos seguirán en tu carrito, pero dejarán de estar separados para ti.</p>
-          {cart.problem ? (
-            <p className="mal" role="alert">
-              {cart.problem.message}
-            </p>
-          ) : null}
-          <button
-            type="button"
-            className="vp-btn"
+            className="sh-link"
+            aria-label="Cambiar la entrega o tus datos"
             disabled={busy}
-            onClick={() => setCancelOpen(false)}
-          >
-            Conservar pedido
-          </button>
-          <button
-            type="button"
-            className="vp-link"
-            disabled={busy}
-            onClick={async () => {
-              if (await cart.abandon(pending.id)) {
-                setCancelOpen(false)
-                setNotice(
-                  "Pedido anulado. Puedes cambiar los productos o la entrega y volver a pedir.",
-                )
-                window.scrollTo(0, 0)
-              }
+            onClick={() => {
+              setEditingDelivery(true)
+              setReview(null)
+              setNotice("")
+              goStep("shipping")
             }}
           >
-            Anular pedido
+            Cambiar
           </button>
-        </VpSheet>
-      ) : null}
-
-      {/* Hoja «Datos para tu factura» */}
-      {invoiceOpen ? (
-        <InvoiceSheet
-          initial={invoiceDraft}
-          saving={finishing}
-          serverError={localDone?.path ? notice : null}
-          onClose={() => setInvoiceOpen(false)}
-          onSave={async (draft) => {
-            setInvoiceDraft(draft)
-            writeInvoiceDraft(link, draft)
-            if (localDone?.path) {
-              setFinishing(true)
-              if (await saveInvoiceToOrder(localDone.path, draft))
-                window.location.assign(localDone.path)
-              else setFinishing(false)
-              return
-            }
-            setInvoiceOpen(false)
-          }}
-        />
-      ) : null}
-
-      {paymentOpen && !pending && data?.quote && methods.length > 0 ? (
-        <PaymentSheet
-          methods={methods}
-          pickup={method?.type === "OnSitePickup"}
-          totalCents={data.quote.totalCents}
-          advanceCents={data.quote.onDeliveryAdvanceCents ?? null}
-          currency={currency}
-          busy={busy}
-          error={cart.problem?.message ?? null}
-          onEdit={clearProblem}
-          onClose={() => {
-            setReview(null)
-            clearProblem()
-          }}
-          onConfirm={(chosen, paysWithCents) => {
-            void placeWithPayment(chosen, paysWithCents)
-          }}
-        />
-      ) : null}
+        ) : null}
+      </div>
     </div>
+  ) : knowsDelivery && method ? (
+    <div className="sh-sum sh-rule">
+      <span>{shippingLabel}</span>
+      <b>
+        {fee ??
+          (method.zoneBy === "district"
+            ? "Elige tu distrito"
+            : method.zoneBy === "zone"
+              ? "Elige tu zona"
+              : "Se acuerda")}
+      </b>
+    </div>
+  ) : null
+
+  const invoice =
+    stage === "pay" && !pending && options?.issuesInvoices ? (
+      <div className="sh-item sh-rule">
+        <span className="sh-ico">
+          <ReceiptText aria-hidden />
+        </span>
+        <div>
+          <b>{invoiceDraft ? "Factura" : "Boleta"}</b>
+          <small>
+            {invoiceDraft
+              ? `${invoiceDraft.legalName} · RUC ${invoiceDraft.taxId}`
+              : "¿Necesitas factura?"}
+          </small>
+        </div>
+        <div className="sh-end">
+          <button
+            type="button"
+            className="sh-link"
+            disabled={busy}
+            onClick={() => setInvoiceOpen(true)}
+          >
+            {invoiceDraft ? "Cambiar" : "Pedir factura"}
+          </button>
+          {invoiceDraft ? (
+            <button
+              type="button"
+              className="sh-link"
+              disabled={busy}
+              onClick={() => {
+                setInvoiceDraft(null)
+                writeInvoiceDraft(link, null)
+              }}
+            >
+              Prefiero boleta
+            </button>
+          ) : null}
+        </div>
+      </div>
+    ) : null
+
+  const receipt = (
+    <section
+      className={pending ? "sh-order named" : "sh-order"}
+      aria-label={pending ? `Pedido ${pending.code}` : "Tu pedido"}
+    >
+      <div className="sh-receipt">
+        <div className="sh-order-top">
+          <h2>{pending ? `Pedido ${pending.code}` : "Tu pedido"}</h2>
+          {pending ? <b>{expired ? "El separado venció" : "Por pagar"}</b> : null}
+        </div>
+        {items}
+        {pending ? null : (
+          <a className="sh-link sh-add" href="/">
+            <Plus aria-hidden />
+            Agregar otro modelo
+          </a>
+        )}
+        {where}
+        {invoice}
+        {discountCents > 0 ? (
+          <div className="sh-sum sh-rule ok">
+            <span>Oferta de Sofi</span>
+            <b>−{m(discountCents)}</b>
+          </div>
+        ) : null}
+        {promoSaving ? (
+          <div className="sh-sum sh-rule ok">
+            <span>{promoSaving.name ? `Ahorras con «${promoSaving.name}»` : "Ahorras hoy"}</span>
+            <b>{m(promoSaving.cents)}</b>
+          </div>
+        ) : null}
+        {plain ? null : (
+          <div className="sh-total">
+            <span>{pending || knowsDelivery ? "Total" : "Subtotal"}</span>
+            <b aria-live="polite">
+              {pending || knowsDelivery
+                ? totalText
+                : subtotalCents === null
+                  ? "—"
+                  : m(subtotalCents)}
+            </b>
+          </div>
+        )}
+        {!pending && stage === "shipping" && !editing && orderableDeliveries.length ? (
+          <small className="sh-later">El costo del envío depende de dónde lo recibes.</small>
+        ) : null}
+      </div>
+      {freeNote ? <VpFreeBar currency={currency} note={freeNote} /> : null}
+      {stage === "pay" || pending ? <Sure store={store} /> : null}
+    </section>
+  )
+
+  // ---- Lo que toca responder ---------------------------------------------------------------
+  const steps: Record<Step, () => { turn: string; aside?: ReactNode; pick: ReactNode }> = {
+    shipping: () => ({
+      turn: editing ? "¿Qué quieres cambiar?" : "¿Cómo quieres recibirlo?",
+      aside: editing ? back("pay") : null,
+      pick: (
+        <div className="sh-choices">
+          {orderableDeliveries.map((d) => (
+            <Choice
+              key={d.id}
+              icon={<MethodIcon method={d} choice />}
+              title={d.name}
+              detail={d.type === "ParcelService" ? d.eta || d.details : d.details || d.eta}
+              price={methodPrice(d, subtotalCents, currency)}
+              on={editing && d.id === method?.id}
+              disabled={busy}
+              onClick={() => {
+                if (d.id !== method?.id)
+                  updateForm({
+                    deliveryMethodId: d.id,
+                    agency: d.agencies.length === 1 ? d.agencies[0]! : "",
+                    district: null,
+                    zone: null,
+                  })
+                goStep("address")
+              }}
+            />
+          ))}
+          {editing ? (
+            <Choice
+              icon={<ContactIcon />}
+              title="Tus datos"
+              detail={`${form.customerName} · ${form.customerPhone}`}
+              disabled={busy}
+              onClick={() => goStep("contact")}
+            />
+          ) : null}
+        </div>
+      ),
+    }),
+    address: () => ({
+      turn: pickup
+        ? "¿Cuándo pasas a recogerlo?"
+        : parcel
+          ? "¿A dónde te lo envío?"
+          : "¿A dónde te lo llevo?",
+      aside: first === "address" && !step ? null : back("shipping"),
+      pick: (
+        <form
+          className="sh-form"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault()
+            next()
+          }}
+        >
+          {pickup && (method.details || method.openingHours.length > 0) ? (
+            <p className="sh-plain">
+              {method.details}
+              {method.openingHours.map((hours) => (
+                <span key={hoursText(hours)} className="block">
+                  {hoursText(hours)}
+                </span>
+              ))}
+            </p>
+          ) : null}
+          {method?.zoneBy === "district" ? (
+            <PlacePicker
+              id="d-distrito"
+              label="Distrito"
+              sorted
+              placeholder="Escribe tu distrito"
+              note={form.district && fee ? `Envío ${fee}` : undefined}
+              error={fieldError("district")}
+              value={form.district}
+              onChange={(district) => updateForm({ district })}
+              options={districts.map((d) => ({
+                value: d.code,
+                name: d.name,
+                price: placePriceText(d.zone, m),
+              }))}
+            />
+          ) : null}
+          {method?.zoneBy === "zone" ? (
+            <PlacePicker
+              id="d-zona"
+              label="Tu zona"
+              placeholder="Elige tu zona"
+              note={form.zone && fee ? `Envío ${fee}` : undefined}
+              error={fieldError("zone")}
+              value={form.zone}
+              onChange={(zone) => updateForm({ zone })}
+              options={method.zones.map((z) => ({
+                value: z.name,
+                name: z.name,
+                price: placePriceText(z, m),
+              }))}
+            />
+          ) : null}
+          {parcel ? (
+            <>
+              <div className="sh-two">
+                {field(
+                  "destination",
+                  "Ciudad",
+                  form.destination,
+                  (destination) => updateForm({ destination }),
+                  { autoComplete: "address-level2", maxLength: 80, placeholder: "Ej. Trujillo" },
+                )}
+                {method.agencies.length > 0 ? (
+                  <label className="vp-field" htmlFor="d-agencia">
+                    Agencia
+                    <select
+                      id="d-agencia"
+                      aria-invalid={fieldError("agency") ? true : undefined}
+                      aria-describedby={fieldError("agency") ? "d-error" : undefined}
+                      value={form.agency}
+                      onChange={(e) => updateForm({ agency: e.target.value })}
+                    >
+                      <option value="">Elige una</option>
+                      {method.agencies.map((a) => (
+                        <option key={a} value={a}>
+                          {a}
+                        </option>
+                      ))}
+                    </select>
+                    {fieldError("agency") ? (
+                      <span className="mal" id="d-error" role="alert">
+                        {fieldError("agency")}
+                      </span>
+                    ) : null}
+                  </label>
+                ) : (
+                  field("agency", "Agencia", form.agency, (agency) => updateForm({ agency }), {
+                    maxLength: 60,
+                    placeholder: "Ej. Shalom",
+                  })
+                )}
+              </div>
+              {method.eta || method.details ? (
+                <p className="sh-plain">
+                  {[method.eta, method.details].filter(Boolean).join(" · ")}
+                </p>
+              ) : null}
+            </>
+          ) : pickup ? null : (
+            field("address", "Dirección", form.address, (address) => updateForm({ address }), {
+              autoComplete: "street-address",
+              maxLength: 240,
+              placeholder: "Calle y número",
+            })
+          )}
+          {!parcel && (days.length > 0 || slots.length > 0) ? (
+            <div className="sh-two">
+              {days.length > 0 ? (
+                <label className="vp-field" htmlFor="d-dia">
+                  Día
+                  <select
+                    id="d-dia"
+                    value={form.deliverOn ?? ""}
+                    onChange={(e) => updateForm({ deliverOn: e.target.value })}
+                  >
+                    {days.map((d) => (
+                      <option key={d.date} value={d.date}>
+                        {dayOption(d)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              {slots.length > 0 ? (
+                <label className="vp-field" htmlFor="d-hora">
+                  Hora
+                  <select
+                    id="d-hora"
+                    value={form.slot ? `${form.slot.start}-${form.slot.end}` : ""}
+                    onChange={(e) => {
+                      const slot = slots.find((s) => `${s.start}-${s.end}` === e.target.value)
+                      if (slot) updateForm({ slot: { start: slot.start, end: slot.end } })
+                    }}
+                  >
+                    {slots.map((s) => (
+                      <option key={`${s.start}-${s.end}`} value={`${s.start}-${s.end}`}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+            </div>
+          ) : null}
+          {noteOpen ? (
+            <label className="vp-field" htmlFor="d-ref">
+              {pickup ? "Nota para la tienda (opcional)" : "Referencia (opcional)"}
+              <input
+                id="d-ref"
+                maxLength={500}
+                placeholder={pickup ? "Ej. Paso con mi hermana" : "Ej. Frente al parque"}
+                value={form.notes}
+                onChange={(e) => updateForm({ notes: e.target.value })}
+              />
+            </label>
+          ) : (
+            <button
+              type="button"
+              className="sh-link sh-add"
+              onClick={() => {
+                setNoteOpen(true)
+                requestAnimationFrame(() => document.getElementById("d-ref")?.focus())
+              }}
+            >
+              <Plus aria-hidden />
+              {pickup ? "Agregar una nota" : "Agregar referencia"}
+            </button>
+          )}
+          <Next disabled={busy}>{contactReady ? nextLabel : "Continuar"}</Next>
+        </form>
+      ),
+    }),
+    contact: () => ({
+      turn: "¿A nombre de quién va el pedido?",
+      aside: back("address"),
+      pick: (
+        <form
+          className="sh-form"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault()
+            next()
+          }}
+        >
+          {field(
+            "customerName",
+            "Tu nombre",
+            form.customerName,
+            (customerName) => updateForm({ customerName }),
+            { autoComplete: "name", maxLength: 120, placeholder: "Nombre y apellido" },
+          )}
+          {field(
+            "customerPhone",
+            "Tu celular",
+            form.customerPhone,
+            (customerPhone) => updateForm({ customerPhone }),
+            {
+              type: "tel",
+              inputMode: "tel",
+              autoComplete: "tel",
+              maxLength: 30,
+              placeholder: "Tu número con WhatsApp",
+            },
+          )}
+          {parcel ? (
+            <>
+              <label className="sh-check">
+                <input
+                  type="checkbox"
+                  checked={otherPickup}
+                  onChange={(e) => {
+                    setOtherPickup(e.target.checked)
+                    updateForm({ pickupName: "", pickupDocument: "" })
+                  }}
+                />
+                Lo recoge otra persona
+              </label>
+              {otherPickup
+                ? field(
+                    "pickupName",
+                    "Quién lo recoge",
+                    form.pickupName,
+                    (pickupName) => updateForm({ pickupName }),
+                    { maxLength: 80, placeholder: "Nombre y apellido" },
+                  )
+                : null}
+              {field(
+                "pickupDocument",
+                otherPickup ? "Su DNI o carné de extranjería" : "Tu DNI o carné de extranjería",
+                form.pickupDocument,
+                (pickupDocument) => updateForm({ pickupDocument }),
+                { maxLength: 20, placeholder: "Lo pide la agencia al recoger" },
+              )}
+            </>
+          ) : null}
+          <Next disabled={busy}>{nextLabel}</Next>
+        </form>
+      ),
+    }),
+    pay: () => {
+      // Falta algo del pedido (una talla se agotó): se arregla ahí mismo, sin volver a empezar.
+      if (!data?.quote || !methods.length)
+        return {
+          turn: "Revisa tu pedido",
+          pick: (
+            <div className="sh-form">
+              <p>
+                {data?.quote
+                  ? "No hay formas de pago para esta entrega. Elige otra o pregúntale a Sofi."
+                  : "Cambia lo que está marcado para ver el total y pagar."}
+              </p>
+              <button
+                type="button"
+                className="sh-alt"
+                disabled={busy}
+                onClick={() => {
+                  setEditingDelivery(true)
+                  goStep("shipping")
+                }}
+              >
+                Cambiar la entrega
+              </button>
+            </div>
+          ),
+        }
+      const cash = chosen?.kind === "cash" && chosen.collection === "on_delivery"
+      const due = data.quote.totalCents - (data.quote.onDeliveryAdvanceCents ?? 0)
+      const paying = cash && paysWith.trim() ? centsOf(paysWith, currency) : null
+      return {
+        turn: methods.length > 1 ? "¿Cómo quieres pagar?" : "Confirma tu pedido",
+        pick: (
+          <form
+            className="sh-form"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault()
+              confirmPayment()
+            }}
+          >
+            <PayChoices
+              methods={methods}
+              chosen={chosen}
+              pickup={pickup}
+              totalCents={data.quote.totalCents}
+              advanceCents={data.quote.onDeliveryAdvanceCents ?? null}
+              currency={currency}
+              busy={busy}
+              onChoose={(p) => {
+                clearProblem()
+                setPaysError(null)
+                setChanged(false)
+                setNotice("")
+                setPayId(p.id)
+              }}
+            >
+              {cash ? (
+                <label className="vp-field" htmlFor="f-cambio">
+                  ¿Con cuánto vas a pagar? (opcional)
+                  <input
+                    id="f-cambio"
+                    aria-invalid={Boolean(paysError) || undefined}
+                    inputMode="decimal"
+                    maxLength={10}
+                    placeholder="Ej. 200"
+                    value={paysWith}
+                    onChange={(e) => {
+                      clearProblem()
+                      setPaysWith(e.target.value)
+                      setPaysError(null)
+                    }}
+                  />
+                  {paysError ? (
+                    <span className="mal" role="alert">
+                      {paysError}
+                    </span>
+                  ) : paying !== null && paying > due ? (
+                    <small aria-live="polite">Tu vuelto es {m(paying - due)}</small>
+                  ) : null}
+                </label>
+              ) : null}
+            </PayChoices>
+            {chosen ? (
+              <Next disabled={busy || !paymentOpen}>
+                {busy
+                  ? "Confirmando tu pedido…"
+                  : `${chosen.collection === "link" ? "Pedir y pagar" : "Confirmar pedido"} · ${m(data.quote.totalCents)}`}
+              </Next>
+            ) : null}
+          </form>
+        ),
+      }
+    },
+  }
+
+  const askSofi = (
+    <button type="button" className="sh-alt" onClick={() => openSofi()}>
+      Pregúntale a Sofi
+    </button>
+  )
+  const now: {
+    turn: string
+    aside?: ReactNode
+    pick?: ReactNode
+    lead?: ReactNode
+    receiptFirst?: boolean
+  } = !cart.loaded
+    ? {
+        turn: "Tu pedido",
+        pick: cart.problem ? (
+          <div className="sh-form">
+            <p className="sh-told warn" role="alert">
+              {cart.problem.message}
+            </p>
+            <button
+              type="button"
+              className="sh-main"
+              onClick={() => {
+                clearProblem()
+                void refresh()
+              }}
+            >
+              Volver a intentar
+            </button>
+          </div>
+        ) : (
+          <p className="sh-plain" role="status">
+            Cargando tu pedido…
+          </p>
+        ),
+      }
+    : localDone
+      ? {
+          turn: `¡Gracias${firstName ? `, ${firstName}` : ""}!`,
+          pick: (
+            <div className="sh-form">
+              <p>Tu pedido {localDone.code} quedó registrado.</p>
+              {localDone.path ? (
+                <>
+                  <p role="alert" className="sh-told warn">
+                    {notice}
+                  </p>
+                  <button type="button" className="sh-main" onClick={() => setInvoiceOpen(true)}>
+                    Revisar factura
+                  </button>
+                  <a className="sh-alt" href={localDone.path}>
+                    Ver pedido
+                  </a>
+                </>
+              ) : (
+                <>
+                  <p className="sh-plain">Guarda el número para consultar tu pedido.</p>
+                  <a className="sh-main" href="/">
+                    Seguir comprando
+                  </a>
+                  {askSofi}
+                </>
+              )}
+            </div>
+          ),
+        }
+      : !hasItems && finishing
+        ? {
+            turn: "Abriendo tu pedido…",
+            pick: (
+              <p className="sh-plain" role="status">
+                Un momento.
+              </p>
+            ),
+          }
+        : !hasItems
+          ? {
+              turn: "Tu pedido está vacío",
+              pick: (
+                <div className="sh-form">
+                  {notice ? <p role="status">{notice}</p> : null}
+                  <a className="sh-main" href="/">
+                    Ver productos
+                  </a>
+                </div>
+              ),
+              lead: data?.orders.length ? (
+                <section className="sh-order" aria-label="Tus pedidos">
+                  <div className="sh-order-top">
+                    <h2>Tus pedidos</h2>
+                  </div>
+                  <div className="sh-receipt">
+                    {data.orders.slice(0, 5).map((o) => {
+                      const path = orderPath(o.url ?? null)
+                      return (
+                        <div key={o.id} className="sh-item">
+                          <div>
+                            <b>Pedido {o.code}</b>
+                          </div>
+                          <div className="sh-end">
+                            <b>{m(o.totalCents)}</b>
+                            {path ? (
+                              <a className="sh-link" href={path}>
+                                Ver pedido
+                              </a>
+                            ) : null}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </section>
+              ) : null,
+            }
+          : pending
+            ? {
+                turn: expired ? "El separado venció" : "Tu pedido está por pagar",
+                lead: receipt,
+                receiptFirst: true,
+                pick: (
+                  <div className="sh-form">
+                    {pending.heldUntilText && !expired ? (
+                      <p>Te lo separamos hasta {pending.heldUntilText}</p>
+                    ) : null}
+                    {pendingPath ? (
+                      <button
+                        type="button"
+                        className="sh-main"
+                        disabled={busy}
+                        onClick={() => void choosePayment()}
+                      >
+                        {busy ? "Un momento…" : "Ver pedido"}
+                      </button>
+                    ) : (
+                      <>
+                        <p className="sh-plain">Coordina este pedido con la tienda.</p>
+                        {askSofi}
+                      </>
+                    )}
+                    {pending.canAbandon ? (
+                      <button
+                        type="button"
+                        className="sh-link"
+                        disabled={busy}
+                        onClick={() => setCancelOpen(true)}
+                      >
+                        Anular pedido
+                      </button>
+                    ) : null}
+                  </div>
+                ),
+              }
+            : !canOrder
+              ? {
+                  turn: "Coordinemos tu pedido",
+                  lead: receipt,
+                  receiptFirst: true,
+                  pick: (
+                    <div className="sh-form">
+                      <p>
+                        {method
+                          ? "El pago de esta tienda se coordina por chat."
+                          : "La entrega de esta tienda se coordina por chat."}
+                      </p>
+                      {askSofi}
+                    </div>
+                  ),
+                }
+              : {
+                  ...steps[stage](),
+                  lead: receipt,
+                  receiptFirst: stage === "shipping" || stage === "pay",
+                }
+
+  return (
+    <ShopFrame
+      store={store}
+      first={now.receiptFirst ? "lead" : "pick"}
+      turn={now.turn}
+      turnLevel="h1"
+      turnRef={heading}
+      turnAside={now.aside}
+      homeHref="/"
+      onWhatsApp={() => startWhatsApp.current(null)}
+      say={cart.loaded && !localDone ? told : null}
+      pick={now.pick}
+      lead={now.lead}
+      sheets={
+        <>
+          {/* Hoja «Cambiar» producto */}
+          {changingLine ? (
+            <ChangeItemSheet
+              line={changingLine}
+              limit={limitFor(data?.lines, changingLine.variantId)}
+              otherUnits={Math.max(
+                0,
+                productQuantity(data?.lines, changingLine.productId) - changingLine.quantity,
+              )}
+              error={cart.problem?.message}
+              onEdit={clearProblem}
+              page={changePage}
+              currency={currency}
+              busy={busy}
+              onClose={() => setChangingLine(null)}
+              onChat={() => openSofi()}
+              onSave={async (toVariantId, nextQty) => {
+                const fromVariantId = changingLine.variantId
+                const ok = await cart.edit((lines) =>
+                  changeVariant(lines, fromVariantId, toVariantId, nextQty),
+                )
+                if (ok) {
+                  setChangingLine(null)
+                  setNotice("Cambio guardado.")
+                }
+              }}
+              onRemove={async () => {
+                const fromVariantId = changingLine.variantId
+                const ok = await cart.edit((lines) => setQuantity(lines, fromVariantId, 0))
+                if (ok) {
+                  setChangingLine(null)
+                  setNotice("Quitamos ese producto.")
+                }
+              }}
+            />
+          ) : null}
+
+          {cancelOpen && pending?.canAbandon ? (
+            <VpSheet
+              title={`¿Anular el pedido ${pending.code}?`}
+              onClose={() => setCancelOpen(false)}
+            >
+              <p>
+                Los productos siguen aquí por si quieres pedirlos, pero ya no estarán separados para
+                ti.
+              </p>
+              {cart.problem ? (
+                <p className="mal" role="alert">
+                  {cart.problem.message}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                className="sh-main"
+                disabled={busy}
+                onClick={() => setCancelOpen(false)}
+              >
+                Conservar pedido
+              </button>
+              <button
+                type="button"
+                className="sh-link"
+                disabled={busy}
+                onClick={async () => {
+                  if (await cart.abandon(pending.id)) {
+                    setCancelOpen(false)
+                    setNotice(
+                      "Pedido anulado. Puedes cambiar los productos o la entrega y volver a pedir.",
+                    )
+                    window.scrollTo(0, 0)
+                  }
+                }}
+              >
+                Anular pedido
+              </button>
+            </VpSheet>
+          ) : null}
+
+          {/* Hoja «Datos para tu factura» */}
+          {invoiceOpen ? (
+            <InvoiceSheet
+              initial={invoiceDraft}
+              saving={finishing}
+              serverError={localDone?.path ? notice : null}
+              onClose={() => setInvoiceOpen(false)}
+              onSave={async (draft) => {
+                setInvoiceDraft(draft)
+                writeInvoiceDraft(link, draft)
+                if (localDone?.path) {
+                  setFinishing(true)
+                  if (await saveInvoiceToOrder(localDone.path, draft))
+                    window.location.assign(localDone.path)
+                  else setFinishing(false)
+                  return
+                }
+                setInvoiceOpen(false)
+              }}
+            />
+          ) : null}
+        </>
+      }
+    />
   )
 }

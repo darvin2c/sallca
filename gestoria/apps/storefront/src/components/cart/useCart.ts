@@ -141,7 +141,7 @@ export function useCart(link: string) {
 
   const add = useCallback(
     (line: CartLineInput) =>
-      change("Agregando a tu carrito…", async () => {
+      change("Agregando a tu pedido…", async () => {
         if (!latest.current) await read()
         if (!latest.current) {
           keep(await ask<CartView>("/api/cart", { lines: [line] }))
@@ -163,7 +163,7 @@ export function useCart(link: string) {
 
   const edit = useCallback(
     (next: (lines: CartLineInput[]) => CartLineInput[]) =>
-      change("Guardando tu carrito…", () =>
+      change("Guardando tu pedido…", () =>
         put("lines", { lines: next(available(latest.current)) }),
       ),
     [change, put],
@@ -181,7 +181,7 @@ export function useCart(link: string) {
         if (!seen.quote || !samePayment(review, latest.current))
           throw {
             code: "CART_CHANGED",
-            message: "Cambió tu carrito. Revisa el total.",
+            message: "Cambió tu pedido. Revisa el total.",
             fields: {},
           } satisfies Problem
         await put("orders", {

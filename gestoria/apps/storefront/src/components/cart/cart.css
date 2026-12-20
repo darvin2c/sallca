@@ -1,11 +1,6 @@
-/* Cuando el carrito a pantalla completa está abierto, esconde la portada o ficha de atrás. */
+/* Con el pedido abierto, la portada o la ficha de atrás no se ven. */
 html.cart-open .sf-page {
   display: none;
-}
-/* Avisos de campos faltantes o errores de envío dentro de `.vp` */
-.vp .aviso.warn {
-  background: var(--lowsoft);
-  color: var(--low);
 }
 /* Distrito o zona con búsqueda (`PlacePicker`): la lista bajo el campo, con el precio a la derecha. */
 .vp .vp-field.place label {
@@ -65,38 +60,19 @@ html.cart-open .sf-page {
   color: var(--ink2);
   font-weight: 500;
 }
-
-.sf-checkout:focus {
-  outline: none;
+.vp .place-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
 }
-.sf-checkout .aviso {
-  scroll-margin-block: 96px;
-}
-.sf-checkout .sf-notes summary {
-  cursor: pointer;
+.vp .place-top .note {
   color: var(--brand-ink);
-  font-weight: 600;
-  font-size: 14px;
-  padding-block: 12px;
-  min-height: 44px;
+  font-size: 13.5px;
 }
-.sf-checkout .sf-payments {
-  display: grid;
-  gap: 8px;
-}
-.sf-checkout .sf-payments .vp-op {
-  min-height: 50px;
-  padding: 9px 12px;
-}
-.sf-checkout label.vp-op {
-  cursor: pointer;
-}
-.sf-checkout .vp-op input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--brand-ink);
-  flex-shrink: 0;
-}
-.sf-checkout .vp-sheet {
-  scroll-padding-bottom: 72px;
+/* Al escribir en el celular, el teclado deja poco alto: Sofi se aparta y vuelve al terminar. */
+@media (pointer: coarse) and (max-width: 900px) {
+  html:has(.sh-form input:not([type="radio"], [type="checkbox"]):focus) .sf-dock {
+    visibility: hidden;
+  }
 }

@@ -92,7 +92,7 @@ export function registerStorefrontCartRoutes<E extends Env>(
     const [link, cartId, key] = of(c)
     // Solo cuenta lo que tiene forma de carrito: inventar claves no llena ni vacía los topes.
     if (!LINK.test(link) || !UUID.test(cartId))
-      throw new StoreError(404, "NOT_FOUND", "No encontramos ese carrito.")
+      throw new StoreError(404, "NOT_FOUND", "No encontramos ese pedido.")
     hold(ordersByCart.hit(cartId), ordersByStore.hit(link))
     const result = await orderCart(deps, link, cartId, key, input)
     return c.json(result, result.created ? 201 : 200)

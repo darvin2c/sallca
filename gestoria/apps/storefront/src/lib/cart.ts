@@ -86,6 +86,15 @@ export interface PendingOrder {
   url: string | null
 }
 
+/** «6 p. m.» no se parte entre dos líneas. */
+export const together = (text: string) => text.replace(/([ap])\. m\./g, "$1.\u00a0m.")
+
+/** «Cerca» o «Media» son anillos para la tienda: a quien compra solo se le dice un lugar. */
+export function publicZone(zone: string | null | undefined): string | null {
+  const name = zone?.trim() ?? ""
+  return name && !/^(cerca|media|lejos|muy lejos)$/i.test(name) ? name : null
+}
+
 /** Cotización de envío y total calculada por el servidor (`quoteOrderIn`) antes de pedir. */
 export interface CartPreviewQuote {
   deliveryMethodId: string
