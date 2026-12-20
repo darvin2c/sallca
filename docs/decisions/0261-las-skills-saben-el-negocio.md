@@ -14,7 +14,7 @@ existían. Nada avisaba cuando dejaban de ser ciertas, y Codex no las encontraba
   (el recorrido de una función, un error o un reordenamiento). Los mantiene quien se dedica a eso.
 - **Las skills propias guardan lo que no sale del código:** el negocio de cada sistema, las
   decisiones de diseño ya tomadas y las puertas de una entrega. Donde choquen, mandan las propias.
-- **Los plugins van fijados por commit** en `.claude/settings.json`: ejecutan código en el equipo de
+- **En Claude, los plugins van fijados por commit** en `.claude/settings.json`: ejecutan código en el equipo de
   cada persona, y una etiqueta se puede mover.
 - **Lo escrito se comprueba en cada PR** (`.claude/checks/`). Frena el PR que deja una cita rota; en
   `main` solo avisa, para que un texto viejo nunca detenga un despliegue.

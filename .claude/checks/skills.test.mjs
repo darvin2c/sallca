@@ -35,15 +35,20 @@ const above = (file) => {
 const exists = (from, path) =>
   ROOTS.test(path) ? existsSync(path) : above(from).some((dir) => existsSync(join(dir, path)))
 
+const shortcuts = (text) =>
+  new Map([...text.matchAll(/`([A-Z]{1,3})` = `([^`]+)`/g)].map((m) => [m[1], m[2]]))
+// Las que algún archivo define: `PDF/A-1.pdf` no es una ruta nuestra.
+const OURS = new Set(TEXTS.flatMap((file) => [...shortcuts(read(file)).keys()]))
+
 /** Las rutas citadas entre comillas invertidas, enteras o con la abreviatura del archivo. */
 function citedPaths(text) {
-  const short = new Map([...text.matchAll(/`([A-Z]{1,3})` = `([^`]+)`/g)].map((m) => [m[1], m[2]]))
+  const short = shortcuts(text)
   const found = []
   for (const [, cited] of text.matchAll(/`([^`\s]+)`/g)) {
     const [, key, rest] = cited.match(/^([A-Z]{1,3})\/(.+)$/) ?? []
     const path = short.has(key) ? `${short.get(key).replace(/\/$/, "")}/${rest}` : cited
     // Una abreviatura que el archivo no define tampoco lleva a ningún lado.
-    const undefinedKey = key && !short.has(key) && /\.[a-z]+$/.test(rest)
+    const undefinedKey = OURS.has(key) && !short.has(key) && /\.[a-z]+$/.test(rest)
     if (NOT_A_FILE.test(path) || !(ROOTS.test(path) || NEARBY.test(path) || undefinedKey)) continue
     found.push({ cited, path: path.replace(/:\d+(-\d+)?$/, "") })
   }
