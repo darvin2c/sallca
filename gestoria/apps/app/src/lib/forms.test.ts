@@ -27,6 +27,8 @@ const NOT_FORMS: Record<string, string> = {
   "delivery-settings/sofi.tsx": "simulador «Así lo dice Sofi»: no guarda nada",
   "storefront/chat.tsx": "simulador «Prueba: no se envía nada ni se cobra»",
   "storefront/product.tsx": "stepper de cantidad: `preventDefault` y nada más",
+  "storefront/shop.tsx":
+    "las piezas de la tienda en línea: elegir color y talla, y la caja de Sofi de muestra; no guardan nada",
   "gateway-switch.tsx": "confirmación sin campos (cambiar de pasarela)",
   "whatsapp.tsx": "confirmación sin campos (desconectar el número)",
   "promotions.tsx": "buscador de la lista: filtra, no guarda",

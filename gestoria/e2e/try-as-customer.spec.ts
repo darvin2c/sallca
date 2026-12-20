@@ -254,7 +254,7 @@ test("la vitrina anuncia lo de la variante elegida y su pedido cobra lo que arma
     // La negra sin talla: la promoción es solo de la 39, así que la foto no lleva «−30 %».
     await panel.getByRole("radio", { name: "negra" }).check({ force: true })
     await expect(panel.getByText(/^[−-]30\s?%/)).toHaveCount(0)
-    await expect(panel.getByText(/Cyber en Talla 39 · Hasta el 8 de diciembre/)).toBeVisible()
+    await expect(panel.getByText(/Cyber en talla 39 · Hasta el 8 de diciembre/)).toBeVisible()
     // En la 39 sí, y ahí no se anuncia «2 o más» (ya cuesta menos).
     await panel.getByRole("button", { name: "Talla 39" }).click()
     await expect(panel.getByText(/^[−-]30\s?%/)).toBeVisible()
