@@ -33,7 +33,7 @@ export interface AddDetail {
   /** El precio que se vio: informa, no manda. Quien arma el pedido cotiza en el servidor. */
   unitCents: number
   currency: string
-  /** Si debe abrir el carrito de inmediato en vez de mostrar la hoja «Agregado». */
+  /** «Comprar ahora»: agrega y sigue con la entrega. */
   openCart?: boolean
 }
 
@@ -60,6 +60,8 @@ export interface ChatDetail {
   size: string | null
   /** Mensaje inicial opcional (p. ej. rescate «No sé mi talla»). */
   prompt?: string | null
+  /** El mensaje ya está completo (una pregunta sugerida): se manda sin otro toque. */
+  send?: boolean
 }
 
 export interface CartDetail {

@@ -151,26 +151,15 @@ export function filterProducts(products: CatalogProduct[], filters: Filters): Ca
   })
 }
 
-/** Etiqueta corta en la foto del estante («Oferta», «Nuevo», «Agotado»…). */
+/** Etiqueta corta en la foto cuando no hay una rebaja que decir («Nuevo», «Preventa», «Agotado»…). */
 export function cardBadgeOf(product: CatalogProduct): string | null {
   if (!product.available) return "Agotado"
-  if (product.sale?.flash) return "⚡ Relámpago"
   if (product.sale) return "Oferta"
   if (product.arrivedToday) return "Nuevo"
   if (product.state === "clearance") return "Liquidación"
   if (product.state === "presale") return "Preventa"
   if (product.state === "made_to_order" || product.state === "limited_capacity") return "A pedido"
   return null
-}
-
-/** Nombre del grupo para la historia destacada («Oferta de hoy», «Llegó hoy»…). */
-export function storyTagOf(product: CatalogProduct): string {
-  if (product.sale) return "Oferta de hoy"
-  if (product.arrivedToday) return "Llegó hoy"
-  if (product.state === "clearance") return "Liquidación"
-  if (product.state === "presale") return "Preventa"
-  if (product.state === "made_to_order" || product.state === "limited_capacity") return "A pedido"
-  return product.category ?? "Destacado"
 }
 
 /** Las categorías de la tienda, una vez cada una aunque se hayan escrito distinto. */
@@ -198,4 +187,24 @@ export function sizesOf(products: CatalogProduct[]): string[] {
     const [x, y] = [rank(a), rank(b)]
     return x[0] - y[0] || x[1] - y[1] || a.localeCompare(b, "es", { numeric: true })
   })
+}
+
+const middle = <T>(items: T[]): T | undefined => items[Math.floor((items.length - 1) / 2)]
+
+/** Cómo se le puede pedir a Sofi, con lo que esta tienda vende: «Ej. Zapatillas en talla 38». */
+export function catalogHint({ store, products }: Catalog): string {
+  const what = (store.categories?.length ? store.categories : categoriesOf(products)).at(-1)
+  if (!what) return "Escríbele a Sofi…"
+  const size = middle(sizesOf(products.filter((p) => plain(p.category ?? "") === plain(what))))
+  return `Ej. ${what}${size ? ` en talla ${size}` : ""}`
+}
+
+/** Lo que se suele preguntar al entrar. Solo sale lo que la tienda puede responder. */
+export function catalogAsks({ store, products }: Catalog): string[] {
+  const prices = products.filter((p) => p.available).map((p) => p.priceCents)
+  return [
+    ...(products.length > 1 ? ["Ayúdame a elegir"] : []),
+    ...(new Set(prices).size > 1 ? ["¿Qué es lo más económico?"] : []),
+    ...(store.deliveries.length ? ["¿Hacen envíos?"] : []),
+  ].slice(0, 3)
 }

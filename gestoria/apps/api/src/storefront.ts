@@ -18,8 +18,10 @@ import { and, asc, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "./account.js"
 import { colorsIn, productRow, type SaleState, saleStateOf } from "./catalog.js"
+import { holidaysIn, openDaysOf } from "./courier-availability.js"
 import { descriptionForStorefront, plainDescription } from "./description.js"
 import type { Storage } from "./files.js"
+import { districtNameOf } from "./geo/geo.js"
 import { industryOf, templateIn } from "./industries.js"
 import { photoFile } from "./keys.js"
 import {
@@ -42,7 +44,7 @@ import { dateWords, valueText } from "./sofi/product-sheet.js"
 import { contactLinks } from "./store-rules.js"
 import { showcaseSections } from "./storefront-sections.js"
 import { inStore } from "./stores.js"
-import { dayIn, storeClockIn } from "./time.js"
+import { addDays, dayIn, storeClockIn } from "./time.js"
 import { resolveWarranty, storefrontWarranty, storeWarrantyIn } from "./warranty.js"
 
 /**
@@ -235,6 +237,12 @@ export async function storefrontStoreIn(
     if (key && !seenCat.has(key)) seenCat.set(key, category)
   }
   const categories = [...seenCat.values()].sort((a, b) => a.localeCompare(b, "es"))
+  // El reparto propio se elige por día: el primero que se ofrece al pedir es el que se promete.
+  const own = deliveries.find((d) => d.type === "DeliveryModeOwnFleet")
+  const { today } = await storeClockIn(db, storeId)
+  const [firstDay] = own
+    ? openDaysOf(today, await holidaysIn(db, storeId, today, addDays(today, 30)))
+    : []
   return {
     name: shop!.publicName ?? shop!.name,
     color: shop!.brandColor,
@@ -257,13 +265,24 @@ export async function storefrontStoreIn(
       /** Gratis, fijo, por zona o se acuerda en el chat. */
       cost: d.cost,
       priceCents: d.cost === "fixed" ? (d.priceCents ?? 0) : null,
-      // De una zona solo se dice su nombre y su precio.
+      // De una zona se dice lo que ya da el carrito: su nombre, su precio y sus distritos.
       zones:
         d.cost === "by_zone"
-          ? d.zones.map((z) => ({ name: z.name, priceCents: z.priceCents }))
+          ? d.zones.map((z) => ({
+              name: z.name,
+              priceCents: z.priceCents,
+              districts: (z.districts ?? []).map(districtNameOf),
+            }))
           : [],
       freeFromCents: d.freeFromCents,
     })),
+    /** Desde cuándo puede llegar el reparto propio, con los mismos días del pedido. */
+    soonest: firstDay
+      ? {
+          day: soonestWords(firstDay.date, today),
+          place: /\ben\s+\p{Lu}[\p{L} ]+/u.exec(own!.name)?.[0] ?? null,
+        }
+      : null,
     payments: payments.map((p) => p.name),
     hasOnDelivery: payments.some((p) => p.collection === "on_delivery"),
     /** El titular sale de la línea «Cambio»: plazo y si el primero es gratis. */
@@ -283,6 +302,14 @@ export async function storefrontStoreIn(
       .filter((p) => p.collection !== "on_delivery")
       .map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
   }
+}
+
+/** «mañana domingo» o «el lunes». */
+function soonestWords(date: string, today: string): string {
+  const weekday = new Intl.DateTimeFormat("es-PE", { weekday: "long", timeZone: "UTC" }).format(
+    new Date(`${date}T12:00:00Z`),
+  )
+  return date === addDays(today, 1) ? `mañana ${weekday}` : `el ${weekday}`
 }
 
 /** «Quedan pocas»: cuántas, solo si son pocas; null si hay más o se vende sin stock. */

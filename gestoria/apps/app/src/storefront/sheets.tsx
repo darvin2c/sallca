@@ -28,8 +28,8 @@ import { Photo } from "../parts"
 import { Logo } from "./frames"
 
 /**
- * El carrito, el pago y el pedido de la vitrina (prototipo aprobado, `vitrina/tienda.tsx`, «Hojas»),
- * en una hoja dentro del celular. El carrito es el mismo del chat: el pedido que anotó Sofi con lo
+ * Lo que lleva, el pago y el pedido de la vitrina (prototipo aprobado, `vitrina/tienda.tsx`, «Hojas»),
+ * en una hoja dentro del celular. Es el mismo del chat: el pedido que anotó Sofi con lo
  * acordado y su plazo, o lo que la clienta eligió en la vitrina. Lo que cuesta lo dice el servidor
  * (`CartQuote`, la misma cuenta que «Pagar ahora»): la hoja no suma precios. En la prueba, «Pagar
  * ahora» no cobra: lo dice en la hoja, y ofrece los medios de la tienda en su orden.
@@ -161,8 +161,8 @@ export function Sheets(props: SheetsProps) {
 
   if (sheet === "carrito")
     return (
-      <Sheet key="carrito" title="Tu carrito" onClose={close}>
-        <h2>Tu carrito</h2>
+      <Sheet key="carrito" title="Tu pedido" onClose={close}>
+        <h2>Tu pedido</h2>
         {link ? (
           <p className="fine" style={{ marginTop: -8 }}>
             {link}
@@ -172,7 +172,7 @@ export function Sheets(props: SheetsProps) {
           <div className="hold" style={{ flexDirection: "row", alignItems: "center" }}>
             <MessageCircle className="size-5 shrink-0" aria-hidden />
             <p className="grow">
-              <b>Tu carrito está en el chat</b>
+              <b>Tu pedido está en el chat</b>
               <br />
               <span className="muted">Sofi ya lo vio</span>
             </p>
@@ -218,7 +218,7 @@ export function Sheets(props: SheetsProps) {
             </div>
           ))
         ) : chosen.length === 0 ? (
-          <p className="muted">Tu carrito está vacío.</p>
+          <p className="muted">Tu pedido está vacío.</p>
         ) : (
           chosen.map(({ line, variant }) => {
             const photo = mediaFor(page, variant.color).photos[0]
@@ -460,7 +460,7 @@ export function Sheets(props: SheetsProps) {
 
   if (sheet === "pedido" && order)
     return (
-      <Sheet key="pedido" title="Tu pedido" onClose={close}>
+      <Sheet key="pedido" title={`Pedido ${order.number}`} onClose={close}>
         <div className="flex items-center gap-3" style={{ paddingRight: 48 }}>
           <Logo name={page.store.name} size={44} />
           <div>

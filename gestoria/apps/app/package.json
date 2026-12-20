@@ -10,6 +10,9 @@
     "./storefront/frames": "./src/storefront/frames.tsx",
     "./storefront/lib": "./src/lib/storefront.ts",
     "./storefront/product": "./src/storefront/product.tsx",
+    "./storefront/shop": "./src/storefront/shop.tsx",
+    "./storefront/shop-product": "./src/storefront/shop-product.tsx",
+    "./storefront/slide": "./src/storefront/slide.tsx",
     "./storefront/returns": "./src/storefront/returns.tsx"
   },
   "scripts": {

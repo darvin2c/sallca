@@ -80,7 +80,8 @@ export interface ShowcaseDelivery {
   eta: string
   cost: "free" | "fixed" | "by_zone" | "negotiated"
   priceCents: number | null
-  zones: { name: string; priceCents: number }[]
+  /** `districts`: sus nombres, si la tienda reparte por distrito. */
+  zones: { name: string; priceCents: number; districts?: string[] }[]
   freeFromCents: number | null
 }
 
@@ -99,6 +100,8 @@ export interface Showcase {
     /** Cómo escribirle o encontrarla; vacío si la tienda no puso nada. */
     contact: { id: string; label: string; href: string }[]
     deliveries: ShowcaseDelivery[]
+    /** El primer día en que el reparto propio puede llegar («mañana domingo»), como al pedir. */
+    soonest?: { day: string; place: string | null } | null
     payments: string[]
     hasOnDelivery?: boolean
     returnHeadline?: string | null
@@ -573,7 +576,7 @@ export function storeFreeFrom(store: Showcase["store"]): number | null {
   return null
 }
 
-function primaryDeliveryTitle(d: ShowcaseDelivery | undefined): string | null {
+export function primaryDeliveryTitle(d: ShowcaseDelivery | undefined): string | null {
   if (!d) return null
   const inPlace = /\ben\s+[A-ZÁÉÍÓÚÑ][\wáéíóúñ ]+/i.exec(d.name)?.[0] ?? ""
   if (/mañana|24\s*h/i.test(d.eta)) return `Llega mañana${inPlace ? ` ${inPlace}` : ""}`
@@ -661,7 +664,9 @@ export function storeBenefits(
 }
 
 const WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
-function openingSummary(hours: NonNullable<ShowcaseDelivery["openingHours"]>[number]): string {
+export function openingSummary(
+  hours: NonNullable<ShowcaseDelivery["openingHours"]>[number],
+): string {
   const days = [...hours.days].sort((a, b) => a - b)
   const span =
     days.length > 2 && days.every((d, i) => i === 0 || d === days[i - 1]! + 1)

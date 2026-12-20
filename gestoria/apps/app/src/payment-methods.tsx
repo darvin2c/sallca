@@ -402,7 +402,7 @@ function OnlineBlock({
       number={1}
       title="En línea"
       pill={<Badge variant="success">Se confirma solo</Badge>}
-      footer='La clienta ve: su pedido en tu vitrina, con el botón "Pagar ahora". En la misma vitrina ve tus productos, arma su carrito y puede pedir más.'
+      footer='La clienta ve: su pedido en tu vitrina, con el botón "Pagar ahora". En la misma vitrina ve tus productos, arma su pedido y puede pedir más.'
     >
       <div className="flex flex-col gap-4 px-5 py-4">
         {pending && !error ? (

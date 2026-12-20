@@ -59,12 +59,19 @@ body {
   cursor: pointer;
 }
 
-/* Caja de estado / correo para las pasarelas integradas (Culqi e Izipay) en `/order/:token` */
-.sf-gateway-dock {
-  max-width: 520px;
-  margin: 0 auto 32px;
-  padding: 0 12px;
-  background: transparent;
+/* Lo que pide la pasarela (Culqi, Izipay, Niubiz) en `/order/:token`: sobre la caja de Sofi. */
+.vv.vp.sh.sf-gateway-dock {
+  position: fixed;
+  z-index: 12;
+  inset: auto 0 calc(var(--dock, 92px) + 12px);
+  width: min(100% - 24px, 520px);
+  min-height: 0;
+  margin-inline: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 14px 40px rgb(40 20 35 / 18%);
 }
 .sf-gateway-dock [hidden] {
   display: none !important;

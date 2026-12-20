@@ -5,7 +5,7 @@ import { useEffect, useState } from "react"
 import { type Choice, firstChoice } from "../lib/storefront"
 import { ChatSample } from "../storefront/chat"
 import { BrowserFrame, PhoneFrame } from "../storefront/frames"
-import { ProductPhone, ProductWeb } from "../storefront/product"
+import { ProductPhone, ProductWeb } from "../storefront/shop-product"
 import { useProductSheetContext } from "./context"
 import { useShowcase } from "./try"
 

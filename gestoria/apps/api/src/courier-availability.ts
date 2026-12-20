@@ -178,3 +178,16 @@ export async function placesIn(
     }
   })
 }
+
+/** Los próximos 3 días hábiles desde mañana (sin feriados de la tienda), con su nombre corto. */
+export function openDaysOf(today: string, holidays: ReadonlyMap<string, string>) {
+  const out: { date: string; label: string }[] = []
+  const fmt = new Intl.DateTimeFormat("es-PE", { weekday: "long", timeZone: "UTC" })
+  for (let i = 1; i <= 21 && out.length < 3; i++) {
+    const date = addDays(today, i)
+    if (holidays.has(date)) continue
+    const word = i === 1 ? "Mañana" : fmt.format(new Date(`${date}T12:00:00Z`))
+    out.push({ date, label: word.charAt(0).toUpperCase() + word.slice(1) })
+  }
+  return out
+}

@@ -149,7 +149,7 @@ function Bubble({
               ) : null}
             </span>
             <span>
-              <b>{open ? `Tu carrito en ${storeName}` : `Tu pedido ${order.number}`}</b>
+              <b>{open ? `Tu pedido en ${storeName}` : `Tu pedido ${order.number}`}</b>
               <span style={{ fontSize: 13, color: "var(--vv-ink-2)" }}>
                 {money(order.totalCents, order.currency ?? currency)}
                 {open && live?.deal && !live.deal.expired ? ` · vale hasta ${live.deal.until}` : ""}

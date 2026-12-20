@@ -1,6 +1,5 @@
 import { money } from "@gestoria/app/money"
 import type { Showcase } from "@gestoria/app/storefront/lib"
-import { VpFreeBar, VpSheet, VpSofiBubble } from "@gestoria/app/storefront/product"
 import { X } from "lucide-react"
 import { useEffect, useState } from "react"
 import { ambiguousVariant } from "../lib/choice"
@@ -55,7 +54,8 @@ export function useStorefront(link: string) {
     setNotice(handled ? null : unhandled)
     return handled
   }
-  const addProduct = (page: Showcase, variantId: string, quantity: number) => {
+  /** Con `openCart` sigue de frente con la entrega: «Comprar ahora». */
+  const addProduct = (page: Showcase, variantId: string, quantity: number, openCart = false) => {
     if (adding) return
     const { product, store } = page
     const variant = product.variants.find((v) => v.id === variantId)
@@ -71,7 +71,7 @@ export function useStorefront(link: string) {
       return
     }
     setAdding(
-      ask("El carrito todavía no está disponible en esta página.", "add", {
+      ask("Tu pedido todavía no se puede armar en esta página.", "add", {
         store: link,
         productId: product.id,
         productSlug: product.slug ?? product.id,
@@ -82,6 +82,7 @@ export function useStorefront(link: string) {
         quantity,
         unitCents: variant.priceCents,
         currency: store.currency,
+        openCart,
       }),
     )
   }
@@ -91,52 +92,17 @@ export function useStorefront(link: string) {
     adding,
     addProduct,
     added,
-    clearAdded: () => setAdded(null),
     notice,
     ask,
     dismiss: () => setNotice(null),
   }
 }
 
-export function AddedSheet({
-  added,
-  currency,
-  onClose,
-  onOpenCart,
-}: {
-  added: AddedResultDetail | null
-  currency: string
-  onClose: () => void
-  onOpenCart: () => void
-}) {
-  if (!added) return null
-  return (
-    <VpSheet title="Agregado al carrito" onClose={onClose}>
-      <VpSofiBubble mood="happy">
-        <b>{added.productName}</b>
-        {added.variantName ? ` · ${added.variantName}` : ""}
-        {added.quantity > 1 ? ` · ${added.quantity} unidades en tu carrito` : ""}
-      </VpSofiBubble>
-      {added.free ? <VpFreeBar currency={currency} note={added.free} /> : null}
-      <button
-        type="button"
-        className="vp-btn"
-        onClick={() => {
-          onClose()
-          onOpenCart()
-        }}
-      >
-        Ver carrito
-        {added.totalCents !== null
-          ? ` · ${money(added.totalCents, currency)}${added.deliveryPending ? " + envío" : ""}`
-          : ""}
-      </button>
-      <button type="button" className="vp-btn line" onClick={onClose}>
-        Seguir comprando
-      </button>
-    </VpSheet>
-  )
-}
+/** «Agregué Zapatilla urbana negra · Talla 38 a tu pedido.» */
+export const addedWords = (added: AddedResultDetail): string =>
+  `Agregué ${[added.productName, added.variantName].filter(Boolean).join(" ")} a tu pedido.${
+    added.quantity > 1 ? ` Ya llevas ${added.quantity}.` : ""
+  }`
 
 /** Lo que lleva, como se nombra en un mensaje: «Botín de cuero marrón talla 40 (S/ 219)». */
 export function wantedWords(
