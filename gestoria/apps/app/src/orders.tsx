@@ -76,6 +76,11 @@ export const ORDERS_KEY = (storeId: string) => ["pedidos", storeId]
 let lastListSearch: Record<string, string> = {}
 export const ordersListSearch = () => lastListSearch
 
+/** Lo que la lista deja al abrir la página de un pedido: «Volver a Pedidos» es un paso atrás. */
+const FROM_LIST = { fromOrdersList: true }
+export const cameFromList = (state: unknown) =>
+  (state as Partial<typeof FROM_LIST> | undefined)?.fromOrdersList === true
+
 const LIST_KEYS = ["view", "day", "channel", "origin", "courier", "charge", "q"] as const
 
 /** Lo que la lista lee de la dirección (`validateSearch` de la ruta). */
@@ -196,6 +201,7 @@ function OrderLink({ order }: { order: OrderRow }) {
       id={orderLinkId(order.id)}
       to="/s/$id/orders/$orderId"
       params={{ id: store.id, orderId: order.id }}
+      state={FROM_LIST as object}
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
         if (!window.matchMedia(BESIDE).matches) return
@@ -431,7 +437,11 @@ export function OrdersPage() {
   // tableta) va a su página, que también se abre desde el ⋯ del pedido.
   const open = (id: string) => {
     if (!beside) {
-      void navigate({ to: "/s/$id/orders/$orderId", params: { id: store.id, orderId: id } })
+      void navigate({
+        to: "/s/$id/orders/$orderId",
+        params: { id: store.id, orderId: id },
+        state: FROM_LIST as object,
+      })
       return
     }
     // Al cerrar el pedido, el foco vuelve a su fila, también si se abrió con el mouse.

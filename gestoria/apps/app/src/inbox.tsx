@@ -43,14 +43,7 @@ import {
   ShoppingCart,
   Store,
 } from "lucide-react"
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { orderChannelOf } from "./customer-sections"
 import { StorePending, useStorePending } from "./home"
 import { AnnotateCartContext, CartCaja, type CartToAnnotate } from "./inbox-cart"
@@ -81,6 +74,7 @@ import { messageDomId, PaymentBesideContext, Thread, type ThreadMark } from "./i
 import { actionName, CHAT_SHORTCUTS, SELL } from "./lib/action-words"
 import { api } from "./lib/api"
 import { dispatchSearch } from "./lib/dispatch"
+import { fillHeight } from "./lib/fill-height"
 import { taskOf } from "./lib/my-turn"
 import { STEP } from "./lib/order-steps"
 import { dayName, storeToday } from "./lib/orders"
@@ -400,7 +394,6 @@ function Inbox() {
         }}
       />
     ) : null
-  const frame = useFillHeight()
   // En la Bandeja el menú queda en íconos: el espacio es del chat. Al salir vuelve como estaba.
   useIconSidebarWhileMounted()
   const desktop = useMediaQuery("(min-width: 1024px)")
@@ -1295,17 +1288,17 @@ function Inbox() {
         </div>
       ) : null}
       <div
-        ref={frame}
+        ref={fillHeight}
         className={cn(
           // En la computadora, tres tarjetas sobre el fondo (lienzo de la Bandeja), separadas por
           // el borde que se arrastra; en el teléfono, una sola.
           "min-h-[30rem]",
           !desktop && "overflow-hidden rounded-2xl border bg-card shadow-xs",
-          "lg:h-[calc(100dvh_-_var(--inbox-top,8.5rem)_-_1.5rem)]",
+          "lg:h-[calc(100dvh_-_var(--fill-top,8.5rem)_-_1.5rem)]",
           desktop ? "flex" : "grid",
           // En el teléfono el chat abierto ocupa la pantalla, con la caja de respuesta abajo.
           opened
-            ? "max-lg:h-[calc(100dvh_-_var(--inbox-top,5rem)_-_0.75rem)]"
+            ? "max-lg:h-[calc(100dvh_-_var(--fill-top,5rem)_-_0.75rem)]"
             : "max-lg:min-h-[60dvh]",
         )}
       >
@@ -1557,26 +1550,4 @@ function useMediaQuery(query: string) {
     () => window.matchMedia(query).matches,
     () => false,
   )
-}
-
-function useFillHeight() {
-  const ref = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const measure = () => {
-      const top = `${Math.round(el.getBoundingClientRect().top + window.scrollY)}px`
-      if (el.style.getPropertyValue("--inbox-top") !== top) el.style.setProperty("--inbox-top", top)
-    }
-    measure()
-    // Lo de arriba cambia de alto (se abre la respuesta a Sofi, llega un aviso): se mide de nuevo.
-    const observer = new ResizeObserver(measure)
-    observer.observe(document.body)
-    window.addEventListener("resize", measure)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener("resize", measure)
-    }
-  }, [])
-  return ref
 }

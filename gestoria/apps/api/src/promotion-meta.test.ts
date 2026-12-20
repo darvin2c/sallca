@@ -692,6 +692,67 @@ describe("anunciar", () => {
   })
 })
 
+/** Un pedido pagado que llegó por esa publicación, con esas líneas. */
+const paidOrder = async (
+  postId: string,
+  lines: { productId: string; variantId: string; promotionId: string | null; unit: number }[],
+  createdAt?: Date,
+) => {
+  const total = lines.reduce((sum, l) => sum + l.unit, 0) + 1000
+  const [order] = await db.ownerDb
+    .insert(saleOrder)
+    .values({
+      storeId,
+      number: Math.floor(Math.random() * 1_000_000) + 1000,
+      state: "to_ship",
+      channel: "whatsapp",
+      customerName: "Carla Mendoza",
+      deliveryName: "Reparto",
+      deliveryType: "DeliveryModeOwnFleet",
+      deliveryListCents: 1000,
+      deliveryCents: 1000,
+      paymentName: "Yape",
+      paymentCollection: "proof",
+      itemsAutoCents: total - 1000,
+      subtotalCents: total - 1000,
+      totalCents: total,
+      promotionPostId: postId,
+      createdBy: "u-rosa",
+      ...(createdAt ? { createdAt } : {}),
+    })
+    .returning()
+  await db.ownerDb.insert(saleOrderLine).values(
+    lines.map((l, position) => ({
+      storeId,
+      orderId: order!.id,
+      position,
+      productId: l.productId,
+      variantId: l.variantId,
+      productName: "x",
+      variantName: "38",
+      sku: `SKU-${position}`,
+      quantity: 1,
+      listUnitCents: 10_000,
+      autoUnitCents: l.unit,
+      floorUnitCents: l.unit,
+      unitCents: l.unit,
+      promotionId: l.promotionId,
+      costCaptured: true,
+      unitCostCents: 3000,
+    })),
+  )
+  await db.ownerDb.insert(orderPayment).values({
+    storeId,
+    orderId: order!.id,
+    kind: "proof",
+    status: "confirmed",
+    amountCents: total,
+    methodName: "Yape",
+    methodType: "68",
+    reviewedAt: new Date(),
+  })
+}
+
 describe("Anuncios: todas las promociones en una lista", () => {
   beforeEach(async () => connect(FULL))
 
@@ -723,6 +784,39 @@ describe("Anuncios: todas las promociones en una lista", () => {
         soldCents: detail.json.balance.ad.soldCents,
       },
     })
+  })
+
+  it("con varias a la vez, cada una lleva lo suyo: lo mismo que su ficha", async () => {
+    const sold = new Map<string, number>()
+    for (const [name, units] of [
+      ["Con dos ventas", [8000, 6000]],
+      ["Sin ventas", []],
+      ["Con una venta", [5000]],
+    ] as const) {
+      const item = await promo(name)
+      const post = await published(item.id, "facebook")
+      const made = await call("POST", `${metaPath(item.id)}/ads`, adBody(post.id))
+      const { startsAt } = (
+        await db.ownerDb.select().from(promotionAd).where(eq(promotionAd.id, made.json.ad.id))
+      )[0]!
+      for (const unit of units)
+        await paidOrder(
+          post.id,
+          [{ productId: item.productId, variantId: item.variantId, promotionId: item.id, unit }],
+          new Date(startsAt.getTime() + 60_000),
+        )
+      sold.set(
+        item.id,
+        units.reduce<number>((sum, unit) => sum + unit, 0),
+      )
+    }
+    const list = await call("GET", `${base}/meta/promotions`)
+    for (const [id, cents] of sold) {
+      const row = (list.json.promotions as Json[]).find((r) => r.promotionId === id)
+      expect(row?.ad.soldCents).toBe(cents)
+      const detail = await call("GET", metaPath(id))
+      expect(detail.json.balance.ad.soldCents).toBe(cents)
+    }
   })
 
   it("es de quien puede anunciar: Ventas no la ve, ni otra tienda", async () => {
@@ -837,64 +931,6 @@ describe("lo que cuenta gestorIA, sin datos de personas (D17)", () => {
     const item = await promo("Vendido por línea")
     const post = await published(item.id, "facebook")
     const other = await product("Lo que no era de la promoción")
-    const orderOf = async (
-      lines: { productId: string; variantId: string; promotionId: string | null; unit: number }[],
-      createdAt?: Date,
-    ) => {
-      const total = lines.reduce((sum, l) => sum + l.unit, 0) + 1000
-      const [order] = await db.ownerDb
-        .insert(saleOrder)
-        .values({
-          storeId,
-          number: Math.floor(Math.random() * 1_000_000) + 1000,
-          state: "to_ship",
-          channel: "whatsapp",
-          customerName: "Carla Mendoza",
-          deliveryName: "Reparto",
-          deliveryType: "DeliveryModeOwnFleet",
-          deliveryListCents: 1000,
-          deliveryCents: 1000,
-          paymentName: "Yape",
-          paymentCollection: "proof",
-          itemsAutoCents: total - 1000,
-          subtotalCents: total - 1000,
-          totalCents: total,
-          promotionPostId: post.id,
-          createdBy: "u-rosa",
-          ...(createdAt ? { createdAt } : {}),
-        })
-        .returning()
-      await db.ownerDb.insert(saleOrderLine).values(
-        lines.map((l, position) => ({
-          storeId,
-          orderId: order!.id,
-          position,
-          productId: l.productId,
-          variantId: l.variantId,
-          productName: "x",
-          variantName: "38",
-          sku: `SKU-${position}`,
-          quantity: 1,
-          listUnitCents: 10_000,
-          autoUnitCents: l.unit,
-          floorUnitCents: l.unit,
-          unitCents: l.unit,
-          promotionId: l.promotionId,
-          costCaptured: true,
-          unitCostCents: 3000,
-        })),
-      )
-      await db.ownerDb.insert(orderPayment).values({
-        storeId,
-        orderId: order!.id,
-        kind: "proof",
-        status: "confirmed",
-        amountCents: total,
-        methodName: "Yape",
-        methodType: "68",
-        reviewedAt: new Date(),
-      })
-    }
     const mine = {
       productId: item.productId,
       variantId: item.variantId,
@@ -908,9 +944,9 @@ describe("lo que cuenta gestorIA, sin datos de personas (D17)", () => {
       unit: 5000,
     }
     // Un carrito con `?p=` que lleva su producto y otro que no era de la promoción.
-    await orderOf([mine, notMine])
+    await paidOrder(post.id, [mine, notMine])
     // Un pedido de antes de que empezara: ni se cuenta.
-    await orderOf([mine], new Date(Date.now() - 3 * DAY))
+    await paidOrder(post.id, [mine], new Date(Date.now() - 3 * DAY))
     const view = await call("GET", metaPath(item.id))
     expect(view.json.balance).toMatchObject({ bought: 1, soldCents: 8000 })
     expect(view.json.posts[0].stats).toMatchObject({ bought: 1, soldCents: 8000 })

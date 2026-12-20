@@ -1063,7 +1063,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo encuentro un pedido?",
         a: [
           "En Pedidos, la lista por etapa: «Abiertos», «Por cobrar», «Por preparar», «En camino», «Entregados», «Anulados», «Cambios y devoluciones» y «Todos», cada una con cuántos tiene. Con «Buscar en pedidos» lo encuentras por su número, el nombre o el teléfono.",
-          "Los filtros «Día», «Repartidor», «Cobro», «Canal» y «Origen» dicen cuántos verías con cada opción, y lo que eliges queda en la dirección: «Volver a Pedidos», desde un pedido, te devuelve a la lista como estaba. Cada fila dice su etapa, lo que cobra (pagado, al recibir o lo que falta) y cómo sale.",
+          "Los filtros «Día», «Repartidor», «Cobro», «Canal» y «Origen» dicen cuántos verías con cada opción, y lo que eliges queda en la dirección: «Volver a Pedidos», desde un pedido, te devuelve a la lista como estaba y en el mismo lugar. Cada fila dice su etapa, lo que cobra (pagado, al recibir o lo que falta) y cómo sale.",
         ],
         needs: "sales.handle",
         screen: "pedidos",
@@ -1362,7 +1362,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué hace el botón de cada entrega?",
         a: [
           "Cada entrega es una tarjeta: arriba el pedido, abajo lo que toca. Si te toca algo, tiene su botón («Empacar», «Confirmar el pago», «Elegir repartidor», «Cambiar el día»); si no, dice qué sigue solo y quién lo hace.",
-          "Tocar la tarjeta abre el pedido; su botón abre además lo que toca hacer, en su propia caja a la izquierda del pedido. Ahí se confirma: ningún botón cambia algo solo. Cada caja se cierra con su ×, y Escape cierra primero la acción. En el celular, primero va la acción, con «Ver el pedido» para ir al pedido.",
+          "Tocar la tarjeta abre el pedido; su botón abre además lo que toca hacer, en su propia caja a la izquierda del pedido. Ahí se confirma: ningún botón cambia algo solo. Al terminar vuelves a donde estabas: al pedido, si ya lo tenías abierto, o a las entregas, si tocaste el botón de la tarjeta. Cada caja se cierra con su ×, y Escape cierra primero la acción. En el celular, primero va la acción, con «Ver el pedido» para ir al pedido.",
           "En el cajón, «Escribirle» lleva a la conversación de la Bandeja donde se vendió, con el pedido a la vista; desde ahí se hace casi todo lo del pedido. Arriba del chat, «Volver a Entregas» te deja en la misma vista y el mismo día. En la Bandeja, el filtro «Te toca en entregas» muestra los chats con un pedido que te toca, con la misma cifra que Entregas. Sale si el pedido tiene chat y tu rol atiende chats.",
           "Si la clienta paga en efectivo y dijo con cuánto, la tarjeta dice «Lleva vuelto de» y cuánto. Lo que no quiso o no pagó dice «Vuelve a la tienda» con el viaje que va a su saldo, y cuando Caja lo recibe, «De vuelta en la tienda».",
         ],
@@ -2501,7 +2501,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "reportes",
         q: "¿Dónde veo cuánto vendí?",
         a: [
-          "En Reportes: lo vendido y cobrado, lo que falta cobrar, quiénes volvieron a comprar, lo más vendido y lo que se acaba, los cambios y devoluciones con sus motivos, lo que dejó cada promoción y lo que hicieron Sofi y Argos. Si tu régimen separa el IGV, también el «IGV de lo vendido y cobrado». Lo de hoy y lo que queda pendiente está en la Bandeja, en «Te toca».",
+          "En Reportes: lo vendido y cobrado, lo que falta cobrar, quiénes volvieron a comprar, lo más vendido y lo que se acaba, los cambios y devoluciones con sus motivos, lo que dejó cada promoción y lo que hicieron Sofi y Argos. «De dónde vienen las ventas» cuenta los pedidos hechos en el periodo, cobrados o no, sin los anulados: por eso no suma lo mismo que «Vendido y cobrado». Si tu régimen separa el IGV, también el «IGV de lo vendido y cobrado». Lo de hoy y lo que queda pendiente está en la Bandeja, en «Te toca».",
         ],
         needs: "reports.view",
         screen: "reportes",

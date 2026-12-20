@@ -109,6 +109,20 @@ const cardOf = (page: Page, number: string): Locator =>
 const drawerOf = (page: Page, number: string): Locator => surface(page, `Pedido ${number}`)
 
 /**
+ * Terminada la acción, el pedido que ya estaba abierto sigue abierto y actualizado (se vuelve a
+ * donde se estaba): se cierra para seguir con las entregas.
+ */
+async function closeOrder(page: Page, number: string) {
+  const drawer = drawerOf(page, number)
+  await expect(drawer).toBeVisible()
+  await drawer
+    .getByRole("button", { name: /^Volver|^Cerrar/ })
+    .first()
+    .click()
+  await expect(drawer).toHaveCount(0)
+}
+
+/**
  * Abre lo que se pide en el cajón: el botón de «Te toca» si es lo que toca (el ⋯ ya no lo repite)
  * o, si no, esa corrección del ⋯.
  */
@@ -369,6 +383,17 @@ test("el diseño nuevo: Etapas, Repartidores y Mapa, la semana, «Te toca» en e
   for (const number of Object.values(orders).map((o) => o.number))
     await expect(cardOf(page, number)).toHaveCount(1)
 
+  // A 1024 px la barra pasa a dos filas: el tablero llena lo que queda y la página no se desliza.
+  for (const size of [
+    { width: 1024, height: 768 },
+    { width: 1440, height: 850 },
+  ]) {
+    await page.setViewportSize(size)
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight))
+      .toBe(0)
+  }
+
   // Mapa: el botón, la dirección y los dos paneles; sin WebGL2 queda el mapa sencillo.
   await view("Mapa").click()
   await expect(view("Mapa")).toHaveAttribute("aria-selected", "true")
@@ -552,6 +577,12 @@ test("«Cambiar el día» con el teclado, a 390 px: Valeria pasa a mañana, de 9
   await shot(page, "despachos-pasar-a-telefono")
   await move.getByRole("button", { name: "Cambiar el día", exact: true }).press("Enter")
   await expect(move).toHaveCount(0)
+  // El pedido ya estaba abierto: se vuelve a él, con su día nuevo, y «Volver» deja la lista.
+  await expect(drawer).toBeVisible()
+  await drawer
+    .getByRole("button", { name: /^Volver|^Cerrar/ })
+    .first()
+    .press("Enter")
   await expect(drawer).toHaveCount(0)
   await expect(
     page.locator("[data-delivery]").filter({ hasText: orders.valeria.number }),
@@ -585,7 +616,7 @@ test("«Salió», «Cobrar y entregar» y «Recibí» en Caja, con la diferencia
   await expect(ship.getByRole("heading", { name: "Salió", exact: true })).toBeVisible()
   await ship.getByRole("button", { name: "Salió", exact: true }).click()
   await expect(ship).toHaveCount(0)
-  await expect(drawerOf(page, orders.valeria.number)).toHaveCount(0)
+  await closeOrder(page, orders.valeria.number)
   await expect(valeria.getByText("En camino")).toBeVisible()
   await valeria.getByRole("button", { name: /^Abrir: Valeria Soto/ }).click()
   await fromMenu(page, orders.valeria.number, "Entregar")
@@ -602,7 +633,7 @@ test("«Salió», «Cobrar y entregar» y «Recibí» en Caja, con la diferencia
   await shot(page, "despachos-cobrar-escritorio")
   await deliver.getByRole("button", { name: "Entregar · cobré S/ 169" }).click()
   await expect(deliver).toHaveCount(0)
-  await expect(drawerOf(page, orders.valeria.number)).toHaveCount(0)
+  await closeOrder(page, orders.valeria.number)
 
   await page.goto(`${BASE}/cash`)
   await expect(page.getByRole("heading", { name: "Caja", level: 1 })).toBeVisible()
@@ -658,7 +689,7 @@ test("el Yape de Ana se confirma en el mismo paso de entregar", async ({ page })
   await expect(deliver.getByRole("button", { name: "Entregar", exact: true })).toBeEnabled()
   await deliver.getByRole("button", { name: "Entregar", exact: true }).click()
   await expect(deliver).toHaveCount(0)
-  await expect(drawerOf(page, orders.ana.number)).toHaveCount(0)
+  await closeOrder(page, orders.ana.number)
   // Entregada, pasa a su columna, en una línea (el cobro ya no se pinta en ella: quedó confirmado).
   await expect(
     page
@@ -704,7 +735,7 @@ test("«Avisar» abre el WhatsApp con el mensaje y queda «enviado por usted»",
   await expect.poll(() => whatsapp.url()).toContain("https://wa.me/51987654321?text=")
   await whatsapp.close()
   await expect(notice).toHaveCount(0)
-  await expect(drawerOf(page, orders.jorge.number)).toHaveCount(0)
+  await closeOrder(page, orders.jorge.number)
 
   await cardOf(page, orders.jorge.number)
     .getByRole("button", { name: /^Abrir: Jorge Salinas/ })

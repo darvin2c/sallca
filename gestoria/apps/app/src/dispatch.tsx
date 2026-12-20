@@ -44,6 +44,7 @@ import {
   weekRange,
 } from "./lib/dispatch"
 import { DraftGuard } from "./lib/draft-guard"
+import { fillHeight } from "./lib/fill-height"
 import { HOME_KEY, isCard, longDay, type StoreHome } from "./lib/home"
 import { type OrderStep, PATH, STEP } from "./lib/order-steps"
 import { dayName, storeToday } from "./lib/orders"
@@ -492,31 +493,40 @@ export function DispatchPage() {
               {deliveries.length ? " Lo que se anotó antes, pásalo a otro día." : ""}
             </PageNotice>
           ) : null}
-          {content && desk && !week ? (
-            // El pedido abierto va pegado a la izquierda (su propia columna lateral); lo demás se
-            // corre. En «Mapa» va dentro del tablero, a la derecha de «Pedidos» (lienzo `v1`). El
-            // cajón lo monta esta pantalla: el del armazón se calla mientras tanto.
-            <SideDockProvider draftGuard={DraftGuard}>
-              <ActionSlotProvider>
-                <div className="flex min-w-0 items-start gap-3">
-                  {/* Del alto del tablero, no de la ventana: el pie del pedido queda a la vista. */}
-                  {show === "map" ? null : (
-                    <div
-                      className={cn("hidden shrink-0 has-[aside]:flex", DRAWER_PAIR, BOARD_HEIGHT)}
-                    >
-                      {/* [la acción] [el pedido]: dos cajas, cada una con su cierre. */}
-                      <ActionSlot />
-                      <SideDockSlot />
+          {/* Su caja dice a qué altura empieza el tablero, para que llene justo lo que queda. */}
+          {content ? (
+            <div ref={fillHeight} className="min-w-0">
+              {desk && !week ? (
+                // El pedido abierto va pegado a la izquierda (su propia columna lateral); lo demás se
+                // corre. En «Mapa» va dentro del tablero, a la derecha de «Pedidos» (lienzo `v1`). El
+                // cajón lo monta esta pantalla: el del armazón se calla mientras tanto.
+                <SideDockProvider draftGuard={DraftGuard}>
+                  <ActionSlotProvider>
+                    <div className="flex min-w-0 items-start gap-3">
+                      {/* Del alto del tablero, no de la ventana: el pie del pedido queda a la vista. */}
+                      {show === "map" ? null : (
+                        <div
+                          className={cn(
+                            "hidden shrink-0 has-[aside]:flex",
+                            DRAWER_PAIR,
+                            BOARD_HEIGHT,
+                          )}
+                        >
+                          {/* [la acción] [el pedido]: dos cajas, cada una con su cierre. */}
+                          <ActionSlot />
+                          <SideDockSlot />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">{content}</div>
                     </div>
-                  )}
-                  <div className="min-w-0 flex-1">{content}</div>
-                </div>
-                <OrderDrawerHost inPage />
-              </ActionSlotProvider>
-            </SideDockProvider>
-          ) : (
-            content
-          )}
+                    <OrderDrawerHost inPage />
+                  </ActionSlotProvider>
+                </SideDockProvider>
+              ) : (
+                content
+              )}
+            </div>
+          ) : null}
           <p className="sr-only" role="status">
             {heard}
           </p>

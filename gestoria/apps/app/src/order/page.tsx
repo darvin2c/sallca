@@ -1,6 +1,6 @@
 import { Badge, Button, cn } from "@shared/ui"
 import { ErrorState, PageHeader } from "@shared/ui-patterns"
-import { Link, useParams } from "@tanstack/react-router"
+import { Link, useParams, useRouter } from "@tanstack/react-router"
 import {
   ArrowLeft,
   Ban,
@@ -17,7 +17,7 @@ import { ApiError } from "../lib/api"
 import { followText, type OrderAction, taskOf } from "../lib/my-turn"
 import { CHANNELS, type OrderDetail, storeToday } from "../lib/orders"
 import { money } from "../lib/store"
-import { ordersListSearch } from "../orders"
+import { cameFromList, ordersListSearch } from "../orders"
 import { StepBadge } from "../parts"
 import { useStoreContext } from "../stores"
 import { correctionsOf, useOrder, useOrderDrawer } from "./drawer"
@@ -78,14 +78,24 @@ export function OrderPage() {
   return <OrderView order={order} />
 }
 
-/** «Volver a Pedidos», a la lista como estaba (su etapa y sus filtros). */
+/**
+ * «Volver a Pedidos», a la lista como estaba (su etapa y sus filtros). Si se llegó desde ella, es un
+ * paso atrás: la lista aparece en el mismo lugar, no al principio.
+ */
 function BackToList() {
   const { store } = useStoreContext()
+  const router = useRouter()
   return (
     <Link
       to="/s/$id/orders"
       params={{ id: store.id }}
       search={ordersListSearch()}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        if (!cameFromList(router.state.location.state)) return
+        event.preventDefault()
+        router.history.back()
+      }}
       className="inline-flex min-h-11 w-fit items-center gap-1.5 self-start rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:min-h-0"
     >
       <ArrowLeft aria-hidden className="size-4" />
