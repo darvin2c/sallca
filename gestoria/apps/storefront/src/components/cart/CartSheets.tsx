@@ -66,7 +66,6 @@ export function ChangeItemSheet({
   // La misma variante se puede dejar como está, salvo que se haya agotado estando en el pedido.
   const keeps = (id: string) => id === line.variantId && line.problem?.code !== "sold_out"
   const full = picked?.available && limit(picked) === 0
-  const ready = page ? Boolean(picked && (picked.available || keeps(picked.id))) : true
 
   return (
     <VpSheet title="Cambiar" busy={busy} onClose={onClose}>

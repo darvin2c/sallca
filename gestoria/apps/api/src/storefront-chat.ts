@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto"
-import { conversation, type Db, product, saleOrder, storeLink } from "@gestoria/db"
+import { conversation, type Db, product, saleOrder, storefrontChat, storeLink } from "@gestoria/db"
 import { and, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 import { StoreError } from "./stores.js"
@@ -22,6 +22,9 @@ const HISTORY_LIMIT = 200
 /** 32 bytes en base64url. */
 const SECRET = /^[A-Za-z0-9_-]{43}$/
 const PERSONAL_LINK = /https:\/\/[a-z0-9-]+\.gestoria24\.com\/[^\s#]*#[A-Za-z0-9_-]{43}/g
+/** Para mostrar o registrar un texto sin la clave que pueda traer. */
+export const withoutPersonalLinks = (text: string) =>
+  text.replace(PERSONAL_LINK, "(tu enlace personal)")
 
 const hashOf = (secret: string) => createHash("sha256").update(secret).digest("hex")
 const newSecret = () => randomBytes(32).toString("base64url")
@@ -159,11 +162,32 @@ export async function redeemChat(ownerDb: Db, link: string, token: string) {
         and order_id is null and redeemed_at is null and expires_at > now()
     `)
   return {
+    id: redeemed.id,
     session,
     maxAgeSeconds: CHAT_SESSION_SECONDS,
     storeId: redeemed.store_id,
     conversationId: redeemed.conversation_id,
   }
+}
+
+/** Termina la sesión en el servidor; de la tienda, dice qué había sumado ese navegador. */
+export async function endChatSession(tx: Db, session: string) {
+  if (!SECRET.test(session)) return null
+  const [ended] = await tx
+    .update(storefrontChat)
+    .set({ sessionExpiresAt: sql`now()` })
+    .where(
+      and(
+        eq(storefrontChat.sessionHash, hashOf(session)),
+        sql`${storefrontChat.sessionExpiresAt} > now()`,
+      ),
+    )
+    .returning({
+      storeId: storefrontChat.storeId,
+      conversationId: storefrontChat.conversationId,
+      brought: storefrontChat.brought,
+    })
+  return ended ?? null
 }
 
 /**
@@ -196,7 +220,7 @@ export async function publicMessages(
   `)
   return [...messages].reverse().map((m) => ({
     author: m.author,
-    text: m.text.replace(PERSONAL_LINK, "(tu enlace personal)"),
+    text: withoutPersonalLinks(m.text),
     at: m.at,
   }))
 }

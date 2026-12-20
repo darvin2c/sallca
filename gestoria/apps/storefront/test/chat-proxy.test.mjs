@@ -119,7 +119,10 @@ test("el panel lee la conversación privada solo con su sesión; sin ella conver
   assert.equal(api.calls[0].path, "/public/stores/rosa/chat/history")
   assert.equal(api.calls[0].key, `Bearer ${SESSION}`)
   const ended = contextOf({ cookies: { "__Host-gestoria_chat": SESSION } })
-  assert.deepEqual(await (await readPrivateChat(ended, false, api.send)).json(), { private: false })
+  assert.deepEqual(await (await readPrivateChat(ended, false, api.send)).json(), {
+    private: false,
+    expired: true,
+  })
   assert.equal(ended.jar.has("__Host-gestoria_chat"), false)
 })
 
@@ -171,12 +174,36 @@ test("con sesión el pedido es el de su conversación; si terminó, vuelve al de
   assert.equal(later.calls[1].path, `/public/stores/rosa/carts/${ID}`)
 })
 
-test("«No soy yo» olvida la sesión y conserva lo de este navegador", async () => {
-  const context = contextOf({
-    cookies: { "__Host-gestoria_chat": SESSION, "__Host-gestoria_cart": `${ID}.${KEY}` },
-    body: "{}",
-  })
-  assert.equal((await leavePersonalLink(context, false)).status, 200)
+test("«No soy yo» cierra la sesión en la tienda y conserva lo de este navegador", async () => {
+  const leaving = () =>
+    contextOf({
+      cookies: { "__Host-gestoria_chat": SESSION, "__Host-gestoria_cart": `${ID}.${KEY}` },
+      body: "{}",
+    })
+  const context = leaving()
+  const api = apiOf([200, { open: false }])
+  assert.equal((await leavePersonalLink(context, false, api.send)).status, 200)
+  assert.equal(api.calls[0].path, "/public/stores/rosa/chat/leave")
+  assert.equal(api.calls[0].key, `Bearer ${SESSION}`)
   assert.equal(context.jar.has("__Host-gestoria_chat"), false)
   assert.equal(context.jar.get("__Host-gestoria_cart"), `${ID}.${KEY}`)
+
+  // Sin señal no se da por cerrada: puede volver a tocarlo.
+  const cut = leaving()
+  const down = async () => {
+    throw new Error("sin red")
+  }
+  assert.equal((await leavePersonalLink(cut, false, down)).status, 503)
+  assert.equal(cut.jar.get("__Host-gestoria_chat"), SESSION)
+})
+
+test("si su enlace venció mientras miraba, la tienda lo dice", async () => {
+  const cookies = { "__Host-gestoria_chat": SESSION }
+  const gone = [401, { error: { code: "CHAT_SESSION_ENDED" } }]
+  const cart = await readCart(contextOf({ cookies }), false, apiOf(gone).send)
+  assert.deepEqual(await cart.json(), { cart: null, expired: true })
+  const chat = await readPrivateChat(contextOf({ cookies }), false, apiOf(gone).send)
+  assert.deepEqual(await chat.json(), { private: false, expired: true })
+  const never = await readCart(contextOf(), false, apiOf().send)
+  assert.deepEqual(await never.json(), { cart: null })
 })

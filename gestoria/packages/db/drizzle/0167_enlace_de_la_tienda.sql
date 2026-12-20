@@ -2,6 +2,8 @@
 -- emite solo el servidor al enviar el mensaje: la regla de la aplicación (`storefront_chat_issue`)
 -- sigue pidiendo un pedido de verdad, así que sin pedido no puede emitir.
 ALTER TABLE "storefront_chat" ALTER COLUMN "order_id" DROP NOT NULL;--> statement-breakpoint
+-- Lo que sumó al pedido el navegador que abrió el enlace: con «No soy yo» vuelve a él.
+ALTER TABLE "storefront_chat" ADD COLUMN "brought" jsonb;--> statement-breakpoint
 -- Los enlaces de la tienda llegan con cada producto del que se habla: uno nuevo no vence a los
 -- anteriores, ni al del pago. Los que nadie usó vencen al canjear uno (`storefront-chat.ts`).
 CREATE OR REPLACE FUNCTION storefront_chat_expire_previous() RETURNS trigger

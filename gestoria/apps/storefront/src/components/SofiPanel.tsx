@@ -4,7 +4,7 @@ import type { Showcase } from "@gestoria/app/storefront/lib"
 import { ShopAsks, SofiFace } from "@gestoria/app/storefront/shop"
 import { ArrowUp, X } from "lucide-react"
 import { type SyntheticEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { type ChatDetail, EVENTS, request } from "../lib/events"
+import { type ChatDetail, EVENTS, type PersonDetail, request } from "../lib/events"
 import { newId } from "../lib/new-id"
 import { takeNote } from "../lib/notes"
 import { useStorefront } from "./useStorefront"
@@ -35,6 +35,8 @@ const RETRIES = 5
 
 // Un borrador del chat web puede acompañar a la clienta entre páginas de su tienda.
 // El de la conversación privada se queda en la página y nunca pasa a otra sesión.
+const EXPIRED =
+  "Este enlace ya venció. Abre el último que te mandé por WhatsApp para ver tu compra."
 const draftKey = (link: string) => `gestoria-web-draft:${link}`
 const shownKey = (link: string) => `gestoria-web-talk:${link}`
 function webDraft(link: string): Draft | null {
@@ -124,6 +126,8 @@ export function SofiPanel({
   const [asked, setAsked] = useState<string | null>(null)
   const [waiting, setWaiting] = useState<Draft | null>(null)
   const [chat, setChat] = useState<"loading" | "ready" | "error">("loading")
+  /** Cuántas veces cambió de quién es la compra: cada una vuelve a leer lo hablado. */
+  const [turn, setTurn] = useState(0)
   const held = useRef<Draft | null>(null)
   const from = useRef(productId)
   const dock = useRef<HTMLDivElement>(null)
@@ -167,6 +171,7 @@ export function SofiPanel({
     }
   }, [link])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cada cambio de persona vuelve a leer, aunque la lectura anterior siga en camino
   useEffect(() => {
     if (chat !== "loading") return
     const controller = new AbortController()
@@ -187,6 +192,7 @@ export function SofiPanel({
         } else {
           if (own?.private !== false) throw new Error()
           setMine(null)
+          if (own.expired) setNote(EXPIRED)
           const data = (await read("/api/chat")) as View
           if (held.current) saveWebDraft(link, held.current)
           else {
@@ -203,21 +209,30 @@ export function SofiPanel({
       }
     })()
     return () => controller.abort()
-  }, [chat, link])
+  }, [chat, link, turn])
 
-  // Llegó desde su WhatsApp (o dijo que no es ella): lo hablado es de otra persona.
+  // Cambió de quién es la compra: lo hablado es de otra persona y se vuelve a leer, también si la
+  // primera lectura todavía iba en camino.
   useEffect(() => {
     const changed = (event: Event) => {
-      const detail = (event as CustomEvent<{ store?: string; expired?: boolean }>).detail
+      const detail = (event as CustomEvent<PersonDetail>).detail
       if (detail?.store !== link) return
-      if (detail.expired) {
-        setNote(
-          "Este enlace ya venció. Abre el último que te mandé por WhatsApp para ver tu compra.",
-        )
+      if (detail.how === "offline") {
+        setNote("No pude abrir tu compra de WhatsApp por la señal. Toca otra vez para intentarlo.")
         return
       }
-      setView({ status: "ready", messages: [] })
+      if (detail.how === "expired") setNote(EXPIRED)
+      else {
+        setNote(null)
+        setView({ status: "ready", messages: [] })
+      }
+      if (detail.how === "left") {
+        // Lo que se escribió como otra persona no pasa a este chat.
+        held.current = null
+        setText("")
+      }
       setChat("loading")
+      setTurn((n) => n + 1)
     }
     window.addEventListener(EVENTS.person, changed)
     return () => window.removeEventListener(EVENTS.person, changed)

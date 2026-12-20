@@ -155,7 +155,13 @@ async function viewOf(
 }
 
 /** Guarda el mensaje una sola vez. No toca `last_customer_at`: la web no abre la de WhatsApp. */
-async function saveMessageIn(tx: Db, thread: Thread, input: WebMessage, allow: () => void) {
+async function saveMessageIn(
+  tx: Db,
+  thread: Thread,
+  input: WebMessage,
+  allow: () => void,
+  storeOnly = false,
+) {
   const { storeId, conversationId } = thread
   // Con la conversación tomada: dos envíos a la vez no pasan el tope ni se duplican.
   await tx
@@ -223,6 +229,8 @@ async function saveMessageIn(tx: Db, thread: Thread, input: WebMessage, allow: (
       detail: {
         inboundReview: "message",
         ...(input.productId ? { productId: input.productId } : {}),
+        // Abrió la tienda desde un mensaje: al responderle, Sofi no lee lo de WhatsApp.
+        ...(storeOnly ? { storeOnly } : {}),
       },
     })
     .returning({ seq: conversationMessage.seq })
@@ -304,7 +312,7 @@ export async function sendSessionMessage(
   const found = await sessionChat(deps.ownerDb, link, session)
   const thread = { storeId: found.store_id, conversationId: found.conversation_id }
   const seq = await deps.ownerDb.transaction((tx) =>
-    saveMessageIn(tx as unknown as Db, thread, input, () => allow(thread.storeId)),
+    saveMessageIn(tx as unknown as Db, thread, input, () => allow(thread.storeId), !found.full),
   )
   return replyTo(deps, thread, seq, !found.full)
 }

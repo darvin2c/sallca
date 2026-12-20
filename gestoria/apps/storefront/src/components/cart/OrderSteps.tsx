@@ -298,8 +298,12 @@ export function PayChoices({
 }) {
   const m = (cents: number) => money(cents, currency)
   const groups = payGroups(methods, { pickup, advance: advanceCents ? m(advanceCents) : null })
+  // Mientras confirma no se cambia, pero nada se deshabilita: se perdería dónde está el teclado.
+  const choose = (method: PaymentOption) => {
+    if (!busy) onChoose(method)
+  }
   return (
-    <fieldset className="sh-form" disabled={busy}>
+    <fieldset className="sh-form" aria-busy={busy || undefined}>
       <legend className="sr-only">Forma de pago</legend>
       {groups.map(({ key, icon: Icon, title, hint, methods: own }) => {
         const on = own.some((p) => p.id === chosen?.id)
@@ -316,7 +320,7 @@ export function PayChoices({
                 name="payment"
                 value={key}
                 checked={on}
-                onChange={() => onChoose(own[0]!)}
+                onChange={() => choose(own[0]!)}
               />
             </label>
             {on ? (
@@ -330,7 +334,7 @@ export function PayChoices({
                         className="sh-chip"
                         data-on={p.id === chosen?.id || undefined}
                         aria-pressed={p.id === chosen?.id}
-                        onClick={() => onChoose(p)}
+                        onClick={() => choose(p)}
                       >
                         {payName(p)}
                       </button>

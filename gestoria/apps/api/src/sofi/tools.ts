@@ -479,6 +479,8 @@ export interface SofiToolContext {
   test: boolean
   /** Esta respuesta se lee en la vitrina (`answersOnWeb`). */
   web?: boolean
+  /** Escribe desde la tienda abierta con un mensaje: no busca en lo hablado por WhatsApp. */
+  storeOnly?: boolean
   channel: OrderChannel
   currency: string
   today: string
@@ -2790,6 +2792,8 @@ async function noteConsent(ctx: SofiToolContext, state: ConsentState, quote: str
 
 const RUN: Record<SofiToolName, (ctx: SofiToolContext, args: never) => Promise<unknown>> = {
   search_history: async (ctx, args: { query: string }) => {
+    if (ctx.storeOnly)
+      return { ok: false, problem: "En la tienda no se ve lo de WhatsApp: que lo siga por ahí" }
     if (ctx.trace.tools.some((call) => call.name === "search_history"))
       return { ok: false, problem: "Ya consultaste el historial en esta respuesta" }
     const history = await withAgent(ctx.appDb, SOFI_ACTOR, ctx.storeId, (tx) =>

@@ -62,7 +62,12 @@ import { formatMoney } from "./money.js"
 import { checkPilotVersion, lockSettings, pilotFor } from "./pilot-meta.js"
 import { openSecret, sealSecret } from "./secrets.js"
 import { answer, type SofiDeps } from "./sofi/sofi.js"
-import { storeButtonTitle, storeChatUrl, storeLinkIn } from "./storefront-chat.js"
+import {
+  storeButtonTitle,
+  storeChatUrl,
+  storeLinkIn,
+  withoutPersonalLinks,
+} from "./storefront-chat.js"
 import { claimWebCartIn } from "./storefront-messages.js"
 import { storefrontOrderUrl } from "./storefront-payment.js"
 import { inStore, StoreError } from "./stores.js"
@@ -1760,7 +1765,7 @@ export async function sendWhatsApp(
                 throw error
               console.warn(
                 "gestoria-api: WhatsApp no aceptó el mensaje interactivo; sale el texto",
-                error.message,
+                withoutPersonalLinks(error.message),
               )
               return plain()
             })

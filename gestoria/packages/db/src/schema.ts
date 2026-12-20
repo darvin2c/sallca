@@ -6453,6 +6453,8 @@ export const storefrontChat = pgTable(
     redeemedAt: timestamp("redeemed_at", { withTimezone: true }),
     sessionHash: text("session_hash").unique("storefront_chat_session_hash_key"),
     sessionExpiresAt: timestamp("session_expires_at", { withTimezone: true }),
+    /** Lo que sumó al pedido el navegador que lo abrió: si dice «No soy yo», vuelve a él. */
+    brought: jsonb("brought").$type<StorefrontCartLine[]>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

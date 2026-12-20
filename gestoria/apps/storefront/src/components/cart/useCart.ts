@@ -12,7 +12,7 @@ import {
   samePayment,
   totalOf,
 } from "../../lib/cart"
-import { type CartState, EVENTS } from "../../lib/events"
+import { type CartState, EVENTS, type PersonDetail } from "../../lib/events"
 
 export interface Problem {
   code: string
@@ -80,10 +80,19 @@ export function useCart(link: string) {
     setLoaded(true)
   }, [])
 
+  const tell = useCallback(
+    (how: PersonDetail["how"]) =>
+      window.dispatchEvent(
+        new CustomEvent<PersonDetail>(EVENTS.person, { detail: { store: link, how } }),
+      ),
+    [link],
+  )
+
   const read = useCallback(async () => {
-    const data = await ask<CartView | { cart: null }>("/api/cart")
+    const data = await ask<(CartView | { cart: null }) & { expired?: boolean }>("/api/cart")
     keep(data.cart ? (data as CartView) : null)
-  }, [keep])
+    if (data.expired) tell("expired")
+  }, [keep, tell])
 
   const enqueue = useCallback(<T>(job: () => Promise<T>): Promise<T> => {
     const next = queue.current.then(job)
@@ -226,29 +235,32 @@ export function useCart(link: string) {
   // quién es la compra y después se agrega ahí.
   useEffect(() => {
     let stop = () => {}
-    const open = (token: string) => {
-      void enqueue(async () => {
+    const open = (token: string) =>
+      enqueue(async () => {
         const result = await openArrival(token)
-        if (result === "unavailable") return
+        if (result === "unavailable") {
+          tell("offline")
+          return false
+        }
         await read().catch(() => {})
-        const expired = result === "spent"
         // Volvió a tocar un botón que ya usó aquí: la sesión sigue y no hay nada que decirle.
-        if (expired && latest.current?.cart.person) return
-        window.dispatchEvent(new CustomEvent(EVENTS.person, { detail: { store: link, expired } }))
+        if (result === "open") tell("open")
+        else if (!latest.current?.cart.person) tell("expired")
+        return true
       })
-    }
     stop = onArrival(open)
     return () => stop()
-  }, [enqueue, link, read])
+  }, [enqueue, read, tell])
 
   const leave = useCallback(
     () =>
       enqueue(async () => {
-        if (!(await leaveArrival())) return
+        if (!(await leaveArrival())) return false
         await read().catch(() => {})
-        window.dispatchEvent(new CustomEvent(EVENTS.person, { detail: { store: link } }))
+        tell("left")
+        return true
       }),
-    [enqueue, link, read],
+    [enqueue, read, tell],
   )
 
   useEffect(() => {

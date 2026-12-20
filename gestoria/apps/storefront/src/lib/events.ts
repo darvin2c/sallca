@@ -23,6 +23,15 @@ export const EVENTS = {
   person: "gestoria:storefront:person",
 } as const
 
+export interface PersonDetail {
+  store: string
+  /**
+   * `open`: ya se sabe de quién es. `left`: dijo que no es ella. `expired`: su enlace venció.
+   * `offline`: no se pudo abrir y se vuelve a intentar con el siguiente toque.
+   */
+  how: "open" | "left" | "expired" | "offline"
+}
+
 export interface AddDetail {
   store: string
   productId: string

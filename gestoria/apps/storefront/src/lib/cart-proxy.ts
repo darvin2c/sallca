@@ -98,6 +98,8 @@ export async function readCart(
   if (!link) return failed(404, "NOT_FOUND", "No encontramos esa tienda.")
   const { name: cookieName, options: cookieOptions } = cookieJar(context, local)
   const session = readSession(context, local)
+  // Su enlace venció mientras miraba: se le dice, no aparece un pedido vacío sin explicación.
+  let expired: true | undefined
   if (session)
     try {
       const { id, key } = chatCart(session)
@@ -108,11 +110,12 @@ export async function readCart(
       )
       if (response.status !== 401) return reply(response.status, data)
       dropSession(context, local)
+      expired = true
     } catch {
       return unavailable()
     }
   const held = readHeldCart(context, local)
-  if (!held) return reply(200, { cart: null })
+  if (!held) return reply(200, { cart: null, expired })
   try {
     const { response, data } = await call(
       `/public/stores/${link}/carts/${held.id}`,
@@ -122,11 +125,11 @@ export async function readCart(
     // Solo la respuesta de la API de que no existe lo olvida; una caída no.
     if (response.status === 404 && data.error?.code === "NOT_FOUND") {
       context.cookies.delete(cookieName, cookieOptions)
-      return reply(200, { cart: null })
+      return reply(200, { cart: null, expired })
     }
     // Se renueva mientras se usa.
     if (response.ok) save(context, held, local)
-    return reply(response.status, data)
+    return reply(response.status, expired ? { ...data, expired } : data)
   } catch {
     return unavailable()
   }

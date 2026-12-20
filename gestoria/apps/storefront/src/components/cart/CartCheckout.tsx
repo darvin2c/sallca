@@ -1329,12 +1329,16 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
 
   /** El enlace lo abrió otra persona: se queda con lo suyo y no con los datos de quien lo recibió. */
   const notMe = async () => {
+    setNotice("")
+    if (!(await cart.leave())) {
+      setNotice("No pudimos cerrar esta compra. Revisa tu conexión y vuelve a tocar «No soy yo».")
+      return
+    }
     keepDraft(link, null)
     setEditingDelivery(false)
     setForm(EMPTY_DELIVERY)
     setReview(null)
     setPayId(null)
-    await cart.leave()
   }
 
   const receipt = (
@@ -1742,11 +1746,12 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
               }}
             >
               {cash ? (
-                <label className="vp-field" htmlFor="f-cambio">
-                  ¿Con cuánto vas a pagar? (opcional)
+                <div className="vp-field">
+                  <label htmlFor="f-cambio">¿Con cuánto vas a pagar? (opcional)</label>
                   <input
                     id="f-cambio"
                     aria-invalid={Boolean(paysError) || undefined}
+                    aria-describedby="f-cambio-nota"
                     inputMode="decimal"
                     maxLength={10}
                     placeholder="Ej. 200"
@@ -1757,14 +1762,16 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                       setPaysError(null)
                     }}
                   />
-                  {paysError ? (
-                    <span className="mal" role="alert">
-                      {paysError}
-                    </span>
-                  ) : paying !== null && paying > due ? (
-                    <small aria-live="polite">Tu vuelto es {m(paying - due)}</small>
-                  ) : null}
-                </label>
+                  <span id="f-cambio-nota" className="contents">
+                    {paysError ? (
+                      <span className="mal" role="alert">
+                        {paysError}
+                      </span>
+                    ) : paying !== null && paying > due ? (
+                      <small aria-live="polite">Tu vuelto es {m(paying - due)}</small>
+                    ) : null}
+                  </span>
+                </div>
               ) : null}
             </PayChoices>
             {chosen ? (

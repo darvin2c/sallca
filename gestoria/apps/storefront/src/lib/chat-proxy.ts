@@ -182,7 +182,7 @@ export async function readPrivateChat(
     const { response, data } = await call(send, `/public/stores/${link}/chat/history`, session)
     if (response.status === 401) {
       dropSession(context, local)
-      return none()
+      return reply(200, { private: false, expired: true })
     }
     return response.ok ? reply(200, { private: true, ...data }) : reply(response.status, data)
   } catch {
@@ -230,11 +230,33 @@ export async function openPersonalLink(
   }
 }
 
-/** «¿No eres tú?»: este navegador deja esa compra y vuelve a la suya. */
-export async function leavePersonalLink(context: Context, local: boolean): Promise<Response> {
-  if (!storeOf(context.url.hostname, local)) return noStore()
+/**
+ * «No soy yo»: la sesión termina también en el servidor y lo que este navegador había sumado vuelve
+ * a su carrito. Si no se pudo hablar con la tienda, sigue abierta para volver a intentarlo.
+ */
+export async function leavePersonalLink(
+  context: Context,
+  local: boolean,
+  send: typeof fetch = fetch,
+): Promise<Response> {
+  send = withVisitor(send, context.request)
+  const link = storeOf(context.url.hostname, local)
+  if (!link) return noStore()
   const body = await bodyOf(context)
   if (typeof body !== "string") return body
+  const session = readSession(context, local)
+  if (session)
+    try {
+      const { response, data } = await call(
+        send,
+        `/public/stores/${link}/chat/leave`,
+        session,
+        JSON.stringify({ cart: readHeldCart(context, local) }),
+      )
+      if (!response.ok) return reply(response.status, data)
+    } catch {
+      return unavailable()
+    }
   dropSession(context, local)
   return reply(200, { open: false })
 }

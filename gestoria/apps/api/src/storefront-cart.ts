@@ -247,24 +247,38 @@ async function inCart<T>(
 
 /** El carrito de ahora de una conversación (el último que cambió); si no tiene, lo abre. */
 async function conversationCartId(ownerDb: Db, storeId: string, conversationId: string) {
+  // Se lee en cada visita: solo se toma la conversación cuando hay que abrirlo.
+  const now = await lastCartOf(ownerDb, storeId, conversationId)
+  if (now) return now.id
   return ownerDb.transaction(async (raw) => {
     const tx = raw as unknown as Db
-    // Con la conversación tomada: dos páginas a la vez no abren dos.
-    await tx
-      .select({ id: conversation.id })
-      .from(conversation)
-      .where(and(eq(conversation.storeId, storeId), eq(conversation.id, conversationId)))
-      .for("update")
-    const [last] = await tx
-      .select({ id: storefrontCart.id })
-      .from(storefrontCart)
-      .where(
-        and(eq(storefrontCart.storeId, storeId), eq(storefrontCart.conversationId, conversationId)),
-      )
-      .orderBy(desc(storefrontCart.updatedAt))
-      .limit(1)
-    return last?.id ?? (await createConversationCartIn(tx, storeId, conversationId)).id
+    await holdConversation(tx, storeId, conversationId)
+    return (
+      (await lastCartOf(tx, storeId, conversationId)) ??
+      (await createConversationCartIn(tx, storeId, conversationId))
+    ).id
   })
+}
+
+/** Con la conversación tomada, dos páginas a la vez no abren dos carritos. */
+export async function holdConversation(tx: Db, storeId: string, conversationId: string) {
+  await tx
+    .select({ id: conversation.id })
+    .from(conversation)
+    .where(and(eq(conversation.storeId, storeId), eq(conversation.id, conversationId)))
+    .for("update")
+}
+
+function lastCartOf(tx: Db, storeId: string, conversationId: string, hold = false) {
+  const query = tx
+    .select()
+    .from(storefrontCart)
+    .where(
+      and(eq(storefrontCart.storeId, storeId), eq(storefrontCart.conversationId, conversationId)),
+    )
+    .orderBy(desc(storefrontCart.updatedAt))
+    .limit(1)
+  return (hold ? query.for("update") : query).then((rows) => rows[0])
 }
 
 /** El carrito de esa tienda cuya clave es esta, tomado hasta que termine la transacción. */
@@ -766,11 +780,12 @@ async function viewIn(deps: CartAccess, tx: Db, storeId: string, cart: CartRow) 
     (lines.length > 0 && lines.every((l) => l.unitCents !== null)
       ? lines.reduce((sum, l) => sum + (l.unitCents ?? 0) * l.quantity, 0)
       : null)
-  // El que anotó Sofi se paga aquí solo con la sesión de esa conversación.
+  // El que anotó Sofi se paga aquí solo con la sesión de esa conversación, y solo mientras se debe:
+  // mirar la tienda no abre la página de una compra vieja.
   const urlOf = async (o: typeof saleOrder.$inferSelect) =>
     (o.createdBy === STOREFRONT_ACTOR
       ? await deps.orderUrl?.(tx, storeId, o.id)
-      : deps.person
+      : deps.person && pending?.order.id === o.id
         ? await deps.chatOrderUrl?.(storeId, o.id)
         : null) ?? null
   let order = null
@@ -1322,20 +1337,20 @@ export async function conversationCartIn(
   tx: Db,
   storeId: string,
   conversationId: string,
-): Promise<{ lines: StorefrontCartLine[]; delivery: StorefrontCartDelivery | null }> {
-  const [cart] = await tx
-    .select()
-    .from(storefrontCart)
-    .where(
-      and(eq(storefrontCart.storeId, storeId), eq(storefrontCart.conversationId, conversationId)),
-    )
-    .orderBy(desc(storefrontCart.updatedAt))
-    .limit(1)
-  if (!cart) return { lines: [], delivery: null }
+  /** Tomado hasta que termine la transacción: lo que se lee es lo que se cambia. */
+  hold = false,
+): Promise<{
+  lines: StorefrontCartLine[]
+  delivery: StorefrontCartDelivery | null
+  /** Hay un pedido por pagar en la conversación: primero se paga o se anula. */
+  pending: boolean
+}> {
+  const cart = await lastCartOf(tx, storeId, conversationId, hold)
+  if (!cart) return { lines: [], delivery: null, pending: false }
   const { pending, consumed } = await cartOrdersIn(tx, storeId, cart)
   return pending || consumed
-    ? { lines: [], delivery: null }
-    : { lines: cart.lines, delivery: cart.delivery }
+    ? { lines: [], delivery: null, pending: Boolean(pending) }
+    : { lines: cart.lines, delivery: cart.delivery, pending: false }
 }
 
 export const conversationCartLinesIn = async (tx: Db, storeId: string, conversationId: string) =>

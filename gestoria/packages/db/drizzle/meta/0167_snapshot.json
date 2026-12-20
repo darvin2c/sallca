@@ -16659,6 +16659,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "brought": {
+          "name": "brought",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",

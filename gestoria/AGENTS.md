@@ -1283,9 +1283,11 @@ siempre primero: antes que cualquier función, opción o botón.
   modelo; el enlace se emite al enviar y nunca queda en el mensaje guardado.
 - Es el enlace personal de arriba, sin pedido: vale 24 horas y una vez, y al usarlo vencen los demás
   de la tienda de esa conversación. Se canjea con el primer toque en la página. Su sesión abre solo el
-  carrito de esa conversación (`CHAT_CART`) y lo hablado en la web, nunca lo de WhatsApp (`full`).
-- Quien lo abre ve «Compras como …» y puede decir «No soy yo». Del carrito que ya tenía ese navegador
-  pasan solo los productos: nunca sus datos ni un pedido hecho.
+  carrito de esa conversación (`CHAT_CART`) y lo hablado en la web, nunca lo de WhatsApp (`full`). Al
+  responder ahí, Sofi tampoco lo lee ni lo busca (`storeOnly`); por WhatsApp sigue leyendo todo.
+- Quien lo abre ve «Compras como …» y puede decir «No soy yo»: la sesión termina en el servidor y lo
+  que sumó ese navegador (`brought`) vuelve a su carrito. Del carrito que ya tenía pasan solo los
+  productos: nunca sus datos ni un pedido hecho. Con un pedido por pagar no pasa nada.
 - «WhatsApp» en la tienda abre su chat tal cual, sin mensaje escrito, cuando ya se sabe quién es.
 - Del anuncio de una promoción de un solo producto, Sofi ya sabe por cuál llega (`adProductOf`); con
   varios no se adivina.

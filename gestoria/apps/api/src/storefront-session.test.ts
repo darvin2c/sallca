@@ -28,6 +28,7 @@ import { createApp } from "./app.js"
 import { memoryBuckets } from "./files.js"
 import { defaultLinkAdapters } from "./payment-link.js"
 import type { ChatModel, ChatRequest, ToolCall } from "./sofi/model.js"
+import { withoutPersonalLinks } from "./storefront-chat.js"
 import type { WhatsAppDeps } from "./whatsapp.js"
 
 const ACCOUNT = "https://api.gestoria.test"
@@ -460,6 +461,124 @@ describe("abrir la tienda desde WhatsApp", () => {
     await db.ownerDb.execute(sql`update storefront_chat
       set session_expires_at = now() where session_hash is not null`)
     expect((await call("GET", `${shop}/carts/chat`, undefined, session)).status).toBe(401)
+  })
+})
+
+describe("el enlace lo abrió otra persona", () => {
+  const webCart = async (lines: { variantId: string; quantity: number }[]) => {
+    const { json: made } = await call("POST", `${shop}/carts`, { lines })
+    return { id: made.cart.id as string, key: made.key as string }
+  }
+  const linesOf = async (id: string, key: string) =>
+    (await call("GET", `${shop}/carts/${id}`, undefined, key)).json.cart.lines.map((l: Json) => [
+      l.variantId,
+      l.quantity,
+    ])
+
+  it("Sofi no lee en la tienda lo hablado por WhatsApp; por WhatsApp lo lee todo", async () => {
+    const phone = "51900000041"
+    const { url } = await asksForShoe(phone)
+    const { session } = await opens(url)
+    seen.length = 0
+    steps.push({ tool: "search_history", args: { query: "zapatillas" } })
+    steps.push("Eso lo siguen por WhatsApp.")
+    await call(
+      "POST",
+      `${shop}/chat/messages`,
+      { id: randomUUID(), text: "¿Qué te pregunté antes?" },
+      session,
+    )
+    const inStore = JSON.stringify(seen.at(-1)!.messages)
+    expect(inStore).toContain("¿Qué te pregunté antes?")
+    expect(inStore).toContain("ABRIÓ LA TIENDA DESDE UN MENSAJE DE WHATSAPP")
+    expect(inStore).toContain("En la tienda no se ve lo de WhatsApp")
+    expect(inStore).not.toContain("¿Tienes zapatillas?")
+    expect(inStore).not.toContain("la tengo en negra y en blanca")
+
+    steps.push("Sí, sigo aquí.")
+    await says(phone, "¿Sigues ahí?")
+    const inWhatsapp = JSON.stringify(seen.at(-1)!.messages)
+    expect(inWhatsapp).toContain("¿Tienes zapatillas?")
+    expect(inWhatsapp).toContain("¿Qué te pregunté antes?")
+    expect(inWhatsapp).not.toContain("ABRIÓ LA TIENDA DESDE UN MENSAJE DE WHATSAPP")
+  })
+
+  it("«No soy yo» cierra la sesión y cada uno se queda con lo suyo", async () => {
+    const phone = "51900000042"
+    await asksForShoe(phone)
+    steps.push({ tool: "add_to_cart", args: { variant_id: black, quantity: 1 } })
+    steps.push("Listo, la negra ya está en tu pedido.")
+    sent.length = 0
+    await says(phone, "Quiero la negra")
+    const held = await webCart([
+      { variantId: black, quantity: 3 },
+      { variantId: white, quantity: 2 },
+    ])
+    const { session } = await opens(buttonOf(sent[0])!.url, held)
+    expect(await linesOf("chat", session)).toEqual([
+      [black, 3],
+      [white, 2],
+    ])
+    expect(await linesOf(held.id, held.key)).toEqual([])
+    const left = await call("POST", `${shop}/chat/leave`, { cart: held }, session)
+    expect(left.status).toBe(200)
+    expect((await call("GET", `${shop}/carts/chat`, undefined, session)).status).toBe(401)
+    expect(await linesOf(held.id, held.key)).toEqual([
+      [black, 2],
+      [white, 2],
+    ])
+    const chat = await chatOf(phone)
+    const [own] = await db.ownerDb
+      .select()
+      .from(storefrontCart)
+      .where(eq(storefrontCart.conversationId, chat.id))
+    expect(own!.lines).toEqual([{ variantId: black, quantity: 1 }])
+    // Otra vez, o con una que no existe, no rompe ni cambia nada.
+    expect((await call("POST", `${shop}/chat/leave`, { cart: held }, session)).status).toBe(200)
+    expect((await call("POST", `${shop}/chat/leave`, {}, "")).status).toBe(200)
+  })
+
+  it("con un pedido por pagar no arma otro encima: lo del navegador espera en su carrito", async () => {
+    const phone = "51900000043"
+    const first = await asksForShoe(phone)
+    const mine = await opens(first.url, await webCart([{ variantId: black, quantity: 1 }]))
+    const cart = await call("GET", `${shop}/carts/chat`, undefined, mine.session)
+    const saved = await call(
+      "PUT",
+      `${shop}/carts/chat/delivery`,
+      {
+        version: cart.json.cart.version,
+        deliveryMethodId,
+        address: "Av. Larco 100",
+        customerName: "Valeria Núñez",
+        customerPhone: "900000043",
+      },
+      mine.session,
+    )
+    const ordered = await call(
+      "POST",
+      `${shop}/carts/chat/orders`,
+      { version: saved.json.cart.version, paymentMethodId },
+      mine.session,
+    )
+    expect(ordered.status, JSON.stringify(ordered.json)).toBe(201)
+    const { url } = await asksForShoe(phone)
+    const held = await webCart([{ variantId: white, quantity: 2 }])
+    const again = await opens(url, held)
+    const view = await call("GET", `${shop}/carts/chat`, undefined, again.session)
+    expect(view.json.cart.order.id).toBe(ordered.json.cart.order.id)
+    expect(await linesOf(held.id, held.key)).toEqual([[white, 2]])
+    const chat = await chatOf(phone)
+    const carts = await db.ownerDb
+      .select({ id: storefrontCart.id })
+      .from(storefrontCart)
+      .where(eq(storefrontCart.conversationId, chat.id))
+    expect(carts).toHaveLength(1)
+  })
+
+  it("un texto que se registra no repite la clave del enlace", () => {
+    const url = `https://calzadosrosa.gestoria24.com/zapatilla#${"k".repeat(43)}`
+    expect(withoutPersonalLinks(`Invalid url: ${url}.`)).toBe("Invalid url: (tu enlace personal).")
   })
 })
 

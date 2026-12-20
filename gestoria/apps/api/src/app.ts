@@ -541,7 +541,7 @@ import {
   startPublicPayment,
   storefrontOrderUrl,
 } from "./storefront-payment.js"
-import { openSession, openSessionInput } from "./storefront-session.js"
+import { closeSession, openSession, openSessionInput } from "./storefront-session.js"
 import {
   acceptInvitation,
   answerSupport,
@@ -1300,6 +1300,12 @@ export function createApp(deps: AppDeps) {
         input.success ? input.data : { token: "" },
       ),
     )
+  })
+  app.post("/public/stores/:link/chat/leave", async (c) => {
+    const session = /^Bearer (\S+)$/.exec(c.req.header("authorization") ?? "")?.[1] ?? ""
+    const input = openSessionInput.safeParse(await c.req.json().catch(() => null))
+    await closeSession(deps.ownerDb, session, input.success ? input.data.cart : null)
+    return c.json({ open: false })
   })
   app.get("/public/stores/:link/chat/history", async (c) => {
     const session = /^Bearer (\S+)$/.exec(c.req.header("authorization") ?? "")?.[1] ?? ""

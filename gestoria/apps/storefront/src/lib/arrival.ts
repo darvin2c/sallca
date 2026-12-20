@@ -6,8 +6,12 @@ const TOKEN = /^#([A-Za-z0-9_-]{43})$/
 
 export type Arrival = "open" | "spent" | "unavailable"
 
-/** Llama `open` una vez, con el primer toque o la primera tecla. Devuelve cómo dejar de esperar. */
-export function onArrival(open: (token: string) => void): () => void {
+/**
+ * Llama `open` con el primer toque o la primera tecla. Si no se pudo (`false`, sin señal), espera el
+ * siguiente toque: la clave ya no está en la dirección y no hay otra forma de volver a intentarlo.
+ * Devuelve cómo dejar de esperar.
+ */
+export function onArrival(open: (token: string) => Promise<boolean>): () => void {
   const token = TOKEN.exec(window.location.hash)?.[1]
   if (!token) return () => {}
   window.history.replaceState(
@@ -15,18 +19,27 @@ export function onArrival(open: (token: string) => void): () => void {
     "",
     `${window.location.pathname}${window.location.search}`,
   )
-  const stop = () => {
+  let ended = false
+  const listen = () => {
+    window.addEventListener("pointerdown", touched, true)
+    window.addEventListener("keydown", touched, true)
+  }
+  const pause = () => {
     window.removeEventListener("pointerdown", touched, true)
     window.removeEventListener("keydown", touched, true)
   }
   const touched = (event: Event) => {
     if (!event.isTrusted) return
-    stop()
-    open(token)
+    pause()
+    void open(token).then((done) => {
+      if (!done && !ended) listen()
+    })
   }
-  window.addEventListener("pointerdown", touched, true)
-  window.addEventListener("keydown", touched, true)
-  return stop
+  listen()
+  return () => {
+    ended = true
+    pause()
+  }
 }
 
 const post = (path: string, body: object) =>

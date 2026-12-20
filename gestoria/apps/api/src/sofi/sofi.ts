@@ -15,7 +15,7 @@ import {
   storePaymentMethod,
   withSessionLock,
 } from "@gestoria/db"
-import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, inArray, isNull, or, type SQL, sql } from "drizzle-orm"
 import { SOFI_ACTOR, WEB_CHANNEL_ACTOR, withAgent } from "../agent.js"
 import { balancesIn } from "../balance.js"
 import { type AgentStop, agentStopIn, countConversation } from "../contract.js"
@@ -127,6 +127,22 @@ const webHandoffText = (back: string | null) =>
 /** Lo que cambia cuando la respuesta se lee en la vitrina. */
 const WEB_NOTE =
   "ESTA RESPUESTA SE LEE EN LA WEB DE LA TIENDA, no en WhatsApp. Aquí no mandas fotos ni videos (las ve en la página del producto), no puedes avisarle después ni escribirle, y no prometes hacerlo. No pidas la captura por aquí: para mandarla, o para que la atienda una persona, que toque «Seguir por WhatsApp»."
+
+/** Entró por «Ver en la tienda»: el enlace se pudo reenviar, así que lo de WhatsApp no se lee. */
+const STORE_NOTE =
+  "ABRIÓ LA TIENDA DESDE UN MENSAJE DE WHATSAPP. Aquí solo ves lo que se habló en la web y su compra: si pregunta por algo que hablaron por WhatsApp, dile que eso lo siguen ahí."
+
+/**
+ * Si lo que se responde ahora se escribió todo en la tienda abierta desde un mensaje
+ * (`storefront-session.ts`). `answered` es lo último ya respondido; -1, lo que quedó al final.
+ */
+function onlyStore(history: Loaded["history"], answered: number): boolean {
+  const pending =
+    answered < 0
+      ? history.slice(history.findLastIndex((m) => m.author !== "customer") + 1)
+      : history.filter((m) => m.author === "customer" && m.seq > answered)
+  return pending.length > 0 && pending.every((m) => m.detail.storeOnly === true)
+}
 
 /**
  * Se responde en la web si la conversación es de la web o si todo lo que se responde ahora se
@@ -309,6 +325,8 @@ interface Loaded {
   /** Los porcentajes de «Lo que sabe»: se pueden repetir, como sus importes. */
   factPercents: Set<number>
   history: (typeof conversationMessage.$inferSelect)[]
+  /** Escribe desde la tienda abierta con un mensaje: nada de lo hablado por WhatsApp (`onlyStore`). */
+  storeOnly: boolean
   /** La nota de cada foto de la clienta, por mensaje (`photos.ts`). */
   photoNotes: Map<string, string>
   paid: boolean
@@ -388,7 +406,9 @@ async function load(
   appDb: Db,
   storeId: string,
   conversationId: string,
-  now = new Date(),
+  now: Date,
+  /** Lo último de la clienta que ya se respondió (-1: nada en este turno); null en un aviso. */
+  answered: number | null,
 ): Promise<Loaded | null> {
   return withAgent(appDb, SOFI_ACTOR, storeId, async (tx) => {
     const [conv] = await tx
@@ -431,14 +451,26 @@ async function load(
       .from(store)
       .where(eq(store.id, storeId))
     const [agent] = await tx.select().from(storeAgent).where(eq(storeAgent.storeId, storeId))
-    const history = (
-      await tx
-        .select()
-        .from(conversationMessage)
-        .where(eq(conversationMessage.conversationId, conversationId))
-        .orderBy(desc(conversationMessage.seq))
-        .limit(HISTORY)
-    ).reverse()
+    const lastMessages = async (which?: SQL) =>
+      (
+        await tx
+          .select()
+          .from(conversationMessage)
+          .where(and(eq(conversationMessage.conversationId, conversationId), which))
+          .orderBy(desc(conversationMessage.seq))
+          .limit(HISTORY)
+      ).reverse()
+    const all = await lastMessages()
+    const storeOnly = answered !== null && onlyStore(all, answered)
+    // Lo mismo que la tienda le muestra (`publicMessages`): ni una línea de WhatsApp.
+    const history = storeOnly
+      ? await lastMessages(
+          or(
+            eq(conversationMessage.delivery, "web"),
+            eq(conversationMessage.actorUserId, WEB_CHANNEL_ACTOR),
+          ),
+        )
+      : all
     const deliveries = await tx
       .select()
       .from(storeDeliveryMethod)
@@ -473,7 +505,7 @@ async function load(
     // Lo que compró la clienta: su ficha (ADR 0223) con todos sus chats, no solo este.
     // La de la web está aislada: solo lo suyo, sin lo de otros chats de una ficha.
     const story =
-      conv.channel === "web"
+      conv.channel === "web" || storeOnly
         ? orders
         : await conversationCustomerOrdersIn(tx, storeId, conversationId)
     const consent = await consentIn(tx, storeId, conversationId)
@@ -518,7 +550,7 @@ async function load(
     const choices = choicesOf(agent)
     const answers = await answersForAgent(tx, storeId)
     // Los cambios, devoluciones y reclamos que tiene una persona: Sofi dice cómo van, no los responde.
-    const topics = await topicsFactsIn(tx, storeId, conversationId)
+    const topics = storeOnly ? [] : await topicsFactsIn(tx, storeId, conversationId)
     // Su saldo a favor (dinero): Sofi se lo recuerda al venderle; se descuenta solo al armar el pedido.
     const fichas =
       conv.channel === "test" || conv.channel === "web"
@@ -676,6 +708,7 @@ async function load(
       factPercents,
       factAmounts,
       history,
+      storeOnly,
       photoNotes: await photoNotesIn(
         tx,
         storeId,
@@ -930,7 +963,13 @@ export async function answer(
       // quedó antes de esa respuesta: se responde otra vez (como mucho una), con lo nuevo al final.
       let answered = -1
       if (notice) {
-        const loaded = await load(deps.appDb, storeId, conversationId, deps.now?.() ?? new Date())
+        const loaded = await load(
+          deps.appDb,
+          storeId,
+          conversationId,
+          deps.now?.() ?? new Date(),
+          null,
+        )
         if (!loaded) return { status: "nothing" } as const
         // Lo que la clienta escribió antes del aviso ya lo vio Sofi al responderlo.
         answered = Math.max(
@@ -941,7 +980,13 @@ export async function answer(
         if (last.status !== "replied" || last.handoff) return last
       }
       for (let round = notice ? 1 : 0; round < 2; round++) {
-        const loaded = await load(deps.appDb, storeId, conversationId, deps.now?.() ?? new Date())
+        const loaded = await load(
+          deps.appDb,
+          storeId,
+          conversationId,
+          deps.now?.() ?? new Date(),
+          answered,
+        )
         if (!loaded) return { status: "nothing" } as const
         const fresh = loaded.history.filter((m) => m.author === "customer" && m.seq > answered)
         if (fresh.length === 0) return last
@@ -1091,6 +1136,7 @@ async function turn(
       conversationId: conv.id,
       test,
       web,
+      storeOnly: loaded.storeOnly,
       channel: channelOf(conv.channel),
       currency: loaded.currency,
       today: loaded.today,
@@ -1130,6 +1176,7 @@ async function turn(
       { role: "system", content: SOFI_RULES },
       { role: "system", content: loaded.facts },
       ...(web ? [{ role: "system" as const, content: WEB_NOTE }] : []),
+      ...(loaded.storeOnly ? [{ role: "system" as const, content: STORE_NOTE }] : []),
       // La nota de cada foto va después de su mensaje, como de la tienda: nunca de la clienta.
       ...loaded.history.flatMap((m): ChatMessage[] => {
         const note = loaded.photoNotes.get(m.id)
