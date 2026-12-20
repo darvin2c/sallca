@@ -434,10 +434,10 @@
   gap: 6px;
 }
 /* Se ve igual de discreto, pero el dedo tiene 44 px para tocar. */
-.sh :is(.sh-link, .sh-back, .sh-send, .x, .sh-dock-note button) {
+.sh :is(.sh-link, .sh-back, .sh-send, .sh-talk-top .x, .sh-said .x, .sh-dock-note button) {
   position: relative;
 }
-.sh :is(.sh-link, .sh-back, .sh-send, .x, .sh-dock-note button)::after {
+.sh :is(.sh-link, .sh-back, .sh-send, .sh-talk-top .x, .sh-said .x, .sh-dock-note button)::after {
   content: "";
   position: absolute;
   inset: min(0px, calc((100% - 44px) / 2));

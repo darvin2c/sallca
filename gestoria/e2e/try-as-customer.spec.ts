@@ -369,4 +369,16 @@ test("en el teléfono la prueba es un cajón, y la vista previa muestra celular 
     .click()
   await expect(preview.getByRole("heading", { name: "Zapatilla de tela", level: 1 })).toBeVisible()
   await shot(page, "vista-previa-web-1440")
+
+  // La foto grande cabe en su ventana y deja libre la ✕ (tomaba el recorte de la foto de la ficha).
+  await preview
+    .getByRole("button", { name: /^Ampliar la foto/ })
+    .first()
+    .click()
+  const large = preview.getByRole("dialog", { name: "Zapatilla de tela" })
+  const close = large.getByRole("button", { name: "Cerrar" })
+  const [photo, x] = [await large.getByRole("img").boundingBox(), await close.boundingBox()]
+  expect(photo?.y ?? 0).toBeGreaterThanOrEqual((x?.y ?? 0) + (x?.height ?? 0))
+  await close.click()
+  await expect(large).toHaveCount(0)
 })

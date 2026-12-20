@@ -137,10 +137,18 @@ function HeldFor({ label, until }: { label: string; until: string }) {
   )
 }
 
-function Gallery({ page, choice }: { page: Showcase; choice: Choice }) {
+function Gallery({
+  page,
+  choice,
+  onZoom,
+}: {
+  page: Showcase
+  choice: Choice
+  /** La foto grande se abre con las demás ventanas: dentro del recuadro tomaría su recorte. */
+  onZoom: (photo: { src: string; alt: string }) => void
+}) {
   const { product } = page
   const [selected, setSelected] = useState(0)
-  const [zoom, setZoom] = useState(false)
   const { photos, videos } = mediaFor(page, choice.color)
   const items = [
     ...photos.slice(0, 1).map((photo) => ({ photo, video: null })),
@@ -162,7 +170,7 @@ function Gallery({ page, choice }: { page: Showcase; choice: Choice }) {
           type="button"
           className="sh-zoom"
           aria-label={`Ampliar la foto de ${name}`}
-          onClick={() => setZoom(true)}
+          onClick={() => onZoom({ src: photo.storefront, alt: name })}
         >
           <img
             key={photo.id}
@@ -195,11 +203,6 @@ function Gallery({ page, choice }: { page: Showcase; choice: Choice }) {
         </fieldset>
       ) : null}
       {notice ? <span className="sh-seen">{notice}</span> : null}
-      {zoom && photo ? (
-        <VpSheet title={product.name} onClose={() => setZoom(false)}>
-          <img className="sh-large" src={photo.storefront} alt={name} />
-        </VpSheet>
-      ) : null}
     </div>
   )
 }
@@ -214,6 +217,7 @@ function ProductSurface({ mode, ...props }: ProductPageProps & { mode: ShopMode 
   const { product, store } = page
   const [quantity, setQuantity] = useState(1)
   const [zones, setZones] = useState<ShowcaseDelivery | null>(null)
+  const [large, setLarge] = useState<{ src: string; alt: string } | null>(null)
   const sizes = useRef<HTMLDivElement>(null)
 
   const m = (cents: number) => money(cents, store.currency)
@@ -331,6 +335,11 @@ function ProductSurface({ mode, ...props }: ProductPageProps & { mode: ShopMode 
           {zones ? (
             <ZonesSheet delivery={zones} currency={store.currency} onClose={() => setZones(null)} />
           ) : null}
+          {large ? (
+            <VpSheet title={product.name} onClose={() => setLarge(null)}>
+              <img className="sh-large" src={large.src} alt={large.alt} />
+            </VpSheet>
+          ) : null}
           {props.sheets}
         </>
       }
@@ -360,7 +369,12 @@ function ProductSurface({ mode, ...props }: ProductPageProps & { mode: ShopMode 
       lead={
         <>
           {/* Al cambiar de color o de producto vuelve a la primera foto. */}
-          <Gallery key={`${product.id}:${choice.color}`} page={page} choice={choice} />
+          <Gallery
+            key={`${product.id}:${choice.color}`}
+            page={page}
+            choice={choice}
+            onZoom={setLarge}
+          />
           <div className="sh-what">
             <h1>{product.name || "Producto sin nombre"}</h1>
             {shown ? (
