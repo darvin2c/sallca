@@ -47,7 +47,7 @@ siempre primero: antes que cualquier función, opción o botón.
 - Todo el código interno va en inglés: las apps (`apps/app` es la plataforma, `apps/web` la web de
   marketing), las carpetas, los archivos, los nombres, las claves y los valores. En español solo lo
   que ve la gente, los comentarios, los errores, los commits y las direcciones públicas de la web
-  de marketing (los archivos de `apps/app/src/pages`, por el SEO). Lo que todavía está en español
+  de marketing (los archivos de `apps/web/src/pages`, por el SEO). Lo que todavía está en español
   (las claves del JSON entre la API y la app, los valores guardados en la base, los permisos, los
   eventos de la historia y las herramientas de Sofi) se pasa en su propio cambio; uno nuevo nace
   en inglés.
@@ -868,7 +868,7 @@ siempre primero: antes que cualquier función, opción o botón.
   `credit_cents`, como lo que vuelve de un cambio). La base no deja usar más de lo que queda, uno
   vencido ni de otra clienta (`sale_order_credit_check`). Sale en su ficha y en Caja, aparte: Reportes
   y Caja cuentan solo dinero. Lo que Sofi armó y pagó entero el saldo lo pasa gestorIA a «por salir».
-- Sofi (`apps/api/src/sofi/exchanges.ts`): `view_policy` la informa con frases fijas, también fuera de
+- Sofi (`apps/api/src/sofi/return-tools.ts`): `view_policy` la informa con frases fijas, también fuera de
   horario; `request_return` deja el caso armado de un pedido entregado de su conversación; un reclamo es
   un tema (`record_complaint`, `conversation_topic`); `add_to_topic` suma lo que pregunta. Ninguno pasa
   la conversación (como «Derivar por camino», ADR 0050 de las clínicas). La casilla de Configuración ›

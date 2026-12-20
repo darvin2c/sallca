@@ -9,11 +9,12 @@ Aquí va lo que no se ve leyendo un solo paquete: cómo encajan las piezas y qu�
 
 ## Cómo encajan las piezas
 
-- **Dos sistemas.** Las clínicas (`clinics/`) y gestorIA (`gestoria/`) tienen cada uno su base, su servidor y su despliegue. Comparten la cuenta de la persona y `shared/packages/`, nada más (ADR 0203; «Límites» de `gestoria/AGENTS.md`).
+- **gestorIA va aparte de las clínicas:** cada uno tiene su base, su servidor y su despliegue. Comparten la cuenta de la persona y `shared/packages/` (ADR 0203; «Límites» de `gestoria/AGENTS.md`).
+- **La administración** (`admin/apps/web`) es una pantalla aparte, pero usa el servidor y paquetes de las clínicas. Con gestorIA habla solo por el acuerdo firmado de `shared/packages/contract` (ADR 0211).
 - **PostgreSQL es también la cola y el reloj:** RLS, PGMQ y pg_cron. La API y el worker ejecutan los mismos servicios; el modelo usa herramientas autorizadas, nunca SQL directo.
 - **Tiempo real:** SSE al navegador y LISTEN/NOTIFY entre procesos llevan un aviso mínimo. El estado vive en PostgreSQL y se concilia al reconectar.
 - **Archivos:** RustFS en local (`infra/dev/compose.yaml`) y R2 en producción, los dos por el contrato S3.
-- **Publicación:** las pantallas van a Cloudflare Workers y los servidores al VPS compartido, donde OpenShip administra el borde HTTPS. Una pantalla nunca sale antes que su servidor (`scripts/ci-orden.test.mjs`).
+- **Publicación:** las pantallas van a Cloudflare Workers y los servidores al VPS compartido. Se entra por Cloudflare Tunnel; el borde de OpenShip queda como vuelta atrás (`docs/deployment.md`). Una pantalla nunca sale antes que su servidor (`scripts/ci-orden.test.mjs`).
 
 ## Fronteras que revisar
 

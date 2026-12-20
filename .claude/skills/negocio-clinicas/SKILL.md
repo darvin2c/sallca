@@ -1,6 +1,6 @@
 ---
 name: negocio-clinicas
-description: Conoce el negocio de las clínicas (odentIA dental, latidIA médica, vistIA óptica), cómo va una persona desde que escribe hasta su control, qué hace y qué ve cada rol, qué es clínico y no se decide por el profesional, y qué cifras deben cuadrar. Leer antes de diseñar, programar, revisar o proponer algo de pacientes, agenda, atención, odontograma, plan, presupuesto, receta, caja, óptica, portal, o de Sofi, Clío y Kairós, también si solo preguntan «¿cómo debería funcionar…?». No trata de gestorIA (negocio-gestoria).
+description: Conoce el negocio de las clínicas (odentIA dental, latidIA médica, vistIA óptica), cómo va una persona desde que escribe hasta su control, qué hace y qué ve cada rol, qué es clínico y no se decide por el profesional, y qué cifras deben cuadrar. Leer antes de diseñar, programar, revisar o proponer algo de pacientes, agenda, atención, odontograma, plan, presupuesto, receta, caja, óptica, portal, o de Sofi y Clío, también si solo preguntan «¿cómo debería funcionar…?». No trata de gestorIA (negocio-gestoria).
 ---
 
 # El negocio de las clínicas
@@ -34,7 +34,7 @@ En vistIA lo masivo es el mostrador: gente de la calle que se mide la vista al p
 
 Fuente única: `clinics/packages/auth/src/permissions.ts`.
 
-**Los agentes:** Sofi conversa con las personas, Clío toma el dictado de la atención y Kairós propone tareas en la administración. Proponen; lo que compromete a la clínica lo decide una persona.
+**Los agentes:** Sofi conversa con las personas y Clío toma el dictado de la atención. Proponen; lo que compromete a la clínica lo decide una persona.
 
 ## Lo que no se rompe
 

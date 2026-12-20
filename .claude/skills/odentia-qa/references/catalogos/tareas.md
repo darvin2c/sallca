@@ -310,7 +310,7 @@ Las tareas de un día de consulta. Hasta el estudio de la atención (16 nov 2026
 ## Quien administra la clínica
 
 ### T-ADM-01 Poner la hoja membretada de la clínica en las recetas
-**Dónde:** Configuración › Datos de la clínica › «Hoja membretada» (`CA/settings/clinic-letterhead.tsx`).
+**Dónde:** Configuración › Datos de la clínica › «Hoja membretada» (`clinics/packages/clinic-app/src/components/settings/clinic-letterhead.tsx`).
 - [ ] La encuentro desde Configuración y, antes de guardarla, veo cómo sale una receta sobre ella.
 - [ ] Error propio: marqué mal la casilla o un margen y lo corrijo sin volver a subirla.
 - [ ] Quitarla y volver a ponerla con «Deshacer», también en el celular.

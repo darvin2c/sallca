@@ -1,0 +1,41 @@
+# 0261 · Las skills saben el negocio; programar lo saben los plugins
+
+Fecha: 2026-12-20 · Estado: aceptada
+
+## Problema
+
+Las skills propias explicaban sobre todo cómo programar, que los modelos ya saben, y casi nada del
+negocio. Crecían con cada corrección, se contradecían entre sí y citaban archivos que ya no
+existían. Nada avisaba cuando dejaban de ser ciertas, y Codex no las encontraba.
+
+## Decisión y motivo
+
+- **El cómo programar lo ponen dos plugins de terceros,** Ponytail (hacer lo mínimo) y pstack
+  (el recorrido de una función, un error o un reordenamiento). Los mantiene quien se dedica a eso.
+- **Las skills propias guardan lo que no sale del código:** el negocio de cada sistema, las
+  decisiones de diseño ya tomadas y las puertas de una entrega. Donde choquen, mandan las propias.
+- **Los plugins van fijados por commit** en `.claude/settings.json`: ejecutan código en el equipo de
+  cada persona, y una etiqueta se puede mover.
+- **Lo escrito se comprueba en cada PR** (`.claude/checks/`). Frena el PR que deja una cita rota; en
+  `main` solo avisa, para que un texto viejo nunca detenga un despliegue.
+- **Una sola copia para Claude y Codex:** `.agents/skills` enlaza a `.claude/skills`.
+
+## Alternativas descartadas
+
+- **Solo los plugins.** No conocen el negocio ni las puertas de producción: pstack trae sus propios
+  pasos para abrir y unir un PR, y aquí unir despliega y pide el sí del usuario.
+- **Solo las nuestras, recortadas.** Seguiríamos manteniendo a mano un método de programación.
+- **Copiar las de pstack al repositorio.** Se quedarían viejas y habría que mantenerlas igual.
+
+## Consecuencias
+
+- Cada persona instala los plugins una vez (`docs/development.md`). Sin ellos, las etapas de
+  `odentia-entrega` valen igual.
+- pstack no tiene versión para Codex, y ahí Ponytail sigue la rama `main` de su autor.
+- El chequeo prueba que lo citado existe, no que una skill se abra ni que una regla sea buena.
+- Se revisa si un plugin deja de mantenerse o si chocar con lo nuestro cuesta más de lo que ahorra.
+
+## Referencias
+
+`AGENTS.md` («Primero, la skill»), `.claude/skills/odentia-entrega/SKILL.md`,
+`.claude/checks/skills.test.mjs` y «Herramientas de contexto» de `docs/development.md`.

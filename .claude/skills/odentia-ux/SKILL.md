@@ -23,7 +23,7 @@ Antes de dibujar se lee para quién es: `negocio-gestoria` (tienda, vitrina, Rep
 - Precio, total, entrega, pago, cambios y garantía se ven junto a la acción. No van en un desplegable ni detrás de un enlace.
 - En una página pública hay un solo desplazamiento vertical, el de la página. En la app, cada columna tiene el suyo con `ScrollArea`. Nunca una caja que se desplaza dentro de otra.
 - El celular y la computadora muestran lo mismo, en el mismo orden. Lo principal se ve sin bajar.
-- En el celular no se ocupa espacio de más: filtros y opciones van en una fila que se corre con el dedo, no en varias filas abiertas.
+- En el celular no se ocupa espacio de más: las opciones van en una fila que se corre con el dedo, no en varias filas abiertas. En Despachos, los filtros van en una capa, «Filtros», nunca en una tira (ADR 0259).
 - Tallas, colores y cualquier variante van en una sola fila, a tamaño cómodo y sin apretarlas. La última asoma cortada para que se note que hay más, y la elegida queda a la vista. En computadora, si no entran, una flecha.
 
 **Una acción, una forma**
@@ -36,6 +36,8 @@ Antes de dibujar se lee para quién es: `negocio-gestoria` (tienda, vitrina, Rep
 - Arrastrar nunca es la única forma ni cambia nada por sí solo: abre la confirmación.
 
 **Cómo se ve** (gestorIA, Reparto y la vitrina; en las clínicas mandan `shared/packages/ui` y los colores de su marca)
+
+Rige para lo que se diseña o se rehace. No autoriza a repintar una pantalla que ya está en producción: eso pide su lienzo aprobado.
 
 - Poco por pantalla: una sola cosa destacada (el título o el monto) y el resto en peso normal o gris.
 - Un solo botón de color, con letra blanca; el secundario, gris pálido o con borde fino. Nunca letra negra sobre el color.

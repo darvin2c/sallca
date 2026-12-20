@@ -16,7 +16,7 @@ Vale siempre: con plugins o sin ellos, en Claude o en Codex, y aunque la convers
 3. **Sin lienzo aprobado no se programa** una pantalla o un recorrido que admite más de una forma razonable.
 4. **Nadie revisa lo suyo:** un revisor nuevo lee el diff.
 5. **No se pide el sí sin haber mirado cada pantalla que cambió**, a 1440 y a 390, en sus capturas.
-6. **No se pide el sí con un error propio abierto**, ni con un hallazgo alto de la crítica de UX.
+6. **No se pide el sí con un error propio abierto**, ni sin el informe de `voz-ux` cuando le tocaba, ni con un hallazgo alto suyo abierto.
 7. **Lo que no corrió no pasó.** Se dice qué no se comprobó, sin suavizarlo.
 8. **El repositorio es público.** Un fallo de permisos, de aislamiento o de datos va solo al informe privado y se le avisa al usuario; nunca a un PR, un commit ni un issue. Tampoco van datos de personas reales.
 9. **Ningún mensaje sale a una persona real** y nada real se toca a mano sin permiso: producción, la base, los contenedores de otras sesiones.
@@ -25,9 +25,9 @@ Vale siempre: con plugins o sin ellos, en Claude o en Codex, y aunque la convers
 
 ## Cómo se programa
 
-Programar lo saben los plugins. Ponytail está activo en toda la sesión. pstack se lee del disco, porque la herramienta `Skill` rechaza casi todas sus skills:
+Programar lo saben los plugins. Ponytail está activo en toda la sesión. pstack se lee del disco **antes de buscar en el código**, porque la herramienta `Skill` rechaza casi todas sus skills:
 
-`ls -d ~/.claude/plugins/cache/cursor-plugins/pstack/*/ | tail -1` da `<pstack>`. Se lee primero `<pstack>/docs/harness/claude-code.md` y después solo lo que toca:
+`ls -d ~/.claude/plugins/cache/cursor-plugins/pstack/*/ | sort -V | tail -1` da `<pstack>`. Se lee primero `<pstack>/docs/harness/claude-code.md` y después solo lo que toca:
 
 | El trabajo | Se lee en `<pstack>/skills/` |
 |---|---|
@@ -94,7 +94,7 @@ Solo si el usuario la pide, para una función nueva o un recorrido que cambia y 
 
 ### 2. El lienzo
 
-Con `odentia-ux` y su `references/lienzo.md`. Espera el visto bueno. Si aprueba solo algunas decisiones, se construyen esas y las demás quedan como pendientes.
+Con `odentia-ux` y `.claude/skills/odentia-ux/references/lienzo.md`. Espera el visto bueno. Si aprueba solo algunas decisiones, se construyen esas y las demás quedan como pendientes.
 
 ### 3. Simplificar
 
@@ -173,12 +173,12 @@ Antes: «Lo que el usuario corrigió», abajo. Con todo verde y las pantallas vi
 - `deploy`, `deploy-gestoria` o `deploy-web` en `skipped` o en rojo: no llegó todo, y producción sigue con la versión anterior. Se dice enseguida y se corrige con un PR de arreglo, el único otro que abre la entrega.
 - `deploy` en `success` no basta: si `main` avanzó, la corrida termina bien sin desplegar. Se mira que «Desplegar el commit verificado» haya corrido en un commit que incluya el tuyo.
 - Los pasos a mano de «Al desplegar» se confirman con el usuario antes de tocar producción. La semilla no corre ahí: los precios y lo incluido se cambian en los cuatro planes.
-- Se abren en producción, solo leyendo, las pantallas que cambiaron (`odentia32.com`, `latidia72.com`, `gestoria24.com`). Lo que pide entrar a una cuenta real se dice como no comprobado.
+- Se abren en producción, solo leyendo, las pantallas que cambiaron (`odentia32.com`, `latidia72.com`, `gestoria24.com`). Si una falla, se le dice al usuario enseguida y se corrige antes de cerrar. Lo que pide entrar a una cuenta real se dice como no comprobado.
 
 ### 12. Cerrar
 
 - Apagar `pnpm dev` y la demo (`entorno.sh down <ronda>`), borrar los contenedores propios y devolver lo que las herramientas reescriben. Los de otras sesiones no se tocan.
-- Lo que quedó fuera se informa como pendiente. No se empieza otro PR sin que lo pidan.
+- Lo que quedó fuera va al informe como pendiente y, si la herramienta tiene memoria, también ahí, con las decisiones por tomar y en qué va el lienzo. No se empieza otro PR sin que lo pidan.
 - Informar: el PR unido, el commit desplegado, qué cambia para la persona, qué no se comprobó y qué quedó pendiente.
 
 ## Lo que el usuario corrigió

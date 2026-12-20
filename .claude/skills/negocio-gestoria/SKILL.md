@@ -58,7 +58,7 @@ La matriz de permisos es `gestoria/apps/api/src/permissions.ts`.
 
 ## Lo que ya se rechazó
 
-- Tableros de repartidor por horario, tiras de filtros y pantallas que necesitan explicación.
+- Tableros de repartidor por horario, tiras de filtros en Despachos y pantallas que necesitan explicación.
 - Un chat y un panel que preguntan lo mismo a la vez.
 - Interruptores que se contradicen y listas de pendientes distintas en cada pantalla.
 - Preguntar lo que el sistema puede hacer solo.

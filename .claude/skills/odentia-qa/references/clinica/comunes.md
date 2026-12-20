@@ -378,7 +378,7 @@ No tiene camino en el código.
 
 ## P-COM-26 La copia que recibe otra clínica
 
-**Dónde:** el ZIP de `GET /api/patients/:id/record` (`API/patient-data-requests.ts`), `S/patient-record-copy.ts` y `S/patient-record.ts`. Cargarla en otra odentIA no existe: se sube como PDF.
+**Dónde:** el ZIP de `GET /api/patients/:id/record` (`clinics/apps/api/src/routes/patient-data-requests.ts`), `S/patient-record-copy.ts` y `S/patient-record.ts`. Cargarla en otra odentIA no existe: se sube como PDF.
 
 - [ ] Con solo la copia, un odontólogo de otra clínica sabe antes de tocar a la persona: alergias y su estado, ASA, medicación de riesgo, embarazo y quién decide si es menor.
 - [ ] Sabe qué está a medias, qué se indicó y no se hizo, y qué control o examen tocaba.

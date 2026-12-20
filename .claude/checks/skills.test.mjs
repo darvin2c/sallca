@@ -5,6 +5,7 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs"
+import { dirname, join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 
@@ -22,16 +23,28 @@ const AGENTS = readdirSync(".claude/agents").map((file) => file.replace(/\.md$/,
 
 const ROOTS =
   /^(clinics|gestoria|shared|admin|docs|scripts|infra|patches|\.claude|\.agents|\.github)\//
+// Desde la carpeta del archivo que cita: `apps/api/src/…` en gestoria/AGENTS.md. Las que empiezan
+// en `src/` no se comprueban, porque no dicen de qué paquete son.
+const NEARBY = /^((apps|packages)\/[^/]+|references)\/./
 const NOT_A_FILE = /[*<>…{}$|]|\.env|\.local\./
 
-/** Las rutas citadas entre comillas invertidas, desde la raíz o con la abreviatura del archivo. */
-export function citedPaths(text) {
+const above = (file) => {
+  const dir = dirname(file)
+  return dir === "." ? [dir] : [dir, ...above(dir)]
+}
+const exists = (from, path) =>
+  ROOTS.test(path) ? existsSync(path) : above(from).some((dir) => existsSync(join(dir, path)))
+
+/** Las rutas citadas entre comillas invertidas, enteras o con la abreviatura del archivo. */
+function citedPaths(text) {
   const short = new Map([...text.matchAll(/`([A-Z]{1,3})` = `([^`]+)`/g)].map((m) => [m[1], m[2]]))
   const found = []
   for (const [, cited] of text.matchAll(/`([^`\s]+)`/g)) {
     const [, key, rest] = cited.match(/^([A-Z]{1,3})\/(.+)$/) ?? []
     const path = short.has(key) ? `${short.get(key).replace(/\/$/, "")}/${rest}` : cited
-    if (!ROOTS.test(path) || NOT_A_FILE.test(path)) continue
+    // Una abreviatura que el archivo no define tampoco lleva a ningún lado.
+    const undefinedKey = key && !short.has(key) && /\.[a-z]+$/.test(rest)
+    if (NOT_A_FILE.test(path) || !(ROOTS.test(path) || NEARBY.test(path) || undefinedKey)) continue
     found.push({ cited, path: path.replace(/:\d+(-\d+)?$/, "") })
   }
   return found
@@ -40,7 +53,7 @@ export function citedPaths(text) {
 test("los archivos que se citan existen", () => {
   const dead = TEXTS.flatMap((file) =>
     citedPaths(read(file))
-      .filter(({ path }) => !existsSync(path))
+      .filter(({ path }) => !exists(file, path))
       .map(({ cited }) => `${file}: \`${cited}\``),
   )
   assert.deepEqual(dead, [], "Corrige la ruta o quita la línea si lo que describe ya no existe")

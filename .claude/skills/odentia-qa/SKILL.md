@@ -97,7 +97,7 @@ Una ronda que deja solo la lista de problemas obliga a otra pasada antes de prog
 2. **La propuesta** de cada entrega, en palabras de la persona. Si cambia una pantalla, la arma diseño UX con los pasos contados.
 3. **La revisión de la propuesta:** desarrollo, y clínica si toca lo clínico, la revisan continuando su mismo subagente, sin voces nuevas («La propuesta», en `mesa.md`). Lo que resulte grande se separa en su propia entrega.
 4. **El acta** de cada entrega, con el formato de `mesa.md`.
-5. **El lienzo:** si la entrega cambia una pantalla o un recorrido, el antes (captura real) y el después, con `references/lienzo.md` de `odentia-ux`. El usuario decide viendo la pantalla, no leyéndola.
+5. **El lienzo:** si la entrega cambia una pantalla o un recorrido, el antes (captura real) y el después, con `.claude/skills/odentia-ux/references/lienzo.md`. El usuario decide viendo la pantalla, no leyéndola.
 6. **Las decisiones** de producto, todas juntas, cada una con su recomendación.
 
 Con eso, `odentia-entrega` programa sin otra mesa. Si una entrega no quedó lista, se dice qué le falta.

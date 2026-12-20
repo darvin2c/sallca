@@ -27,7 +27,7 @@
 //   servidor, no de todo.
 // Las pruebas que leen el repositorio entero no van aquí: van en el job `arquitectura`.
 import { execFileSync } from "node:child_process"
-import { appendFileSync } from "node:fs"
+import { appendFileSync, readdirSync } from "node:fs"
 
 const SHA = process.env.SHA || "HEAD"
 const BASE = baseDelCambio()
@@ -378,7 +378,9 @@ function comprobarReglas() {
 // chocar al unirse, y una ruta vieja en un texto no frena un despliegue.
 function comprobarSkills() {
   try {
-    execFileSync(process.execPath, ["--test", ".claude/checks/skills.test.mjs"], {
+    const carpeta = ".claude/checks"
+    const chequeos = readdirSync(carpeta).filter((archivo) => archivo.endsWith(".test.mjs"))
+    execFileSync(process.execPath, ["--test", ...chequeos.map((c) => `${carpeta}/${c}`)], {
       stdio: "inherit",
     })
   } catch {
