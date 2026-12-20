@@ -37,7 +37,9 @@ Lo demás de pstack se lee del disco, en `<pstack>/skills/`, porque la herramien
 
 Si debajo hay un comando y no el recorrido, tu herramienta no lo corre al abrir la skill: se corre a mano, `node .claude/skills/odentia-entrega/scripts/recorrido.mjs`. Sin pstack (en Codex no hay), las etapas valen igual: se hace lo mínimo que reutiliza lo existente y un error se reproduce antes de tocarlo.
 
-!`node "${CLAUDE_SKILL_DIR}/scripts/recorrido.mjs"`
+!`node "${CLAUDE_SKILL_DIR}/scripts/recorrido.mjs" || echo "El recorrido de pstack no se pudo leer: sigue con las etapas."`
+
+De ese recorrido no se hace aquí: delegar el código de un cambio de un solo hilo, `arena` (aunque diga que es obligatorio), los modelos que nombra ni «Opening a PR».
 
 ## El gasto
 

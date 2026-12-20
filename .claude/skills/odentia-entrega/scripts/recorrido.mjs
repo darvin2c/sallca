@@ -8,13 +8,19 @@ import { join } from "node:path"
 
 function recorrido() {
   const config = process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude")
-  // La versión instalada la dice Claude; en la caché pueden quedar carpetas de versiones viejas.
+  // Claude anota una instalación por proyecto: vale la de la versión fijada aquí y, si no está, la
+  // más reciente. En la caché pueden quedar carpetas de versiones viejas.
+  const settings = JSON.parse(
+    readFileSync(new URL("../../../settings.json", import.meta.url), "utf8"),
+  )
+  const pinned = settings.extraKnownMarketplaces["cursor-plugins"].source.ref
   const { plugins } = JSON.parse(
     readFileSync(join(config, "plugins/installed_plugins.json"), "utf8"),
   )
-  const [{ installPath }] = plugins["pstack@cursor-plugins"].toSorted((a, b) =>
+  const installs = plugins["pstack@cursor-plugins"].toSorted((a, b) =>
     b.lastUpdated.localeCompare(a.lastUpdated),
   )
+  const { installPath } = installs.find((i) => i.gitCommitSha === pinned) ?? installs[0]
   const playbook = (name) =>
     readFileSync(join(installPath, "skills/poteto-mode/playbooks", `${name}.md`), "utf8").trim()
   return `${playbook("feature")}\n\n${playbook("bug-fix")}\n\n\`<pstack>\` es ${installPath}`
