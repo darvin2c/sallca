@@ -20,6 +20,17 @@ interface CatalogPrice {
   } | null
 }
 
+interface CatalogPhoto {
+  thumbnail: string
+  storefront: string
+}
+
+/** Una talla de un color en la tarjeta: con su id se agrega sin abrir la ficha. */
+export type CatalogVariant = Pick<
+  Showcase["product"]["variants"][number],
+  "id" | "color" | "size" | "priceCents" | "listCents" | "available" | "left"
+>
+
 export interface CatalogProduct extends CatalogPrice {
   id: string
   slug: string
@@ -33,10 +44,12 @@ export interface CatalogProduct extends CatalogPrice {
   sizePrices?: (CatalogPrice & { size: string })[]
   available: boolean
   arrivedToday?: boolean
-  colors: Showcase["product"]["colors"]
+  /** `photo`: la de ese color; null si no tiene una propia (nunca la de otro color). */
+  colors: (Showcase["product"]["colors"][number] & { photo: CatalogPhoto | null })[]
+  variants: CatalogVariant[]
   sizes: string[]
   allSizes?: string[]
-  photo: { thumbnail: string; storefront: string } | null
+  photo: CatalogPhoto | null
 }
 
 export interface Catalog {

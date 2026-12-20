@@ -25,6 +25,7 @@ let db: TestDb
 let app: ReturnType<typeof createApp>
 let limited: ReturnType<typeof createApp>
 let token = ""
+let negra39Id = ""
 
 async function call(method: string, path: string, body?: unknown) {
   const response = await app.request(`${SERVER}${path}`, {
@@ -102,6 +103,7 @@ beforeAll(async () => {
   const negra39 = (detail.json.product.variants as Json[]).find(
     (v) => v.optionValues.join() === "negra,39",
   )!
+  negra39Id = negra39.id
   await call("POST", `/api/stores/${storeId}/variants/${negra39.id}/movements`, {
     kind: "entry",
     quantity: 7,
@@ -138,6 +140,23 @@ describe("el catálogo público", () => {
         sizes: ["39"],
         photo: null,
       }),
+    ])
+    // Cada talla de cada color, para elegirla en la tarjeta: sin el stock, solo «quedan» si son pocas.
+    const [item] = catalog.products as Json[]
+    expect(item!.variants).toHaveLength(4)
+    expect(item!.variants.find((v: Json) => v.id === negra39Id)).toEqual({
+      id: negra39Id,
+      color: "negra",
+      size: "39",
+      priceCents: 12900,
+      listCents: 12900,
+      available: true,
+      left: null,
+    })
+    expect(item!.variants.filter((v: Json) => v.available)).toHaveLength(1)
+    expect(item!.colors.map((c: Json) => [c.value, c.photo])).toEqual([
+      ["blanca", null],
+      ["negra", null],
     ])
     for (const secret of ["minPriceCents", '"stock":', "barcode", '"sku"', "u-rosa"])
       expect(text, secret).not.toContain(secret)

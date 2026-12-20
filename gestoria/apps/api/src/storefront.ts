@@ -285,6 +285,10 @@ export async function storefrontStoreIn(
   }
 }
 
+/** «Quedan pocas»: cuántas, solo si son pocas; null si hay más o se vende sin stock. */
+const fewLeft = (v: { stock: number; sellsWithoutStock: boolean }) =>
+  !v.sellsWithoutStock && v.stock > 0 && v.stock <= FEW ? v.stock : null
+
 /** La página del producto, dentro de la tienda (`db` ya filtra por ella). */
 export async function showcaseIn(
   db: Db,
@@ -312,7 +316,7 @@ export async function showcaseIn(
       priceCents: price,
       listCents: v.pricing.listUnitCents,
       available,
-      left: !v.sellsWithoutStock && v.stock > 0 && v.stock <= FEW ? v.stock : null,
+      left: fewLeft(v),
       promotion:
         v.promotion && offer
           ? {
@@ -505,6 +509,12 @@ interface CatalogPrice {
   } | null
 }
 
+/** Una variante en la tarjeta de la portada. */
+export type CatalogVariant = Pick<
+  ShowcaseVariant,
+  "id" | "color" | "size" | "priceCents" | "listCents" | "available" | "left"
+>
+
 /** Un producto en la portada del catálogo: lo justo para mostrarlo, buscarlo y filtrarlo. */
 export interface CatalogProduct extends CatalogPrice {
   id: string
@@ -521,7 +531,18 @@ export interface CatalogProduct extends CatalogPrice {
   sizePrices?: (CatalogPrice & { size: string })[]
   available: boolean
   arrivedToday?: boolean
-  colors: { value: string; hex: string | null; hex2: string | null }[]
+  /** `photo`: la que eligió la tienda para ese color o una marcada de él; null si no hay ninguna. */
+  colors: {
+    value: string
+    hex: string | null
+    hex2: string | null
+    photo: { thumbnail: string; storefront: string } | null
+  }[]
+  /**
+   * Lo que se elige en la tarjeta sin abrir la ficha: cada talla de cada color, con la misma cuenta
+   * del pedido y sin decir el stock (solo «quedan», hasta 3).
+   */
+  variants: CatalogVariant[]
   /** Las tallas que se pueden pedir; vacío si el producto no va por talla. */
   sizes: string[]
   /** Todas las tallas de la opción (incluidas las agotadas, para tacharlas en la historia). */
@@ -601,7 +622,9 @@ async function catalogIn(
     ids.length && storage
       ? await db
           .select({
+            id: productPhoto.id,
             productId: productPhoto.productId,
+            colorId: productPhoto.colorId,
             objectKey: productPhoto.objectKey,
             cutout: productPhoto.cutout,
             cutoutId: productPhoto.cutoutId,
@@ -616,9 +639,13 @@ async function catalogIn(
           )
           .orderBy(asc(productPhoto.position), asc(productPhoto.createdAt))
       : []
-  const firstPhoto = new Map<string, (typeof photos)[number]>()
-  for (const photo of photos)
-    if (!firstPhoto.has(photo.productId)) firstPhoto.set(photo.productId, photo)
+  const photosBy = Map.groupBy(photos, (photo) => photo.productId)
+  const signed = async (photo: (typeof photos)[number] | undefined) => {
+    if (!photo) return null
+    const sign = (copy: "thumbnail" | "storefront") =>
+      storage!.signedUrl(copyKey(photo.objectKey!, copy, photo), seconds)
+    return { thumbnail: await sign("thumbnail"), storefront: await sign("storefront") }
+  }
 
   const products = await Promise.all(
     rows.map(async (row): Promise<CatalogProduct | null> => {
@@ -667,6 +694,8 @@ async function catalogIn(
       }
       const price = priceOf(orderable.length ? orderable : variants)
       const sizeIndex = sizeOptionOf(row)
+      // La opción que se elige en la ficha (talla, capacidad, mate o brillante…), como `showcaseIn`.
+      const choiceIndex = row.options.findIndex((_, i) => i !== row.colorOption)
       const bySize = Map.groupBy(orderable, (v) => v.optionValues[sizeIndex])
       const sizes = sizeIndex < 0 ? [] : row.options[sizeIndex]!.values.filter((s) => bySize.has(s))
       const variesBySize =
@@ -682,9 +711,7 @@ async function catalogIn(
           ? sizes.map((size) => ({ size, ...priceOf(bySize.get(size)!) }))
           : undefined
       const stock = variants.reduce((n, v) => n + v.stock, 0)
-      const photo = firstPhoto.get(row.id)
-      const sign = (copy: "thumbnail" | "storefront") =>
-        storage!.signedUrl(copyKey(photo!.objectKey!, copy, photo!), seconds)
+      const mine = photosBy.get(row.id) ?? []
       const colorValues =
         row.colorOption === null ? [] : (row.options[row.colorOption]?.values ?? [])
       return {
@@ -700,19 +727,37 @@ async function catalogIn(
         sizePrices,
         available: orderable.length > 0,
         arrivedToday: dayFmt.format(row.createdAt) === today,
-        colors: colorValues.map((value) => {
-          const look = looks.find(
-            (l) =>
-              l.productId === row.id &&
-              l.value.localeCompare(value, "es", { sensitivity: "base" }) === 0,
-          )
-          return { value, hex: look?.hex ?? null, hex2: look?.hex2 ?? null }
-        }),
+        colors: await Promise.all(
+          colorValues.map(async (value) => {
+            const look = looks.find(
+              (l) =>
+                l.productId === row.id &&
+                l.value.localeCompare(value, "es", { sensitivity: "base" }) === 0,
+            )
+            // Nunca la de otro color: sin foto propia, la tarjeta muestra su muestra de color.
+            const own = look
+              ? (mine.find((p) => p.id === look.photoId) ?? mine.find((p) => p.colorId === look.id))
+              : undefined
+            return {
+              value,
+              hex: look?.hex ?? null,
+              hex2: look?.hex2 ?? null,
+              photo: await signed(own),
+            }
+          }),
+        ),
+        variants: variants.map((v) => ({
+          id: v.id,
+          color: row.colorOption === null ? null : (v.optionValues[row.colorOption] ?? null),
+          size: choiceIndex < 0 ? null : (v.optionValues[choiceIndex] ?? null),
+          priceCents: v.priceCents,
+          listCents: v.pricing.listUnitCents,
+          available: v.available,
+          left: fewLeft(v),
+        })),
         sizes,
         allSizes: sizeIndex < 0 ? [] : row.options[sizeIndex]!.values,
-        photo: photo
-          ? { thumbnail: await sign("thumbnail"), storefront: await sign("storefront") }
-          : null,
+        photo: await signed(mine[0]),
       }
     }),
   )
