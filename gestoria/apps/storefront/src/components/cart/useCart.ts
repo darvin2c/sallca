@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { leaveArrival, onArrival, openArrival } from "../../lib/arrival"
 import {
   addLine,
   type CartDelivery,
@@ -221,6 +222,35 @@ export function useCart(link: string) {
     [],
   )
 
+  // Va en la misma fila que los cambios: si su primer toque es «Comprar ahora», primero se sabe de
+  // quién es la compra y después se agrega ahí.
+  useEffect(() => {
+    let stop = () => {}
+    const open = (token: string) => {
+      void enqueue(async () => {
+        const result = await openArrival(token)
+        if (result === "unavailable") return
+        await read().catch(() => {})
+        const expired = result === "spent"
+        // Volvió a tocar un botón que ya usó aquí: la sesión sigue y no hay nada que decirle.
+        if (expired && latest.current?.cart.person) return
+        window.dispatchEvent(new CustomEvent(EVENTS.person, { detail: { store: link, expired } }))
+      })
+    }
+    stop = onArrival(open)
+    return () => stop()
+  }, [enqueue, link, read])
+
+  const leave = useCallback(
+    () =>
+      enqueue(async () => {
+        if (!(await leaveArrival())) return
+        await read().catch(() => {})
+        window.dispatchEvent(new CustomEvent(EVENTS.person, { detail: { store: link } }))
+      }),
+    [enqueue, link, read],
+  )
+
   useEffect(() => {
     void refresh()
     const back = () => {
@@ -258,6 +288,7 @@ export function useCart(link: string) {
     busy,
     problem,
     lastProblem,
+    leave,
     clearProblem: useCallback(() => {
       lastProblem.current = null
       setProblem(null)

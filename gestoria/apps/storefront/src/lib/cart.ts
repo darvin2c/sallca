@@ -113,6 +113,8 @@ export interface Cart {
   state: "ordered" | "editing"
   /** Llegó desde su chat de WhatsApp con la tienda. */
   fromWhatsapp?: boolean
+  /** De quién es, si llegó con el enlace de su WhatsApp. */
+  person?: { name: string | null; phone: string | null } | null
   currency: string
   lines: CartLineView[]
   subtotalCents?: number | null

@@ -6,7 +6,7 @@
 import type { APIContext } from "astro"
 import { type CartKey, cartKeyOf, readHeldCart, save } from "./cart-proxy"
 import { API_ORIGIN, withVisitor } from "./origin"
-import { CHAT_COOKIE, CHAT_COOKIE_OPTIONS, CHAT_SECRET } from "./private-chat"
+import { CHAT_SECRET, dropSession, readSession, saveSession } from "./private-chat"
 import { storeOf } from "./store"
 
 /** Con 1000 caracteres alcanza de sobra. */
@@ -100,6 +100,21 @@ export async function writeWebChat(
   if (!link) return noStore()
   const body = await bodyOf(context)
   if (typeof body !== "string") return body
+  // Quien llegó desde su WhatsApp abre su chat tal cual, sin mensaje escrito.
+  const session = action === "whatsapp" ? readSession(context, local) : null
+  if (session)
+    try {
+      const { response, data } = await call(
+        send,
+        `/public/stores/${link}/chat/whatsapp`,
+        session,
+        "{}",
+      )
+      if (response.status !== 401) return reply(response.status, data)
+      dropSession(context, local)
+    } catch {
+      return unavailable()
+    }
   const post = (cart: CartKey) =>
     call(send, `/public/stores/${link}/carts/${cart.id}/${action}`, cart.key, body)
   try {
@@ -132,8 +147,8 @@ export async function writePrivateChat(
   const body = await bodyOf(context)
   if (typeof body !== "string") return body
   const ended = () => failed(401, "CHAT_SESSION_ENDED", "Tu acceso a la conversación terminó.")
-  const session = context.cookies.get(CHAT_COOKIE)?.value
-  if (!session || !CHAT_SECRET.test(session)) return ended()
+  const session = readSession(context, local)
+  if (!session) return ended()
   try {
     const { response, data } = await call(
       send,
@@ -141,7 +156,7 @@ export async function writePrivateChat(
       session,
       body,
     )
-    if (response.status === 401) context.cookies.delete(CHAT_COOKIE, CHAT_COOKIE_OPTIONS)
+    if (response.status === 401) dropSession(context, local)
     return reply(response.status, data)
   } catch {
     return unavailable()
@@ -161,16 +176,65 @@ export async function readPrivateChat(
   const link = storeOf(context.url.hostname, local)
   if (!link) return noStore()
   const none = () => reply(200, { private: false })
-  const session = context.cookies.get(CHAT_COOKIE)?.value
-  if (!session || !CHAT_SECRET.test(session)) return none()
+  const session = readSession(context, local)
+  if (!session) return none()
   try {
     const { response, data } = await call(send, `/public/stores/${link}/chat/history`, session)
     if (response.status === 401) {
-      context.cookies.delete(CHAT_COOKIE, CHAT_COOKIE_OPTIONS)
+      dropSession(context, local)
       return none()
     }
     return response.ok ? reply(200, { private: true, ...data }) : reply(response.status, data)
   } catch {
     return unavailable()
   }
+}
+
+/**
+ * Canjea el enlace de «Ver en la tienda» con el primer toque de la clienta en la página (abrirla o
+ * previsualizarla no lo gasta). Lo que este navegador ya llevaba elegido viaja con él: queda en la
+ * misma compra.
+ */
+export async function openPersonalLink(
+  context: Context,
+  local: boolean,
+  send: typeof fetch = fetch,
+): Promise<Response> {
+  send = withVisitor(send, context.request)
+  const link = storeOf(context.url.hostname, local)
+  if (!link) return noStore()
+  const body = await bodyOf(context)
+  if (typeof body !== "string") return body
+  const spent = () => failed(410, "CHAT_LINK_SPENT", "Este enlace ya se usó o venció.")
+  let token: unknown
+  try {
+    token = (JSON.parse(body) as { token?: unknown } | null)?.token
+  } catch {
+    return spent()
+  }
+  if (typeof token !== "string" || !CHAT_SECRET.test(token)) return spent()
+  try {
+    const { response, data } = await call(
+      send,
+      `/public/stores/${link}/chat/sessions`,
+      "",
+      JSON.stringify({ token, cart: readHeldCart(context, local) }),
+    )
+    if (!response.ok) return reply(response.status, data)
+    const { session, maxAgeSeconds } = data as { session?: string; maxAgeSeconds?: number }
+    if (!session || !CHAT_SECRET.test(session) || !maxAgeSeconds) return unavailable()
+    saveSession(context, session, maxAgeSeconds, local)
+    return reply(200, { open: true })
+  } catch {
+    return unavailable()
+  }
+}
+
+/** «¿No eres tú?»: este navegador deja esa compra y vuelve a la suya. */
+export async function leavePersonalLink(context: Context, local: boolean): Promise<Response> {
+  if (!storeOf(context.url.hostname, local)) return noStore()
+  const body = await bodyOf(context)
+  if (typeof body !== "string") return body
+  dropSession(context, local)
+  return reply(200, { open: false })
 }

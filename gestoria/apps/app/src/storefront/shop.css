@@ -1338,6 +1338,14 @@
   color: var(--okink);
   font-size: 15px;
 }
+.sh-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0 0 12px;
+  font-size: 14px;
+}
 .sh .sh-order > .gratis {
   margin: 12px 0 0;
   padding: 0;

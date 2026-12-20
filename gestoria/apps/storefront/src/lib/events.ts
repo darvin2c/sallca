@@ -19,6 +19,8 @@ export const EVENTS = {
   cartState: "gestoria:storefront:cart-state",
   cartLive: "gestoria:storefront:cart-live",
   ready: "gestoria:storefront:ready",
+  /** Cambió de quién es la compra: llegó desde su WhatsApp o dijo que no es ella. */
+  person: "gestoria:storefront:person",
 } as const
 
 export interface AddDetail {

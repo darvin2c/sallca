@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from "react"
+import { localPhone } from "../../lib/arrival"
 import {
   type CartDelivery,
   type CartLineView,
@@ -458,6 +459,8 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
 
   // Sincronizar formulario de entrega con el borrador o lo que ya guardó el carrito, sin pisar una edición abierta.
   const deliveryKey = JSON.stringify(data?.delivery ?? null)
+  const person = data?.person ?? null
+  const personKey = person ? `${person.name}|${person.phone}` : ""
   const deliveryOptionsKey = options
     ? `${options.deliveries.map((d) => d.id).join(",")}|${options.days?.map((d) => d.date).join(",") ?? ""}`
     : ""
@@ -467,7 +470,13 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     const orderable = options.deliveries.filter((d) => d.orderable)
     const saved = data?.delivery
     const draft = readDraft(link)
-    const base = draft ?? saved ?? EMPTY_DELIVERY
+    // Llegó desde su WhatsApp: su nombre y su número ya se saben; los puede cambiar.
+    const base = draft ??
+      saved ?? {
+        ...EMPTY_DELIVERY,
+        customerName: person?.name ?? "",
+        customerPhone: localPhone(person?.phone),
+      }
     const chosenMethod = orderable.find((d) => d.id === base.deliveryMethodId) ?? orderable[0]
     // El distrito o la zona los elige ella: sin elegir, no se cotiza ni se promete un envío.
     // Un borrador con un lugar que la tienda ya no tiene se vuelve a elegir.
@@ -523,7 +532,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       deliverOn: defaultDay,
       slot: defaultSlot,
     })
-  }, [link, deliveryKey, deliveryOptionsKey])
+  }, [link, deliveryKey, deliveryOptionsKey, personKey])
 
   // Pedir al servidor (`POST /api/cart/quote`) la cotización cuando cambia método, distrito o zona antes de guardar la entrega.
   const orderableDeliveries = options?.deliveries.filter((d) => d.orderable) ?? []
@@ -1307,6 +1316,14 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       </div>
     ) : null
 
+  /** El enlace lo abrió otra persona: se queda con lo suyo y no con los datos de quien lo recibió. */
+  const notMe = async () => {
+    keepDraft(link, null)
+    setEditingDelivery(false)
+    setForm(EMPTY_DELIVERY)
+    await cart.leave()
+  }
+
   const receipt = (
     <section
       className={pending ? "sh-order named" : "sh-order"}
@@ -1317,6 +1334,16 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
           <h2>{pending ? `Pedido ${pending.code}` : "Tu pedido"}</h2>
           {pending ? <b>{expired ? "El separado venció" : "Por pagar"}</b> : null}
         </div>
+        {person ? (
+          <p className="sh-person">
+            <span>
+              Compras como <b>{person.name ?? maskPhone(person.phone ?? "")}</b>, por tu WhatsApp
+            </span>
+            <button type="button" className="sh-link" onClick={() => void notMe()}>
+              No soy yo
+            </button>
+          </p>
+        ) : null}
         {items}
         {pending ? null : (
           <a className="sh-link sh-add" href="/">

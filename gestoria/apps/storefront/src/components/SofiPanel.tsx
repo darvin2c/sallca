@@ -25,7 +25,8 @@ interface Draft {
 }
 interface Private {
   private: true
-  code: string | null
+  /** Con el enlace del pago ve la conversación completa; desde la tienda, solo lo de la web. */
+  full: boolean
   whatsapp: string | null
   messages: Message[]
 }
@@ -181,9 +182,11 @@ export function SofiPanel({
         const own = await read("/api/chat/private")
         if (own?.private) {
           setMine(own as Private)
+          setStatus("")
           setView({ status: "ready", messages: (own as Private).messages })
         } else {
           if (own?.private !== false) throw new Error()
+          setMine(null)
           const data = (await read("/api/chat")) as View
           if (held.current) saveWebDraft(link, held.current)
           else {
@@ -201,6 +204,24 @@ export function SofiPanel({
     })()
     return () => controller.abort()
   }, [chat, link])
+
+  // Llegó desde su WhatsApp (o dijo que no es ella): lo hablado es de otra persona.
+  useEffect(() => {
+    const changed = (event: Event) => {
+      const detail = (event as CustomEvent<{ store?: string; expired?: boolean }>).detail
+      if (detail?.store !== link) return
+      if (detail.expired) {
+        setNote(
+          "Este enlace ya venció. Abre el último que te mandé por WhatsApp para ver tu compra.",
+        )
+        return
+      }
+      setView({ status: "ready", messages: [] })
+      setChat("loading")
+    }
+    window.addEventListener(EVENTS.person, changed)
+    return () => window.removeEventListener(EVENTS.person, changed)
+  }, [link])
 
   const deliver = async (draft: Draft, tries = 0) => {
     setBusy(true)
@@ -288,11 +309,8 @@ export function SofiPanel({
 
   const follow = async () => {
     if (mine) {
-      const digits = mine.whatsapp?.replace(/\D/g, "") ?? ""
-      const greeting = mine.code
-        ? `Hola, sigo con mi pedido ${mine.code}.`
-        : "Hola, sigo con nuestra conversación."
-      window.location.assign(`https://wa.me/${digits}?text=${encodeURIComponent(greeting)}`)
+      // Vuelve a su chat: no hace falta contarle a Sofi lo que ya sabe.
+      window.location.assign(`https://wa.me/${mine.whatsapp?.replace(/\D/g, "") ?? ""}`)
       return
     }
     if (request("whatsapp", { store: link })) return
@@ -330,7 +348,7 @@ export function SofiPanel({
               {talking ? (
                 <div className="sh-talk-top">
                   <span>
-                    {mine ? "Tu misma conversación de WhatsApp" : "Tu conversación con Sofi"}
+                    {mine?.full ? "Tu misma conversación de WhatsApp" : "Tu conversación con Sofi"}
                   </span>
                   <button
                     type="button"

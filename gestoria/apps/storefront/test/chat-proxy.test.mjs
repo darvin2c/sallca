@@ -13,7 +13,15 @@ registerHooks({
     return next(/^\.\/[a-z-]+$/.test(specifier) ? `${specifier}.ts` : specifier, context)
   },
 })
-const { readPrivateChat, readWebChat, writePrivateChat, writeWebChat } = await import("../src/lib/chat-proxy.ts")
+const {
+  leavePersonalLink,
+  openPersonalLink,
+  readPrivateChat,
+  readWebChat,
+  writePrivateChat,
+  writeWebChat,
+} = await import("../src/lib/chat-proxy.ts")
+const { readCart, writeCart } = await import("../src/lib/cart-proxy.ts")
 
 const ORIGIN = "https://rosa.gestoria24.com"
 const ID = "3f1b2c44-9a1e-4c3b-8d2a-6f7e8a9b0c1d"
@@ -52,10 +60,7 @@ function apiOf(...answers) {
 
 test("sin carrito abre uno, guarda su clave y nunca la entrega a la página", async () => {
   const context = contextOf()
-  const api = apiOf(
-    [201, { key: KEY, cart: { id: ID } }],
-    [200, { status: "ready", messages: [] }],
-  )
+  const api = apiOf([201, { key: KEY, cart: { id: ID } }], [200, { status: "ready", messages: [] }])
   const response = await writeWebChat(context, "messages", false, api.send)
   assert.equal(response.status, 200)
   assert.equal(context.jar.get("__Host-gestoria_cart"), `${ID}.${KEY}`)
@@ -116,4 +121,62 @@ test("el panel lee la conversación privada solo con su sesión; sin ella conver
   const ended = contextOf({ cookies: { "__Host-gestoria_chat": SESSION } })
   assert.deepEqual(await (await readPrivateChat(ended, false, api.send)).json(), { private: false })
   assert.equal(ended.jar.has("__Host-gestoria_chat"), false)
+})
+
+test("el enlace de «Ver en la tienda» se canjea con lo que ya llevaba y deja su sesión", async () => {
+  const context = contextOf({
+    cookies: { "__Host-gestoria_cart": `${ID}.${KEY}` },
+    body: JSON.stringify({ token: "t".repeat(43) }),
+  })
+  const api = apiOf([200, { session: SESSION, maxAgeSeconds: 60 }])
+  const response = await openPersonalLink(context, false, api.send)
+  assert.equal(response.status, 200)
+  assert.deepEqual(JSON.parse(api.calls[0].body), {
+    token: "t".repeat(43),
+    cart: { id: ID, key: KEY },
+  })
+  assert.equal(context.jar.get("__Host-gestoria_chat"), SESSION)
+  assert.ok(!(await response.text()).includes(SESSION))
+})
+
+test("otra web no canjea el enlace y uno mal escrito no llega a la tienda", async () => {
+  const api = apiOf()
+  const body = JSON.stringify({ token: "t".repeat(43) })
+  const other = contextOf({ origin: "https://otra.example", body })
+  assert.equal((await openPersonalLink(other, false, api.send)).status, 403)
+  const bad = contextOf({ body: JSON.stringify({ token: "corto" }) })
+  assert.equal((await openPersonalLink(bad, false, api.send)).status, 410)
+  assert.equal(api.calls.length, 0)
+})
+
+test("con sesión el pedido es el de su conversación; si terminó, vuelve al de este navegador", async () => {
+  const cookies = { "__Host-gestoria_chat": SESSION, "__Host-gestoria_cart": `${ID}.${KEY}` }
+  const open = contextOf({ cookies, body: JSON.stringify({ version: 1, lines: [] }) })
+  const api = apiOf([200, { cart: { id: "otro" } }], [200, { cart: { id: "otro" } }])
+  await readCart(open, false, api.send)
+  await writeCart(open, "lines", false, api.send)
+  assert.deepEqual(
+    api.calls.map((c) => [c.path, c.key]),
+    [
+      ["/public/stores/rosa/carts/chat", `Bearer ${SESSION}`],
+      ["/public/stores/rosa/carts/chat/lines", `Bearer ${SESSION}`],
+    ],
+  )
+  assert.equal(open.jar.get("__Host-gestoria_cart"), `${ID}.${KEY}`)
+
+  const ended = contextOf({ cookies })
+  const later = apiOf([401, { error: { code: "CHAT_SESSION_ENDED" } }], [200, { cart: { id: ID } }])
+  assert.equal((await readCart(ended, false, later.send)).status, 200)
+  assert.equal(ended.jar.has("__Host-gestoria_chat"), false)
+  assert.equal(later.calls[1].path, `/public/stores/rosa/carts/${ID}`)
+})
+
+test("«No soy yo» olvida la sesión y conserva lo de este navegador", async () => {
+  const context = contextOf({
+    cookies: { "__Host-gestoria_chat": SESSION, "__Host-gestoria_cart": `${ID}.${KEY}` },
+    body: "{}",
+  })
+  assert.equal((await leavePersonalLink(context, false)).status, 200)
+  assert.equal(context.jar.has("__Host-gestoria_chat"), false)
+  assert.equal(context.jar.get("__Host-gestoria_cart"), `${ID}.${KEY}`)
 })
