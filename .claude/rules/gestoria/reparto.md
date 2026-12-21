@@ -42,7 +42,7 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   pedido la monta, no la repite. Esa página va con `noindex`, fuera del mapa del sitio y sin dar
   su dirección a otros.
 - Mientras va en camino, esa página muestra a Sofi en su moto (`gestoria/apps/web/src/scripts/courier-scooter.ts`, ADR
-  0252) con el color de la tienda (`lib/sofi-palette.ts`; sin color, el naranja). Es un adorno:
+  0252) con el color de la tienda (`lib/sofi-palette.ts`; sin color, el verde de `@gestoria/sofi`). Es un adorno:
   three.js se carga solo entonces y, sin WebGL o si falla, no se muestra y el seguimiento sigue
   igual. Quieta con «reducir movimiento», no dibuja sin verse y suelta el contexto al quitarse.
 - Los correos de la cuenta que pide la app abren la app (ADR 0252): con `x-courier-app: 1`, solo la

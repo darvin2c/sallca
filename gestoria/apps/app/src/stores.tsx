@@ -77,6 +77,7 @@ import { HelpMenuItem, StoreHelpButton } from "./help"
 import { accountToken, authClient, forgetToken, forgetUser } from "./lib/account"
 import { ApiError, api, type Me, type MyStore, type MySupportState, ROLES } from "./lib/api"
 import { ARGOS_KEY, type ArgosView } from "./lib/argos"
+import { cameFromList } from "./lib/back-to-list"
 import { LINK_DOMAIN } from "./lib/brand"
 import {
   markSelectorSeen,
@@ -450,18 +451,27 @@ export function Shell({
  * «dentro»: en el celular ocupa toda la pantalla, sin la barra de abajo, y se sale con la flecha
  * junto al título (lienzo «gestorIA en verde WhatsApp», 19 dic 2026).
  */
-export const isInsideScreen = (pathname: string) => !/^\/s\/[^/]+\/([a-z-]+|catalog\/inventory)\/?$/.test(pathname)
+export const isInsideScreen = (pathname: string) =>
+  !/^\/s\/[^/]+\/([a-z-]+|catalog\/inventory)\/?$/.test(pathname)
 
 /** En el celular, abajo: lo de todos los días a un toque; «Más» abre el menú entero de siempre. */
 function BottomNav({ items, pathname }: { items: AppShellNavEntry[]; pathname: string }) {
   const { toggleSidebar, openMobile } = useSidebar()
   const four = items.filter((item): item is AppShellNavItem => "to" in item).slice(0, 4)
   return (
-    <nav aria-label="Atajos" className="bottom-nav" data-inside={isInsideScreen(pathname) ? "" : undefined}>
+    <nav
+      aria-label="Atajos"
+      className="bottom-nav"
+      data-inside={isInsideScreen(pathname) ? "" : undefined}
+    >
       {four.map((item) => {
         const Icon = item.icon
         return (
-          <Link key={item.to} to={item.to} aria-current={pathname.startsWith(item.to) ? "page" : undefined}>
+          <Link
+            key={item.to}
+            to={item.to}
+            aria-current={pathname.startsWith(item.to) ? "page" : undefined}
+          >
             <span>
               <Icon aria-hidden />
               {item.badge ? (
@@ -512,6 +522,8 @@ function BackArrow() {
   // es el más cercano (Integraciones, no Ajustes), o su enlace de vuelta. Sin ninguno, atrás; y si se
   // entró directo, sin historial, a la lista de arriba.
   const back = () => {
+    // Si se vino de la lista, un paso atrás: queda donde estaba.
+    if (cameFromList(router.state.location.state)) return router.history.back()
     const link =
       [
         ...document.querySelectorAll<HTMLAnchorElement>(
@@ -526,7 +538,12 @@ function BackArrow() {
     else router.history.push(pathname.split("/").slice(0, 4).join("/"))
   }
   return (
-    <button type="button" className="back-arrow md:hidden" aria-label={parent ? `Volver a ${parent}` : "Volver"} onClick={back}>
+    <button
+      type="button"
+      className="back-arrow md:hidden"
+      aria-label={parent ? `Volver a ${parent}` : "Volver"}
+      onClick={back}
+    >
       <ArrowLeft aria-hidden />
     </button>
   )
