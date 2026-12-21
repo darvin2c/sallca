@@ -1086,6 +1086,13 @@
       "when": 1797875638756,
       "tag": "0170_reglas_servicios",
       "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1797876181632,
+      "tag": "0171_recordatorios_y_otra_hora",
+      "breakpoints": true
     }
   ]
 }

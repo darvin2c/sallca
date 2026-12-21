@@ -3908,6 +3908,8 @@ export const storeAgent = pgTable(
     followThanks: boolean("follow_thanks").notNull().default(true),
     followRestock: boolean("follow_restock").notNull().default(true),
     followReturn: boolean("follow_return").notNull().default(true),
+    /** Los recordatorios de una cita (24 h y 3 h antes), de una tienda de servicios. */
+    followReminders: boolean("follow_reminders").notNull().default(true),
     updatedBy: text("updated_by").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -4025,6 +4027,7 @@ export const FOLLOW_UPS = [
   "wake_up",
   "new",
   "clearance",
+  "rebook",
 ] as const
 export type FollowUp = (typeof FOLLOW_UPS)[number]
 
@@ -5338,7 +5341,11 @@ export const pushChoice = pgTable(
  * enviarse hasta la Bandeja; desde que ella responde, Sofi conversa y vende con el encargo.
  */
 
-/** Las nueve campañas, en el orden en que ganan si una clienta entra en dos. */
+/**
+ * Las campañas, en el orden en que ganan si una clienta entra en dos. Las nueve de siempre son de
+ * una tienda de productos; «rebook» («Ofrecer otra hora a quien no vino») es solo de servicios y
+ * sale pidiendo permiso (`sofi/campaigns.ts`).
+ */
 export const ARGOS_ACTIONS = [
   "cart",
   "pairs_with",
@@ -5349,6 +5356,7 @@ export const ARGOS_ACTIONS = [
   "wake_up",
   "new",
   "clearance",
+  "rebook",
 ] as const
 export type ArgosAction = (typeof ARGOS_ACTIONS)[number]
 
