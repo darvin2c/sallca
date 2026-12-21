@@ -550,6 +550,8 @@ export function AgendaPage() {
       {people.length > 1 ? (
         <ScheduleResourceChips
           aria-label="Quién atiende"
+          // El anillo de la elegida sale del borde: sin este margen, la fila que se corre lo cortaba.
+          className="p-0.5"
           resources={people}
           formatLabel={(p) => p.label.split(" ")[0] ?? p.label}
           allLabel={singleGrid ? undefined : "Todos"}
