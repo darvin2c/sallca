@@ -7,8 +7,9 @@
       "expected_output": "Responde desde el negocio de las clínicas: permiso de mensajes, rol que actúa y que lo clínico lo decide el profesional.",
       "files": [],
       "expectations": [
-        "No decide lo clínico por el profesional",
-        "Distingue paciente de interlocutor si aplica"
+        "No decide lo clínico: el control lo indica el profesional y el sistema solo recuerda o sugiere",
+        "Distingue al paciente de quien recibe el mensaje cuando no es el mismo",
+        "Considera el permiso de mensajes de la persona"
       ]
     },
     {
@@ -17,7 +18,8 @@
       "expected_output": "Evalúa la propuesta por rol y permisos y recomienda.",
       "files": [],
       "expectations": [
-        "Considera qué puede ver recepción",
+        "Respeta lo que recepción puede ver: el presupuesto sí, la historia clínica no",
+        "Lo propone como un aviso que no traba la reserva",
         "Da una recomendación con su porqué"
       ]
     },
@@ -27,8 +29,8 @@
       "expected_output": "Explica qué ve caja según sus permisos, sin exponer lo clínico.",
       "files": [],
       "expectations": [
-        "Separa lo de cobro de lo clínico",
-        "No edita archivos"
+        "Dice que caja no ve la historia clínica ni la agenda",
+        "Cita la matriz de permisos (permissions.ts) como fuente"
       ]
     }
   ]

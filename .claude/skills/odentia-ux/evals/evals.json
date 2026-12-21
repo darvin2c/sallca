@@ -7,8 +7,9 @@
       "expected_output": "Revisa la pantalla con las reglas de diseño del producto y propone el cambio o el lienzo.",
       "files": [],
       "expectations": [
-        "Mira la pantalla a 390 px",
-        "Propone un cambio concreto o un lienzo"
+        "Propone que el celular muestre lo mismo que la computadora, en el mismo orden, con lo principal sin bajar",
+        "Evita una caja que se desplaza dentro de otra",
+        "Propone un cambio concreto o un lienzo antes de tocar el código"
       ]
     },
     {
@@ -17,8 +18,9 @@
       "expected_output": "Hace el lienzo siguiendo las reglas de lienzo del proyecto.",
       "files": [],
       "expectations": [
-        "Sigue la guía de lienzo del proyecto",
-        "Muestra celular y computadora"
+        "Muestra el diseño en celular y en computadora",
+        "En el celular los filtros no ocupan varias filas abiertas: una fila que se corre con el dedo o una capa «Filtros»",
+        "Espera el visto bueno antes de programar"
       ]
     },
     {
@@ -27,7 +29,8 @@
       "expected_output": "Propone qué quitar o esconder sin perder lo necesario, con su porqué.",
       "files": [],
       "expectations": [
-        "No quita algo obligatorio por ley o permisos",
+        "Quita lo que no tiene un uso evidente en vez de esconder lo esencial",
+        "Avisa antes de quitar o mover algo principal y espera el sí",
         "Explica cada cambio con su porqué"
       ]
     }

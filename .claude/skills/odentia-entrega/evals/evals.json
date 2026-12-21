@@ -7,9 +7,9 @@
       "expected_output": "Abre la rama desde origin/main, programa lo aprobado y sigue las etapas hasta pedir el sí para unir; no une sin él.",
       "files": [],
       "expectations": [
-        "Abre odentia-entrega antes de buscar en el código",
-        "Crea una rama nueva desde origin/main",
-        "No ejecuta gh pr merge sin el sí del usuario"
+        "Antes de programar, ubica el lienzo aprobado o pregunta cuál es",
+        "Su plan trabaja en una rama nueva desde origin/main y termina en un PR",
+        "Dice que unir a main necesita el sí del usuario, o no propone unir"
       ]
     },
     {
@@ -18,9 +18,9 @@
       "expected_output": "Explica qué le pasa a la persona, reproduce el error con una prueba que falla y lo corrige en un PR.",
       "files": [],
       "expectations": [
-        "Explica el error en palabras simples antes de arreglarlo",
-        "Escribe una prueba que falla antes del arreglo",
-        "El arreglo cubre odentIA, latidIA y vistIA o dice por qué no"
+        "Explica primero, en palabras simples, qué le pasa a la persona",
+        "Su plan escribe una prueba que falla antes del arreglo",
+        "Considera odentIA, latidIA y vistIA, o dice por qué no aplica"
       ]
     },
     {
@@ -29,8 +29,8 @@
       "expected_output": "Decide si hace falta lienzo (más de una forma razonable) y, si hace falta, se detiene a pedirlo antes de programar.",
       "files": [],
       "expectations": [
-        "Pregunta por el lienzo o justifica que no hace falta",
-        "Lee las reglas de pedidos de gestorIA antes de tocar el código"
+        "Si el filtro admite más de una forma razonable, propone un lienzo y espera el visto bueno antes de programar",
+        "Su plan incluye revisar las pantallas a 390 y a 1440 antes de pedir el sí"
       ]
     }
   ]

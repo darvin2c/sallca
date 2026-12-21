@@ -5,8 +5,7 @@
 //
 //   node .claude/checks/disparo.mjs [skill…] [--modelo sonnet] [--veces 1]
 //
-// Lo que la skill hace una vez abierta (evals/evals.json, con lo esperado de cada caso) se mide aparte,
-// con skill-creator, comparando con la skill y sin ella.
+// Si la skill, una vez abierta, mejora lo que hace Claude lo mide `calidad.mjs`, con los casos de evals/evals.json.
 import { spawn } from "node:child_process"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"

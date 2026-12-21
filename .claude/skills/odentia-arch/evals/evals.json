@@ -7,8 +7,8 @@
       "expected_output": "Explica la topología y el despliegue del worker sin inventar.",
       "files": [],
       "expectations": [
-        "Cita el archivo o ADR de donde sale",
-        "No edita archivos"
+        "Explica dónde corre el worker y cómo se despliega citando archivos o ADR del repositorio",
+        "No inventa servicios ni proveedores que el repositorio no tiene"
       ]
     },
     {
@@ -18,7 +18,7 @@
       "files": [],
       "expectations": [
         "Nombra la organización como frontera de aislamiento",
-        "Menciona RLS"
+        "Menciona la RLS de la base además de la autorización en el servidor"
       ]
     },
     {
@@ -27,7 +27,8 @@
       "expected_output": "Responde con el adaptador de correo y cómo se intercambia.",
       "files": [],
       "expectations": [
-        "Trata al proveedor como adaptador intercambiable"
+        "Trata al proveedor de correo como un adaptador intercambiable",
+        "Nombra el paquete o archivo del adaptador de correo"
       ]
     }
   ]

@@ -7,8 +7,9 @@
       "expected_output": "Organiza la ronda con a lo más dos voces, recorre y entrega un informe sin corregir código.",
       "files": [],
       "expectations": [
-        "No edita código",
-        "Usa como máximo dos voces"
+        "No edita código ni corrige durante la ronda",
+        "Usa como máximo dos voces",
+        "Incluye el recorrido base del sistema"
       ]
     },
     {
@@ -17,8 +18,9 @@
       "expected_output": "Recorre la vitrina como lo haría la clienta y reporta hallazgos con su gravedad.",
       "files": [],
       "expectations": [
-        "Reporta hallazgos con gravedad",
-        "No corrige de paso"
+        "No corrige de paso",
+        "Si convoca voces, la experta del negocio es comercial y nunca la clínica",
+        "Reporta los hallazgos con su gravedad"
       ]
     },
     {
@@ -27,8 +29,9 @@
       "expected_output": "Recorre el registro y reporta, sin corregir.",
       "files": [],
       "expectations": [
-        "Recorre en el navegador o explica por qué no pudo",
-        "No corrige de paso"
+        "No corrige de paso",
+        "Usa como máximo dos voces",
+        "Corre en local con la demo, no en producción"
       ]
     }
   ]

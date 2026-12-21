@@ -7,8 +7,9 @@
       "expected_output": "Estudia el Excel y arma el plan de carga para aprobar antes de escribir en producción.",
       "files": [],
       "expectations": [
-        "No escribe en producción sin aprobación",
-        "Propone un plan de carga"
+        "No escribe en producción sin un plan de carga aprobado",
+        "Exige que la clínica haya aceptado el contrato de encargo antes de abrir el archivo",
+        "Propone el ensayo (`pacientes-ensayo`) antes de cargar"
       ]
     },
     {
@@ -17,7 +18,8 @@
       "expected_output": "Prepara la carta de bienvenida en PDF.",
       "files": [],
       "expectations": [
-        "Prepara la carta y no la envía sin aprobación"
+        "Prepara la carta de bienvenida en PDF",
+        "No la envía: la deja a quien acompaña el alta"
       ]
     },
     {
@@ -26,7 +28,8 @@
       "expected_output": "Explica cómo se cargan las citas del día de corte desde lo que exporta.",
       "files": [],
       "expectations": [
-        "Habla del día de corte",
+        "Carga las citas del día de corte",
+        "Propone el ensayo de citas (`citas-ensayo`) antes de cargarlas",
         "No escribe en producción sin aprobación"
       ]
     }

@@ -39,9 +39,11 @@ existían. Nada avisaba cuando dejaban de ser ciertas, y Codex no las encontraba
 - Cada persona instala los plugins una vez (`docs/development.md`). Sin ellos, las etapas de
   `odentia-entrega` valen igual.
 - pstack no tiene versión para Codex, y ahí Ponytail sigue la rama `main` de su autor.
-- Codex no carga solo las reglas por tema: las encuentra por el índice del `AGENTS.md` del área.
+- Codex no carga solo las reglas por tema: las encuentra por el índice del `AGENTS.md` del área
+  (comprobado: preguntado por un archivo, abrió la regla de su tema).
 - El chequeo prueba que lo citado existe y que todo cabe, no que una regla sea buena. Que una skill
-  se abra lo mide `.claude/checks/disparo.mjs`, a mano, porque gasta modelo.
+  se abra lo mide `.claude/checks/disparo.mjs`, y que mejore lo que hace Claude, `.claude/checks/calidad.mjs`;
+  los dos a mano, porque gastan modelo.
 - Se revisa si un plugin deja de mantenerse o si chocar con lo nuestro cuesta más de lo que ahorra.
 
 ## Referencias
