@@ -488,6 +488,113 @@ describe("una cuenta de gestorIA en el mismo ciclo", () => {
   })
 })
 
+describe("una tienda cancela su plan desde gestorIA", () => {
+  const ref = "tienda-sol"
+  const opened = async () => {
+    await receiveAppEvent(
+      ownerDb,
+      GESTORIA,
+      "abre-sol",
+      event("account.opened", {
+        account: ref,
+        name: "Tienda Sol",
+        country: null,
+        ownerUserId: "tienda-duena",
+      }),
+    )
+    const [row] = (await ownerDb.execute(
+      sql`select id from admin.saas_account where external_ref = ${ref}`,
+    )) as unknown as { id: string }[]
+    return row!.id
+  }
+  const cancel = (key: string) =>
+    receiveAppEvent(
+      ownerDb,
+      GESTORIA,
+      key,
+      event("account.canceled", { account: ref, userId: "tienda-duena" }),
+      NOW,
+    )
+
+  it("cobra solo lo usado sobre el crédito hasta hoy, sin cuota, y la deja cancelada", async () => {
+    const id = await opened()
+    // A mitad de su mes, con 60 conversaciones que tomaron pedido: 50 entran en el crédito.
+    await setSub(id, {
+      status: "activa",
+      activatedAt: days(-40),
+      currentPeriodStart: days(-10),
+      currentPeriodEnd: days(20),
+    })
+    for (let index = 0; index < 60; index++)
+      await receiveAppEvent(
+        ownerDb,
+        GESTORIA,
+        `sol-${index}`,
+        event("usage.counted", {
+          account: ref,
+          kind: "conversation",
+          outcome: "order",
+          conversation: `sol-${index}`,
+          occurredAt: new Date(days(-5).getTime() + index * 60_000).toISOString(),
+        }),
+      )
+    expect(await cancel("cancela-sol")).toEqual({ repeated: false })
+    const sub = await getSaasSubscription(ownerDb, id)
+    expect(sub?.status).toBe("cancelada")
+    const charges = await listSaasCharges(ownerDb, id)
+    expect(charges).toHaveLength(1)
+    const lines = await listSaasChargeLines(ownerDb, id, [charges[0]!.id])
+    // Sin la cuota del mes: solo las 10 que pasaron del crédito, a 0,30.
+    expect(lines.some((line) => line.kind === "cuota")).toBe(false)
+    expect(lines.find((line) => line.kind === "conversacion")).toMatchObject({
+      quantity: 10,
+      amountCents: 300,
+    })
+    // La app lo sabe por su estado: cancelada y sin operar (su agente se detiene).
+    const state = await answerAppState(ownerDb, GESTORIA, ref, NOW)
+    expect(state.access).toMatchObject({ allowed: false, status: "canceled" })
+    // Repetido, con otra clave: no cobra dos veces.
+    expect(await cancel("cancela-sol-2")).toEqual({ repeated: false })
+    expect(await listSaasCharges(ownerDb, id)).toHaveLength(1)
+  })
+
+  it("vuelve con el mismo plan: un mes nuevo desde hoy, y opera otra vez", async () => {
+    const [row] = (await ownerDb.execute(
+      sql`select id from admin.saas_account where external_ref = ${ref}`,
+    )) as unknown as { id: string }[]
+    const back = await assignAppAccountPlan(ownerDb, row!.id, ADMIN, "gestoria-prueba", NOW)
+    expect(back).toMatchObject({ status: "activa" })
+    expect(back.currentPeriodStart?.toISOString()).toBe(NOW.toISOString())
+    const state = await answerAppState(ownerDb, GESTORIA, ref, NOW)
+    expect(state.access).toMatchObject({ allowed: true, status: "active" })
+  })
+
+  it("una cuenta sin suscripción o en prueba no tiene nada que cobrar", async () => {
+    await receiveAppEvent(
+      ownerDb,
+      GESTORIA,
+      "abre-luna",
+      event("account.opened", {
+        account: "tienda-luna",
+        name: "Tienda Luna",
+        country: "PE",
+        ownerUserId: "tienda-duena",
+      }),
+      NOW,
+    )
+    await receiveAppEvent(
+      ownerDb,
+      GESTORIA,
+      "cancela-luna",
+      event("account.canceled", { account: "tienda-luna", userId: "tienda-duena" }),
+      NOW,
+    )
+    const state = await answerAppState(ownerDb, GESTORIA, "tienda-luna", NOW)
+    expect(state.access).toMatchObject({ allowed: false, status: "canceled" })
+    expect(state.charges).toEqual([])
+  })
+})
+
 describe("el acuerdo", () => {
   it("abrir una cuenta abre su prueba con el plan de lista de su app y su presupuesto", async () => {
     await ownerDb.insert(user).values({ id: "otra-duena", name: "Ana", email: "ana@tienda.test" })

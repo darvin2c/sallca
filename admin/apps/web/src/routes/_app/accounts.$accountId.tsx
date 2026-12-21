@@ -145,11 +145,14 @@ function PlanAssign({
   accountId,
   plans,
   hasPlan,
+  canceled,
   onAssigned,
 }: {
   accountId: string
   plans: AdminPlan[]
   hasPlan: boolean
+  /** Canceló su plan desde la app: asignar uno es volver, con un mes nuevo desde hoy. */
+  canceled: boolean
   onAssigned: () => void
 }) {
   const assign = useMutation({
@@ -190,7 +193,7 @@ function PlanAssign({
         )}
       </form.AppField>
       <Button size="sm" disabled={assign.isPending} onClick={() => void submitForm(form)}>
-        {hasPlan ? "Cambiar el plan" : "Asignar el plan"}
+        {canceled ? "Volver con este plan" : hasPlan ? "Cambiar el plan" : "Asignar el plan"}
       </Button>
       {error ? (
         <p role="alert" className="basis-full text-sm text-destructive">
@@ -308,6 +311,7 @@ function AccountPage() {
             accountId={accountId}
             plans={ownPlans}
             hasPlan={Boolean(state.plan)}
+            canceled={subscription?.status === "cancelada"}
             onAssigned={refresh}
           />
           {subscription?.status === "pausada" ? (
@@ -319,7 +323,7 @@ function AccountPage() {
             >
               Reanudar
             </Button>
-          ) : subscription ? (
+          ) : subscription && subscription.status !== "cancelada" ? (
             <Button size="sm" variant="ghost" onClick={() => setPauseOpen(true)}>
               Pausar
             </Button>
