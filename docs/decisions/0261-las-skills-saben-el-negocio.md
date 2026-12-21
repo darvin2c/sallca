@@ -12,7 +12,7 @@ existían. Nada avisaba cuando dejaban de ser ciertas, y Codex no las encontraba
 
 - **El cómo programar lo ponen dos plugins de terceros,** Ponytail (hacer lo mínimo) y pstack
   (la prueba que falla primero, la historia de una regresión, entender un área). Los mantiene quien
-  se dedica a eso. Sus playbooks de función y de error no se usan: delegan el código a otro agente.
+  se dedica a eso. Sus playbooks no se usan: delegan el código a otro agente.
 - **Las skills propias guardan lo que no sale del código:** el negocio de cada sistema, las
   decisiones de diseño ya tomadas y las puertas de una entrega. Donde choquen, mandan las propias.
 - **En Claude, los plugins van fijados por commit** en `.claude/settings.json`: ejecutan código en el equipo de

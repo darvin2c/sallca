@@ -30,11 +30,12 @@ Con Ponytail, activo en toda la sesión, y con el método de pstack:
 
 - **Un error** se reproduce en la superficie donde falla (la pantalla, la API o una prueba) y su causa se busca descartando hipótesis con lo que se ve al correr, no adivinando. La prueba que falla va en un commit antes del arreglo, y se arregla lo mínimo que esa evidencia justifica.
 - **Una función** empieza por recorrer el área que toca y por elegir la forma de los datos antes de escribir lógica: un estado o una tabla antes que banderas sueltas. Se construye en unidades pequeñas que se comprueban y se commitean una por una.
+- **Ordenar código sin cambiar lo que hace** empieza por una prueba que fija lo que hace hoy, y sigue en pasos chicos que la mantienen en verde. Una API que cambia de forma se cambia en todos los que la llaman, y la vieja se borra en el mismo cambio.
 - **Lo que no se vio funcionar en la superficie real no pasó.**
 - **El código lo escribe esta sesión.** Un subagente sirve para trabajo en paralelo o para revisar sin haber escrito, no para que escriba mejor. Nada de `arena` ni de paneles de varios modelos sin que el usuario lo pida. El modelo de cada papel está en `.claude/rules/pstack-models.md`.
 - Los comentarios dicen el porqué y citan su ADR, así que `no-comments` no se usa. Lo que se escribe para la gente va en español simple, no en el formato de pstack.
 
-Para profundizar, las skills de pstack se leen del disco, en `<pstack>/skills/`, porque la herramienta `Skill` las rechaza: `tdd/SKILL.md` para la prueba que falla primero, `why/SKILL.md` para la historia de una regresión, `how/SKILL.md` para entender un área, `blast-radius/SKILL.md` para qué rompe un cambio, `poteto-mode/playbooks/refactoring.md` para ordenar código sin cambiar lo que hace y `benchmark-checklist/SKILL.md` para medir algo lento. Sus playbooks de función, de error y de rendimiento no se siguen, porque delegan el código. Están escritas para Cursor: las equivalencias están en `<pstack>/docs/harness/claude-code.md`.
+Para profundizar, las skills de pstack se leen del disco, en `<pstack>/skills/`, porque la herramienta `Skill` las rechaza: `tdd/SKILL.md` para la prueba que falla primero, `why/SKILL.md` para la historia de una regresión, `how/SKILL.md` para entender un área, `blast-radius/SKILL.md` para qué rompe un cambio y `benchmark-checklist/SKILL.md` para medir algo lento. Sus playbooks (`poteto-mode/playbooks/`) no se siguen, porque delegan el código. Están escritas para Cursor: las equivalencias están en `<pstack>/docs/harness/claude-code.md`.
 
 !`node "${CLAUDE_SKILL_DIR}/scripts/pstack.mjs" || echo "No se pudo ubicar pstack: sigue con las etapas."`
 
