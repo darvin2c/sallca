@@ -113,7 +113,7 @@ siempre primero: antes que cualquier función, opción o botón.
   pedido la monta, no la repite. Esa página va con `noindex`, fuera del mapa del sitio y sin dar
   su dirección a otros.
 - Mientras va en camino, esa página muestra a Sofi en su moto (`scripts/courier-scooter.ts`, ADR
-  0252) con el color de la tienda (`lib/sofi-palette.ts`; sin color, el naranja). Es un adorno:
+  0252) con el color de la tienda (`lib/sofi-palette.ts`; sin color, el verde de `@gestoria/sofi`). Es un adorno:
   three.js se carga solo entonces y, sin WebGL o si falla, no se muestra y el seguimiento sigue
   igual. Quieta con «reducir movimiento», no dibuja sin verse y suelta el contexto al quitarse.
 - Los correos de la cuenta que pide la app abren la app (ADR 0252): con `x-courier-app: 1`, solo la
@@ -428,6 +428,16 @@ siempre primero: antes que cualquier función, opción o botón.
   `grid` y sigue por `store.change`.
 
 ## El menú y Configuración (entrega 3 del lienzo «gestorIA como odentIA»; ADR 0225)
+
+- gestorIA va en el verde de WhatsApp (lienzo «gestorIA en verde WhatsApp», PR #905):
+  `apps/app/src/chat-style.css` sobreescribe los colores de `shared/` sin tocarlo. Cada color dice
+  una sola cosa: verde, tocar; naranja, falta algo; azul, en qué va. La tienda que eligió su color
+  en «Tu marca» lo conserva en botones y menú; el chat (globos, fondo, números) va en verde para
+  todas. La Bandeja tiene la forma de un chat, sin el fondo con dibujos ni presentarse como WhatsApp.
+- En el celular, abajo, la barra «Atajos» (`BottomNav`): las cuatro primeras entradas del menú y
+  «Más», que abre el menú entero. Al entrar a algo (`isInsideScreen`) la barra se va y queda una sola
+  flecha junto al título (`BackArrow`), que hace lo que haría la miga o el enlace de vuelta; si se
+  vino de la lista (`lib/back-to-list.ts`), es un paso atrás y la lista queda donde estaba.
 
 - El menú del día: Bandeja, Vender, Pedidos, Entregas y Clientes; en «Gestión», Catálogo, Promociones, Anuncios, Caja y
   Reportes; en «Tus agentes», Sofi y Argos; al pie, Ajustes. Empieza angosto, con el nombre de cada entrada debajo de su
@@ -1335,13 +1345,14 @@ siempre primero: antes que cualquier función, opción o botón.
 - Las páginas del plan están en `SITE_MAP` de `src/lib/site.ts`: mientras una no existe,
   la cabecera y el pie llevan a su parte del Inicio o no la muestran; al armarla pasa a `lista`.
 - El diseño es propio (web v5, versión clara del lienzo): `src/styles/base.css` (blanco, grises
-  neutros, naranja vivo #FE4F02 en superficies y #CF3C00 en botones y textos chicos; Geist fina con
+  neutros, el verde de WhatsApp #25D366 en superficies y #12804A en botones, con letra blanca, y textos chicos;
+  la palabra o la cifra grande sobre claro, #189A54, que se lee; Geist fina con
   la palabra clave en Instrument Serif cursiva), `home.css` y `pages.css`. La cabecera es transparente sobre el héroe y blanca con desenfoque al bajar. Las
   pantallas de la app son capturas reales de la tienda de ejemplo (`src/assets/screens/`), enteras
   y con `astro:assets`; nunca dibujadas ni recortadas. El chat del héroe va en código: es lo que ve
   la clienta, no la app.
-- Sofi es el objeto vivo de la web: un globo de chat de vidrio naranja con un shader propio
-  (`src/scripts/sofi-shader.ts`, el mismo de la moto del seguimiento: no se copia; la web lo mueve
+- Sofi es el objeto vivo de la web: un globo de chat de vidrio verde con un shader propio
+  (`@gestoria/sofi`, el mismo de la moto del seguimiento y del ingreso a la app: no se copia; la web lo mueve
   en `src/scripts/sofi.ts`, con three.js cargado aparte), en un solo lienzo fijo que viaja a cada
   `[data-sofi]` (su valor es el humor): flota, da saltitos, mueve la colita al hablar y da una vuelta
   al festejar. El chat del héroe se puede tocar y dice que sus respuestas son de muestra. El mar de

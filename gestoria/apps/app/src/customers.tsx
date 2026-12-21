@@ -17,7 +17,7 @@ import {
   ViewTabs,
 } from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, Outlet, useNavigate, useParams, useSearch } from "@tanstack/react-router"
+import { Link, Outlet, useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router"
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table"
 import {
   ArrowLeft,
@@ -44,6 +44,7 @@ import {
 } from "./customer-sections"
 import { COMPARE, REPEAT, SELL, WRITE_WHATSAPP } from "./lib/action-words"
 import { api } from "./lib/api"
+import { backToList, FROM_LIST } from "./lib/back-to-list"
 import {
   CUSTOMER_KEY,
   CUSTOMERS_KEY,
@@ -195,6 +196,7 @@ export function CustomersIndex() {
                   to="/s/$id/customers/$customerId"
                   params={{ id: store.id, customerId: c.id }}
                   search={(previous: Record<string, unknown>) => previous}
+                  state={FROM_LIST as object}
                   className="truncate rounded-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
                 >
                   {c.name}
@@ -589,6 +591,7 @@ function SaveGroupSheet({
 /* ------------------------------------------------------------------------- la ficha */
 
 export function CustomerPage() {
+  const router = useRouter()
   const { store } = useStoreContext()
   const { customerId } = useParams({ strict: false }) as { customerId: string }
   const navigate = useNavigate()
@@ -617,6 +620,7 @@ export function CustomerPage() {
         to="/s/$id/customers"
         params={{ id: store.id }}
         search={(previous: Record<string, unknown>) => previous}
+        onClick={backToList(router)}
         data-back-link=""
         className="-mb-1 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:min-h-0"
       >

@@ -282,6 +282,9 @@ span[aria-hidden].min-w-24 > span.bg-primary\/60, ul.text-xs > li > span[aria-hi
   .back-arrow { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:99px; color:var(--foreground) }
   .back-arrow svg { width:22px; height:22px }
   .back-arrow:focus-visible { outline:3px solid var(--ring); outline-offset:-3px }
+  /* El menú que abre «Más» se cierra también con su ✕, a la vista (el panel compartido lo trae escondido) */
+  [data-slot="sidebar"][data-mobile="true"] > [data-slot="sheet-close"] { display:inline-flex; z-index:2; top:14px; right:12px; width:44px; height:44px; border-radius:99px }
+  [data-slot="sidebar"][data-mobile="true"] [data-slot="sidebar-header"] { padding-right:60px }
   /* El mismo dibujo que «Más»: es el mismo menú */
   #contenido [data-slot="sidebar-trigger"] svg { display:none !important }
   #contenido [data-slot="sidebar-trigger"]::before { content:""; width:20px; height:14px; background:linear-gradient(currentColor 0 0) 0 0/100% 2px no-repeat, linear-gradient(currentColor 0 0) 0 50%/100% 2px no-repeat, linear-gradient(currentColor 0 0) 0 100%/100% 2px no-repeat }
