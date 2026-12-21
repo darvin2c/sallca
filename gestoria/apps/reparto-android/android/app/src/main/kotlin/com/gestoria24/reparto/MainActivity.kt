@@ -18,7 +18,10 @@ class MainActivity : FlutterActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
-    /** «Atrás» en una pestaña deja la app al fondo: cerrarla apagaría la ubicación y la cola. */
+    /**
+     * «Atrás» en una pestaña deja la app al fondo: cerrarla apagaría la ubicación y la cola. Con el
+     * gesto predictivo Android la cierra sin preguntar si la abrió un enlace: el manifiesto lo apaga.
+     */
     override fun popSystemNavigator(): Boolean = moveTaskToBack(true)
 
     override fun onNewIntent(intent: Intent) {

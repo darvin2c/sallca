@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -776,7 +778,7 @@ Future<R?> showSheet<R>(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(20, 10, 20, 26 + insets.bottom),
+          padding: EdgeInsets.fromLTRB(20, 10, 20, math.max(26, insets.bottom + 10)),
           child: StatefulBuilder(
             builder: (context, _) => Column(
               mainAxisSize: MainAxisSize.min,
