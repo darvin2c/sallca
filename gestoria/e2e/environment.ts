@@ -28,6 +28,8 @@ export const PEOPLE = {
   carmen: { id: "e2e-carmen", email: "carmen@tortas.test", name: "Carmen Huanca" },
   /** Repartidor de fuera: la tienda lo agrega con el código de «Mi QR» de su app. */
   kevin: { id: "e2e-kevin", email: "kevin@reparto.test", name: "Kevin Rojas" },
+  /** Abre su propia tienda y cancela su plan, sin tocar el de las demás. */
+  paola: { id: "e2e-paola", email: "paola@bolsos.test", name: "Paola Ríos" },
 } as const
 export type Who = keyof typeof PEOPLE
 

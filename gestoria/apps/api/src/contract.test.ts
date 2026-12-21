@@ -949,3 +949,83 @@ describe("gestorIA avisa a la cuenta quién está en cada tienda (ADR 0217)", ()
     expect(await reviewStoreTeams(db.ownerDb)).toBe(0)
   })
 })
+
+describe("el Dueño cancela el plan (decisión del dueño, 20 dic 2026)", () => {
+  it("sale a la administración una vez, Sofi se detiene desde ya y la tienda sigue abierta", async () => {
+    const created = await call("rosa", "POST", "/api/stores", {
+      name: "Cancela",
+      link: "cancela-ct",
+      currency: "PEN",
+    })
+    const shopId = created.json.store.id as string
+    await db.ownerDb.insert(storeAgent).values({ storeId: shopId, enabled: true, updatedBy: "u-rosa" })
+    await db.ownerDb.insert(storeMember).values({ storeId: shopId, userId: "u-lucia", role: "sales" })
+    const active = {
+      access: { allowed: true, status: "active", reason: null, readOnlyAt: null, trialEndsAt: null },
+      agents: { trialExhausted: false, capReached: false },
+    } as const
+    admin.states.set(shopId, active)
+    await refreshStates(db.ownerDb, contract, new Date(Date.now() + 60 * 60_000))
+    const plan = () => call("rosa", "GET", `/api/stores/${shopId}/plan`)
+    expect((await plan()).json).toMatchObject({ agentStop: null, cancelPending: null })
+
+    // Solo el Dueño.
+    expect((await call("lucia", "POST", `/api/stores/${shopId}/plan/cancel`)).status).toBe(403)
+    expect((await call("rosa", "POST", `/api/stores/${shopId}/plan/cancel`)).status).toBe(204)
+    // Otra vez, mientras la administración no lo confirma: no se pide dos veces.
+    expect((await call("rosa", "POST", `/api/stores/${shopId}/plan/cancel`)).status).toBe(204)
+    const canceled = await db.ownerDb
+      .select()
+      .from(contractOutbox)
+      .where(and(eq(contractOutbox.storeId, shopId), eq(contractOutbox.type, "account.canceled")))
+    expect(canceled.map((row) => row.payload)).toMatchObject([
+      { type: "account.canceled", data: { account: shopId, userId: "u-rosa" } },
+    ])
+    // Pedida: lo dice y Sofi ya no atiende lo de verdad, aunque la administración no respondió.
+    const pending = (await plan()).json
+    expect(pending.cancelPending).not.toBeNull()
+    expect(pending.agentStop).toBe("canceled")
+    const [conv] = await db.ownerDb
+      .insert(conversation)
+      .values({ storeId: shopId, channel: "whatsapp", createdBy: "u-rosa", customerName: "Carla" })
+      .returning({ id: conversation.id })
+    await db.ownerDb.insert(conversationMessage).values({
+      storeId: shopId,
+      conversationId: conv!.id,
+      author: "customer",
+      text: "Hola, ¿tienen zapatillas?",
+      actorUserId: "u-rosa",
+    })
+    const calls = modelCalls
+    expect(await answer(sofiDeps(), shopId, conv!.id)).toEqual({
+      status: "stopped",
+      reason: "canceled",
+    })
+    expect(modelCalls).toBe(calls)
+    // La tienda sigue abierta para su equipo.
+    expect((await call("lucia", "GET", `/api/stores/${shopId}/orders`)).status).toBe(200)
+
+    // Sale a la administración; la administración la cancela y lo dice en su estado.
+    await deliverOutbox(db.ownerDb, contract, new Date(Date.now() + 61 * 60_000))
+    expect(counted("account.canceled").map((event) => event.data.account)).toContain(shopId)
+    admin.states.set(shopId, {
+      ...active,
+      access: { ...active.access, allowed: false, status: "canceled", reason: "cancelada" },
+    })
+    await refreshStates(db.ownerDb, contract, new Date(Date.now() + 2 * 60 * 60_000))
+    const done = (await plan()).json
+    expect(done).toMatchObject({
+      cancelPending: null,
+      agentStop: "canceled",
+      state: { access: { status: "canceled" } },
+    })
+    // Ya cancelada: no sale otro aviso.
+    expect((await call("rosa", "POST", `/api/stores/${shopId}/plan/cancel`)).status).toBe(204)
+    expect(
+      await db.ownerDb
+        .select()
+        .from(contractOutbox)
+        .where(and(eq(contractOutbox.storeId, shopId), eq(contractOutbox.type, "account.canceled"))),
+    ).toHaveLength(1)
+  })
+})

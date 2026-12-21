@@ -106,10 +106,11 @@ test("Sofi se elige con ejemplos y la prueba dice por qué respondió así", asy
   await status.getByRole("button", { name: "Pausar" }).click()
   await expect(status.getByText("Apagada")).toBeVisible()
 
-  // Es la prueba de la clienta, en su panel: se elige el producto y están el chat y la vitrina.
+  // Es la prueba de la clienta, en su panel: cómo llega (WhatsApp o la vitrina) y el chat. El
+  // producto ya no se elige aparte: la clienta lo pide en el chat o lo toca en la vitrina (#900).
   await page.getByRole("button", { name: "Probar a Sofi" }).click()
   await expect(chat).toBeInViewport()
-  await expect(chat.getByRole("combobox")).toBeVisible()
+  await expect(chat.getByRole("group", { name: "Cómo llega la clienta" })).toBeVisible()
   await expect(chat.getByRole("log", { name: "El chat de la prueba" })).toBeVisible()
   await expect(
     chat.getByRole("radio", { name: "Vitrina" }).or(chat.getByRole("button", { name: "Vitrina" })),

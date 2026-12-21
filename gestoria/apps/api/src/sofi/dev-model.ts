@@ -122,7 +122,12 @@ function dev(messages: ChatMessage[]): Partial<ModelReply> {
       (d) => !d[0].includes("se acuerda en el chat") && !d[0].includes(" · gratis"),
     ) ?? deliveries[0]
   const delivery = chosen?.[1]
-  const zone = chosen ? /por zone: ([^;·]+?) S\//.exec(chosen[0])?.[1]?.trim() : undefined
+  // «por zona (…): Cerca S/ 8; …» o «por distancia desde la tienda (…): Cerca hasta 3 km S/ 8; …».
+  const zone = chosen
+    ? /por (?:zona|distancia)[^(:]*(?:\([^)]*\))?: ([^;·]+?)(?: hasta [\d.,]+ km)? S\//
+        .exec(chosen[0])?.[1]
+        ?.trim()
+    : undefined
   const where = { delivery_id: delivery, ...(zone ? { zone: zone } : {}) }
 
   if (notice) {

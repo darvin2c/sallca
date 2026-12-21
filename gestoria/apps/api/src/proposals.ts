@@ -103,7 +103,7 @@ export const FROM_AI = "Propuesta de la IA"
 
 /* ------------------------------------------------------------------------------- el tope */
 
-export type CapReason = "sin_ia" | "tope" | "saldo" | "sin_acceso"
+export type CapReason = "sin_ia" | "tope" | "saldo" | "sin_acceso" | "canceled"
 
 const CAP_MESSAGES: Record<CapReason, (cap: number) => string> = {
   sin_ia: () => "La IA de fotos no está disponible ahora. Puedes cargar todo a mano.",
@@ -113,6 +113,8 @@ const CAP_MESSAGES: Record<CapReason, (cap: number) => string> = {
     "La IA de fotos se detuvo con Sofi: se acabó el saldo o se llegó al tope del plan. Sigue cargando a mano; vuelve en «Plan y pagos».",
   sin_acceso: () =>
     "Tu cuenta está en pausa: la IA de fotos no mira fotos. Puedes seguir cargando a mano.",
+  canceled: () =>
+    "Cancelaste tu plan: la IA de fotos no mira fotos. Puedes seguir cargando a mano.",
 }
 
 /** Lo que la IA ya miró hoy en la tienda (fotos; un texto cuenta como una) y si puede mirar más. */
@@ -126,8 +128,8 @@ export async function capIn(tx: Db, storeId: string, ai: PhotoAi, now = new Date
   const stop = await agentStopIn(tx, storeId)
   const reason: CapReason | null = !ai.model
     ? "sin_ia"
-    : stop === "sin_acceso"
-      ? "sin_acceso"
+    : stop === "sin_acceso" || stop === "canceled"
+      ? stop
       : stop
         ? "saldo"
         : used >= ai.capPerDay
