@@ -8,6 +8,8 @@ paths:
   - "gestoria/apps/app/src/lib/setup-checklist.ts"
   - "gestoria/apps/app/src/setup-menu.tsx"
   - "gestoria/apps/app/src/stores.tsx"
+  - "gestoria/apps/app/src/chat-style.css"
+  - "gestoria/apps/app/src/lib/back-to-list.ts"
   - "gestoria/apps/api/src/brand*.ts"
   - "gestoria/apps/api/src/link-rules.ts"
   - "gestoria/apps/api/src/home*.ts"
