@@ -99,9 +99,9 @@ export const MarcaGestoria: Story = {
                 (dark
                   ? {
                       "--identity-ink": "#fafafa",
-                      "--identity-accent": "#ea580c",
-                      "--primary": "#fb923c",
-                      "--primary-fill": "#cc4604",
+                      "--identity-accent": "#25d366",
+                      "--primary": "#3ddc7f",
+                      "--primary-fill": "#0f8546",
                       "--primary-fill-foreground": "#ffffff",
                     }
                   : { "--identity-ink": "#18181b" }) as unknown as CSSProperties

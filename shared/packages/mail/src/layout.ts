@@ -136,15 +136,15 @@ const MAIL_BRANDS: Record<
     marcaTinta: "#166534",
     oscuro: { boton: "#4ade80", botonTinta: "#052e16", enlace: "#bbf7d0" },
   },
-  // El naranja de botones y enlaces (#cc4604, 4,7:1 con letra blanca) en claro y en oscuro,
-  // como decidió el lienzo de su marca; el más vivo (#ea580c) queda para el logo.
+  // El verde de WhatsApp, como la app y la web (PR #905): botones y enlaces en #12804a (5:1
+  // con letra blanca) en claro y en oscuro; el más vivo (#1daa61) queda para el logo.
   gestoria: {
     name: "gestorIA",
     lugar: "tienda",
     firma: "Una marca del Grupo Sallca",
-    marca: "#cc4604",
-    marcaTinta: "#9a3412",
-    oscuro: { boton: "#cc4604", botonTinta: "#ffffff", enlace: "#fed7aa" },
+    marca: "#12804a",
+    marcaTinta: "#0b5c35",
+    oscuro: { boton: "#12804a", botonTinta: "#ffffff", enlace: "#a7f3c8" },
   },
 }
 
