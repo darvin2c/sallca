@@ -345,5 +345,16 @@ test("a 390 px, al volver de una clienta la lista sigue exactamente donde estaba
     await page.waitForTimeout(1_000)
     expect(await now(), `y no se mueve al refrescarse (${by})`).toBe(place)
   }
+  // En una tableta la línea va a la derecha del nombre: no retrocede encima de él.
+  await last.getByRole("link").first().tap()
+  await page.setViewportSize({ width: 760, height: 900 })
+  const name = page.getByRole("heading", { level: 1 })
+  await expect(name).toBeVisible()
+  await expect(async () => {
+    const [n, w] = [await name.boundingBox(), await page.locator(".under-arrow").boundingBox()]
+    const beside = (w?.x ?? 0) >= (n?.x ?? 0) + (n?.width ?? 0)
+    const below = (w?.y ?? 0) >= (n?.y ?? 0) + (n?.height ?? 0)
+    expect(beside || below, "la línea no tapa el nombre").toBe(true)
+  }).toPass({ timeout: 5_000 })
   await context.close()
 })

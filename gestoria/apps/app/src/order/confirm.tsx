@@ -174,7 +174,7 @@ function Evidence({
             <Button
               variant="ghost"
               size="sm"
-              className="-ml-3 h-auto shrink self-start text-left whitespace-normal"
+              className="-ml-3 h-auto min-h-8 shrink self-start py-1 text-left whitespace-normal touch:min-h-11"
               onClick={onCorrect}
             >
               <PencilLine aria-hidden />

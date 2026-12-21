@@ -282,8 +282,10 @@ span[aria-hidden].min-w-24 > span.bg-primary\/60, ul.text-xs > li > span[aria-hi
   .back-arrow { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:99px; color:var(--foreground) }
   .back-arrow svg { width:22px; height:22px }
   /* Una línea que va bajo la flecha, al borde de la página: retrocede lo que ocupa la flecha (44 + 4 + 4 - 14) */
-  .inside-header:has(.under-arrow) { align-items:flex-start }
-  .under-arrow { margin-left:-38px; margin-top:6px }
+  @media (max-width:639px) {
+    .inside-header:has(.under-arrow) { align-items:flex-start }
+    .under-arrow { margin-left:-38px; margin-top:6px }
+  }
   .back-arrow:focus-visible { outline:3px solid var(--ring); outline-offset:-3px }
   /* El mismo dibujo que «Más»: es el mismo menú */
   #contenido [data-slot="sidebar-trigger"] svg { display:none !important }
