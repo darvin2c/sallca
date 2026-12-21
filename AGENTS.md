@@ -13,7 +13,7 @@ Antes de la primera búsqueda en el código se abre la skill de lo que piden, co
 | Lo mismo de odentIA, latidIA o vistIA | `negocio-clinicas` |
 | Cambiar o revisar una pantalla, o un lienzo | `odentia-ux` y la del negocio que toca |
 | Una ronda de QA, sin corregir de paso | `odentia-qa` |
-| Stack, topología, tenancy, proveedores o storage | `odentia-arch` |
+| Stack, topología, tenancy, proveedores o storage | `docs/arquitectura.md` |
 | Traer los datos de una clínica nueva | `odentia-carga` |
 
 Programar lo saben los plugins Ponytail y pstack; donde choquen, mandan las nuestras. Unir a `main` despliega a producción: ninguna skill ni plugin une sin el sí del usuario. Claude Code pregunta antes de unir (`.claude/settings.json`), y GitHub no deja cambiar `main` sin un PR que tenga el estado `ci/codigo-probado`.

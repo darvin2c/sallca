@@ -2,7 +2,18 @@
   "enabledPlugins": {
     "parallax-threejs@synced": false,
     "ponytail@ponytail": true,
-    "pstack@cursor-plugins": true
+    "pstack@cursor-plugins": true,
+    "social-media-skills@synced": false,
+    "searchfit-seo@synced": false,
+    "marketing@synced": false,
+    "finance@synced": false,
+    "product-management@synced": false,
+    "productivity@synced": false,
+    "cowork-plugin-management@synced": false,
+    "postiz@synced": false,
+    "desktop-commander@synced": false,
+    "engineering@synced": false,
+    "design@synced": false
   },
   "extraKnownMarketplaces": {
     "ponytail": {
@@ -34,5 +45,21 @@
   },
   "env": {
     "PONYTAIL_SUBAGENT_MATCHER": "^(?!voz-)"
+  },
+  "skillOverrides": {
+    "huashu-motion": "off",
+    "hyperframes": "off",
+    "hyperframes-cli": "off",
+    "hyperframes-registry": "off",
+    "media-use": "off",
+    "orchestration": "off",
+    "reverse-any-video": "off",
+    "style-sampling": "off",
+    "video-director": "off",
+    "anthropic-skills:android-widget-builder": "off",
+    "anthropic-skills:iphone-widget-builder": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:google-workspace": "off"
   }
 }

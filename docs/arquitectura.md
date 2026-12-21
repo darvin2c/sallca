@@ -1,11 +1,6 @@
----
-name: odentia-arch
-description: Arquitectura de odentIA, latidIA, vistIA y gestorIA. Usar al cambiar stack, topología, tenancy, runtime, colas, almacenamiento S3, dominios, correo o adaptadores de canales y pagos, y antes de sumar un proveedor o un servicio. No es roadmap de producto.
----
-
 # Arquitectura
 
-Aquí va lo que no se ve leyendo un solo paquete: cómo encajan las piezas y qué frontera no se cruza. Los límites de cada aplicación y paquete están en su `AGENTS.md`; las versiones, en los manifiestos; la operación local, en `docs/development.md`, y la productiva, en `docs/deployment.md`. Una decisión duradera con alternativas reales lleva su ADR (`docs/decisions/README.md`).
+Se lee al cambiar stack, topología, tenancy, runtime, colas, almacenamiento S3, dominios, correo o adaptadores de canales y pagos, y antes de sumar un proveedor o un servicio. Aquí va lo que no se ve leyendo un solo paquete: cómo encajan las piezas y qué frontera no se cruza. Los límites de cada aplicación y paquete están en su `AGENTS.md`; las versiones, en los manifiestos; la operación local, en `docs/development.md`, y la productiva, en `docs/deployment.md`. Una decisión duradera con alternativas reales lleva su ADR (`docs/decisions/README.md`).
 
 ## Cómo encajan las piezas
 

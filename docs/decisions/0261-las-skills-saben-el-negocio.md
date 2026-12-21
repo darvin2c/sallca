@@ -45,6 +45,12 @@ existían. Nada avisaba cuando dejaban de ser ciertas, y Codex no las encontraba
   se abra lo mide `.claude/checks/disparo.mjs`, y que mejore lo que hace Claude, `.claude/checks/calidad.mjs`;
   los dos a mano, porque gastan modelo.
 - Se revisa si un plugin deja de mantenerse o si chocar con lo nuestro cuesta más de lo que ahorra.
+- Las skills de la cuenta de cada persona que nunca se usaron en este repositorio (redes, SEO,
+  marketing, video, `engineering`, `design` y otras) se apagan en `.claude/settings.json`: llenaban la
+  lista de skills de cada sesión (217, solo 7 nuestras) y competían con las nuestras al abrirse.
+- La arquitectura dejó de ser una skill: medida con ella y sin ella, no mejoró la respuesta, porque lo
+  que se pregunta ya está en `docs/` y el código. Sus fronteras siguen en `docs/arquitectura.md`, al
+  que lleva la tabla «Primero, la skill».
 
 ## Referencias
 
