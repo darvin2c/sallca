@@ -474,8 +474,10 @@ class _ProfileEditState extends State<ProfileEdit> {
       final picked = await pickPhoto(camera: camera);
       if (picked == null) return;
       final small = await phone.shrink(picked, side: 720, maxBytes: 1300000, qualities: const [78, 60]);
+      dropFile(picked);
       if (_first) return setState(() => _draft = small);
       final me = await _send(small);
+      dropFile(small);
       forgetPhotos();
       widget.home.setMe(me);
       if (mounted) setState(() => _photo = true);
@@ -527,6 +529,7 @@ class _ProfileEditState extends State<ProfileEdit> {
       try {
         me = await _send(draft);
         forgetPhotos();
+        dropFile(draft);
       } catch (_) {
         lost = true;
       }

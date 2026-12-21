@@ -523,7 +523,7 @@ def seed_gallery(seed):
     def paid(order):
         """Pagó antes con Yape: la tienda anota la captura y la confirma."""
         send_form(STORE + "/orders/" + order + "/receipt",
-                  {"amountCents": "12900", "operation": "", "methodId": yape}, {"proof": png()}, owner)
+                  {"amountCents": "12900", "operation": "", "methodId": yape}, {"proof": png(tuple(order.encode()[:3]))}, owner)
         detail = send(STORE + "/orders/" + order, token=owner)["order"]
         payment = next(p for p in detail["payments"] if p["status"] != "confirmed")
         send(STORE + "/orders/" + order + "/payments/" + payment["id"] + "/review",
@@ -609,10 +609,10 @@ def gallery(seed):
         if ids.get("maria"):
             maybe("cobrar a María", lambda: charge_maria(ids["maria"], ids.get("yape")))
         if ids.get("jorge"):
-            maybe("entregar lo pagado de Jorge", lambda: (tap_if(r"Jorge P\..*", timeout=8, scroll=True), tap("Entregar", button=True),
+            maybe("entregar lo pagado de Jorge", lambda: (tap_if(r".*Jorge P\..*", timeout=8, scroll=True), tap("Entregar", button=True),
                                                          wait(r"Ya está pagado.*"), shot("28-entregar-pagado"), back()))
         if ids.get("ana"):
-            maybe("ver la agencia", lambda: (tap_if(r"Ana T\. · agencia.*", timeout=8, scroll=True), tap(r"Dejar en .*", button=True),
+            maybe("ver la agencia", lambda: (tap_if(r".*Ana T\..*", timeout=8, scroll=True), tap(r"Dejar en .*", button=True),
                                             wait(r"N\.º de envío de .*"), shot("29-agencia"), back()))
         if ids.get("luis"):
             maybe("cobrar con vuelto a Luis", charge_luis)
@@ -695,7 +695,7 @@ def no_signal():
 def charge_maria(order, yape):
     """Efectivo que no alcanza (con el teclado de verdad), POS, Yape, la espera y el no confirmado."""
     # Si ya es la parada de «Ahora», no está en la lista: se sigue con la de abajo.
-    tap_if(r"María F\..*", timeout=8, scroll=True)
+    tap_if(r".*María F\..*", timeout=8, scroll=True)
     tap(r"Cobrar S/.*", button=True)
     wait(r"¿Cómo pagó\?")
     shot("22-cobrar-formas")
@@ -737,7 +737,7 @@ def charge_maria(order, yape):
 
 def charge_luis():
     """Dijo que paga con S/ 200: el vuelto en grande; luego el mismo cobro a 360 × 740."""
-    tap_if(r"Luis A\..*", timeout=8, scroll=True)
+    tap_if(r".*Luis A\..*", timeout=8, scroll=True)
     tap(r"Cobrar S/.*", button=True)
     wait(r"Dale de vuelto .*")
     shot("30-cobrar-vuelto")

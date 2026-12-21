@@ -1,0 +1,22 @@
+name: Flutter para Reparto
+description: Flutter en un commit fijo y el NDK con que arma la app
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        VERSION: 3.50.3
+        # El commit de esa etiqueta: aquí se firma la app, y una etiqueta se puede mover.
+        COMMIT: 493b58a7f990b9f69491a0116208c713946ece77
+        NDK: ndk;28.2.13676358
+      run: |
+        set -euo pipefail
+        git clone -q --depth 1 --branch "$VERSION" https://github.com/flutter/flutter "$RUNNER_TEMP/flutter"
+        [[ "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" == "$COMMIT" ]]
+        echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+        # Pesa 700 MB y a veces llega cortado: Gradle no lo vuelve a intentar.
+        for attempt in 1 2 3; do
+          if yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$NDK" > /dev/null; then exit 0; fi
+          sleep 10
+        done
+        exit 1

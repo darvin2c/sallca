@@ -42,6 +42,13 @@ Future<Uint8List?> _load(String path, int turn) async {
   }
 }
 
+/// Una foto recién tomada que ya se usó: los originales no se quedan en el celular.
+void dropFile(String path) {
+  try {
+    File(path).deleteSync();
+  } catch (_) {}
+}
+
 /// La suya cambió, o se cierra la sesión.
 void forgetPhotos() {
   _turn++;

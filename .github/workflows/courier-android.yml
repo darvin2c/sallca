@@ -30,6 +30,7 @@ on:
       - "gestoria/packages/db/drizzle/*.sql"
       - "pnpm-lock.yaml"
       - ".github/workflows/courier-android.yml"
+      - ".github/actions/flutter/**"
 permissions:
   contents: read
 concurrency:
@@ -37,7 +38,6 @@ concurrency:
   cancel-in-progress: true
 env:
   CI: "1"
-  FLUTTER_VERSION: 3.50.3
 
 jobs:
   apk:
@@ -59,10 +59,7 @@ jobs:
           distribution: temurin
           # La revisión de Android (lint) usa Java 21.
           java-version: "21"
-      - name: Instalar Flutter
-        run: |
-          git clone -q --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter "$RUNNER_TEMP/flutter"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/flutter
       - name: Revisar y probar la app
         run: |
           flutter pub get --enforce-lockfile
@@ -149,6 +146,8 @@ jobs:
     env:
       ANDROID_VERSION_CODE: ${{ inputs.version_code }}
       FLAVOR: ${{ inputs.for_phone_test && 'preview' || 'web' }}
+      # El de prueba lo dice en su nombre: solo «reparto-N.apk» se ofrece a los repartidores.
+      NAME: ${{ inputs.for_phone_test && 'reparto-de-prueba' || 'reparto' }}-${{ inputs.version_code }}
       PREVIEW_ACCOUNT: ${{ vars.ANDROID_TEST_ACCOUNT_ORIGIN }}
       PREVIEW_API: ${{ vars.ANDROID_TEST_API_ORIGIN }}
     steps:
@@ -159,10 +158,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Instalar Flutter
-        run: |
-          git clone -q --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter "$RUNNER_TEMP/flutter"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/flutter
       - name: Preparar la compilación autorizada
         run: |
           [[ "$ANDROID_VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]]
@@ -199,15 +195,18 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s' "$KEYSTORE" | base64 --decode > "$key"
           tools="$ANDROID_HOME/build-tools/36.0.0"
-          file="$RUNNER_TEMP/reparto-$ANDROID_VERSION_CODE.apk"
+          file="$RUNNER_TEMP/$NAME.apk"
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$file" "build/app/outputs/flutter-apk/app-$FLAVOR-release.apk"
           "$tools/apksigner" verify --print-certs "$file" | grep -Fxi "Signer #1 certificate SHA-256 digest: $CERT_DIGEST"
-          (cd "$RUNNER_TEMP" && sha256sum "reparto-$ANDROID_VERSION_CODE.apk") >> "$GITHUB_STEP_SUMMARY"
+          package=com.gestoria24.reparto
+          if [[ "$FLAVOR" == "preview" ]]; then package+=.preview; fi
+          [[ "$("$tools/aapt" dump badging "$file" | sed -n 1p)" == *"name='$package' "* ]]
+          (cd "$RUNNER_TEMP" && sha256sum "$NAME.apk") >> "$GITHUB_STEP_SUMMARY"
       - name: Guardar el APK autorizado para que el dueño lo pruebe
         uses: actions/upload-artifact@v7
         with:
-          name: reparto-${{ inputs.version_code }}.apk
-          path: ${{ runner.temp }}/reparto-${{ inputs.version_code }}.apk
+          name: ${{ env.NAME }}.apk
+          path: ${{ runner.temp }}/${{ env.NAME }}.apk
           archive: false
           retention-days: 3
           if-no-files-found: error
@@ -236,10 +235,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Instalar Flutter
-        run: |
-          git clone -q --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter "$RUNNER_TEMP/flutter"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/flutter
       - name: Preparar la compilación autorizada
         run: |
           [[ "$ANDROID_VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]]

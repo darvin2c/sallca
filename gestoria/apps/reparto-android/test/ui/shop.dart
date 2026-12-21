@@ -320,7 +320,13 @@ class Ride {
 }
 
 /// Una prueba con la app entera, de día y de noche.
-void ride(String name, String story, Future<void> Function(Ride) body, {double text = 1}) {
+void ride(
+  String name,
+  String story,
+  Future<void> Function(Ride) body, {
+  double text = 1,
+  Map<String, String> saved = const {},
+}) {
   for (final dark in [false, true]) {
     testWidgets('$name${dark ? ', de noche' : ''}', (tester) async {
       await tester.runAsync(_loadFonts);
@@ -333,7 +339,8 @@ void ride(String name, String story, Future<void> Function(Ride) body, {double t
         ..platformBrightnessTestValue = dark ? Brightness.dark : Brightness.light
         ..textScaleFactorTestValue = text;
       // Ya se le explicó «todo el tiempo» y la batería: esas hojas no tapan la pantalla.
-      final fake = FakePhone()..saved.addAll({'courier.backgroundAsked': '1', 'courier.batteryAsked': '1'});
+      final fake = FakePhone()
+        ..saved.addAll({'courier.backgroundAsked': '1', 'courier.batteryAsked': '1', ...saved});
       final shop = Shop(story);
       phone = fake;
       gps = FakeGps();

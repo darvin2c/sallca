@@ -5,7 +5,7 @@ import { z } from "zod"
  * Las actualizaciones por aire de la app anterior de Reparto (versión 2, ADR 0250): el protocolo 1
  * de `expo-updates` (https://docs.expo.dev/technical-specs/expo-updates-1/).
  *
- * La app de hoy (versión 3, en Flutter, ADR 0262) no las usa y nada nuevo se publica. Esto sigue
+ * La app de hoy (versión 3, en Flutter, ADR 0263) no las usa y nada nuevo se publica. Esto sigue
  * contestando a los celulares que todavía tienen la 2: lee el último puntero de la publicación
  * `reparto-updates` y sirve tal cual sus bytes firmados. Se quita cuando ninguno la tenga.
  */

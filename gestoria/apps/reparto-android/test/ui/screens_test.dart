@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reparto/mail_link.dart';
 
 import 'shop.dart';
 
@@ -102,5 +103,14 @@ void main() {
     await r.tap('Yo');
     await r.tap(RegExp('^Editar mi perfil'));
     says('Con qué repartes');
+  });
+  ride('cuenta-ajena', '', saved: {'courier.mail-confirm': 'verify'}, (r) async {
+    await r.until(RegExp('^¿Es tu'));
+    // Otro enlace no la da por buena ni se canjea: la pregunta sigue.
+    r.link.value = (kind: MailKind.verify, token: 'a.b.c');
+    await r.settle();
+    says('Sí, es mi cuenta');
+    expect(r.shop.asked.where((a) => a.contains('verify-email')), isEmpty);
+    expect(r.phone_.saved['courier.mail-confirm'], 'verify');
   });
 }

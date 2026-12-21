@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'client.dart';
 import 'models.dart';
 import 'phone.dart';
+import 'photos.dart';
 
 /// La cola de lo marcado (tablero 23: «funciona con poca señal»). Lo que marca el repartidor y sus
 /// fotos se guardan primero en el celular y se envían al servidor; sin señal, al volver. Cada acción
@@ -358,6 +359,7 @@ class Queue extends ChangeNotifier {
       label: label,
     );
     await _store.put(item);
+    if (photo != null) dropFile(photo);
     await _refresh();
     return item;
   }

@@ -27,7 +27,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## gestorIA Reparto (ADR 0247, 0249 y 0262)
+## gestorIA Reparto (ADR 0247, 0249 y 0263)
 
 - Es la app del repartidor y es nativa de Android: `apps/reparto-android`
   (Flutter; lo del sistema, en Kotlin por el canal `phone.dart`), sin WebView ni pantallas web. Una
@@ -53,7 +53,7 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   llama a ningún servidor ni carga nada de otro sitio (así no gasta ni filtra el enlace), va con
   `noindex` y fuera del mapa, y `public/.well-known/assetlinks.json` lleva la huella de la llave que
   firma el APK: con otra llave se suma antes de publicar.
-- Todo cambio de la app es un APK nuevo con «Actualizar» (ADR 0262). `/api/courier/updates`
+- Todo cambio de la app es un APK nuevo con «Actualizar» (ADR 0263). `/api/courier/updates`
   (`android-updates.ts`) solo contesta a los celulares que siguen en la versión 2; no se publica
   nada nuevo ahí. La versión 3 lee la sesión, lo cifrado y la cola donde los dejó la 2
   (`SafeStore.kt`, `vault.dart`, `queue.dart`): cambiar un lugar o un formato pide migrarlo.

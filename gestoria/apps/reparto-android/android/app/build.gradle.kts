@@ -14,7 +14,8 @@ val defines =
         .split(",")
         .filter { it.isNotEmpty() }
         .associate { String(Base64.getDecoder().decode(it)).split("=", limit = 2).let { (k, v) -> k to v } }
-val asksPreview = gradle.startParameter.taskNames.any { it.contains("Preview", ignoreCase = true) }
+val asksPreview = gradle.startParameter.taskNames.any { it.contains("Preview", ignoreCase = true) ||
+        Regex("(^|:)(assemble|bundle|install|build)(Release|Debug|Profile)?$").matches(it) }
 
 if (asksPreview) {
     for (name in listOf("PREVIEW_ACCOUNT", "PREVIEW_API", "PREVIEW_SITE")) {
@@ -27,7 +28,7 @@ if (asksPreview) {
         val here = url.scheme == "http" && url.host == "127.0.0.1" && System.getenv("CI") == "1"
         val origin = "${url.scheme}://${url.host}${if (url.port < 0) "" else ":${url.port}"}"
         if ((url.scheme != "https" && !here) || origin != address ||
-            Regex("(^|\\.)gestoria24\\.com\\.?$").containsMatchIn(url.host)
+            Regex("(^|\\.)gestoria24\\.com\\.?$", RegexOption.IGNORE_CASE).containsMatchIn(url.host)
         ) {
             throw GradleException("Usa solo orígenes HTTPS del entorno de prueba ($name).")
         }

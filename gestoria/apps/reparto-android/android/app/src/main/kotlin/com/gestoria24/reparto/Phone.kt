@@ -204,7 +204,7 @@ class Phone(private val activity: Activity, messenger: BinaryMessenger) {
 
     /* ----------------------------------------------------------- actualización */
 
-    /** Solo el archivo cuya huella publicó la API llega al instalador; el resto se borra. */
+    /** Solo Reparto, con la huella que publicó la API, llega al instalador; el resto se borra. */
     private fun install(file: File, sha256: String): Boolean {
         val digest = MessageDigest.getInstance("SHA-256")
         val folder = File(activity.cacheDir, "update").apply { deleteRecursively(); mkdirs() }
@@ -221,7 +221,8 @@ class Phone(private val activity: Activity, messenger: BinaryMessenger) {
             }
         }
         file.delete()
-        if (digest.digest().toHex() != sha256) {
+        val found = activity.packageManager.getPackageArchiveInfo(copy.path, 0)?.packageName
+        if (digest.digest().toHex() != sha256 || found != activity.packageName) {
             copy.delete()
             return false
         }

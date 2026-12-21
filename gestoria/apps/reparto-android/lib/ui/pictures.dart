@@ -209,6 +209,7 @@ class _PhotoTakerState extends State<PhotoTaker> {
       final path = await pickPhoto(camera: camera);
       if (path == null) return;
       final ready = await shrinkProof(path);
+      dropFile(path);
       if (mounted) widget.onPhoto(ready);
     } on HttpError catch (e) {
       if (mounted) setState(() => _problem = e.message);

@@ -128,6 +128,8 @@ class _EntryState extends State<Entry> {
     _kind = link.kind;
     _go(_Mode.checking);
     try {
+      // Con una cuenta por confirmar, otro enlace no la reemplaza: primero se responde.
+      if (await _left() case final kind?) return await _check(_kind = kind);
       _email = (await askedMail())?.email ?? _email;
       // Antes de canjear: si se cierra la app en «¿Es tu cuenta?», al abrir se pregunta otra vez.
       await expectConfirm(link.kind);

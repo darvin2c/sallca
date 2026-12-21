@@ -1,4 +1,4 @@
-# 0262 · gestorIA Reparto se hace en Flutter y se actualiza con un APK completo
+# 0263 · gestorIA Reparto se hace en Flutter y se actualiza con un APK completo
 
 Fecha: 2026-12-21 · Estado: aceptada · Decisión del dueño (sustituye a
 [0250](0250-gestoria-reparto-actualizaciones-por-aire.md) y, en la herramienta, a
