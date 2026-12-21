@@ -1,0 +1,22 @@
+[
+  {
+    "query": "¿qué le falta a una tienda para vender solo por WhatsApp?",
+    "should_trigger": true
+  },
+  {
+    "query": "idea: que Sofi ofrezca otra talla cuando la que piden no tiene stock",
+    "should_trigger": true
+  },
+  {
+    "query": "¿cómo debería funcionar el pago contra entrega en Reparto?",
+    "should_trigger": true
+  },
+  {
+    "query": "¿cómo funciona el odontograma de odentIA?",
+    "should_trigger": false
+  },
+  {
+    "query": "hazme un lienzo de la agenda de la clínica",
+    "should_trigger": false
+  }
+]

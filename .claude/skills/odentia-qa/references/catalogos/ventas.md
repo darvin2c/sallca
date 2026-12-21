@@ -5,6 +5,8 @@ Crece con lo que cada recorrido devuelve en «Para mi catálogo» y con lo que s
 Se escribe leyendo el código y la pantalla: lo que dice «Dónde» existe. Los casos son ficticios; si la demo no los trae, se crean.
 Rutas: `W` = `clinics/apps/web/src/`, `G` = `gestoria/apps/`, `R` = `clinics/packages/clinic-app/src/routes/`, `CA` = `clinics/packages/clinic-app/src/components/`. Códigos: `WEB` la web, `GES` gestorIA, `CLI` lo que vende en las clínicas.
 
+**Contenido:** «En toda venta», «La web», «gestorIA», «Lo que vende en las clínicas».
+
 ---
 
 ## En toda venta
@@ -66,7 +68,7 @@ Rutas: `W` = `clinics/apps/web/src/`, `G` = `gestoria/apps/`, `R` = `clinics/pac
 ## gestorIA
 
 ### CO-GES-01 Subir lo que vende
-**Dónde:** el catálogo (`G/web/src/catalogo.tsx`, `G/web/src/producto.tsx`), `G/api/src/catalogo.ts`, la hoja CSV (`G/api/src/hoja.ts`) y el stock por kardex (`G/api/src/stock.ts`).
+**Dónde:** el catálogo (`G/app/src/catalog.tsx`, `G/app/src/new-product.tsx` y la ficha, `G/app/src/product/`), `G/api/src/catalog.ts`, la hoja CSV (`G/api/src/spreadsheet.ts`) y el stock por kardex (`G/api/src/stock.ts`).
 **Medida:** toques en el celular para subir un producto con dos opciones (talla y color), su foto, su precio, su mínimo y su stock.
 - [ ] Lo que verá el cliente (nombre, foto, precio y opciones) se entiende antes de guardar.
 - [ ] El mínimo se explica con el margen de ese producto, y el aviso del costo no frena.
@@ -74,7 +76,7 @@ Rutas: `W` = `clinics/apps/web/src/`, `G` = `gestoria/apps/`, `R` = `clinics/pac
 **Caso:** Rosa sube unas zapatillas blancas en tallas 36 a 40, a S/ 129 con mínimo S/ 100, con 3 pares por talla.
 
 ### CO-GES-02 Sofi vende
-**Dónde:** «Probar a Sofi» (`G/web/src/sofi.tsx`), `G/api/src/sofi/` (`sofi.ts`, `herramientas.ts`, `revisar.ts`), el precio (`G/api/src/precio.ts`) y las operaciones de `G/api/src/pedidos.ts`. Su medición: `G/api/eval/sofi.json`.
+**Dónde:** «Probar a Sofi» (`G/app/src/sofi.tsx`), `G/api/src/sofi/` (`sofi.ts`, `tools.ts`, `review.ts`), el precio (`G/api/src/pricing.ts`) y las operaciones de `G/api/src/orders.ts`. Su medición: `G/api/eval/sofi.json`.
 - [ ] Siempre da un número cuando le piden el precio.
 - [ ] Cede de a poco, nunca baja del mínimo y los descuentos no se suman entre sí.
 - [ ] Sin la talla pedida, ofrece lo parecido o avisa cuando vuelva; ofrece sumar algo al mismo envío.
@@ -83,19 +85,19 @@ Rutas: `W` = `clinics/apps/web/src/`, `G` = `gestoria/apps/`, `R` = `clinics/pac
 **Caso:** «¿cuánto las blancas?», «¿me las dejas en 100?», «¿hay en 41?», «quiero dos pares», «¿llega hoy a Surco?» y «ya te yapeé» con una captura.
 
 ### CO-GES-03 Del chat al pedido
-**Dónde:** Pedidos (`G/web/src/pedidos.tsx`, «Anotar un pedido» y la lista por estado) y `createOrderIn` en `G/api/src/pedidos.ts`.
+**Dónde:** Pedidos (`G/app/src/orders.tsx`, «Anotar un pedido» y la lista por estado) y `createOrderIn` en `G/api/src/orders.ts`.
 **Medida:** toques a 390 px para anotar un pedido que llegó por chat, con envío y descuento.
 - [ ] El total, el envío y lo cedido se ven antes de confirmar, y lo cedido queda escrito.
 - [ ] Se sabe qué sale hoy y a quién, sin abrir cada pedido.
 
 ### CO-GES-04 Cobrar sin perder la venta
-**Dónde:** medios de pago (`G/web/src/pagos.tsx`), el link de pago (`G/web/src/link-de-pago.tsx`, `G/api/src/link-de-pago.ts`) y la captura con «Confirmar pago» y «No coincide» (`G/web/src/pedidos.tsx`).
+**Dónde:** medios de pago (`G/app/src/payment-methods.tsx`), el link de pago (`G/api/src/payment-link.ts`) y la captura con «Confirmar pago» y «No coincide» (`G/app/src/orders.tsx`).
 - [ ] El cliente recibe el link sin un paso de más.
 - [ ] Confirmar un Yape toma dos toques y deja quién lo confirmó.
 - [ ] «No coincide» pide el motivo y deja claro qué decirle al cliente.
 
 ### CO-GES-05 Que vuelva a comprar
-**Dónde:** los seguimientos de Argos (`G/api/src/sofi/argos.ts`: recordar el pago, el gracias con «¿Te llegó bien?», avisar que volvió una talla e invitar a volver) y Reportes con «Te toca» (`G/web/src/reportes.tsx`).
+**Dónde:** los seguimientos de Argos (`G/api/src/sofi/argos.ts`: recordar el pago, el gracias con «¿Te llegó bien?», avisar que volvió una talla e invitar a volver) y Reportes con «Te toca» (`G/app/src/reports.tsx`).
 - [ ] Cada seguimiento sale a tiempo, una vez por motivo y pedido, y suena a la tienda.
 - [ ] El dueño puede apagar cada uno.
 - [ ] «Te toca» dice qué hacer hoy para vender más, no solo lo que pasó.

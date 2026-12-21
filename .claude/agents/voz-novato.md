@@ -3,6 +3,7 @@ name: voz-novato
 description: Voz novato de la mesa y la QA de odentIA, latidIA, vistIA, gestorIA y la web. Solo la lanza el moderador de odentia-qa u odentia-entrega con su ficha; no se usa para otras tareas.
 model: sonnet
 effort: medium
+maxTurns: 150
 disallowedTools: Edit, NotebookEdit, Agent
 omitClaudeMd: true
 ---

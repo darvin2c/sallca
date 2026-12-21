@@ -1,6 +1,6 @@
 ---
 name: odentia-qa
-description: Recorrer como QA las clínicas (odentIA, latidIA y vistIA), gestorIA y la web, en un navegador real y con las voces que cada sistema pide (novato, clínica, comercial, desarrollo, auditor y diseño UX), para encontrar errores y mejoras que las pruebas no ven, supervisar cada proceso clínico contra su catálogo, juzgar si lo que se vende vende, confirmarlos y dejarlos listos para corregir. Usar para una ronda periódica o cuando pidan «haz QA», «revisa esta pantalla buscando problemas», «revisa la atención como un odontólogo», «revisa el examen de la vista», «revisa la web», «revisa cómo vende Sofi en gestorIA», «¿esto sirve para atender?», «navega por la app a ver qué falla» o «lanza la mesa sobre…» un área, aunque no haya un cambio nuevo. También la llama odentia-entrega antes de pedir el sí, y sus voces son la mesa de odentia-entrega. No usar sola para probar un cambio propio (eso lo hace odentia-entrega, que la llama), ni para medir la calidad de Sofi, Clío o Argos, ni para la administración (admin/apps/web), que no lleva voces.
+description: Recorrer como QA las clínicas (odentIA, latidIA y vistIA), gestorIA y la web en un navegador real, con las voces que cada sistema pide (novato, clínica, comercial, desarrollo, auditor y diseño UX), para encontrar errores y mejoras que las pruebas no ven, confirmarlos y dejarlos listos para corregir, sin corregir de paso. Usar para una ronda periódica o cuando pidan «haz QA», «revisa esta pantalla buscando problemas», «revisa la atención como un odontólogo», «revisa la web», «revisa cómo vende Sofi en gestorIA», «¿esto sirve para atender?», «navega por la app a ver qué falla» o «lanza la mesa sobre…» un área, aunque no haya un cambio nuevo. No usar sola para probar un cambio propio (lo hace odentia-entrega con las mismas voces), ni para medir la calidad de Sofi, Clío o Argos, ni para la administración (admin/apps/web), que no lleva voces.
 ---
 
 # QA de las clínicas, gestorIA y la web
@@ -8,12 +8,25 @@ description: Recorrer como QA las clínicas (odentIA, latidIA y vistIA), gestorI
 Una ronda recorre un área en la app, encuentra, confirma y deja listo para programar: por cada cosa que hay que corregir, la propuesta revisada, sus casos con criterio y, si cambia una pantalla, el lienzo. No corrige: cada arreglo va después por `odentia-entrega`, porque un QA que corrige de paso mezcla cambios y deja de mirar. Las rutas parten de la raíz del repositorio.
 
 - **Ronda:** la pide el usuario o es la periódica. Un área, en local. Apartados 1 a 7.
-- **Antes de entregar:** la llama `odentia-entrega` con el cambio hecho. Sobre la rama, en local. Apartado 8.
-- **Varios PR de una sesión:** se juntan en uno y la QA corre una sola vez ahí. Apartado 9.
+- **Antes de entregar:** no es una ronda. La conduce `odentia-entrega` (su etapa 7) con las voces y las herramientas de aquí.
+- **Varios PR de una sesión:** se juntan en uno y la QA corre una sola vez ahí. Apartado 8.
 
 Quién entra, el moderador y el proceso están en `references/mesa.md`; el método de cada voz, en `references/voces.md`. Cada voz es su subagente en `.claude/agents/` (`voz-novato`, `voz-clinica`, `voz-comercial`, `voz-desarrollo`, `voz-auditor`, `voz-ux` y `voz-verificador`), con su modelo fijado ahí.
 
-**Liviana a propósito.** Pocas voces, una sola pasada y cada voz con un solo trabajo. Cuando cada voz hacía la QA entera por su cuenta, se pisaban entre ellas y dejaban informes que nadie alcanzaba a leer enteros.
+**Liviana a propósito.** Pocas voces, una sola pasada y cada voz con un solo trabajo. Así los informes no se pisan y se leen enteros.
+
+## Los catálogos
+
+Cada voz lee el suyo: lo que ya se sabe de su área y cómo falló antes. Cómo se usan, en «Cada voz tiene su catálogo» de `references/mesa.md`.
+
+| Voz | Catálogo | Qué guarda |
+|---|---|---|
+| Clínica | `references/clinica/odontologia.md`, `medicina.md`, `optica.md` y `comunes.md` | Los procesos clínicos, con sus comprobaciones y casos |
+| Desarrollo | `references/catalogos/operaciones.md` | Lo que cada operación de negocio debe cumplir siempre y cómo ya falló |
+| Auditor | `references/catalogos/verdad.md` | Las cifras y los datos que deben coincidir, con cada lugar donde aparecen |
+| Diseño UX | `references/catalogos/medidas.md` | Las tareas frecuentes con sus pasos medidos |
+| Comercial | `references/catalogos/ventas.md` | Lo que hace vender y lo que hace perder la venta |
+| Novato | Ninguno | `references/catalogos/tareas.md` lo usa el moderador para cruzar lo que el novato no vio; el novato no lo lee, para no copiar sus tareas |
 
 ## Reglas de toda ronda
 
@@ -49,9 +62,9 @@ El aislamiento entre clínicas se prueba solo en local (contraseña `Demo1234`).
 
 El moderador es la sesión principal y conduce como dice `mesa.md`: lee el código del área, recorre una vez el caso principal, elige las voces, reparte entre ellas la lista de lo que cambia, arma `comun.md` y una ficha neutra por voz, y guarda los pendientes conocidos sin pasárselos.
 
-Las voces entran a la vez, en segundo plano, cada una con su sesión del navegador y sus propios datos: crea su paciente, su cita o su pedido y no toca los ajenos. Lo que una voz ve cambiar por lo que hizo otra lo anota así, y se repite a solas antes de contarlo. Diseño UX entra al final, con los informes de las demás.
+Las voces entran a la vez, en segundo plano, cada una con su sesión del navegador y sus propios datos: crea su paciente, su cita o su pedido y no toca los ajenos. Lo que una voz ve cambiar por lo que hizo otra lo anota así, y se repite a solas antes de contarlo. Si diseño UX es una de las dos, entra al final, con el informe de la otra.
 
-**Recorrido base.** Toda ronda corre el recorrido base que la tabla de `mesa.md` da a su sistema, con su guion guardado, `~/odentia-qa/guiones/base-<sistema>.js`, en el verificador. Si el guion no existe o la pantalla cambió, desarrollo lo recorre y deja el guion nuevo. Una función principal que falla es un hallazgo alto aunque no sea del área.
+**Recorrido base.** Toda ronda corre el recorrido base que la tabla de `mesa.md` da a su sistema, con su guion guardado, `~/odentia-qa/guiones/base-<sistema>.js`, en el verificador. Si el guion no existe o la pantalla cambió, lo recorre desarrollo si es una de las dos voces y, si no, el moderador, y deja el guion nuevo. Una función principal que falla es un hallazgo alto aunque no sea del área.
 
 ### Navegar rápido y barato
 
@@ -97,14 +110,14 @@ Una ronda que deja solo la lista de problemas obliga a otra pasada antes de prog
 2. **La propuesta** de cada entrega, en palabras de la persona. Si cambia una pantalla, la arma diseño UX con los pasos contados.
 3. **La revisión de la propuesta:** desarrollo, y clínica si toca lo clínico, la revisan continuando su mismo subagente, sin voces nuevas («La propuesta», en `mesa.md`). Lo que resulte grande se separa en su propia entrega.
 4. **El acta** de cada entrega, con el formato de `mesa.md`.
-5. **El lienzo:** si la entrega cambia una pantalla o un recorrido, el antes (captura real) y el después, con `odentia-ux`. El usuario decide viendo la pantalla, no leyéndola.
+5. **El lienzo:** si la entrega cambia una pantalla o un recorrido, el antes (captura real) y el después, con `.claude/skills/odentia-ux/references/lienzo.md`. El usuario decide viendo la pantalla, no leyéndola.
 6. **Las decisiones** de producto, todas juntas, cada una con su recomendación.
 
 Con eso, `odentia-entrega` programa sin otra mesa. Si una entrega no quedó lista, se dice qué le falta.
 
 ## 6. Informar
 
-**El lienzo de la ronda:** privado, un Artifact de tipo Design, sin compartirlo. Sus archivos van en `.tmp/qa-lienzo/` del repositorio (ignorado por git). Tableros, en este orden:
+**El lienzo de la ronda:** privado y sin compartirlo. En las clínicas y la web, un Artifact de tipo Design; en gestorIA, un archivo local que abre sin internet. Sus archivos van en `.tmp/qa-lienzo/` del repositorio (ignorado por git). Tableros, en este orden:
 
 - **Resumen:** qué se recorrió, con qué roles y anchos, qué no se vio y cuántas alarmas se descartaron.
 - **Listo para programar:** por entrega, el acta, el antes y el después de cada pantalla y las decisiones numeradas con su recomendación.
@@ -127,28 +140,12 @@ Con eso, `odentia-entrega` programa sin otra mesa. Si una entrega no quedó list
 - Si hubo demo en producción, se elimina desde la administración («Borrar demo», ADR 0096) y se verifica: no aparece en la lista, su dirección no abre y su fila de `admin.saas_demo` ya no existe. Si falla, se informa tal cual y la ronda no se da por cerrada.
 - Se cierran los navegadores (`qa.mjs stop <voz>`), `entorno.sh down <ronda>`, se apaga lo encendido y se devuelve lo que las herramientas reescriben (`routeTree.gen.ts`). Lo de otras sesiones no se toca.
 
-## 8. Antes de entregar
-
-La llama `odentia-entrega` (su etapa 7) con el cambio implementado, probado y revisado. No es una ronda: es **una sola pasada**, con un solo subagente, `voz-pasada` (Sonnet, medio), que junta en una lista corta lo que antes miraba cada voz.
-
-- **Al día con `main`.** Antes de lanzar, `git merge-tree` dice si la rama se une sola con `origin/main`. Si no, se pone al día primero.
-- **Dónde y qué:** en local, sobre la rama (apartado 2), solo lo que cambió y los casos con su criterio (del lienzo, del acta o del error), a 390 y a 1440. Sin recorrido base: lo cubren los recorridos del CI.
-- **Topes:** 20 minutos y 6 capturas. Si la demo no levanta en 15 minutos, no se espera: el PR lo lleva como límite.
-- **Otra voz** entra solo si el usuario la pide. Sin pedirla, entra una sola más (clínica o el auditor), y solo cuando el cambio toca de verdad lo clínico o los cobros de una función nueva. Va en la misma vuelta.
-- **Confirmar:** quien implementa comprueba en el código o en la pantalla cada hallazgo antes de contarlo.
-- **Con lo encontrado:**
-  - **Lo rompió o lo dejó a medias este cambio:** se corrige en el mismo PR y `voz-verificador` repite solo esos pasos hasta que pasan. No se vuelve a lanzar la pasada.
-  - **Ya estaba antes:** pendiente en el PR. Un fallo de permisos, aislamiento o datos no va al PR, porque el repositorio es público: solo al informe privado, y se le avisa al usuario.
-  - **Decisión de producto:** a la parada del sí, como pregunta con su recomendación.
-- **Las capturas para el PR** no son de la pasada: las toma quien implementa al final, una por pantalla nueva o cambiada a 1440 y 390, y van en «Cómo se ve» (etapas 7, 9 y 10 de `odentia-entrega`). Sin ellas no se pide el sí.
-- **El informe** de la pasada va en `~/odentia-qa/<fecha>-entrega-<rama>/`, y su resumen, en el PR.
-
-## 9. Varios PR de una sesión
+## 8. Varios PR de una sesión
 
 Un cambio es un PR. Si una sesión tiene varios PR abiertos del mismo sistema (una serie, o partes que fue abriendo), no corre una QA por cada uno: los junta en uno y la QA corre una sola vez ahí. Así se prueba lo mismo que se une, `main` corre su CI y despliega una sola vez, los choques se resuelven al juntar y se pide un solo sí.
 
 1. **Juntar:** una rama nueva desde `origin/main` con `git merge` de cada rama, en orden. Lo que choca se resuelve aquí, sin reescribir commits.
 2. **Un PR:** se abre con todo, y los otros se cierran con un enlace a él. Lo de dinero o firmas sigue en sus propios commits, y el PR lo nombra.
-3. **La pasada:** la de «Antes de entregar» (apartado 8), una sola vez sobre ese PR, con la lista de lo que cambia de todas las partes.
+3. **La pasada:** la de la etapa 7 de `odentia-entrega`, una sola vez sobre ese PR, con la lista de lo que cambia de todas las partes.
 
-No se juntan PR de sesiones distintas, porque cada sesión conoce su cambio y lo corrige; los cubre el paso «Al día con `main`» del apartado 8. Tampoco se juntan PR de sistemas distintos ni un arreglo urgente, que sale solo.
+No se juntan PR de sesiones distintas, porque cada sesión conoce su cambio y lo corrige; los cubre ponerse al día con `main` antes de la pasada. Tampoco se juntan PR de sistemas distintos ni un arreglo urgente, que sale solo.

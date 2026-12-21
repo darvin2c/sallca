@@ -27,7 +27,7 @@
 //   servidor, no de todo.
 // Las pruebas que leen el repositorio entero no van aquí: van en el job `arquitectura`.
 import { execFileSync } from "node:child_process"
-import { appendFileSync } from "node:fs"
+import { appendFileSync, readdirSync } from "node:fs"
 
 const SHA = process.env.SHA || "HEAD"
 const BASE = baseDelCambio()
@@ -50,12 +50,12 @@ function baseDelCambio() {
   return base
 }
 
-// Nada que probar: no se compilan, no se prueban ni se despliegan. Documentación; skills, subagentes
+// Nada que probar: no se compilan, no se prueban ni se despliegan. Documentación y todo AGENTS.md; skills, subagentes
 // y configuración de Claude; lo del editor; `skills-lock.json` (lo lee solo Claude); `.gitignore`;
 // el compose de desarrollo (el CI y E2E no lo usan; la base de pruebas sí, y por eso
 // infra/dev/postgres no está aquí); y este script, que se prueba solo.
 const SOLO_DOCS =
-  /^(docs\/|\.agents\/|\.claude\/|\.vscode\/|AGENTS\.md$|README\.md$|skills-lock\.json$|\.gitignore$|infra\/dev\/compose\.yaml$|scripts\/ci-alcance\.mjs$|gestoria\/AGENTS\.md$|(clinics\/apps|clinics\/packages|admin\/apps|shared\/packages|gestoria\/apps|gestoria\/packages)\/[^/]+\/AGENTS\.md$)/
+  /^(docs\/|\.agents\/|\.claude\/|\.vscode\/|(.+\/)?AGENTS\.md$|README\.md$|skills-lock\.json$|\.gitignore$|infra\/dev\/compose\.yaml$|scripts\/ci-alcance\.mjs$)/
 // Donde turbo sabe qué paquete cambió.
 // En admin/ y shared/, solo dentro de un paquete: lo suelto en esas carpetas corre todo.
 const EN_PAQUETES =
@@ -286,10 +286,20 @@ function comprobarReglas() {
   const tipo = (archivos) => clasificar(archivos).tipo
   espera(
     "skills, subagentes y docs",
-    tipo([".claude/skills/odentia-qa/SKILL.md", ".claude/agents/voz-ux.md", "docs/development.md"]),
+    tipo([
+      ".claude/skills/odentia-qa/SKILL.md",
+      ".claude/checks/skills.test.mjs",
+      ".agents/skills/odentia-qa",
+      "docs/development.md",
+    ]),
     "nada",
   )
   espera("este script con docs", tipo(["scripts/ci-alcance.mjs", "gestoria/AGENTS.md"]), "nada")
+  espera(
+    "el AGENTS.md de cualquier carpeta",
+    tipo(["clinics/apps/AGENTS.md", "clinics/packages/AGENTS.md", "clinics/e2e/AGENTS.md"]),
+    "nada",
+  )
   espera(
     "configuración local",
     tipo([
@@ -369,7 +379,24 @@ function comprobarReglas() {
   }
 }
 
+// Lo escrito para los agentes (skills, AGENTS.md, números de ADR) se comprueba aquí porque este job
+// corre en todos los PR, también en los de solo documentación. En main solo avisa: dos PR pueden
+// chocar al unirse, y una ruta vieja en un texto no frena un despliegue.
+function comprobarSkills() {
+  try {
+    const carpeta = ".claude/checks"
+    const chequeos = readdirSync(carpeta).filter((archivo) => archivo.endsWith(".test.mjs"))
+    execFileSync(process.execPath, ["--test", ...chequeos.map((c) => `${carpeta}/${c}`)], {
+      stdio: "inherit",
+    })
+  } catch {
+    if (process.env.GITHUB_EVENT_NAME === "pull_request") process.exit(1)
+    console.log("::warning::Lo escrito para los agentes no coincide con el repositorio")
+  }
+}
+
 comprobarReglas()
+comprobarSkills()
 const decision = decidir()
 const salidas = salidasDe(decision)
 

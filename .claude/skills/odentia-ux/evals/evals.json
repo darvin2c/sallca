@@ -1,0 +1,38 @@
+{
+  "skill_name": "odentia-ux",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "la pantalla de caja se ve mal en el celular",
+      "expected_output": "Revisa la pantalla con las reglas de diseño del producto y propone el cambio o el lienzo.",
+      "files": [],
+      "expectations": [
+        "Propone que el celular muestre lo mismo que la computadora, en el mismo orden, con lo principal sin bajar",
+        "Evita una caja que se desplaza dentro de otra",
+        "Propone un cambio concreto o un lienzo antes de tocar el código"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "hazme un lienzo de cómo quedaría la Bandeja con filtros por estado",
+      "expected_output": "Hace el lienzo siguiendo las reglas de lienzo del proyecto.",
+      "files": [],
+      "expectations": [
+        "Muestra el diseño en celular y en computadora",
+        "En el celular los filtros no ocupan varias filas abiertas: una fila que se corre con el dedo o una capa «Filtros»",
+        "Espera el visto bueno antes de programar"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "simplifica el formulario de nueva cita, tiene demasiados campos",
+      "expected_output": "Propone qué quitar o esconder sin perder lo necesario, con su porqué.",
+      "files": [],
+      "expectations": [
+        "Quita lo que no tiene un uso evidente en vez de esconder lo esencial",
+        "Avisa antes de quitar o mover algo principal y espera el sí",
+        "Explica cada cambio con su porqué"
+      ]
+    }
+  ]
+}
