@@ -73,7 +73,7 @@ Cada sistema en su carpeta: las clínicas en `clinics/` (`apps/`, `packages/` y 
 - `docs/development.md`: instalación, operación local y herramientas.
 - `docs/decisions/README.md`: cuándo registrar una decisión y formato MADR breve.
 
-Los `AGENTS.md` de `gestoria/`, `clinics/apps`, `clinics/packages/services` y `clinics/packages/agent` son muy largos: se busca con `grep -n` el tema que se toca y se leen esas secciones, no el archivo entero.
+Lo que vale solo para un tema está en `.claude/rules/<área>/<tema>.md`, con `paths:`: Claude Code lo carga solo al abrir un archivo de ese tema, y el `AGENTS.md` del área dice al final qué archivo tiene cada tema, para leerlo con otra herramienta. Una regla nueva va en el archivo de su tema.
 
 ## Trabajo y evidencia
 

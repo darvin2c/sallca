@@ -32,8 +32,12 @@ const above = (file) => {
   const dir = dirname(file)
   return dir === "." ? [dir] : [dir, ...above(dir)]
 }
+// Un archivo de `.claude/rules/gestoria/` habla de `gestoria/`: sus rutas parten de ahí.
+const home = (file) => file.replace(/^\.claude\/rules\//, "")
 const exists = (from, path) =>
-  ROOTS.test(path) ? existsSync(path) : above(from).some((dir) => existsSync(join(dir, path)))
+  ROOTS.test(path)
+    ? existsSync(path)
+    : [...above(from), ...above(home(from))].some((dir) => existsSync(join(dir, path)))
 
 const shortcuts = (text) =>
   new Map([...text.matchAll(/`([A-Z]{1,3})` = `([^`]+)`/g)].map((m) => [m[1], m[2]]))
@@ -102,4 +106,55 @@ test("cada ADR nuevo tiene su número", () => {
   const again = numbers.filter((n) => seen.size === seen.add(n).size)
   const extra = again.filter((n, i) => !REPEATED.includes(n) || again.indexOf(n) !== i)
   assert.deepEqual(extra, [], "Toma el siguiente número libre (docs/decisions/README.md)")
+})
+
+// Claude Code corta un archivo que se carga solo a los 40.000 caracteres (con 200K de contexto), y
+// Codex junta los AGENTS.md hasta 32 KiB. La guía pide menos de 200 líneas: más largo se obedece menos.
+const INSTRUCTIONS = TEXTS.filter((file) => file.endsWith("AGENTS.md") || file.startsWith(".claude/rules/"))
+
+test("cada AGENTS.md y cada regla cabe entera", () => {
+  const big = INSTRUCTIONS.flatMap((file) => {
+    const text = read(file)
+    const lines = text.split("\n").length
+    return text.length > 40_000 || lines > 200
+      ? [`${file}: ${text.length} caracteres y ${lines} líneas (tope 40.000 y 200)`]
+      : []
+  })
+  assert.deepEqual(big, [], "Pasa lo que vale solo para un tema a `.claude/rules/<área>/<tema>.md`")
+})
+
+// Una regla con `paths:` se carga sola al abrir un archivo que coincide; sin `paths:` se carga en
+// cada sesión. Un glob que no coincide con nada deja la regla sin cargarse nunca.
+const ALWAYS = new Set([".claude/rules/pstack-models.md"])
+
+test("cada regla por tema se carga con algún archivo", () => {
+  const wrong = INSTRUCTIONS.filter((file) => file.startsWith(".claude/rules/")).flatMap((file) => {
+    const head = read(file).match(/^---\n([\s\S]+?)\n---\n/)?.[1] ?? ""
+    const globs = [...head.matchAll(/^\s+- "([^"]+)"$/gm)].map((m) => m[1])
+    if (ALWAYS.has(file)) return globs.length ? [`${file}: se carga siempre, sin paths`] : []
+    if (!globs.length) return [`${file}: sin paths se cargaría en cada sesión`]
+    return globs
+      .filter((glob) => git(["ls-files", `:(glob)${glob}`]).length === 0)
+      .map((glob) => `${file}: ${glob} no coincide con ningún archivo`)
+  })
+  assert.deepEqual(wrong, [])
+})
+
+// «Los pedidos» de `gestoria/AGENTS.md`: la sección tiene que estar en ese archivo.
+test("las secciones que se citan existen", () => {
+  const missing = TEXTS.flatMap((file) =>
+    [...read(file).matchAll(/((?:«[^»\n]+»(?:, | y | o )?)+),? (?:de|en) `([^`\s]+\.md)`/g)].flatMap(
+      ([, names, cited]) => {
+        const target = [cited, ...above(file).map((dir) => join(dir, cited))].find((f) => existsSync(f))
+        if (!target) return []
+        const text = read(target)
+        // Un título, una negrita o la etiqueta entre comillas que ese archivo define.
+        return [...names.matchAll(/«([^»]+)»/g)]
+          .map((m) => m[1])
+          .filter((name) => !new RegExp(`^#+ ${RegExp.escape(name)}|\\*\\*${RegExp.escape(name)}|«${RegExp.escape(name)}»`, "m").test(text))
+          .map((name) => `${file}: «${name}» de \`${cited}\``)
+      },
+    ),
+  )
+  assert.deepEqual(missing, [], "Cita el archivo donde está ahora esa sección")
 })

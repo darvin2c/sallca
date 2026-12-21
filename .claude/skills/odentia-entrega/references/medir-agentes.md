@@ -3,8 +3,8 @@
 Aplica si cambia lo que un agente lee o puede hacer: prompt, herramientas, camino o modelo. Se mide al final, sobre el código ya revisado y pasado por la pasada, porque cuesta y cualquier cambio posterior lo invalida. Si solo cambia cuándo corre o algo a su alrededor, se juzga por sus pruebas y el PR explica por qué.
 
 - **Sofi de las clínicas:** auditoría al azar con `clinics/packages/agent/src/auditoria-masiva.ts`, con los mismos casos contra `main` y en cada producto que cambia (`PRODUCTO=odentia|latidia|vistia`; los pedidos de vistIA, con `PEDIDOS=1`), y las dos versiones calificadas por un solo juez.
-- **Sofi de gestorIA:** `pnpm --filter @gestoria/api eval:sofi`, con un solo juez para las dos versiones («Sofi y Argos», en `gestoria/AGENTS.md`).
-- **Argos, Clío, el modelo de decisión y Ariadna:** el `eval:*` o banco que nombra la regla en `clinics/packages/agent/AGENTS.md` o `clinics/packages/services/AGENTS.md`.
+- **Sofi de gestorIA:** `pnpm --filter @gestoria/api eval:sofi`, con un solo juez para las dos versiones («Sofi y Argos», en `.claude/rules/gestoria/sofi-y-argos.md`).
+- **Argos, Clío, el modelo de decisión y Ariadna:** el `eval:*` o banco que nombra su regla, en `.claude/rules/clinics/packages/agent/` o `.claude/rules/clinics/packages/services/`.
 - **Antes de gastar:** comprobar que la medición puede ver este error. El juez de la auditoría, por ejemplo, no juzga horarios: un error de horarios se mide con casos propios, y la auditoría solo dice si el cambio hace daño.
 - **Comprobar que el camino cambiado corrió**, con una línea que lo cuente. Si no corrió, la medición no dice nada.
 

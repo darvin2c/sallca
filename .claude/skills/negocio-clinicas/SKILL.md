@@ -7,7 +7,7 @@ description: Conoce el negocio de las clínicas (odentIA dental, latidIA médica
 
 Una clínica no vende citas: acompaña a una persona durante meses o años. Lo que más se pierde no está dentro de una pantalla, sino entre una etapa y la siguiente. Las reglas exactas están en el `AGENTS.md` de cada área, y cada proceso clínico con sus comprobaciones, en los catálogos de `odentia-qa`.
 
-Los `AGENTS.md` de `clinics/packages/services` y `clinics/apps` son muy largos y no entran enteros: se buscan por tema con `grep -n -i '<palabra>'` y se leen los párrafos que tocan lo que se cambia.
+Los `AGENTS.md` de `clinics/packages/services` y `clinics/apps` traen lo general y, al final, qué archivo de `.claude/rules/clinics/` tiene cada tema; se lee el del tema que se va a tocar.
 
 ## El recorrido de la persona
 

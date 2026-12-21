@@ -7,7 +7,7 @@ description: Conoce el negocio de gestorIA, cómo vende una tienda por WhatsApp,
 
 gestorIA es para quien vende productos con envío por WhatsApp, Instagram y Messenger: casi siempre una persona sola, con el celular en la mano, que atiende, cobra, empaca y despacha. Aquí está lo que el código no dice. Las reglas exactas están en `gestoria/AGENTS.md`.
 
-`gestoria/AGENTS.md` es muy largo y no entra entero: `grep -n '^## ' gestoria/AGENTS.md` da el índice, y se leen «Objetivo», «Límites» y las secciones que se van a tocar.
+`gestoria/AGENTS.md` trae lo general («Objetivo», «Límites») y, al final, qué archivo de `.claude/rules/gestoria/` tiene cada tema; se lee el del tema que se va a tocar.
 
 ## Cómo se vende de verdad
 
@@ -69,8 +69,8 @@ La matriz de permisos es `gestoria/apps/api/src/permissions.ts`.
 |---|---|
 | Una pantalla | `odentia-ux` |
 | Lo que hace vender | «gestorIA» de `.claude/skills/odentia-qa/references/catalogos/ventas.md` |
-| Sofi o Argos | «Sofi y Argos» y «Argos hace el marketing solo» de `gestoria/AGENTS.md`, y `.claude/skills/odentia-entrega/references/medir-agentes.md` |
-| Pagos, saldos o stock | «Las reglas de dinero de los pagos», «Los pedidos» y «El pago contra entrega» de `gestoria/AGENTS.md` |
-| La vitrina | «Una sola compra entre WhatsApp y la tienda» y «Conversar con Sofi desde la vitrina» |
-| Reparto | «gestorIA Reparto» y «Despachos táctil» |
-| Para probar | Calzados Rosa, la tienda de ejemplo («Trabajo») |
+| Sofi o Argos | `.claude/rules/gestoria/sofi-y-argos.md`, `.claude/rules/gestoria/argos-marketing.md` y `.claude/skills/odentia-entrega/references/medir-agentes.md` |
+| Pagos, saldos o stock | `.claude/rules/gestoria/pagos.md`, `.claude/rules/gestoria/pedidos.md` y `.claude/rules/gestoria/pago-contra-entrega.md` |
+| La vitrina | `.claude/rules/gestoria/vitrina.md` |
+| Reparto | `.claude/rules/gestoria/reparto.md` y `.claude/rules/gestoria/despachos.md` |
+| Para probar | Calzados Rosa, la tienda de ejemplo («Trabajo» de `gestoria/AGENTS.md`) |

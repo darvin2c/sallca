@@ -1,0 +1,22 @@
+---
+paths:
+  - "clinics/packages/agent/src/attention.ts"
+  - "clinics/packages/agent/src/attention.test.ts"
+  - "clinics/packages/services/src/agent-learning.ts"
+  - "clinics/packages/services/src/agent-person-memory.ts"
+  - "clinics/packages/services/src/agent-case.ts"
+  - "clinics/packages/services/src/agent-probar.ts"
+  - "clinics/packages/services/src/agent-guidance.ts"
+  - "clinics/packages/services/src/agent-case-brief.ts"
+---
+
+# Memoria, lecciones y pruebas del agente
+
+Reglas de `clinics/packages/agent/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `clinics/packages/agent/`.
+
+- «Probar» (ADR 0094) es una conversación real por el recorrido del chat web (`openProbar`, `processAgentRun` en el worker), con una persona de prueba registrada como paciente: lo que hace con el «sí» se crea de verdad, marcado por su persona (`contact.is_test`), y se borra con la prueba. No hay camino aparte ni `ctx.sandbox`; `dryRun` queda solo para la simulación del registro técnico. Una prueba responde aunque el agente esté apagado y no cuenta como uso de lecciones (`testConversation`). No acredita la calidad de un proveedor cuando el modelo es `fake`.
+- Lo aprendido (motivos en `docs/decisions/0009-el-agente-aprende-por-lecciones-aprobadas.md`): solo las lecciones `activa` llegan al agente. «Lo que el agente debe saber» (decisión 24) llega en un solo bloque estable, primero lo que escribió la clínica y después lo aprendido; no hay otro texto de indicaciones; los ejemplos parecidos a la pregunta y lo que solo vale para una prueba (`lessonOverrides`) van con lo del turno. Las reglas no pasan de `LESSON_RULE_LIMIT` ni de `RULE_BODY_CHARS` (ADR 0119): la que sobraría se aprueba reemplazando otra. Los ejemplos se buscan por significado entre todos (`examplesByMeaning`, la frase vectorizada fuera de la transacción) y, si falta o falla, por palabras. Cada lección que toca el tema queda en la traza de la respuesta y cuenta un uso; una simulación o una prueba no cuentan. `previewLesson` responde dos veces por caso con la corrida real, cada vez en una conversación de prueba que se borra al terminar: solo a pedido y con tope.
+- Memoria de la persona (motivos en `docs/decisions/0010-memoria-de-la-persona-sin-datos-clinicos.md`): `recordar_dato` guarda datos prácticos por contacto, con origen, y el contexto del hilo los trae en cualquier canal. La garantía de que no entra nada clínico es el filtro del servicio (`looksClinical`), no la instrucción: no relajarlo ni saltarlo desde una herramienta. Un rechazo vuelve al modelo como texto y la corrida sigue. La simulación no guarda ni lee memoria de nadie; «Probar» solo la de su persona de prueba, que se borra con ella.
+
+- Memoria del caso (motivos en `docs/decisions/0006-memoria-del-caso-y-comprobacion-de-respuestas.md`): lo ya propuesto y hecho en el hilo se lee de `agent_proposal` en cada turno, con el id de la pendiente; nunca se confía en que el modelo lo recuerde. `agent_case_memory` guarda solo las notas de `anotar_caso` (acotadas, sin datos clínicos: con nombre propio en `CASE_SLOTS` —para quién, qué pide, qué prefiere—, de las que vale la última, o libres) y la última consulta de las herramientas de `CASE_LOOKUP_TOOLS`, con caducidad. Los mensajes del interlocutor y del equipo llevan cuándo se dijeron; las respuestas propias no. La simulación no escribe notas, consultas ni traza.
+- Cómo va la atención (ADR 0104): lo cuenta `attentionProgress` desde sus fuentes (respuestas propias, horarios ofrecidos, la cita que espera el sí, lo hecho y si ya se le dijo, las promociones ya nombradas, cuántas veces se le preguntó su nombre y si ya se le habló por él, las respuestas que empezaron repitiendo lo que dijo o con «anoté que…» y las horas de los enlaces con la hora elegida que ya le dio, `pickLinks`: no se le vuelven a mandar y, si no quiere usar el enlace, el caso pasa a recepción una sola vez, ADR 0109), nunca la memoria del modelo. El manual dice cada regla una vez y el turno dice si ya se cumplió; la indicación del camino dice lo que falta, no lo que ya se hizo (`appointmentStep`). Una falla de «repite» o «vuelve a pedir» se arregla aquí, con un dato contado, no con otra regla de texto. «Con quién hablas» es la memoria de la persona en el turno: quién es, por quién escribe, dónde avisarle en el chat web y lo que se recuerda; lo interno de la ficha va aparte, solo si hay algo y sin vencimientos.

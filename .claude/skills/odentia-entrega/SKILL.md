@@ -108,7 +108,7 @@ En las clínicas, toda corrección vale para los tres productos. Se averigua si 
 | Tablas o reglas de la base | Migración nueva con su `GRANT` y RLS (`clinics/packages/db/AGENTS.md`; en gestorIA, «Límites» de `gestoria/AGENTS.md`) |
 | Una variable de entorno | `turbo.json`, y su valor de producción en «Al desplegar» |
 | Una decisión transversal con alternativas reales | Un ADR breve (`docs/decisions/README.md`) |
-| Una regla nueva que ya rige | El `AGENTS.md` del área, en el lugar de la que reemplaza |
+| Una regla nueva que ya rige | El archivo de su tema en `.claude/rules/<área>/`, o el `AGENTS.md` del área si vale para todo el área, en el lugar de la que reemplaza |
 
 Los textos que ve la gente no nombran ADR, issues ni «decisión N».
 
