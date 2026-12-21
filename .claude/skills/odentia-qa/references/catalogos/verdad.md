@@ -5,6 +5,8 @@ Crece con lo que cada recorrido devuelve en «Para mi catálogo» y con lo que s
 Antes de dar un fallo por cierto, mira «A mano»: varias diferencias son a propósito y están dichas ahí. Los casos son ficticios; si la demo no los trae, se crean.
 Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-app/src/components/`, `R` = `clinics/packages/clinic-app/src/routes/`. Códigos: `DIN` dinero, `EST` estados, `DAT` el mismo dato, `PRO` promesas, `RAS` rastro.
 
+**Contenido:** «V-DIN-01 La cuenta de la persona: debe, a favor y falta pagar», «V-DIN-02 El ticket», «V-DIN-03 Adelanto y devolución, sin duplicar», «V-DIN-04 El total del presupuesto, sus opciones y la otra moneda», «V-DIN-05 Lo que carga la atención», «V-DIN-06 Lo cobrado del día, la caja y las deudas», «V-DIN-07 La comisión del profesional», «V-DIN-08 Gastos, lo que se repite y lo que está por pagar», «V-EST-01 «Sesión N de M»», «V-EST-02 El tratamiento: lo que decidió y lo que se hizo», «V-EST-03 El presupuesto: por enviar, entregado, respondido», «V-EST-04 La cita: por confirmar, sin cerrar, atendida, no vino», «V-EST-05 El control: pendiente, con cita, vencido, realizado», «V-EST-06 Enviado, entregado, firmado y confirmado», «V-EST-08 El cuestionario antes de la cita: cuál y cuándo», «V-DAT-01 «Qué sigue» de la persona», «V-DAT-02 Las cuentas de seguimiento», «V-DAT-03 La cita, el profesional y las fechas», «V-DAT-04 Pieza, hallazgo y diagnóstico», «V-DAT-05 La clínica en sus papeles: razón social, RUC, dirección y teléfono», «V-DAT-06 Lo que el paciente declara antes de venir», «V-DAT-07 La copia de la historia dice cuándo se dijo, cuándo se revisó y quién corrigió», «V-DAT-08 Las alergias y su revisión: el mismo estado con la misma palabra», «V-DAT-09 Lo que trae la copia, contado igual en todas partes», «V-DAT-10 Lo que se dijo en la consulta y lo que propone Clío», «V-VAL-01 Cuántas veces dice lo mismo la atención», «V-DAT-11 La oferta en la web: regalo, cuota y lo que sigue a la prueba», «V-DAT-12 El título y la fecha de una guía, en todos sus lugares», «V-PRO-01 Enlaces y botones que llevan a lo que dicen», «V-PRO-02 Avisos que dicen la verdad», «V-PRO-03 La Ayuda dice lo que la app hace», «V-RAS-01 Rastro del dinero», «V-RAS-02 Rastro de firmas, datos clínicos y anulaciones», «V-RAS-03 Rastro de la cita», «V-RAS-04 Rastro de la hoja membretada», «Acceso de soporte», «V-DAT-07 Lo que dijo el paciente, en todas partes», «V-PRO-04 Lo que la web promete que hace la app, junto a la demo», «V-DAT-13 Lo que se dice de la familia y lo que ya no toma».
+
 ---
 
 ## V-DIN-01 La cuenta de la persona: debe, a favor y falta pagar
@@ -18,7 +20,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 **Ya falló:** un adelanto a quien ya debía dejó tres cifras distintas de «debe» en la misma ficha.
 **Caso:** el lunes 2 de marzo debe S/ 300. El martes 3 deja S/ 100 de adelanto: debe 300, a favor 100, falta pagar 200. El jueves 5 se le devuelven S/ 40: a favor 60, falta pagar 240, y la devolución se lee en su ficha.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] El detalle del saldo en el Resumen no dice «sin pago aplicado» cuando hubo un pago parcial.
 
 ## V-DIN-02 El ticket
@@ -54,11 +56,11 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 **Ya falló:** el total al firmar sumó alternativas que compiten para la misma pieza.
 **Caso:** pieza 46. Opción A: endodoncia S/ 450 + corona S/ 900 = 1,350. Opción B: exodoncia S/ 150. Aparte, un implante de USD 1,000. Se lee «A S/ 1,350 · B S/ 150» y «+ USD 1,000»; nunca S/ 1,500. El 12 de marzo elige A: B queda «No elegida» en todos los lugares.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Con algo común a las opciones, cada tarjeta muestra de dónde sale su total (lo de la opción + lo común), y todas las filas comunes se marcan igual.
 - [ ] La línea de lo elegido sigue igual al recargar la atención.
 
-**Sumado por la QA de Clío conversando (22 nov 2026):**
+**Sumado por la QA de Clío conversando:**
 - [ ] Confirmar los dos caminos de Clío y firmar con la consulta: cada opción sigue con su total sin la consulta ya cargada; el bloque Plan, «Atención finalizada», «Qué sigue» y el presupuesto dan la misma cifra.
 
 **Ya falló (corregido en la rama `fix/clio-lee-la-conversacion`):** el presupuesto sumaba la evaluación cobrada a cada opción («A S/ 700» en vez de 650); el foco se perdía y el cuadro saltaba al aparecer los tres números.
@@ -75,10 +77,10 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 **Ya falló:** el cierre decía «no dejó nada que cobrar» con S/ 250 de esa atención sin pagar.
 **Caso:** endodoncia de S/ 650 en 2 sesiones. Lunes 9 de marzo, sesión 1: se cargan 650 y paga 300; debe en total 350. Lunes 16, sesión 2: hoy no se carga nada y debe en total 350.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] En una sesión que no carga, la fila del procedimiento no muestra el precio del tratamiento como si se cobrara hoy (o dice «ya cargado»).
 
-**Sumado por la mesa del cierre de la atención (19 nov 2026):**
+**Sumado por la mesa del cierre de la atención:**
 - [ ] Tras «No se hizo» de algo pagado, volver a hacer ese tratamiento no lo cobra dos veces y el plan no tiene dos filas iguales de la misma pieza.
 - [ ] El cajón de «No se hizo», la tarea de caja y la Ayuda dicen lo mismo sobre qué pasa con lo pagado.
 - [ ] Con la consulta propuesta marcada, el pie de la atención no dice «Sin cargos».
@@ -121,7 +123,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 **Caso:** marzo: alquiler S/ 1,200 (se repite), luz propuesta S/ 670 y pagada el 12 por S/ 280, y un gasto de S/ 100 del 2 de marzo que se anula el 7 de abril. Gastado en marzo: 1,580, con la luz en 280 y no en 670. Tras anular: 1,480 en Gastos y en Reportes, y los 100 no suman en ningún mes.
 
 ## V-EST-01 «Sesión N de M»
-**Aparece en:** la atención («Hoy viene a…», «Hecho hoy») (`CA/patient/encounter-visit.tsx`, `encounter-treatments.tsx`), el cierre, ficha › Plan, «Qué sigue», «Reservar lo aceptado» (`CA/agenda/booking-drawer.tsx`), la cita en la Agenda y el portal.
+**Aparece en:** la atención («Hoy viene a…», «Hecho hoy») (`CA/patient/encounter-visit.tsx`, `CA/patient/encounter-plan-panel.tsx`), el cierre, ficha › Plan, «Qué sigue», «Reservar lo aceptado» (`CA/agenda/booking-drawer.tsx`), la cita en la Agenda y el portal.
 **A mano:** N = sesiones firmadas + la de hoy. M = las previstas en el plan. N nunca pasa de M sin que alguien diga «Falta otra sesión». Una cita pasada no cuenta como sesión hecha.
 - [ ] La sesión de hoy lleva el mismo número en la atención, el Plan y el cierre.
 - [ ] La sesión que se ofrece reservar es la que sigue a lo firmado.
@@ -153,7 +155,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 **Ya falló:** imprimirlo lo dejó «Enviado · espera respuesta» a quien no tiene WhatsApp ni correo.
 **Caso:** el 4 de marzo se imprime y entrega el presupuesto de S/ 340 (resina 220 + profilaxis 120). El 6 acepta la resina y deja la profilaxis: «Lo está pensando · S/ 120» en Plan, «Qué sigue» y Pacientes; la Oportunidad sigue abierta por 120.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] «Lo piensa» no se usa para «la hará después»: lo aceptado que va después de otro tratamiento queda aceptado y no cuenta como «espera respuesta».
 
 ## V-EST-04 La cita: por confirmar, sin cerrar, atendida, no vino
@@ -190,7 +192,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 - [ ] En una demo, lo simulado no se presenta como entregado de verdad.
 - [ ] Enviar la copia de la historia responde el pedido solo cuando el mensaje salió; en cola no es respondido y, si falla, el pedido sigue pendiente.
 
-**Ya falló:** la tarea se cerraba al poner el mensaje en cola, aunque después no saliera; «Enviar por WhatsApp» la copia marcaba el pedido «Respondida» al encolar (mesa del 18 nov).
+**Ya falló:** la tarea se cerraba al poner el mensaje en cola, aunque después no saliera; «Enviar por WhatsApp» la copia marcaba el pedido «Respondida» al encolar.
 **Caso:** el 16 de marzo a las 18:00 se envía el consentimiento de la exodoncia de la 48. El paciente lo firma a las 21:30. El 17 a las 09:00 la atención lo muestra firmado por enlace y pendiente de confirmar; tras confirmarlo, el PDF dice quién y cuándo.
 
 ## V-EST-08 El cuestionario antes de la cita: cuál y cuándo
@@ -214,10 +216,10 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 **Ya falló:** el Resumen ponía primero el control vencido y el Plan, lo aceptado.
 **Caso:** al 11 de marzo: endodoncia con la sesión 1 firmada el 9, corona aceptada que va después y control vencido el 1 de marzo. En los cuatro lugares: primero la sesión 2, luego el control; la corona, después de terminar la endodoncia.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] La vista firmada («Lo que sigue»), el diálogo «Atención finalizada» y «Qué sigue» de la ficha dan los mismos pasos (sesión que falta, lo aceptado, el control, la deuda) con el mismo verbo.
 
-**Ya falló:** tras la sesión 1 de una endodoncia, el diálogo ofrecía «Reservar la sesión 2» y la vista firmada solo «Cobrar»; tras la sesión 2, la vista firmada no nombraba la corona aceptada (16 nov).
+**Ya falló:** tras la sesión 1 de una endodoncia, el diálogo ofrecía «Reservar la sesión 2» y la vista firmada solo «Cobrar»; tras la sesión 2, la vista firmada no nombraba la corona aceptada.
 
 ## V-DAT-02 Las cuentas de seguimiento
 **Aparece en:** los atajos de Pacientes («Por agendar», «Presupuesto sin respuesta», «Control vencido», «Por invitar a volver», «Deben») (`S/people-shortcuts.ts`), Inicio («Te espera», «Sin apuro») (`CA/home/waiting-list.tsx`), el número del menú, Reportes y sus listas (`CA/reports/report-list-drawer.tsx`), Argos y la Ayuda (`S/help-guide.ts`).
@@ -243,7 +245,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 **Ya falló:** «Última visita» con día y mes de una visita del año anterior.
 **Caso:** paciente con última visita el 21 de noviembre de 2025 y cita el 20 de marzo de 2026 a las 16:00 con la Dra. A. El 20 la atiende el Dr. B. Pacientes muestra la visita con año; la Agenda conserva a la Dra. A y la Historia dice que atendió el Dr. B.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] «Última visita» de Pacientes, los pacientes activos y «Por invitar a volver» cuentan la atención firmada aunque no tuviera cita.
 - [ ] Antes de cambiar qué cuenta como visita, se miden por clínica las invitaciones a volver que empiezan y las que dejan de salir.
 
@@ -260,11 +262,11 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 **Ya falló:** «Piezas tratadas: 36, 46» con solo la 36 hecha.
 **Caso:** el 9 de marzo: caries oclusal y distal en la 46, pulpitis, y resina en la 36. Firmado: tratada la 36; la 46, un solo hallazgo vigente. El 23 se cementa la corona de la 46: su diagnóstico no es la pulpitis ya resuelta.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] La hoja de atención y la historia impresa listan como «Tratamiento sugerido» solo lo que sigue en pie: nada «No elegida» ni «No aceptó», y las opciones como alternativas.
 - [ ] La Historia dice cada diagnóstico con su pieza y su tipo, y sin los chips de pieza que lo repiten.
 
-**Ya falló:** «Tratamiento sugerido: endodoncia, corona y exodoncia» de la misma pieza, con la exodoncia no elegida (16 nov).
+**Ya falló:** «Tratamiento sugerido: endodoncia, corona y exodoncia» de la misma pieza, con la exodoncia no elegida.
 
 ## V-DAT-05 La clínica en sus papeles: razón social, RUC, dirección y teléfono
 **Aparece en:** la línea chica de la hoja membretada (`S/document-kit.ts` `sheetLetterhead`), el membrete sin hoja, la hoja que se firma (`S/document-clinic.ts` `loadDocumentLetterhead`), el odontograma impreso (`S/dental/odontogram.ts` `establishmentOf`), el comprobante y el ticket (`loadFrozenDocumentClinic`), la casilla y el texto del cajón de la hoja (`CA/settings/clinic-letterhead.tsx`) y la Ayuda.
@@ -288,7 +290,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 - [ ] Un dato que cambia con el tiempo (semanas de embarazo) se muestra calculado a hoy, con la fecha en que se dijo, y deja de afirmarse cuando ya no puede ser cierto.
 - [ ] «Revisado por…» aparece solo si hubo un acto de revisión con autor y hora.
 
-**Ya falló:** la paciente puso dolor 8; un clic del equipo lo dejó en 6 y la atención mostró «¿Cuánto te duele? 6 · desde su enlace» (mesa del 13 nov).
+**Ya falló:** la paciente puso dolor 8; un clic del equipo lo dejó en 6 y la atención mostró «¿Cuánto te duele? 6 · desde su enlace».
 **Caso:** el 13 de marzo la paciente responde dolor 8 y «alérgica a la penicilina» en texto libre. El 14 el odontólogo pulsa «Pasar a Antecedentes»: la atención, Documentos y la Historia dicen 8, y el aviso no afirma haber pasado una alergia que no pasó.
 
 ## V-DAT-07 La copia de la historia dice cuándo se dijo, cuándo se revisó y quién corrigió
@@ -299,7 +301,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 - [ ] Un «dijo que no» sigue en la copia después de revisar.
 - [ ] Una medicina suspendida dice hasta cuándo la tomó en el PDF, como en el FHIR.
 
-**Ya falló:** el FHIR fechaba el cuestionario a la hora de su revisión; tras «Revisar antecedentes», el «no» de la paciente a enfermedades desaparecía de la copia (QA de la entrega 2, 14 nov).
+**Ya falló:** el FHIR fechaba el cuestionario a la hora de su revisión; tras «Revisar antecedentes», el «no» de la paciente a enfermedades desaparecía de la copia (QA de la entrega 2).
 **Caso:** se registra el 13 con «enfermedades: no» y un cuestionario a las 09:32; el 14 a las 09:35 se revisa. Las dos copias dicen respondió 13/09:32, revisó 14/09:35, y «Enfermedades: no se le preguntó en la clínica; dijo que no el 13…».
 
 ## V-DAT-08 Las alergias y su revisión: el mismo estado con la misma palabra
@@ -308,7 +310,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 - [ ] Quien niega alergias no figura como «Sin alergias registradas» en ninguna pantalla.
 - [ ] Sin preguntar, los lugares de la atención usan la misma frase.
 
-**Ya falló:** recepción veía «Niega alergias» arriba y «Alergias: Sin alergias registradas» en la tarjeta (16 nov).
+**Ya falló:** recepción veía «Niega alergias» arriba y «Alergias: Sin alergias registradas» en la tarjeta.
 
 ## V-DAT-09 Lo que trae la copia, contado igual en todas partes
 **Aparece en:** el bloque «Copia de su historia» (`CA/patient/record-copy-block.tsx`), el ZIP (`S/patient-record-copy.ts`, `patientRecordSummary`), el PDF (`S/patient-record.ts`) y el LÉEME, la página del enlace (`CA/public/record-copy-page.tsx`), la fila del pedido (`CA/patient/data-requests-panel.tsx`), ficha › Documentos (`CA/patient/documentos-panel.tsx`) y «Tus documentos» del portal (`S/portal-papers.ts`).
@@ -319,7 +321,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 - [ ] Una receta anulada dice su motivo en el PDF del papel y en el FHIR (`statusReason`).
 - [ ] Una alergia «Registrada por…» en la ficha no sale `unconfirmed` en el FHIR y conserva su grupo codificado.
 - [ ] El pie del PDF dice cómo salió: a pedido de la persona o descargada por el equipo.
-**Ya falló:** el tablero prometía para una paciente «1 odontograma, 1 orden, 12 fotos y radiografías» y tenía 2, 2 y 6; la corona de la 46 «lo piensa» no estaba en el PDF y los caminos salían dos veces (mesa y QA del 18 nov, corregidos).
+**Ya falló:** el tablero prometía para una paciente «1 odontograma, 1 orden, 12 fotos y radiografías» y tenía 2, 2 y 6; la corona de la 46 «lo piensa» no estaba en el PDF y los caminos salían dos veces (corregidos).
 **Caso:** una paciente con 2 odontogramas firmados, la panorámica pedida sin resultado y una derivación, la receta N.º 2 anulada «por su alergia», la CBCT y 5 radiografías JPG. El bloque dice 2, 2 órdenes, 6 imágenes y su tomografía; el ZIP trae exactamente eso.
 
 ## V-DAT-10 Lo que se dijo en la consulta y lo que propone Clío
@@ -345,7 +347,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 - [ ] El consentimiento pendiente de algo que no se hace hoy no aparece en «Hoy viene a…».
 - [ ] Las frases que explican una regla aparecen solo en el estado vacío o la primera vez.
 
-**Línea base (16 nov 2026):** sesión 2 de endodoncia, «Endodoncia posterior vital» 7 veces; el requisito del diagnóstico, 3 veces; 11 frases de regla en la consulta vacía; 3615 px a 1440 y 4289 px a 390.
+**Línea base:** sesión 2 de endodoncia, «Endodoncia posterior vital» 7 veces; el requisito del diagnóstico, 3 veces; 11 frases de regla en la consulta vacía; 3615 px a 1440 y 4289 px a 390.
 
 ## V-DAT-11 La oferta en la web: regalo, cuota y lo que sigue a la prueba
 **Aparece en:** el cierre de cada página (`clinics/apps/web/src/components/CtaBand.astro`), la portada, Precios, el final de cada guía (`guides/GuideStart.astro`), el botón de la cabecera (`lib/site.ts` `ctaOf`), el registro del panel (`clinics/apps/panel/src/routes/register.tsx`), el correo de las plantillas (`S/saas-emails.ts`) y lo que dice Kairós (`S/kairos-sales-facts.ts`).
@@ -382,12 +384,12 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 **Ya falló:** la barra de un mes abría los gastos de otro mes, sin filtro.
 **Caso:** en Reportes de febrero, sede Centro, la barra «Personal S/ 5,700». «Ver los gastos» abre Gastos de febrero, Centro, tipo Personal, y sus filas suman 5,700.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Un botón abre lo que dice aunque otro panel esté abierto al lado: con la pieza del odontograma abierta, «Anotar su respuesta» abre la respuesta, no la pieza encima.
 - [ ] «Deshacer» deja todo como estaba: el renglón vuelve a su opción, con su precio, y nada cambia de orden («va después»). Si no puede, el aviso no ofrece «Deshacer».
 - [ ] «Descartar esta atención» solo se ve cuando el servidor la descartaría. Si algo se indicó después de abrirla, el botón pasa a «Anular».
 
-**Ya falló:** quitar la resina de la opción A y «Deshacer» dejó la exodoncia sola en el presupuesto y la resina fuera, con «va después de Obturación con resina» (16 nov).
+**Ya falló:** quitar la resina de la opción A y «Deshacer» dejó la exodoncia sola en el presupuesto y la resina fuera, con «va después de Obturación con resina».
 
 ## V-PRO-02 Avisos que dicen la verdad
 **Aparece en:** el aviso al reservar («El agente le avisa…») (`CA/agenda/booking-drawer.tsx`), los textos del cierre («recepción lo verá») (`CA/patient/encounter-closing.tsx`), «Sin conexión» de la atención, el envío de documentos, la página de reserva (`R/public/reserva.tsx`), «Tus mensajes» del enlace (`CA/public/personal-link-page.tsx`) y los avisos de la caja.
@@ -418,12 +420,12 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 **Ya falló:** contestó sobre otra pantalla.
 **Caso:** recepción, en la Agenda, pregunta «¿cómo le mando a la señora el enlace de su cita?». La respuesta nombra dónde está el botón, y siguiéndola el enlace queda copiado o enviado. La misma pregunta con caja dice que eso lo hace recepción.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Recepción: «¿Cómo le reservo lo que aceptó?» responde «Qué sigue › Reservar lo aceptado».
 - [ ] Una pregunta que nombra un botón visible de la pantalla («Completar», «Hacerla hoy») no recibe «¿Qué es Inicio?».
 - [ ] Una respuesta de «cómo se hace» se lee en menos de 120 palabras; lo demás va en otras preguntas.
 
-**Sumado por la QA de Clío conversando (22 nov 2026):**
+**Sumado por la QA de Clío conversando:**
 - [ ] Cada botón nuevo de una entrega («No lo registro», «Llevar a su salud») tiene su pregunta en la Ayuda.
 - [ ] «¿Cómo cambio quién habló?» lleva a «Conversación», no a corregir sugerencias.
 
@@ -438,7 +440,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 **Ya falló:** la caja mostraba «Devolución a favor · −50» sin la persona.
 **Caso:** el 10 de marzo a las 11:00 se registra un gasto de S/ 30 en efectivo y a las 11:20 se corrige a S/ 45. Movimientos muestra −30, +30 y −45, con quién y a qué hora; la caja baja 45 en total.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] «Quitó un tratamiento indicado en la misma atención» y «Añadió un tratamiento al plan» dicen la persona y el tratamiento en «Sobre qué».
 
 ## V-RAS-02 Rastro de firmas, datos clínicos y anulaciones
@@ -454,7 +456,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 **Ya falló:** se anuló una atención y la orden emitida en ella siguió vigente al comprobarla.
 **Caso:** el 9 de marzo se firma una atención con receta y orden de radiografía. El 10 se anula con motivo. Historia la muestra anulada, con quién y cuándo; la receta y la orden se ven anuladas en Documentos y al comprobar su código.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Lo que se decide en el cierre (la ASA, el máximo de anestésico) queda en la atención firmada, y su cambio en la auditoría, con el valor de antes y el de después.
 
 ## V-RAS-03 Rastro de la cita
@@ -486,7 +488,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 - [ ] «¿Cómo le doy…?» y «¿Cómo le quito…?» de una misma función reciben cada una su respuesta también sin el modelo (con el buscador de respaldo).
 - [ ] Un aviso de la franja que debe ver todo el equipo no queda plegado detrás de otro aviso de mayor nivel sin decirlo en la línea visible.
 
-## V-DAT-07 Lo que dijo el paciente, en todas partes (QA de la entrega 6, 14 nov 2026)
+## V-DAT-07 Lo que dijo el paciente, en todas partes (QA de la entrega 6)
 - [ ] Cada pregunta del registro y del enlace aparece en «Ver declaración original» con las mismas palabras; ningún título queda vacío.
 - [ ] Lo que «Preguntas al paciente» dice que «sale arriba de su ficha y de la atención» sale en las dos, también el corazón y la anestesia.
 - [ ] Lo que el paciente dijo de la entrevista (corazón, anestesia, tabaco, lactancia) lleva «lo dijo ella · sin revisar» en Antecedentes, como alergias, enfermedades y medicinas.
@@ -505,7 +507,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-a
 - [ ] La plantilla descargable es la hoja que imprime la app (mismas filas y piezas), no un dibujo aparte.
 - [ ] Una palabra no tiene dos sentidos en la misma página («temporal» = de leche y = provisional).
 - [ ] Una leyenda impresa define todas las siglas que la guía enseña (I, IMP, el espigo).
-**Ya falló (mesa del 24 nov 2026, en el lienzo):** «tocas la cara y queda marcada» junto a una demo que no marca; un PDF «Niños 51–85» que no sirve para una dentición mixta.
+**Ya falló (en el lienzo):** «tocas la cara y queda marcada» junto a una demo que no marca; un PDF «Niños 51–85» que no sirve para una dentición mixta.
 **Caso:** Mateo, 7 años, mixta: con la plantilla de la guía de niños se marcan la 36 permanente y la 75 temporal en la misma hoja.
 
 ## V-DAT-13 Lo que se dice de la familia y lo que ya no toma (revisión del 25 nov 2026)

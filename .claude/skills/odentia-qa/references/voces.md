@@ -2,6 +2,8 @@
 
 Seis voces revisan las clínicas (odentIA, latidIA y vistIA), gestorIA y la web: novato, clínica, comercial, desarrollo, auditor y diseño UX. El verificador no es una voz: repite guiones ya escritos. Son las mismas en la ronda, en la mesa y antes de entregar. Quién entra en cada sistema y cómo se las conduce está en `mesa.md`; aquí, el método de cada una.
 
+**Contenido:** «Para todas», «Novato», «Clínica», «Comercial», «Desarrollo», «Auditor», «Diseño UX».
+
 Revisan lo que usan la clínica y sus pacientes, la tienda y sus clientes, y quien llega a la web. La administración (`admin/apps/web`) no lleva voces: la usa el equipo de odentIA, y estas voces imitan a quien trabaja en la clínica o en la tienda.
 
 Una voz genérica opina sobre la pantalla. Una voz profunda recorre casos concretos de punta a punta, sigue el mismo dato por donde aparece y nombra la causa. Profundidad no es cantidad: tres casos bien recorridos valen más que diez a medias.

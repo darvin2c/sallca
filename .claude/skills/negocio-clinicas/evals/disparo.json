@@ -1,0 +1,22 @@
+[
+  {
+    "query": "¿cómo debería funcionar el recordatorio de control en latidIA?",
+    "should_trigger": true
+  },
+  {
+    "query": "propuesta: que recepción vea el presupuesto pendiente al reservar una cita",
+    "should_trigger": true
+  },
+  {
+    "query": "¿qué ve caja de una atención y qué no?",
+    "should_trigger": true
+  },
+  {
+    "query": "¿cómo vende una tienda de ropa en gestorIA?",
+    "should_trigger": false
+  },
+  {
+    "query": "cambia el puerto del proxy local",
+    "should_trigger": false
+  }
+]

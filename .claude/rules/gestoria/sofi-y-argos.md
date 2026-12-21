@@ -1,0 +1,89 @@
+---
+paths:
+  - "gestoria/apps/api/src/sofi/**"
+  - "gestoria/apps/api/src/agent.ts"
+  - "gestoria/apps/api/src/proposals*.ts"
+  - "gestoria/apps/app/src/sofi.tsx"
+  - "gestoria/apps/app/src/lib/sofi.ts"
+  - "gestoria/apps/app/src/delivery-settings/sofi.tsx"
+  - "gestoria/apps/api/eval/sofi.json"
+  - "gestoria/e2e/sofi*.spec.ts"
+  - "gestoria/e2e/try-as-customer.spec.ts"
+  - "gestoria/apps/app/src/argos.tsx"
+  - "gestoria/packages/db/drizzle/0007_reglas_sofi.sql"
+  - "gestoria/apps/app/src/reports.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/argos.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/reports.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/sofi.tsx"
+---
+
+# Sofi y Argos
+
+Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
+
+## Sofi y Argos
+
+- Sofi usa las operaciones de `orders.ts` (`quoteOrderIn`, `createOrderIn`, `addReceiptIn`,
+  `createPaymentLinkWith`, `cancelOrderIn`); sus herramientas (`apps/api/src/sofi/tools.ts`)
+  no repiten reglas de precio, stock ni estados. Solo ve y toca los pedidos de su conversación.
+- Sofi y Argos entran con el rol de la aplicación y su remitente (`withAgent`, `agente:sofi`,
+  `agente:argos`), nunca con el dueño de la base. La base les niega revisar pagos, mover stock,
+  dar un pedido por pagado y tocar la configuración (`0007_reglas_sofi.sql`): toda tabla nueva
+  que el agente no deba escribir suma su regla restrictiva. Solo el agente escribe como Sofi.
+- Lo que escribe el cliente va siempre como mensaje del cliente, nunca en el mensaje de sistema.
+  Nada sale sin `checkReply` (`review.ts`): importes, porcentajes y pagos. Si no pasa dos veces,
+  sale el aviso fijo y la conversación pasa a una persona.
+- Arma un pedido solo con una cotización que el cliente ya vio. Nunca confirma un pago.
+- A Sofi se la configura eligiendo (ADR 0234): cada opción de `store_agent` (tono, trato, emojis,
+  lo que ofrece, cuándo pasa el chat, el horario) tiene su frase fija en `sofi/options.ts`; nada
+  que escriba la tienda va como instrucción. Lo que puede ofrecer lo frenan también cotizar y
+  build_order. «Lo que sabe» llega por `read_knowledge` (las preguntas, como JSON en los datos);
+  «Lo que aprendió» lo anota solo Sofi, en chats de verdad, y lo cierra solo una persona: nada se
+  agrega solo. «Por qué» en la prueba sale solo de lo anotado en su respuesta (`whyOf`).
+- Lo que no es de Sofi no se cambia en Sofi: los mensajes
+  de después de la venta son «Qué le encarga a Sofi» en Argos › Reglas (`PATCH …/sofi/tasks`,
+  `saveSofiTasks`, `settings`). Agradecer y avisar lo que volvió son ajustes; recordar el pago e
+  invitar a volver SON campañas («Carrito sin pagar»; «Recuperar en riesgo» y «Despertar a las
+  dormidas») y su línea es el modo de la campaña: apagar pausa, encender pasa a «sale solo» solo lo
+  pausado (lo que pide permiso lo sigue pidiendo).
+- «Lo que sabe» muestra todo lo de cara a la clienta que Sofi lee, por de dónde sale
+  (`GET …/sofi/sources`, `sofi/sources.ts`, con las mismas consultas que `load`): entregas, cobros en
+  su orden y con el nombre que puso la tienda, política, horario, contacto, local, factura,
+  catálogo, promociones vigentes y lo que mira de cada clienta (sin datos de nadie). Aquí solo se
+  ve: cada grupo enlaza a su página. En naranja, lo que falta: entregas y
+  cobro salen de la lista de la tienda (`setupSteps`); horario y política son solo de Sofi; no tener local no falta: Sofi dice que vende por internet y
+  envía (`storeFacts`). Un dato nuevo que Sofi lea suma su línea aquí.
+- «Probar a Sofi» es un botón arriba que abre un `DetailDrawer` (al lado si la columna está libre,
+  encima si no, a pantalla completa en el teléfono; `?test=open` lo abre). Lo que
+  se ve no usa palabras de un solo rubro: «talla» solo con la política de calzado o ropa.
+- Las reglas fijas de Sofi (`SOFI_RULES`) no traen ejemplos de un solo país (moneda, medios de pago,
+  documentos, lugares): lo de la tienda le llega en sus datos. Se presenta con el nombre público de
+  Tu marca si existe.
+- Guardar opciones de Sofi manda solo lo que cambió y la versión que se vio (`version`); sobre una
+  versión vieja la API responde 409. Encender o pausar es su propia operación
+  (`PATCH …/sofi/estado`, `setAgentEnabled`), que no cambia esa versión: guardar opciones nunca
+  enciende ni pausa a Sofi.
+- Ofrece una sola vez por conversación, del mismo margen y a cambio de pagar a una hora exacta
+  (ADR 0224). Lo frena la herramienta, no solo el prompt (`bargainProblem` de
+  `sofi/tools.ts`, en cotizar y build_order): nada se cede antes de que Sofi haya dicho el
+  precio completo de lo que lleva, ni sin una duda de la clienta después de oírlo (`isObjection`;
+  preguntar el precio no es una duda), y la primera oferta cede como mucho la mitad del margen
+  sobre los mínimos. «Por qué» dice la duda que abrió la oferta o por qué no ofreció. Lo que sabe de la clienta para elegirla sale de su ficha, por cualquier chat
+  (`conversationCustomerOrdersIn` de `customers.ts`), nunca del teléfono.
+- Los pedidos de «Probar a Sofi» llevan `test`: no mueven stock, no crean un link real y no
+  cuentan en Reportes ni en Argos. Ninguna pantalla dice que un mensaje se envió (no hay canal).
+- «Probar como clienta» (ficha, ADR 0237) es esa misma conversación de prueba, nunca un panel
+  aparte: el chat y la vitrina con el mismo carrito (el pedido de la conversación), la oferta con
+  plazo y «Pagar ahora», que se simula (`payTestOrderIn`) y lo dice. Lo que la tienda le pide decir
+  (que pagó, una respuesta) va como aviso de sistema (`StoreNotice`), nunca como mensaje de la
+  clienta. Lo que llega con el mensaje de la clienta (`detail.desde`, `detail.carrito`) son datos.
+- Sofi lee la ficha (`sofi/product-sheet.ts`): los datos del rubro, el estado con lo que dice en cada uno,
+  las preguntas guardadas, los colores con su foto, el video y lo que puede ofrecer de ese
+  producto. Lo que la ficha no dice no lo afirma: lo deja a la tienda. «Qué usó Sofi» sale de lo
+  que leyó y está en lo que escribió (`usedIn`), no del modelo.
+- Argos no decide con el modelo: Reportes y «Te toca» son cálculos fijos y los seguimientos son
+  textos fijos, uno por motivo y pedido. El modelo solo lee lo que dijo la clienta (abajo, «El perfil
+  de la clienta»). Solo Dueño y Administrador ven Reportes (`reports.view`).
+- Un cambio en lo que Sofi lee o puede hacer (prompt, herramientas, modelo) se mide con
+  `pnpm --filter @gestoria/api eval:sofi` (banco `apps/api/eval/sofi.json`), un solo juez para
+  las dos versiones (`--juzgar=a.json,b.json`). Las pruebas usan un modelo controlado, nunca la red.

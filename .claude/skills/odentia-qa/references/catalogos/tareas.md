@@ -6,6 +6,8 @@ Crece con lo que cada recorrido devuelve en «Para mi catálogo», y se poda: lo
 Cada comprobación se mira en la pantalla, sin leer el código. «Ya falló» dice cómo tropezó alguien antes; no es una sospecha sobre el cambio de hoy.
 Rutas: `R` = `clinics/packages/clinic-app/src/routes/`, `C` = `clinics/packages/clinic-app/src/components/`.
 
+**Contenido:** «En toda tarea», «Recepción», «Odontólogo», «Caja», «Quien administra la clínica», «Ventas en óptica», «Paciente o apoderado, desde su enlace», «Casos».
+
 En toda tarea se prueban cuatro cosas, además de las suyas: **interrupción** (dejarla a medias y volver), **error propio** (equivocarse y corregir), **«¿se guardó?»** y **otro día** (lo que quedó de ayer).
 
 ---
@@ -166,13 +168,13 @@ En toda tarea se prueban cuatro cosas, además de las suyas: **interrupción** (
 - [ ] Hay un lugar claro para una historia escaneada de otra clínica (la Ayuda dice «Informe»).
 - [ ] Al corregir la fecha, el visor no me saca de donde estaba sin decirlo (hoy salta de «1 de 6» a «6 de 6»).
 
-**Ya falló:** «Subir tomografía» rechaza una radiografía y un PDF; una historia de 2018–2024 y un consentimiento de 2019 quedaban «Subida 12/11/2026»; una radiografía de marzo de 2024 salía bajo noviembre de 2026 en la Historia; la Ayuda mandó a recepción a una pestaña que no tiene (mesa del 12 nov); sin el modelo, la Ayuda no encontró «corregir la fecha» dicho con otras palabras (QA del 12 nov: se sumaron las frases).
+**Ya falló:** «Subir tomografía» rechaza una radiografía y un PDF; una historia de 2018–2024 y un consentimiento de 2019 quedaban «Subida 12/11/2026»; una radiografía de marzo de 2024 salía bajo noviembre de 2026 en la Historia; la Ayuda mandó a recepción a una pestaña que no tiene; sin el modelo, la Ayuda no encontró «corregir la fecha» dicho con otras palabras (QA del 12 nov: se sumaron las frases).
 
 ---
 
 ## Odontólogo
 
-Las tareas de un día de consulta. Hasta el estudio de la atención (16 nov 2026) el catálogo solo tenía recepción, caja y el paciente.
+Las tareas de un día de consulta. Hasta el estudio de la atención el catálogo solo tenía recepción, caja y el paciente.
 
 ### T-ODO-01 Atender a quien llegó sin cita con dolor
 **Dónde:** la ficha («Atender», `C/patient/new-encounter-button.tsx`) y la atención (`C/patient/encounter-editor.tsx`).
@@ -181,10 +183,10 @@ Las tareas de un día de consulta. Hasta el estudio de la atención (16 nov 2026
 - [ ] El cierre muestra el cargo y el control.
 - [ ] Si no sé registrar a un paciente nuevo, la Ayuda me dice que lo hace recepción y cómo pedírselo; no me explica un botón que no tengo.
 
-**Ya falló:** la Ayuda le explicó «Nuevo paciente» a la odontóloga, que no tiene ese botón (16 nov).
+**Ya falló:** la Ayuda le explicó «Nuevo paciente» a la odontóloga, que no tiene ese botón.
 
 ### T-ODO-02 La sesión siguiente de un tratamiento
-**Dónde:** «Hoy viene a…» y «Realizado hoy» de la atención (`C/patient/encounter-visit.tsx`, `C/patient/encounter-treatments.tsx`).
+**Dónde:** por qué viene (`C/patient/encounter-visit.tsx`) y los tratamientos de hoy, en su fila del Plan (`C/patient/encounter-plan-panel.tsx`).
 - [ ] La atención me dice qué sesión toca y la retomo en un toque.
 - [ ] Al terminar, me ofrece reservar la sesión que sigue o lo aceptado.
 
@@ -193,14 +195,14 @@ Las tareas de un día de consulta. Hasta el estudio de la atención (16 nov 2026
 - [ ] Mañana encuentro el borrador de ayer sin firmar, sin buscar al paciente.
 - [ ] Interrupción: salgo a atender el teléfono a mitad de la consulta y, al volver, Inicio muestra la atención abierta; el motivo y lo registrado siguen ahí.
 
-**Ya falló:** la atención abierta hoy no aparecía en Inicio ni en Tareas (16 nov).
+**Ya falló:** la atención abierta hoy no aparecía en Inicio ni en Tareas.
 
 ### T-ODO-04 Marqué la pieza equivocada
 **Dónde:** el panel de la pieza (`clinics/apps/dental-clinic/src/components/dental/tooth-drawer.tsx`) y Diagnóstico (`C/patient/encounter-diagnoses.tsx`).
 - [ ] Anular el hallazgo deja también sin diagnóstico ni procedimiento esa pieza, con un solo motivo.
 - [ ] «Última atención» de la ficha no lista la pieza anulada.
 
-**Ya falló:** la caries anulada en la 47 dejó su diagnóstico activo, que se firmaba (16 nov).
+**Ya falló:** la caries anulada en la 47 dejó su diagnóstico activo, que se firmaba.
 
 ### T-ODO-05 La tablet en el sillón
 **Dónde:** la atención a 820 px.
@@ -216,7 +218,7 @@ Las tareas de un día de consulta. Hasta el estudio de la atención (16 nov 2026
 - [ ] La historia (piezas, odontograma), el plan (nada queda «aceptado» que nadie aceptó) y el cobro quedan como deben.
 - [ ] Caja se entera sin que nadie le avise por fuera.
 
-**Ya falló:** solo había «Agregar corrección», de texto (19 nov).
+**Ya falló:** solo había «Agregar corrección», de texto.
 
 ### T-ODO-07 Atender hablando con Clío (escribiendo en vez de dictar), terminarlo y firmar
 
@@ -229,7 +231,7 @@ Las tareas de un día de consulta. Hasta el estudio de la atención (16 nov 2026
 - [ ] En un menor, escribo al responsable que no está registrado sin salir del formulario.
 - [ ] La Ayuda, con mis palabras, contesta cómo terminar el dictado y cómo registrar al niño con su mamá.
 
-**Ya falló:** (21 nov) los dos números de la franja no coincidían, la frase en futuro se firmaba como hecha y «Lo que se dijo» no atribuía bien; se corrigieron en la rama `fix/clio-lee-la-conversacion`. Siguen pendientes: el registro del menor sin campo para el responsable y el peso de la mamá sin lugar.
+**Ya falló:** los dos números de la franja no coincidían, la frase en futuro se firmaba como hecha y «Lo que se dijo» no atribuía bien; se corrigieron en la rama `fix/clio-lee-la-conversacion`. Siguen pendientes: el registro del menor sin campo para el responsable y el peso de la mamá sin lugar.
 
 ## Caja
 
@@ -310,7 +312,7 @@ Las tareas de un día de consulta. Hasta el estudio de la atención (16 nov 2026
 ## Quien administra la clínica
 
 ### T-ADM-01 Poner la hoja membretada de la clínica en las recetas
-**Dónde:** Configuración › Datos de la clínica › «Hoja membretada» (`CA/settings/clinic-letterhead.tsx`).
+**Dónde:** Configuración › Datos de la clínica › «Hoja membretada» (`clinics/packages/clinic-app/src/components/settings/clinic-letterhead.tsx`).
 - [ ] La encuentro desde Configuración y, antes de guardarla, veo cómo sale una receta sobre ella.
 - [ ] Error propio: marqué mal la casilla o un margen y lo corrijo sin volver a subirla.
 - [ ] Quitarla y volver a ponerla con «Deshacer», también en el celular.

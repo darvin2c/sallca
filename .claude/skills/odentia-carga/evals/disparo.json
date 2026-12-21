@@ -1,0 +1,22 @@
+[
+  {
+    "query": "llegó una clínica nueva con su Excel de pacientes, ayúdame a cargarlo",
+    "should_trigger": true
+  },
+  {
+    "query": "mándame la carta para pedirle los datos a una clínica nueva",
+    "should_trigger": true
+  },
+  {
+    "query": "esta clínica viene de otro sistema y exporta CSV, ¿cómo cargamos sus citas del día de corte?",
+    "should_trigger": true
+  },
+  {
+    "query": "agrega un campo de seguro al registro de pacientes",
+    "should_trigger": false
+  },
+  {
+    "query": "¿cómo funciona la agenda de odentIA?",
+    "should_trigger": false
+  }
+]

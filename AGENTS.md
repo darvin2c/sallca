@@ -2,6 +2,22 @@
 
 Plataforma odontológica inteligente, centrada en el cliente y omnicanal. Monorepo pnpm 9.15 + Turbo; Node >=24 y TypeScript strict. Comentarios, errores y commits en español (`feat(scope): descripción`).
 
+## Primero, la skill
+
+Antes de la primera búsqueda en el código se abre la skill de lo que piden, con la herramienta `Skill` o leyendo `.claude/skills/<nombre>/SKILL.md`. El código dice cómo está hecho; la skill, qué necesita el negocio y qué ya decidió el usuario.
+
+| Piden | Se abre |
+|---|---|
+| Construir algo o corregir un error, aunque parezca chico | `odentia-entrega` y la del negocio que toca |
+| Una idea, una propuesta o una duda de gestorIA, su vitrina o Reparto | `negocio-gestoria` |
+| Lo mismo de odentIA, latidIA o vistIA | `negocio-clinicas` |
+| Cambiar o revisar una pantalla, o un lienzo | `odentia-ux` y la del negocio que toca |
+| Una ronda de QA, sin corregir de paso | `odentia-qa` |
+| Stack, topología, tenancy, proveedores o storage | `docs/arquitectura.md` |
+| Traer los datos de una clínica nueva | `odentia-carga` |
+
+Programar lo saben los plugins Ponytail y pstack; donde choquen, mandan las nuestras. Unir a `main` despliega a producción: ninguna skill ni plugin une sin el sí del usuario. Claude Code pregunta antes de unir (`.claude/settings.json`), y GitHub no deja cambiar `main` sin un PR que tenga el estado `ci/codigo-probado`.
+
 ## Visión del software
 
 Ser una plataforma que conecte la relación con el cliente y el trabajo de la clínica, con un agente que orqueste sus capacidades y una experiencia que haga sencilla esa coordinación.
@@ -54,13 +70,10 @@ Cada sistema en su carpeta: las clínicas en `clinics/` (`apps/`, `packages/` y 
 - `clinics/packages/agent/AGENTS.md`: contexto, herramientas y autonomía.
 - `shared/packages/ui/AGENTS.md` y `shared/packages/ui-patterns/AGENTS.md`: primitivas y composición de interfaz.
 - `clinics/e2e/AGENTS.md`: aislamiento y verificación de recorridos.
-- `.claude/skills/odentia-ux/SKILL.md`: usar al diseñar o cambiar interfaces y recorridos.
-- `.claude/skills/odentia-arch/SKILL.md`: usar para stack, topología, tenancy, adaptadores y storage.
-- `.claude/skills/odentia-carga/SKILL.md`: usar al traer los pacientes de una clínica nueva desde sus archivos.
-- `.claude/skills/odentia-entrega/SKILL.md`: usar al construir una función o corregir un error, en un solo PR desde la mesa hasta que está desplegado.
-- `.claude/skills/odentia-qa/SKILL.md`: usar para una ronda de QA en la demo de producción, sin corregir de paso.
 - `docs/development.md`: instalación, operación local y herramientas.
 - `docs/decisions/README.md`: cuándo registrar una decisión y formato MADR breve.
+
+Lo que vale solo para un tema está en `.claude/rules/<área>/<tema>.md`, con `paths:`: Claude Code lo carga solo al abrir un archivo de ese tema, y el `AGENTS.md` del área dice al final qué archivo tiene cada tema, para leerlo con otra herramienta. Una regla nueva va en el archivo de su tema.
 
 ## Trabajo y evidencia
 
@@ -69,4 +82,5 @@ Cada sistema en su carpeta: las clínicas en `clinics/` (`apps/`, `packages/` y 
 - Verificar el recorrido afectado en runtime; para UI, observar la superficie real y sus estados. Informar exactamente lo ejecutado y sus límites.
 - Comandos raíz: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm typecheck`; por paquete: `pnpm --filter @<sistema>/<paquete> test|typecheck` (`@clinics/`, `@admin/`, `@shared/`, `@gestoria/`).
 - Mantener contexto breve y sin duplicación: objetivos/reglas en AGENTS, procedimientos especializados en skills, motivos duraderos en ADR, ejemplos en código/stories. No crear `design.md`.
+- Lo que el usuario corrige no se repite: termina en algo que falla solo (tipo, prueba o chequeo) o, si no se puede, en la línea que lo habría evitado, en el lugar de la que estaba mal («Lo que el usuario corrigió», en `odentia-entrega`). `node --test .claude/checks/skills.test.mjs` comprueba lo escrito para los agentes.
 - Resultados de ejecuciones, tiempos, IDs y fallos transitorios van en el reporte o PR, no en instrucciones permanentes. Conservar aquí solo restricciones vigentes y referencias necesarias.

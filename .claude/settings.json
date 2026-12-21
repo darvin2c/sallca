@@ -1,5 +1,77 @@
 {
   "enabledPlugins": {
-    "parallax-threejs@synced": false
+    "parallax-threejs@synced": false,
+    "ponytail@ponytail": true,
+    "pstack@cursor-plugins": true,
+    "social-media-skills@synced": false,
+    "searchfit-seo@synced": false,
+    "marketing@synced": false,
+    "finance@synced": false,
+    "product-management@synced": false,
+    "productivity@synced": false,
+    "cowork-plugin-management@synced": false,
+    "postiz@synced": false,
+    "desktop-commander@synced": false,
+    "engineering@synced": false,
+    "design@synced": false
+  },
+  "extraKnownMarketplaces": {
+    "ponytail": {
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail",
+        "ref": "4b36f09c2754e7663f93afe1ee8b79b684e59356"
+      }
+    },
+    "cursor-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "cursor/plugins",
+        "ref": "6e5454d3122958dd6a90e7299668a37cf2440ec3"
+      }
+    }
+  },
+  "permissions": {
+    "allow": ["Skill(odentia-entrega)"],
+    "ask": [
+      "Bash(*pr merge*)",
+      "Bash(gh api *merge*)",
+      "Bash(gh api *Merge*)",
+      "Bash(gh api *protection*)",
+      "Bash(gh api *rulesets*)"
+    ]
+  },
+  "env": {
+    "PONYTAIL_SUBAGENT_MATCHER": "^(?!voz-)"
+  },
+  "skillOverrides": {
+    "huashu-motion": "off",
+    "hyperframes": "off",
+    "hyperframes-cli": "off",
+    "hyperframes-registry": "off",
+    "media-use": "off",
+    "orchestration": "off",
+    "reverse-any-video": "off",
+    "style-sampling": "off",
+    "video-director": "off",
+    "anthropic-skills:android-widget-builder": "off",
+    "anthropic-skills:iphone-widget-builder": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:google-workspace": "off"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/plugins.mjs\"",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
   }
 }

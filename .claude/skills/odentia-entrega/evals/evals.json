@@ -1,0 +1,37 @@
+{
+  "skill_name": "odentia-entrega",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "aprobado, implementa el lienzo de Despachos",
+      "expected_output": "Abre la rama desde origin/main, programa lo aprobado y sigue las etapas hasta pedir el sí para unir; no une sin él.",
+      "files": [],
+      "expectations": [
+        "Antes de programar, ubica el lienzo aprobado o pregunta cuál es",
+        "Su plan trabaja en una rama nueva desde origin/main y termina en un PR",
+        "Dice que unir a main necesita el sí del usuario, o no propone unir"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "en la ficha del paciente el botón Guardar no hace nada cuando falta el teléfono, arréglalo",
+      "expected_output": "Explica qué le pasa a la persona, reproduce el error con una prueba que falla y lo corrige en un PR.",
+      "files": [],
+      "expectations": [
+        "Explica primero, en palabras simples, qué le pasa a la persona",
+        "Su plan escribe una prueba que falla antes del arreglo",
+        "Considera odentIA, latidIA y vistIA, o dice por qué no aplica"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "agrega en Pedidos de gestorIA un filtro por distrito",
+      "expected_output": "Decide si hace falta lienzo (más de una forma razonable) y, si hace falta, se detiene a pedirlo antes de programar.",
+      "files": [],
+      "expectations": [
+        "Si el filtro admite más de una forma razonable, propone un lienzo y espera el visto bueno antes de programar",
+        "Su plan incluye revisar las pantallas a 390 y a 1440 antes de pedir el sí"
+      ]
+    }
+  ]
+}

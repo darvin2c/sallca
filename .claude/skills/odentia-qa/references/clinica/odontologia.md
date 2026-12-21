@@ -2,6 +2,8 @@
 
 El catálogo que supervisa la voz clínica en odentIA. Cada proceso trae dónde vive, qué se comprueba, lo que ya falló (para ver que no vuelva), los huecos conocidos y sus fuentes. Al final están los casos para recorrerlos.
 
+**Contenido:** «El recorrido del paciente en el tiempo», «P-ODO-01 Registro del paciente y su responsable», «P-ODO-02 Antecedentes, alergias, medicación y ASA», «P-ODO-03 Abrir la atención: «Hoy viene a…», motivo y relato», «P-ODO-04 Examen clínico», «P-ODO-05 Odontograma», «P-ODO-30 Guías y plantillas públicas de la web», «P-ODO-06 Diagnóstico», «P-ODO-07 Plan de tratamiento, caminos y sesiones», «P-ODO-08 Presupuesto del plan», «P-ODO-09 Consentimiento informado», «P-ODO-10 Anestesia local», «P-ODO-11 Procedimientos de hoy», «P-ODO-12 Periodontograma», «P-ODO-13 Receta», «P-ODO-14 Imágenes, radiografías y tomografía», «P-ODO-15 Evolución, cierre y lo que sigue», «P-ODO-16 Anular y corregir», «P-ODO-17 Historia clínica y papeles», «P-ODO-18 Controles y seguimiento», «P-ODO-19 Clío: el dictado», «P-ODO-20 Quién ve lo clínico», «P-ODO-21 Especialidades con tratamiento largo», «P-ODO-29 Nota clínica fuera de una atención», «Lo que hace una consulta y la app todavía no tiene», «Casos».
+
 **Cómo se usa:**
 
 - **Comprobaciones:** cada una se marca como cumple, no cumple o no se pudo ver.
@@ -95,7 +97,7 @@ El tiempo no se puede adelantar en la demo. El recorrido se arma así:
 - [ ] El documento del representante escrito al firmar se guarda en su ficha (sin pisar otro distinto) y, mientras falte, entra en «Faltan datos» del menor.
 - [ ] Registrar a un menor cuyo responsable no tiene teléfono deja escribirlo ahí mismo, sin salir del registro.
 
-**Ya falló:** el +44 se abría como Perú; «Es esta persona» se movía bajo el cursor y cambiaba el formulario (8 nov, PR 550); al menor le faltaba el DNI del responsable.
+**Ya falló:** el +44 se abría como Perú; «Es esta persona» se movía bajo el cursor y cambiaba el formulario (PR 550); al menor le faltaba el DNI del responsable.
 **Fuentes:** NTS 139-MINSA; Ley 29414; ADR 0001, 0029, 0044, 0058 y 0109.
 
 ## P-ODO-02 Antecedentes, alergias, medicación y ASA
@@ -117,11 +119,11 @@ El tiempo no se puede adelantar en la demo. El recorrido se arma así:
 - [ ] La misma medicina no queda dos veces ni contradicha cuando se pregunta en general y por su clase (anticoagulante, huesos); la clase se reconoce también por el nombre.
 - [ ] A quien nunca se le preguntó por anticoagulantes o medicinas para los huesos, la atención lo dice («no se le preguntó»).
 
-**Ya falló:** se anestesiaba sin antecedentes ni ASA (8 nov, PR 528); un aviso falso de antecedentes «declarados por el paciente» (PR 550).
+**Ya falló:** se anestesiaba sin antecedentes ni ASA (PR 528); un aviso falso de antecedentes «declarados por el paciente» (PR 550).
 **Huecos conocidos:** no hay aviso de profilaxis antibiótica; la ASA no se sugiere; el látex no avisa en los materiales.
 **Fuentes:** clasificación ASA (American Society of Anesthesiologists); profilaxis de endocarditis de la AHA (declaración de 2021); osteonecrosis por medicamentos de la AAOMS (posición de 2022); ADR 0035, 0072 y 0163.
 
-**Sumado por la QA de la entrega 6 (14 nov 2026):**
+**Sumado por la QA de la entrega 6:**
 - [ ] Lo que dice del corazón (válvula operada, cardiopatía de nacimiento, endocarditis, antibiótico indicado antes del dentista) y el sangrado largo tras una extracción se ven en la franja y en «Revisa con … lo que dijo» al abrir la atención, como «lo dijo él», no solo en Antecedentes.
 - [ ] Lo que la persona dijo de corazón, anestesia, tabaco y lactancia lleva «lo dijo él · sin revisar» en Antecedentes y sale en «Ver declaración original».
 - [ ] La marca distingue antiagregante (B01AC) de anticoagulante; con un antagonista de la vitamina K se ve antes de extraer que falta el INR de las últimas 24 horas.
@@ -137,7 +139,7 @@ Huecos conocidos: los antiangiogénicos (bevacizumab, sunitinib) también dan os
 
 Casos: **Víctor** (válvula aórtica protésica, profilaxis indicada, anafilaxia a penicilina; va a una exodoncia); **Ernesto** (warfarina por fibrilación y sangrado previo tras una extracción; exodoncia de la 46); **Gloria** (ácido zoledrónico endovenoso por metástasis óseas; va a una extracción); **Lucía** (gestante de 24 semanas, lactante y fumadora de menos de 10 al día; se le receta un analgésico).
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Los antecedentes familiares (`patient_family_history`) tienen dónde anotarse y se ven en Antecedentes (NTS 139).
 - [ ] La ASA se pide en algún momento antes de la primera anestesia, aunque el servicio no tenga materiales cargados.
 - [ ] Sin alergias vigentes, cada estado se dice con una sola frase, la misma en la franja, la ficha, la atención y lo que ve recepción: «Niega alergias» (se le preguntó), «Alergias: no se le preguntó», su «No sé» y su «No» sin revisar. Ninguno se funde con otro.
@@ -145,15 +147,15 @@ Casos: **Víctor** (válvula aórtica protésica, profilaxis indicada, anafilaxi
 
 **Podado:** «nada cruza un anticoagulante o un bifosfonato con exodoncia»: ya existe en el renglón del Plan («Toma Eliquis: riesgo de sangrado. Toma Fosamax: riesgo de osteonecrosis…»).
 
-**Sumado por la mesa de Clío y la conversación (21 nov 2026):**
+**Sumado por la mesa de Clío y la conversación:**
 - [ ] Lo dicho sin confirmar se dice igual en la franja, la línea fija de la atención, el Resumen de la ficha y el panel «Antecedentes y última atención». Ninguno dice «no se le preguntó» de algo que se dijo.
 - [ ] Lo dicho otro día y corregido hoy («ya no tomo apixabán») reemplaza a lo de antes en la franja, y el bloque viejo no ofrece confirmar lo que se corrigió. Caso: Rosa, día 2.
 - [ ] «Ya no lo toma» se muestra como «lo dejó (fecha)», no como «dijo que sí», en ámbar.
 
-**Ya falló:** (21 nov 2026) lo dicho sin confirmar salía distinto en la franja, la línea fija, el Resumen y el panel, y alguno decía «no se le preguntó»; lo corregido otro día seguía ofreciéndose para confirmar. Se corrigió en la rama `fix/clio-lee-la-conversacion`.
+**Ya falló:** lo dicho sin confirmar salía distinto en la franja, la línea fija, el Resumen y el panel, y alguno decía «no se le preguntó»; lo corregido otro día seguía ofreciéndose para confirmar. Se corrigió en la rama `fix/clio-lee-la-conversacion`.
 Fuentes que se suman: SDCEP, *Management of Dental Patients Taking Anticoagulants or Antiplatelet Drugs* (verificar la edición); NTS 139-MINSA/2018/DGAIN, 5.3.3; HL7 FHIR `Provenance` y `QuestionnaireResponse.source` (quién lo dijo).
 
-**Revisión final de «salud y familia» (25 nov 2026):**
+**Revisión final de «salud y familia»:**
 - [ ] El familiar se cuenta desde el paciente aunque hable quien acompaña: la madre de un niño dice «su papá» → Padre; «mi papá» → Abuelo materno; la hija de una adulta dice «mi hermana» → Hijo(a); «su hermana» → Hermano(a). Casos: C5 (Tomás) y C6 (Elena) de la revisión del 25 nov.
 - [ ] Lo de un familiar dicho en una pausa nunca desaparece: va a «De su familia» o a «No lo usé» con su frase.
 - [ ] Los antecedentes familiares se ven en la lectura de Antecedentes, en «Antecedentes y última atención» y en la copia de la historia, no solo al editar.
@@ -164,7 +166,7 @@ Fuentes que se suman: SDCEP, *Management of Dental Patients Taking Anticoagulant
 - [ ] Un antiagregante dicho (aspirina, clopidogrel) se rotula antiagregante desde la propuesta, no solo después de revisarlo.
 Fuentes: NTS 139-MINSA/2018/DGAIN (anamnesis: antecedentes familiares); HL7 FHIR R4 `FamilyMemberHistory` y `v3-RoleCode`; ATC B01AC (antiagregantes) y B01AF (inhibidores directos del factor Xa).
 
-**QA de «lo que quedó fuera» de salud y familia (26 nov 2026):**
+**QA de «lo que quedó fuera» de salud y familia:**
 - [ ] La dosis del anticoagulante dicha («apixabán de cinco miligramos cada doce horas») llega a su fila con dosis y frecuencia, igual por el grupo «Anticoagulante» que por «Medicación». Caso: un adulto con apixabán y losartán.
 - [ ] Ninguna dosis lleva una unidad que no se dijo («losartán cincuenta» no es «50 mg»), venga del modelo o de la regla. La dosis dicha con su unidad queda en sus campos (número, unidad y frecuencia), no solo como «Escrita antes».
 - [ ] Lo que dice la madre o el padre de su propia salud («yo soy diabética») se ofrece como antecedente familiar del hijo («Madre: diabetes»), no solo como «No lo usé». Fuente: NTS 139-MINSA/2018/DGAIN, anamnesis.
@@ -187,7 +189,7 @@ Fuentes: NTS 139-MINSA/2018/DGAIN (anamnesis: antecedentes familiares); HL7 FHIR
 - [ ] Si viene por la cita de un control, «Hoy viene a…» lo sigue diciendo después de usar la cita como motivo, y el cierre nombra el control que se cumple y quién lo indicó.
 - [ ] Si la persona escribió su motivo antes de venir (en el cuestionario o en la cita), «Hoy viene a…» lo ofrece con «Usar como motivo»; no hay que copiarlo a mano.
 
-**Ya falló:** la atención sin cita salía en blanco (8 nov, PR 549); por la cita no proponía el diagnóstico, y por la ficha sí (9 nov); «Hoy viene a…» ofrecía «Corona · Hacerla hoy» con la endodoncia en curso (9 nov, tarde).
+**Ya falló:** la atención sin cita salía en blanco (PR 549); por la cita no proponía el diagnóstico, y por la ficha sí; «Hoy viene a…» ofrecía «Corona · Hacerla hoy» con la endodoncia en curso.
 **Fuentes:** NTS 139-MINSA (motivo, tiempo de enfermedad y relato); ADR 0002, 0003, 0098, 0128, 0139 y 0165.
 
 ## P-ODO-04 Examen clínico
@@ -204,13 +206,13 @@ Fuentes: NTS 139-MINSA/2018/DGAIN (anamnesis: antecedentes familiares); HL7 FHIR
 **Huecos conocidos:** sin oclusión, apertura, vitalidad ni percusión estructuradas; sin tamizaje de cáncer oral; sin índices ni riesgo de caries; sin aviso de presión alta.
 **Fuentes:** LOINC y UCUM; ICDAS; CPOD y ceod (OMS, *Oral Health Surveys: Basic Methods*); NTS 139-MINSA/2018/DGAIN, numeral 5.2.2 12) Fichas odonto-estomatológicas, y su «Ficha de evaluación odontológica»; Greene y Vermillion, JADA 1964;68:7-13.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Con PA de 180/110 o más, el campo avisa «lo electivo se suele diferir», propone repetir la toma y el aviso se repite en el cierre, sin frenar. Vale desde los 13 años (AAP 2017). Con síntomas (cefalea intensa, dolor de pecho, disnea, alteración visual o neurológica) dice que es una urgencia médica (ACC/AHA 2017). Caso: K3, 185/115 antes de la exodoncia de la 48.
 - [ ] La fiebre de 38 °C o más con un absceso, y la saturación baja, se notan en el examen (signos de diseminación). **Verificar** los umbrales antes de pedirlo.
 
 Fuentes que se suman: Little y Falace, *Dental Management of the Medically Compromised Patient* (verificar la edición); AAP 2017 (presión en niños y adolescentes); ACC/AHA 2017 (crisis hipertensiva).
 
-**Revisión final de «salud y familia» (25 nov 2026):**
+**Revisión final de «salud y familia»:**
 - [ ] El peso y la presión dichos «en la balanza…» van a Signos vitales y, si son imposibles para la edad, quedan por revisar con el aviso; nunca «peso dicho, no medido». Caso: E3b, «en la balanza marca doscientos treinta».
 - [ ] Vaciar un campo de los signos no cierra el bloque mientras se edita.
 - [ ] El peso confirmado sigue en la atención después de salir, volver y abrir o descartar un documento.
@@ -222,7 +224,7 @@ Fuentes que se suman: Little y Falace, *Dental Management of the Medically Compr
 - [ ] Numeración FDI de dos dígitos: 11 a 48 en permanentes (las terceras molares 18, 28, 38 y 48 se pueden elegir) y 51 a 85 en temporales. La dentición mixta de un niño muestra las dos.
 - [ ] La leyenda dice «provisional», no «temporal», para lo que va en rojo por no ser definitivo: en la vista de un niño, «temporal» en rojo se lee como «dientes de leche en rojo». Caso: mixta de un niño de 7 años.
 - [ ] La hoja impresa dibuja las raíces de cada diente igual que la vista de frente (2 en los molares de abajo, 3 en los de arriba, 2 en el primer premolar de arriba).
-- [ ] Lo que va «en la raíz» va dentro de cada raíz: en una pieza de dos raíces (36, 46, 14, 24, 74, 75, 84, 85) la línea de la endodoncia (TC o PC) no cae entre las raíces, y el espigo va en una. Ya falló: con las raíces por pieza, la línea de la TC quedó en la furca (QA de las guías, 25 nov 2026).
+- [ ] Lo que va «en la raíz» va dentro de cada raíz: en una pieza de dos raíces (36, 46, 14, 24, 74, 75, 84, 85) la línea de la endodoncia (TC o PC) no cae entre las raíces, y el espigo va en una. Ya falló: con las raíces por pieza, la línea de la TC quedó en la furca (QA de las guías).
 - [ ] La pulpotomía se dibuja como la pulpa de la corona y la pulpectomía como la línea vertical, cada una con su sigla, igual en la pantalla, la hoja firmada y lo que enseña la guía.
 - [ ] Las piezas se aciertan con el dedo o el mouse, también a 390 px y en tablet. Las vecinas (46 y 47, 18 y 48) no se confunden.
 - [ ] El odontograma inicial está siempre a la vista en la primera consulta, no escondido en «Agregar si ocurrió».
@@ -244,16 +246,16 @@ Fuentes que se suman: Little y Falace, *Dental Management of the Medically Compr
 
 - [ ] Cada hallazgo guarda su propio código y no el del diagnóstico elegido junto. Una caries profunda (CDP) no se convierte en pulpitis: el diagnóstico pulpar se sugiere sin marcar y pide evaluar la vitalidad (AAE).
 
-**Ya falló:** «perno», «puente» o «placa» no encontraban su hallazgo y el arco escondía el perno, el implante y el puente: un rehabilitado con 8 hallazgos mostraba 1 (23 nov); la caries quedaba rotulada con el código de la pulpitis elegida en el mismo panel (9 nov); una caries de dos caras contaba como dos hallazgos y quedaba una vigente tras la endodoncia (PR 553); la 38 no se podía elegir (PR 481); las piezas a 390 px medían 20 px; «Evolución» salía vacío sobre la lista.
+**Ya falló:** «perno», «puente» o «placa» no encontraban su hallazgo y el arco escondía el perno, el implante y el puente: un rehabilitado con 8 hallazgos mostraba 1; la caries quedaba rotulada con el código de la pulpitis elegida en el mismo panel; una caries de dos caras contaba como dos hallazgos y quedaba una vigente tras la endodoncia (PR 553); la 38 no se podía elegir (PR 481); las piezas a 390 px medían 20 px; «Evolución» salía vacío sobre la lista.
 **Huecos conocidos:** no hay cara cervical (la clase V va como vestibular, palatina o lingual).
 **Fuentes:** ISO 3950 (notación FDI); NTS N.° 188-MINSA/DGIESP-2022 (odontograma), aprobada por la RM N.° 559-2022/MINSA (deroga la RM 272-2019/MINSA y la NTS 150), numerales 5.2 a 5.13; ADR 0036 y 0079.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Una sesión que solo trata (sin hallazgos nuevos) no firma el odontograma como «Nuevos hallazgos».
 
 ## P-ODO-30 Guías y plantillas públicas de la web
 
-**Dónde:** las guías de odentIA (`clinics/apps/web/src/lib/guides/`, molde `clinics/apps/web/src/components/guides/GuidePage.astro`) y sus plantillas en PDF (`clinics/packages/services/src/blank-sheets.ts`, en `clinics/apps/web/public/guias/`).
+**Dónde:** las guías de odentIA (`clinics/apps/web/src/lib/guides/`, molde `clinics/apps/web/src/components/guides/GuidePage.astro`) y sus plantillas en PDF (`clinics/packages/services/src/dental/blank-sheets.ts`, en `clinics/apps/web/public/guias/`).
 
 - [ ] Lo que enseña la guía coincide con lo que dibuja la app: colores, siglas, aspa, recuadro de la corona y línea de la endodoncia.
 - [ ] La figura de las caras coincide con la hoja que se descarga: vestibular hacia afuera, arriba en los dientes de arriba y abajo en los de abajo.
@@ -287,10 +289,10 @@ Fuentes que se suman: Little y Falace, *Dental Management of the Medically Compr
 - [ ] «Ya diagnosticado antes» y activo o resuelto. Lo resuelto deja de proponerse.
 - [ ] Se anula con motivo, nunca se borra.
 
-**Ya falló:** el diagnóstico pasaba a la pieza anterior al indicar en otra (9 nov); solo con el código en el Plan.
+**Ya falló:** el diagnóstico pasaba a la pieza anterior al indicar en otra; solo con el código en el Plan.
 **Fuentes:** CIE-10 (MINSA) y CIE-11 (OMS); terminología diagnóstica de la AAE; ADR 0041, 0053 y 0103.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] El diagnóstico pulpar y apical de la ficha de endodoncia (AAE) y el de la atención (CIE-10) son el mismo dato o uno propone al otro. Llenada a mano, la ficha propone «K04.0 Pulpitis · irreversible sintomática · 36» y «K04.4 … · sintomática · 36» con «Usar»; la periodontitis apical de la ficha no queda fuera de Diagnóstico. Proponer no es registrar.
 - [ ] La Historia dice cada diagnóstico con su pieza y su tipo («Caries de la dentina · pieza 15 · definitivo»), sin fundir dos de piezas distintas, y el término de la ficha junto al código.
 
@@ -314,10 +316,10 @@ Fuentes que se suman: AAE Consensus Conference on Diagnostic Terminology (J Endo
 - [ ] Lo anulado no ensucia el plan con renglones tachados.
 - [ ] «Cambiar» un tratamiento por otro de distinto tipo recalcula la fase y las sesiones, y deja verlas y editarlas. Caso: urgencia con exodoncia indicada que se cambia a endodoncia; el cierre no debe traer «Sí, terminar».
 
-**Ya falló:** «Endodoncia anterior vital» se ofrecía para un molar (demo) y el consentimiento firmado decía «anterior · pieza 46» (9 nov); la endodoncia indicada desde el odontograma no preguntaba sesiones y venía «Sí, terminar» marcado (9 nov); la corona antes de terminar la endodoncia del mismo diente (9 nov); «sesión 2» que contaba una cita pasada (PR 550).
+**Ya falló:** «Endodoncia anterior vital» se ofrecía para un molar (demo) y el consentimiento firmado decía «anterior · pieza 46»; la endodoncia indicada desde el odontograma no preguntaba sesiones y venía «Sí, terminar» marcado; la corona antes de terminar la endodoncia del mismo diente; «sesión 2» que contaba una cita pasada (PR 550).
 **Fuentes:** ADR 0034, 0099, 0153, 0161 y 0164.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Lo que se indica por dolor o infección se propone en la fase de urgencia, aunque el servicio sea de la fase básica.
 - [ ] «Indicar un tratamiento» toma la pieza y el hallazgo que se están mirando, no la última pieza tocada.
 
@@ -334,18 +336,18 @@ Fuentes que se suman: AAE Consensus Conference on Diagnostic Terminology (J Endo
 - [ ] Las dos monedas: lo que está en dólares se debe en dólares hasta que se paga.
 - [ ] El odontograma de «Lo que encontramos» muestra la dentición del paciente (temporal o mixta en un niño) y la pieza tratada está en el gráfico.
 
-**Ya falló:** «Aceptó todo» cuando eligió la opción A; la franja con un conteo y un monto que no cuadraban (8 nov); la opción no elegida dentro de lo pendiente (9 nov).
+**Ya falló:** «Aceptó todo» cuando eligió la opción A; la franja con un conteo y un monto que no cuadraban; la opción no elegida dentro de lo pendiente.
 **Fuentes:** ADR 0144, 0145, 0153 y 0159.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Un tratamiento indicado después de armar el presupuesto con opciones entra a ese presupuesto o se dice «entra al firmar». El total de cada opción suma todo lo que muestra el Plan. Caso: la resina de la 24 indicada después de «Es otro camino».
 - [ ] En una pieza que ya tiene opciones, lo indicado después pregunta a qué opción va; en otra pieza, entra común a todas. Caso: perno-muñón en la 36 con A (endodoncia y corona) y B (exodoncia).
 - [ ] La línea de la atención dice lo aceptado (con su monto) cuando aceptó por partes, y la respuesta se dice con una sola palabra («Lo piensa») en el diálogo, el Plan y la ficha.
 
-**Sumado por la mesa de Clío y la conversación (21 nov 2026):**
+**Sumado por la mesa de Clío y la conversación:**
 - [ ] Un tratamiento dictado («le planteo endodoncia») y después la alternativa («la otra opción es la exodoncia») dan un presupuesto de dos opciones, no la endodoncia como común a las dos. Caso: Rosa, S/ 1 300 y S/ 800.
 
-**Ya falló:** (21 nov 2026) la endodoncia dictada quedó como común a las dos opciones; se corrigió en la rama `fix/clio-lee-la-conversacion`.
+**Ya falló:** la endodoncia dictada quedó como común a las dos opciones; se corrigió en la rama `fix/clio-lee-la-conversacion`.
 
 ## P-ODO-09 Consentimiento informado
 
@@ -364,10 +366,10 @@ Fuentes que se suman: AAE Consensus Conference on Diagnostic Terminology (J Endo
 - [ ] Hay plantilla para lo que se hace a menudo: anestesia local, exodoncia, endodoncia, periodoncia, implante, ortodoncia, blanqueamiento, prótesis, odontopediatría y radiografías.
 - [ ] Un consentimiento ya firmado desde Documentos para el mismo procedimiento y la misma pieza cuenta para el tratamiento indicado después; no pide otro.
 
-**Ya falló:** se pedía el consentimiento del camino no elegido (PR 539); «Firmar ahora» de la endodoncia abría la prótesis (8 nov); la declaración no se veía en el enlace (PR 479).
+**Ya falló:** se pedía el consentimiento del camino no elegido (PR 539); «Firmar ahora» de la endodoncia abría la prótesis; la declaración no se veía en el enlace (PR 479).
 **Fuentes:** Ley 29414 y su reglamento; Ley 26842 (Ley General de Salud); ADR 0033, 0117, 0131 y 0148.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Indicar y registrar en la misma atención («Registrar lo de hoy» o «Hacerla hoy» en el Plan) pide el consentimiento **antes** de registrar el procedimiento, sin frenar. Caso: K1, la endodoncia de la 36 indicada y registrada en la primera consulta.
 - [ ] Anular un hallazgo de la pieza equivocada dice que hay un consentimiento firmado con esa pieza, para revocarlo y firmar el correcto.
 
@@ -384,26 +386,26 @@ Fuentes que se suman: AAE Consensus Conference on Diagnostic Terminology (J Endo
 **Huecos conocidos:** no hay registro propio de la anestesia (técnica, cartuchos, vasoconstrictor) ni dosis máxima por peso.
 **Fuentes:** Malamed, *Handbook of Local Anesthesia*, para dosis máximas por peso y por cartucho; ADR 0106 y 0163.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] La línea de anestesia no depende de que el servicio tenga un anestésico entre sus materiales: sale del servicio («usa anestesia local»).
 - [ ] La línea (ASA, alergias, medicación y máximo) aparece en la atención apenas hoy hay algo con anestesia, no solo en el diálogo de firmar.
 - [ ] El máximo se calcula con el anestésico elegido y el peso de los signos vitales: lidocaína al 2 % con epinefrina, 4,4 mg/kg (hasta 300 mg); mepivacaína al 3 %, 4,4 mg/kg (300 mg); articaína al 4 %, 7 mg/kg (500 mg; no en menores de 4 años), y prilocaína al 4 %, 6 mg/kg (400 mg); cartucho de 1,8 mL. Los cartuchos nunca se dicen sin nombrar el anestésico. Caso: Mateo, 22 kg, con mepivacaína al 3 %: 1,8 cartuchos, no 2,7. Fuente: tabla de la AAPD, verificar.
 - [ ] En un cardiópata (o ASA III o IV), la epinefrina hasta 0,04 mg, unos 2 cartuchos con 1:100 000. Fuente: Malamed, *Handbook of Local Anesthesia*, verificar.
 
-**Sumado por la mesa de Clío y la conversación (21 nov 2026):**
+**Sumado por la mesa de Clío y la conversación:**
 - [ ] La exodoncia, también como opción «por decidir» entre dos caminos, avisa el anticoagulante, registrado o dicho.
 - [ ] La anestesia dictada que completa el repaso se ve en el cierre y se decide antes de firmar; la línea de anestesia avisa también lo dicho sin confirmar (anticoagulante, alergia).
 
-**Ya falló:** (21 nov 2026) el repaso propuso «anestesia infiltrativa con lidocaína en la 36» y el cierre firmó sin mostrarla; se corrigió en la rama `fix/clio-lee-la-conversacion`. La exodoncia «por decidir» sin aviso del anticoagulante confirmado ya estaba antes y sigue pendiente.
+**Ya falló:** el repaso propuso «anestesia infiltrativa con lidocaína en la 36» y el cierre firmó sin mostrarla; se corrigió en la rama `fix/clio-lee-la-conversacion`. La exodoncia «por decidir» sin aviso del anticoagulante confirmado ya estaba antes y sigue pendiente.
 
-**Revisión final de «salud y familia» (25 nov 2026):**
+**Revisión final de «salud y familia»:**
 - [ ] Con PA de 180/110 o más, la línea de anestesia lo dice junto al tope de epinefrina, no solo bajo los signos. Fuente: Little y Falace, *Dental Management of the Medically Compromised Patient* (verificar la edición).
 - [ ] El máximo por peso dice la unidad («8,3 cartuchos»).
 - Nota: la prilocaína a 6 mg/kg hasta 400 mg (`local-anesthesia.ts`) es más conservadora que la tabla de la AAPD (8 mg/kg hasta 600 mg, verificar); no es inseguro.
 
 ## P-ODO-11 Procedimientos de hoy
 
-**Dónde:** «Realizado hoy» (`CA/encounter-procedures.tsx`), el servicio de procedimientos en `S/encounters.ts` y los materiales (`CA/encounter-materials.tsx`).
+**Dónde:** los procedimientos de la atención (`CA/encounter-procedures.tsx`), el servicio de procedimientos en `S/encounters.ts` y los materiales (`CA/encounter-materials.tsx`).
 
 - [ ] «Registrar lo de hoy» ofrece primero lo aceptado y en curso, y el tratamiento aceptado no es el último campo.
 - [ ] Se registra la pieza, las caras y una nota de lo que se hizo en la sesión.
@@ -420,11 +422,11 @@ Fuentes que se suman: AAE Consensus Conference on Diagnostic Terminology (J Endo
 - [ ] Anular un procedimiento pide motivo y deshace lo dibujado.
 - [ ] Tras la medicación intraconducto, la sesión siguiente se propone a 7 días o más (Sjögren y col., Int Endod J 1991;24:119-125; la AAE y la ESE no fijan plazo: confirmar con una clínica real).
 
-**Ya falló:** el procedimiento sin nota de la sesión y el tratamiento duplicado en la lista (8 nov).
+**Ya falló:** el procedimiento sin nota de la sesión y el tratamiento duplicado en la lista.
 **Huecos conocidos:** ningún procedimiento tiene datos propios de su especialidad.
 **Fuentes:** CPMS (MINSA); guías clínicas de la AAE (endodoncia).
 
-**QA de «lo que quedó fuera» de salud y familia (26 nov 2026):**
+**QA de «lo que quedó fuera» de salud y familia:**
 - [ ] «Profilaxis con destartraje» dictada propone una sola prestación (la que la clínica tenga para la limpieza con destartraje), no dos cargos.
 - [ ] Lo dicho para otro día («para la resina de la 46 lo vemos la próxima») no queda también como hecho hoy.
 
@@ -460,17 +462,17 @@ Fuentes que se suman: AAE Consensus Conference on Diagnostic Terminology (J Endo
 
 **Ya falló:** la receta imprimía los ítems en un orden al azar (QA del 11 nov).
 
-**Podado (16 nov 2026):** «no hay aviso de embarazo ni de interacciones»: odentIA ya avisa del embarazo y del anticoagulante con un AINE.
+**Podado:** «no hay aviso de embarazo ni de interacciones»: odentIA ya avisa del embarazo y del anticoagulante con un AINE.
 **Fuentes:** Manual de Buenas Prácticas de Prescripción (DIGEMID-MINSA); profilaxis de endocarditis de la AHA (2021); ADR 0132 y 0143.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] «Cambiar medicamento» limpia la concentración, la forma y la dosis del anterior. Caso: de amoxicilina 500 mg a ibuprofeno, la concentración queda vacía para escribirla.
 - [ ] La cantidad total se propone desde dosis × frecuencia × duración, también en la receta escrita.
 
-**Sumado por la mesa de Clío y la conversación (21 nov 2026):**
+**Sumado por la mesa de Clío y la conversación:**
 - [ ] Un AINE con un anticoagulante **dicho y sin confirmar** avisa en la receta: «dijo apixabán hoy, sin confirmar». Caso: Rosa, ibuprofeno 400.
 
-**Ya falló:** (21 nov 2026) se recetó ibuprofeno sin aviso con «dijo apixabán, sin confirmar»; se corrigió en la rama `fix/clio-lee-la-conversacion`.
+**Ya falló:** se recetó ibuprofeno sin aviso con «dijo apixabán, sin confirmar»; se corrigió en la rama `fix/clio-lee-la-conversacion`.
 
 ## P-ODO-14 Imágenes, radiografías y tomografía
 
@@ -508,10 +510,10 @@ Fuentes que se suman: AAE Consensus Conference on Diagnostic Terminology (J Endo
 - [ ] La periodontitis apical o el absceso periapical no se proponen resueltos al terminar la endodoncia: sanan en su control con radiografía. La pulpitis sí.
 - [ ] El consentimiento de una corona sobre la propia pieza es el de la corona, no el de prótesis para reponer piezas ausentes.
 
-**Ya falló:** tras un pago parcial, el cierre decía a la vez «Quedó por cobrar S/ 450» y «Debe S/ 200», y en la sesión 2 «ya estaba incluido en lo cobrado» debiendo 200 (9 nov); «Sí, terminar» venía marcado aunque faltaba una sesión; la sesión 2 se proponía el mismo día; el control de otro odontólogo venía desmarcado (8 y 9 nov; PR 524, 533, 535 y 537).
+**Ya falló:** tras un pago parcial, el cierre decía a la vez «Quedó por cobrar S/ 450» y «Debe S/ 200», y en la sesión 2 «ya estaba incluido en lo cobrado» debiendo 200; «Sí, terminar» venía marcado aunque faltaba una sesión; la sesión 2 se proponía el mismo día; el control de otro odontólogo venía desmarcado (8 y 9 nov; PR 524, 533, 535 y 537).
 **Fuentes:** NTS 139-MINSA; ADR 0003, 0152 y 0161.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Al terminar antes la sesión de una cita, el cierre ofrece usar esa cita para lo aceptado que sigue, además de liberarla.
 - [ ] «¿Cuándo vuelve?» ofrece lo aceptado sin empezar del mismo plan, respetando «va después»; no trae lo aceptado hace un año en otro plan.
 - [ ] Al terminar la endodoncia, lo que va después (la corona) se ofrece en el mismo cierre, contando lo que la firma termina.
@@ -527,17 +529,17 @@ Fuentes que se suman: AAE Consensus Conference on Diagnostic Terminology (J Endo
 - [ ] Una atención firmada se corrige con una adenda, no editándola.
 - [ ] Una atención anulada dice qué pasó con su presupuesto.
 
-**Ya falló:** un borrador con dos opciones no se podía anular y no tenía salida (8 nov, PR 546).
+**Ya falló:** un borrador con dos opciones no se podía anular y no tenía salida (PR 546).
 **Fuentes:** NTS 139-MINSA (la historia no se borra); ADR 0002 y 0068.
 
-**Sumado por la mesa del cierre de la atención (19 nov 2026):**
+**Sumado por la mesa del cierre de la atención:**
 - [ ] «No se hizo» en una atención firmada: el acto queda tachado con motivo, quién y cuándo, y una adenda; el tratamiento vuelve como estaba (lo directo, por decidir); el diagnóstico que esa firma resolvió vuelve a activo; el cobro sin pagar se anula; el consentimiento, la receta y el odontograma firmado no cambian.
 - [ ] Tras «No se hizo», el odontograma vivo vuelve a dibujar la lesión que el acto había resuelto, igual que la copia y la hoja «de hoy».
 - [ ] «No se hizo» en una sesión que no terminó el tratamiento no deshace el fin ni retira sus controles.
 - [ ] El cierre no trae la consulta marcada en una visita que venía a la sesión de un tratamiento.
 - [ ] «Sin enfermedad» usa el mismo concepto en CIE-10 y CIE-11 (Z71.1 ↔ QA1C; Z09.8 ↔ QA07.Y), no sale si algo de hoy propone un diagnóstico y no deja nada activo.
 
-**Ya falló:** tras «No se hizo», la caries de la 24 seguía «tratada» en el odontograma con la resina pendiente; en la sesión 1 de una endodoncia que la 2 terminó, volvía a «en curso» y se cancelaba su control al año (19 nov).
+**Ya falló:** tras «No se hizo», la caries de la 24 seguía «tratada» en el odontograma con la resina pendiente; en la sesión 1 de una endodoncia que la 2 terminó, volvía a «en curso» y se cancelaba su control al año.
 **Caso:** endodoncia de la 46 en 2 sesiones, cobrada en la 1 y terminada en la 2; «No se hizo» en la 1 → el cobro sigue, el tratamiento sigue realizado y su control al año sigue.
 
 ## P-ODO-17 Historia clínica y papeles
@@ -564,10 +566,10 @@ Fuentes que se suman: AAE Consensus Conference on Diagnostic Terminology (J Endo
 - [ ] La atención en curso dice «Sigue en curso: lo que dice puede cambiar».
 - [ ] La tarjeta plegada dice la sesión y el estado (sesión 2 de 2 · tratamiento terminado; pulpitis resuelta). Lo quitado figura igual plegado y abierto, y una receta cuenta como indicación registrada.
 
-**Ya falló:** la Historia ilegible por evento suelto (PR 551); «¿Vino?» abría «Por confirmar»; la copia daba por vigentes la ficha de una atención anulada y una medicina suspendida (QA de la entrega 2, 14 nov); la copia decía «Sin registros» en alergias a quien nunca le preguntaron, no traía el odontograma firmado ni el PDF de recetas y órdenes, y el plan perdía la decisión; la receta anulada de una alérgica salía sin motivo; las opciones de la 46 salían en dos fases y la corona «lo piensa» desaparecía del PDF (mesa y QA de la copia, 18 nov, corregidos).
+**Ya falló:** la Historia ilegible por evento suelto (PR 551); «¿Vino?» abría «Por confirmar»; la copia daba por vigentes la ficha de una atención anulada y una medicina suspendida (QA de la entrega 2); la copia decía «Sin registros» en alergias a quien nunca le preguntaron, no traía el odontograma firmado ni el PDF de recetas y órdenes, y el plan perdía la decisión; la receta anulada de una alérgica salía sin motivo; las opciones de la 46 salían en dos fases y la corona «lo piensa» desaparecía del PDF (mesa y QA de la copia, corregidos).
 **Fuentes:** NTS 139-MINSA; HL7 FHIR R4; ADR 0080, 0115 y 0133.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] La hoja de atención no lista la opción no elegida ni lo rechazado como «Tratamiento sugerido».
 - [ ] La Historia dice la pieza y el tipo de cada diagnóstico, sin fundir dos de piezas distintas.
 - [ ] La ficha odontoestomatológica se ofrece mientras no haya una del plan (la primera consulta que no es urgencia), otra vez para «Riesgo y alta» al culminar el plan y al reingresar; nunca en las sesiones intermedias.
@@ -583,7 +585,7 @@ Fuentes que se suman: AAE Consensus Conference on Diagnostic Terminology (J Endo
 - [ ] El recordatorio que sale al paciente coincide con el control.
 - [ ] Al terminar una endodoncia queda su control clínico y radiográfico al año, además del corto (ESE, Quality guidelines 2006, Int Endod J 39:921-930).
 
-**Ya falló:** «Indica el próximo control» sin botón; el control y la cita separados (6 nov).
+**Ya falló:** «Indica el próximo control» sin botón; el control y la cita separados.
 **Fuentes:** ADR 0152.
 
 ## P-ODO-19 Clío: el dictado
@@ -602,13 +604,13 @@ Fuentes que se suman: AAE Consensus Conference on Diagnostic Terminology (J Endo
 - [ ] En la ficha, el silencio no es «No»; el número o la pieza tienen que estar en la frase; la clase de Angle sin división o sin lado no se llena y lo dice; lo escrito a mano no se cambia.
 - [ ] «Dictar» con la ficha abierta no la tapa; al firmar, lo propuesto para la ficha viene marcado y la ficha sigue a medias.
 
-**Ya falló:** la nota dictada borraba lo escrito (PR 418); la cantidad de la receta dictada (PR 416); Clío sin pulpitis (8 nov); lo dictado para la ficha abierta no iba a ningún lado y «Lo dictado» lo resaltaba como usado (mesa del 14 nov, entrega 11).
+**Ya falló:** la nota dictada borraba lo escrito (PR 418); la cantidad de la receta dictada (PR 416); Clío sin pulpitis; lo dictado para la ficha abierta no iba a ningún lado y «Lo dictado» lo resaltaba como usado.
 **Fuentes:** ADR 0012, 0099, 0100, 0102 y 0188.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] «Resina» dictada para un molar temporal ofrece las resinas de posterior, no carillas.
 
-**Sumado por la mesa de Clío y la conversación (21 nov 2026):**
+**Sumado por la mesa de Clío y la conversación:**
 - [ ] Lo de salud dicho en una pausa, escrito como lo escribe la voz de Chrome (sin tildes ni puntuación: «tomo losartan para la presion»), llega a «Revisa con… lo que dijo». Si no, queda en «No lo usé» con su frase, nunca «Una parte que no supe citar». Caso: Rosa, pausa 4; Mateo, pausas 2 y 6.
 - [ ] La respuesta a una pregunta de la pausa anterior no se marca «corregido por voz». Caso: «¿desde cuándo?» / «como dos semanas».
 - [ ] Lo que se le explica al paciente del sistema no entra como evolución. Caso: C5 de la mesa del 20 nov.
@@ -618,10 +620,10 @@ Fuentes que se suman: AAE Consensus Conference on Diagnostic Terminology (J Endo
 - [ ] Una atención con lo que se dijo o con propuestas de Clío no es «vacía»: «Descartar» no la borra sin decir qué se pierde.
 - [ ] «Intentar otra vez» que no usa la frase la deja en «No lo usé»; nunca desaparece sin quedar en ninguna parte.
 
-**Ya falló:** (21 nov 2026) la salud dicha sin tildes caía en «Una parte que no supe citar»; «hace como dos semanas» salió «corregido por voz»; la charla con el paciente entró como evolución; la pregunta y la respuesta iban en un solo turno; el repaso repetía lo ya confirmado; la cita propuesta no contaba como «cuándo vuelve»; «Descartar esta atención» borró sin preguntar una consulta con lo que se dijo; «Intentar otra vez» podía perder la frase. Todo se corrigió en la rama `fix/clio-lee-la-conversacion`.
+**Ya falló:** la salud dicha sin tildes caía en «Una parte que no supe citar»; «hace como dos semanas» salió «corregido por voz»; la charla con el paciente entró como evolución; la pregunta y la respuesta iban en un solo turno; el repaso repetía lo ya confirmado; la cita propuesta no contaba como «cuándo vuelve»; «Descartar esta atención» borró sin preguntar una consulta con lo que se dijo; «Intentar otra vez» podía perder la frase. Todo se corrigió en la rama `fix/clio-lee-la-conversacion`.
 Fuentes que se suman: NTS 139-MINSA/2018/DGAIN, 5.3.3; HL7 FHIR `Provenance` y `QuestionnaireResponse.source` (para quién habló); ADR 0163 (avisa, nunca frena).
 
-**Revisión final de «salud y familia» (25 nov 2026):**
+**Revisión final de «salud y familia»:**
 - [ ] El repaso de toda la conversación no vuelve a proponer lo que quedó en «No lo usé» como salud de quien acompaña. Caso: C5, «yo soy diabetica».
 - [ ] La frase citada bajo cada dato de salud es la que lo contiene.
 
@@ -654,13 +656,13 @@ No tienen pantalla propia: viven en el plan, las sesiones, los controles y los p
 
 ## P-ODO-29 Nota clínica fuera de una atención
 
-**Dónde:** `CA/quick-note-drawer.tsx`, `POST /api/patients/:id/notes`, la tabla `clinical_note`; la Historia la filtra como «Notas clínicas». Ya existe en la app y ninguna ronda la revisaba (estudio de la atención, 16 nov 2026).
+**Dónde:** `CA/quick-note-drawer.tsx`, `POST /api/patients/:id/notes`, la tabla `clinical_note`; la Historia la filtra como «Notas clínicas». Ya existe en la app y ninguna ronda la revisaba (estudio de la atención).
 
 - [ ] La nota lleva autor, fecha y hora, y no se edita ni se borra: se corrige con otra nota.
 - [ ] Se ve en la Historia junto a las atenciones y entra en la copia de la historia y en el FHIR.
 - [ ] Una indicación clínica dada por teléfono se puede anotar ahí sin abrir una atención.
 
-**Ya falló:** la nota suelta no entraba en la copia: solo salían las adendas (mesa de la copia, 18 nov, corregido).
+**Ya falló:** la nota suelta no entraba en la copia: solo salían las adendas (mesa de la copia, corregido).
 **Caso:** el paciente llama dos días después de la endodoncia con dolor leve y se le indica paracetamol.
 **Fuentes:** NTS 139-MINSA (cada anotación con firma; nada se borra).
 
