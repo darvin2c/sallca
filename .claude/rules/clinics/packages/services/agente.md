@@ -8,6 +8,10 @@ paths:
   - "clinics/packages/services/src/knowledge.ts"
   - "clinics/packages/services/src/proposal-state.ts"
   - "clinics/apps/api/src/routes/agent*"
+  - "clinics/packages/agent/src/run.ts"
+  - "clinics/packages/services/src/conversation-context.ts"
+  - "clinics/packages/services/src/person-panel.ts"
+  - "clinics/packages/services/src/model-outage.ts"
 ---
 
 # Agente: aprender, memoria y catálogo

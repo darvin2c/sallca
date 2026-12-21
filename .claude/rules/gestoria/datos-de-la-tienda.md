@@ -14,6 +14,7 @@ paths:
   - "gestoria/e2e/store-details.spec.ts"
   - "gestoria/e2e/settings.spec.ts"
   - "gestoria/apps/app/src/settings.tsx"
+  - "gestoria/apps/api/src/payment-methods.ts"
 ---
 
 # Datos de la tienda y su configuración

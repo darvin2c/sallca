@@ -6,6 +6,8 @@ paths:
   - "clinics/packages/services/src/advance-for-treatment*.ts"
   - "clinics/packages/services/src/agreed-lines*.ts"
   - "clinics/packages/services/src/promotions*.ts"
+  - "clinics/packages/services/src/to-schedule.ts"
+  - "clinics/packages/services/src/agent-operations.ts"
 ---
 
 # Plan de tratamiento y presupuesto

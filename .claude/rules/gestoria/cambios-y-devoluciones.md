@@ -15,6 +15,9 @@ paths:
   - "gestoria/apps/app/src/storefront/returns*.tsx"
   - "gestoria/apps/app/src/lib/warranty.ts"
   - "gestoria/e2e/exchanges-and-returns.spec.ts"
+  - "gestoria/packages/db/drizzle/0031_reglas_cambios_y_devoluciones.sql"
+  - "gestoria/apps/api/src/stock.ts"
+  - "gestoria/apps/api/src/payment-link.ts"
 ---
 
 # Cambios y devoluciones

@@ -14,6 +14,7 @@ paths:
   - "clinics/packages/services/src/dictation-*.ts"
   - "clinics/apps/api/src/routes/encounter-dictation.ts"
   - "clinics/packages/clinic-app/src/components/patient/dictation-*"
+  - "clinics/packages/agent/eval/atenciones-completas.json"
 ---
 
 # Asistente clínico y dictado (Clío)

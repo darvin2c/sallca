@@ -13,6 +13,7 @@ paths:
   - "gestoria/apps/storefront/src/lib/events.ts"
   - "gestoria/e2e/product-sheet.spec.ts"
   - "gestoria/e2e/screenshots-product.spec.ts"
+  - "gestoria/apps/api/src/industries.ts"
 ---
 
 # La ficha del producto

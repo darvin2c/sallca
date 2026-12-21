@@ -10,6 +10,7 @@ paths:
   - "clinics/apps/api/src/routes/webhooks.ts"
   - "clinics/apps/api/src/routes/connections.ts"
   - "clinics/apps/panel/src/routes/whatsapp.conectar.tsx"
+  - "clinics/apps/panel/src/components/whatsapp/facebook-signup.tsx"
 ---
 
 # Integraciones y WhatsApp

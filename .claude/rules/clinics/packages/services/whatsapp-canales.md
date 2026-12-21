@@ -8,6 +8,8 @@ paths:
   - "clinics/packages/services/src/meta-pages-signup*.ts"
   - "clinics/packages/services/src/instagram-token*.ts"
   - "clinics/packages/services/src/clinic-hosts*.ts"
+  - "clinics/packages/services/src/automation-messages.ts"
+  - "clinics/packages/services/src/agent-probar.ts"
 ---
 
 # WhatsApp, plantillas y conexiones de canales

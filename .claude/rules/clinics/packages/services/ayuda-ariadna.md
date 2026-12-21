@@ -4,6 +4,10 @@ paths:
   - "clinics/packages/services/src/help-guide*.ts"
   - "clinics/packages/services/src/app-help*.ts"
   - "clinics/packages/services/src/kairos-guide*.ts"
+  - "clinics/packages/services/src/help-preguntas.json"
+  - "clinics/packages/services/src/admin-support.ts"
+  - "clinics/packages/services/src/support-notices.ts"
+  - "clinics/packages/services/src/support-case-rules.ts"
 ---
 
 # Ayuda con Ariadna

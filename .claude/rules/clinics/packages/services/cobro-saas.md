@@ -4,6 +4,8 @@ paths:
   - "clinics/packages/services/src/ai-usage*.ts"
   - "clinics/packages/services/src/organization-*.ts"
   - "clinics/packages/services/src/clinic-notices*.ts"
+  - "clinics/packages/services/src/demo-build.ts"
+  - "clinics/packages/services/src/products.ts"
 ---
 
 # Suscripción, cobro por acción y planes SaaS

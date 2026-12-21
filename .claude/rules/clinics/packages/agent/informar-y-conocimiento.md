@@ -10,6 +10,8 @@ paths:
   - "clinics/packages/agent/eval/busqueda-clinica.json"
   - "clinics/packages/agent/eval/conocimiento-banco.json"
   - "clinics/packages/services/src/agent-search-index.ts"
+  - "clinics/packages/agent/src/graph.ts"
+  - "clinics/packages/agent/src/channel-format.ts"
 ---
 
 # Informar, vender y conocimiento de la clínica

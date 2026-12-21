@@ -5,6 +5,7 @@ paths:
   - "clinics/packages/services/src/service-catalog*.ts"
   - "clinics/packages/services/src/seed-inventory*.ts"
   - "clinics/packages/services/src/seed-materials*.ts"
+  - "clinics/packages/services/src/payments.ts"
 ---
 
 # Inventario y materiales

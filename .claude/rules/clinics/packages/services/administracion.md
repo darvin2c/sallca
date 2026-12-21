@@ -6,6 +6,7 @@ paths:
   - "clinics/packages/services/src/kairos-*.ts"
   - "clinics/packages/services/src/support-*.ts"
   - "clinics/packages/services/src/seed-admin-*.ts"
+  - "clinics/packages/services/src/peru-business-days.ts"
 ---
 
 # Administración de la plataforma

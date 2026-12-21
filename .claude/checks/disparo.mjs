@@ -35,8 +35,19 @@ function correr(pedido) {
   return new Promise((resolve) => {
     const hijo = spawn(
       "claude",
-      ["-p", pedido, "--model", modelo, "--permission-mode", "plan", "--max-turns", "3",
-        "--output-format", "stream-json", "--verbose"],
+      [
+        "-p",
+        pedido,
+        "--model",
+        modelo,
+        "--permission-mode",
+        "plan",
+        "--max-turns",
+        "3",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+      ],
       { stdio: ["ignore", "pipe", "ignore"] },
     )
     let salida = ""

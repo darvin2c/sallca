@@ -8,6 +8,8 @@ paths:
   - "clinics/packages/agent/src/medical/eval-urgencia.ts"
   - "clinics/packages/agent/eval/sintomas-y-cita.json"
   - "clinics/packages/agent/eval/urgencias-medicas.json"
+  - "clinics/packages/agent/src/run.ts"
+  - "clinics/packages/agent/src/consumo.eval.ts"
 ---
 
 # Derivar a una persona, cierre y señales de alarma

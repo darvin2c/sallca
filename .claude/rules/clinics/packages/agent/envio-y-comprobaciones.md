@@ -12,6 +12,7 @@ paths:
   - "clinics/packages/agent/src/graph.ts"
   - "clinics/packages/agent/src/run.ts"
   - "clinics/packages/agent/src/two-currencies.test.ts"
+  - "clinics/packages/agent/src/tools.ts"
 ---
 
 # Envío de respuestas y comprobaciones previas

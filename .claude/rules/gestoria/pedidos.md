@@ -20,6 +20,8 @@ paths:
   - "gestoria/e2e/order-and-drawer.spec.ts"
   - "gestoria/e2e/partial-payments.spec.ts"
   - "gestoria/e2e/correct-without-cancelling.spec.ts"
+  - "gestoria/apps/api/src/pricing.ts"
+  - "gestoria/apps/app/src/deliveries.tsx"
 ---
 
 # Los pedidos y vender en la tienda

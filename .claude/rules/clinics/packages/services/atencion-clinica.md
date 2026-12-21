@@ -17,6 +17,9 @@ paths:
   - "clinics/packages/services/src/medical/hooks.ts"
   - "clinics/packages/services/src/optical/hooks.ts"
   - "clinics/packages/services/src/org-*.ts"
+  - "clinics/packages/services/src/dental/plan-finding.ts"
+  - "clinics/packages/services/src/products.ts"
+  - "clinics/packages/services/src/product-catalog.ts"
 ---
 
 # Atención, odontograma y registro clínico

@@ -12,6 +12,7 @@ paths:
   - "clinics/packages/services/src/encounter-documents*.ts"
   - "clinics/packages/services/src/attention-sheet*.ts"
   - "clinics/packages/services/src/guide-sheets*.ts"
+  - "clinics/packages/services/src/financial-documents.ts"
 ---
 
 # Consentimientos y papeles de salud

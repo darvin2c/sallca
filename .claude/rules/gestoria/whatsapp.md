@@ -14,6 +14,7 @@ paths:
   - "gestoria/apps/app/src/lib/message-delivery.ts"
   - "gestoria/e2e/inbox.spec.ts"
   - "gestoria/e2e/integrations.spec.ts"
+  - "gestoria/apps/api/src/receipt-check.ts"
 ---
 
 # WhatsApp conectado

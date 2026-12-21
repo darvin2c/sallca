@@ -15,6 +15,7 @@ paths:
   - "clinics/packages/services/src/prior-balance*.ts"
   - "clinics/packages/services/src/purchase-balance*.ts"
   - "clinics/packages/services/src/locale*.ts"
+  - "clinics/packages/services/src/report-value.ts"
 ---
 
 # Caja, cobros, gastos y dos monedas

@@ -11,6 +11,7 @@ paths:
   - "gestoria/apps/app/src/profile.tsx"
   - "gestoria/apps/app/src/lib/profile*.ts"
   - "gestoria/e2e/customers.spec.ts"
+  - "gestoria/packages/db/drizzle/0019_reglas_clientas.sql"
 ---
 
 # Las clientas y su perfil

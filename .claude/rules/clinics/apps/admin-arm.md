@@ -3,6 +3,7 @@ paths:
   - "admin/apps/web/src/**"
   - "clinics/apps/api/src/routes/admin-*.ts"
   - "clinics/apps/api/src/routes/saas-billing.ts"
+  - "clinics/apps/api/src/cli/carga.ts"
 ---
 
 # Administración de odentIA (ARM de Sallca)

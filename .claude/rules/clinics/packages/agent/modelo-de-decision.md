@@ -12,6 +12,8 @@ paths:
   - "clinics/packages/agent/eval/administrador-pedidos.json"
   - "clinics/packages/agent/eval/reportes-preguntas.json"
   - "clinics/packages/services/src/app-help.ts"
+  - "clinics/packages/agent/src/__golden__/ayuda-pasos.json"
+  - "clinics/packages/agent/src/consumo.eval.ts"
 ---
 
 # Modelo de decisión, Ayuda, Administrador y camino

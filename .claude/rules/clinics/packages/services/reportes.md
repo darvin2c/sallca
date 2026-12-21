@@ -6,6 +6,8 @@ paths:
   - "clinics/packages/services/src/argos-*.ts"
   - "clinics/packages/services/src/seed-reports*.ts"
   - "clinics/packages/services/src/bench-reports*.ts"
+  - "clinics/packages/services/src/saas-invoicing.ts"
+  - "clinics/packages/services/src/saas-included.ts"
 ---
 
 # Inicio, avisos, reportes y Argos

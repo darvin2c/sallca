@@ -15,6 +15,7 @@ paths:
   - "gestoria/apps/app/src/lib/argos*.ts"
   - "gestoria/apps/app/src/lib/promotions.ts"
   - "gestoria/e2e/argos.spec.ts"
+  - "gestoria/apps/api/src/pricing.ts"
 ---
 
 # Argos hace el marketing solo

@@ -13,6 +13,12 @@ paths:
   - "clinics/packages/services/src/registration-hold*.ts"
   - "clinics/packages/services/src/global-search*.ts"
   - "clinics/packages/services/src/patient-todo*.ts"
+  - "clinics/packages/services/src/test-patient.ts"
+  - "clinics/packages/services/src/own-appointment.ts"
+  - "clinics/packages/services/src/catalog-checks.test.ts"
+  - "clinics/packages/services/src/patient-record.ts"
+  - "clinics/packages/services/src/record-copy-link.ts"
+  - "clinics/packages/services/src/record-copy-public.ts"
 ---
 
 # Persona única, identidad y protección de datos

@@ -10,6 +10,7 @@ paths:
   - "gestoria/e2e/sofi*.spec.ts"
   - "gestoria/e2e/try-as-customer.spec.ts"
   - "gestoria/apps/app/src/argos.tsx"
+  - "gestoria/packages/db/drizzle/0007_reglas_sofi.sql"
 ---
 
 # Sofi y Argos

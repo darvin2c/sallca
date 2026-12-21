@@ -8,6 +8,8 @@ paths:
   - "gestoria/apps/app/src/lib/help*.ts"
   - "gestoria/apps/app/src/lib/notices.ts"
   - "gestoria/e2e/phone-notices.spec.ts"
+  - "gestoria/apps/api/src/permissions.ts"
+  - "gestoria/apps/app/src/home.tsx"
 ---
 
 # La Ayuda y los avisos al celular

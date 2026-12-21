@@ -9,6 +9,7 @@ paths:
   - "clinics/packages/services/src/tasks*.ts"
   - "clinics/packages/services/src/handoff-state*.ts"
   - "clinics/packages/services/src/reactions*.ts"
+  - "clinics/packages/services/src/writing-hours.ts"
 ---
 
 # Bandeja, temas y cierre de conversaciones

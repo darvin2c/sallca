@@ -26,6 +26,8 @@ paths:
   - "gestoria/e2e/ai-photos.spec.ts"
   - "gestoria/e2e/photos-and-bulk-load.spec.ts"
   - "gestoria/apps/api/src/bulk-*.ts"
+  - "infra/prod/backup/backup.sh"
+  - "gestoria/packages/db/drizzle/0075_reglas_ia_de_fotos.sql"
 ---
 
 # Archivos, buckets y fotos

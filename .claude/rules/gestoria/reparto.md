@@ -13,6 +13,13 @@ paths:
   - "gestoria/apps/web/src/scripts/courier-scooter.ts"
   - "gestoria/e2e/courier.spec.ts"
   - "gestoria/packages/db/src/reparto.test.ts"
+  - "clinics/packages/auth/src/courier-mail.ts"
+  - "gestoria/apps/api/src/app.ts"
+  - "gestoria/apps/api/src/permissions.ts"
+  - "gestoria/packages/db/drizzle/0111_reglas_gestoria_reparto.sql"
+  - "gestoria/packages/db/drizzle/0122_courier_pairing.sql"
+  - "gestoria/packages/db/drizzle/0113_reglas_recoger_y_no_entregado.sql"
+  - "gestoria/packages/db/drizzle/0115_reglas_mi_plata_hoy.sql"
 ---
 
 # gestorIA Reparto

@@ -21,6 +21,7 @@ paths:
   - "clinics/apps/api/src/routes/people.ts"
   - "clinics/apps/api/src/routes/patients.ts"
   - "clinics/apps/api/src/routes/imaging-studies.ts"
+  - "clinics/apps/dental-clinic/src/components/dental/odontogram-sheet.tsx"
 ---
 
 # Página de la persona y su ficha

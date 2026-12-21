@@ -10,6 +10,8 @@ paths:
   - "gestoria/e2e/plan-and-support.spec.ts"
   - "gestoria/e2e/team-and-plan.spec.ts"
   - "gestoria/e2e/demo-store.spec.ts"
+  - "gestoria/packages/db/drizzle/0009_reglas_acuerdo.sql"
+  - "gestoria/apps/api/src/permissions.ts"
 ---
 
 # El acuerdo con la administración

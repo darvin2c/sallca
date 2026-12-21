@@ -10,6 +10,7 @@ paths:
   - "clinics/packages/services/src/vitals-history*.ts"
   - "clinics/packages/services/src/datos-de-salud-*.ts"
   - "clinics/packages/services/src/clinical-forms-words*.ts"
+  - "clinics/packages/services/src/visit-answers.ts"
 ---
 
 # Formularios y lo que dijo el paciente de su salud

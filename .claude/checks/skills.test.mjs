@@ -110,7 +110,9 @@ test("cada ADR nuevo tiene su número", () => {
 
 // Claude Code corta un archivo que se carga solo a los 40.000 caracteres (con 200K de contexto), y
 // Codex junta los AGENTS.md hasta 32 KiB. La guía pide menos de 200 líneas: más largo se obedece menos.
-const INSTRUCTIONS = TEXTS.filter((file) => file.endsWith("AGENTS.md") || file.startsWith(".claude/rules/"))
+const INSTRUCTIONS = TEXTS.filter(
+  (file) => file.endsWith("AGENTS.md") || file.startsWith(".claude/rules/"),
+)
 
 test("cada AGENTS.md y cada regla cabe entera", () => {
   const big = INSTRUCTIONS.flatMap((file) => {
@@ -143,18 +145,26 @@ test("cada regla por tema se carga con algún archivo", () => {
 // «Los pedidos» de `gestoria/AGENTS.md`: la sección tiene que estar en ese archivo.
 test("las secciones que se citan existen", () => {
   const missing = TEXTS.flatMap((file) =>
-    [...read(file).matchAll(/((?:«[^»\n]+»(?:, | y | o )?)+),? (?:de|en) `([^`\s]+\.md)`/g)].flatMap(
-      ([, names, cited]) => {
-        const target = [cited, ...above(file).map((dir) => join(dir, cited))].find((f) => existsSync(f))
-        if (!target) return []
-        const text = read(target)
-        // Un título, una negrita o la etiqueta entre comillas que ese archivo define.
-        return [...names.matchAll(/«([^»]+)»/g)]
-          .map((m) => m[1])
-          .filter((name) => !new RegExp(`^#+ ${RegExp.escape(name)}|\\*\\*${RegExp.escape(name)}|«${RegExp.escape(name)}»`, "m").test(text))
-          .map((name) => `${file}: «${name}» de \`${cited}\``)
-      },
-    ),
+    [
+      ...read(file).matchAll(/((?:«[^»\n]+»(?:, | y | o )?)+),? (?:de|en) `([^`\s]+\.md)`/g),
+    ].flatMap(([, names, cited]) => {
+      const target = [cited, ...above(file).map((dir) => join(dir, cited))].find((f) =>
+        existsSync(f),
+      )
+      if (!target) return []
+      const text = read(target)
+      // Un título, una negrita o la etiqueta entre comillas que ese archivo define.
+      return [...names.matchAll(/«([^»]+)»/g)]
+        .map((m) => m[1])
+        .filter(
+          (name) =>
+            !new RegExp(
+              `^#+ ${RegExp.escape(name)}|\\*\\*${RegExp.escape(name)}|«${RegExp.escape(name)}»`,
+              "m",
+            ).test(text),
+        )
+        .map((name) => `${file}: «${name}» de \`${cited}\``)
+    }),
   )
   assert.deepEqual(missing, [], "Cita el archivo donde está ahora esa sección")
 })
@@ -171,7 +181,12 @@ test("cada referencia larga tiene su índice al día", () => {
     if (!toc) return [`${file}: sin «**Contenido:**» con sus secciones`]
     return lines
       .filter((line) => line.startsWith("## "))
-      .map((line) => line.slice(3).replace(/\s*\(.*\)\s*$/, "").trim())
+      .map((line) =>
+        line
+          .slice(3)
+          .replace(/\s*\(.*\)\s*$/, "")
+          .trim(),
+      )
       .filter((head) => !toc.includes(`«${head}»`))
       .map((head) => `${file}: el índice no nombra «${head}»`)
   })
@@ -185,4 +200,38 @@ test("cada referencia se nombra en su SKILL.md", () => {
     return !read(`.claude/skills/${skill}/SKILL.md`).includes(name)
   })
   assert.deepEqual(hidden, [], "Nómbrala en el SKILL.md de su skill, no solo desde otra referencia")
+})
+
+// Una regla se carga solo al abrir un archivo de sus `paths:`. Si nombra un archivo que no está ahí,
+// quien edita ese archivo no la ve. Un nombre suelto (`stock.ts`) es el único con ese nombre en el área.
+test("cada archivo que una regla nombra la carga", () => {
+  const tracked = git(["ls-files"])
+  const missing = INSTRUCTIONS.filter(
+    (file) => file.startsWith(".claude/rules/") && !ALWAYS.has(file),
+  ).flatMap((file) => {
+    const text = read(file)
+    const head = text.match(/^---\n([\s\S]+?)\n---\n/)
+    const globs = [...head[1].matchAll(/^\s+- "([^"]+)"$/gm)].map((m) => m[1])
+    const covered = new Set(globs.flatMap((glob) => git(["ls-files", `:(glob)${glob}`])))
+    const area = dirname(home(file))
+    const inArea = (name) =>
+      tracked.filter((f) => f.startsWith(`${area}/`) && f.endsWith(`/${name}`))
+    const named = (path) => {
+      if (!path.includes("/")) return inArea(path).length === 1 ? inArea(path)[0] : undefined
+      const found = [path, ...above(home(file)).map((dir) => join(dir, path))]
+      return found.find((f) => tracked.includes(f) && !f.startsWith(".claude/"))
+    }
+    return [...text.slice(head[0].length).matchAll(/`([^`\s]+)`/g)].flatMap(([, cited]) => {
+      const path = cited.replace(/:\d+(-\d+)?$/, "")
+      if (
+        NOT_A_FILE.test(path) ||
+        !/\.[a-z]+$/.test(path) ||
+        /AGENTS\.md$|^(\.claude|docs)\//.test(path)
+      )
+        return []
+      const target = named(path)
+      return target && !covered.has(target) ? [`${file}: ${target}`] : []
+    })
+  })
+  assert.deepEqual([...new Set(missing)], [], "Suma el archivo a los `paths:` de la regla")
 })
