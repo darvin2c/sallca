@@ -28,6 +28,9 @@ paths:
   - "gestoria/apps/api/src/bulk-*.ts"
   - "infra/prod/backup/backup.sh"
   - "gestoria/packages/db/drizzle/0075_reglas_ia_de_fotos.sql"
+  - "gestoria/apps/app/src/lib/description-format.ts"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/catalog/import.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/catalog/new.tsx"
 ---
 
 # Archivos, buckets y fotos

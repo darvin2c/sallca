@@ -6,6 +6,15 @@ paths:
   - "clinics/packages/services/src/clinic-notices*.ts"
   - "clinics/packages/services/src/demo-build.ts"
   - "clinics/packages/services/src/products.ts"
+  - "clinics/packages/services/src/demo-clinic.ts"
+  - "clinics/packages/services/src/demo-phones.test.ts"
+  - "clinics/packages/services/src/demo-recipes.ts"
+  - "clinics/packages/services/src/demo-signature.ts"
+  - "clinics/packages/services/src/dental/demo-kinds.test.ts"
+  - "clinics/packages/services/src/dental/demo-kinds.ts"
+  - "clinics/packages/services/src/medical/demo-kinds.ts"
+  - "clinics/packages/services/src/optical/demo-kinds.test.ts"
+  - "clinics/packages/services/src/optical/demo-kinds.ts"
 ---
 
 # Suscripción, cobro por acción y planes SaaS

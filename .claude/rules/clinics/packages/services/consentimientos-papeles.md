@@ -13,6 +13,11 @@ paths:
   - "clinics/packages/services/src/attention-sheet*.ts"
   - "clinics/packages/services/src/guide-sheets*.ts"
   - "clinics/packages/services/src/financial-documents.ts"
+  - "clinics/packages/services/src/decision-rules.test.ts"
+  - "clinics/packages/services/src/documents-formal.test.ts"
+  - "clinics/packages/services/src/financial-documents.test.ts"
+  - "clinics/packages/services/src/patient-document-context.test.ts"
+  - "clinics/packages/services/src/professional-signature.test.ts"
 ---
 
 # Consentimientos y papeles de salud

@@ -6,6 +6,9 @@ paths:
   - "clinics/packages/clinic-app/src/lib/agenda.ts"
   - "clinics/apps/api/src/routes/appointments.ts"
   - "clinics/apps/api/src/routes/calendar-feeds.ts"
+  - "clinics/apps/api/src/lib/calendar-response.ts"
+  - "clinics/apps/api/src/routes/appointments.test.ts"
+  - "clinics/apps/api/src/routes/calendar-feeds.test.ts"
 ---
 
 # Agenda y citas

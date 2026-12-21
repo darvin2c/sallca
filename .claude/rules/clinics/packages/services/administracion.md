@@ -7,6 +7,21 @@ paths:
   - "clinics/packages/services/src/support-*.ts"
   - "clinics/packages/services/src/seed-admin-*.ts"
   - "clinics/packages/services/src/peru-business-days.ts"
+  - "clinics/packages/services/src/account-apps.test.ts"
+  - "clinics/packages/services/src/account-events.ts"
+  - "clinics/packages/services/src/app-accounts.ts"
+  - "clinics/packages/services/src/app-contract-requests.test.ts"
+  - "clinics/packages/services/src/app-contract-requests.ts"
+  - "clinics/packages/services/src/app-contract.test.ts"
+  - "clinics/packages/services/src/app-contract.ts"
+  - "clinics/packages/services/src/clinic-progress-report.test.ts"
+  - "clinics/packages/services/src/clinic-progress-report.ts"
+  - "clinics/packages/services/src/cloudflare-waf.test.ts"
+  - "clinics/packages/services/src/cloudflare-waf.ts"
+  - "clinics/packages/services/src/peru-business-days.test.ts"
+  - "clinics/packages/services/src/platform-backups.test.ts"
+  - "clinics/packages/services/src/platform-backups.ts"
+  - "clinics/packages/services/src/waitlist-test-kit.ts"
 ---
 
 # Administración de la plataforma

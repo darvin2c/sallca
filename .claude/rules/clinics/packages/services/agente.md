@@ -12,6 +12,14 @@ paths:
   - "clinics/packages/services/src/conversation-context.ts"
   - "clinics/packages/services/src/person-panel.ts"
   - "clinics/packages/services/src/model-outage.ts"
+  - "clinics/packages/services/src/agentConfig.ts"
+  - "clinics/packages/services/src/dental/agent-texts.ts"
+  - "clinics/packages/services/src/emergency-advice.ts"
+  - "clinics/packages/services/src/knowledge.test.ts"
+  - "clinics/packages/services/src/medical/agent-texts.ts"
+  - "clinics/packages/services/src/model-outage.test.ts"
+  - "clinics/packages/services/src/operation-fields.test.ts"
+  - "clinics/packages/services/src/optical/agent-texts.ts"
 ---
 
 # Agente: aprender, memoria y catálogo

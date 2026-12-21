@@ -5,6 +5,17 @@ paths:
   - "clinics/apps/api/src/support-session.test.ts"
   - "clinics/packages/clinic-app/src/lib/support-mode.ts"
   - "clinics/packages/clinic-app/src/components/support-access.tsx"
+  - "clinics/apps/api/src/account-clinics.test.ts"
+  - "clinics/apps/api/src/lib/support-session.ts"
+  - "clinics/apps/api/src/routes/legal.ts"
+  - "clinics/apps/api/src/routes/team-two-factor.ts"
+  - "clinics/apps/api/src/team-two-factor.test.ts"
+  - "clinics/apps/worker/src/account-lifecycle.test.ts"
+  - "clinics/apps/worker/src/account-lifecycle.ts"
+  - "clinics/apps/worker/src/legal-notices.ts"
+  - "clinics/apps/worker/src/support-notice-link.test.ts"
+  - "clinics/apps/worker/src/support-notices.test.ts"
+  - "clinics/apps/worker/src/support-notices.ts"
 ---
 
 # Acceso, cuenta y sesión

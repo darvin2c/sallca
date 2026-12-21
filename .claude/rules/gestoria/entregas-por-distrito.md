@@ -13,6 +13,7 @@ paths:
   - "gestoria/apps/app/src/lib/address-parts*.ts"
   - "gestoria/apps/api/geo/**"
   - "gestoria/e2e/deliveries.spec.ts"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/delivery.tsx"
 ---
 
 # Entregas por distrito y el mapa

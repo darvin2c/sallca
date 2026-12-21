@@ -16,6 +16,10 @@ paths:
   - "gestoria/apps/app/src/lib/promotions.ts"
   - "gestoria/e2e/argos.spec.ts"
   - "gestoria/apps/api/src/pricing.ts"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/ads/$promotionId.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/ads/index.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/argos.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/promotions.tsx"
 ---
 
 # Argos hace el marketing solo

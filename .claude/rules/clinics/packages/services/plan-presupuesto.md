@@ -8,6 +8,13 @@ paths:
   - "clinics/packages/services/src/promotions*.ts"
   - "clinics/packages/services/src/to-schedule.ts"
   - "clinics/packages/services/src/agent-operations.ts"
+  - "clinics/packages/services/src/delivery-state.ts"
+  - "clinics/packages/services/src/dental/argos-phases.test.ts"
+  - "clinics/packages/services/src/dental/urgency-phase.test.ts"
+  - "clinics/packages/services/src/lo-que-sigue.test.ts"
+  - "clinics/packages/services/src/medical/indicated.test.ts"
+  - "clinics/packages/services/src/next-session.test.ts"
+  - "clinics/packages/services/src/sessions-in-appointment.test.ts"
 ---
 
 # Plan de tratamiento y presupuesto

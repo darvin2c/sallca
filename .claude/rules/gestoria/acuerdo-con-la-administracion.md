@@ -12,6 +12,15 @@ paths:
   - "gestoria/e2e/demo-store.spec.ts"
   - "gestoria/packages/db/drizzle/0009_reglas_acuerdo.sql"
   - "gestoria/apps/api/src/permissions.ts"
+  - "gestoria/apps/api/src/account.ts"
+  - "gestoria/apps/api/src/signature.ts"
+  - "gestoria/apps/api/src/stores.ts"
+  - "gestoria/apps/app/src/account.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/account/support.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/invitation/$id.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/plan.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/team.tsx"
+  - "gestoria/apps/app/src/team.tsx"
 ---
 
 # El acuerdo con la administración

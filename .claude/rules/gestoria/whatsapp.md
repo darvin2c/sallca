@@ -15,6 +15,20 @@ paths:
   - "gestoria/e2e/inbox.spec.ts"
   - "gestoria/e2e/integrations.spec.ts"
   - "gestoria/apps/api/src/receipt-check.ts"
+  - "gestoria/apps/app/src/lib/integrations.test.ts"
+  - "gestoria/apps/app/src/lib/integrations.ts"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/inbox.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/integrations/index.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/integrations/instagram/index.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/integrations/instagram/own-app.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/integrations/messenger/index.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/integrations/messenger/own-app.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/integrations/whatsapp/index.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/integrations/whatsapp/notices.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/integrations/whatsapp/own-app.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/integrations/whatsapp/profile.tsx"
+  - "gestoria/apps/app/src/whatsapp-settings.tsx"
+  - "gestoria/apps/app/src/whatsapp.tsx"
 ---
 
 # WhatsApp conectado

@@ -10,6 +10,7 @@ paths:
   - "gestoria/e2e/phone-notices.spec.ts"
   - "gestoria/apps/api/src/permissions.ts"
   - "gestoria/apps/app/src/home.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/notifications.tsx"
 ---
 
 # La Ayuda y los avisos al celular

@@ -7,6 +7,10 @@ paths:
   - "clinics/apps/api/src/routes/services.ts"
   - "clinics/apps/api/src/routes/promotions.ts"
   - "clinics/packages/clinic-app/src/lib/promotions.ts"
+  - "clinics/apps/api/src/routes/clinical-forms.ts"
+  - "clinics/apps/api/src/routes/consent-ids.test.ts"
+  - "clinics/apps/api/src/routes/promotions.test.ts"
+  - "clinics/apps/api/src/routes/services.test.ts"
 ---
 
 # Servicios, precios y consentimientos

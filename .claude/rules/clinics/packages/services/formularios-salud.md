@@ -11,6 +11,19 @@ paths:
   - "clinics/packages/services/src/datos-de-salud-*.ts"
   - "clinics/packages/services/src/clinical-forms-words*.ts"
   - "clinics/packages/services/src/visit-answers.ts"
+  - "clinics/packages/services/src/anesthesia-at-signing.ts"
+  - "clinics/packages/services/src/anesthesia.test.ts"
+  - "clinics/packages/services/src/cambio-algo.test.ts"
+  - "clinics/packages/services/src/dental/extraction-risks.test.ts"
+  - "clinics/packages/services/src/dental/forms.test.ts"
+  - "clinics/packages/services/src/dental/forms.ts"
+  - "clinics/packages/services/src/dental/interview.test.ts"
+  - "clinics/packages/services/src/dental/interview.ts"
+  - "clinics/packages/services/src/form-diagnoses.ts"
+  - "clinics/packages/services/src/formularios-dejar-de-usar.test.ts"
+  - "clinics/packages/services/src/lo-que-dijo-el-paciente.test.ts"
+  - "clinics/packages/services/src/medical/interview.test.ts"
+  - "clinics/packages/services/src/medical/interview.ts"
 ---
 
 # Formularios y lo que dijo el paciente de su salud

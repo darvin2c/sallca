@@ -14,6 +14,10 @@ paths:
   - "clinics/packages/services/src/app-help.ts"
   - "clinics/packages/agent/src/__golden__/ayuda-pasos.json"
   - "clinics/packages/agent/src/consumo.eval.ts"
+  - "clinics/packages/agent/src/argos.test.ts"
+  - "clinics/packages/agent/src/argos.ts"
+  - "clinics/packages/agent/src/kairos-vende.test.ts"
+  - "clinics/packages/agent/src/kairos.test.ts"
 ---
 
 # Modelo de decisión, Ayuda, Administrador y camino

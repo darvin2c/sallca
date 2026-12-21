@@ -15,6 +15,12 @@ paths:
   - "gestoria/apps/app/src/gateway-switch.tsx"
   - "gestoria/apps/app/src/lib/payment-methods*.ts"
   - "gestoria/e2e/payment-methods.spec.ts"
+  - "gestoria/apps/app/src/routes/_signed-in/mercadopago/callback.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/integrations/culqi.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/integrations/izipay.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/integrations/mercado-pago.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/integrations/niubiz.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/payment-methods.tsx"
 ---
 
 # Reglas de dinero de los pagos

@@ -9,6 +9,13 @@ paths:
   - "clinics/apps/api/src/routes/search.ts"
   - "clinics/apps/api/src/routes/help.ts"
   - "clinics/apps/api/src/routes/push.ts"
+  - "clinics/apps/api/src/lib/search-header.test.ts"
+  - "clinics/apps/api/src/lib/search-header.ts"
+  - "clinics/apps/api/src/routes/search.test.ts"
+  - "clinics/apps/worker/src/help-videos.test.ts"
+  - "clinics/apps/worker/src/help-videos.ts"
+  - "clinics/apps/worker/src/push.test.ts"
+  - "clinics/apps/worker/src/push.ts"
 ---
 
 # Cabecera: buscador, Ayuda y Avisos

@@ -11,6 +11,10 @@ paths:
   - "gestoria/e2e/try-as-customer.spec.ts"
   - "gestoria/apps/app/src/argos.tsx"
   - "gestoria/packages/db/drizzle/0007_reglas_sofi.sql"
+  - "gestoria/apps/app/src/reports.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/argos.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/reports.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/sofi.tsx"
 ---
 
 # Sofi y Argos

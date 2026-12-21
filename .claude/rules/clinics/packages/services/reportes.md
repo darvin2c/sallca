@@ -8,6 +8,16 @@ paths:
   - "clinics/packages/services/src/bench-reports*.ts"
   - "clinics/packages/services/src/saas-invoicing.ts"
   - "clinics/packages/services/src/saas-included.ts"
+  - "clinics/packages/services/src/dental/argos-phases.test.ts"
+  - "clinics/packages/services/src/exam-two-currencies.cli.ts"
+  - "clinics/packages/services/src/exam-two-currencies.ts"
+  - "clinics/packages/services/src/home-away.test.ts"
+  - "clinics/packages/services/src/home-away.ts"
+  - "clinics/packages/services/src/inicio-entrega-2.test.ts"
+  - "clinics/packages/services/src/optical/argos-and-terms.test.ts"
+  - "clinics/packages/services/src/push.test.ts"
+  - "clinics/packages/services/src/push.ts"
+  - "clinics/packages/services/src/ultima-visita.test.ts"
 ---
 
 # Inicio, avisos, reportes y Argos

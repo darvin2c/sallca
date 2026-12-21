@@ -5,6 +5,9 @@ paths:
   - "clinics/packages/services/src/dental/dictation*.ts"
   - "clinics/packages/services/src/medical/dictation.ts"
   - "clinics/apps/api/src/routes/encounter-dictation.ts"
+  - "clinics/packages/services/src/dental/forms.test.ts"
+  - "clinics/packages/services/src/dental/forms.ts"
+  - "clinics/packages/services/src/medical/dictation.test.ts"
 ---
 
 # Dictado clínico

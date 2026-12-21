@@ -6,6 +6,8 @@ paths:
   - "clinics/packages/clinic-app/src/lib/active-branch.ts"
   - "clinics/apps/api/src/routes/address.ts"
   - "clinics/apps/api/src/routes/payment-methods.ts"
+  - "clinics/apps/api/src/org-settings.test.ts"
+  - "clinics/apps/api/src/routes/letterhead.ts"
 ---
 
 # Configuración de la clínica

@@ -7,6 +7,8 @@ paths:
   - "clinics/packages/services/src/before-visit*.ts"
   - "clinics/packages/services/src/personal-link-token*.ts"
   - "clinics/packages/services/src/public-links*.ts"
+  - "clinics/packages/services/src/access-link.test.ts"
+  - "clinics/packages/services/src/pair-access.ts"
 ---
 
 # Su enlace y Antes de tu cita

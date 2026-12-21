@@ -8,6 +8,17 @@ paths:
   - "clinics/packages/services/src/admin-support.ts"
   - "clinics/packages/services/src/support-notices.ts"
   - "clinics/packages/services/src/support-case-rules.ts"
+  - "clinics/packages/services/src/help-guide/agenda-equipo.ts"
+  - "clinics/packages/services/src/help-guide/clinica.ts"
+  - "clinics/packages/services/src/help-guide/dinero-catalogo.ts"
+  - "clinics/packages/services/src/help-guide/index.ts"
+  - "clinics/packages/services/src/help-guide/inicio-tareas-bandeja.ts"
+  - "clinics/packages/services/src/help-guide/personas-ventas.ts"
+  - "clinics/packages/services/src/help-guide/reportes-agentes-canales.ts"
+  - "clinics/packages/services/src/medical/help.test.ts"
+  - "clinics/packages/services/src/medical/help.ts"
+  - "clinics/packages/services/src/optical/help.test.ts"
+  - "clinics/packages/services/src/optical/help.ts"
 ---
 
 # Ayuda con Ariadna

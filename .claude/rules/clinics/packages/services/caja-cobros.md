@@ -16,6 +16,17 @@ paths:
   - "clinics/packages/services/src/purchase-balance*.ts"
   - "clinics/packages/services/src/locale*.ts"
   - "clinics/packages/services/src/report-value.ts"
+  - "clinics/packages/services/src/devolucion-total.test.ts"
+  - "clinics/packages/services/src/financial-document-pdf.ts"
+  - "clinics/packages/services/src/financial-documents-send.test.ts"
+  - "clinics/packages/services/src/gastos-factura.test.ts"
+  - "clinics/packages/services/src/gastos-pendientes.test.ts"
+  - "clinics/packages/services/src/gastos-qa.test.ts"
+  - "clinics/packages/services/src/gastos-rediseno.test.ts"
+  - "clinics/packages/services/src/money-retry.test.ts"
+  - "clinics/packages/services/src/optical/job-order-notice.test.ts"
+  - "clinics/packages/services/src/optical/job-orders.test.ts"
+  - "clinics/packages/services/src/purchases-two-currencies.test.ts"
 ---
 
 # Caja, cobros, gastos y dos monedas

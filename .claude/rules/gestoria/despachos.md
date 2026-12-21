@@ -15,6 +15,8 @@ paths:
   - "gestoria/e2e/dispatch.spec.ts"
   - "gestoria/e2e/touch-dispatch.spec.ts"
   - "gestoria/apps/api/src/seed-dispatch*.ts"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/cash.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/dispatch.tsx"
 ---
 
 # Despachos y Caja

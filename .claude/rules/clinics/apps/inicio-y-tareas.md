@@ -12,6 +12,8 @@ paths:
   - "clinics/apps/api/src/routes/opportunities.ts"
   - "clinics/apps/api/src/routes/pipelines.ts"
   - "clinics/apps/api/src/routes/workspace.ts"
+  - "clinics/apps/api/src/lib/registration-hold.ts"
+  - "clinics/apps/api/src/routes/workspace.test.ts"
 ---
 
 # Inicio, tareas y oportunidades

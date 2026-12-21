@@ -13,6 +13,21 @@ paths:
   - "clinics/packages/services/src/last-session*.ts"
   - "clinics/packages/services/src/calendar-feeds*.ts"
   - "clinics/packages/services/src/cita-pasada*.ts"
+  - "clinics/packages/services/src/address-providers.test.ts"
+  - "clinics/packages/services/src/agenda-especialidades.test.ts"
+  - "clinics/packages/services/src/app-places.test.ts"
+  - "clinics/packages/services/src/app-places.ts"
+  - "clinics/packages/services/src/entrega-10.test.ts"
+  - "clinics/packages/services/src/finish-controls.ts"
+  - "clinics/packages/services/src/follow-up-closing.test.ts"
+  - "clinics/packages/services/src/follow-up-repeat.test.ts"
+  - "clinics/packages/services/src/follow-ups.test.ts"
+  - "clinics/packages/services/src/follow-ups.ts"
+  - "clinics/packages/services/src/icalendar.test.ts"
+  - "clinics/packages/services/src/icalendar.ts"
+  - "clinics/packages/services/src/inicio-entrega-2.test.ts"
+  - "clinics/packages/services/src/next-session.test.ts"
+  - "clinics/packages/services/src/sessions-in-appointment.test.ts"
 ---
 
 # Agenda, citas y controles

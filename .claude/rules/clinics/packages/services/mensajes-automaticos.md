@@ -10,6 +10,7 @@ paths:
   - "clinics/packages/services/src/writing-hours*.ts"
   - "clinics/packages/services/src/appointment-notice*.ts"
   - "clinics/packages/services/src/appointment-confirm-words*.ts"
+  - "clinics/packages/services/src/tus-mensajes.test.ts"
 ---
 
 # Mensajes automáticos, recordatorios y permisos

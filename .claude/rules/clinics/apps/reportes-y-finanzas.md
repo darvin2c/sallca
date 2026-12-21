@@ -10,6 +10,16 @@ paths:
   - "clinics/packages/clinic-app/src/lib/finance*.ts"
   - "clinics/apps/api/src/routes/reports.ts"
   - "clinics/apps/api/src/routes/finance.ts"
+  - "clinics/apps/api/src/routes/counter-sales.test.ts"
+  - "clinics/apps/api/src/routes/finance-access.test.ts"
+  - "clinics/apps/api/src/routes/financial-documents.ts"
+  - "clinics/apps/api/src/routes/materials-and-sales.test.ts"
+  - "clinics/apps/api/src/routes/patient-payments.ts"
+  - "clinics/apps/api/src/routes/report-digest-public.ts"
+  - "clinics/apps/api/src/routes/reports-argos.test.ts"
+  - "clinics/apps/worker/src/report-digests-aviso.test.ts"
+  - "clinics/apps/worker/src/report-digests.test.ts"
+  - "clinics/apps/worker/src/report-digests.ts"
 ---
 
 # Reportes, Argos y Finanzas

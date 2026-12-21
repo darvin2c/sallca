@@ -17,6 +17,12 @@ paths:
   - "gestoria/e2e/home.spec.ts"
   - "gestoria/apps/api/src/permissions.ts"
   - "gestoria/packages/db/drizzle/0135_store_links_and_setup.sql"
+  - "gestoria/apps/app/src/lib/brand.test.ts"
+  - "gestoria/apps/app/src/lib/brand.ts"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/index.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/brand.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/index.tsx"
 ---
 
 # El menú, Configuración e Inicio

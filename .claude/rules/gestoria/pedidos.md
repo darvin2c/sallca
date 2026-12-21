@@ -22,6 +22,10 @@ paths:
   - "gestoria/e2e/correct-without-cancelling.spec.ts"
   - "gestoria/apps/api/src/pricing.ts"
   - "gestoria/apps/app/src/deliveries.tsx"
+  - "gestoria/apps/app/src/components/skeletons/order.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/orders/$orderId.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/orders/index.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/sell.tsx"
 ---
 
 # Los pedidos y vender en la tienda

@@ -15,6 +15,13 @@ paths:
   - "gestoria/e2e/settings.spec.ts"
   - "gestoria/apps/app/src/settings.tsx"
   - "gestoria/apps/api/src/payment-methods.ts"
+  - "gestoria/apps/app/src/lib/price-alert.ts"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/catalog/import.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/details.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/integrations/tax.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/settings/payment-methods.tsx"
+  - "gestoria/apps/app/src/tax-settings.tsx"
+  - "gestoria/apps/app/src/time.tsx"
 ---
 
 # Datos de la tienda y su configuración

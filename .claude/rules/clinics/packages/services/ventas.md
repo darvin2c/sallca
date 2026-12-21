@@ -6,6 +6,10 @@ paths:
   - "clinics/packages/services/src/contacts*.ts"
   - "clinics/packages/services/src/web-contacts*.ts"
   - "clinics/packages/services/src/return-invites*.ts"
+  - "clinics/packages/services/src/crm-domain.test.ts"
+  - "clinics/packages/services/src/cursors.ts"
+  - "clinics/packages/services/src/sales-moments.test.ts"
+  - "clinics/packages/services/src/service-interest.test.ts"
 ---
 
 # Ventas, oportunidades y contactos

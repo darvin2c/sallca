@@ -8,6 +8,13 @@ paths:
   - "clinics/packages/clinic-app/src/lib/conversation-state.ts"
   - "clinics/apps/api/src/routes/conversations.ts"
   - "clinics/apps/api/src/routes/contacts.ts"
+  - "clinics/apps/api/src/routes/inbound-email.test.ts"
+  - "clinics/apps/api/src/routes/inbound-email.ts"
+  - "clinics/apps/worker/src/contact-screens.ts"
+  - "clinics/apps/worker/src/inbound.test.ts"
+  - "clinics/apps/worker/src/inbound.ts"
+  - "clinics/apps/worker/src/outbound.test.ts"
+  - "clinics/apps/worker/src/outbound.ts"
 ---
 
 # Bandeja, mensajes y escribirle

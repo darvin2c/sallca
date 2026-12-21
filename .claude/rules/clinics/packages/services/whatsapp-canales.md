@@ -10,6 +10,9 @@ paths:
   - "clinics/packages/services/src/clinic-hosts*.ts"
   - "clinics/packages/services/src/automation-messages.ts"
   - "clinics/packages/services/src/agent-probar.ts"
+  - "clinics/packages/services/src/delivery-state.ts"
+  - "clinics/packages/services/src/mailbox.ts"
+  - "clinics/packages/services/src/phone-whatsapp.test.ts"
 ---
 
 # WhatsApp, plantillas y conexiones de canales

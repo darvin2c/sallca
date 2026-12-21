@@ -20,6 +20,7 @@ paths:
   - "gestoria/packages/db/drizzle/0122_courier_pairing.sql"
   - "gestoria/packages/db/drizzle/0113_reglas_recoger_y_no_entregado.sql"
   - "gestoria/packages/db/drizzle/0115_reglas_mi_plata_hoy.sql"
+  - "gestoria/apps/api/src/app.test.ts"
 ---
 
 # gestorIA Reparto

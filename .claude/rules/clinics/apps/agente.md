@@ -6,6 +6,11 @@ paths:
   - "clinics/packages/clinic-app/src/lib/agent*.ts"
   - "clinics/apps/api/src/routes/agent*.ts"
   - "clinics/apps/api/src/routes/automations.ts"
+  - "clinics/apps/api/src/lib/agent-model.test.ts"
+  - "clinics/apps/api/src/lib/agent-model.ts"
+  - "clinics/apps/api/src/routes/clio-practice.ts"
+  - "clinics/apps/worker/src/automation-e2e.test.ts"
+  - "clinics/apps/worker/src/automation.ts"
 ---
 
 # Agente: Resumen, Aprender, Conocimiento y Administrador

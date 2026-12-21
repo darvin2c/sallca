@@ -19,6 +19,16 @@ paths:
   - "clinics/packages/services/src/patient-record.ts"
   - "clinics/packages/services/src/record-copy-link.ts"
   - "clinics/packages/services/src/record-copy-public.ts"
+  - "clinics/packages/services/src/decision-rules.test.ts"
+  - "clinics/packages/services/src/dental/patient-record-copy.test.ts"
+  - "clinics/packages/services/src/identity-in-person.test.ts"
+  - "clinics/packages/services/src/identity.test.ts"
+  - "clinics/packages/services/src/inbound-locked-record.test.ts"
+  - "clinics/packages/services/src/legal.test.ts"
+  - "clinics/packages/services/src/legal.ts"
+  - "clinics/packages/services/src/pair-access.ts"
+  - "clinics/packages/services/src/phone-whatsapp.test.ts"
+  - "clinics/packages/services/src/record-copy-link.test.ts"
 ---
 
 # Persona única, identidad y protección de datos

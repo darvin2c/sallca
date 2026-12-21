@@ -6,6 +6,9 @@ paths:
   - "clinics/packages/services/src/seed-inventory*.ts"
   - "clinics/packages/services/src/seed-materials*.ts"
   - "clinics/packages/services/src/payments.ts"
+  - "clinics/packages/services/src/purchases-two-currencies.test.ts"
+  - "clinics/apps/api/src/routes/inventory.ts"
+  - "clinics/apps/api/src/routes/inventory.test.ts"
 ---
 
 # Inventario y materiales

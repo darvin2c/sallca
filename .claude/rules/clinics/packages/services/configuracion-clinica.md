@@ -13,6 +13,22 @@ paths:
   - "clinics/packages/services/src/clinic-identity*.ts"
   - "clinics/packages/services/src/product-*.ts"
   - "clinics/packages/services/src/products*.ts"
+  - "clinics/packages/services/src/agenda-especialidades.test.ts"
+  - "clinics/packages/services/src/clinica-otro-pais.test.ts"
+  - "clinics/packages/services/src/country-colombia.test.ts"
+  - "clinics/packages/services/src/dental/catalog.ts"
+  - "clinics/packages/services/src/dental/clinic-setup.test.ts"
+  - "clinics/packages/services/src/dental/everyday-words.test.ts"
+  - "clinics/packages/services/src/medical/catalog.test.ts"
+  - "clinics/packages/services/src/medical/catalog.ts"
+  - "clinics/packages/services/src/medical/everyday-words.test.ts"
+  - "clinics/packages/services/src/optical/catalog.ts"
+  - "clinics/packages/services/src/optical/portal-orders.test.ts"
+  - "clinics/packages/services/src/search-words.test.ts"
+  - "clinics/packages/services/src/service-interest.test.ts"
+  - "clinics/packages/services/src/team-two-factor.test.ts"
+  - "clinics/packages/services/src/team-two-factor.ts"
+  - "clinics/packages/services/src/usual-sessions.test.ts"
 ---
 
 # Clínica nueva, configuración, servicios y portal

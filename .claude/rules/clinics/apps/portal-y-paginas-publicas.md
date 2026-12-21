@@ -8,6 +8,9 @@ paths:
   - "clinics/packages/clinic-app/src/lib/document-check.ts"
   - "clinics/apps/api/src/routes/portal.ts"
   - "clinics/apps/api/src/routes/public-*.ts"
+  - "clinics/apps/api/src/lib/portal-origin.ts"
+  - "clinics/apps/api/src/lib/visit.ts"
+  - "clinics/apps/api/src/routes/portal-input.ts"
 ---
 
 # Portal del paciente y páginas públicas

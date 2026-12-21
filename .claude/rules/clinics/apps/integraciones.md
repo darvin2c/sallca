@@ -11,6 +11,22 @@ paths:
   - "clinics/apps/api/src/routes/connections.ts"
   - "clinics/apps/panel/src/routes/whatsapp.conectar.tsx"
   - "clinics/apps/panel/src/components/whatsapp/facebook-signup.tsx"
+  - "clinics/apps/api/src/lib/clinic-return.ts"
+  - "clinics/apps/api/src/lib/meta-signed-request.ts"
+  - "clinics/apps/api/src/routes/inbound-email.test.ts"
+  - "clinics/apps/api/src/routes/inbound-email.ts"
+  - "clinics/apps/api/src/routes/mailboxes.ts"
+  - "clinics/apps/api/src/routes/meta-pages.test.ts"
+  - "clinics/apps/api/src/routes/meta-pages.ts"
+  - "clinics/apps/api/src/routes/webhooks.test.ts"
+  - "clinics/apps/api/src/routes/whatsapp-own-app.test.ts"
+  - "clinics/apps/api/src/routes/whatsapp-signup.test.ts"
+  - "clinics/apps/worker/src/mailboxes.ts"
+  - "clinics/apps/worker/src/meta-pages.ts"
+  - "clinics/apps/worker/src/sender-mode.test.ts"
+  - "clinics/apps/worker/src/sender-mode.ts"
+  - "clinics/apps/worker/src/whatsapp-tokens.test.ts"
+  - "clinics/apps/worker/src/whatsapp-tokens.ts"
 ---
 
 # Integraciones y WhatsApp

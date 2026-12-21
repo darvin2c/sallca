@@ -14,6 +14,11 @@ paths:
   - "gestoria/e2e/product-sheet.spec.ts"
   - "gestoria/e2e/screenshots-product.spec.ts"
   - "gestoria/apps/api/src/industries.ts"
+  - "gestoria/apps/app/src/lib/price-alert.ts"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/catalog/$productId.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/catalog/index.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/catalog/inventory.tsx"
+  - "gestoria/apps/app/src/routes/_signed-in/s/$id/catalog/new.tsx"
 ---
 
 # La ficha del producto
