@@ -678,7 +678,11 @@ function Inbox() {
           : []),
       ]
     : []
-  const sideTitle = chat?.name ? `Ficha de ${chat.name.split(" ")[0]}` : services ? "Clienta y cita" : "Clienta y pedido"
+  const sideTitle = chat?.name
+    ? `Ficha de ${chat.name.split(" ")[0]}`
+    : services
+      ? "Clienta y cita"
+      : "Clienta y pedido"
   const chatsColumn = (
     <aside
       aria-label="Chats"
@@ -948,12 +952,23 @@ function Inbox() {
         {chat.closedAt ? null : (
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button variant="ghost" size="icon" className="phone-only size-11" aria-label="Más del chat" />}
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="phone-only size-11"
+                  aria-label="Más del chat"
+                />
+              }
             >
               <EllipsisVertical className="size-5" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem className="min-h-11" disabled={action.isPending} onClick={() => action.mutate({ chatId: chat.id, action: "close" })}>
+              <DropdownMenuItem
+                className="min-h-11"
+                disabled={action.isPending}
+                onClick={() => action.mutate({ chatId: chat.id, action: "close" })}
+              >
                 Cerrar chat
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -989,6 +1004,7 @@ function Inbox() {
               error={thread.error}
               retry={() => void thread.refetch()}
               marks={marks}
+              services={store.sells === "services"}
             />
           </PaymentBesideContext.Provider>
         </AnnotateCartContext.Provider>
@@ -1247,7 +1263,10 @@ function Inbox() {
         onValueChange={(next) => setSideTab(next as "order" | "customer")}
         className={desktop ? "" : "border-b p-2"}
       >
-        <TabsList aria-label={services ? "Cita y clienta" : "Pedido y clienta"} className="grid w-full grid-cols-2 content-center">
+        <TabsList
+          aria-label={services ? "Cita y clienta" : "Pedido y clienta"}
+          className="grid w-full grid-cols-2 content-center"
+        >
           <TabsTrigger value="order" className="touch:min-h-11">
             {services ? "Cita" : "Pedido"}
           </TabsTrigger>
@@ -1258,7 +1277,10 @@ function Inbox() {
       </Tabs>
     ) : null
   const sideColumn = (
-    <aside aria-label={services ? "Clienta y cita" : "Clienta y pedido"} className="flex h-full min-h-0 flex-col">
+    <aside
+      aria-label={services ? "Clienta y cita" : "Clienta y pedido"}
+      className="flex h-full min-h-0 flex-col"
+    >
       {sideTabs}
       {showOrder && shownOrderId ? (
         services ? (
@@ -1495,36 +1517,47 @@ function ChatRow({
           </strong>
           {/* El canal se ve en su icono; para el lector de pantalla va detrás del nombre. */}
           <span className="sr-only">{channels[chat.channel]}</span>
-          <time dateTime={chat.updatedAt} data-new={marked ? "" : undefined} className="shrink-0 text-xs text-muted-foreground">
+          <time
+            dateTime={chat.updatedAt}
+            data-new={marked ? "" : undefined}
+            className="shrink-0 text-xs text-muted-foreground"
+          >
             {whenShort(chat.updatedAt)}
           </time>
         </span>
         {/* Una línea con lo que pasa (lienzo de la Bandeja): el paso del pedido y lo que te toca,
             o lo que espera de ti; si nada, lo último que se dijo. */}
         <span className="inbox-line">
-        {task && order ? (
-          <span data-tone={STEP[order.step].tone === "soft" ? "progress" : "pending"} className="truncate text-sm font-semibold text-primary">
-            {STEP[order.step].label}: {task.button}
-          </span>
-        ) : marked || paid || (waiting && chat.reason) ? (
-          <span data-tone={marked && !paid ? "new" : "pending"} className="truncate text-sm font-semibold text-primary">
-            {marked && !paid
-              ? chat.preview || (marked === 1
-                ? "1 mensaje para ti"
-                : `${marked} mensajes para ti`)
-              : paid
-                ? `Pago por confirmar · ${money(paid, currency)}`
-                : chat.reason}
-          </span>
-        ) : quiet && !draft ? (
-          <span className="truncate text-sm text-muted-foreground">{quiet}</span>
-        ) : null}
-        {marked ? (
-          <span className="unread-count">
-            {marked}
-            <span className="sr-only">{marked === 1 ? " mensaje para ti" : " mensajes para ti"}</span>
-          </span>
-        ) : null}
+          {task && order ? (
+            <span
+              data-tone={STEP[order.step].tone === "soft" ? "progress" : "pending"}
+              className="truncate text-sm font-semibold text-primary"
+            >
+              {STEP[order.step].label}: {task.button}
+            </span>
+          ) : marked || paid || (waiting && chat.reason) ? (
+            <span
+              data-tone={marked && !paid ? "new" : "pending"}
+              className="truncate text-sm font-semibold text-primary"
+            >
+              {marked && !paid
+                ? chat.preview ||
+                  (marked === 1 ? "1 mensaje para ti" : `${marked} mensajes para ti`)
+                : paid
+                  ? `Pago por confirmar · ${money(paid, currency)}`
+                  : chat.reason}
+            </span>
+          ) : quiet && !draft ? (
+            <span className="truncate text-sm text-muted-foreground">{quiet}</span>
+          ) : null}
+          {marked ? (
+            <span className="unread-count">
+              {marked}
+              <span className="sr-only">
+                {marked === 1 ? " mensaje para ti" : " mensajes para ti"}
+              </span>
+            </span>
+          ) : null}
         </span>
         {draft ? (
           <span className="truncate text-xs text-muted-foreground">
