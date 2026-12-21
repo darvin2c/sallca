@@ -7,7 +7,7 @@ import {
   useFormSurface,
 } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { type ReactNode, useState } from "react"
 import { z } from "zod"
 import { MoveDrawer, refreshAppointments } from "./agenda-move"
@@ -22,6 +22,7 @@ import {
 } from "./lib/appointments"
 import type { AppointmentAction } from "./lib/my-turn"
 import { money } from "./lib/store"
+import { CancelMoney, type CancelPreview } from "./order/cancel-money"
 import { useStoreContext } from "./stores"
 
 export { refreshAppointments } from "./agenda-move"
@@ -198,14 +199,6 @@ function NoShowDialog({
 
 /* ---------------------------------------------------------------------- Cancelar cita */
 
-interface CancelPreview {
-  paidCents: number
-  keptCents: number
-  refundCents: number
-  refundingCents: number
-  notice: string
-}
-
 const cancelSchema = z.object({
   reason: z.string().trim().min(3, "Escribe el motivo, con al menos 3 letras"),
   by: z.enum(["customer", "business", "other"]),
@@ -224,7 +217,7 @@ const CANCELLED_BY = [
  * «Cancelar cita»: anula su venta (la regla de siempre). Con dinero pagado, dice lo que pasaría con
  * él antes de confirmar; gestorIA no mueve el dinero: se devuelve desde tu app y aquí se anota.
  */
-function CancelDrawer({
+export function CancelDrawer({
   id,
   onClose,
   onDone,
@@ -291,6 +284,7 @@ function CancelDrawer({
           methodName: values.how === "done" ? (method?.name ?? null) : null,
         },
       }),
+    placeholderData: keepPreviousData,
   })
   const plan = preview.data
   const cur = detail.data?.currency ?? store.currency
@@ -308,6 +302,7 @@ function CancelDrawer({
           : undefined
       }
       isLoading={detail.isPending || preview.isPending}
+      submitDisabled={preview.isPlaceholderData}
       submitLabel={appointmentName("cancel")}
     >
       <form.AppField name="reason">
@@ -343,21 +338,25 @@ function CancelDrawer({
         </p>
       ) : null}
       {plan && plan.paidCents > 0 ? (
-        <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 text-sm">
-          <p>
-            Ya pagó {money(plan.paidCents, cur)}.
-            {plan.keptCents > 0
-              ? ` Según las condiciones de la tienda, se queda ${money(plan.keptCents, cur)}.`
-              : ""}
-            {plan.refundCents > 0 ? ` Falta devolver ${money(plan.refundCents, cur)}.` : ""}{" "}
+        <div className="flex flex-col gap-3 text-sm">
+          <CancelMoney plan={plan} refunded={values.how === "done"} money={(c) => money(c, cur)} />
+          <p className="text-muted-foreground">
             gestorIA no mueve el dinero: lo devuelves desde tu app y aquí lo anotas.
           </p>
-          {plan.keptCents > 0 ? (
+          {plan.ruleKeptCents > 0 ? (
             <form.AppField name="refundAll">
               {(field) => (
-                <field.CheckboxField label="Devolverle también lo que la tienda se quedaría" />
+                <field.CheckboxField
+                  label="Devolverle todo esta vez"
+                  description={`Esta vez no te quedas los ${money(plan.ruleKeptCents, cur)} de tu regla del adelanto.`}
+                />
               )}
             </form.AppField>
+          ) : null}
+          {plan.refundCents > 0 && plan.refundingCents > 0 ? (
+            <p className="text-muted-foreground">
+              La pasarela está devolviendo {money(plan.refundingCents, cur)}.
+            </p>
           ) : null}
           {owes ? (
             <>

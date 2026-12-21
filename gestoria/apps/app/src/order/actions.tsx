@@ -20,6 +20,7 @@ import { money, moneyInput, readMoney } from "../lib/store"
 import { ImageFileField, Photo, ReceiptImage, shrinkPhoto } from "../parts"
 import { CajaSheet } from "../sell"
 import { useStoreContext } from "../stores"
+import { CancelMoney, type CancelPreview } from "./cancel-money"
 import { ConfirmPayment } from "./confirm"
 import { PaysWith, WaiveCharge } from "./door"
 import { ActionButtons, ActionForm, type Destination, useInDrawer } from "./drawer"
@@ -253,18 +254,6 @@ const reasonSchema = z.object({
   reason: z.string().trim().min(3, "Escribe el motivo, con al menos 3 letras"),
 })
 
-/** Lo que dice `POST …/cancel/preview`: lo pagado, lo que se queda la tienda y lo que se devuelve. */
-interface CancelPreview {
-  paidCents: number
-  keptCents: number
-  ruleKeptCents: number
-  refundCents: number
-  rule: string | null
-  refundingCents: number
-  /** Lo que diría el aviso a la clienta. */
-  notice: string
-}
-
 /**
  * «Anular…» con su motivo escrito. Con dinero pagado, dice lo que pasaría con él antes de confirmar
  * (la vista previa del servidor, `…/cancel/preview`): lo que la tienda se queda por su regla del
@@ -368,28 +357,7 @@ function Cancel({ order }: { order: OrderDetail }) {
         ) : null}
         {plan && plan.paidCents > 0 ? (
           <>
-            <dl className="flex flex-col divide-y rounded-xl border text-sm">
-              <div className="flex justify-between gap-4 px-3 py-2">
-                <dt className="text-muted-foreground">Pagó</dt>
-                <dd className="font-semibold tabular-nums">{m(plan.paidCents)}</dd>
-              </div>
-              {plan.keptCents > 0 ? (
-                <div className="flex justify-between gap-4 px-3 py-2">
-                  <dt className="text-muted-foreground">Por tu regla del adelanto te quedas</dt>
-                  <dd className="font-semibold tabular-nums">{m(plan.keptCents)}</dd>
-                </div>
-              ) : null}
-              {plan.refundCents > 0 ? (
-                <div className="flex justify-between gap-4 px-3 py-2">
-                  <dt className="text-muted-foreground">
-                    {values.how === "done" && plan.refundingCents === 0
-                      ? "Le devolviste"
-                      : "Falta devolver"}
-                  </dt>
-                  <dd className="font-semibold tabular-nums text-warning">{m(plan.refundCents)}</dd>
-                </div>
-              ) : null}
-            </dl>
+            <CancelMoney plan={plan} refunded={values.how === "done"} money={m} />
             {plan.ruleKeptCents > 0 ? (
               <form.AppField name="refundAll">
                 {(field) => (

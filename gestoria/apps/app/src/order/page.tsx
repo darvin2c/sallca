@@ -16,13 +16,12 @@ import { OrderPageSkeleton } from "../components/skeletons/order"
 import { ApiError } from "../lib/api"
 import { isServices } from "../lib/appointments"
 import { followText, type OrderAction, taskOf } from "../lib/my-turn"
-import { CHANNELS, type OrderDetail, storeToday } from "../lib/orders"
 import { serviceSteps } from "../lib/order-steps"
+import { CHANNELS, type OrderDetail, storeToday } from "../lib/orders"
 import { money } from "../lib/store"
 import { cameFromList, ordersListSearch } from "../orders"
 import { StepBadge } from "../parts"
 import { StoreHeader, useStoreContext } from "../stores"
-import { ServiceFacts, ServiceFooter, useServiceOrder } from "./service"
 import { correctionsOf, useOrder, useOrderDrawer } from "./drawer"
 import { InvoiceBlock } from "./invoice"
 import {
@@ -39,6 +38,7 @@ import {
   TestOrderBody,
 } from "./parts"
 import { CaseBlocks, useFollowCase } from "./return-case"
+import { ServiceFacts, ServiceFooter, useServiceOrder } from "./service"
 
 /**
  * La página del pedido (lienzo de Pedidos, tablero 4; decisiones 23, 27 y 28), en
@@ -100,7 +100,7 @@ function BackToList() {
         router.history.back()
       }}
       data-back-link=""
-        className="inline-flex min-h-11 w-fit items-center gap-1.5 self-start rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:min-h-0"
+      className="inline-flex min-h-11 w-fit items-center gap-1.5 self-start rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:min-h-0"
     >
       <ArrowLeft aria-hidden className="size-4" />
       Volver a {isServices(store) ? "Ventas" : "Pedidos"}
@@ -136,7 +136,7 @@ function OrderView({ order }: { order: OrderDetail }) {
   const { balance } = order
   const left = (
     <>
-      <CaseBlocks order={order} />
+      {svc.service ? null : <CaseBlocks order={order} />}
       <Cart order={order} />
       {showBalance(order) ? (
         <Balance

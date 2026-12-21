@@ -56,7 +56,6 @@ import { api } from "../lib/api"
 import type { CardToDo } from "../lib/home"
 import { followText, ORDER_ACTIONS, type OrderAction, taskOf } from "../lib/my-turn"
 import { STEP } from "../lib/order-steps"
-import { ServiceComoVa, ServiceFooter, ServiceSection, useServiceOrder } from "./service"
 import { dayName, NOT_SHIPPED, type OrderDetail, storeToday } from "../lib/orders"
 import { caseOpen } from "../lib/return-cases"
 import { money } from "../lib/store"
@@ -77,6 +76,7 @@ import { DoorBlock, PickupBlock } from "./door"
 import { InvoiceBlock } from "./invoice"
 import { Balance, Cart, Customer, Origin, showBalance, stamp, TestOrderBody } from "./parts"
 import { CaseBlocks, CaseFollowOf, useFollowCase } from "./return-case"
+import { ServiceComoVa, ServiceFooter, ServiceSection, useServiceOrder } from "./service"
 import { TaxOrder } from "./tax"
 import { TopicPanel, useTopic } from "./topic"
 
@@ -1178,11 +1178,7 @@ export function useOrderPanel({
             text={task ? task.text : svcTask ? svcTask.text : (follow?.text ?? "")}
             // Con esa acción ya abierta en su caja, el botón no se repite.
             button={
-              task?.action && task.action !== action
-                ? task.button
-                : svcTask
-                  ? svcTask.button
-                  : null
+              task?.action && task.action !== action ? task.button : svcTask ? svcTask.button : null
             }
             onOpen={() => {
               setOrderFront(false)
@@ -1220,7 +1216,10 @@ export function useOrderPanel({
         {svc.service ? (
           <ServiceSection order={order} svc={svc} />
         ) : (
-          <section aria-label="Pedido" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+          <section
+            aria-label="Pedido"
+            className="flex flex-col gap-3 rounded-2xl border bg-card p-4"
+          >
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-heading text-base font-semibold">Pedido {order.number}</h3>
               <StepBadge step={order.step} />
@@ -1547,7 +1546,9 @@ function OrderSide({ order }: { order: OrderDetail }) {
   return (
     <Collapsible className="border-t pt-2">
       <CollapsibleTrigger className="group flex min-h-11 w-full items-center justify-between gap-2 text-sm font-medium">
-        {order.service ? "Más de la venta: pagos, factura y clienta" : "Más del pedido: cobro en la puerta, pagos, factura y clienta"}
+        {order.service
+          ? "Más de la venta: pagos, factura y clienta"
+          : "Más del pedido: cobro en la puerta, pagos, factura y clienta"}
         <ChevronDown
           aria-hidden
           className="size-4 shrink-0 transition-transform group-data-[panel-open]:rotate-180"
@@ -1558,7 +1559,7 @@ function OrderSide({ order }: { order: OrderDetail }) {
           {/* Lo de la puerta: el pago al recibir, o lo que pasó si no se entregó. */}
           {order.service ? null : <PickupBlock order={order} />}
           {order.service ? null : <DoorBlock order={order} />}
-          <CaseBlocks order={order} />
+          {order.service ? null : <CaseBlocks order={order} />}
           {showBalance(order) ? (
             <Balance
               order={order}

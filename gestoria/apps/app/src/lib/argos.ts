@@ -19,6 +19,7 @@ export const ARGOS_ACTIONS = [
   "wake_up",
   "new",
   "clearance",
+  "rebook",
 ] as const
 export type ArgosAction = (typeof ARGOS_ACTIONS)[number]
 
@@ -138,10 +139,19 @@ export interface ArgosView {
   did: ArgosDidItem[]
   waiting: ArgosWaiting[]
   plan: ArgosPlanCampaign[]
+  /** Las campañas de esta tienda, en su orden: las de productos o la de servicios (`rebook`). */
+  actions: ArgosAction[]
   campaigns: ArgosCampaignStats[]
   rules: ArgosRules
   /** «Qué le encarga a Sofi después de una venta»: lo que no es una campaña, y si Sofi está encendida. */
-  sofiTasks: { sofiOn: boolean; thanks: boolean; restock: boolean; canChange: boolean }
+  sofiTasks: {
+    sofiOn: boolean
+    thanks: boolean
+    restock: boolean
+    /** Los recordatorios de una cita, 24 h y 3 h antes (tiendas de servicios). */
+    reminders: boolean
+    canChange: boolean
+  }
 }
 
 /** Las pestañas, con su dirección (`?view=`): «Lo que hizo» es la de entrada. */
@@ -290,3 +300,6 @@ export function percentText(part: number, whole: number): string {
 export function waitingText(waiting: ArgosWaiting[]): string {
   return `${plural(waiting.length, "encargo espera", "encargos esperan")} tu permiso.`
 }
+
+/** Una tienda de servicios es la que manda «Ofrecer otra hora a quien no vino» (`rebook`). */
+export const sellsServices = (actions: readonly ArgosAction[]) => actions.includes("rebook")

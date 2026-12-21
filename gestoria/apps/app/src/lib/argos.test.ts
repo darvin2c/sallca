@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest"
-import { argosTabOf, daysText, MODE_LABELS, RESULT_LABELS, scheduleText } from "./argos"
+import {
+  ARGOS_ACTIONS,
+  argosTabOf,
+  daysText,
+  MODE_LABELS,
+  RESULT_LABELS,
+  scheduleText,
+  sellsServices,
+} from "./argos"
 
 describe("las palabras de la pantalla", () => {
   it("los modos son los del servidor y de la Ayuda", () => {
@@ -29,5 +37,11 @@ describe("las palabras de la pantalla", () => {
     expect(argosTabOf("rules")).toBe("rules")
     expect(argosTabOf("otra")).toBe("done")
     expect(argosTabOf(undefined)).toBe("done")
+  })
+
+  it("una tienda es de servicios si la API manda «Ofrecer otra hora» (rebook)", () => {
+    expect(ARGOS_ACTIONS).toContain("rebook")
+    expect(sellsServices(["rebook"])).toBe(true)
+    expect(sellsServices(["cart", "win_back"])).toBe(false)
   })
 })

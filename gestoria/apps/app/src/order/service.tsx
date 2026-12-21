@@ -53,8 +53,7 @@ export function useServiceOrder(order: OrderDetail | undefined) {
           store.permissions.includes("payments.confirm"),
         )
       : null
-  const follow =
-    service && appointment ? serviceFollowText(appointment, now, store.timeZone) : null
+  const follow = service && appointment ? serviceFollowText(appointment, now, store.timeZone) : null
   /** El ⋯ de la cita: «Cancelar cita» y «No vino» (este, solo pasada la hora). */
   const menu =
     service && appointment && order?.state !== "cancelled"
@@ -97,7 +96,11 @@ export function ServiceComoVa({ order, svc }: { order: OrderDetail; svc: Service
   return (
     <section aria-label="Cómo va" className="flex flex-col gap-2 rounded-2xl border bg-card p-3.5">
       <h3 className="text-sm font-semibold">
-        {cancelled ? "Anulada" : at === -1 ? `Listo: ${stepLabel(order.step, true).toLowerCase()}` : `Ahora: ${stepLabel(order.step, true)}`}
+        {cancelled
+          ? "Anulada"
+          : at === -1
+            ? `Listo: ${stepLabel(order.step, true).toLowerCase()}`
+            : `Ahora: ${stepLabel(order.step, true)}`}
         <span className="font-normal text-muted-foreground">
           {" "}
           · {serviceSteps(order.step).find((s) => s.status === "current")?.label}
@@ -105,7 +108,13 @@ export function ServiceComoVa({ order, svc }: { order: OrderDetail; svc: Service
       </h3>
       <ol className="grid grid-cols-4 gap-1">
         {phases.map((phase, index) => {
-          const state = cancelled ? "pending" : phase.done ? "done" : index === at ? "current" : "pending"
+          const state = cancelled
+            ? "pending"
+            : phase.done
+              ? "done"
+              : index === at
+                ? "current"
+                : "pending"
           return (
             <li
               key={phase.id}
@@ -146,7 +155,15 @@ export function ServiceComoVa({ order, svc }: { order: OrderDetail; svc: Service
   )
 }
 
-function Row({ icon: Icon, label, children }: { icon: typeof UserRound; label: string; children: ReactNode }) {
+function Row({
+  icon: Icon,
+  label,
+  children,
+}: {
+  icon: typeof UserRound
+  label: string
+  children: ReactNode
+}) {
   return (
     <div className="grid grid-cols-[6.5rem_1fr] items-start gap-x-2 text-sm">
       <span className="flex items-center gap-2 py-0.5 text-muted-foreground">
@@ -159,7 +176,13 @@ function Row({ icon: Icon, label, children }: { icon: typeof UserRound; label: s
 }
 
 /** Lo de la cita de una venta: día y hora, quién atiende, asistencia y cobro. */
-export function ServiceFacts({ order, appointment }: { order: OrderDetail; appointment?: AppointmentDetail }) {
+export function ServiceFacts({
+  order,
+  appointment,
+}: {
+  order: OrderDetail
+  appointment?: AppointmentDetail
+}) {
   const { store } = useStoreContext()
   const m = (cents: number) => money(cents, order.currency)
   const due = order.balance.dueCents
