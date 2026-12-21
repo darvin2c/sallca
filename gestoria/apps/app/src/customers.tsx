@@ -410,7 +410,10 @@ export function CustomersIndex() {
           <DataTable
             dense
             table={table}
-            isFetching={list.isFetching && !list.isPending}
+            // La barra «Actualizando…» solo cuando se ven los resultados de antes de una búsqueda o un
+            // filtro. Un refresco en silencio (al volver a la lista o cada minuto) no la muestra: al
+            // aparecer y desaparecer arriba corría la lista 49 px y no se volvía donde se estaba.
+            isFetching={list.isPlaceholderData}
             onRowClick={(c) =>
               void navigate({
                 to: "/s/$id/customers/$customerId",
