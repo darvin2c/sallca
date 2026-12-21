@@ -663,7 +663,7 @@ function CancelPlan({ state, view }: { state: Known; view: PlanView }) {
       await queryClient.invalidateQueries({ queryKey: PLAN_KEY(store.id) })
       // La sección se va: la respuesta está en la tarjeta del plan, más arriba.
       const card = document.getElementById("plan-tarjeta")
-      card?.scrollIntoView({ block: "start", behavior: "smooth" })
+      card?.scrollIntoView({ block: "center", behavior: "smooth" })
       card?.focus({ preventScroll: true })
     },
   })

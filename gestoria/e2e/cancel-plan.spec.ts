@@ -53,6 +53,8 @@ test.beforeAll(async () => {
     country: "PE",
   })
   storeId = created.store.id
+  // Sofi encendida, para ver que el plan la detiene.
+  await api("PATCH", `/api/stores/${storeId}/sofi/status`, { enabled: true })
   await adminSays("active")
 })
 
@@ -100,6 +102,8 @@ test("en el celular: al confirmar queda pedida, y cancelada la tienda sigue abie
   await expect(card.getByText("Ese día sale tu cobro.")).toHaveCount(0)
   // Ya pedida, no se ofrece otra vez.
   await expect(page.getByRole("region", { name: "Cancelar el plan" })).toHaveCount(0)
+  // La tarjeta queda a la vista, sin el aviso encima.
+  await expect(page.getByText("Pediste cancelar el plan.")).toBeHidden({ timeout: 10_000 })
   await shot(page, "390-cancelar-plan-pedida")
 
   // La administración la cancela: lo dice el plan, Sofi no atiende y se puede volver.
@@ -115,6 +119,16 @@ test("en el celular: al confirmar queda pedida, y cancelada la tienda sigue abie
   await expect(page.getByText("Ese día sale tu cobro.")).toHaveCount(0)
   await expect(page.getByRole("button", { name: /Pedir (otro|un) tope/ })).toHaveCount(0)
   await shot(page, "390-cancelar-plan-cancelada")
+  // Sofi: el aviso dice por qué y su tarjeta no dice que atiende.
+  await page.goto(`/s/${storeId}/sofi`)
+  await expect(page.getByText(/se pidió cancelar el plan de la tienda/)).toBeVisible()
+  await expect(page.getByText("Detenida", { exact: true })).toBeVisible()
+  await shot(page, "390-cancelar-plan-sofi")
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await shot(page, "1440-cancelar-plan-sofi")
+  await page.goto(`/s/${storeId}/settings/plan`)
+  await expect(card.getByText("Cancelada", { exact: true })).toBeVisible()
+  await shot(page, "1440-cancelar-plan-cancelada")
   // La tienda sigue abierta: sus pedidos se ven.
   await page.goto(`/s/${storeId}/orders`)
   await expect(page.getByRole("heading", { name: "Pedidos" }).first()).toBeVisible()
