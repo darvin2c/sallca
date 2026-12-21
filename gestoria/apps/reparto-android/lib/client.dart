@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data' show BytesBuilder;
+import 'dart:typed_data';
 
 import 'config.dart';
 import 'mail_link.dart';
@@ -49,7 +49,9 @@ class Call {
   final Uri url;
   final String method;
   final Map<String, String> headers;
-  final String? body;
+
+  /// Texto (JSON) o los bytes de una foto.
+  final Object? body;
   final Upload? upload;
 
   /// Lleva y guarda las cookies de la cuenta.
@@ -114,8 +116,9 @@ Future<Reply> _exchange(Call call, void Function(HttpClientRequest) started) asy
 Future<void> _writeBody(HttpClientRequest request, Call call) async {
   final upload = call.upload;
   if (upload == null) {
-    if (call.body == null) return;
-    final bytes = utf8.encode(call.body!);
+    final body = call.body;
+    if (body == null) return;
+    final bytes = body is List<int> ? body : utf8.encode(body as String);
     request.contentLength = bytes.length;
     request.add(bytes);
     return;
@@ -292,7 +295,8 @@ Future<Map<String, String>> authHeaders([bool refresh = false]) async {
   return {'Authorization': 'Bearer ${held.token}'};
 }
 
-/// La respuesta cruda de gestorIA con el permiso de la cuenta (las fotos la usan así).
+/// La respuesta cruda de gestorIA con el permiso de la cuenta (las fotos la usan así). [data] va como
+/// JSON o, si son bytes, como una foto.
 Future<Reply> requestRaw(String path, {String method = 'GET', Object? data, Upload? upload, Duration? limit}) async {
   if (!path.startsWith('/api/courier/')) throw ArgumentError('La ruta no pertenece a Reparto.');
   final owner = _generation;
@@ -303,8 +307,11 @@ Future<Reply> requestRaw(String path, {String method = 'GET', Object? data, Uplo
       Call(
         Uri.parse('$api$path'),
         method: method,
-        headers: {...headers, if (data != null) 'Content-Type': 'application/json'},
-        body: data == null ? null : jsonEncode(data),
+        headers: {
+          ...headers,
+          if (data != null) 'Content-Type': data is Uint8List ? 'image/jpeg' : 'application/json',
+        },
+        body: data == null || data is Uint8List ? data : jsonEncode(data),
         upload: upload,
         limit: limit,
       ),

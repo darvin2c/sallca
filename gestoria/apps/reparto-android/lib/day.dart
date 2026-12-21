@@ -235,6 +235,25 @@ String doneText(Order order) {
 
 enum StopAction { deliver, pickup, agency }
 
+/// Lo que se hace en una parada y lo que dice su botón; con algo que cobrar, el botón dice cuánto.
+({StopAction action, String label}) actionOf(Order order, String currency) {
+  if (order.byAgency) return (action: StopAction.agency, label: 'Dejar en ${order.agency ?? 'la agencia'}');
+  if (order.toPick) {
+    return (
+      action: StopAction.pickup,
+      label: order.pickup!.kind == 'return' ? 'Recoger la devolución' : 'Recoger el cambio',
+    );
+  }
+  return (
+    action: StopAction.deliver,
+    label: order.isWaiting
+        ? 'Cobrar y entregar'
+        : order.isPaid
+        ? 'Entregar'
+        : 'Cobrar ${money(chargeCents(order), currency)}',
+  );
+}
+
 /// El mapa de la dirección (Google Maps). Solo la dirección.
 String mapUrl(Order order) =>
     'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(order.address)}';

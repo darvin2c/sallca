@@ -17,6 +17,7 @@ class FakePhone extends Phone {
     filesDir = cacheDir = folder.path;
     brand = 'Google';
     version = '3.0.0';
+    zone = 'America/Lima';
     build = 7;
   }
 

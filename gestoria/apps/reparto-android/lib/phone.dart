@@ -7,7 +7,8 @@ import 'package:flutter/services.dart';
 class Phone {
   static const _channel = MethodChannel('reparto/phone');
 
-  late String filesDir, cacheDir, brand, version;
+  /// [zone]: la zona horaria con su nombre de la IANA («America/Lima»); Dart solo da su abreviatura.
+  late String filesDir, cacheDir, brand, version, zone;
   late int build;
 
   Future<T?> _call<T>(String name, [Map<String, Object?>? args]) => _channel.invokeMethod<T>(name, args);
@@ -23,6 +24,7 @@ class Phone {
     cacheDir = info['cacheDir']! as String;
     brand = info['brand']! as String;
     version = info['version']! as String;
+    zone = info['zone']! as String;
     build = info['build']! as int;
     return info['link'] as String?;
   }
