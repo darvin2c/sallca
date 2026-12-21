@@ -71,7 +71,9 @@ test("dice lo que se cobra antes de confirmar y «Seguir con el plan» no cambia
   const dialog = page.getByRole("alertdialog", { name: "¿Cancelar el plan?" })
   await expect(dialog).toContainText("No se cobra la cuota de este mes ni ninguna otra")
   // El cobro del arnés está por pagar: se dice que sigue pendiente.
-  await expect(dialog).toContainText("Lo que ya debes sigue pendiente")
+  await expect(dialog).toContainText("Lo que ya debes (USD 23.80) sigue pendiente")
+  // Con la cifra de hoy: lo que pasó del saldo.
+  await expect(dialog).toContainText("hoy, USD 9 sin impuestos")
   await shot(page, "1440-cancelar-plan-confirmar")
   await dialog.getByRole("button", { name: "Seguir con el plan" }).click()
   await expect(dialog).toHaveCount(0)
@@ -91,8 +93,11 @@ test("en el celular: al confirmar queda pedida, y cancelada la tienda sigue abie
   await shot(page, "390-cancelar-plan-confirmar")
   await dialog.getByRole("button", { name: "Cancelar el plan" }).click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByText("Cancelación pedida", { exact: true })).toBeVisible()
-  await expect(page.getByText("Sofi y Argos no atienden; tu tienda sigue abierta.").first()).toBeVisible()
+  // La respuesta está en la tarjeta del plan, a la vista: pedida, sin topes ni cierre de mes.
+  const card = page.locator("#plan-tarjeta")
+  await expect(card.getByText("Cancelación pedida", { exact: true })).toBeInViewport()
+  await expect(card).toContainText("falta que gestorIA lo confirme")
+  await expect(card.getByText("Ese día sale tu cobro.")).toHaveCount(0)
   // Ya pedida, no se ofrece otra vez.
   await expect(page.getByRole("region", { name: "Cancelar el plan" })).toHaveCount(0)
   await shot(page, "390-cancelar-plan-pedida")
@@ -101,8 +106,10 @@ test("en el celular: al confirmar queda pedida, y cancelada la tienda sigue abie
   await adminSays("canceled")
   await page.reload()
   await expect(page.getByText("Cancelación pedida", { exact: true })).toHaveCount(0)
-  await expect(page.getByText("Cancelada", { exact: true })).toBeVisible()
-  await expect(page.getByText("Sofi no está atendiendo: cancelaste tu plan.")).toBeVisible()
+  await expect(card.getByText("Cancelada", { exact: true })).toBeVisible()
+  await expect(card).toContainText("no habrá cuotas nuevas")
+  // El cobro del arnés sigue por pagar: se dice cuánto y dónde.
+  await expect(card).toContainText("sigue en «Por pagar»")
   await expect(page.getByRole("button", { name: "Volver a mi plan" })).toBeVisible()
   // Sin más cobros: no se dice cuándo cierra el mes ni se ofrece otro tope.
   await expect(page.getByText("Ese día sale tu cobro.")).toHaveCount(0)

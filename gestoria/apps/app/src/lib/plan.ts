@@ -58,8 +58,9 @@ export const AGENT_STOP_WORDS: Record<AgentStop, string> = {
   saldo_prueba:
     "Sofi no está atendiendo: se acabó el saldo de tu prueba. Tus conversaciones esperan a una persona del equipo.",
   tope: "Sofi no está atendiendo: llegó al tope de gasto de este mes. Tus conversaciones esperan a una persona del equipo.",
+  // Vale pedida y confirmada, y para quien la ve sin ser el Dueño.
   canceled:
-    "Sofi no está atendiendo: cancelaste tu plan. Tus conversaciones esperan a una persona del equipo.",
+    "Sofi no está atendiendo: se pidió cancelar el plan de la tienda. Tus conversaciones esperan a una persona del equipo.",
 }
 
 type Level = "aviso" | "alarma" | "limite"
