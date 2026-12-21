@@ -156,13 +156,19 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
     createdBy: DEMO_SALON_OWNER,
   })
 
-  // Navidad, como la ve la clienta en la vitrina: el día tachado y sin horas.
-  await tx.insert(storeHoliday).values({
-    storeId,
-    day: `${today.slice(0, 4)}-12-25`,
-    name: "Navidad",
-    createdBy: DEMO_SALON_OWNER,
-  })
+  // Navidad, como la ve la clienta en la vitrina: el día tachado y sin horas (si hoy es Navidad, no:
+  // la demo necesita citas de hoy).
+  const christmas = `${today.slice(0, 4)}-12-25`
+  if (christmas !== today)
+    await tx.insert(storeHoliday).values({
+      storeId,
+      day: christmas,
+      name: "Navidad",
+      createdBy: DEMO_SALON_OWNER,
+    })
+  const holidays = new Set([addDays(today, 10), christmas !== today ? christmas : ""])
+  /** Las citas de ejemplo de un feriado pasan al día siguiente que atiende. */
+  const openDay = (day: string): string => (holidays.has(day) ? openDay(addDays(day, 1)) : day)
   // El almuerzo de 13:00 a 14:00 de las dos, de hoy a cinco días: se ve en la Agenda y no se ofrece.
   await tx.insert(scheduleBlock).values(
     [0, 1, 2, 3, 4, 5].flatMap((offset) =>
@@ -246,6 +252,7 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
     phone: string,
     minutes = 0,
   ) => {
+    day = openDay(day)
     // Lucía no atiende los domingos: ese día la atiende Camila.
     const staffUserId = staff === LUCIA && weekdayOf(day) === 0 ? DEMO_SALON_OWNER : staff
     const [chat] = await tx
