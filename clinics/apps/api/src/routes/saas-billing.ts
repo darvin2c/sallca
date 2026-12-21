@@ -26,6 +26,7 @@ import {
   getClinicNotices,
   archiveSaasPlan,
   assertSaasAllowed,
+  cancelSaasSubscription,
   chooseSaasPlan,
   claimSalesInvitation,
   completeSalesInvitation,
@@ -1714,6 +1715,28 @@ export function createAccountBillingRoute(deps: SaasBillingAccountDeps) {
       withOrgContext(deps.db, body.orgId, (tx) =>
         chooseSaasPlan(tx, body.orgId, membership.userId, body.planCode),
       ),
+    )
+  })
+
+  // Cancelar el plan: owner/admin, en cualquier estado. Se cobra solo lo ya usado
+  // sobre el crédito; con owner, porque el último cargo escribe sus líneas.
+  app.post("/cancel", async (c) => {
+    const parsed = z
+      .object({ orgId: z.string().min(1) })
+      .strict()
+      .safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return validationError(c, parsed.error.issues)
+    const body = parsed.data
+    const membership = await accountMember(deps, c, body.orgId)
+    if (!membership)
+      return c.json(errorBody(c, "FORBIDDEN", "No eres miembro de esta organización"), 403)
+    if (!seesBilling(membership.role)) {
+      return c.json(errorBody(c, "FORBIDDEN", "Solo quien administra puede cancelar el plan"), 403)
+    }
+    const refusal = await twoFactorRefusal(deps, c, body.orgId, membership)
+    if (refusal) return refusal
+    return runService(c, 200, () =>
+      deps.ownerDb.transaction((tx) => cancelSaasSubscription(tx, body.orgId, membership.userId)),
     )
   })
 

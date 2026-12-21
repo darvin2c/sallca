@@ -28,6 +28,7 @@ import {
 } from "./saas-actions.js"
 import {
   assertSaasCurrencyChange,
+  cancelSaasSubscription,
   decideSaasAccess,
   getSaasSubscription,
   listSaasCharges,
@@ -254,6 +255,32 @@ async function applyAccountOpened(
   return id
 }
 
+/**
+ * El dueño canceló el plan desde la app: la misma regla que una clínica (`cancelSaasSubscription`):
+ * un último cargo solo con lo usado sobre el crédito hasta hoy, y la suscripción en «cancelada».
+ * Sin suscripción (una cuenta sin plan de lista) o en demo no hay nada que cancelar ni cobrar:
+ * queda anotado y la cuenta sigue igual. Lo que hace la app después (su agente se detiene, la tienda
+ * sigue abierta) lo decide la app con el estado.
+ */
+async function applyAccountCanceled(
+  tx: Db,
+  app: SaasAccountExternalApp,
+  event: Extract<AppEvent, { type: "account.canceled" }>,
+  now: Date,
+): Promise<string> {
+  const account = await requireAccount(tx, app, event.data.account)
+  const sub = await getSaasSubscription(tx, account.id)
+  if (!sub || sub.isDemo) {
+    await audit(tx, account.id, "saas.cancel_without_plan", {
+      userId: event.data.userId,
+      demo: sub?.isDemo ?? false,
+    })
+    return account.id
+  }
+  await cancelSaasSubscription(tx, account.id, event.data.userId, { now })
+  return account.id
+}
+
 /** Lo que usó: una conversación, que sube a «pedido» mientras no se haya cobrado. */
 async function applyUsage(
   tx: Db,
@@ -452,7 +479,9 @@ export async function receiveAppEvent(
               ? await applyReceipt(tx, app, messageId, event, deps, now)
               : event.type === "demo.progress"
                 ? await applyDemoProgress(tx, app, event, now)
-                : await applySupport(tx, app, event)
+                : event.type === "account.canceled"
+                  ? await applyAccountCanceled(tx, app, event, now)
+                  : await applySupport(tx, app, event)
     await tx
       .update(appContractMessage)
       .set({ accountId })
@@ -714,6 +743,31 @@ export async function assignAppAccountPlan(
   const current = await getSaasSubscription(tx, accountId)
   if (!current) {
     await startAppTrial(tx, accountId, plan, now)
+  } else if (current.status === "cancelada") {
+    // Vuelve después de cancelar: con este plan (aunque sea el mismo), un mes nuevo desde hoy,
+    // como una clínica que vuelve eligiendo un plan.
+    await assertSaasCurrencyChange(tx, accountId, plan.currency)
+    await tx
+      .update(saasSubscription)
+      .set({
+        planId: plan.id,
+        status: "activa",
+        restrictReason: null,
+        pauseReason: null,
+        activatedAt: now,
+        currentPeriodStart: now,
+        currentPeriodEnd: addMonth(now),
+        updatedAt: now,
+      })
+      .where(eq(saasSubscription.organizationId, accountId))
+    await tx.insert(auditEvent).values({
+      organizationId: accountId,
+      actorUserId,
+      entity: "saas_subscription",
+      entityId: accountId,
+      action: "saas.returned",
+      metadata: { planCode: plan.code },
+    })
   } else if (current.planId !== plan.id) {
     await assertSaasCurrencyChange(tx, accountId, plan.currency)
     const starts = current.status !== "prueba" && !current.activatedAt

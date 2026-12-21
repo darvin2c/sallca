@@ -325,6 +325,22 @@ export const demoProgressEvent = z.object({
     .refine((data) => data.done <= data.total, "No van más pasos hechos que los que hay"),
 })
 
+/**
+ * El dueño de la cuenta canceló su plan desde la app (en gestorIA, «Cancelar el plan» de Plan y
+ * pagos). La administración lo aplica con la misma regla que a una clínica: cobra solo lo ya usado
+ * sobre el crédito y la deja en `canceled`, que la app recibe en su estado. Repetido con la misma
+ * clave no hace nada; una cuenta ya cancelada, o sin plan que cobrar, queda igual.
+ */
+export const accountCanceledEvent = z.object({
+  type: z.literal("account.canceled"),
+  timestamp: instant,
+  data: z.object({
+    account: accountRef,
+    /** Quién lo canceló, por su id en la cuenta única. */
+    userId,
+  }),
+})
+
 const appEventStrict = z.discriminatedUnion("type", [
   accountOpenedEvent,
   usageEvent,
@@ -332,6 +348,7 @@ const appEventStrict = z.discriminatedUnion("type", [
   receiptEvent,
   teamChangedEvent,
   demoProgressEvent,
+  accountCanceledEvent,
 ])
 export const appEvent = z.preprocess(normalizeLegacyAppEvent, appEventStrict)
 export type AppEvent = z.infer<typeof appEventStrict>
