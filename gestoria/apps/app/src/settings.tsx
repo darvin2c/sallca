@@ -162,7 +162,8 @@ export function ConfigFrame({ children }: { children: ReactNode }) {
           {hasHome && !isHome ? (
             <Link
               to={`${base}${CONFIG_HOME_PATH}`}
-              className="-mb-1 inline-flex min-h-11 w-fit items-center gap-1 rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 lg:hidden"
+              data-back-link=""
+        className="-mb-1 inline-flex min-h-11 w-fit items-center gap-1 rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 lg:hidden"
             >
               <ChevronLeft aria-hidden className="size-4" />
               Ajustes

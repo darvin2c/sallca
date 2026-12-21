@@ -25,8 +25,8 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three"
-import { ORANGE } from "../lib/sofi-palette"
-import { glowFragment, glowVertex, sofiFragment, sofiUniforms, sofiVertex } from "./sofi-shader"
+import { GREEN } from "../lib/sofi-palette"
+import { glowFragment, glowVertex, sofiFragment, sofiUniforms, sofiVertex } from "@gestoria/sofi/shader"
 
 export type Mood = "atenta" | "decidida" | "feliz" | "curiosa"
 
@@ -146,7 +146,7 @@ export function createSofi(quieta: boolean): Sofi | null {
   scene.add(malla)
 
   const auraU = {
-    uColor: { value: new Vector3().fromArray(ORANGE.bounce) },
+    uColor: { value: new Vector3().fromArray(GREEN.bounce) },
     uFuerza: { value: 0.5 },
     uPre: { value: 1 },
   }

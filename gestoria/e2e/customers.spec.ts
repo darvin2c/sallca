@@ -219,10 +219,10 @@ test("Clientes: una persona dice que es la misma clienta, la ficha junta todo y 
   ).toBeVisible()
   await noSideScroll(page)
   await shot(page, "clientes-ficha-escritorio")
-  // En el celular se ve la ficha sola, con «Clientes» para volver.
+  // En el celular se ve la ficha sola, con la flecha junto al nombre para volver.
   await page.setViewportSize(PHONE)
   await expect(list).toBeHidden()
-  await expect(page.getByRole("link", { name: "Clientes", exact: true }).last()).toBeVisible()
+  await expect(page.getByRole("button", { name: "Volver a Clientes" })).toBeVisible()
   await noSideScroll(page)
   await shot(page, "clientes-ficha-telefono")
   await page.setViewportSize(DESKTOP)

@@ -35,7 +35,8 @@ import {
 } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowUp, Paperclip, Plus } from "lucide-react"
+import { ArrowUp,
+  SendHorizontal, Paperclip, Plus } from "lucide-react"
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 import { type Chat, channels, type Draft } from "./inbox-chat"
 import { api } from "./lib/api"
@@ -219,8 +220,8 @@ export function ReplyForm({
                       locked
                         ? "Pasaron 24 horas desde su último mensaje: toca aquí para elegir el mensaje aprobado que le llegará"
                         : file
-                          ? "Agrega un texto, si quieres… (Enter envía)"
-                          : "Escribe la respuesta (Enter envía)"
+                          ? "Agrega un texto, si quieres"
+                          : "Escribe un mensaje"
                     }
                     readOnly={locked}
                     onClick={locked ? onNeedTemplate : undefined}
@@ -309,6 +310,7 @@ export function ReplyForm({
                         type="button"
                         size="sm"
                         variant="ghost"
+                        data-inbox="agent"
                         aria-pressed={!handler.sofi}
                         title={handler.hint}
                         disabled={handler.busy}
@@ -350,7 +352,7 @@ export function ReplyForm({
                       className="size-11 rounded-full sm:size-9"
                       disabled={sending || busy}
                     >
-                      <ArrowUp className="size-4" aria-hidden />
+                      <SendHorizontal className="size-4" aria-hidden />
                     </PromptInputSubmit>
                   </div>
                 </PromptInputFooter>

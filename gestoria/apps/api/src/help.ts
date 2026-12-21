@@ -902,6 +902,17 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         screen: "inicio",
       },
       {
+        id: "celular-menu",
+        q: "En el celular, ¿dónde está el menú y cómo vuelvo atrás?",
+        a: [
+          "Abajo está la barra con lo de todos los días: Bandeja, Vender, Pedidos y Entregas, a un toque. «Más» abre el menú entero, con todas sus entradas.",
+          "Al entrar a ver o hacer algo (un chat, un pedido, una clienta, un producto, un ajuste o una venta), la barra se va y la pantalla queda entera para eso. Para salir está la flecha arriba a la izquierda, junto al nombre: te deja en la lista donde estabas. En una venta a medias no hay flecha: el menú sigue junto a «Vender» y la venta se guarda si te vas.",
+          "En un chat abierto, «Cerrar chat» está en el botón ⋮ de arriba.",
+        ],
+        needs: "sales.handle",
+        screen: "inicio",
+      },
+      {
         id: "primeros-pasos",
         q: "Acabo de crear mi tienda, ¿qué me falta para vender?",
         a: [
@@ -1831,7 +1842,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué es un mensaje marcado en la Bandeja y cómo lo respondo?",
         a: [
           "Sofi nunca se calla. Lo que no puede responder ella (la clienta pide hablar con una persona, un reclamo, algo que no sabe o lo que elegiste en «Cuándo te deja un mensaje») queda marcado en ese mensaje de la clienta, y Sofi le dice que eso se lo responde una persona del equipo y sigue contestando lo demás. Un mismo chat puede tener varios mensajes marcados.",
-          "El chat pasa a «Te toca» y en la lista dice «1 mensaje para ti». Al abrirlo, cada mensaje marcado trae su «Responder»: tócalo y escribe. Tu respuesta sale citando ese mensaje (en WhatsApp, Instagram y Messenger la clienta la ve como respuesta a lo que escribió) y el mensaje se desmarca. Si lo marcado es algo que Sofi no supo, y puedes configurar la tienda, la caja trae la casilla «Que Sofi lo sepa para todas» (marcada): además de enviar, tu respuesta queda en Sofi › «Lo que sabe» con la pregunta de la clienta, y ahí la cambias o la quitas; si no la quieres, desmárcala. Responder lo marcado no le quita el chat a Sofi; para atender tú todo el chat está «Atender yo». Un reclamo lleva «Ver el reclamo», el mismo botón de su «Te toca»: ahí se resuelve y se cierra. «Cerrar chat» desmarca todo lo del chat.",
+          "El chat pasa a «Te toca» y en la lista sale su último mensaje con un número en un círculo verde: cuántos mensajes son para ti. Al abrirlo, cada mensaje marcado trae su «Responder»: tócalo y escribe. Tu respuesta sale citando ese mensaje (en WhatsApp, Instagram y Messenger la clienta la ve como respuesta a lo que escribió) y el mensaje se desmarca. Si lo marcado es algo que Sofi no supo, y puedes configurar la tienda, la caja trae la casilla «Que Sofi lo sepa para todas» (marcada): además de enviar, tu respuesta queda en Sofi › «Lo que sabe» con la pregunta de la clienta, y ahí la cambias o la quitas; si no la quieres, desmárcala. Responder lo marcado no le quita el chat a Sofi; para atender tú todo el chat está «Atender yo». Un reclamo lleva «Ver el reclamo», el mismo botón de su «Te toca»: ahí se resuelve y se cierra. «Cerrar chat» desmarca todo lo del chat.",
           "Lo que Sofi no sabe de un producto se marca igual y se responde igual, en la caja del chat: arriba dice que queda en la ficha del producto. Lo respondes una vez y Sofi se lo dice a cada clienta que lo preguntó, citando su mensaje.",
         ],
         needs: "sales.handle",

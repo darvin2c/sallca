@@ -176,7 +176,8 @@ export function BulkLoadPage() {
     <Link
       to="/s/$id/catalog"
       params={{ id: store.id }}
-      className="inline-flex items-center gap-1 self-start rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+      data-back-link=""
+        className="inline-flex items-center gap-1 self-start rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
     >
       <ArrowLeft className="size-4" aria-hidden />
       Catálogo

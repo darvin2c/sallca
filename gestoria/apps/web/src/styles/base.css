@@ -3,7 +3,7 @@
 
 :root {
   /* Versión clara (aprobada en el lienzo, 27 nov): blanco, grises neutros y naranja vivo
-     (#FE4F02) en superficies grandes, Sofi y títulos grandes; #CF3C00 en botones y textos chicos,
+     (#25d366) en superficies grandes, Sofi y títulos grandes; #12804a en botones y textos chicos,
      que con letra blanca tiene el contraste de WCAG AA. */
   --tinta: #111113;
   --tinta-2: #1b1b1e;
@@ -11,25 +11,27 @@
   --tinta-linea: rgba(255, 255, 255, 0.12);
   --papel: #ffffff;
   --papel-2: #f6f6f7;
-  --durazno: #fff1ea;
-  --durazno-2: #ffe3d6;
+  --durazno: #eafaf0;
+  --durazno-2: #d3f5df;
   --texto: #111113;
   --texto-2: #55555c;
   --texto-3: #75757c;
   --linea: rgba(17, 17, 19, 0.1);
   --linea-2: rgba(17, 17, 19, 0.16);
-  --naranja: #cf3c00;
-  --naranja-hover: #b33400;
-  --naranja-vivo: #fe4f02;
-  --naranja-claro: #ff7a3d;
-  --naranja-hondo: #c93a00;
+  --naranja: #12804a;
+  --naranja-hover: #0e6b3d;
+  --naranja-vivo: #25d366;
+  /* El verde vivo no se lee como letra sobre claro: la cifra o la palabra grande va en este (3,6:1, texto grande). */
+  --verde-letra-grande: #189a54;
+  --naranja-claro: #1fc15c;
+  --naranja-hondo: #12a150;
   --verde: #0e8a4f;
   --verde-claro: #dcf6e7;
-  --degradado: linear-gradient(100deg, #fe4f02 0%, #e64503 60%, #cf3c00 100%);
-  --degradado-oscuro: linear-gradient(100deg, #ffb27f 0%, #ff7a3d 45%, #fe4f02 100%);
+  --degradado: linear-gradient(100deg, #25d366 0%, #1fb85a 60%, #12804a 100%);
+  --degradado-oscuro: linear-gradient(100deg, #a9f2c2 0%, #1fc15c 45%, #25d366 100%);
   --naranja-card:
-    radial-gradient(55% 45% at 72% 22%, #ffb27f 0%, rgba(0, 0, 0, 0) 70%),
-    radial-gradient(60% 50% at 25% 100%, #c93a00 0%, rgba(0, 0, 0, 0) 70%), #fe4f02;
+    radial-gradient(55% 45% at 72% 22%, #a9f2c2 0%, rgba(0, 0, 0, 0) 70%),
+    radial-gradient(60% 50% at 25% 100%, #12a150 0%, rgba(0, 0, 0, 0) 70%), #25d366;
   --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
   --sombra-1: 0 1px 2px rgba(17, 17, 19, 0.05), 0 2px 8px rgba(17, 17, 19, 0.04);
   --sombra-2: 0 2px 4px rgba(17, 17, 19, 0.04), 0 20px 50px -30px rgba(17, 17, 19, 0.28);
@@ -144,7 +146,7 @@ button {
 }
 
 ::selection {
-  background: #ffd9c7;
+  background: #c4f2d4;
   color: var(--tinta);
 }
 
@@ -207,15 +209,14 @@ button {
   font-weight: 300;
   letter-spacing: -0.045em;
 }
-/* La palabra clave del título, en serif cursiva naranja. */
+/* La palabra clave del título, en serif cursiva verde. */
 .cur {
   font-family: var(--serif);
   font-style: italic;
   font-weight: 400;
   letter-spacing: -0.01em;
-  color: var(--naranja-vivo);
+  color: var(--verde-letra-grande);
 }
-.heroe .cur,
 .pie .cur,
 .oscuro .cur {
   color: var(--naranja-claro);
@@ -266,7 +267,7 @@ button {
 
 /* Botones */
 .boton {
-  --b-fondo: var(--naranja);
+  --b-fondo: #0f8546;
   --b-texto: #fff;
   position: relative;
   display: inline-flex;
@@ -290,8 +291,8 @@ button {
     transform 0.3s var(--suave);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 1px 2px rgba(120, 35, 0, 0.25),
-    0 10px 26px -10px rgba(254, 79, 2, 0.75);
+    0 1px 2px rgba(4, 70, 35, 0.25),
+    0 10px 26px -10px rgba(37, 211, 102, 0.75);
 }
 .boton::after {
   /* Un brillo que cruza el botón al pasar el puntero. */
@@ -309,7 +310,7 @@ button {
   transition: transform 0.7s var(--suave);
 }
 .boton:hover {
-  background: var(--naranja-hover);
+  background: #0c7039;
   transform: translateY(-1px);
 }
 .boton:hover::after {
@@ -334,7 +335,7 @@ button {
     0 10px 30px -10px rgba(0, 0, 0, 0.5);
 }
 .boton--blanco:hover {
-  background: #fff1ea;
+  background: #eafaf0;
 }
 .boton--fantasma {
   --b-fondo: transparent;
@@ -514,7 +515,7 @@ button {
   gap: 6px;
   padding: 8px;
   border-radius: 16px;
-  background: linear-gradient(160deg, #fff1ea, #ffe3d6);
+  background: linear-gradient(160deg, #eafaf0, #d3f5df);
 }
 .menu__agentes .menu__titulo {
   color: var(--naranja);
@@ -527,7 +528,7 @@ button {
   padding: 12px;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.75);
-  border: 1px solid rgba(254, 79, 2, 0.14);
+  border: 1px solid rgba(37, 211, 102, 0.14);
   transition:
     background-color 0.2s,
     transform 0.3s var(--suave),
@@ -536,7 +537,7 @@ button {
 .agente:hover {
   background: #fff;
   transform: translateY(-1px);
-  box-shadow: 0 12px 30px -18px rgba(254, 79, 2, 0.6);
+  box-shadow: 0 12px 30px -18px rgba(37, 211, 102, 0.6);
 }
 .agente b {
   font-size: 17px;
@@ -551,7 +552,7 @@ button {
   overflow: hidden;
 }
 .agente__cara--sofi {
-  background: radial-gradient(circle at 50% 60%, rgba(254, 79, 2, 0.16), transparent 70%);
+  background: radial-gradient(circle at 50% 60%, rgba(37, 211, 102, 0.16), transparent 70%);
 }
 .agente__cara--sofi img {
   width: 56px;
@@ -574,7 +575,7 @@ button {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: conic-gradient(from 0deg, rgba(254, 79, 2, 0.6), transparent 35%);
+  background: conic-gradient(from 0deg, rgba(37, 211, 102, 0.6), transparent 35%);
   animation: gira 4s linear infinite;
 }
 .menu__nota {
@@ -859,9 +860,9 @@ button {
   background:
     radial-gradient(circle at 38% 44%, #2a0d02 0 4.5%, transparent 5%),
     radial-gradient(circle at 62% 44%, #2a0d02 0 4.5%, transparent 5%),
-    radial-gradient(circle at 35% 28%, #ffe2cc 0 10%, transparent 30%),
-    radial-gradient(circle at 50% 60%, #ffb27f, #fe4f02 70%, #c23a05);
-  box-shadow: 0 20px 50px -10px rgba(254, 79, 2, 0.5);
+    radial-gradient(circle at 35% 28%, #d3f5df 0 10%, transparent 30%),
+    radial-gradient(circle at 50% 60%, #a9f2c2, #25d366 70%, #129a46);
+  box-shadow: 0 20px 50px -10px rgba(37, 211, 102, 0.5);
 }
 
 .cabeza {
@@ -984,7 +985,7 @@ button {
   right: -200px;
   top: -300px;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(254, 79, 2, 0.4), transparent);
+  background: radial-gradient(closest-side, rgba(37, 211, 102, 0.4), transparent);
 }
 .cierre__marco {
   position: relative;

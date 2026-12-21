@@ -6,7 +6,7 @@
  */
 
 /** El color de gestorIA, el de una tienda que no eligió el suyo (`globals.css`). */
-export const GESTORIA_COLOR = "#cc4604"
+export const GESTORIA_COLOR = "#0f8546"
 
 /** Lo que va después del nombre del link. */
 export const LINK_DOMAIN = ".gestoria24.com"

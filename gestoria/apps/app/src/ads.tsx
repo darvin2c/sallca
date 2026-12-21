@@ -265,7 +265,7 @@ function AdDetail() {
         }
       />
       <div className="-mt-1 flex flex-wrap items-center justify-between gap-x-4">
-        <Link to="/s/$id/ads" params={{ id: store.id }} className={link}>
+        <Link to="/s/$id/ads" params={{ id: store.id }} data-back-link="" className={link}>
           <ChevronLeft aria-hidden className="size-4" />
           Anuncios
         </Link>

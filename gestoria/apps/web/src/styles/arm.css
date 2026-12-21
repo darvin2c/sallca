@@ -97,7 +97,7 @@
 }
 .boleta__total em {
   font-style: normal;
-  color: var(--naranja-vivo);
+  color: var(--naranja);
 }
 .boleta__sello {
   position: absolute;
@@ -219,7 +219,7 @@
   transition: box-shadow 0.3s;
 }
 .versus__tarjeta:hover {
-  box-shadow: 0 30px 80px -30px rgba(254, 79, 2, 0.55);
+  box-shadow: 0 30px 80px -30px rgba(37, 211, 102, 0.55);
 }
 .versus__vs {
   display: flex;
@@ -386,10 +386,10 @@
 }
 .duelo__fila--fin .duelo__celda--arm {
   background: var(--degradado);
-  color: #fff;
+  color: #07261a;
 }
 .duelo__fila--fin .duelo__celda--arm b {
-  color: #fff;
+  color: #07261a;
 }
 
 /* ---------- Dos teléfonos ---------- */
@@ -598,7 +598,7 @@
 }
 .despues--sofi {
   border-color: var(--durazno-2);
-  box-shadow: 0 20px 50px -30px rgba(254, 79, 2, 0.5);
+  box-shadow: 0 20px 50px -30px rgba(37, 211, 102, 0.5);
 }
 .despues__t {
   font-family: var(--mono);
@@ -839,7 +839,7 @@
   width: 60vw;
   height: 60vw;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(254, 79, 2, 0.35), transparent 65%);
+  background: radial-gradient(circle, rgba(37, 211, 102, 0.35), transparent 65%);
   pointer-events: none;
 }
 .golpe__frase {
@@ -918,7 +918,7 @@
   width: 220px;
   height: 220px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(254, 79, 2, 0.45), transparent 65%);
+  background: radial-gradient(circle, rgba(37, 211, 102, 0.45), transparent 65%);
   pointer-events: none;
 }
 .etapa--tuyo {
@@ -1037,7 +1037,7 @@
 }
 .barra--arm .barra__lleno {
   background: var(--degradado);
-  box-shadow: 0 12px 30px -12px rgba(254, 79, 2, 0.7);
+  box-shadow: 0 12px 30px -12px rgba(37, 211, 102, 0.7);
 }
 .barra__cifra {
   grid-column: 2;
@@ -1050,7 +1050,7 @@
   color: var(--texto);
 }
 .barra--arm .barra__cifra b {
-  color: var(--naranja-vivo);
+  color: var(--naranja);
 }
 @media (max-width: 640px) {
   .barra {
