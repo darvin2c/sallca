@@ -158,10 +158,19 @@ export interface ArgosView {
   did: ArgosDidItem[]
   waiting: ArgosWaiting[]
   plan: ArgosPlanCampaign[]
+  /** Las campañas de esta tienda, en su orden: las de productos o la de servicios (`campaignsOf`). */
+  actions: ArgosAction[]
   campaigns: ArgosCampaignStats[]
   rules: ArgosRules
   /** «Qué le encarga a Sofi después de una venta» (Reglas). */
-  sofiTasks: { sofiOn: boolean; thanks: boolean; restock: boolean; canChange: boolean }
+  sofiTasks: {
+    sofiOn: boolean
+    thanks: boolean
+    restock: boolean
+    /** Los recordatorios de una cita, 24 h y 3 h antes (tiendas de servicios). */
+    reminders: boolean
+    canChange: boolean
+  }
 }
 
 /** Lo de Argos en la ficha de la clienta, para quien atiende. */
@@ -267,7 +276,8 @@ export async function argosViewIn(
     }))
 
   const byAction = Map.groupBy(recent, (o) => o.action)
-  const campaigns: ArgosCampaignStats[] = ARGOS_ACTIONS.map((action) => {
+  const actions = plan.campaigns.map((c) => c.action)
+  const campaigns: ArgosCampaignStats[] = actions.map((action) => {
     const list = (byAction.get(action) ?? []).filter(
       (o) => o.state === "written" || o.state === "closed",
     )
@@ -355,6 +365,7 @@ export async function argosViewIn(
     did,
     waiting,
     plan: planView,
+    actions,
     campaigns,
     rules: {
       modes: await actionModesIn(tx, storeId),
@@ -378,6 +389,7 @@ async function sofiTasksIn(tx: Db, storeId: string, seat: StoreSeat) {
       enabled: storeAgent.enabled,
       thanks: storeAgent.followThanks,
       restock: storeAgent.followRestock,
+      reminders: storeAgent.followReminders,
     })
     .from(storeAgent)
     .where(eq(storeAgent.storeId, storeId))
@@ -385,6 +397,7 @@ async function sofiTasksIn(tx: Db, storeId: string, seat: StoreSeat) {
     sofiOn: row?.enabled ?? false,
     thanks: row?.thanks ?? true,
     restock: row?.restock ?? true,
+    reminders: row?.reminders ?? true,
     canChange: can(seat, "settings"),
   }
 }

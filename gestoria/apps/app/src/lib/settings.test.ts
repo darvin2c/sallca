@@ -129,6 +129,8 @@ const ROSA: ConfigOverview = {
   ],
   facts: {
     country: "PE",
+    sells: "products",
+    schedule: "no_hours",
     productsWithStock: 30,
     payments: ["Yape", "Plin", "Efectivo"],
     chargesOrders: true,
@@ -588,4 +590,77 @@ it("Integraciones distingue WhatsApp conectado de Mercado Pago caído", () => {
   expect(lines.integraciones?.summary).toContain("WhatsApp +447700900850: Conectado")
   expect(lines.integraciones?.summary).toContain("Mercado Pago: Se cayó")
   expect(lines.integraciones?.status).not.toBe("Conectado")
+})
+
+describe("Ajustes de una tienda de servicios", () => {
+  const salon: Seat = { ...owner, sells: "services" }
+  const SALON: ConfigOverview = {
+    ...ROSA,
+    sells: "services",
+    deliveries: [],
+    team: { ...ROSA.team, couriers: [] },
+    schedule: {
+      openingHours: { days: [1, 2, 3, 4, 5, 6], from: "09:00", to: "19:00" },
+      holidays: 1,
+      attending: 2,
+      withHours: 2,
+      staffChoice: "client",
+      payTiming: "advance",
+      advancePercent: 50,
+    },
+  }
+
+  it("el horario de atención ocupa el lugar de las formas de entrega, y el equipo no reparte", () => {
+    const groups = configGroupsFor(salon)
+    expect(groups.find((g) => g.label === "Vender")?.items.map((i) => i.label)).toEqual([
+      "Cobros",
+      "Horario de atención",
+      "Cambios y devoluciones",
+    ])
+    expect(groups.find((g) => g.label === "Tu equipo")?.items.map((i) => i.label)).toEqual([
+      "Equipo",
+    ])
+    expect(configSectionOf("/settings/schedule")?.label).toBe("Horario de atención")
+  })
+
+  it("una tienda de productos no ve el horario ni cambia el nombre de su equipo", () => {
+    const labels = configGroupsFor(owner).flatMap((g) => g.items.map((i) => i.label))
+    expect(labels).not.toContain("Horario de atención")
+    expect(labels).toContain("Equipo y repartidores")
+  })
+
+  it("quien abre una parte que su tienda no usa lo oye sin culpar a su rol", () => {
+    expect(notYoursText(salon, sectionById("entregas")).title).toBe("Esta parte no está en Ajustes")
+  })
+
+  it("las líneas dicen el horario, quién atiende y cuándo le pagan", () => {
+    const lines = configLines(SALON, STORE)
+    expect(lines.horario).toMatchObject({
+      summary: "Lunes a sábado, de 9:00 a. m. a 7:00 p. m. · 2 personas atienden · 1 feriado",
+      status: "Al día",
+      pending: false,
+    })
+    expect(lines.pagos?.summary).toContain("Te pagan: adelanto del 50\u00a0%")
+    expect(lines.equipo?.summary).toContain("2 atienden")
+    const empty = configLines(
+      { ...SALON, schedule: { ...SALON.schedule!, openingHours: null, withHours: 1 } },
+      STORE,
+    )
+    expect(empty.horario).toMatchObject({ status: "Falta", pending: true })
+    const without = configLines({ ...SALON, schedule: { ...SALON.schedule!, withHours: 1 } }, STORE)
+    expect(without.horario).toMatchObject({ status: "1 persona sin horario", pending: true })
+  })
+
+  it("el buscador encuentra lo nuevo y no ofrece lo de entregas", () => {
+    const found = (query: string, seat: Seat) =>
+      searchConfig(query, seat, SEARCH_INDEX).map((r) => r.text)
+    expect(found("feriado", salon)).toEqual(["Feriados del local"])
+    expect(found("adelanto", salon)).toContain(
+      "Cuándo te pagan: en el local, adelanto o todo antes",
+    )
+    expect(found("qué vendes", salon)).toContain("Qué vendes: productos o servicios")
+    expect(found("quién atiende", salon)[0]).toContain("Quién atiende")
+    expect(found("feriado", owner)).toEqual(["Feriados"])
+    expect(found("bloqueo", owner)).toEqual([])
+  })
 })

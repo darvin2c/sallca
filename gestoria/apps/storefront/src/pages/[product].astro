@@ -36,6 +36,11 @@ if (link && result.status === "missing") {
 }
 
 const page = result.status === "ok" ? result.data : null
+// Un servicio no tiene ficha de compra: su enlace abre la reserva con ese servicio elegido (el
+// «#» de quien llega desde WhatsApp se conserva en el desvío).
+// (`kind` lo trae la API; el tipo compartido del panel no lo declara.)
+if ((page?.product as { kind?: string } | undefined)?.kind === "service")
+  return Astro.redirect(`/?servicio=${encodeURIComponent(slug)}`, 302)
 if (result.status !== "ok") Astro.response.status = result.status === "missing" ? 404 : 503
 Astro.response.headers.set("Cache-Control", page ? "public, max-age=60" : "no-store")
 if (result.status === "unavailable") Astro.response.headers.set("Retry-After", "60")

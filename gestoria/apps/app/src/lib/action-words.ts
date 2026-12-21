@@ -1,4 +1,4 @@
-import type { OrderAction } from "./my-turn"
+import type { AppointmentAction, OrderAction } from "./my-turn"
 
 /**
  * Cada acción del pedido se dice siempre igual, se haga desde donde se haga: la Bandeja (fila, chat,
@@ -50,6 +50,25 @@ export const ACTION_WORDS = {
 
 export const actionName = (action: OrderAction) => ACTION_WORDS[action].name
 export const actionDone = (action: OrderAction) => ACTION_WORDS[action].done
+
+/**
+ * Las acciones de una cita (tienda de servicios), dichas igual desde la Agenda, la Bandeja y Ventas:
+ * `name` es el texto del botón, el título de su ventana y su confirmación; `done`, lo que dice al
+ * terminar. «Confirmar el pago» de una venta de servicio es la de siempre (`ACTION_WORDS.confirm`).
+ */
+export const APPOINTMENT_WORDS = {
+  book: { name: "Agendar cita", done: "Cita agendada" },
+  move: { name: "Cambiar la hora", done: "Hora cambiada" },
+  cancel: { name: "Cancelar cita", done: "Cita cancelada" },
+  arrived: { name: "Llegó", done: "Anotado: llegó" },
+  attended: { name: "Atendida", done: "Cita atendida" },
+  no_show: { name: "No vino", done: "Anotado: no vino" },
+  confirm_attendance: { name: "Confirmar asistencia", done: "Asistencia confirmada" },
+  block: { name: "Bloquear", done: "Horario bloqueado" },
+} as const satisfies Record<AppointmentAction, { name: string; done: string }>
+
+export const appointmentName = (action: AppointmentAction) => APPOINTMENT_WORDS[action].name
+export const appointmentDone = (action: AppointmentAction) => APPOINTMENT_WORDS[action].done
 
 /** Los atajos del «+» del chat: cada uno escribe en su chat y dice lo mismo al terminar. */
 export const CHAT_SHORTCUTS = {

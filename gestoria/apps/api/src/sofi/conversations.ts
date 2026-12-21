@@ -46,6 +46,7 @@ import { inStore, StoreError } from "../stores.js"
 import { momentWords, storeClockIn } from "../time.js"
 import { whatsappViewOf } from "../whatsapp-chat.js"
 import { briefLineIn } from "./assignment.js"
+import { defaultModeOf } from "./campaigns.js"
 import { isTeachableTopic } from "./knowledge.js"
 import {
   choicesInput,
@@ -304,6 +305,8 @@ export const sofiTasksInput = z
     restock: z.boolean(),
     payment: z.boolean(),
     comeBack: z.boolean(),
+    /** Los recordatorios de una cita (24 h y 3 h antes), de una tienda de servicios. */
+    reminders: z.boolean(),
   })
   .partial()
 
@@ -323,6 +326,7 @@ export async function saveSofiTasks(
     const own = {
       ...(input.thanks === undefined ? {} : { followThanks: input.thanks }),
       ...(input.restock === undefined ? {} : { followRestock: input.restock }),
+      ...(input.reminders === undefined ? {} : { followReminders: input.reminders }),
       // Lo de antes sigue al día con la campaña, por si alguien lo lee.
       ...(input.payment === undefined ? {} : { followPayment: input.payment }),
       ...(input.comeBack === undefined ? {} : { followReturn: input.comeBack }),
@@ -343,7 +347,7 @@ export async function saveSofiTasks(
     let changed = Object.entries(own).some(
       ([key, value]) => before[key as keyof typeof before] !== value,
     )
-    const modeOf = (action: ArgosAction) => modes.find((m) => m.action === action)?.mode ?? "auto"
+    const modeOf = (action: ArgosAction) => modes.find((m) => m.action === action)?.mode ?? defaultModeOf(action)
     for (const key of ["payment", "comeBack"] as const) {
       const on = input[key]
       if (on === undefined) continue

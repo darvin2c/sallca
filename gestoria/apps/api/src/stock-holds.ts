@@ -43,7 +43,7 @@ export function holdUntil(now: Date, hours: number, priceExpiresAt: Date | null)
  */
 export function holdsSql(o: string, now: Date): SQL {
   const a = sql.raw(o)
-  return sql`(${a}.test = false and ((${a}.held_until is not null and (
+  return sql`(${a}.test = false and ${a}.kind = 'product' and ((${a}.held_until is not null and (
     ${a}.state = 'to_confirm' or (${a}.state = 'to_pay' and ${a}.held_until > ${now.toISOString()}::timestamptz)))
     or (${a}.state = 'to_ship' and ${a}.payment_collection = 'on_delivery'
       and ${a}.exchange_of_id is null and not exists (

@@ -42,8 +42,9 @@ import {
   useCustomerSheets,
   WhatWeKnow,
 } from "./customer-sections"
-import { COMPARE, REPEAT, SELL, WRITE_WHATSAPP } from "./lib/action-words"
+import { APPOINTMENT_WORDS, COMPARE, REPEAT, SELL, WRITE_WHATSAPP } from "./lib/action-words"
 import { api } from "./lib/api"
+import { isServices } from "./lib/appointments"
 import { backToList, FROM_LIST } from "./lib/back-to-list"
 import {
   CUSTOMER_KEY,
@@ -148,13 +149,19 @@ export function CustomersIndex() {
       value,
       label: value,
     }))
+  // En una tienda de servicios no hay talla: se ve el servicio de su última cita.
+  const services = store.sells === "services"
   const filterDefs: FilterDef[] = [
-    {
-      key: "measure",
-      label: measureLabel,
-      type: "select" as const,
-      options: optionsOf(facets?.measures, search.measure),
-    },
+    ...(services
+      ? []
+      : [
+          {
+            key: "measure",
+            label: measureLabel,
+            type: "select" as const,
+            options: optionsOf(facets?.measures, search.measure),
+          },
+        ]),
     {
       key: "category",
       label: "Categoría",
@@ -186,7 +193,7 @@ export function CustomersIndex() {
         meta: { view: { role: "title" } },
         cell: ({ row }) => {
           const c = row.original
-          const owes = owedText(c, store.currency)
+          const owes = owedText(c, store.currency, isServices(store))
           const line = lineOf(c)
           return (
             <span className="flex min-w-0 items-center gap-3">
@@ -221,17 +228,29 @@ export function CustomersIndex() {
             <span className="text-muted-foreground">—</span>
           ),
       },
-      {
-        id: "measure",
-        header: measureLabel,
-        meta: { view: { tableOnly: true } },
-        cell: ({ row }) =>
-          row.original.measure ? (
-            <span className="tabular-nums">{row.original.measure}</span>
-          ) : (
-            <span className="text-muted-foreground">—</span>
-          ),
-      },
+      services
+        ? {
+            id: "service",
+            header: "Servicio",
+            meta: { view: { tableOnly: true } },
+            cell: ({ row }) =>
+              row.original.lastOrder?.text ? (
+                <span className="block max-w-56 truncate">{row.original.lastOrder.text}</span>
+              ) : (
+                <span className="text-muted-foreground">—</span>
+              ),
+          }
+        : {
+            id: "measure",
+            header: measureLabel,
+            meta: { view: { tableOnly: true } },
+            cell: ({ row }) =>
+              row.original.measure ? (
+                <span className="tabular-nums">{row.original.measure}</span>
+              ) : (
+                <span className="text-muted-foreground">—</span>
+              ),
+          },
       {
         id: "district",
         header: "Distrito",
@@ -296,7 +315,7 @@ export function CustomersIndex() {
         },
       },
     ],
-    [store.id, store.currency, store.timeZone, measureLabel],
+    [store.id, store.currency, store.timeZone, measureLabel, services],
   )
   const table = useReactTable({ data: customers, columns, getCoreRowModel: getCoreRowModel() })
 
@@ -685,9 +704,11 @@ function CustomerCard({ customer }: { customer: CustomerDetail }) {
   const contact = contactOf(customer)
   const computed = customer.computed ?? null
   const campaigns = customer.campaigns ?? null
+  // En una tienda de servicios no hay caja de «Vender»: se agenda una cita.
+  const repeat = customer.repeat && !isServices(store)
   const order = {
-    label: customer.repeat ? REPEAT : SELL,
-    icon: customer.repeat ? <Repeat aria-hidden /> : <Plus aria-hidden />,
+    label: isServices(store) ? APPOINTMENT_WORDS.book.name : repeat ? REPEAT : SELL,
+    icon: repeat ? <Repeat aria-hidden /> : <Plus aria-hidden />,
     onClick: sheets.order,
   }
 

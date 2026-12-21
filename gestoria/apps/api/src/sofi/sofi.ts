@@ -8,6 +8,7 @@ import {
   product,
   productVariant,
   type StorefrontCartDelivery,
+  type StoreSells,
   saleOrder,
   store,
   storeAgent,
@@ -60,6 +61,7 @@ import {
 import { lookAtPhotos, type PhotoDeps, photoNotesIn } from "./photos.js"
 import { topicsFactsIn } from "./return-tools.js"
 import { amountsIn, checkReply, percentsIn } from "./review.js"
+import { SOFI_SERVICE_RULES, saysHour, serviceFactsIn } from "./services.js"
 import {
   bargainOf,
   type ConsentNow,
@@ -70,11 +72,11 @@ import {
   offeredIn,
   plain,
   runTool,
-  SOFI_TOOLS,
   type SofiOffer,
   type SofiToolContext,
   stateWords,
   storeLinkOf,
+  toolsOf,
   usedIn,
 } from "./tools.js"
 
@@ -343,6 +345,8 @@ interface Loaded {
   boughtAt: Date | null
   /** El encargo de Argos vigente en esta conversación (`assignment.ts`); null si no hay. */
   brief: OpenBrief | null
+  /** Qué vende la tienda: de eso dependen sus instrucciones, sus datos y sus herramientas. */
+  sells: StoreSells
 }
 
 /** Lo que Sofi lee del permiso de promociones de la clienta. */
@@ -447,9 +451,11 @@ async function load(
         publicName: store.publicName,
         country: store.country,
         issuesInvoices: store.issuesInvoices,
+        sells: store.sells,
       })
       .from(store)
       .where(eq(store.id, storeId))
+    const sells = shop!.sells
     const [agent] = await tx.select().from(storeAgent).where(eq(storeAgent.storeId, storeId))
     const lastMessages = async (which?: SQL) =>
       (
@@ -569,7 +575,8 @@ async function load(
     }
     const team = teamNow(choices.teamHours, timeZone, now)
     const offers = allowedOffers(choices)
-    const deliveryLines = deliveries.map((d) => {
+    // Una tienda de servicios no tiene envíos: ni se leen ni suman importes a lo que puede repetir.
+    const deliveryLines = (sells === "services" ? [] : deliveries).map((d) => {
       // Lo que cobra la tienda sale de la regla del envío (con el flete, si lo cobra antes). Por
       // zona, el pago al recibir y el envío gratis dependen de la zona: los dice view_shipping.
       const price = deliveryPriceOf(d, { zone: null, listCents: null })
@@ -628,7 +635,7 @@ async function load(
             : ""
         return `- ${o.code} · ${stateWords(o, balance)} · ${say(o.totalCents)}${part} · ${o.paymentName}${held}${link}`
       })
-    const facts = [
+    const productFacts = [
       `LA TIENDA: ${shopName}. Moneda: ${currency}. Hoy: ${today}.`,
       `Te presentas como «${display}».`,
       "",
@@ -691,7 +698,56 @@ async function load(
       ...arrival,
       // Es de la tienda, no de la clienta: va en el mensaje de sistema.
       ...(brief ? ["", brief.text] : []),
-    ].join("\n")
+    ]
+    // Una tienda de servicios (ADR 0262): lo que vende, quién atiende, cuándo y cómo se paga.
+    const serviceFacts =
+      sells === "services"
+        ? [
+            `LA TIENDA: ${shopName}. Moneda: ${currency}. Hoy: ${today}.`,
+            `Te presentas como «${display}».`,
+            "",
+            ...(await serviceFactsIn(
+              tx,
+              {
+                storeId,
+                conversationId,
+                test: conv.channel === "test",
+                today,
+                timeZone,
+                now,
+              },
+              say,
+            )),
+            "",
+            choices.teamHours
+              ? `HORARIO DE ATENCIÓN DE LA TIENDA: ${hoursWords(choices.teamHours)}. Las horas libres de view_free_hours ya lo respetan.`
+              : "La tienda no dijo su horario de atención: no ofrezcas horas; view_free_hours te lo dirá.",
+            "",
+            "MEDIOS DE PAGO, en el orden en que cobras (id · nombre · cómo se confirma):",
+            ...(paymentLines.length ? paymentLines : ["(ninguno encendido: pásalo a una persona)"]),
+            "",
+            "CÓMO HABLAS (lo eligió la tienda):",
+            ...styleFacts(choices),
+            "",
+            "CUÁNDO LE DEJAS ALGO A UNA PERSONA, además de lo de siempre (lo eligió la tienda):",
+            ...(choices.handoffUpset ? ["- Si la clienta está molesta."] : ["- (nada más)"]),
+            ...contactFacts(shop!),
+            "",
+            "LO QUE SABE (preguntas que respondió la tienda; lee la respuesta con read_knowledge y su número):",
+            answers.length
+              ? JSON.stringify(answers.map((a) => ({ n: a.ref, pregunta: a.question })))
+              : "(nada todavía)",
+            "",
+            "PEDIDOS DE ESTA CONVERSACIÓN (cada cita es una venta; para pagar usa su número):",
+            ...(orderLines.length ? orderLines : ["(ninguno todavía)"]),
+            "",
+            "LA CLIENTA (lo que compró en la tienda, por este chat o por otro con su misma ficha):",
+            customerStory(story, now, conv.channel === "test"),
+            consentWords(consent),
+            ...(brief ? ["", brief.text] : []),
+          ]
+        : []
+    const facts = (sells === "services" ? serviceFacts : productFacts).join("\n")
     // Lo que dice el encargo (su precio y lo más bajo) también se puede repetir.
     if (brief) factAmounts.push(...brief.amounts, ...amountsIn(brief.offer.text, currency))
     return {
@@ -728,6 +784,7 @@ async function load(
       offer: offerOf(offered.map((m) => m.detail)),
       brief,
       boughtAt: lastBought,
+      sells,
     }
   })
 }
@@ -1137,6 +1194,14 @@ async function turn(
       conversationId: conv.id,
       test,
       web,
+      sells: loaded.sells,
+      shownProposals: new Set(
+        loaded.history.flatMap((m) =>
+          m.author === "sofi" && Array.isArray(m.detail.proposals)
+            ? (m.detail.proposals as string[])
+            : [],
+        ),
+      ),
       storeOnly: loaded.storeOnly,
       channel: channelOf(conv.channel),
       currency: loaded.currency,
@@ -1174,7 +1239,7 @@ async function turn(
     // Lo que escribió la tienda en su aviso (la respuesta a una pregunta) también se puede repetir.
     if (notice) said.push(...amountsIn(notice.text, loaded.currency))
     const messages: ChatMessage[] = [
-      { role: "system", content: SOFI_RULES },
+      { role: "system", content: loaded.sells === "services" ? SOFI_SERVICE_RULES : SOFI_RULES },
       { role: "system", content: loaded.facts },
       ...(web ? [{ role: "system" as const, content: WEB_NOTE }] : []),
       ...(loaded.storeOnly ? [{ role: "system" as const, content: STORE_NOTE }] : []),
@@ -1192,7 +1257,7 @@ async function turn(
       for (let step = 0; step < SOFI_MAX_STEPS && text === null; step++) {
         const reply = await deps.model.complete({
           messages,
-          tools: SOFI_TOOLS,
+          tools: toolsOf(loaded.sells),
           temperature: 0,
           signal: abort,
         })
@@ -1310,6 +1375,15 @@ async function turn(
             .filter(([, total]) => spoken.includes(total))
             .map(([key]) => key)
         : [],
+    // Una tienda de servicios: lo que le propuso con su hora dicha en la respuesta, y a lo que ella
+    // responde (`proposalKey`). Sin esa hora en el texto, no cuenta como visto.
+    ...(shown && trace.proposals.size
+      ? {
+          proposals: [...trace.proposals.entries()]
+            .filter(([, at]) => saysHour(shown, loaded.timeZone, at))
+            .map(([key]) => key),
+        }
+      : {}),
     // La oferta que le hizo (lo más que cedió y su plazo): la siguiente no la mejora ni la alarga.
     ...(offered !== null
       ? {

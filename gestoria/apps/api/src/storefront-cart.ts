@@ -214,7 +214,7 @@ export async function storeOfLink(ownerDb: Db, link: string): Promise<string> {
  * Corre `fn` con el carrito tomado, si es de esa tienda y la clave es la suya. Con `CHAT_CART` es el
  * de la conversación de esa sesión (`storefront-chat.ts`): el mismo en el que Sofi pone lo que elige.
  */
-async function inCart<T>(
+export async function inCart<T>(
   deps: StorefrontCartDeps,
   link: string,
   cartId: string,
@@ -963,7 +963,7 @@ async function mustBeShownIn(
   if (first) throw new StoreError(400, "VALIDATION_ERROR", first, fields)
 }
 
-async function saveIn(
+export async function saveIn(
   tx: Db,
   cart: CartRow,
   change: Partial<Pick<CartRow, "lines" | "delivery" | "promotionPostId">>,

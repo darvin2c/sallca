@@ -1,3 +1,4 @@
+import { type OrderAppointment, whenWords } from "./appointments"
 import type { CardToDo, OrderToDo } from "./home"
 import type { OrderStep, PathStep } from "./order-steps"
 import type { CaseKind, CaseState } from "./return-cases"
@@ -84,6 +85,9 @@ export interface PathItem {
 export type OrderView =
   | "open"
   | "to_collect"
+  /** Solo las pestañas de Ventas (servicios): por cobrar y pago por confirmar, por separado. */
+  | "to_pay"
+  | "to_confirm"
   | "to_prepare"
   | "on_the_way"
   | "delivered"
@@ -101,6 +105,19 @@ export const VIEWS: { value: OrderView; label: string }[] = [
   { value: "returns", label: "Cambios y devoluciones" },
   { value: "all", label: "Todos" },
 ]
+
+/** Las pestañas de Ventas de una tienda de servicios (no hay preparar, camino ni cambios). */
+export const SERVICE_VIEWS: { value: OrderView; label: string }[] = [
+  { value: "open", label: "Abiertas" },
+  { value: "to_pay", label: "Por cobrar" },
+  { value: "to_confirm", label: "Pago por confirmar" },
+  { value: "delivered", label: "Atendidas" },
+  { value: "cancelled", label: "Anuladas" },
+  { value: "all", label: "Todas" },
+]
+
+/** Las pestañas de la lista según lo que vende la tienda. */
+export const viewsOf = (services: boolean) => (services ? SERVICE_VIEWS : VIEWS)
 
 /** Los filtros de la lista que cuenta el servidor, con la misma definición que Despachos. */
 export type OrderFacet = "day" | "channel" | "origin" | "courier" | "charge"
@@ -200,6 +217,10 @@ export interface OrderRow {
   exchangeOf: string | null
   /** Su cambio o devolución con la política (el del entregado, o del que salió este pedido). */
   returnCase: { id: string; kind: CaseKind; stage: string; state: CaseState } | null
+  /** «product» o «service»: una venta de servicio no se entrega, se agenda. */
+  kind?: "product" | "service"
+  /** La cita de una venta de servicio; null en una de productos. */
+  appointment?: OrderAppointment | null
 }
 
 /** Con cuánto dijo que paga en efectivo y el vuelto que lleva quien entrega (null si no alcanza). */
@@ -361,6 +382,8 @@ export interface OrderEvent {
     | "proof_waiting"
     /** La factura de la clienta (`detail.step`: requested, changed, dropped, issued). */
     | "invoice"
+    /** Lo que pasó con la cita (`detail.step`: booked, moved, arrived, attended, no_show…). */
+    | "appointment"
   detail: Record<string, unknown>
   createdAt: string
   actorName: string | null
@@ -435,6 +458,9 @@ export interface OrderDetail {
   marginUsedCents: number
   priceExpiresAt: string | null
   priceExpired: boolean
+  /** Una venta de servicio: no se entrega, se agenda (su cita: `appointmentId`). */
+  service?: boolean
+  appointmentId?: string | null
   deliverOn: string | null
   /** Su franja (Despachos); null: sin franja. */
   slot: { start: number; end: number; label: string } | null
@@ -837,4 +863,28 @@ export function when(iso: string): string {
     hour: "numeric",
     minute: "2-digit",
   }).format(new Date(iso))
+}
+
+/**
+ * La cita de una fila de Ventas en dos partes, como `deliveryParts`: «hoy 10:30» y quién atiende.
+ * Una venta sin cita (o de productos) no tiene: «Sin cita».
+ */
+export function appointmentParts(
+  order: Pick<OrderRow, "appointment">,
+  timeZone: string,
+  now = new Date(),
+): [string, string | null] {
+  const a = order.appointment
+  if (!a) return ["Sin cita", null]
+  return [whenWords(a.startsAt, timeZone, now), a.staffName ?? null]
+}
+
+/** La cita en una sola línea: «hoy 10:30 · con Camila». */
+export const appointmentText = (
+  order: Pick<OrderRow, "appointment">,
+  timeZone: string,
+  now = new Date(),
+) => {
+  const [when, who] = appointmentParts(order, timeZone, now)
+  return who ? `${when} · con ${who}` : when
 }

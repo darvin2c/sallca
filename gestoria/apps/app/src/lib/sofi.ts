@@ -15,6 +15,7 @@ export interface TeamHours {
   days: number[]
   from: string
   to: string
+  byDay?: Record<string, { from: string; to: string }>
 }
 
 /** Lo que la tienda elige para Sofi (ADR 0234): todo se elige, nada se le escribe. */

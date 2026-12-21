@@ -285,7 +285,9 @@ afterAll(async () => {
 
 describe("los nombres de las campañas", () => {
   it("las nueve, y «Lo nuevo» con la medida de la tienda", () => {
-    expect(Object.keys(CAMPAIGN_TITLES)).toHaveLength(9)
+    // Las nueve de una tienda de productos y la de una de servicios (`rebook`).
+    expect(Object.keys(CAMPAIGN_TITLES)).toHaveLength(10)
+    expect(CAMPAIGN_TITLES.rebook).toBe("Ofrecer otra hora a quien no vino")
     expect(CAMPAIGN_TITLES.win_back).toBe("Recuperar en riesgo")
     expect(campaignTitle("new", "Talla")).toBe("Lo nuevo, en su talla")
     expect(campaignTitle("new", "Tono")).toBe("Lo nuevo, en su tono")

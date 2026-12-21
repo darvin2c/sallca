@@ -23,6 +23,7 @@ import {
   SideDockSlot,
   type StripNotice,
   SubmitButton,
+  setFormatRegion,
   submitErrorMessage,
 } from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -41,6 +42,7 @@ import {
   ArrowLeftRight,
   Banknote,
   Bot,
+  CalendarDays,
   ChartColumn,
   ChevronRight,
   CreditCard,
@@ -76,6 +78,7 @@ import { AccountChrome, StaffEntryCard, signOutAccount, useAdminAccess } from ".
 import { HelpMenuItem, StoreHelpButton } from "./help"
 import { accountToken, authClient, forgetToken, forgetUser } from "./lib/account"
 import { ApiError, api, type Me, type MyStore, type MySupportState, ROLES } from "./lib/api"
+import { isServices } from "./lib/appointments"
 import { ARGOS_KEY, type ArgosView } from "./lib/argos"
 import { cameFromList } from "./lib/back-to-list"
 import { LINK_DOMAIN } from "./lib/brand"
@@ -337,7 +340,8 @@ export function Shell({
   const { pathname } = useLocation()
   // La foto y el nombre, los de la cuenta: cambian en Mi perfil sin esperar otro token.
   const live = authClient.useSession().data?.user
-  const canDispatch = store?.permissions.includes("deliveries") ?? false
+  // En una tienda de servicios no hay entregas: no se pide su resumen.
+  const canDispatch = (store?.permissions.includes("deliveries") && !isServices(store)) ?? false
   const dispatch = useQuery({
     queryKey: ["despachos-resumen", store?.id],
     queryFn: () => api<{ missed: number }>(`/api/stores/${store?.id}/dispatch/summary`),
@@ -513,11 +517,15 @@ function BackArrow() {
   const router = useRouter()
   const { pathname } = useLocation()
   const [, , , section = "", sub] = pathname.split("/")
+  // En una tienda de servicios la lista se llama «Ventas».
+  const services = isServices(useContext(StoreContext)?.store ?? {})
   // Las conexiones (WhatsApp, Mercado Pago…) cuelgan de Integraciones, no de Ajustes.
   const parent =
     section === "settings" && sub === "integrations" && pathname.split("/").length > 5
       ? "Integraciones"
-      : PARENTS[section]
+      : section === "orders" && services
+        ? "Ventas"
+        : PARENTS[section]
   // Lo que la página ya tiene para volver (en el celular se esconde): el último paso de sus migas, que
   // es el más cercano (Integraciones, no Ajustes), o su enlace de vuelta. Sin ninguno, atrás; y si se
   // entró directo, sin historial, a la lista de arriba.
@@ -978,22 +986,35 @@ export function useStoreContext() {
  * El número de Entregas es lo que no se entregó y todavía no sale; el de Argos, lo que espera el sí
  * de quien decide.
  */
-function storeSections(store: MyStore, missed: number, argosWaiting: number): AppShellNavEntry[] {
+export function storeSections(
+  store: MyStore,
+  missed: number,
+  argosWaiting: number,
+): AppShellNavEntry[] {
   const id = store.id
   // Soporte de gestorIA solo mira: sin pedidos, clientas ni conversaciones (`sales.handle`).
   const attends = store.permissions.includes("sales.handle")
   const seesSofi = seesSection(store, sectionById("sofi"))
   const seesArgos = store.permissions.includes("reports.view")
+  // Una tienda de servicios vende horas: «Ventas» y «Agenda» en lugar de «Pedidos» y «Entregas», y
+  // sin «Vender» (la caja de lo que se entrega). Una de productos no cambia en nada.
+  const services = isServices(store)
   return [
     ...(attends ? [{ label: "Bandeja", to: `/s/${id}/inbox`, icon: MessageCircle }] : []),
     // «Vender» (la caja): cobrar y entregar en un paso, o anotar lo que se envía.
-    ...(attends &&
+    ...(!services &&
+    attends &&
     store.permissions.includes("deliveries") &&
     store.permissions.includes("payments.confirm")
       ? [{ label: "Vender", to: `/s/${id}/sell`, icon: ShoppingCart }]
       : []),
-    ...(attends ? [{ label: "Pedidos", to: `/s/${id}/orders`, icon: ReceiptText }] : []),
-    ...(store.permissions.includes("deliveries")
+    ...(attends
+      ? [{ label: services ? "Ventas" : "Pedidos", to: `/s/${id}/orders`, icon: ReceiptText }]
+      : []),
+    ...(services && attends
+      ? [{ label: "Agenda", to: `/s/${id}/agenda`, icon: CalendarDays }]
+      : []),
+    ...(!services && store.permissions.includes("deliveries")
       ? [
           {
             label: "Entregas",
@@ -1103,6 +1124,13 @@ export function StoreLayout() {
   // El color de «Tu marca» pinta la app de todo el equipo, como el de cada clínica (los tonos para
   // que se lea salen de la misma cuenta). Sin color, el naranja de gestorIA.
   const brandCss = brandColorCss(store.brandColor)
+  // Las piezas comunes (la Agenda, las fechas) escriben con el formato que se les fija: gestorIA es en
+  // español y cuenta los días con la hora de la tienda, nunca con el idioma o la zona del navegador.
+  setFormatRegion({
+    locale: store.country ? `es-${store.country}` : "es",
+    timeZone: store.timeZone,
+    country: store.country,
+  })
   return (
     <StoreContext.Provider value={{ store, meId: me.data.person.userId }}>
       {brandCss ? <style data-store-color="">{brandCss}</style> : null}

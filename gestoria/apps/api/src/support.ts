@@ -165,6 +165,7 @@ export async function supportStoresOf(
       timeZone: store.timeZone,
       country: store.country,
       brandColor: store.brandColor,
+      sells: store.sells,
       until: storeSupportAccess.expiresAt,
     })
     .from(storeSupportAccess)

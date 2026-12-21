@@ -61,6 +61,11 @@ export function choicesOf(row: AgentChoices | null | undefined): AgentChoices {
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Elige la hora")
 
+const dayRange = z.object({ from: hhmm, to: hhmm }).refine((r) => r.from < r.to, {
+  message: "La hora de cierre va después de la de apertura",
+  path: ["to"],
+})
+
 export const teamHoursInput = z
   .object({
     days: z
@@ -70,10 +75,22 @@ export const teamHoursInput = z
       .transform((days) => [...new Set(days)].sort((a, b) => a - b)),
     from: hhmm,
     to: hhmm,
+    /** Las horas de un día que no son las de siempre (un sábado corto); clave «1» a «7». */
+    byDay: z.record(z.string().regex(/^[1-7]$/), dayRange).optional(),
   })
   .refine((hours) => hours.from < hours.to, {
     message: "La hora de cierre va después de la de apertura",
     path: ["to"],
+  })
+  // Solo se guarda lo que cambia algo: un día cerrado o igual al de siempre no lleva `byDay`.
+  .transform(({ byDay, ...hours }): TeamHours => {
+    const own = Object.fromEntries(
+      Object.entries(byDay ?? {}).filter(
+        ([day, r]) =>
+          hours.days.includes(Number(day)) && (r.from !== hours.from || r.to !== hours.to),
+      ),
+    )
+    return Object.keys(own).length > 0 ? { ...hours, byDay: own } : hours
   })
 
 export const choicesInput = z.object({
@@ -228,12 +245,31 @@ export function daysWords(days: number[]): string {
   return names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`
 }
 
-export const hoursWords = (h: TeamHours) =>
-  `${daysWords(h.days)}, de ${hourWords(h.from)} a ${hourWords(h.to)}`
+/** Las horas de un día de la semana (1 = lunes … 7 = domingo); null si ese día está cerrado. */
+export function hoursOnDay(hours: TeamHours, isoDay: number): { from: string; to: string } | null {
+  if (!hours.days.includes(isoDay)) return null
+  return hours.byDay?.[String(isoDay)] ?? { from: hours.from, to: hours.to }
+}
+
+/** «lunes a viernes, de 9 a. m. a 7 p. m., y sábado, de 9 a. m. a 4 p. m.»: agrupa los días iguales. */
+export function hoursWords(h: TeamHours): string {
+  const groups: { from: string; to: string; days: number[] }[] = []
+  for (const day of [...h.days].sort((a, b) => a - b)) {
+    const r = hoursOnDay(h, day)!
+    const same = groups.find((g) => g.from === r.from && g.to === r.to)
+    if (same) same.days.push(day)
+    else groups.push({ ...r, days: [day] })
+  }
+  const parts = groups.map(
+    (g) => `${daysWords(g.days)}, de ${hourWords(g.from)} a ${hourWords(g.to)}`,
+  )
+  return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} y ${parts.at(-1)}`
+}
 
 /** El momento en que el equipo cierra ese día (para decir cuándo vuelve, visto desde ahí). */
 export function closingOf(hours: TeamHours, timeZone: string, day: string): Date {
-  const [h, m] = hours.to.split(":").map(Number) as [number, number]
+  const to = hoursOnDay(hours, weekdayOf(day) + 1)?.to ?? hours.to
+  const [h, m] = to.split(":").map(Number) as [number, number]
   return new Date(startOfDay(timeZone, day).getTime() + (h * 60 + m) * 60_000)
 }
 
@@ -260,20 +296,20 @@ export function teamNow(
   const today = dayIn(timeZone, now)
   const isoDay = (day: string) => weekdayOf(day) + 1
   const time = timeIn(timeZone, now)
-  if (hours.days.includes(isoDay(today)) && time >= hours.from && time < hours.to)
-    return { open: true, back: null }
-  const from = hourWords(hours.from)
-  if (hours.days.includes(isoDay(today)) && time < hours.from)
-    return { open: false, back: `hoy desde las ${from}` }
+  const todays = hoursOnDay(hours, isoDay(today))
+  if (todays && time >= todays.from && time < todays.to) return { open: true, back: null }
+  if (todays && time < todays.from)
+    return { open: false, back: `hoy desde las ${hourWords(todays.from)}` }
   for (let ahead = 1; ahead <= 7; ahead++) {
     const day = addDays(today, ahead)
-    if (!hours.days.includes(isoDay(day))) continue
+    const r = hoursOnDay(hours, isoDay(day))
+    if (!r) continue
     return {
       open: false,
       back:
         ahead === 1
-          ? `mañana desde las ${from}`
-          : `el ${DAY_NAMES[isoDay(day) - 1]} desde las ${from}`,
+          ? `mañana desde las ${hourWords(r.from)}`
+          : `el ${DAY_NAMES[isoDay(day) - 1]} desde las ${hourWords(r.from)}`,
     }
   }
   return { open: false, back: null }

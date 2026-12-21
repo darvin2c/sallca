@@ -1,6 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto"
 import {
+  type AppointmentCanceller,
   accountCopy,
+  appointment,
   argosBrief,
   conversation,
   conversationMessage,
@@ -212,7 +214,7 @@ export const stockReference = (order: { number: number; test: boolean }) =>
  */
 export function stockShortSql(o: string) {
   const a = sql.raw(o)
-  return sql`exists (
+  return sql`(${a}.kind = 'product' and exists (
     select 1 from (
       select l.variant_id, sum(l.quantity)::int as q from sale_order_line l
         where l.order_id = ${a}.id group by l.variant_id
@@ -224,7 +226,7 @@ export function stockShortSql(o: string) {
             or m.reference like (case when ${a}.test then 'Prueba ' else 'Pedido ' end)
               || lpad(${a}.number::text, 4, '0') || ' · %')
         group by m.variant_id
-    ) d group by d.variant_id having sum(d.q) <> 0)`
+    ) d group by d.variant_id having sum(d.q) <> 0))`
 }
 
 /**
@@ -266,7 +268,7 @@ export type OrderFilter = keyof typeof ORDER_FILTERS
 export const LINK_ACTOR = "link-de-pago"
 
 /** Lo que dice el aviso que no se envió. */
-const NOT_SENT = "Sin enviar: WhatsApp todavía no está conectado"
+export const NOT_SENT = "Sin enviar: WhatsApp todavía no está conectado"
 /** Lo que dice el aviso que la persona envió desde su celular («Avisar», decisión 4). */
 const SENT_BY_YOU = "Enviado por usted desde su WhatsApp: gestorIA no sabe si llegó"
 
@@ -676,6 +678,7 @@ export async function variantPrices(
       removedAt: productVariant.removedAt,
       productId: product.id,
       productName: product.name,
+      kind: product.kind,
       listPriceCents: product.listPriceCents,
       minPriceCents: product.minPriceCents,
       status: product.status,
@@ -784,8 +787,11 @@ export async function variantPrices(
       onHand: row.stock,
       held: held.get(row.id) ?? 0,
       stock: availableOf(row.stock, held.get(row.id) ?? 0),
-      /** Por encargo, con cupo o en preventa se vende sin stock: el pedido espera a que entre. */
-      sellsWithoutStock: sellsWithoutStock(row.status),
+      /**
+       * Por encargo, con cupo o en preventa se vende sin stock: el pedido espera a que entre. Un
+       * servicio no tiene stock: nunca está agotado ni separa nada.
+       */
+      sellsWithoutStock: row.kind === "service" || sellsWithoutStock(row.status),
       variantName: row.optionValues.join(" · ") || "Única",
       promotion: promotion?.name ?? null,
       pricing: {
@@ -1402,7 +1408,7 @@ export async function notifyCustomer(
  * confirmar («Que Sofi le avise»), de un solo lugar.
  */
 export function noticeText(
-  order: { code: string; totalCents: number; state?: OrderState },
+  order: { code: string; totalCents: number; state?: OrderState; kind?: string },
   currency: string,
   kind: Notice,
   extra: Parameters<typeof notifyCustomer>[5] = {},
@@ -1414,6 +1420,8 @@ export function noticeText(
   const rest = advance
     ? ` El resto (${formatMoney(order.totalCents - advance, currency)}) lo pagas al recibir.`
     : ""
+  // Una venta de servicio es una cita: nunca «pedido», ni «entrega», ni «cuando salga».
+  const service = order.kind === "service"
   const text: Record<Notice, string> = {
     summary: `Tu pedido ${n} quedó anotado. Total: ${total}.`,
     link: advance
@@ -1421,16 +1429,22 @@ export function noticeText(
       : `Puedes pagar tu pedido ${n} (${total}) aquí: ${extra.url ?? ""}`,
     payment_confirmed:
       extra.dueCents && extra.paidCents
-        ? `Recibimos tu pago de ${formatMoney(extra.paidCents, currency)} del pedido ${n}. Falta pagar ${formatMoney(extra.dueCents, currency)}.`
-        : order.state === "on_the_way" || order.state === "delivered"
-          ? `Recibimos tu pago del pedido ${n}. ¡Gracias!`
-          : `Recibimos tu pago del pedido ${n}. ¡Gracias! Te avisamos cuando salga.`,
+        ? `Recibimos tu pago de ${formatMoney(extra.paidCents, currency)} ${service ? `de la cita (venta ${n})` : `del pedido ${n}`}. Falta pagar ${formatMoney(extra.dueCents, currency)}.`
+        : service
+          ? `Recibimos el pago de tu cita (venta ${n}). ¡Gracias!`
+          : order.state === "on_the_way" || order.state === "delivered"
+            ? `Recibimos tu pago del pedido ${n}. ¡Gracias!`
+            : `Recibimos tu pago del pedido ${n}. ¡Gracias! Te avisamos cuando salga.`,
     payment_mismatch: `No pudimos confirmar el pago de tu pedido ${n}. ¿Puedes revisarlo y enviarnos la captura otra vez?`,
     // Al deshacer una confirmación la captura sigue ahí: no se le pide otra, solo se le dice.
     payment_review: `Estamos revisando otra vez el pago de tu pedido ${n}. Te avisamos apenas esté confirmado.`,
     on_the_way: `Tu pedido ${n} va en camino${extra.agency ? ` por ${extra.agency}` : ""}.${extra.tracking ? ` Número de envío: ${extra.tracking}.` : ""}${extra.url ? ` Sigue tu entrega: ${extra.url}` : ""}`,
     delivered: `Tu pedido ${n} fue entregado. ¡Gracias por tu compra!`,
-    cancelled: extra.text ?? `Tu pedido ${n} fue anulado. Si es un error, escríbenos.`,
+    cancelled:
+      extra.text ??
+      (service
+        ? `Tu cita (venta ${n}) fue cancelada. Si es un error, escríbenos.`
+        : `Tu pedido ${n} fue anulado. Si es un error, escríbenos.`),
     changed: extra.dueCents
       ? `Cambiamos tu pedido ${n}. Nuevo total: ${total}. Falta pagar ${formatMoney(extra.dueCents, currency)}.`
       : `Cambiamos tu pedido ${n}. Nuevo total: ${total}.`,
@@ -1924,6 +1938,10 @@ export const orderListQuery = z.object({
   /** Un repartidor (su id), «agency» o «none». */
   courier: z.union([z.uuid(), z.enum(["agency", "none"])]).optional(),
   charge: z.enum(CHARGE_OPTIONS).optional(),
+  /** Quién atiende (ventas de servicio): la persona del equipo, su id. */
+  staff: z.string().trim().max(80).optional(),
+  /** Solo ventas de productos o de servicios. */
+  kind: z.enum(["product", "service"]).optional(),
   /** El número, el nombre o el teléfono de la clienta. */
   q: z.string().trim().max(60).optional(),
 })
@@ -1979,6 +1997,10 @@ export async function listOrders(
           sql`o.test = false`,
           legacy(filter),
           search,
+          query.staff
+            ? sql`exists (select 1 from appointment a where a.order_id = o.id and a.staff_user_id = ${query.staff})`
+            : sql`true`,
+          query.kind ? sql`o.kind = ${query.kind}` : sql`true`,
           skip !== "view" && query.view ? viewSql("o", query.view, today) : sql`true`,
           ...FACETS.filter((facet) => facet !== skip && query[facet] !== undefined).map(
             (facet) => sql`${facetSql(facet, today)} = ${query[facet]}`,
@@ -2016,6 +2038,7 @@ export async function listOrders(
             /** La moneda con que nació: un anulado de antes de cambiarla sigue en la suya. */
             currency: saleOrder.currency,
             state: saleOrder.state,
+            kind: saleOrder.kind,
             channel: saleOrder.channel,
             customerName: saleOrder.customerName,
             totalCents: saleOrder.totalCents,
@@ -2077,6 +2100,25 @@ export async function listOrders(
           .orderBy(asc(orderPayment.reviewedAt))
       : []
     const balances = await balancesIn(tx, ids)
+    // De una venta de servicio: su cita (cuándo, quién atiende y cómo va).
+    const appointments = ids.length
+      ? await tx
+          .select({
+            orderId: appointment.orderId,
+            id: appointment.id,
+            state: appointment.state,
+            attendance: appointment.attendance,
+            startsAt: appointment.startsAt,
+            endsAt: appointment.endsAt,
+            place: appointment.place,
+            staffUserId: appointment.staffUserId,
+            staffName: accountCopy.name,
+          })
+          .from(appointment)
+          .innerJoin(accountCopy, eq(accountCopy.userId, appointment.staffUserId))
+          .where(inArray(appointment.orderId, ids))
+      : []
+    const appointmentBy = new Map(appointments.map(({ orderId, ...rest }) => [orderId, rest]))
     const linesBy = Map.groupBy(lines, (line) => line.orderId)
     const confirmedBy = new Map(confirmed.map((c) => [c.orderId, c]))
     // La foto del primer producto de cada pedido, si el catálogo la tiene.
@@ -2221,6 +2263,8 @@ export async function listOrders(
           toDo: toDoBy.get(row.id) ?? null,
           /** Su cambio o su devolución (el más nuevo), con su etapa; null si no tiene. */
           returnCase: caseBy.get(row.id) ?? null,
+          /** La cita de una venta de servicio; null en una de productos. */
+          appointment: appointmentBy.get(row.id) ?? null,
         }
       }),
       /** Lo de la lista de antes: cuántos hay en cada una de sus pestañas. */
@@ -2594,6 +2638,7 @@ export async function orderDetailIn(
       waiting: payments.some((p) => p.status === "to_confirm"),
       returnStage: returnStageOf(own ?? null, order.state),
       back: backOf(order.state, events),
+      service: order.kind === "service",
     },
     today,
   )
@@ -2693,7 +2738,7 @@ export async function orderDetailIn(
     /** Los pasos del camino, a lo ancho: el hecho con quién y cuándo, el que falta con quién y cuándo. */
     path: path.steps,
     /** Lo que falta, en orden: quién lo moverá y cuándo. */
-    missing: path.missing,
+    missing: order.kind === "service" ? [] : path.missing,
     /** De dónde vino: una campaña de Argos (con su motivo), Sofi o el equipo (solo información). */
     origin: originOf(
       order.createdBy,
@@ -2742,6 +2787,18 @@ export async function orderDetailIn(
     issuesInvoices: await issuesInvoicesIn(tx, storeId),
     /** Sus cambios y devoluciones con la política (o el caso del que salió este pedido). */
     cases: cases.map(({ exchange: _, ...c }) => c),
+    /** Es la venta de un servicio: la app muestra la cita en lugar de la entrega. */
+    service: order.kind === "service",
+    /** La cita de una venta de servicio (su detalle: `GET appointments/:id`); null en productos. */
+    appointmentId:
+      order.kind === "service"
+        ? ((
+            await tx
+              .select({ id: appointment.id })
+              .from(appointment)
+              .where(and(eq(appointment.orderId, order.id), eq(appointment.storeId, storeId)))
+          )[0]?.id ?? null)
+        : null,
     /** Lo armó Sofi en la conversación. */
     bySofi: order.createdBy === SOFI_ACTOR,
     /** La tienda conectó su link de pago: se puede ofrecer «Link de pago». */
@@ -3031,6 +3088,19 @@ export function notForTest(order: Pick<OrderRow, "test">) {
     )
 }
 
+/**
+ * La venta de un servicio se agenda, no se entrega: no sale, no se empaca, no se reparte ni se
+ * mueve de día como una entrega (su hora se cambia en la cita, `appointments.ts`).
+ */
+export function notForService(order: Pick<OrderRow, "kind" | "code">) {
+  if (order.kind === "service")
+    throw new StoreError(
+      409,
+      "SERVICE_ORDER",
+      `La venta ${order.code} es de un servicio: no se entrega. Cambia su hora desde la cita.`,
+    )
+}
+
 async function setState(tx: Db, order: OrderRow, state: OrderState, extra: Partial<OrderRow> = {}) {
   await tx
     .update(saleOrder)
@@ -3060,8 +3130,8 @@ async function saleLines(tx: Db, orderId: string) {
  * dinero ya llegó; queda «falta stock» y se descuenta al salir. Devuelve si se descontó.
  */
 export async function trySale(tx: Db, order: OrderRow, actor: string): Promise<boolean> {
-  // Un pedido de prueba (de «Probar a Sofi») no mueve el stock.
-  if (order.test) return true
+  // Un pedido de prueba (de «Probar a Sofi») no mueve el stock; la venta de un servicio, tampoco.
+  if (order.test || order.kind === "service") return true
   const lines = await saleLines(tx, order.id)
   try {
     await tx.transaction((sp) =>
@@ -3088,7 +3158,7 @@ async function holdsNowIn(tx: Db, order: Pick<OrderRow, "id">, now: Date): Promi
 
 /** Al salir (o entregar sin salir), el stock tiene que alcanzar: lo que no hay no sale. */
 async function mustSale(tx: Db, order: OrderRow, actor: string) {
-  if (order.test) return
+  if (order.test || order.kind === "service") return
   const lines = await saleLines(tx, order.id)
   try {
     await recordSale(tx, order.storeId, actor, stockReference(order), lines)
@@ -3870,6 +3940,7 @@ export async function markShipped(
   return run(async (tx) => {
     const order = await lockOrder(tx, storeId, orderId)
     notForTest(order)
+    notForService(order)
     if (order.state !== "to_ship") throw stateError(order)
     const shipping = shippingOf(order, input)
     // Por agencia no se cobra al recibir (lienzo de pasarelas, decisión 32): sin el total pagado y
@@ -4009,12 +4080,23 @@ export async function markDeliveredIn(
   input: Omit<z.infer<typeof deliverInput>, "notify"> & { notify?: boolean },
   voucher: { photo: Uint8Array; type: PhotoType } | null,
   files: Storage | null,
-  { notify = true }: { notify?: boolean } = {},
+  {
+    notify = true,
+    attending = false,
+  }: {
+    notify?: boolean
+    /** Solo «Atendida» (`markAttended`) cierra la venta de un servicio; ninguna entrega lo hace. */
+    attending?: boolean
+  } = {},
 ) {
   {
     const order = await lockOrder(tx, storeId, orderId)
     notForTest(order)
-    if (order.state !== "to_ship" && order.state !== "on_the_way") throw stateError(order)
+    if (!attending) notForService(order)
+    // Quien iba a pagar antes (Yape, un adelanto) puede pagar en el local: abajo se exige el total.
+    const payingNow = attending && (order.state === "to_pay" || order.state === "to_confirm")
+    if (order.state !== "to_ship" && order.state !== "on_the_way" && !payingNow)
+      throw stateError(order)
     const { dueCents, pendingCents } = await balanceIn(tx, order)
     const { currency } = await storeRow(tx, storeId)
     if (pendingCents > 0)
@@ -4267,6 +4349,7 @@ export async function changeOrderIn(
 ) {
   await lockOrderNumbers(tx, storeId)
   const order = await lockOrder(tx, storeId, orderId)
+  notForService(order)
   if (!NOT_SHIPPED.includes(order.state)) throw notShippedError(order)
   // Lo que volvió a la tienda: con otro día, sale otra vez (como «Pasar a…»).
   const wasBack = backOf(order.state, await tripEventsIn(tx, orderId))
@@ -4771,6 +4854,7 @@ export async function markMissed(
   return run(async (tx) => {
     const order = await lockOrder(tx, storeId, orderId)
     notForTest(order)
+    notForService(order)
     if (order.state !== "on_the_way" && order.state !== "to_ship") throw stateError(order)
     // Lo que ya vuelve (o ya volvió) a la tienda no se marca otra vez: se pasa a otro día o se anula.
     const trail = await tripEventsIn(tx, orderId)
@@ -4986,6 +5070,7 @@ export async function rescheduleIn(
 ) {
   const order = await lockOrder(tx, storeId, orderId)
   notForTest(order)
+  notForService(order)
   if (!NOT_SHIPPED.includes(order.state)) throw notShippedError(order)
   const move = await movedTo(tx, order, actorUserId, input)
   if (order.deliverOn === input.deliverOn && Object.keys(move.detail).length === 0)
@@ -5130,6 +5215,7 @@ export async function assignCourier(
   return inStore(appDb, person, storeId, "deliveries", async (tx) => {
     const order = await lockOrder(tx, storeId, orderId)
     notForTest(order)
+    notForService(order)
     if (!OPEN.includes(order.state)) throw stateError(order)
     const move = await movedTo(tx, order, person.userId, { courier: input.courier })
     if (!move.detail.courier)
@@ -5164,6 +5250,7 @@ export async function setShipping(
   return run(async (tx) => {
     const order = await lockOrder(tx, storeId, orderId)
     notForTest(order)
+    notForService(order)
     if (order.state !== "to_ship" && order.state !== "on_the_way") throw stateError(order)
     const shipping = shippingOf(order, input)
     if (shipping.agency === order.agency && shipping.tracking === order.tracking)
@@ -5203,6 +5290,7 @@ export function packedText(
 export async function packOrder(appDb: Db, person: Person, storeId: string, orderId: string) {
   return inStore(appDb, person, storeId, "deliveries", async (tx) => {
     const order = await lockOrder(tx, storeId, orderId)
+    notForService(order)
     if (order.state !== "to_ship") throw stateError(order)
     if (order.packedAt)
       throw new StoreError(
@@ -5231,6 +5319,7 @@ export async function packOrder(appDb: Db, person: Person, storeId: string, orde
 export async function unpackOrder(appDb: Db, person: Person, storeId: string, orderId: string) {
   return inStore(appDb, person, storeId, "deliveries", async (tx) => {
     const order = await lockOrder(tx, storeId, orderId)
+    notForService(order)
     if (order.state !== "to_ship") throw stateError(order)
     if (!order.packedAt)
       throw new StoreError(
@@ -5324,11 +5413,12 @@ function cancelRefundText(
   plan: { keptCents: number; refundCents: number },
   refunded: { methodName: string } | null,
   currency: string,
+  service = false,
 ): string {
   const money = (cents: number) => formatMoney(cents, currency)
   const kept =
     plan.keptCents > 0
-      ? ` De tu adelanto, la tienda se queda ${money(plan.keptCents)} según sus condiciones de entrega.`
+      ? ` De tu adelanto, la tienda se queda ${money(plan.keptCents)} según sus condiciones ${service ? "de la cita" : "de entrega"}.`
       : ""
   if (plan.refundCents <= 0) return kept
   return refunded
@@ -5366,6 +5456,7 @@ export async function cancelPreview(
               plan,
               input.methodName ? { methodName: input.methodName } : null,
               currency,
+              order.kind === "service",
             )
           : base,
     }
@@ -5419,6 +5510,8 @@ export async function cancelOrderIn(
      * anula entera. Lo comprueba quien lo pide; aquí solo deja pasar lo entregado.
      */
     counterUndo?: boolean
+    /** La venta de un servicio: quién anuló su cita (por omisión, el negocio; si es automático, otro). */
+    appointmentCancelledBy?: AppointmentCanceller
   },
 ) {
   const order = await lockOrder(tx, storeId, orderId)
@@ -5457,6 +5550,21 @@ export async function cancelOrderIn(
     cancelReason: reason,
     ...(plan.keptCents > 0 ? { keptCents: plan.keptCents } : {}),
   })
+  // La venta de un servicio lleva su cita: al anularla, la hora queda libre (cualquier camino que
+  // anule, también lo automático de lo separado que venció).
+  if (order.kind === "service")
+    await tx
+      .update(appointment)
+      .set({
+        state: "cancelled",
+        cancelReason: reason,
+        cancelledBy: options.appointmentCancelledBy ?? (options.auto ? "other" : "business"),
+        version: sql`${appointment.version} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(eq(appointment.orderId, orderId), inArray(appointment.state, ["scheduled", "no_show"])),
+      )
   const { currency } = await storeRow(tx, storeId)
   await logEvent(tx, storeId, orderId, actorUserId, "cancelled", {
     reason: reason,
@@ -5479,7 +5587,9 @@ export async function cancelOrderIn(
     await notifyCustomer(tx, order, actorUserId, currency, "cancelled", {
       ...(plan.paidCents > 0
         ? {
-            text: noticeText(order, currency, "cancelled") + cancelRefundText(plan, done, currency),
+            text:
+              noticeText(order, currency, "cancelled") +
+              cancelRefundText(plan, done, currency, order.kind === "service"),
           }
         : {}),
     })

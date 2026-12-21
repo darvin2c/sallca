@@ -38,6 +38,40 @@ import {
 } from "./argos-view.js"
 import { collectPendingRests } from "./automations.js"
 import {
+  addBlock,
+  agenda,
+  agendaQuery,
+  attendInput,
+  appointmentDetail,
+  availability,
+  availabilityQuery,
+  blockInput,
+  blocks,
+  bookAppointment,
+  bookInput,
+  cancelAppointment,
+  cancelAppointmentInput,
+  changeService,
+  confirmAttendance,
+  createService,
+  listServices,
+  markArrived,
+  markAttended,
+  markNoShow,
+  memberScheduleInput,
+  moveAppointment,
+  moveInput,
+  orderOfAppointment,
+  rangeQuery,
+  removeBlock,
+  scheduleInput,
+  scheduleSettings,
+  serviceInput,
+  servicePatch,
+  setMemberSchedule,
+  setScheduleSettings,
+} from "./appointments.js"
+import {
   brandInput,
   checkAvailableLinkName,
   checkLinkName,
@@ -3362,6 +3396,116 @@ export function createApp(deps: AppDeps) {
     const input = await bodyOf(c, cancelInput)
     const { id, orderId } = c.req.param()
     return c.json({ order: await cancelOrder(deps.appDb, c.get("person"), id, orderId, input) })
+  })
+
+  // Servicios con agenda: horario, servicios del catálogo, horas libres y citas. Cada operación es
+  // la de `appointments.ts`; las rutas solo la piden. El dinero (anular una cita pagada) pasa por
+  // la misma anulación del pedido.
+  const dayRange = (c: Context) => rangeQuery.parse(c.req.query())
+  app.get("/api/stores/:id/schedule", async (c) =>
+    c.json(await scheduleSettings(deps.appDb, c.get("person"), c.req.param("id"))),
+  )
+  app.patch("/api/stores/:id/schedule", async (c) => {
+    const input = await bodyOf(c, scheduleInput)
+    return c.json(await setScheduleSettings(deps.appDb, c.get("person"), c.req.param("id"), input))
+  })
+  app.patch("/api/stores/:id/team/:userId/schedule", async (c) => {
+    const input = await bodyOf(c, memberScheduleInput)
+    const { id, userId } = c.req.param()
+    return c.json(await setMemberSchedule(deps.appDb, c.get("person"), id, userId, input))
+  })
+  app.get("/api/stores/:id/schedule/blocks", async (c) =>
+    c.json({
+      blocks: await blocks(deps.appDb, c.get("person"), c.req.param("id"), dayRange(c)),
+    }),
+  )
+  app.post("/api/stores/:id/schedule/blocks", async (c) => {
+    const input = await bodyOf(c, blockInput)
+    return c.json(await addBlock(deps.appDb, c.get("person"), c.req.param("id"), input), 201)
+  })
+  app.delete("/api/stores/:id/schedule/blocks/:blockId", async (c) => {
+    const { id, blockId } = c.req.param()
+    await removeBlock(deps.appDb, c.get("person"), id, blockId)
+    return c.body(null, 204)
+  })
+  app.get("/api/stores/:id/services", async (c) =>
+    c.json({ services: await listServices(deps.appDb, c.get("person"), c.req.param("id")) }),
+  )
+  app.post("/api/stores/:id/services", async (c) => {
+    const input = await bodyOf(c, serviceInput)
+    return c.json(await createService(deps.appDb, c.get("person"), c.req.param("id"), input), 201)
+  })
+  app.patch("/api/stores/:id/services/:productId", async (c) => {
+    const input = await bodyOf(c, servicePatch)
+    const { id, productId } = c.req.param()
+    return c.json(await changeService(deps.appDb, c.get("person"), id, productId, input))
+  })
+  app.get("/api/stores/:id/availability", async (c) => {
+    c.header("Cache-Control", "no-store")
+    const query = availabilityQuery.parse(c.req.query())
+    return c.json(await availability(deps.appDb, c.get("person"), c.req.param("id"), query))
+  })
+  app.get("/api/stores/:id/agenda", async (c) => {
+    c.header("Cache-Control", "no-store")
+    const query = agendaQuery.parse(c.req.query())
+    return c.json(await agenda(deps.appDb, c.get("person"), c.req.param("id"), query))
+  })
+  app.post("/api/stores/:id/appointments", async (c) => {
+    const input = await bodyOf(c, bookInput)
+    return c.json(
+      { appointment: await bookAppointment(deps.appDb, c.get("person"), c.req.param("id"), input) },
+      201,
+    )
+  })
+  app.get("/api/stores/:id/appointments/:appointmentId", async (c) => {
+    const { id, appointmentId } = c.req.param()
+    return c.json({
+      appointment: await appointmentDetail(deps.appDb, c.get("person"), id, appointmentId),
+    })
+  })
+  app.post("/api/stores/:id/appointments/:appointmentId/move", async (c) => {
+    const input = await bodyOf(c, moveInput)
+    const { id, appointmentId } = c.req.param()
+    return c.json({
+      appointment: await moveAppointment(deps.appDb, c.get("person"), id, appointmentId, input),
+    })
+  })
+  // Anular la cita con dinero: la misma vista previa y la misma anulación del pedido.
+  app.post("/api/stores/:id/appointments/:appointmentId/cancel/preview", async (c) => {
+    const input = await bodyOf(c, cancelPreviewInput)
+    const { id, appointmentId } = c.req.param()
+    const orderId = await orderOfAppointment(deps.appDb, c.get("person"), id, appointmentId)
+    return c.json(await cancelPreview(deps.appDb, c.get("person"), id, orderId, input))
+  })
+  app.post("/api/stores/:id/appointments/:appointmentId/cancel", async (c) => {
+    const input = await bodyOf(c, cancelAppointmentInput)
+    const { id, appointmentId } = c.req.param()
+    return c.json({
+      appointment: await cancelAppointment(deps.appDb, c.get("person"), id, appointmentId, input),
+    })
+  })
+  app.post("/api/stores/:id/appointments/:appointmentId/arrived", async (c) => {
+    const { id, appointmentId } = c.req.param()
+    return c.json({
+      appointment: await markArrived(deps.appDb, c.get("person"), id, appointmentId),
+    })
+  })
+  app.post("/api/stores/:id/appointments/:appointmentId/attended", async (c) => {
+    const input = await optionalBodyOf(c, attendInput)
+    const { id, appointmentId } = c.req.param()
+    return c.json({
+      appointment: await markAttended(deps.appDb, c.get("person"), id, appointmentId, input),
+    })
+  })
+  app.post("/api/stores/:id/appointments/:appointmentId/no-show", async (c) => {
+    const { id, appointmentId } = c.req.param()
+    return c.json({ appointment: await markNoShow(deps.appDb, c.get("person"), id, appointmentId) })
+  })
+  app.post("/api/stores/:id/appointments/:appointmentId/confirm", async (c) => {
+    const { id, appointmentId } = c.req.param()
+    return c.json({
+      appointment: await confirmAttendance(deps.appDb, c.get("person"), id, appointmentId),
+    })
   })
 
   // Despachos (lienzo de Despachos): el día o su semana con sus filtros, contados aquí; lo que

@@ -279,6 +279,7 @@ const FOLLOW_WORDS: Record<FollowUp, string> = {
   wake_up: "despertar a las dormidas",
   new: "contar lo nuevo en su medida",
   clearance: "contar la liquidación a las que buscan precio",
+  rebook: "ofrecer otra hora a quien no vino",
 }
 
 /**

@@ -76,6 +76,7 @@ import { DoorBlock, PickupBlock } from "./door"
 import { InvoiceBlock } from "./invoice"
 import { Balance, Cart, Customer, Origin, showBalance, stamp, TestOrderBody } from "./parts"
 import { CaseBlocks, CaseFollowOf, useFollowCase } from "./return-case"
+import { CitaSteps, ServiceFooter, ServiceSection, useServiceOrder } from "./service"
 import { TaxOrder } from "./tax"
 import { TopicPanel, useTopic } from "./topic"
 
@@ -658,9 +659,12 @@ function CorrectionsMenu({
   corrections,
   onPick,
   onNoShow,
+  extra = [],
 }: {
   order: OrderDetail
   corrections: Correction[]
+  /** Lo de una venta de servicio: «Cancelar cita» y «No vino». */
+  extra?: { label: string; onSelect: () => void }[]
   onPick: (action: OrderAction) => void
   /** «Kevin no viene hoy»: el repartidor de esta entrega de hoy no vino (decisión 20). */
   onNoShow?: () => void
@@ -682,6 +686,11 @@ function CorrectionsMenu({
         <MoreHorizontal aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
+        {extra.map((item) => (
+          <DropdownMenuItem key={item.label} className="min-h-11" onClick={item.onSelect}>
+            {item.label}
+          </DropdownMenuItem>
+        ))}
         {corrections.map((c) => (
           <DropdownMenuItem key={c.action} className="min-h-11" onClick={() => onPick(c.action)}>
             {c.label}
@@ -794,7 +803,7 @@ function PanelHeader({ order }: { order: OrderDetail }) {
             {more > 0 ? ` · +${more}` : ""}
           </p>
         ) : null}
-        <StepBadge step={order.step} />
+        <StepBadge step={order.step} service={order.service === true} />
       </div>
     </header>
   )
@@ -1101,6 +1110,8 @@ export function useOrderPanel({
   const order = detail.data
   const m = (cents: number) => money(cents, order?.currency ?? store.currency)
   const task = order?.toDo ? taskOf(order.toDo, m, storeToday(store.timeZone)) : null
+  // Una venta de servicio: la cita en lugar de la entrega (`order/service.tsx`).
+  const svc = useServiceOrder(order)
   // El reclamo que toca se decide al abrir: al terminarlo, el cajón sigue en eso aunque el pedido
   // ya no tenga nada que hacer, y dice cómo quedó.
   const openedWith = useRef<{ topic?: string } | null>(null)
@@ -1143,8 +1154,9 @@ export function useOrderPanel({
   // Lo que le toca a quien mira se dice siempre, aunque se haya abierto otra acción (del ⋯). Al
   // soltar una entrega, lo que toca es pasarla a donde se soltó.
   const dropped = Boolean(destination) && action === "reschedule"
-  const person = Boolean(task) || dropped
-  const follow = order ? followText(order, followCase) : null
+  const svcTask = task ? null : svc.task
+  const person = Boolean(task) || Boolean(svcTask) || dropped
+  const follow = svc.service ? svc.follow : order ? followText(order, followCase) : null
   void returned
 
   let body: ReactNode = null
@@ -1156,24 +1168,33 @@ export function useOrderPanel({
     body = (
       <div className="flex flex-col gap-5">
         {/* Los pasos, arriba (lienzo de la Bandeja): en qué va el pedido antes de lo que toca. */}
-        <ComoVa order={order} />
+        {!svc.service ? (
+          <ComoVa order={order} />
+        ) : svc.appointment ? (
+          <CitaSteps appointment={svc.appointment} />
+        ) : null}
         {/* Con su acción abierta en la caja de al lado, «Te toca» no se repite aquí. */}
         {action ? null : (
           <TeToca
             ref={nowBox}
             label={person ? "Te toca" : (follow?.label ?? "Sigue solo")}
             person={person}
-            text={task ? task.text : (follow?.text ?? "")}
+            text={task ? task.text : svcTask ? svcTask.text : (follow?.text ?? "")}
             // Con esa acción ya abierta en su caja, el botón no se repite.
-            button={task?.action && task.action !== action ? task.button : null}
+            button={
+              task?.action && task.action !== action ? task.button : svcTask ? svcTask.button : null
+            }
             onOpen={() => {
               setOrderFront(false)
               if (task?.action)
                 drawer.switchTo(orderId, task.action, order.toDo ? extraOf(order.toDo) : {})
+              else if (svcTask?.action === "confirm") drawer.switchTo(orderId, "confirm")
+              else if (svcTask && svc.appointment) svc.actions.open(svcTask.action, svc.appointment)
             }}
             menu={
               <CorrectionsMenu
                 order={order}
+                extra={svc.menu}
                 corrections={menuCorrectionsOf(corrections, task?.action)}
                 onPick={(next) => {
                   setOrderFront(false)
@@ -1196,21 +1217,29 @@ export function useOrderPanel({
         )}
         {/* «Pedido», en su tarjeta como en el lienzo de la Bandeja: en qué paso va, lo que lleva
             y cuánto es, cuándo y cómo llega; lo demás, plegado debajo. */}
-        <section aria-label="Pedido" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-heading text-base font-semibold">Pedido {order.number}</h3>
-            <StepBadge step={order.step} />
-          </div>
-          <Cart order={order} bare />
-          <div className="border-t pt-3">
-            <PanelFacts
-              order={order}
-              // «Cambiar el día» se abre desde «Te toca» o su ⋯: aquí no se repite.
-              onMove={null}
-            />
-          </div>
-        </section>
+        {svc.service ? (
+          <ServiceSection order={order} svc={svc} />
+        ) : (
+          <section
+            aria-label="Pedido"
+            className="flex flex-col gap-3 rounded-2xl border bg-card p-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-heading text-base font-semibold">Pedido {order.number}</h3>
+              <StepBadge step={order.step} />
+            </div>
+            <Cart order={order} bare />
+            <div className="border-t pt-3">
+              <PanelFacts
+                order={order}
+                // «Cambiar el día» se abre desde «Te toca» o su ⋯: aquí no se repite.
+                onMove={null}
+              />
+            </div>
+          </section>
+        )}
         <OrderSide order={order} />
+        {svc.actions.sheet}
       </div>
     )
   }
@@ -1268,7 +1297,13 @@ export function useOrderPanel({
   const footer =
     order && !order.test ? (
       <div className="flex w-full flex-wrap gap-2 [&>*]:min-h-11 [&>*]:flex-1">
-        {inChat ? <OpenDispatch order={order} /> : <OpenChat order={order} />}
+        {svc.service ? (
+          <ServiceFooter svc={svc}>{inChat ? null : <OpenChat order={order} />}</ServiceFooter>
+        ) : inChat ? (
+          <OpenDispatch order={order} />
+        ) : (
+          <OpenChat order={order} />
+        )}
         {corrections.some((c) => c.action === "change") ? (
           <Button variant="outline" onClick={() => drawer.switchTo(orderId, "change")}>
             <Pencil aria-hidden />
@@ -1349,9 +1384,11 @@ function ActionSheet({
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium">
-          Pedido {order.number} · {order.customerName}
+          {order.service ? "Venta" : "Pedido"} {order.number} · {order.customerName}
         </span>
-        <span className="text-xs text-muted-foreground">Ver el pedido</span>
+        <span className="text-xs text-muted-foreground">
+          {order.service ? "Ver la venta" : "Ver el pedido"}
+        </span>
       </span>
       <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </button>
@@ -1480,7 +1517,11 @@ function OrderDrawerBody({
         dock={beside}
         // Con su acción al lado, el mismo ancho que en Etapas y el Mapa.
         size={beside || (floating && panel.sheet) ? "md" : "lg"}
-        title={panel.order ? `Pedido ${panel.order.number}` : "Pedido"}
+        title={
+          panel.order
+            ? `${panel.order.service ? "Venta" : "Pedido"} ${panel.order.number}`
+            : "Pedido"
+        }
         isLoading={panel.detail.isPending}
         isDirty={panel.dirty}
         onClose={() => panel.closeOrder(props.onClose)}
@@ -1511,7 +1552,9 @@ function OrderSide({ order }: { order: OrderDetail }) {
   return (
     <Collapsible className="border-t pt-2">
       <CollapsibleTrigger className="group flex min-h-11 w-full items-center justify-between gap-2 text-sm font-medium">
-        Más del pedido: cobro en la puerta, pagos, factura y clienta
+        {order.service
+          ? "Más de la venta: pagos, factura y clienta"
+          : "Más del pedido: cobro en la puerta, pagos, factura y clienta"}
         <ChevronDown
           aria-hidden
           className="size-4 shrink-0 transition-transform group-data-[panel-open]:rotate-180"
@@ -1520,9 +1563,9 @@ function OrderSide({ order }: { order: OrderDetail }) {
       <CollapsibleContent>
         <div className="flex flex-col gap-4 pt-2">
           {/* Lo de la puerta: el pago al recibir, o lo que pasó si no se entregó. */}
-          <PickupBlock order={order} />
-          <DoorBlock order={order} />
-          <CaseBlocks order={order} />
+          {order.service ? null : <PickupBlock order={order} />}
+          {order.service ? null : <DoorBlock order={order} />}
+          {order.service ? null : <CaseBlocks order={order} />}
           {showBalance(order) ? (
             <Balance
               order={order}
@@ -1540,7 +1583,7 @@ function OrderSide({ order }: { order: OrderDetail }) {
             params={{ id: store.id, orderId: order.id }}
             className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
           >
-            Abrir en Pedidos
+            {order.service ? "Abrir en Ventas" : "Abrir en Pedidos"}
             <ExternalLink aria-hidden className="size-4" />
           </Link>
         </div>

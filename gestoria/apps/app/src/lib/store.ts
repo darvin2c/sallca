@@ -168,6 +168,9 @@ export interface CatalogItem {
   /** El precio de venta de hoy, desde (con su promoción, el que da Sofi); nulo si no se vende. */
   saleFromCents: number | null
   photoId: string | null
+  kind: "product" | "service"
+  /** Lo que dura un servicio, en minutos; nulo en un producto. */
+  durationMinutes: number | null
   /** De cuánto a cuánto cuestan sus variantes, del kardex; solo con `costs.view`. */
   cost: { fromCents: number; toCents: number } | null
 }

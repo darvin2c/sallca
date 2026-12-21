@@ -203,3 +203,90 @@ export async function writeCart(
     return unavailable()
   }
 }
+
+/** Las horas libres de un servicio: sin cuenta ni clave, solo lo que la API da a cualquiera. */
+export async function readAvailability(
+  context: Context,
+  local: boolean,
+  send: typeof fetch = fetch,
+): Promise<Response> {
+  send = withVisitor(send, context.request)
+  const link = storeOf(context.url.hostname, local)
+  if (!link) return failed(404, "NOT_FOUND", "No encontramos esa tienda.")
+  const query = new URLSearchParams()
+  for (const name of ["productId", "from", "to", "staff"]) {
+    const value = context.url.searchParams.get(name)
+    if (value) query.set(name, value.slice(0, 80))
+  }
+  try {
+    const { response, data } = await call(
+      `/public/stores/${link}/availability?${query}`,
+      { headers: { Accept: "application/json" } },
+      send,
+    )
+    return reply(response.status, data)
+  } catch {
+    return unavailable()
+  }
+}
+
+/**
+ * Agendar la cita de este navegador, o de la sesión de su chat de WhatsApp (la misma cita que por
+ * allá). Sin carrito todavía, se abre uno aquí: la clave queda en la cookie, nunca en la página.
+ */
+export async function bookAppointment(
+  context: Context,
+  local: boolean,
+  send: typeof fetch = fetch,
+): Promise<Response> {
+  send = withVisitor(send, context.request)
+  const link = storeOf(context.url.hostname, local)
+  if (!link) return failed(404, "NOT_FOUND", "No encontramos esa tienda.")
+  if (context.request.headers.get("origin") !== context.url.origin)
+    return failed(403, "FORBIDDEN", "Agenda desde la web de la tienda.")
+  if (!context.request.headers.get("content-type")?.startsWith("application/json"))
+    return failed(415, "VALIDATION_ERROR", "La cita no se pudo leer")
+  const body = await context.request.text()
+  if (body.length > MAX_BODY) return failed(413, "VALIDATION_ERROR", "La cita es demasiado grande")
+  const session = readSession(context, local)
+  let held = session ? chatCart(session) : readHeldCart(context, local)
+  try {
+    if (!held) {
+      const made = await call(
+        `/public/stores/${link}/carts`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        },
+        send,
+      )
+      const key = made.data.key
+      if (!made.response.ok || !key || !made.data.cart || !cartKeyOf(`${made.data.cart.id}.${key}`))
+        return made.response.ok ? unavailable() : reply(made.response.status, made.data)
+      held = { id: made.data.cart.id, key }
+      save(context, held, local)
+    }
+    const { response, data } = await call(
+      `/public/stores/${link}/carts/${held.id}/appointments`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${held.key}` },
+        body,
+      },
+      send,
+    )
+    if (session && response.status === 401) {
+      dropSession(context, local)
+      return failed(
+        409,
+        "CART_CHANGED",
+        "Tu enlace de WhatsApp venció. Abre el último que te mandó Sofi para agendar desde tu chat.",
+      )
+    }
+    if (response.ok && !session) save(context, held, local)
+    return reply(response.status, data)
+  } catch {
+    return unavailable()
+  }
+}

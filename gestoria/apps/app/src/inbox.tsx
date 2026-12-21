@@ -1,13 +1,13 @@
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   Avatar,
   AvatarBadge,
   AvatarFallback,
   Button,
   cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
@@ -52,6 +52,7 @@ import {
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { orderChannelOf } from "./customer-sections"
 import { StorePending, useStorePending } from "./home"
+import { AppointmentColumn, AppointmentSheet, BookColumn } from "./inbox-appointment"
 import { AnnotateCartContext, CartCaja, type CartToAnnotate } from "./inbox-cart"
 import {
   ChannelIcon,
@@ -79,6 +80,7 @@ import { CustomerPanel } from "./inbox-side"
 import { messageDomId, PaymentBesideContext, Thread, type ThreadMark } from "./inbox-thread"
 import { actionName, CHAT_SHORTCUTS, SELL } from "./lib/action-words"
 import { api } from "./lib/api"
+import { isServices } from "./lib/appointments"
 import { dispatchSearch } from "./lib/dispatch"
 import { fillHeight } from "./lib/fill-height"
 import { taskOf } from "./lib/my-turn"
@@ -214,8 +216,12 @@ function Inbox() {
   // Abierto en el teléfono: un chat o «Tu tienda» ocupan la pantalla.
   const opened = Boolean(chat) || selected === STORE_ROW
   // «+ Nueva venta»: la caja «Vender», para quien entrega y confirma pagos (como su entrada de antes).
+  // En una tienda de servicios no hay caja de «Vender»: se agenda una cita.
+  const services = isServices(store)
   const sells =
-    store.permissions.includes("deliveries") && store.permissions.includes("payments.confirm")
+    !services &&
+    store.permissions.includes("deliveries") &&
+    store.permissions.includes("payments.confirm")
   const attachment = chat && files[chat.id]
   const refresh = async (chatId: string) => {
     await Promise.all([
@@ -672,7 +678,11 @@ function Inbox() {
           : []),
       ]
     : []
-  const sideTitle = chat?.name ? `Ficha de ${chat.name.split(" ")[0]}` : "Clienta y pedido"
+  const sideTitle = chat?.name
+    ? `Ficha de ${chat.name.split(" ")[0]}`
+    : services
+      ? "Clienta y cita"
+      : "Clienta y pedido"
   const chatsColumn = (
     <aside
       aria-label="Chats"
@@ -693,7 +703,7 @@ function Inbox() {
             <InputGroupInput
               type="search"
               aria-label="Buscar chats"
-              placeholder="Buscar cliente o pedido"
+              placeholder={services ? "Buscar cliente o venta" : "Buscar cliente o pedido"}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -851,7 +861,7 @@ function Inbox() {
             }
           >
             <ChevronLeft aria-hidden />
-            Volver a {backTo.name}
+            Volver a {services && raw.from === "orders" ? "Ventas" : backTo.name}
             {backWords ? (
               <span className="font-normal text-muted-foreground"> · {backWords}</span>
             ) : null}
@@ -934,7 +944,7 @@ function Inbox() {
             <PanelRight className="size-4" aria-hidden />
             {/* En el teléfono, corto y a la vista: ahí están su pedido, sus pasos y su ficha. */}
             <span aria-hidden className="sm:hidden">
-              {chat.order ? "Pedido" : "Ficha"}
+              {services ? "Cita" : chat.order ? "Pedido" : "Ficha"}
             </span>
             <span className="max-sm:sr-only">{sideTitle}</span>
           </Button>
@@ -942,12 +952,23 @@ function Inbox() {
         {chat.closedAt ? null : (
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button variant="ghost" size="icon" className="phone-only size-11" aria-label="Más del chat" />}
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="phone-only size-11"
+                  aria-label="Más del chat"
+                />
+              }
             >
               <EllipsisVertical className="size-5" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem className="min-h-11" disabled={action.isPending} onClick={() => action.mutate({ chatId: chat.id, action: "close" })}>
+              <DropdownMenuItem
+                className="min-h-11"
+                disabled={action.isPending}
+                onClick={() => action.mutate({ chatId: chat.id, action: "close" })}
+              >
                 Cerrar chat
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -983,6 +1004,7 @@ function Inbox() {
               error={thread.error}
               retry={() => void thread.refetch()}
               marks={marks}
+              services={store.sells === "services"}
             />
           </PaymentBesideContext.Provider>
         </AnnotateCartContext.Provider>
@@ -1221,6 +1243,8 @@ function Inbox() {
   const shownOrderId = urlOrder ?? chat?.order?.id ?? null
   // Sin chat (en «Tu tienda»), el pedido que se abrió también se ve: un reclamo, un aviso de la tienda.
   const showOrder = Boolean(shownOrderId && sideTab === "order" && (chat || urlOrder))
+  // Una clienta de una tienda de servicios sin cita: su pestaña «Cita» ofrece «Agendar cita».
+  const showBook = Boolean(services && chat && !shownOrderId && sideTab === "order")
   const customerSide = (
     <ScrollArea className="min-h-0 flex-1">
       <div className={cn("p-4", desktop && "mt-3 mr-3 rounded-2xl border bg-card")}>
@@ -1233,15 +1257,18 @@ function Inbox() {
     </ScrollArea>
   )
   const sideTabs =
-    chat && shownOrderId ? (
+    chat && (shownOrderId || services) ? (
       <Tabs
         value={sideTab}
         onValueChange={(next) => setSideTab(next as "order" | "customer")}
         className={desktop ? "" : "border-b p-2"}
       >
-        <TabsList aria-label="Pedido y clienta" className="grid w-full grid-cols-2 content-center">
+        <TabsList
+          aria-label={services ? "Cita y clienta" : "Pedido y clienta"}
+          className="grid w-full grid-cols-2 content-center"
+        >
           <TabsTrigger value="order" className="touch:min-h-11">
-            Pedido
+            {services ? "Cita" : "Pedido"}
           </TabsTrigger>
           <TabsTrigger value="customer" className="touch:min-h-11">
             Clienta
@@ -1250,10 +1277,19 @@ function Inbox() {
       </Tabs>
     ) : null
   const sideColumn = (
-    <aside aria-label="Clienta y pedido" className="flex h-full min-h-0 flex-col">
+    <aside
+      aria-label={services ? "Clienta y cita" : "Clienta y pedido"}
+      className="flex h-full min-h-0 flex-col"
+    >
       {sideTabs}
       {showOrder && shownOrderId ? (
-        <OrderPanelColumn key={shownOrderId} orderId={shownOrderId} />
+        services ? (
+          <AppointmentColumn key={shownOrderId} orderId={shownOrderId} />
+        ) : (
+          <OrderPanelColumn key={shownOrderId} orderId={shownOrderId} />
+        )
+      ) : showBook && chat ? (
+        <BookColumn chat={chat} />
       ) : (
         customerSide
       )}
@@ -1376,15 +1412,27 @@ function Inbox() {
       </div>
       {sheet && !sideInline && showOrder && shownOrderId ? (
         // El pedido a pantalla completa con «‹ Volver»: tapa la barra de abajo (tablero del celular).
-        <OrderSheet
-          key={shownOrderId}
-          orderId={shownOrderId}
-          onCustomer={() => setSideTab("customer")}
-          onBack={() => {
-            setSheet(false)
-            if (urlOrder) orderDrawer.reset()
-          }}
-        />
+        services ? (
+          <AppointmentSheet
+            key={shownOrderId}
+            orderId={shownOrderId}
+            onCustomer={() => setSideTab("customer")}
+            onBack={() => {
+              setSheet(false)
+              if (urlOrder) orderDrawer.reset()
+            }}
+          />
+        ) : (
+          <OrderSheet
+            key={shownOrderId}
+            orderId={shownOrderId}
+            onCustomer={() => setSideTab("customer")}
+            onBack={() => {
+              setSheet(false)
+              if (urlOrder) orderDrawer.reset()
+            }}
+          />
+        )
       ) : null}
       {sheet && !sideInline && !showOrder && (
         <DetailDrawer
@@ -1469,36 +1517,47 @@ function ChatRow({
           </strong>
           {/* El canal se ve en su icono; para el lector de pantalla va detrás del nombre. */}
           <span className="sr-only">{channels[chat.channel]}</span>
-          <time dateTime={chat.updatedAt} data-new={marked ? "" : undefined} className="shrink-0 text-xs text-muted-foreground">
+          <time
+            dateTime={chat.updatedAt}
+            data-new={marked ? "" : undefined}
+            className="shrink-0 text-xs text-muted-foreground"
+          >
             {whenShort(chat.updatedAt)}
           </time>
         </span>
         {/* Una línea con lo que pasa (lienzo de la Bandeja): el paso del pedido y lo que te toca,
             o lo que espera de ti; si nada, lo último que se dijo. */}
         <span className="inbox-line">
-        {task && order ? (
-          <span data-tone={STEP[order.step].tone === "soft" ? "progress" : "pending"} className="truncate text-sm font-semibold text-primary">
-            {STEP[order.step].label}: {task.button}
-          </span>
-        ) : marked || paid || (waiting && chat.reason) ? (
-          <span data-tone={marked && !paid ? "new" : "pending"} className="truncate text-sm font-semibold text-primary">
-            {marked && !paid
-              ? chat.preview || (marked === 1
-                ? "1 mensaje para ti"
-                : `${marked} mensajes para ti`)
-              : paid
-                ? `Pago por confirmar · ${money(paid, currency)}`
-                : chat.reason}
-          </span>
-        ) : quiet && !draft ? (
-          <span className="truncate text-sm text-muted-foreground">{quiet}</span>
-        ) : null}
-        {marked ? (
-          <span className="unread-count">
-            {marked}
-            <span className="sr-only">{marked === 1 ? " mensaje para ti" : " mensajes para ti"}</span>
-          </span>
-        ) : null}
+          {task && order ? (
+            <span
+              data-tone={STEP[order.step].tone === "soft" ? "progress" : "pending"}
+              className="truncate text-sm font-semibold text-primary"
+            >
+              {STEP[order.step].label}: {task.button}
+            </span>
+          ) : marked || paid || (waiting && chat.reason) ? (
+            <span
+              data-tone={marked && !paid ? "new" : "pending"}
+              className="truncate text-sm font-semibold text-primary"
+            >
+              {marked && !paid
+                ? chat.preview ||
+                  (marked === 1 ? "1 mensaje para ti" : `${marked} mensajes para ti`)
+                : paid
+                  ? `Pago por confirmar · ${money(paid, currency)}`
+                  : chat.reason}
+            </span>
+          ) : quiet && !draft ? (
+            <span className="truncate text-sm text-muted-foreground">{quiet}</span>
+          ) : null}
+          {marked ? (
+            <span className="unread-count">
+              {marked}
+              <span className="sr-only">
+                {marked === 1 ? " mensaje para ti" : " mensajes para ti"}
+              </span>
+            </span>
+          ) : null}
         </span>
         {draft ? (
           <span className="truncate text-xs text-muted-foreground">

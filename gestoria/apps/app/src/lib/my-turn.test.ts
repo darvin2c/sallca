@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest"
+import { citaPathOf } from "./appointments"
 import type { OrderToDo, TopicToDo } from "./home"
-import { caseNextText, followText, ORDER_ACTIONS, taskOf } from "./my-turn"
+import {
+  APPOINTMENT_ACTIONS,
+  caseNextText,
+  followText,
+  ORDER_ACTIONS,
+  serviceFollowText,
+  serviceTaskOf,
+  taskOf,
+} from "./my-turn"
 
 /** Lo que dice cada línea de «Te toca» y qué abre su botón: nunca actúa, abre el cajón. */
 const money = (cents: number) => `S/ ${cents / 100}`
@@ -270,5 +279,239 @@ describe("lo que pasa cuando no le toca a quien mira", () => {
       label: "Sigue solo",
       text: "Kevin lo recoge el dom 29 nov; al llegar, pasa a «Te toca» para revisarlo.",
     })
+  })
+})
+
+/** «Te toca» de una tienda de servicios: confirmar el pago, «Llegó» y «Atendida»; nada que empacar ni entregar. */
+describe("«Te toca» de una cita", () => {
+  const zone = "America/Lima"
+  const cita = {
+    state: "scheduled" as const,
+    startsAt: "2026-12-21T15:00:00Z", // 10:00 en Lima
+    arrivedAt: null,
+    customerName: "Diego Flores",
+    staffName: "Camila Rojas",
+    orderState: "to_pay",
+    balance: { paid: false, pendingCents: 0, dueCents: 8000, confirmedCents: 0 },
+  }
+  const at = (iso: string) => new Date(iso)
+
+  it("un comprobante por confirmar toca primero", () => {
+    const task = serviceTaskOf(
+      { ...cita, balance: { ...cita.balance, pendingCents: 4000 } },
+      money,
+      at("2026-12-21T14:00:00Z"),
+      zone,
+    )
+    expect(task).toEqual({
+      text: "Confirma el pago de Diego: tiene S/ 40 por confirmar.",
+      button: "Confirmar el pago",
+      action: "confirm",
+    })
+    // Quien no confirma pagos no lo ve como suyo.
+    expect(
+      serviceTaskOf(
+        { ...cita, balance: { ...cita.balance, pendingCents: 4000 } },
+        money,
+        at("2026-12-21T14:00:00Z"),
+        zone,
+        false,
+      ),
+    ).toMatchObject({ action: "arrived" })
+  })
+
+  it("«Llegó» toca el día de la cita, antes y después de su hora, con un solo botón", () => {
+    expect(serviceTaskOf(cita, money, at("2026-12-21T15:10:00Z"), zone)).toMatchObject({
+      button: "Llegó",
+      action: "arrived",
+    })
+    // Antes de su hora, el mismo día, también.
+    expect(serviceTaskOf(cita, money, at("2026-12-21T14:00:00Z"), zone)).toMatchObject({
+      button: "Llegó",
+      action: "arrived",
+    })
+    // Un día antes no toca: la cita sigue sola.
+    expect(serviceTaskOf(cita, money, at("2026-12-20T14:00:00Z"), zone)).toBeNull()
+    // Otro día tampoco: la de ayer no pide «Llegó» desde hoy.
+    expect(serviceTaskOf(cita, money, at("2026-12-22T15:10:00Z"), zone)).toBeNull()
+  })
+
+  it("con la clienta ya en el local toca «Atendida»", () => {
+    expect(
+      serviceTaskOf(
+        { ...cita, arrivedAt: "2026-12-21T15:05:00Z" },
+        money,
+        at("2026-12-21T15:30:00Z"),
+        zone,
+      ),
+    ).toMatchObject({ button: "Atendida", action: "attended" })
+  })
+
+  it("nunca toca empacar ni entregar", () => {
+    const buttons = [
+      serviceTaskOf(cita, money, at("2026-12-21T15:10:00Z"), zone),
+      serviceTaskOf(
+        { ...cita, arrivedAt: "2026-12-21T15:05:00Z" },
+        money,
+        at("2026-12-21T16:00:00Z"),
+        zone,
+      ),
+    ].map((task): string | undefined => task?.action)
+    expect(buttons.some((action) => action === "pack" || action === "delivered")).toBe(false)
+  })
+
+  it("una cita atendida o cancelada no toca nada y dice cómo terminó", () => {
+    for (const state of ["attended", "cancelled"] as const) {
+      expect(serviceTaskOf({ ...cita, state }, money, at("2026-12-21T16:00:00Z"), zone)).toBeNull()
+    }
+    expect(
+      serviceFollowText(
+        { ...cita, attendance: "pending", cancelReason: "Avisó", state: "cancelled" },
+        at("2026-12-21T16:00:00Z"),
+        zone,
+      ),
+    ).toEqual({ label: "Sigue solo", text: "Cita cancelada: Avisó" })
+  })
+
+  it("«No vino» ofrece darle otra hora, sin decidir por la persona", () => {
+    const task = serviceTaskOf(
+      { ...cita, state: "no_show" },
+      money,
+      at("2026-12-21T16:00:00Z"),
+      zone,
+    )
+    expect(task).toMatchObject({ button: "Cambiar la hora", action: "move" })
+    expect(task?.text).not.toMatch(/debe|no hace falta/i)
+  })
+
+  it("una cita por venir sigue sola, con su hora y su asistencia", () => {
+    const next = serviceFollowText(
+      { ...cita, attendance: "pending", cancelReason: null },
+      at("2026-12-21T14:00:00Z"),
+      zone,
+    )
+    expect(next.label).toBe("Sigue solo")
+    expect(next.text).toContain("Diego tiene cita hoy 10:00 con Camila")
+    expect(next.text).toContain("asistencia se confirma con el recordatorio")
+  })
+
+  it("las acciones de la cita tienen su palabra", () => {
+    expect(APPOINTMENT_ACTIONS).toEqual(
+      expect.arrayContaining([
+        "book",
+        "move",
+        "cancel",
+        "arrived",
+        "attended",
+        "no_show",
+        "confirm_attendance",
+      ]),
+    )
+  })
+})
+
+describe("los pasos de la cita: Cita · Pago · Llegada · Atención", () => {
+  const base = {
+    state: "scheduled" as const,
+    arrivedAt: null as string | null,
+    orderState: "to_pay",
+    advanceCents: 0,
+    attendanceLabel: "Asistencia por confirmar",
+    balance: { paid: false, pendingCents: 0, dueCents: 8000, confirmedCents: 0 },
+  }
+  const states = (cita: Parameters<typeof citaPathOf>[0]) =>
+    Object.fromEntries(citaPathOf(cita).cells.map((c) => [c.label, c.status]))
+
+  it("son cuatro, con esos nombres", () => {
+    expect(citaPathOf(base).cells.map((c) => c.label)).toEqual([
+      "Cita",
+      "Pago",
+      "Llegada",
+      "Atención",
+    ])
+  })
+
+  it("una cita por venir en el local espera su llegada", () => {
+    expect(states(base)).toEqual({
+      Cita: "done",
+      Pago: "pending",
+      Llegada: "current",
+      Atención: "pending",
+    })
+    expect(citaPathOf(base).now).toBe("Asistencia por confirmar")
+  })
+
+  it("quien ya llegó sale del paso 1: toca la atención", () => {
+    const llego = { ...base, arrivedAt: "2026-12-21T18:40:00Z" }
+    expect(states(llego)).toEqual({
+      Cita: "done",
+      Pago: "pending",
+      Llegada: "done",
+      Atención: "current",
+    })
+    expect(citaPathOf(llego).now).toBe("Llegó")
+  })
+
+  it("una cita atendida y pagada no dice «Por cobrar» ni vuelve al paso 1", () => {
+    const hecha = {
+      ...base,
+      state: "attended" as const,
+      orderState: "delivered",
+      balance: { paid: true, pendingCents: 0, dueCents: 0, confirmedCents: 8000 },
+    }
+    expect(states(hecha)).toEqual({ Cita: "done", Pago: "done", Llegada: "done", Atención: "done" })
+    expect(citaPathOf(hecha).now).toBe("Atendida")
+  })
+
+  it("atendida con saldo: lo que sigue es el cobro, no la cita", () => {
+    const debe = { ...base, state: "attended" as const }
+    expect(states(debe)).toEqual({
+      Cita: "done",
+      Pago: "current",
+      Llegada: "done",
+      Atención: "done",
+    })
+    expect(citaPathOf(debe).now).toBe("Falta cobrar")
+  })
+
+  it("un pago por confirmar es el paso de ahora", () => {
+    const pago = { ...base, balance: { ...base.balance, pendingCents: 4000 } }
+    expect(states(pago).Pago).toBe("current")
+    expect(citaPathOf(pago).now).toBe("Pago por confirmar")
+  })
+
+  it("con adelanto sin pagar, el pago va primero", () => {
+    expect(states({ ...base, advanceCents: 4000 }).Pago).toBe("current")
+  })
+
+  it("«No vino» y cancelada no llegan a atenderse", () => {
+    expect(states({ ...base, state: "no_show" as const })).toMatchObject({
+      Llegada: "not_reached",
+      Atención: "not_reached",
+    })
+    expect(Object.values(states({ ...base, state: "cancelled" as never }))).toEqual(
+      Array(4).fill("not_reached"),
+    )
+  })
+})
+
+describe("«Te toca» de una cita: un solo botón, sin repetir «Cambiar la hora»", () => {
+  const cita = {
+    state: "scheduled" as const,
+    startsAt: "2026-12-21T15:00:00Z",
+    arrivedAt: null,
+    customerName: "Valeria Soto",
+    staffName: "Camila Rojas",
+    orderState: "to_pay",
+    balance: { paid: false, pendingCents: 0, dueCents: 8000, confirmedCents: 0 },
+  }
+  it("una cita atendida con saldo lo dice al seguir sola", () => {
+    const next = serviceFollowText(
+      { ...cita, state: "attended", attendance: "confirmed", cancelReason: null },
+      new Date("2026-12-21T20:00:00Z"),
+      "America/Lima",
+      money,
+    )
+    expect(next.text).toBe("Cita atendida. Falta cobrar S/ 80.")
   })
 })
