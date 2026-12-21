@@ -280,7 +280,8 @@ export const SECTION_TITLES: Record<Section, { title: string; description: strin
   },
   places: {
     title: "Dónde se atiende",
-    description: "Por ahora se guarda como dato; las citas se hacen en el local.",
+    description:
+      "Con más de un lugar, tu clienta elige al agendar. A domicilio se le pide su dirección.",
   },
 }
 
@@ -702,7 +703,8 @@ export function ServiceDrawer({
                       )
                     })}
                     <p className="text-sm text-muted-foreground">
-                      Es un dato del servicio: las citas se agendan en el local.
+                      El traslado no se suma a la cita: si lo necesitas, bloquea ese tiempo en la
+                      Agenda.
                     </p>
                   </div>
                 )}

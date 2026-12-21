@@ -528,7 +528,7 @@ export function useInDrawer(): DrawerContext {
 export function ActionButtons({ children }: { children: ReactNode }) {
   const { buttons } = useInDrawer()
   const row = (
-    <div className="flex w-full flex-wrap gap-2 [&>*]:h-auto [&>*]:min-h-10 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:whitespace-normal touch:[&>*]:min-h-11">
+    <div className="flex w-full flex-wrap gap-2 [&>*]:h-auto [&>*]:min-h-10 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:py-1.5 [&>*]:leading-tight [&>*]:whitespace-normal touch:[&>*]:min-h-11">
       {children}
     </div>
   )

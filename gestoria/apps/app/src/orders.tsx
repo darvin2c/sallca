@@ -161,7 +161,7 @@ function Charge({ order, stacked }: { order: OrderRow; stacked?: boolean }) {
     order.charge === "paid"
       ? ["pagado", "text-success"]
       : order.charge === "on_delivery" && order.balance.confirmedCents === 0
-        ? [isServices(store) ? "en el local" : "al recibir", "text-muted-foreground"]
+        ? [isServices(store) ? "al atender" : "al recibir", "text-muted-foreground"]
         : order.balance.dueCents > 0
           ? [`falta ${m(order.balance.dueCents)}`, "text-warning"]
           : [`por confirmar ${m(order.balance.pendingCents)}`, "text-warning"]

@@ -216,7 +216,7 @@ function useChatAppointment(orderId: string) {
           ) : (
             <div className="flex flex-col gap-1 border-t pt-3">
               <div className="flex justify-between gap-2">
-                <b>{a.paymentName ?? "Pago en el local"}</b>
+                <b>{a.paymentName ?? "Pago al atender"}</b>
                 {a.advanceCents > 0 && a.totalCents > 0 ? (
                   <span className="text-muted-foreground">
                     Adelanto del {Math.round((a.advanceCents / a.totalCents) * 100)} %
