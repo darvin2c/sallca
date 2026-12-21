@@ -1,6 +1,6 @@
 ---
 name: odentia-carga
-description: Cargar todo lo de una clínica nueva desde lo que ya tiene, sin plantilla nuestra. Incluye su configuración (empresa, marca, hoja membretada, sedes, servicios de la biblioteca con su código, caja, inventario, asistente, formatos y equipo), sus pacientes (su Excel o lo que exporta su sistema) y, el día de corte, las citas que ya tenía agendadas. Pedirle los datos con la carta de bienvenida en PDF, estudiarlos, presentar el plan de carga en PDF para aprobarlo, cargarlos en producción desde la skill con aprobación y, después, el informe a la clínica en PDF, que se envía también desde la skill con aprobación y queda en la administración. Usar cuando el equipo trae los datos de una clínica que empieza o pide la carta, el documento o el mensaje para pedírselos a una clínica nueva.
+description: Cargar los datos de una clínica nueva desde lo que ya tiene (su Excel o su sistema), sin plantilla nuestra, con su configuración, sus pacientes y las citas del día de corte. Incluye la carta de bienvenida que pide los datos, el plan de carga y el informe a la clínica, en PDF y con aprobación antes de escribir en producción o de enviar. Usar cuando el equipo trae los datos de una clínica que empieza o pide la carta para pedírselos.
 ---
 
 # Cargar los datos de una clínica nueva

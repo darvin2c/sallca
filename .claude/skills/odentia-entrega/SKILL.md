@@ -1,7 +1,7 @@
 ---
 name: odentia-entrega
 description: Llevar un cambio de las clínicas (odentIA, latidIA, vistIA), de gestorIA, de la administración o de la web de punta a punta en un solo PR, hasta que esté unido y desplegado en producción. Pone las puertas propias de este negocio (lienzo aprobado, pruebas, revisión, pasada de QA, capturas y el sí del usuario) y deja el cómo programar a Ponytail y pstack. Usar cuando se aprueba un lienzo («aprobado», «empieza», «implementa el lienzo»), cuando piden construir una función nueva o corregir un error reportado, aunque no mencionen PR ni merge. No usar para preguntas, ideas o estudios sin construir, ni para una etapa suelta como «corre las pruebas» o «revisa este diff».
-allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/recorrido.mjs")
+allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/pstack.mjs")
 ---
 
 # Entregar un cambio
@@ -13,7 +13,7 @@ El recorrido de un cambio desde que se decide hasta que está en producción. Aq
 Vale siempre: con plugins o sin ellos, en Claude o en Codex, y aunque la conversación se haya resumido.
 
 1. **Un solo PR** con todo lo pedido. Termina cuando está unido y su despliegue comprobado, no cuando se abre. No se divide en fases ni se deja la mitad para otra sesión.
-2. **Unir es desplegar a producción, y pide el sí del usuario.** Pedir esta skill autoriza la rama, los commits, subirla y abrir el PR; no autoriza unir. «Únelo al terminar», dicho al pedir el trabajo, es ese sí, salvo con algo en rojo o una medición que falta o no mejoró. Aun así, Claude Code pregunta antes de `gh pr merge`: ese clic es del usuario y no se esquiva con otro comando.
+2. **Unir es desplegar a producción, y pide el sí del usuario.** Pedir esta skill autoriza la rama, los commits, subirla y abrir el PR; no autoriza unir. «Únelo al terminar», dicho al pedir el trabajo, es ese sí, salvo con algo en rojo o una medición que falta o no mejoró. Claude Code pregunta antes de unir; ese permiso lo da el usuario, y no se busca otro camino para unir sin él.
 3. **Sin lienzo aprobado no se programa** una pantalla o un recorrido que admite más de una forma razonable.
 4. **Nadie revisa lo suyo:** un revisor nuevo lee el diff.
 5. **No se pide el sí sin haber mirado cada pantalla que cambió**, a 1440 y a 390, en sus capturas.
@@ -26,26 +26,23 @@ Vale siempre: con plugins o sin ellos, en Claude o en Codex, y aunque la convers
 
 ## Cómo se programa
 
-Con Ponytail, que está activo en toda la sesión, y con el recorrido de pstack que sale al final de este apartado. Donde choquen, manda esta skill:
+Con Ponytail, activo en toda la sesión, y con el método de pstack:
 
-- El paso final «Opening a PR» y los playbooks Babysit, Shipping y Autopilot no se usan: el PR y la unión van por las etapas 9 a 11.
-- Nada de `arena` ni de paneles de varios modelos sin que el usuario lo pida. Un cambio de un solo hilo lo escribe esta sesión, sin delegarlo. El modelo de cada papel está en `.claude/rules/pstack-models.md`.
-- `no-comments` no se usa: aquí los comentarios dicen el porqué y citan su ADR.
-- Lo que escribe para la gente va en español simple, no en el formato de pstack.
+- **Un error** se reproduce en la superficie donde falla (la pantalla, la API o una prueba) y su causa se busca descartando hipótesis con lo que se ve al correr, no adivinando. La prueba que falla va en un commit antes del arreglo, y se arregla lo mínimo que esa evidencia justifica.
+- **Una función** empieza por recorrer el área que toca y por elegir la forma de los datos antes de escribir lógica: un estado o una tabla antes que banderas sueltas. Se construye en unidades pequeñas que se comprueban y se commitean una por una.
+- **Lo que no se vio funcionar en la superficie real no pasó.**
+- **El código lo escribe esta sesión.** Un subagente sirve para trabajo en paralelo o para revisar sin haber escrito, no para que escriba mejor. Nada de `arena` ni de paneles de varios modelos sin que el usuario lo pida. El modelo de cada papel está en `.claude/rules/pstack-models.md`.
+- Los comentarios dicen el porqué y citan su ADR, así que `no-comments` no se usa. Lo que se escribe para la gente va en español simple, no en el formato de pstack.
 
-Lo demás de pstack se lee del disco, en `<pstack>/skills/`, porque la herramienta `Skill` lo rechaza: `poteto-mode/playbooks/refactoring.md` para ordenar código sin cambiar lo que hace, `poteto-mode/playbooks/perf-issue.md` para algo lento, `tdd/SKILL.md` para un error con prueba barata, y `how/SKILL.md` y `blast-radius/SKILL.md` para entender un área o qué rompe un cambio. Está escrito para Cursor: las equivalencias están en `<pstack>/docs/harness/claude-code.md`.
+Para profundizar, las skills de pstack se leen del disco, en `<pstack>/skills/`, porque la herramienta `Skill` las rechaza: `tdd/SKILL.md` para la prueba que falla primero, `why/SKILL.md` para la historia de una regresión, `how/SKILL.md` para entender un área, `blast-radius/SKILL.md` para qué rompe un cambio, `poteto-mode/playbooks/refactoring.md` para ordenar código sin cambiar lo que hace y `benchmark-checklist/SKILL.md` para medir algo lento. Sus playbooks de función, de error y de rendimiento no se siguen, porque delegan el código. Están escritas para Cursor: las equivalencias están en `<pstack>/docs/harness/claude-code.md`.
 
-Si debajo hay un comando y no el recorrido, tu herramienta no lo corre al abrir la skill: se corre a mano, `node .claude/skills/odentia-entrega/scripts/recorrido.mjs`. Sin pstack (en Codex no hay), las etapas valen igual: se hace lo mínimo que reutiliza lo existente y un error se reproduce antes de tocarlo.
+!`node "${CLAUDE_SKILL_DIR}/scripts/pstack.mjs" || echo "No se pudo ubicar pstack: sigue con las etapas."`
 
-!`node "${CLAUDE_SKILL_DIR}/scripts/recorrido.mjs" || echo "El recorrido de pstack no se pudo leer: sigue con las etapas."`
-
-De ese recorrido no se hace aquí: delegar el código de un cambio de un solo hilo, `arena` (aunque diga que es obligatorio), los modelos que nombra ni «Opening a PR».
+Si arriba se ve un comando y no la carpeta de pstack, tu herramienta no lo corre al abrir la skill: se corre a mano, `node .claude/skills/odentia-entrega/scripts/pstack.mjs`. Sin pstack (en Codex no hay), lo de este apartado vale igual.
 
 ## El gasto
 
-Todavía no hay clientes en producción, así que el método gasta poco.
-
-- **Esfuerzo medio** en la sesión y en cada subagente; nunca xhigh ni max. **Subagentes en Sonnet**; Opus solo cuando el trabajo lo pide, y se dice por qué.
+- **Esfuerzo medio** en la sesión y en cada subagente; nunca xhigh ni max. **Subagentes en Sonnet**, y el verificador en Haiku. Opus o Fable solo para una revisión que lo necesite, como la de un cambio donde una regla del negocio se puede perder sin que nada falle, y se dice por qué.
 - **Ningún subagente de horas.** Cada uno hace una tarea corta y termina, con pocas capturas: cada imagen se vuelve a leer en cada paso.
 - **No se espera más de 15 minutos** a que haya memoria o levante la demo. Lo que no se pudo correr se dice en el PR, y cuentan los recorridos del CI.
 

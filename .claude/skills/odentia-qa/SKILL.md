@@ -13,7 +13,7 @@ Una ronda recorre un área en la app, encuentra, confirma y deja listo para prog
 
 Quién entra, el moderador y el proceso están en `references/mesa.md`; el método de cada voz, en `references/voces.md`. Cada voz es su subagente en `.claude/agents/` (`voz-novato`, `voz-clinica`, `voz-comercial`, `voz-desarrollo`, `voz-auditor`, `voz-ux` y `voz-verificador`), con su modelo fijado ahí.
 
-**Liviana a propósito.** Pocas voces, una sola pasada y cada voz con un solo trabajo. Cuando cada voz hacía la QA entera por su cuenta, se pisaban entre ellas y dejaban informes que nadie alcanzaba a leer enteros.
+**Liviana a propósito.** Pocas voces, una sola pasada y cada voz con un solo trabajo. Así los informes no se pisan y se leen enteros.
 
 ## Reglas de toda ronda
 
@@ -49,7 +49,7 @@ El aislamiento entre clínicas se prueba solo en local (contraseña `Demo1234`).
 
 El moderador es la sesión principal y conduce como dice `mesa.md`: lee el código del área, recorre una vez el caso principal, elige las voces, reparte entre ellas la lista de lo que cambia, arma `comun.md` y una ficha neutra por voz, y guarda los pendientes conocidos sin pasárselos.
 
-Las voces entran a la vez, en segundo plano, cada una con su sesión del navegador y sus propios datos: crea su paciente, su cita o su pedido y no toca los ajenos. Lo que una voz ve cambiar por lo que hizo otra lo anota así, y se repite a solas antes de contarlo. Diseño UX entra al final, con los informes de las demás.
+Las voces entran a la vez, en segundo plano, cada una con su sesión del navegador y sus propios datos: crea su paciente, su cita o su pedido y no toca los ajenos. Lo que una voz ve cambiar por lo que hizo otra lo anota así, y se repite a solas antes de contarlo. Si diseño UX es una de las dos, entra al final, con el informe de la otra.
 
 **Recorrido base.** Toda ronda corre el recorrido base que la tabla de `mesa.md` da a su sistema, con su guion guardado, `~/odentia-qa/guiones/base-<sistema>.js`, en el verificador. Si el guion no existe o la pantalla cambió, desarrollo lo recorre y deja el guion nuevo. Una función principal que falla es un hallazgo alto aunque no sea del área.
 
