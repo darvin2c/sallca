@@ -4,6 +4,7 @@ import {
   type Db,
   enterStore,
   STORE_ROLES,
+  STORE_SELLS,
   type StoreRole,
   store,
   storeCourier,
@@ -123,6 +124,13 @@ const CONSTRAINT_ERRORS: Record<string, () => StoreError> = {
     new StoreError(409, "LINK_TAKEN", "Ese nombre ya lo usa otra tienda", {
       link: "Ya la usa otra tienda. Prueba con otro.",
     }),
+  // Dos citas de la misma persona nunca se cruzan, ni si dos personas agendan a la vez.
+  appointment_no_overlap: () =>
+    new StoreError(
+      409,
+      "APPOINTMENT_OVERLAP",
+      "Esa persona ya tiene una cita a esa hora. Elige otra hora u otra persona.",
+    ),
   // Dos personas aprueban a la vez cómo calza un producto: vale la primera.
   product_fit_note_said_uidx: () =>
     new StoreError(409, "FIT_DECIDED", "Eso ya se decidió o ya no se propone"),
@@ -158,6 +166,8 @@ export const newStoreInput = z.object({
       return name
     }),
   currency: z.string().trim().toUpperCase().refine(isCurrency, "Elige una moneda de la lista"),
+  /** Qué vende: productos con entrega (lo de siempre) o servicios con agenda. */
+  sells: z.enum(STORE_SELLS, { error: "Elige qué vendes" }).default("products"),
   /** ISO 3166-1 alfa-2; opcional (la administración cobra con su impuesto). */
   country: z
     .string()
@@ -310,6 +320,7 @@ export async function openStoreIn(
     name: string
     link?: string | null
     currency: string
+    sells?: (typeof STORE_SELLS)[number]
     country: string | null
     ownerId: string
     /** Quién lo hizo: nulo si fue la administración. */
@@ -321,6 +332,7 @@ export async function openStoreIn(
     id: input.id,
     name: input.name,
     currency: input.currency,
+    sells: input.sells ?? "products",
     country: input.country,
     createdBy: input.ownerId,
   })
@@ -354,6 +366,7 @@ export async function createStore(appDb: Db, person: Person, input: z.infer<type
       name: input.name,
       link: input.link,
       currency: input.currency,
+      sells: input.sells,
       country: input.country ?? null,
       ownerId: person.userId,
       actorUserId: person.userId,
@@ -950,9 +963,24 @@ export async function removeMemberIn(
     .returning({ id: storeCourier.id })
   // Desde la administración no hay persona: en la historia del pedido lo hace gestorIA.
   if (courier) await unassignCourierIn(tx, storeId, courier.id, actorUserId ?? GESTORIA_ACTOR)
-  await tx
-    .delete(storeMember)
-    .where(and(eq(storeMember.storeId, storeId), eq(storeMember.userId, userId)))
+  try {
+    await tx
+      .delete(storeMember)
+      .where(and(eq(storeMember.storeId, storeId), eq(storeMember.userId, userId)))
+  } catch (error) {
+    // La base no deja sacar a quien tiene citas por atender (`store_member_open_appointments`).
+    const cause = ((error as { cause?: unknown }).cause ?? error) as {
+      code?: string
+      message?: string
+    }
+    if (cause.code === "23503" && /citas por atender/i.test(String(cause.message)))
+      throw new StoreError(
+        409,
+        "HAS_APPOINTMENTS",
+        "Tiene citas por atender. Pásalas a otra persona y luego sácala del equipo.",
+      )
+    throw error
+  }
   await keepsAnOwner(tx, storeId)
   await tx.insert(storeEvent).values({
     storeId,

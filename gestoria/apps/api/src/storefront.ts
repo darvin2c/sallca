@@ -436,7 +436,7 @@ export async function showcaseIn(
         .orderBy(asc(productPhoto.position))
     : []
   const industry = row.industry ? industryOf(row.industry) : null
-  const state: SaleState = saleStateOf(row.status, stock)
+  const state: SaleState = saleStateOf(row.status, stock, row.kind)
   return {
     store: await storefrontStoreIn(db, storage, storeId, seconds),
     product: {
@@ -622,6 +622,7 @@ async function catalogIn(
       colorOption: product.colorOption,
       industry: product.industry,
       createdAt: product.createdAt,
+      kind: product.kind,
     })
     .from(product)
     .where(
@@ -748,7 +749,7 @@ async function catalogIn(
         description: plainDescription(row.description),
         category: row.category,
         keywords: row.keywords,
-        state: saleStateOf(row.status, stock),
+        state: saleStateOf(row.status, stock, row.kind),
         stateText: stateText(row),
         ...price,
         sizePrices,

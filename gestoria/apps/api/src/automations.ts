@@ -210,7 +210,7 @@ export async function prepareDueIn(
   // Sin día sale apenas esté: se prepara una vez (su clave es `preparing:no-day`).
   const due = (await ownerDb.execute<{ id: string }>(sql`
     select o.id from sale_order o
-    where o.store_id = ${storeId} and o.test = false and o.state = 'to_ship'
+    where o.store_id = ${storeId} and o.test = false and o.kind = 'product' and o.state = 'to_ship'
       and o.packed_at is null and (o.deliver_on is null or o.deliver_on <= ${today}::date)
       and ${backSql("o")} is null
       and not exists (select 1 from order_event e where e.order_id = o.id
@@ -222,7 +222,7 @@ export async function prepareDueIn(
     due.map((row) => row.id),
     async (tx, id) => {
       const order = await lockOrder(tx, storeId, id)
-      if (order.state !== "to_ship" || order.packedAt) return false
+      if (order.state !== "to_ship" || order.packedAt || order.kind === "service") return false
       if (order.deliverOn && order.deliverOn > today) return false
       const needs = order.deliveryType === "DeliveryModeOwnFleet" && !order.courierId
       const courier = needs ? await usualCourierIn(tx, storeId, order, now) : null

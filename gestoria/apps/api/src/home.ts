@@ -279,7 +279,7 @@ async function preparingToDo(
     from sale_order o
     left join store_courier c on c.id = o.courier_id
     left join account_copy a on a.user_id = c.user_id
-    where o.store_id = ${storeId} and o.test = false
+    where o.store_id = ${storeId} and o.test = false and o.kind = 'product'
       and o.state = 'to_ship' and (
         (o.packed_at is null and ${stepSql("o", today)} = 'preparing')
         -- Empacado para la agencia: anotar su número es de hoy (lo de hoy, lo atrasado y lo que no
@@ -357,6 +357,7 @@ async function onHolidays(
       when o.deliver_on is null or o.deliver_on < ${today}::date then ${today}::date
       else o.deliver_on end)
     where o.store_id = ${storeId} and o.test = false and o.packed_at is null
+      and o.kind = 'product'
       and (o.state = 'to_ship'
         or (o.state in ('to_pay', 'to_confirm') and o.deliver_on is not null))
       -- Lo que vuelve a la tienda espera a una persona en su propia línea, no en la del feriado.
