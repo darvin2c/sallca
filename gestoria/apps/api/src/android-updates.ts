@@ -1,26 +1,16 @@
-import { createHash, randomUUID, sign } from "node:crypto"
-import { mkdirSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { randomUUID } from "node:crypto"
 import { z } from "zod"
 
 /**
- * Las actualizaciones por aire de gestorIA Reparto (ADR 0250): el protocolo 1 de `expo-updates`
- * (https://docs.expo.dev/technical-specs/expo-updates-1/), sin EAS ni servicios de Expo.
+ * Las actualizaciones por aire de la app anterior de Reparto (versión 2, ADR 0250): el protocolo 1
+ * de `expo-updates` (https://docs.expo.dev/technical-specs/expo-updates-1/).
  *
- * - El flujo «APK de prueba de Reparto» exporta el JavaScript, arma el manifiesto, lo firma con la
- *   llave privada (solo vive en el secreto de GitHub) y lo deja en la publicación `reparto-updates`
- *   del repositorio, que es público. Nadie necesita una llave del bucket.
- * - La API solo contesta «¿hay algo nuevo?»: lee el puntero de esa publicación y sirve tal cual los
- *   bytes firmados. El celular los rechaza si no coinciden con el certificado que trae dentro
- *   (`updates-certificate.pem` de la app) y comprueba la huella SHA-256 de cada archivo, que va en
- *   el manifiesto firmado; los archivos los baja directo de la publicación.
- * - Cada base nativa (`runtimeVersion`, la huella de `expo-updates`) tiene su última
- *   actualización. Un celular solo recibe la de su base; nunca JavaScript para otra.
+ * La app de hoy (versión 3, en Flutter, ADR 0262) no las usa y nada nuevo se publica. Esto sigue
+ * contestando a los celulares que todavía tienen la 2: lee el último puntero de la publicación
+ * `reparto-updates` y sirve tal cual sus bytes firmados. Se quita cuando ninguno la tenga.
  */
 /** La huella de la base nativa: 40 hexadecimales hoy; se admite algo más por si cambia. */
 export const RUNTIME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
-/** La llave del certificado de la app (`codeSigningMetadata.keyid`). */
-export const KEY_ID = "main"
 /** Donde quedan publicadas en producción: las descargas de la publicación `reparto-updates`. */
 export const RELEASE_FILES = "https://github.com/darvin2c/odentIA/releases/download/reparto-updates"
 
@@ -113,145 +103,4 @@ export async function updateFor(
     "",
   ].join("\r\n")
   return { status: 200, body, boundary }
-}
-
-/* ------------------------------------------------------------------------ publicar */
-
-const CONTENT_TYPES: Record<string, string> = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  svg: "image/svg+xml",
-  ttf: "font/ttf",
-  otf: "font/otf",
-  json: "application/json",
-}
-
-/** Lo que deja `expo export` en `metadata.json`, solo Android. */
-export const exportMetadataSchema = z.object({
-  fileMetadata: z.object({
-    android: z.object({
-      bundle: z.string(),
-      assets: z.array(z.object({ path: z.string(), ext: z.string() })),
-    }),
-  }),
-})
-
-export interface UpdateFile {
-  hash: string
-  bytes: Uint8Array
-  contentType: string
-}
-
-const hex = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
-const base64url = (hexHash: string) => Buffer.from(hexHash, "hex").toString("base64url")
-
-/**
- * Arma y firma el manifiesto de una actualización. `read` da los bytes de cada ruta de la
- * exportación; `filesBase` es la dirección pública de donde el celular baja cada archivo.
- */
-export function buildUpdate(input: {
-  metadata: unknown
-  read: (path: string) => Uint8Array
-  runtimeVersion: string
-  filesBase: string
-  privateKey: string
-  expoClient?: Record<string, unknown>
-  /** La versión que ve la gente (mayor.menor.fix): la app la muestra antes de bajarla. */
-  courierVersion?: string
-  id?: string
-  createdAt?: Date
-}): { published: Published; files: UpdateFile[] } {
-  if (!RUNTIME.test(input.runtimeVersion))
-    throw new Error("La versión nativa no tiene forma válida.")
-  const base = new URL(input.filesBase)
-  if (
-    !["https:", "http:"].includes(base.protocol) ||
-    base.search ||
-    base.hash ||
-    input.filesBase.endsWith("/")
-  )
-    throw new Error("La dirección de los archivos no es válida.")
-  const android = exportMetadataSchema.parse(input.metadata).fileMetadata.android
-  const files = new Map<string, UpdateFile>()
-  const entry = (path: string, ext: string | null, contentType: string) => {
-    const bytes = input.read(path)
-    const hash = hex(bytes)
-    files.set(hash, { hash, bytes, contentType })
-    return {
-      hash: base64url(hash),
-      key: hash,
-      contentType,
-      ...(ext ? { fileExtension: `.${ext}` } : {}),
-      url: `${input.filesBase}/${hash}`,
-    }
-  }
-  const launchAsset = entry(android.bundle, null, "application/javascript")
-  const assets = android.assets.map((asset) =>
-    entry(asset.path, asset.ext, CONTENT_TYPES[asset.ext] ?? "application/octet-stream"),
-  )
-  const id = input.id ?? randomUUID()
-  const manifest = JSON.stringify({
-    id,
-    createdAt: (input.createdAt ?? new Date()).toISOString(),
-    runtimeVersion: input.runtimeVersion,
-    launchAsset,
-    assets,
-    metadata: {},
-    extra: {
-      ...(input.expoClient && { expoClient: input.expoClient }),
-      ...(input.courierVersion && { courierVersion: input.courierVersion }),
-    },
-  })
-  const sig = sign("sha256", Buffer.from(manifest), input.privateKey).toString("base64")
-  return {
-    published: {
-      id,
-      runtimeVersion: input.runtimeVersion,
-      manifest,
-      // Diccionario de campos estructurados (RFC 8941), como lo lee expo-updates.
-      signature: `sig="${sig}", keyid="${KEY_ID}"`,
-    },
-    files: [...files.values()],
-  }
-}
-
-const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/
-
-/** Mayor.menor.fix: ¿`next` es posterior a `previous`? Lo mal escrito se rechaza. */
-export function isNewerVersion(next: string, previous: string | null) {
-  const parts = (version: string) => {
-    const found = SEMVER.exec(version)
-    if (!found) throw new Error(`La versión «${version}» no tiene la forma mayor.menor.fix.`)
-    return found.slice(1).map(Number)
-  }
-  const a = parts(next)
-  if (previous === null) return true
-  const b = parts(previous)
-  const at = a.findIndex((value, index) => value !== b[index])
-  return at >= 0 && (a[at] ?? 0) > (b[at] ?? 0)
-}
-
-/** La versión de un puntero ya publicado; null si es de antes de que viajara en el manifiesto. */
-export function publishedVersion(pointer: Uint8Array) {
-  const published = publishedSchema.parse(JSON.parse(new TextDecoder().decode(pointer)))
-  const manifest = JSON.parse(published.manifest) as { extra?: { courierVersion?: unknown } }
-  const version = manifest.extra?.courierVersion
-  return typeof version === "string" ? version : null
-}
-
-/**
- * Deja la actualización en una carpeta: los archivos por su huella en `files/` y, aparte, el
- * puntero. Quien la sube pone primero los archivos y al final el puntero: nadie ve un manifiesto
- * cuyos archivos todavía no están.
- */
-export function writeUpdate(update: ReturnType<typeof buildUpdate>, out: string) {
-  mkdirSync(join(out, "files"), { recursive: true })
-  for (const file of update.files) writeFileSync(join(out, "files", file.hash), file.bytes)
-  writeFileSync(
-    join(out, pointerName(update.published.runtimeVersion)),
-    JSON.stringify(update.published),
-  )
 }

@@ -27,15 +27,14 @@ const faqs = HELP_GUIDE.flatMap((group) => group.faqs)
 
 /** Lo que muestran la app del equipo, la vitrina y gestorIA Reparto. */
 function webSource(): string {
-  const read = (root: string, recursive: boolean) =>
-    readdirSync(root, { recursive, encoding: "utf8" })
-      .filter((file) => /\.tsx?$/.test(file) && !file.includes(".test."))
+  const read = (root: string) =>
+    readdirSync(root, { recursive: true, encoding: "utf8" })
+      .filter((file) => /\.(tsx?|dart)$/.test(file) && !file.includes(".test."))
       .map((file) => readFileSync(join(root, file), "utf8"))
   return [
-    ...read(fileURLToPath(new URL("../../app/src/", import.meta.url)), true),
-    ...read(fileURLToPath(new URL("../../storefront/src/", import.meta.url)), true),
-    // Solo sus archivos de arriba: `node_modules` no cuenta.
-    ...read(fileURLToPath(new URL("../../reparto-android/", import.meta.url)), false),
+    ...read(fileURLToPath(new URL("../../app/src/", import.meta.url))),
+    ...read(fileURLToPath(new URL("../../storefront/src/", import.meta.url))),
+    ...read(fileURLToPath(new URL("../../reparto-android/lib/", import.meta.url))),
   ].join("\n")
 }
 
