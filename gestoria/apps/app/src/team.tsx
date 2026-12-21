@@ -17,11 +17,12 @@ import {
   useFormSurface,
 } from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 import { ChevronRight, Copy, MessageCircle, ScanLine, Truck, UserPlus } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { z } from "zod"
 import { PairingDrawer } from "./courier-pairing"
-import { MoneyInput } from "./fields"
+import { MoneyInput, ToggleField } from "./fields"
 import {
   api,
   invitationLink,
@@ -33,6 +34,12 @@ import {
   type TeamMember,
 } from "./lib/api"
 import { firstName, HOME_KEY } from "./lib/home"
+import {
+  SCHEDULE_KEY,
+  type ScheduleSettings,
+  STAFF_CHOICE_WORDS,
+  type StaffChoice,
+} from "./lib/schedule"
 import { money, moneyInput, readMoney } from "./lib/store"
 import { supportLine } from "./lib/support"
 import { StoreHeader, useStoreContext } from "./stores"
@@ -113,6 +120,14 @@ function whatsappHref(phone: string | null, text: string): string {
 export function TeamPage() {
   const { store, meId } = useStoreContext()
   const canManage = store.permissions.includes("team.manage")
+  // Con servicios nadie reparte: en su lugar, quién atiende y cuándo (Ajustes › Horario de atención).
+  const services = store.sells === "services"
+  const schedule = useQuery({
+    queryKey: SCHEDULE_KEY(store.id),
+    queryFn: () => api<ScheduleSettings>(`/api/stores/${store.id}/schedule`),
+    enabled: services,
+  })
+  const [choosing, setChoosing] = useState(false)
   const team = useQuery({
     queryKey: TEAM_KEY(store.id),
     queryFn: () => api<Team>(`/api/stores/${store.id}/team`),
@@ -120,7 +135,7 @@ export function TeamPage() {
   const couriers = useQuery({
     queryKey: COURIERS_KEY(store.id),
     queryFn: () => api<{ couriers: Courier[] }>(`/api/stores/${store.id}/couriers`),
-    enabled: canManage,
+    enabled: canManage && !services,
   })
   // Invitar, o «Corregir» una invitación (con sus datos puestos). Vive aquí y no en su fila: al
   // crear la nueva, la fila de la anterior se va y el cajón tiene que seguir para enviarla.
@@ -138,8 +153,12 @@ export function TeamPage() {
   return (
     <>
       <StoreHeader
-        title="Equipo y repartidores"
-        subtitle="Quién atiende tu tienda, qué puede hacer y quién reparte."
+        title={services ? "Equipo" : "Equipo y repartidores"}
+        subtitle={
+          services
+            ? "Quién atiende tu tienda y qué puede hacer cada persona."
+            : "Quién atiende tu tienda, qué puede hacer y quién reparte."
+        }
         primary={
           canManage
             ? {
@@ -151,6 +170,33 @@ export function TeamPage() {
         }
       />
       {team.data && supportNow ? <SupportAccessPanel store={store} team={team.data} /> : null}
+      {services && schedule.data ? (
+        <Card
+          id="quien-atiende"
+          title="Quién atiende"
+          action={
+            canManage ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label="Cambiar: Quién atiende"
+                className="shrink-0 max-sm:min-h-11"
+                onClick={() => setChoosing(true)}
+              >
+                Cambiar
+              </Button>
+            ) : undefined
+          }
+        >
+          <p className="text-sm font-medium">
+            {STAFF_CHOICE_WORDS[schedule.data.staffChoice].label}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {STAFF_CHOICE_WORDS[schedule.data.staffChoice].description}
+          </p>
+        </Card>
+      ) : null}
       <Card
         id="tu-equipo"
         title="Tu equipo"
@@ -170,6 +216,12 @@ export function TeamPage() {
                 isMe={member.userId === meId}
                 delivers={delivers.has(member.userId)}
                 canManage={canManage}
+                attends={
+                  services
+                    ? (schedule.data?.members.find((m) => m.userId === member.userId)?.attends ??
+                      null)
+                    : undefined
+                }
               />
             ))}
             {team.data.invitations.map((invitation) => (
@@ -192,7 +244,14 @@ export function TeamPage() {
         ) : null}
         <RolesLegend />
       </Card>
-      {canManage ? <Couriers store={store} query={couriers} /> : null}
+      {canManage && !services ? <Couriers store={store} query={couriers} /> : null}
+      {choosing && schedule.data ? (
+        <StaffChoiceForm
+          store={store}
+          current={schedule.data.staffChoice}
+          onClose={() => setChoosing(false)}
+        />
+      ) : null}
       {team.data && !supportNow && team.data.support.length > 0 ? (
         <SupportAccessPanel store={store} team={team.data} />
       ) : null}
@@ -319,12 +378,15 @@ function MemberRow({
   isMe,
   delivers,
   canManage,
+  attends,
 }: {
   store: MyStore
   member: TeamMember
   isMe: boolean
   delivers: boolean
   canManage: boolean
+  /** Con servicios: si atiende (null mientras carga); sin ellos, no se dice. */
+  attends?: boolean | null
 }) {
   const [open, setOpen] = useState(false)
   const touchable = canManage && (member.role !== "owner" || store.role === "owner")
@@ -344,20 +406,109 @@ function MemberRow({
             <span className="sm:hidden">{role} · </span>
             {member.email}
             {delivers ? " · también reparte" : ""}
+            {attends === undefined || attends === null
+              ? ""
+              : attends
+                ? " · Atiende"
+                : " · No atiende"}
           </>
         }
         side={<Badge variant={member.role === "owner" ? "secondary" : "outline"}>{role}</Badge>}
         onOpen={touchable ? () => setOpen(true) : undefined}
         openLabel={`Cambiar el rol de ${member.name}`}
+        actions={
+          attends ? (
+            <Link
+              to="/s/$id/settings/schedule"
+              params={{ id: store.id }}
+              search={{ de: member.userId }}
+              className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Horario de atención
+            </Link>
+          ) : undefined
+        }
       />
       {open ? (
-        <MemberForm store={store} member={member} isMe={isMe} onClose={() => setOpen(false)} />
+        <MemberForm
+          store={store}
+          member={member}
+          isMe={isMe}
+          attends={attends ?? undefined}
+          onClose={() => setOpen(false)}
+        />
       ) : null}
     </>
   )
 }
 
-const roleSchema = z.object({ role: z.enum(["sales", "admin", "owner"]) })
+const roleSchema = z.object({
+  role: z.enum(["sales", "admin", "owner"]),
+  attends: z.boolean(),
+})
+
+/** «Quién atiende»: la clienta elige con quién o la tienda asigna. */
+function StaffChoiceForm({
+  store,
+  current,
+  onClose,
+}: {
+  store: MyStore
+  current: StaffChoice
+  onClose: () => void
+}) {
+  const queryClient = useQueryClient()
+  const form = useAppForm({
+    defaultValues: { staffChoice: current },
+    onSubmit: async ({ value }) => {
+      if (value.staffChoice !== current)
+        await api(`/api/stores/${store.id}/schedule`, {
+          method: "PATCH",
+          body: { staffChoice: value.staffChoice },
+        })
+      await queryClient.invalidateQueries({ queryKey: SCHEDULE_KEY(store.id) })
+      toast.success("Guardado")
+      onClose()
+    },
+  })
+  const surface = useFormSurface(form)
+  return (
+    <FormDrawer
+      {...surface}
+      open
+      title="Cambiar quién atiende"
+      description="Vale para las citas nuevas."
+      onClose={onClose}
+      submitLabel="Guardar"
+    >
+      <form.AppField name="staffChoice">
+        {(field) => (
+          <field.Group
+            legend="Quién atiende"
+            description={STAFF_CHOICE_WORDS[field.state.value].description}
+            id="staff-choice"
+          >
+            {(control) => (
+              <RadioChips
+                id={control.id}
+                value={field.state.value}
+                options={(["client", "store"] as const).map((value) => ({
+                  value,
+                  label: STAFF_CHOICE_WORDS[value].label,
+                }))}
+                onChange={(next) => field.handleChange(next)}
+                onBlur={control.onBlur}
+                invalid={control.invalid}
+                aria-label="Quién atiende"
+                aria-describedby={control.describedBy}
+              />
+            )}
+          </field.Group>
+        )}
+      </form.AppField>
+    </FormDrawer>
+  )
+}
 
 /**
  * Cambiar el rol de alguien o quitarlo del equipo. Solo un Dueño toca a otro Dueño, y la tienda
@@ -367,11 +518,14 @@ function MemberForm({
   store,
   member,
   isMe,
+  attends,
   onClose,
 }: {
   store: MyStore
   member: TeamMember
   isMe: boolean
+  /** Con servicios: si atiende hoy; sin ellos, no se pregunta. */
+  attends?: boolean
   onClose: () => void
 }) {
   const queryClient = useQueryClient()
@@ -379,14 +533,23 @@ function MemberForm({
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: TEAM_KEY(store.id) }),
+      queryClient.invalidateQueries({ queryKey: SCHEDULE_KEY(store.id) }),
       queryClient.invalidateQueries({ queryKey: ["yo"] }),
       queryClient.invalidateQueries({ queryKey: HOME_KEY(store.id) }),
     ])
   const roles = assignable(store)
   const form = useAppForm({
-    defaultValues: { role: member.role },
+    defaultValues: { role: member.role, attends: attends ?? false },
     validators: { onSubmit: roleSchema },
     onSubmit: async ({ value }) => {
+      let open = 0
+      if (attends !== undefined && value.attends !== attends) {
+        const done = await api<{ openAppointments: number }>(
+          `/api/stores/${store.id}/team/${encodeURIComponent(member.userId)}/schedule`,
+          { method: "PATCH", body: { attends: value.attends } },
+        )
+        open = done.openAppointments
+      }
       if (value.role !== member.role)
         await api(`/api/stores/${store.id}/team/${encodeURIComponent(member.userId)}`, {
           method: "PATCH",
@@ -394,9 +557,13 @@ function MemberForm({
         })
       await refresh()
       toast.success(
-        value.role === member.role
-          ? "Sin cambios"
-          : `${member.name} ahora es ${ROLES[value.role].name}`,
+        open > 0
+          ? `${member.name} ya no atiende. Sus ${open === 1 ? "cita sigue" : `${open} citas siguen`} a su nombre: puedes cambiarlas en la Agenda.`
+          : value.role === member.role && value.attends === (attends ?? false)
+            ? "Sin cambios"
+            : value.role === member.role
+              ? `${member.name} ${value.attends ? "atiende" : "ya no atiende"}`
+              : `${member.name} ahora es ${ROLES[value.role].name}`,
       )
       onClose()
     },
@@ -446,6 +613,16 @@ function MemberForm({
             </field.Group>
           )}
         </form.AppField>
+        {attends !== undefined ? (
+          <form.AppField name="attends">
+            {() => (
+              <ToggleField
+                label="Atiende"
+                description="Si está encendido, se le pueden agendar citas. Su horario está en Horario de atención."
+              />
+            )}
+          </form.AppField>
+        ) : null}
       </FormDrawer>
       <ConfirmDialog
         open={removing}

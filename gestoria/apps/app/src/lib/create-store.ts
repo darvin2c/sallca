@@ -401,9 +401,14 @@ export function splitFullName(full: string): { firstName: string; lastName: stri
 
 /* ----------------------------------------------------- Borrador por persona (decisión 6) */
 
+/** Qué vende la tienda: sus entregas (productos) o su agenda (servicios). Por omisión, productos. */
+export type StoreSells = "products" | "services"
+export const DEFAULT_SELLS: StoreSells = "products"
+
 export interface StoreDraft {
   step: 0 | 1 | 2
   name: string
+  sells: StoreSells
   link: string
   linkEdited: boolean
   country: string
@@ -428,6 +433,7 @@ export function readStoreDraft(userId: string): StoreDraft | null {
     return {
       step,
       name,
+      sells: parsed.sells === "services" ? "services" : DEFAULT_SELLS,
       link,
       linkEdited: Boolean(parsed.linkEdited),
       country:

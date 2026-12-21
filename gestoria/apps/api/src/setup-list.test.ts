@@ -39,12 +39,12 @@ const call = async (method: string, path: string, body?: unknown) => {
 }
 
 /** Lo que falta en cada pantalla: si una dice otra cosa, la prueba falla aquí. */
-async function missing(): Promise<string[]> {
+async function missing(at = base): Promise<string[]> {
   const left = (steps: Json[]) =>
     steps.filter((s) => s.sells && s.state === "falta").map((s) => s.step as string)
-  const summary = (await call("GET", `${base}/settings/summary`)).json
-  const home = (await call("GET", `${base}/home`)).json
-  const sources = (await call("GET", `${base}/sofi/sources`)).json
+  const summary = (await call("GET", `${at}/settings/summary`)).json
+  const home = (await call("GET", `${at}/home`)).json
+  const sources = (await call("GET", `${at}/sofi/sources`)).json
   const settings = left(summary.steps)
   expect(home.setup ? left(home.setup.steps) : []).toEqual(settings)
   expect(sources.missing.includes("payment")).toBe(settings.includes("payments"))
@@ -226,5 +226,64 @@ describe("una sola lista de lo que falta", () => {
       .set({ revokedAt: new Date() })
       .where(eq(storePaymentLink.storeId, storeId))
     expect(await missing()).toEqual(["payments"])
+  })
+})
+
+describe("una tienda de servicios: la misma lista con su catálogo y su horario", () => {
+  const salonId = "5b0c6a52-7d0e-4b57-9d0a-0f4c1b2e9a21"
+  const salon = `/api/stores/${salonId}`
+
+  it("el horario de atención reemplaza a las entregas y exige local con horario y alguien que atienda", async () => {
+    await db.ownerDb.insert(store).values({
+      id: salonId,
+      name: "Salón Aura",
+      country: "PE",
+      currency: "PEN",
+      sells: "services",
+      createdBy: "u-rosa",
+    })
+    await db.ownerDb
+      .insert(storeMember)
+      .values({ storeId: salonId, userId: "u-rosa", role: "owner" })
+    expect(await missing(salon)).toEqual(["catalog", "payments", "deliveries", "chats", "sofi"])
+
+    // Un servicio cuenta sin stock ni variantes que armar.
+    const made = await call("POST", `${salon}/services`, {
+      name: "Corte",
+      listPriceCents: 5000,
+      durationMinutes: 45,
+    })
+    expect(made.status).toBe(201)
+    expect(await missing(salon)).not.toContain("catalog")
+    // Efectivo en el local alcanza para cobrar: no pide un lugar de entrega.
+    const cash = await call("POST", `${salon}/payment-methods`, {
+      kind: "cash",
+      details: "",
+      isActive: true,
+    })
+    expect(cash.status).toBe(201)
+    expect(await missing(salon)).toEqual(["deliveries", "chats", "sofi"])
+
+    // Solo el horario del local no basta: falta quién atiende.
+    const hours = await call("PATCH", `${salon}/details`, {
+      teamHours: { days: [1, 2, 3, 4, 5], from: "09:00", to: "18:00" },
+    })
+    expect(hours.status).toBe(200)
+    expect(await missing(salon)).toContain("deliveries")
+    expect((await call("GET", `${salon}/home`)).json.setup.facts).toMatchObject({
+      sells: "services",
+      schedule: "no_staff",
+      productsWithStock: 1,
+    })
+    const staff = await call("PATCH", `${salon}/team/u-rosa/schedule`, {
+      attends: true,
+      workHours: [{ days: [1, 2, 3, 4, 5], opens: 540, closes: 1080 }],
+    })
+    expect(staff.status).toBe(200)
+    expect(await missing(salon)).toEqual(["chats", "sofi"])
+
+    // Un servicio que ya no se vende deja de contar.
+    await call("PATCH", `${salon}/services/${made.json.id}`, { onSale: false })
+    expect(await missing(salon)).toContain("catalog")
   })
 })

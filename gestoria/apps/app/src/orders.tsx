@@ -27,13 +27,17 @@ import {
   UserRound,
 } from "lucide-react"
 import { useEffect, useId, useMemo, useState } from "react"
-import { SELL } from "./lib/action-words"
+import { BookDrawer } from "./agenda-book"
+import { APPOINTMENT_WORDS, SELL } from "./lib/action-words"
 import { api } from "./lib/api"
+import { isServices } from "./lib/appointments"
 import { CUSTOMERS_KEY, type CustomerList, channelsText, purchasesText } from "./lib/customers"
 import type { CardToDo, OrderToDo, TopicToDo } from "./lib/home"
 import { type OrderAction, taskOf } from "./lib/my-turn"
 import { STEP } from "./lib/order-steps"
 import {
+  appointmentParts,
+  appointmentText,
   CHARGE_LABELS,
   chargeLabel,
   dayName,
@@ -44,8 +48,10 @@ import {
   type OrderRow,
   type OrderView,
   REP_LABELS,
+  SERVICE_VIEWS,
   storeToday,
   VIEWS,
+  viewsOf,
 } from "./lib/orders"
 import { caseOpen } from "./lib/return-cases"
 import { sectionById, seesSection } from "./lib/settings"
@@ -81,7 +87,7 @@ const FROM_LIST = { fromOrdersList: true }
 export const cameFromList = (state: unknown) =>
   (state as Partial<typeof FROM_LIST> | undefined)?.fromOrdersList === true
 
-const LIST_KEYS = ["view", "day", "channel", "origin", "courier", "charge", "q"] as const
+const LIST_KEYS = ["view", "day", "channel", "origin", "courier", "charge", "staff", "q"] as const
 
 /** Lo que la lista lee de la dirección (`validateSearch` de la ruta). */
 export function ordersSearch(search: Record<string, unknown>): Record<string, string> {
@@ -103,7 +109,7 @@ export function ordersSearch(search: Record<string, unknown>): Record<string, st
   const filter = readUrl("filter", out.filter)
   if (filter && !out.view && before[filter]) out.view = before[filter] as string
   delete out.filter
-  if (out.view && !VIEWS.some((v) => v.value === out.view)) delete out.view
+  if (out.view && ![...VIEWS, ...SERVICE_VIEWS].some((v) => v.value === out.view)) delete out.view
   return out
 }
 
@@ -155,7 +161,7 @@ function Charge({ order, stacked }: { order: OrderRow; stacked?: boolean }) {
     order.charge === "paid"
       ? ["pagado", "text-success"]
       : order.charge === "on_delivery" && order.balance.confirmedCents === 0
-        ? ["al recibir", "text-muted-foreground"]
+        ? [isServices(store) ? "en el local" : "al recibir", "text-muted-foreground"]
         : order.balance.dueCents > 0
           ? [`falta ${m(order.balance.dueCents)}`, "text-warning"]
           : [`por confirmar ${m(order.balance.pendingCents)}`, "text-warning"]
@@ -176,11 +182,12 @@ function Charge({ order, stacked }: { order: OrderRow; stacked?: boolean }) {
  * o el paso del pedido.
  */
 function Stage({ order }: { order: OrderRow }) {
+  const service = order.kind === "service"
   const kase = order.returnCase
   return kase && caseOpen(kase.state) ? (
     <CaseBadge stage={kase.stage} state={kase.state} />
   ) : (
-    <StepBadge step={order.step} />
+    <StepBadge step={order.step} service={service} />
   )
 }
 
@@ -255,12 +262,27 @@ export function OrdersPage() {
   const raw = useSearch({ strict: false }) as Record<string, unknown>
   const search = ordersSearch(raw)
   const view = (search.view as OrderView | undefined) ?? "open"
+  // Una tienda de servicios vende horas: la lista se llama «Ventas» y lleva la cita en vez de la entrega.
+  const services = isServices(store)
+  const noun = salesNoun(services)
   const [adding, setAdding] = useState(false)
+  const [booking, setBooking] = useState(false)
   const beside = useMediaQuery(BESIDE)
   useOrderDrawerBeside(beside)
   const query = new URLSearchParams({ view })
+  if (services) query.set("kind", "service")
   for (const key of LIST_KEYS)
     if (key !== "view" && search[key]) query.set(key, search[key] as string)
+  // Quién atiende: las personas del equipo que atienden (la misma lista de la Agenda).
+  const team = useQuery({
+    queryKey: ["ventas-quien-atiende", store.id],
+    enabled: services,
+    staleTime: 300_000,
+    queryFn: () =>
+      api<{ staff: { userId: string; name: string }[] }>(
+        `/api/stores/${store.id}/agenda?day=${storeToday(store.timeZone)}&view=day`,
+      ),
+  })
   const list = useQuery({
     queryKey: [...ORDERS_KEY(store.id), query.toString()],
     queryFn: () => api<OrderList>(`/api/stores/${store.id}/orders?${query.toString()}`),
@@ -271,7 +293,8 @@ export function OrdersPage() {
   const listKey = query.toString()
   useEffect(() => {
     const { view, ...rest } = Object.fromEntries(new URLSearchParams(listKey))
-    lastListSearch = view && view !== "open" ? { view, ...rest } : rest
+    const { kind: _kind, ...own } = rest
+    lastListSearch = view && view !== "open" ? { view, ...own } : own
   }, [listKey])
   const today = list.data?.today ?? storeToday(store.timeZone)
   const orders = list.data?.orders ?? []
@@ -296,20 +319,32 @@ export function OrdersPage() {
   const options = (facet: OrderFacet, labels: Record<string, string>) =>
     facetOptions(facets[facet], labels)
   const filters: FilterDef[] = [
-    {
-      key: "day",
-      label: "Día",
-      icon: CalendarDays,
-      type: "select",
-      options: options("day", DAY_LABELS),
-    },
-    {
-      key: "courier",
-      label: "Repartidor",
-      icon: Truck,
-      type: "select",
-      options: options("courier", REP_LABELS),
-    },
+    ...(services
+      ? ([
+          {
+            key: "staff",
+            label: "Quién atiende",
+            icon: UserRound,
+            type: "select",
+            options: (team.data?.staff ?? []).map((p) => ({ value: p.userId, label: p.name })),
+          },
+        ] satisfies FilterDef[])
+      : ([
+          {
+            key: "day",
+            label: "Día",
+            icon: CalendarDays,
+            type: "select",
+            options: options("day", DAY_LABELS),
+          },
+          {
+            key: "courier",
+            label: "Repartidor",
+            icon: Truck,
+            type: "select",
+            options: options("courier", REP_LABELS),
+          },
+        ] satisfies FilterDef[])),
     {
       key: "charge",
       label: "Cobro",
@@ -347,7 +382,7 @@ export function OrdersPage() {
       },
       {
         id: "pedido",
-        header: "Pedido",
+        header: services ? "Venta" : "Pedido",
         meta: { view: { role: "title" } },
         cell: ({ row }) => {
           const o = row.original
@@ -370,7 +405,7 @@ export function OrdersPage() {
                   </span>
                   {o.step !== "cancelled" ? (
                     <span className="truncate text-xs font-normal text-muted-foreground">
-                      {deliveryText(o, today)}
+                      {services ? appointmentText(o, store.timeZone) : deliveryText(o, today)}
                     </span>
                   ) : null}
                   <TaskButton order={o} row />
@@ -411,11 +446,13 @@ export function OrdersPage() {
       },
       {
         id: "entrega",
-        header: "Entrega",
+        header: services ? "Cita" : "Entrega",
         meta: { view: { primary: true, tableOnly: isMobile } },
         cell: ({ row }) => {
-          if (row.original.step === "cancelled") return "—"
-          const [when, who] = deliveryParts(row.original, today)
+          if (row.original.step === "cancelled" && !services) return "—"
+          const [when, who] = services
+            ? appointmentParts(row.original, store.timeZone)
+            : deliveryParts(row.original, today)
           return (
             <span className="flex min-w-0 flex-col text-sm">
               <span className="truncate">{when}</span>
@@ -429,7 +466,7 @@ export function OrdersPage() {
         },
       },
     ],
-    [isMobile, store.id, today],
+    [isMobile, services, store.id, store.timeZone, today],
   )
   const table = useReactTable({ data: orders, columns, getCoreRowModel: getCoreRowModel() })
   const filtered = LIST_KEYS.some((key) => key !== "view" && search[key])
@@ -455,14 +492,18 @@ export function OrdersPage() {
         onClick: () => setSearch({ my_turn: "yes" }),
       }
     : undefined
-  const subtitle = views ? `${views.open} abiertos · ${count("day", "today") ?? 0} salen hoy` : null
+  const subtitle = views
+    ? services
+      ? `${views.open} ${views.open === 1 ? "abierta" : "abiertas"}`
+      : `${views.open} abiertos · ${count("day", "today") ?? 0} salen hoy`
+    : null
   // La política de cambios y devoluciones, para quien la puede cambiar (Ajustes › Vender).
   const policy = sectionById("politica")
 
   return (
     <>
       <StoreHeader
-        title="Pedidos"
+        title={noun.title}
         subtitle={
           isMobile && teTocaButton ? (
             <span className="flex items-center justify-between gap-3">
@@ -477,17 +518,23 @@ export function OrdersPage() {
           )
         }
         primary={{
-          label: SELL,
+          label: services ? APPOINTMENT_WORDS.book.name : SELL,
           icon: <Plus aria-hidden />,
-          onClick: () => setAdding(true),
+          onClick: () => (services ? setBooking(true) : setAdding(true)),
         }}
         secondary={isMobile ? undefined : teTocaButton}
         menu={[
-          {
-            label: "Ir a Entregas",
-            icon: <Truck aria-hidden />,
-            onSelect: () => void navigate({ to: "/s/$id/dispatch", params: { id: store.id } }),
-          },
+          services
+            ? {
+                label: "Ir a la Agenda",
+                icon: <CalendarDays aria-hidden />,
+                onSelect: () => void navigate({ to: "/s/$id/agenda", params: { id: store.id } }),
+              }
+            : {
+                label: "Ir a Entregas",
+                icon: <Truck aria-hidden />,
+                onSelect: () => void navigate({ to: "/s/$id/dispatch", params: { id: store.id } }),
+              },
           ...(seesSection(store, policy)
             ? [
                 {
@@ -501,18 +548,18 @@ export function OrdersPage() {
       />
       <div className="flex flex-col gap-3">
         <ViewTabs
-          label="Qué pedidos ver"
+          label={noun.which}
           value={view}
           onValueChange={(next) => setSearch({ view: next === "open" ? undefined : next })}
-          options={VIEWS.map((v) => ({ ...v, count: views?.[v.value] }))}
+          options={viewsOf(services).map((v) => ({ ...v, count: views?.[v.value] }))}
         />
         <FilterBar
           filters={filters}
           sortOptions={[]}
-          searchLabel="Buscar en pedidos"
+          searchLabel={noun.search}
           searchPlaceholder="Nombre, número o teléfono"
           searchPending={list.isFetching && !list.isPending}
-          resetKeys={["day", "courier", "charge", "channel", "origin", "q"]}
+          resetKeys={["day", "courier", "staff", "charge", "channel", "origin", "q"]}
         />
         {list.isPending ? <OrdersSkeleton /> : null}
         {list.isError ? (
@@ -521,12 +568,14 @@ export function OrdersPage() {
         {list.data && orders.length === 0 ? (
           <EmptyState
             icon={ReceiptText}
-            title={filtered ? "No hay pedidos con estos filtros" : "No hay pedidos aquí"}
+            title={filtered ? noun.noneFiltered : noun.none}
             description={
               filtered
                 ? "Quita un filtro o usa «Limpiar» para ver los demás."
                 : view === "open"
-                  ? "Los pedidos que arma Sofi en la conversación aparecerán aquí. Mientras tanto, anota la venta que te llega por otro lado."
+                  ? services
+                    ? "Las citas que agenda Sofi en la conversación aparecerán aquí. Mientras tanto, agenda la cita que te llega por otro lado."
+                    : "Los pedidos que arma Sofi en la conversación aparecerán aquí. Mientras tanto, anota la venta que te llega por otro lado."
                   : "Cambia de pestaña para ver los demás."
             }
           />
@@ -550,6 +599,16 @@ export function OrdersPage() {
           today={today}
           onClose={() => setSearch({ my_turn: undefined }, true)}
           onOpen={(item, action) => drawer.openItem(item, action)}
+        />
+      ) : null}
+      {booking ? (
+        <BookDrawer
+          open
+          onClose={() => setBooking(false)}
+          onBooked={(a) => {
+            setBooking(false)
+            open(a.orderId)
+          }}
         />
       ) : null}
       {adding ? (
@@ -586,6 +645,25 @@ const ORIGIN_LABELS: Record<string, string> = {
   campaign: "Campaña de Argos",
   sofi: "Sofi",
   team: "El equipo",
+}
+
+/** Cómo se llama la lista según lo que vende la tienda: «Pedidos» o «Ventas». */
+export function salesNoun(services: boolean) {
+  return services
+    ? {
+        title: "Ventas",
+        which: "Qué ventas ver",
+        search: "Buscar en ventas",
+        none: "No hay ventas aquí",
+        noneFiltered: "No hay ventas con estos filtros",
+      }
+    : {
+        title: "Pedidos",
+        which: "Qué pedidos ver",
+        search: "Buscar en pedidos",
+        none: "No hay pedidos aquí",
+        noneFiltered: "No hay pedidos con estos filtros",
+      }
 }
 
 /** El esqueleto de la lista: la misma tabla, mientras llegan los pedidos. */

@@ -96,6 +96,12 @@ export function correctionsOf(
   )
   // Culqi no dijo si el pago con tarjeta entró: quien confirma pagos dice lo que vio en CulqiPanel.
   add("settle_card", order.cardInDoubt !== null && can("payments.confirm"))
+  // Una venta de servicio no se entrega ni se corrige como un pedido: lo de su cita (cancelar, otra
+  // hora) va en su ⋯ y en su pie; aquí solo queda lo del dinero y la factura.
+  if (order.service)
+    return out.filter((c) =>
+      ["link", "proof", "settle_card", "invoice_request", "invoice_drop"].includes(c.action),
+    )
   return out
 }
 

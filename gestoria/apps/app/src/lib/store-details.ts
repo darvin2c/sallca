@@ -15,6 +15,7 @@ import {
   TAX_COUNTRY,
   validHoldHours,
 } from "../../../api/src/store-rules"
+import type { LocalHours } from "./schedule"
 
 /**
  * Lo que la pantalla de Datos de la tienda sabe sin pedirle nada al servidor: los valores del
@@ -25,6 +26,8 @@ import {
 /** Lo que da `GET /api/stores/:id/details`. */
 export interface StoreProfile {
   name: string
+  /** Qué vende: «products» (con entrega) o «services» (con agenda). */
+  sells: "products" | "services"
   country: string | null
   timeZone: string
   currency: string
@@ -62,11 +65,15 @@ export interface StoreProfile {
   /** El horario de atención en palabras; null si no lo puso. */
   hours: string | null
   /** El horario de atención como se guarda (días ISO, «HH:MM»); null si no lo puso. */
-  teamHours: { days: number[]; from: string; to: string } | null
+  teamHours: LocalHours | null
 }
 
 export interface DataValues {
+  /** Las horas de un día que no son las de siempre (se cambian en Horario de atención). */
+  byDay?: Record<string, { from: string; to: string }>
   name: string
+  /** Qué vende: productos con entrega o servicios con agenda. */
+  sells: "products" | "services"
   country: string
   timeZone: string
   currency: string
@@ -97,6 +104,7 @@ export function valuesOf(profile: StoreProfile): DataValues {
   const { tax, contact } = profile
   return {
     name: profile.name,
+    sells: profile.sells,
     country: profile.country ?? "",
     timeZone: profile.timeZone,
     currency: profile.currency,
@@ -117,12 +125,23 @@ export function valuesOf(profile: StoreProfile): DataValues {
     days: profile.teamHours?.days ?? [1, 2, 3, 4, 5, 6],
     from: profile.teamHours?.from ?? "09:00",
     to: profile.teamHours?.to ?? "19:00",
+    byDay: profile.teamHours?.byDay,
   }
 }
 
 /** El horario como se guarda; null sin horario. */
 function teamHoursOf(values: DataValues) {
-  return values.hoursOn ? { days: values.days, from: values.from, to: values.to } : null
+  if (!values.hoursOn) return null
+  // Las horas de un día que vienen de Ajustes › Horario de atención se conservan, mientras ese día siga abierto.
+  const byDay = Object.fromEntries(
+    Object.entries(values.byDay ?? {}).filter(([day]) => values.days.includes(Number(day))),
+  )
+  return {
+    days: values.days,
+    from: values.from,
+    to: values.to,
+    ...(Object.keys(byDay).length > 0 ? { byDay } : {}),
+  }
 }
 
 /** Los impuestos tal como se guardarían. */
@@ -149,6 +168,7 @@ function taxOf(values: DataValues) {
 function fieldsOf(values: DataValues) {
   return {
     name: values.name.trim(),
+    sells: values.sells,
     country: values.country || null,
     timeZone: values.timeZone,
     currency: values.currency,
@@ -225,6 +245,7 @@ export function problemsOf(values: DataValues): Partial<Record<keyof DataValues,
 
 /** El nombre con que el servidor señala cada campo, para ponerlo en el suyo. */
 export const SERVER_FIELDS: Record<string, keyof DataValues> = {
+  sells: "sells",
   taxRegime: "regime",
   taxId: "taxId",
   legalName: "legalName",

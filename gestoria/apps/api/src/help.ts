@@ -357,6 +357,45 @@ export const HELP_SCREENS = {
       "recuperar clientas",
     ],
   },
+  agenda: {
+    label: "Agenda",
+    path: "/agenda",
+    opens: "sales.handle",
+    purpose:
+      "Solo en una tienda de servicios: las citas del día y de la semana por persona que atiende, las horas libres, agendar, cambiar la hora, cancelar y anotar cómo fue cada cita (llegó, atendida, no vino).",
+    terms: [
+      "agenda",
+      "citas",
+      "cita",
+      "agendar",
+      "reservar hora",
+      "hora libre",
+      "horas libres",
+      "cambiar la hora",
+      "cancelar cita",
+      "llegó",
+      "atendida",
+      "no vino",
+      "confirmar asistencia",
+      "recordatorio de la cita",
+    ],
+  },
+  horario: {
+    label: "Horario de atención",
+    path: "/settings/schedule",
+    opens: "settings",
+    purpose:
+      "Solo en una tienda de servicios: el horario del local, el de cada persona que atiende, los feriados y los bloqueos, y «Cuándo te pagan» las citas.",
+    terms: [
+      "horario de atención",
+      "quién atiende",
+      "feriados",
+      "bloqueos",
+      "cuándo te pagan",
+      "pagar la cita",
+      "adelanto de la cita",
+    ],
+  },
   // Ajustes, al pie del menú: abre en «Lo que falta» y cada apartado lo abre quien puede
   // cambiarlo.
   configuracion: {
@@ -2664,6 +2703,95 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         ],
         needs: "settings",
         screen: "anuncios",
+      },
+    ],
+  },
+  {
+    id: "agenda",
+    title: "Agenda y citas",
+    faqs: [
+      {
+        id: "agendar-cita",
+        q: "¿Cómo agendo una cita?",
+        a: [
+          "En la Agenda toca el «+» de una hora libre, o «Agendar cita» desde el chat de la clienta. Elige el servicio, quién atiende (o «Cualquiera»), la clienta y cómo paga, y confirma. Solo salen las horas libres del horario de la tienda: la base no deja dos citas a la misma hora para la misma persona.",
+          "Sofi también agenda por chat: mira las horas libres, te propone una con su precio y su duración y agenda cuando la clienta dice que sí. En una conversación de prueba no anota ninguna cita.",
+        ],
+        needs: "sales.handle",
+        screen: "agenda",
+      },
+      {
+        id: "cambiar-hora-cita",
+        q: "¿Cómo cambio la hora de una cita?",
+        a: [
+          "Abre la cita en la Agenda y toca «Cambiar la hora»: eliges otra hora libre del mismo servicio y la cita se mueve, sin duplicarse ni cobrarse de nuevo. Si la clienta ya tenía un recordatorio, el de la hora nueva sale a su momento.",
+          "Si la clienta lo pide por chat, Sofi te propone la hora nueva y la cambia cuando la clienta dice que sí.",
+        ],
+        needs: "sales.handle",
+        screen: "agenda",
+      },
+      {
+        id: "cancelar-cita",
+        q: "¿Cómo cancelo una cita?",
+        a: [
+          "Abre la cita en la Agenda y toca «Cancelar cita», con el motivo. La hora vuelve a estar libre y la venta de la cita se anula. Si la clienta ya pagó, el dinero lo devuelve una persona del equipo: Sofi no devuelve dinero.",
+          "Si la clienta lo pide por chat y la cita no tiene pagos, Sofi la cancela cuando la clienta le dice que sí; si tiene un pago, te la pasa a ti.",
+        ],
+        needs: "sales.handle",
+        screen: "agenda",
+      },
+      {
+        id: "como-fue-la-cita",
+        q: "¿Cómo anoto si la clienta vino?",
+        a: [
+          "En la cita, toca «Llegó» cuando la clienta llega, «Atendida» cuando termina y «No vino» si no se presentó. «Confirmar asistencia» anota que la clienta avisó que vendrá: solo informa, la cita sigue por atender.",
+          "A quien no vino, Argos puede ofrecerle otra hora con su campaña para quien no vino; por omisión pide tu permiso antes de escribir.",
+        ],
+        needs: "sales.handle",
+        screen: "agenda",
+      },
+      {
+        id: "recordatorios-cita",
+        q: "¿Avisa Sofi a la clienta antes de su cita?",
+        a: [
+          "Sí: 24 horas y 3 horas antes escribe un recordatorio por WhatsApp, una sola vez por cita y momento. Si la clienta responde que sí, queda anotada su asistencia. Una cita que agendaste con menos de 24 horas de margen no recibe el de 24 horas.",
+          "Pasadas 24 horas del último mensaje de la clienta, WhatsApp solo deja salir un mensaje aprobado: si todavía no está aprobado, el recordatorio queda esperando y la Bandeja lo dice; nunca figura como enviado. Se apaga en Argos, en «Reglas», «Qué le encarga a Sofi».",
+        ],
+        needs: "settings",
+        screen: "argos",
+      },
+    ],
+  },
+  {
+    id: "horario-citas",
+    title: "Horario y cobro de las citas",
+    faqs: [
+      {
+        id: "horario-citas",
+        q: "¿Cómo pongo el horario de atención de las citas?",
+        a: [
+          "En Ajustes, en «Horario de atención», cambia el horario del local y el de cada persona que atiende; ahí mismo agregas los «Feriados» y los bloqueos (un almuerzo, unas vacaciones). Las horas libres salen solo de ese horario.",
+        ],
+        needs: "settings",
+        screen: "horario",
+      },
+      {
+        id: "quien-atiende",
+        q: "¿Quién atiende cada servicio?",
+        a: [
+          "En la ficha de cada servicio, en «Quién atiende», eliges quiénes lo hacen. Cada persona tiene su horario en «Horario de atención». La clienta puede elegir a quien la atienda o dejarlo en «Cualquiera».",
+        ],
+        needs: "settings",
+        screen: "horario",
+      },
+      {
+        id: "cuando-te-pagan-cita",
+        q: "¿Cuándo me pagan una cita?",
+        a: [
+          "En «Cuándo te pagan», en Ajustes: en el local (paga cuando la atienden), un adelanto con su porcentaje, o todo antes. Vale para las citas nuevas; las ya agendadas siguen como estaban. Una cita con pago pendiente de confirmar espera a que una persona revise la captura: Sofi nunca da un pago por confirmado.",
+        ],
+        needs: "settings",
+        screen: "horario",
       },
     ],
   },

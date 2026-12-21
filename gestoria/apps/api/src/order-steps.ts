@@ -79,10 +79,21 @@ export interface StepFacts {
   returnStage?: "to_pick_up" | "picked_up" | null
   /** No lo quiso o no pagó: vuelve a la tienda o ya está en ella (`backSql`); null si no. */
   back?: "returning" | "at_store" | null
+  /**
+   * La venta de un servicio (`sale_order.kind`): no se entrega ni se prepara. Sus pasos son Por
+   * cobrar (`to_pay`) · Pago por confirmar (`to_confirm`) · Pagada (`paid`) · Atendida
+   * (`delivered`) · Anulada (`cancelled`).
+   */
+  service?: boolean
 }
 
 /** El paso de un pedido, con «hoy» de la tienda. Es la gemela de `stepSql`. */
 export function stepOf(facts: StepFacts, today: string): OrderStep {
+  if (facts.service) {
+    if (facts.state === "delivered" || facts.state === "cancelled") return facts.state
+    if (facts.paid) return "paid"
+    return facts.waiting ? "to_confirm" : "to_pay"
+  }
   if (facts.returnStage) return facts.returnStage
   if (facts.state !== "to_ship") return facts.state
   if (facts.back) return facts.back
@@ -214,6 +225,11 @@ export function returnStageOf(
 export function stepSql(o: string, today: string): SQL {
   const a = sql.raw(o)
   return sql`coalesce(${returnStageSql(o)}, case
+    when ${a}.kind = 'service' then (case
+      when ${a}.state in ('delivered', 'cancelled') then ${a}.state
+      when ${paidSql(o)} then 'paid'
+      when ${waitingSql(o)} then 'to_confirm'
+      else 'to_pay' end)
     when ${a}.state <> 'to_ship' then ${a}.state
     when ${backSql(o)} is not null then ${backSql(o)}
     when ${a}.packed_at is not null then 'to_ship'
@@ -329,6 +345,9 @@ export const ORDER_VIEWS = {
     "at_store",
   ],
   to_collect: ["to_pay", "to_confirm"],
+  /** Las pestañas de Ventas de una tienda de servicios: «Por cobrar» y «Pago por confirmar». */
+  to_pay: ["to_pay"],
+  to_confirm: ["to_confirm"],
   to_prepare: ["paid", "preparing", "to_ship", "not_delivered"],
   on_the_way: ["on_the_way"],
   delivered: ["delivered"],

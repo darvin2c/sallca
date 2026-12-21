@@ -135,6 +135,29 @@ export type GatewayMethod = (typeof GATEWAY_METHODS)[number]
  * Una tienda (decisión 8: una persona puede tener o atender varias y elige al entrar). Vende
  * en una sola moneda (ISO 4217): la elige al crearla y la cambia solo mientras no tenga ventas.
  */
+/**
+ * Qué vende la tienda (servicios con agenda): `products` (por omisión, todas las de antes) o
+ * `services`. Se elige al crearla y se cambia en Datos de la tienda mientras no tenga ventas.
+ */
+export const STORE_SELLS = ["products", "services"] as const
+export type StoreSells = (typeof STORE_SELLS)[number]
+
+/** Quién atiende un servicio: la clienta elige (o «Cualquiera») o la tienda asigna. */
+export const STAFF_CHOICES = ["client", "store"] as const
+export type StaffChoice = (typeof STAFF_CHOICES)[number]
+
+/** Cuándo se paga un servicio: en el local, un adelanto o todo antes. */
+export const PAY_TIMINGS = ["at_store", "advance", "upfront"] as const
+export type PayTiming = (typeof PAY_TIMINGS)[number]
+
+/** Un producto se entrega; un servicio se agenda: sin stock, sin entrega y con duración. */
+export const PRODUCT_KINDS = ["product", "service"] as const
+export type ProductKind = (typeof PRODUCT_KINDS)[number]
+
+/** Dónde se atiende un servicio. */
+export const SERVICE_PLACES = ["local", "home", "online"] as const
+export type ServicePlace = (typeof SERVICE_PLACES)[number]
+
 export const store = pgTable(
   "store",
   {
@@ -221,6 +244,17 @@ export const store = pgTable(
      * «la primera se usa sola» están en la migración 0124: Drizzle no sabe escribirlos.
      */
     paymentProvider: text("payment_provider").$type<PaymentLinkProvider>(),
+    /** Qué vende (servicios con agenda): ver `STORE_SELLS`. */
+    sells: text("sells").$type<StoreSells>().notNull().default("products"),
+    /**
+     * Quién atiende lo elige la clienta («Cualquiera» incluido) o lo asigna la tienda. El horario de
+     * atención del local es el de siempre, «Horario de atención» de Datos de la tienda
+     * (`store_agent.team_hours`): no hay un segundo.
+     */
+    staffChoice: text("staff_choice").$type<StaffChoice>().notNull().default("client"),
+    /** Cuándo se paga un servicio, y con `advance`, qué porcentaje se adelanta (1 a 99). */
+    payTiming: text("pay_timing").$type<PayTiming>().notNull().default("at_store"),
+    advancePercent: smallint("advance_percent"),
     /**
      * Una tienda de demo (ADR 0254): la arma la administración por el acuerdo (`demo.build`) con
      * su tipo, para presentar gestorIA. Nula en una tienda de verdad. Solo una de demo se puede
@@ -290,6 +324,11 @@ export const store = pgTable(
       sql`${table.orderPrefix} is null or ${table.orderPrefix} ~ '^[A-Z]{2,4}$'`,
     ),
     check("store_hold_hours_check", sql`${table.holdHours} between 1 and 72`),
+    check("store_sells_check", inList("sells", STORE_SELLS)),
+    check(
+      "store_services_check",
+      sql`${inList("staff_choice", STAFF_CHOICES)} and ${inList("pay_timing", PAY_TIMINGS)} and (${table.payTiming} = 'advance') = (${table.advancePercent} is not null) and (${table.advancePercent} is null or ${table.advancePercent} between 1 and 99)`,
+    ),
     check("store_demo_kind_check", inList("demo_kind", DEMO_STORE_KINDS)),
     check(
       "store_ship_from_point_check",
@@ -316,11 +355,23 @@ export const storeMember = pgTable(
     role: text("role").$type<StoreRole>().notNull(),
     /** Quién lo sumó: nulo en quien creó la tienda. */
     addedBy: text("added_by"),
+    /**
+     * Si atiende citas (servicios con agenda) y cuándo: sus rangos por días y minutos del día, en
+     * la hora de la tienda. Atender no es un rol: lo puede cualquiera del equipo. Sin horario no
+     * ofrece horas. Sus citas siguen siendo suyas si deja de atender; salir de la tienda con
+     * citas por atender se rechaza (`appointments.ts`).
+     */
+    attends: boolean("attends").notNull().default(false),
+    workHours: jsonb("work_hours").$type<OpeningHours[]>().notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     primaryKey({ name: "store_member_pkey", columns: [table.storeId, table.userId] }),
     check("store_member_role_check", inList("role", STORE_ROLES)),
+    check(
+      "store_member_hours_check",
+      sql`jsonb_typeof(${table.workHours}) = 'array' and jsonb_array_length(${table.workHours}) <= 14`,
+    ),
     foreignKey({
       name: "store_member_store_id_fkey",
       columns: [table.storeId],
@@ -953,10 +1004,23 @@ export const product = pgTable(
      * crema). Con esto Argos le recuerda recomprar antes de que se le acabe.
      */
     lastsDays: smallint("lasts_days"),
+    /**
+     * Un servicio es un producto con `kind` «service» (servicios con agenda): duración en minutos,
+     * dónde se atiende (`places`; quién lo atiende, en `service_staff`) y una sola variante, sin
+     * stock ni kardex: nunca descuenta, nunca separa y nunca está «agotado». En un producto,
+     * duración nula y sin lugares.
+     */
+    kind: text("kind").$type<ProductKind>().notNull().default("product"),
+    durationMinutes: smallint("duration_minutes"),
+    places: text("places").array().notNull().default(sql`'{}'::text[]`),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    check(
+      "product_kind_check",
+      sql`${inList("kind", PRODUCT_KINDS)} and (case when ${table.kind} = 'service' then coalesce(${table.durationMinutes} between 5 and 480, false) and cardinality(${table.places}) between 1 and 3 and ${table.places} <@ array['local','home','online']::text[] and jsonb_array_length(${table.options}) = 0 else ${table.durationMinutes} is null and cardinality(${table.places}) = 0 end)`,
+    ),
     check(
       "product_lasts_check",
       sql`${table.lastsDays} is null or ${table.lastsDays} between 1 and 730`,
@@ -2628,11 +2692,18 @@ export const saleOrder = pgTable(
      * el stock, no crea un link de pago real y no cuenta en Reportes ni en Argos.
      */
     test: boolean("test").notNull().default(false),
+    /**
+     * La venta de un servicio (servicios con agenda): lleva su cita (`appointment`), sin entrega,
+     * sin stock y sin lo automático de la entrega; «entregado» es atendida. Solo se escribe al
+     * crearla.
+     */
+    kind: text("kind").$type<ProductKind>().notNull().default("product"),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    check("sale_order_kind_check", inList("kind", PRODUCT_KINDS)),
     check("sale_order_state_check", inList("state", ORDER_STATES)),
     check("sale_order_channel_check", inList("channel", ORDER_CHANNELS)),
     uniqueIndex("sale_order_client_key_uidx")
@@ -2792,6 +2863,160 @@ export const saleOrderLine = pgTable(
     }),
     index("sale_order_line_order_idx").on(table.orderId, table.position),
     index("sale_order_line_variant_idx").on(table.variantId),
+  ],
+)
+
+/* ------------------------------------------------------------------------------------------- */
+/*  Servicios con agenda: quién atiende, las citas y los bloqueos                              */
+/* ------------------------------------------------------------------------------------------- */
+
+/**
+ * Quién atiende un servicio. Sin filas, lo atiende todo el equipo que atiende (`store_member.attends`).
+ * Con filas, solo ellos. Si alguien sale del equipo, sus filas se van con él; la base no deja sacar a quien
+ * tiene citas por atender (disparador de `store_member`).
+ */
+export const serviceStaff = pgTable(
+  "service_staff",
+  {
+    storeId: uuid("store_id").notNull(),
+    productId: uuid("product_id").notNull(),
+    userId: text("user_id").notNull(),
+  },
+  (table) => [
+    primaryKey({ name: "service_staff_pkey", columns: [table.productId, table.userId] }),
+    foreignKey({
+      name: "service_staff_product_fkey",
+      columns: [table.storeId, table.productId],
+      foreignColumns: [product.storeId, product.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "service_staff_member_fkey",
+      columns: [table.storeId, table.userId],
+      foreignColumns: [storeMember.storeId, storeMember.userId],
+    }).onDelete("cascade"),
+  ],
+)
+
+/** Lo que pasa con una cita: por atender, atendida, no vino o anulada. */
+export const APPOINTMENT_STATES = ["scheduled", "attended", "no_show", "cancelled"] as const
+export type AppointmentState = (typeof APPOINTMENT_STATES)[number]
+
+/** Si la clienta confirmó que viene. Solo informa: no cambia el estado de la cita. */
+export const ATTENDANCES = ["pending", "confirmed"] as const
+export type Attendance = (typeof ATTENDANCES)[number]
+
+/** Quién anuló la cita: la clienta (avisó), el negocio u otro motivo. */
+export const APPOINTMENT_CANCELLERS = ["customer", "business", "other"] as const
+export type AppointmentCanceller = (typeof APPOINTMENT_CANCELLERS)[number]
+
+/**
+ * La cita de una venta de servicio: una persona del equipo, de `starts_at` a `ends_at`. La base no
+ * deja cruzar dos citas por atender (o atendidas) de la misma persona, ni con un adelanto de
+ * horas ni a mano: `appointment_no_overlap`, una exclusión con `btree_gist` (migración
+ * `0170_reglas_servicios`). Cambiar la hora es la misma cita y la misma venta (`version`); vuelve
+ * la asistencia a «pendiente» y el dinero queda con la venta. «Llegó» es un hecho con hora
+ * (`arrived_at`), no un estado.
+ */
+export const appointment = pgTable(
+  "appointment",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: uuid("store_id").notNull(),
+    orderId: uuid("order_id").notNull(),
+    productId: uuid("product_id").notNull(),
+    staffUserId: text("staff_user_id").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    place: text("place").$type<ServicePlace>().notNull().default("local"),
+    state: text("state").$type<AppointmentState>().notNull().default("scheduled"),
+    attendance: text("attendance").$type<Attendance>().notNull().default("pending"),
+    arrivedAt: timestamp("arrived_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    cancelledBy: text("cancelled_by").$type<AppointmentCanceller>(),
+    /** La agendó una persona del equipo fuera del horario, a sabiendas (nunca Sofi ni la vitrina). */
+    outsideHours: boolean("outside_hours").notNull().default(false),
+    version: integer("version").notNull().default(1),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("appointment_state_check", inList("state", APPOINTMENT_STATES)),
+    check("appointment_attendance_check", inList("attendance", ATTENDANCES)),
+    check("appointment_place_check", inList("place", SERVICE_PLACES)),
+    check(
+      "appointment_time_check",
+      sql`${table.endsAt} > ${table.startsAt} and ${table.endsAt} <= ${table.startsAt} + interval '12 hours'`,
+    ),
+    check(
+      "appointment_cancel_check",
+      sql`(${table.state} = 'cancelled') = (${table.cancelReason} is not null) and (${table.cancelReason} is null or char_length(btrim(${table.cancelReason})) between 3 and 300) and (${table.state} = 'cancelled') = (${table.cancelledBy} is not null) and (${table.cancelledBy} is null or ${inList("cancelled_by", APPOINTMENT_CANCELLERS)})`,
+    ),
+    check("appointment_version_check", sql`${table.version} > 0`),
+    // Una venta, una cita.
+    uniqueIndex("appointment_order_uidx").on(table.orderId),
+    unique("appointment_store_id_key").on(table.storeId, table.id),
+    foreignKey({
+      name: "appointment_order_fkey",
+      columns: [table.storeId, table.orderId],
+      foreignColumns: [saleOrder.storeId, saleOrder.id],
+    }).onDelete("cascade"),
+    // Que sea un servicio de la misma tienda lo comprueba `appointment_is_service`; la llave evita
+    // borrar un servicio con citas (al borrar una tienda entera se borran primero las citas).
+    foreignKey({
+      name: "appointment_product_fkey",
+      columns: [table.storeId, table.productId],
+      foreignColumns: [product.storeId, product.id],
+    }),
+    // Quien atiende es una cuenta; que siga en el equipo con citas por atender lo cuida un
+    // disparador de `store_member` (migración `0170_reglas_servicios`): sus citas pasadas
+    // quedan aunque ya no esté.
+    foreignKey({
+      name: "appointment_staff_fkey",
+      columns: [table.staffUserId],
+      foreignColumns: [accountCopy.userId],
+    }),
+    index("appointment_staff_idx").on(table.storeId, table.staffUserId, table.startsAt),
+    index("appointment_day_idx").on(table.storeId, table.startsAt),
+  ],
+)
+
+/**
+ * Un bloqueo de la agenda: un rato en que una persona (o todo el local, con `staff_user_id` nulo)
+ * no atiende. No cancela citas: las horas libres lo descuentan.
+ */
+export const scheduleBlock = pgTable(
+  "schedule_block",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: uuid("store_id").notNull(),
+    staffUserId: text("staff_user_id"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    reason: text("reason"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      "schedule_block_time_check",
+      sql`${table.endsAt} > ${table.startsAt} and ${table.endsAt} <= ${table.startsAt} + interval '31 days'`,
+    ),
+    check(
+      "schedule_block_reason_check",
+      sql`${table.reason} is null or char_length(btrim(${table.reason})) between 1 and 120`,
+    ),
+    foreignKey({
+      name: "schedule_block_store_id_fkey",
+      columns: [table.storeId],
+      foreignColumns: [store.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "schedule_block_member_fkey",
+      columns: [table.storeId, table.staffUserId],
+      foreignColumns: [storeMember.storeId, storeMember.userId],
+    }).onDelete("cascade"),
+    index("schedule_block_day_idx").on(table.storeId, table.startsAt),
   ],
 )
 
@@ -3261,6 +3486,9 @@ export const ORDER_EVENT_ACTIONS = [
   // corregida o emitida, `detail.step`).
   "proof_waiting",
   "invoice",
+  // Servicios con agenda: cada paso de la cita de la venta (`detail.step`: agendada, movida, llegó,
+  // atendida, no vino, asistencia confirmada).
+  "appointment",
 ] as const
 export type OrderEventAction = (typeof ORDER_EVENT_ACTIONS)[number]
 
@@ -3629,13 +3857,16 @@ export const AGENT_EMOJIS = ["none", "few"] as const
 export type AgentEmojis = (typeof AGENT_EMOJIS)[number]
 
 /**
- * El horario del equipo: los días (ISO 8601, 1 = lunes … 7 = domingo) y las horas, en la zona de
- * la tienda (`store.time_zone`), «HH:MM».
+ * El horario del equipo: los días que atiende (ISO 8601, 1 = lunes … 7 = domingo) y las horas, en
+ * la zona de la tienda (`store.time_zone`), «HH:MM». `from` y `to` son las de siempre; `byDay`
+ * (opcional, clave «1» a «7») cambia las de un día que atiende (un sábado más corto). Un día que no
+ * está en `days` está cerrado. Sin `byDay` es el de antes: nada que migrar.
  */
 export interface TeamHours {
   days: number[]
   from: string
   to: string
+  byDay?: Record<string, { from: string; to: string }>
 }
 
 export const storeAgent = pgTable(
@@ -3680,6 +3911,8 @@ export const storeAgent = pgTable(
     followThanks: boolean("follow_thanks").notNull().default(true),
     followRestock: boolean("follow_restock").notNull().default(true),
     followReturn: boolean("follow_return").notNull().default(true),
+    /** Los recordatorios de una cita (24 h y 3 h antes), de una tienda de servicios. */
+    followReminders: boolean("follow_reminders").notNull().default(true),
     updatedBy: text("updated_by").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -3797,6 +4030,7 @@ export const FOLLOW_UPS = [
   "wake_up",
   "new",
   "clearance",
+  "rebook",
 ] as const
 export type FollowUp = (typeof FOLLOW_UPS)[number]
 
@@ -5110,7 +5344,11 @@ export const pushChoice = pgTable(
  * enviarse hasta la Bandeja; desde que ella responde, Sofi conversa y vende con el encargo.
  */
 
-/** Las nueve campañas, en el orden en que ganan si una clienta entra en dos. */
+/**
+ * Las campañas, en el orden en que ganan si una clienta entra en dos. Las nueve de siempre son de
+ * una tienda de productos; «rebook» («Ofrecer otra hora a quien no vino») es solo de servicios y
+ * sale pidiendo permiso (`sofi/campaigns.ts`).
+ */
 export const ARGOS_ACTIONS = [
   "cart",
   "pairs_with",
@@ -5121,6 +5359,7 @@ export const ARGOS_ACTIONS = [
   "wake_up",
   "new",
   "clearance",
+  "rebook",
 ] as const
 export type ArgosAction = (typeof ARGOS_ACTIONS)[number]
 

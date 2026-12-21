@@ -127,6 +127,7 @@ export function Thread({
   error,
   retry,
   marks = [],
+  services = false,
 }: {
   chat: Chat
   storeId: string
@@ -139,6 +140,8 @@ export function Thread({
   error: Error | null
   retry: () => void
   marks?: ThreadMark[]
+  /** Una tienda de servicios: el aviso a la clienta es de la venta, no del pedido. */
+  services?: boolean
 }) {
   // Más de un canal en el historial: cada mensaje dice por cuál llegó.
   const multiChannel = new Set((messages ?? []).map((m) => m.channel ?? chat.channel)).size > 1
@@ -186,6 +189,7 @@ export function Thread({
                       orders={orders}
                       base={base}
                       showChannel={multiChannel}
+                      services={services}
                     />
                   </MessageScrollerItem>
                 ),
@@ -293,6 +297,7 @@ function InboxMessage({
   orders,
   base,
   showChannel,
+  services,
 }: {
   /** Lo que espera a una persona y salió de este mensaje: se resalta. */
   asked?: ThreadMark
@@ -306,6 +311,7 @@ function InboxMessage({
   orders: ConversationView["orders"]
   base: string
   showChannel: boolean
+  services: boolean
 }) {
   const fromCustomer = m.author === "customer"
   const bySofi = m.author === "sofi"
@@ -329,10 +335,8 @@ function InboxMessage({
           "chat-bubble gap-1",
           fromCustomer && "chat-bubble-in bg-card",
           asked?.active && "ring-2 ring-inset ring-primary",
-          bySofi &&
-            "chat-bubble-out group-[.is-user]:bg-agent-soft",
-          m.author === "person" &&
-            "chat-bubble-out group-[.is-user]:bg-agent-soft",
+          bySofi && "chat-bubble-out group-[.is-user]:bg-agent-soft",
+          m.author === "person" && "chat-bubble-out group-[.is-user]:bg-agent-soft",
         )}
       >
         {bySofi ? (
@@ -342,7 +346,7 @@ function InboxMessage({
           </span>
         ) : m.author === "person" ? (
           <span className="text-xs font-semibold text-foreground/80">
-            {m.orderNotice ? "Aviso del pedido" : "Equipo"}
+            {m.orderNotice ? (services ? "Aviso de la venta" : "Aviso del pedido") : "Equipo"}
           </span>
         ) : null}
         {m.hasPhoto && (

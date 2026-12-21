@@ -70,6 +70,8 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   preguntar el precio no es una duda), y la primera oferta cede como mucho la mitad del margen
   sobre los mínimos. «Por qué» dice la duda que abrió la oferta o por qué no ofreció. Lo que sabe de la clienta para elegirla sale de su ficha, por cualquier chat
   (`conversationCustomerOrdersIn` de `customers.ts`), nunca del teléfono.
+- En una tienda de servicios Sofi agenda con otras herramientas (`sofi/services.ts`) y no tiene envío,
+  stock ni carrito; qué hace, los recordatorios y la campaña de Argos están en `servicios-y-agenda.md`.
 - Los pedidos de «Probar a Sofi» llevan `test`: no mueven stock, no crean un link real y no
   cuentan en Reportes ni en Argos. Ninguna pantalla dice que un mensaje se envió (no hay canal).
 - «Probar como clienta» (ficha, ADR 0237) es esa misma conversación de prueba, nunca un panel

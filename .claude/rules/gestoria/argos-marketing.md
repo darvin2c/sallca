@@ -29,8 +29,11 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 ## Argos hace el marketing solo (ADR 0240)
 
 - El plan de cada día es una función pura (`planCampaigns` de `apps/api/src/sofi/campaigns.ts`), con
-  cuentas fijas y sin modelo: nueve campañas en el orden de `ARGOS_ACTIONS`; si una clienta entra en
-  dos, gana la primera. Su banco son las pruebas de `campaigns.test.ts` («elegir bien la campaña»).
+  cuentas fijas y sin modelo: nueve campañas en el orden de `ARGOS_ACTIONS` (sin `rebook`) en una tienda de productos; si una
+  clienta entra en dos, gana la primera. Una tienda de servicios tiene solo «Ofrecer otra hora a quien
+  no vino» (`rebook`, por omisión «Pide permiso», sin permiso de promociones: es un aviso de su propia
+  cita, pero cuenta en los topes y respeta la baja); `campaignsOf` y `defaultModeOf` lo deciden, ninguna
+  campaña de servicios habla de envío, stock ni carrito (ADR 0262). Su banco son las pruebas de `campaigns.test.ts` («elegir bien la campaña»).
 - Argos le ENCARGA cada campaña a Sofi (`argos_brief`): para quién, por qué (el motivo con su
   dato), qué ofrecer (del precio de hoy y nunca bajo el mínimo de `pricing.ts`), el plazo y lo que no
   debe hacer. El primer mensaje es el texto fijo de la campaña, como de Sofi; ningún texto para ella

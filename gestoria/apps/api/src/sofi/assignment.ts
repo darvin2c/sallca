@@ -44,6 +44,7 @@ export const CAMPAIGN_TITLES: Record<ArgosAction, string> = {
   wake_up: "Despertar a las dormidas",
   new: "Lo nuevo, en su talla",
   clearance: "Liquidación, a las que buscan precio",
+  rebook: "Ofrecer otra hora a quien no vino",
 }
 
 /** El nombre de la campaña con la medida de la tienda («Lo nuevo, en su tono»). */

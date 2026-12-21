@@ -61,7 +61,7 @@ import { useZones, zoneLabel } from "./time"
  * Formas de entrega: aquí se ve y se enlaza.
  */
 
-type Section = "business" | "tax" | "contact" | "hours" | "orders"
+type Section = "business" | "sells" | "tax" | "contact" | "hours" | "orders"
 
 const PROFILE_KEY = (storeId: string) => ["store-details", storeId]
 
@@ -298,6 +298,19 @@ function Summary({
           </Fact>
         </SummaryCard>
 
+        <SummaryCard title="Qué vendes" wide onChange={edit("sells")}>
+          <Fact
+            label="Tu tienda vende"
+            value={profile.sells === "services" ? "Servicios" : "Productos"}
+          >
+            {profile.sales > 0
+              ? "Fijo: ya tienes ventas."
+              : profile.sells === "services"
+                ? "Se agendan: tu tienda gira en torno a la Agenda."
+                : "Se entregan: tu tienda gira en torno a las Entregas."}
+          </Fact>
+        </SummaryCard>
+
         <SummaryCard
           title="Impuestos"
           action={peru && !tax.regime ? "Completar" : "Cambiar"}
@@ -347,11 +360,17 @@ function Summary({
           onChange={edit("hours")}
           footer={
             onChange ? (
-              <InlineLink to={`${base}/settings/delivery`}>
-                {profile.pickups.length > 0
-                  ? "Cambiar el local en Formas de entrega"
-                  : "Poner tu local en Formas de entrega"}
-              </InlineLink>
+              profile.sells === "services" ? (
+                <InlineLink to={`${base}/settings/schedule`}>
+                  Ver el horario de cada persona, los feriados y los bloqueos
+                </InlineLink>
+              ) : (
+                <InlineLink to={`${base}/settings/delivery`}>
+                  {profile.pickups.length > 0
+                    ? "Cambiar el local en Formas de entrega"
+                    : "Poner tu local en Formas de entrega"}
+                </InlineLink>
+              )
             ) : null
           }
         >
@@ -361,13 +380,15 @@ function Summary({
               profile.hours ? profile.hours.charAt(0).toUpperCase() + profile.hours.slice(1) : null
             }
           />
-          <Fact
-            label="Recojo en tienda"
-            value={profile.pickups
-              .map((pickup) => [pickup.name, pickup.details].filter(Boolean).join(" · "))
-              .join(" / ")}
-            empty="Sin local de recojo"
-          />
+          {profile.sells === "services" ? null : (
+            <Fact
+              label="Recojo en tienda"
+              value={profile.pickups
+                .map((pickup) => [pickup.name, pickup.details].filter(Boolean).join(" · "))
+                .join(" / ")}
+              empty="Sin local de recojo"
+            />
+          )}
         </SummaryCard>
 
         <SummaryCard title="Pedidos" onChange={edit("orders")}>
@@ -387,6 +408,10 @@ function Summary({
 /** El cajón de cada tarjeta: su título y, si hace falta, una línea. */
 const DRAWER: Record<Section, { title: string; description?: string }> = {
   business: { title: "Cambiar tu negocio" },
+  sells: {
+    title: "Cambiar qué vendes",
+    description: "Solo se cambia mientras no tengas ventas.",
+  },
   tax: { title: "Cambiar tus impuestos", description: "Es opcional: puedes vender igual sin RUC." },
   contact: {
     title: "Cambiar tu contacto",
@@ -854,6 +879,47 @@ function SectionDrawer({
                 ))}
               </div>
             </>
+          ) : null}
+
+          {section === "sells" ? (
+            <form.AppField name="sells">
+              {(field) => (
+                <field.Group legend="¿Qué vendes?">
+                  {(control) => (
+                    <>
+                      <RadioChips
+                        id={control.id}
+                        aria-label="¿Qué vendes?"
+                        aria-describedby={control.describedBy}
+                        invalid={control.invalid}
+                        disabled={locked}
+                        className="max-sm:[&_label]:min-h-11"
+                        value={field.state.value}
+                        options={[
+                          { value: "products" as const, label: "Productos" },
+                          { value: "services" as const, label: "Servicios" },
+                        ]}
+                        onChange={(next) => field.handleChange(next)}
+                      />
+                      <p className="text-sm text-muted-foreground">
+                        {values.sells === "services"
+                          ? "Se agendan: tu tienda gira en torno a la Agenda."
+                          : "Se entregan: tu tienda gira en torno a las Entregas."}
+                      </p>
+                      {locked ? (
+                        <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                          <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
+                          <span>
+                            Ya tienes ventas, así que esto queda como está. Cambiarlo mezclaría
+                            citas y entregas en las mismas ventas.
+                          </span>
+                        </p>
+                      ) : null}
+                    </>
+                  )}
+                </field.Group>
+              )}
+            </form.AppField>
           ) : null}
 
           {section === "hours" ? (

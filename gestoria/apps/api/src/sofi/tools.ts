@@ -100,6 +100,13 @@ import {
   requestReturn,
 } from "./return-tools.js"
 import { amountsIn, percentsIn } from "./review.js"
+import {
+  SERVICE_DESCRIPTIONS,
+  SERVICE_EXCLUDED,
+  SERVICE_RUN,
+  SERVICE_SCHEMAS,
+  type ServiceToolName,
+} from "./services.js"
 import { ToolProblem } from "./tool-problem.js"
 
 /**
@@ -177,6 +184,13 @@ export interface TurnTrace {
   products: { id: string; name: string }[]
   /** Puso algo en lo que lleva la clienta: el botón abre eso. */
   addedToCart?: boolean
+  /**
+   * Una tienda de servicios (`services.ts`): las horas que vio en este turno (`view_free_hours`) y
+   * las propuestas que armó, con su hora. Solo las propuestas cuya hora dijo en su respuesta pasan a
+   * `detail.proposals`: lo que la clienta vio y a lo que responde.
+   */
+  slots: Set<string>
+  proposals: Map<string, Date>
 }
 
 /** Una foto o un video que Sofi manda en su respuesta: lo que la clienta ve en el chat. */
@@ -218,6 +232,8 @@ export function newTrace(): TurnTrace {
     optOut: null,
     topic: null,
     fits: [],
+    slots: new Set(),
+    proposals: new Map(),
   }
 }
 
@@ -477,6 +493,13 @@ export interface SofiToolContext {
   conversationId: string
   /** La conversación de prueba: sus pedidos son de prueba. */
   test: boolean
+  /** Qué vende la tienda: sin decir, productos. */
+  sells?: "products" | "services"
+  /**
+   * Una tienda de servicios: las propuestas (`proposalKey`) que Sofi ya escribió en respuestas
+   * anteriores y a las que la clienta pudo responder. Sin una, no se agenda, cambia ni cancela.
+   */
+  shownProposals?: Set<string>
   /** Esta respuesta se lee en la vitrina (`answersOnWeb`). */
   web?: boolean
   /** Escribe desde la tienda abierta con un mensaje: no busca en lo hablado por WhatsApp. */
@@ -799,6 +822,29 @@ export const SOFI_TOOLS: ToolDef[] = (Object.keys(SCHEMAS) as SofiToolName[]).ma
   type: "function",
   function: { name, description: DESCRIPTIONS[name], parameters: jsonSchema(SCHEMAS[name]) },
 }))
+
+/**
+ * Las herramientas de una tienda de servicios: lo de siempre menos envío, stock, carrito y
+ * devoluciones de productos (`SERVICE_EXCLUDED`), más las de agendar (`services.ts`). La lista de las
+ * tiendas de productos (`SOFI_TOOLS`) no cambia.
+ */
+export const SERVICE_TOOLS: ToolDef[] = [
+  ...SOFI_TOOLS.filter((tool) => !SERVICE_EXCLUDED.has(tool.function.name)),
+  ...(Object.keys(SERVICE_SCHEMAS) as ServiceToolName[]).map(
+    (name): ToolDef => ({
+      type: "function",
+      function: {
+        name,
+        description: SERVICE_DESCRIPTIONS[name],
+        parameters: jsonSchema(SERVICE_SCHEMAS[name]),
+      },
+    }),
+  ),
+]
+
+/** Las herramientas de Sofi según lo que vende la tienda. */
+export const toolsOf = (sells: "products" | "services" | undefined): ToolDef[] =>
+  sells === "services" ? SERVICE_TOOLS : SOFI_TOOLS
 
 /* ---------------------------------------------------------------------- utilidades */
 
@@ -2852,10 +2898,18 @@ export async function runTool(
   name: string,
   rawArgs: string,
 ): Promise<string> {
-  if (!Object.hasOwn(SCHEMAS, name)) {
+  // Cada tienda tiene las suyas: agendar es solo de servicios y envío o stock, solo de productos.
+  const services = ctx.sells === "services"
+  const exists = services
+    ? Object.hasOwn(SERVICE_SCHEMAS, name) ||
+      (Object.hasOwn(SCHEMAS, name) && !SERVICE_EXCLUDED.has(name))
+    : Object.hasOwn(SCHEMAS, name)
+  if (!exists) {
     ctx.trace.tools.push({ name, ok: false, code: "NO_EXISTE" })
     return JSON.stringify({ ok: false, problem: `No existe la herramienta ${name}` })
   }
+  if (Object.hasOwn(SERVICE_SCHEMAS, name))
+    return runServiceTool(ctx, name as ServiceToolName, rawArgs)
   const tool = name as SofiToolName
   let args: unknown
   try {
@@ -2878,6 +2932,42 @@ export async function runTool(
     if (error instanceof ToolProblem || error instanceof StoreError) {
       const code = error instanceof ToolProblem ? error.code : error.code
       ctx.trace.tools.push({ name, ok: false, code })
+      return JSON.stringify({ ok: false, problem: error.message })
+    }
+    ctx.trace.tools.push({ name, ok: false, code: "FALLO" })
+    throw error
+  }
+}
+
+/** Una herramienta de agendar: sus datos, su respuesta para el modelo y lo que el servidor frena. */
+async function runServiceTool(
+  ctx: SofiToolContext,
+  name: ServiceToolName,
+  rawArgs: string,
+): Promise<string> {
+  let args: unknown
+  try {
+    args = SERVICE_SCHEMAS[name].parse(JSON.parse(rawArgs || "{}"))
+  } catch {
+    ctx.trace.tools.push({ name, ok: false, code: "DATOS" })
+    return JSON.stringify({ ok: false, problem: "Los datos no se entendieron: revisa los campos" })
+  }
+  if (ctx.web && name !== "view_free_hours" && name !== "view_appointments") {
+    // Desde la web la propuesta no tiene a quién responderle: la clienta agenda en la página.
+    ctx.trace.tools.push({ name, ok: false, code: "WEB" })
+    return JSON.stringify({
+      ok: false,
+      problem:
+        "Desde la web no se agenda por aquí: dile que elija su hora en la página de la tienda",
+    })
+  }
+  try {
+    const result = (await SERVICE_RUN[name](ctx, args as never)) as { ok?: boolean }
+    ctx.trace.tools.push({ name, ok: result.ok !== false })
+    return JSON.stringify(result)
+  } catch (error) {
+    if (error instanceof ToolProblem || error instanceof StoreError) {
+      ctx.trace.tools.push({ name, ok: false, code: error.code })
       return JSON.stringify({ ok: false, problem: error.message })
     }
     ctx.trace.tools.push({ name, ok: false, code: "FALLO" })

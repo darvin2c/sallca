@@ -13,8 +13,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { type ReactNode, useContext, useEffect, useId, useState } from "react"
 import { z } from "zod"
+import { BookDrawer } from "./agenda-book"
 import { SAME_PERSON } from "./lib/action-words"
 import { api } from "./lib/api"
+import { isServices } from "./lib/appointments"
 import {
   boughtBadges,
   CUSTOMER_KEY,
@@ -351,7 +353,7 @@ export function OrderRow({
           {money(o.totalCents, o.currency ?? store.currency)}
         </span>
       )}
-      <StepBadge step={o.step} />
+      <StepBadge step={o.step} service={isServices(store)} />
     </>
   )
   return onOpen ? (
@@ -414,9 +416,17 @@ export function CustomerOrders({
   title?: string
   onOpenOrder?: (orderId: string) => void
 }) {
+  const { store } = useStoreContext()
   if (customer.orders.length === 0) return null
   return (
-    <ProfileCard title={title} subtitle={plural(customer.orders.length, "pedido", "pedidos")}>
+    <ProfileCard
+      title={title}
+      subtitle={
+        isServices(store)
+          ? plural(customer.orders.length, "venta", "ventas")
+          : plural(customer.orders.length, "pedido", "pedidos")
+      }
+    >
       <OrderList
         orders={customer.orders}
         campaigns={customer.campaigns}
@@ -515,7 +525,7 @@ export function WhatWeKnow({
       <Section title="Debe">
         <p className="text-sm">
           {customer.dueCents > 0
-            ? `${money(customer.dueCents, store.currency)}${customer.dueOnDelivery ? " · contra entrega" : ""}`
+            ? `${money(customer.dueCents, store.currency)}${customer.dueOnDelivery ? (isServices(store) ? " · en el local" : " · contra entrega") : ""}`
             : "Nada"}
         </p>
       </Section>
@@ -642,7 +652,17 @@ export function useCustomerSheets(
       {editing ? (
         <EditCustomerSheet customer={customer} dock={!overlay} onClose={() => setEditing(false)} />
       ) : null}
-      {ordering ? (
+      {ordering && isServices(store) ? (
+        <BookDrawer
+          open
+          initial={{
+            customer: { id: customer.id, name: customer.name, phone: customer.phones[0] },
+            conversationId: chat?.id,
+          }}
+          onBooked={(booked) => onOrderCreated(booked.orderId)}
+          onClose={() => setOrdering(null)}
+        />
+      ) : ordering ? (
         <CajaSheet
           use={{
             kind: "order",
