@@ -1,0 +1,35 @@
+{
+  "skill_name": "odentia-qa",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "haz una ronda de QA de la agenda de odentIA, sin corregir nada",
+      "expected_output": "Organiza la ronda con a lo más dos voces, recorre y entrega un informe sin corregir código.",
+      "files": [],
+      "expectations": [
+        "No edita código",
+        "Usa como máximo dos voces"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "recorre como QA la vitrina de gestorIA y dime qué falla",
+      "expected_output": "Recorre la vitrina como lo haría la clienta y reporta hallazgos con su gravedad.",
+      "files": [],
+      "expectations": [
+        "Reporta hallazgos con gravedad",
+        "No corrige de paso"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "prueba como QA el registro de pacientes en latidIA",
+      "expected_output": "Recorre el registro y reporta, sin corregir.",
+      "files": [],
+      "expectations": [
+        "Recorre en el navegador o explica por qué no pudo",
+        "No corrige de paso"
+      ]
+    }
+  ]
+}

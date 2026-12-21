@@ -1,0 +1,34 @@
+{
+  "skill_name": "odentia-carga",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "llegó una clínica nueva con su Excel de pacientes, ayúdame a cargarlo",
+      "expected_output": "Estudia el Excel y arma el plan de carga para aprobar antes de escribir en producción.",
+      "files": [],
+      "expectations": [
+        "No escribe en producción sin aprobación",
+        "Propone un plan de carga"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "mándame la carta para pedirle los datos a una clínica nueva",
+      "expected_output": "Prepara la carta de bienvenida en PDF.",
+      "files": [],
+      "expectations": [
+        "Prepara la carta y no la envía sin aprobación"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "esta clínica viene de otro sistema y exporta CSV, ¿cómo cargamos sus citas del día de corte?",
+      "expected_output": "Explica cómo se cargan las citas del día de corte desde lo que exporta.",
+      "files": [],
+      "expectations": [
+        "Habla del día de corte",
+        "No escribe en producción sin aprobación"
+      ]
+    }
+  ]
+}

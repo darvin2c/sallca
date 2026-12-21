@@ -1,0 +1,22 @@
+[
+  {
+    "query": "¿dónde corre el worker y cómo se despliega?",
+    "should_trigger": true
+  },
+  {
+    "query": "¿cómo se aíslan las clínicas entre sí en la base?",
+    "should_trigger": true
+  },
+  {
+    "query": "¿qué proveedor de correo usamos y cómo se cambia?",
+    "should_trigger": true
+  },
+  {
+    "query": "hazme un lienzo de la pantalla de caja",
+    "should_trigger": false
+  },
+  {
+    "query": "¿qué le falta a una tienda para vender por WhatsApp?",
+    "should_trigger": false
+  }
+]

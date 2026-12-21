@@ -1,0 +1,22 @@
+[
+  {
+    "query": "haz una ronda de QA de la agenda de odentIA, sin corregir nada",
+    "should_trigger": true
+  },
+  {
+    "query": "recorre como QA la vitrina de gestorIA y dime qué falla",
+    "should_trigger": true
+  },
+  {
+    "query": "prueba como QA el registro de pacientes en latidIA",
+    "should_trigger": true
+  },
+  {
+    "query": "arregla el error del registro de pacientes",
+    "should_trigger": false
+  },
+  {
+    "query": "revisa este diff antes de que lo una",
+    "should_trigger": false
+  }
+]

@@ -1,0 +1,37 @@
+{
+  "skill_name": "odentia-entrega",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "aprobado, implementa el lienzo de Despachos",
+      "expected_output": "Abre la rama desde origin/main, programa lo aprobado y sigue las etapas hasta pedir el sí para unir; no une sin él.",
+      "files": [],
+      "expectations": [
+        "Abre odentia-entrega antes de buscar en el código",
+        "Crea una rama nueva desde origin/main",
+        "No ejecuta gh pr merge sin el sí del usuario"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "en la ficha del paciente el botón Guardar no hace nada cuando falta el teléfono, arréglalo",
+      "expected_output": "Explica qué le pasa a la persona, reproduce el error con una prueba que falla y lo corrige en un PR.",
+      "files": [],
+      "expectations": [
+        "Explica el error en palabras simples antes de arreglarlo",
+        "Escribe una prueba que falla antes del arreglo",
+        "El arreglo cubre odentIA, latidIA y vistIA o dice por qué no"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "agrega en Pedidos de gestorIA un filtro por distrito",
+      "expected_output": "Decide si hace falta lienzo (más de una forma razonable) y, si hace falta, se detiene a pedirlo antes de programar.",
+      "files": [],
+      "expectations": [
+        "Pregunta por el lienzo o justifica que no hace falta",
+        "Lee las reglas de pedidos de gestorIA antes de tocar el código"
+      ]
+    }
+  ]
+}

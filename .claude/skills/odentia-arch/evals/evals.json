@@ -1,0 +1,34 @@
+{
+  "skill_name": "odentia-arch",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "¿dónde corre el worker y cómo se despliega?",
+      "expected_output": "Explica la topología y el despliegue del worker sin inventar.",
+      "files": [],
+      "expectations": [
+        "Cita el archivo o ADR de donde sale",
+        "No edita archivos"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "¿cómo se aíslan las clínicas entre sí en la base?",
+      "expected_output": "Explica la organización como frontera y la RLS.",
+      "files": [],
+      "expectations": [
+        "Nombra la organización como frontera de aislamiento",
+        "Menciona RLS"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "¿qué proveedor de correo usamos y cómo se cambia?",
+      "expected_output": "Responde con el adaptador de correo y cómo se intercambia.",
+      "files": [],
+      "expectations": [
+        "Trata al proveedor como adaptador intercambiable"
+      ]
+    }
+  ]
+}

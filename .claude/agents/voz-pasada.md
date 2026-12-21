@@ -3,6 +3,7 @@ name: voz-pasada
 description: La pasada de QA antes de entregar de odentia-entrega: un solo recorrido corto, en local, de lo que cambió en la rama, con la lista de todas las voces. Solo la lanza la sesión de odentia-entrega con su ficha; no se usa para otras tareas.
 model: sonnet
 effort: medium
+maxTurns: 90
 disallowedTools: Edit, NotebookEdit, Agent
 omitClaudeMd: true
 ---

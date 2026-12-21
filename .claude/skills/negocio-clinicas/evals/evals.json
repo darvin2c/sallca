@@ -1,0 +1,35 @@
+{
+  "skill_name": "negocio-clinicas",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "¿cómo debería funcionar el recordatorio de control en latidIA?",
+      "expected_output": "Responde desde el negocio de las clínicas: permiso de mensajes, rol que actúa y que lo clínico lo decide el profesional.",
+      "files": [],
+      "expectations": [
+        "No decide lo clínico por el profesional",
+        "Distingue paciente de interlocutor si aplica"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "propuesta: que recepción vea el presupuesto pendiente al reservar una cita",
+      "expected_output": "Evalúa la propuesta por rol y permisos y recomienda.",
+      "files": [],
+      "expectations": [
+        "Considera qué puede ver recepción",
+        "Da una recomendación con su porqué"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "¿qué ve caja de una atención y qué no?",
+      "expected_output": "Explica qué ve caja según sus permisos, sin exponer lo clínico.",
+      "files": [],
+      "expectations": [
+        "Separa lo de cobro de lo clínico",
+        "No edita archivos"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "query": "la pantalla de caja se ve mal en el celular",
+    "should_trigger": true
+  },
+  {
+    "query": "hazme un lienzo de cómo quedaría la Bandeja con filtros por estado",
+    "should_trigger": true
+  },
+  {
+    "query": "simplifica el formulario de nueva cita, tiene demasiados campos",
+    "should_trigger": true
+  },
+  {
+    "query": "¿qué base de datos usa gestorIA?",
+    "should_trigger": false
+  },
+  {
+    "query": "haz una ronda de QA de la agenda",
+    "should_trigger": false
+  }
+]
