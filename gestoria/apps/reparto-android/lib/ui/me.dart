@@ -22,7 +22,13 @@ import 'theme.dart';
 
 /// «Yo»: su perfil, «Mi QR», sus tiendas, avisos, ubicación, versión y cerrar sesión.
 class MeTab extends StatelessWidget {
-  const MeTab(this.home, {super.key, required this.onInstall, required this.onSignOut, required this.onShowQr});
+  const MeTab(
+    this.home, {
+    super.key,
+    required this.onInstall,
+    required this.onSignOut,
+    required this.onShowQr,
+  });
   final Home home;
   final Future<void> Function() onInstall, onSignOut;
   final VoidCallback onShowQr;
@@ -238,7 +244,10 @@ class _Line extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [T(title, weight: 500), T(sub, size: 15, color: p.muted)],
+              children: [
+                T(title, weight: 500),
+                T(sub, size: 15, color: p.muted),
+              ],
             ),
           ),
           if (right case final right?) right else if (onTap != null) Icon24(Glyph.go, color: p.muted),
@@ -335,10 +344,7 @@ class _MyCodeState extends State<MyCode> {
     return FullPage(
       side: 18,
       children: [
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [BackTo('Yo'), Logo()],
-        ),
+        const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [BackTo('Yo'), Logo()]),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 6,
@@ -510,11 +516,10 @@ class _ProfileEditState extends State<ProfileEdit> {
     final navigator = Navigator.of(context), first = _first;
     var me = Me(
       await request(
-            '/api/courier/profile',
-            method: 'PATCH',
-            data: {'name': _name.trim(), 'vehicle': _vehicle.trim(), 'plate': _plate.toUpperCase().trim()},
-          )
-          as Json,
+        '/api/courier/profile',
+        method: 'PATCH',
+        data: {'name': _name.trim(), 'vehicle': _vehicle.trim(), 'plate': _plate.toUpperCase().trim()},
+      ) as Json,
     );
     // Con el nombre ya guardado, la foto elegida. Si no sube, el perfil queda y se dice.
     var lost = false;
@@ -562,7 +567,9 @@ class _ProfileEditState extends State<ProfileEdit> {
             color: p.muted,
           ),
           Press(
-            label: draft != null || _photo ? 'Cambiar tu foto' : 'Tu foto: tomar una foto o elegir de la galería',
+            label: draft != null || _photo
+                ? 'Cambiar tu foto'
+                : 'Tu foto: tomar una foto o elegir de la galería',
             onTap: _ask,
             child: Row(
               spacing: 14,

@@ -36,7 +36,10 @@ void main() {
         orderJson('3'),
         orderJson('4', {'trip': 'agency', 'step': 'to_ship', 'agency': 'Shalom'}),
       ]);
-      final hoja = day([orderJson('5', {'step': 'to_ship'}), orderJson('6', {'step': 'to_ship'})], 'Hoja Viva');
+      final hoja = day([
+        orderJson('5', {'step': 'to_ship'}),
+        orderJson('6', {'step': 'to_ship'}),
+      ], 'Hoja Viva');
       final plan = todayPlan([rosa, hoja], null);
       expect(plan.now?.order.id, '2');
       expect((plan.stops, plan.total), (2, 6));
@@ -49,38 +52,71 @@ void main() {
     });
 
     test('se puede tocar otra parada: pasa a «Ahora» y sale de su lista; una hecha no vuelve', () {
-      final plan = todayPlan([day([orderJson('2'), orderJson('3')])], '3');
+      final plan = todayPlan([
+        day([orderJson('2'), orderJson('3')]),
+      ], '3');
       expect(plan.now?.order.id, '3');
       expect(ids(plan.sections.single.street), ['2']);
-      final done = day([orderJson('2'), orderJson('3', {'step': 'delivered'})]);
+      final done = day([
+        orderJson('2'),
+        orderJson('3', {'step': 'delivered'}),
+      ]);
       expect(todayPlan([done], '3').now?.order.id, '2');
     });
 
     test('sin nada en la calle, «Ahora» es la agencia; sin nada por hacer, no hay «Ahora»', () {
       final leave = orderJson('1', {'step': 'to_ship'});
       final agency = orderJson('4', {'trip': 'agency', 'step': 'to_ship', 'agency': 'Shalom'});
-      expect(todayPlan([day([leave, agency])], null).now?.order.id, '4');
-      expect(todayPlan([day([leave])], null).now, isNull);
+      expect(
+        todayPlan([
+          day([leave, agency]),
+        ], null).now?.order.id,
+        '4',
+      );
+      expect(
+        todayPlan([
+          day([leave]),
+        ], null).now,
+        isNull,
+      );
     });
 
     test('al marcar una, sube la siguiente de la ruta, aunque sea de otra tienda', () {
       final days = [
-        day([orderJson('1', {'step': 'delivered'}), orderJson('2')]),
+        day([
+          orderJson('1', {'step': 'delivered'}),
+          orderJson('2'),
+        ]),
         day([orderJson('3')], 'Hoja Viva'),
       ];
       expect([nextAfter(days, '1'), nextAfter(days, '2'), nextAfter(days, '3')], ['2', '3', '2']);
       // Recién marcada (la cola aún no se puso al día): nunca vuelve a ser la siguiente.
-      expect(nextAfter([day([orderJson('1'), orderJson('2', {'step': 'delivered'})])], '1'), isNull);
+      expect(
+        nextAfter([
+          day([
+            orderJson('1'),
+            orderJson('2', {'step': 'delivered'}),
+          ]),
+        ], '1'),
+        isNull,
+      );
     });
 
     test('lo marcado sin señal ya se ve hecho', () {
-      final shown = withPending([
-        day([orderJson('1', {'step': 'to_ship'}), orderJson('2'), orderJson('3')]),
-      ], const [
-        (orderId: '1', kind: 'shipped'),
-        (orderId: '2', kind: 'delivered'),
-        (orderId: '3', kind: 'proof'),
-      ]).single;
+      final shown = withPending(
+        [
+          day([
+            orderJson('1', {'step': 'to_ship'}),
+            orderJson('2'),
+            orderJson('3'),
+          ]),
+        ],
+        const [
+          (orderId: '1', kind: 'shipped'),
+          (orderId: '2', kind: 'delivered'),
+          (orderId: '3', kind: 'proof'),
+        ],
+      ).single;
       expect(
         [for (final o in shown.orders) (o.step, o.waitingStore)],
         [('on_the_way', false), ('delivered', false), ('on_the_way', true)],
@@ -100,17 +136,20 @@ void main() {
     });
 
     test('lo recogido y lo que no se entregó se ven hechos sin esperar al servidor', () {
-      final shown = withPending([
-        day([
-          orderJson('1', {'step': 'to_pick_up', 'pickup': pick('return')}),
-          orderJson('2', {'pickup': pick('exchange')}),
-          orderJson('3'),
-        ]),
-      ], const [
-        (orderId: '1', kind: 'picked_up'),
-        (orderId: '2', kind: 'picked_up'),
-        (orderId: '3', kind: 'not_delivered'),
-      ]).single;
+      final shown = withPending(
+        [
+          day([
+            orderJson('1', {'step': 'to_pick_up', 'pickup': pick('return')}),
+            orderJson('2', {'pickup': pick('exchange')}),
+            orderJson('3'),
+          ]),
+        ],
+        const [
+          (orderId: '1', kind: 'picked_up'),
+          (orderId: '2', kind: 'picked_up'),
+          (orderId: '3', kind: 'not_delivered'),
+        ],
+      ).single;
       expect([for (final o in shown.orders) o.step], ['picked_up', 'on_the_way', 'returning']);
       // En un cambio, recoger no entrega lo nuevo: sigue su entrega.
       expect(shown.orders[1].toPick, isFalse);
@@ -166,7 +205,10 @@ void main() {
       expect(doneTitle(sent), 'Rocío P. · entregado');
       expect([sent.isSaved, queued.isSaved], [false, true]);
       expect(doneText(queued), 'Guardado en el celular: se envía solo');
-      final back = order('3', {'step': 'returning', 'missed': {'reason': 'No estaba', 'back': false}});
+      final back = order('3', {
+        'step': 'returning',
+        'missed': {'reason': 'No estaba', 'back': false},
+      });
       expect((doneTitle(back), doneText(back)), ('Rocío P. · no se entregó', 'No estaba'));
     });
   });
@@ -209,11 +251,20 @@ void main() {
 
   group('cobrar en la puerta', () {
     test('el link primero, y cada billetera con su nombre y su método', () {
-      final methods = [method('n', 'Nequi', 'yape'), method('c', 'Efectivo', 'cash'), method('y', 'Yape', 'yape')];
+      final methods = [
+        method('n', 'Nequi', 'yape'),
+        method('c', 'Efectivo', 'cash'),
+        method('y', 'Yape', 'yape'),
+      ];
       final ways = waysOf(order('1', {'link': 'https://pago.test'}), methods);
       expect(
         [for (final w in ways) (w.value, w.label, w.method?.id)],
-        [('link', 'Su link', null), ('cash', 'Efectivo', 'c'), ('wallet:n', 'Nequi', 'n'), ('wallet:y', 'Yape', 'y')],
+        [
+          ('link', 'Su link', null),
+          ('cash', 'Efectivo', 'c'),
+          ('wallet:n', 'Nequi', 'n'),
+          ('wallet:y', 'Yape', 'y'),
+        ],
       );
     });
 
@@ -229,12 +280,10 @@ void main() {
     test('el monto que dijo la clienta va entre los rápidos, sin abrir el teclado', () {
       final quick = quickAmounts(12900, 'PEN');
       final said = quickWithSaid(quick, 20000, 12900, 'PEN');
-      expect([for (final q in said) (q.key, q.cents)], [
-        ('exact', 12900),
-        ('a', 13000),
-        ('said', 20000),
-        ('other', null),
-      ]);
+      expect(
+        [for (final q in said) (q.key, q.cents)],
+        [('exact', 12900), ('a', 13000), ('said', 20000), ('other', null)],
+      );
       for (final other in [15000, null, 10000]) {
         expect(quickWithSaid(quick, other, 12900, 'PEN'), same(quick));
       }
@@ -265,7 +314,10 @@ void main() {
           {'methodId': id, 'amountCents': 15200},
         ],
       };
-      expect([cashInHand(paid('c'), methods), cashInHand(paid('p'), methods), cashInHand({}, methods)], [15200, 0, 0]);
+      expect(
+        [cashInHand(paid('c'), methods), cashInHand(paid('p'), methods), cashInHand({}, methods)],
+        [15200, 0, 0],
+      );
     });
 
     test('la agencia pide el número y la foto', () {
@@ -276,7 +328,12 @@ void main() {
     });
 
     test('«No pagó» solo si había algo que cobrar', () {
-      expect([for (final c in missedChoices(order('1', {'doorCents': 0}))) c.value], ['no_estaba', 'no_quiso']);
+      expect(
+        [
+          for (final c in missedChoices(order('1', {'doorCents': 0}))) c.value,
+        ],
+        ['no_estaba', 'no_quiso'],
+      );
       expect(missedChoices(order('1')), hasLength(3));
     });
 
@@ -294,7 +351,12 @@ void main() {
       expect(plain(money(-500, 'PEN')), '-S/ 5');
       expect(plain(money(1234567, 'COP')), 'COP 1,234,567');
       expect(
-        [parseMoney('129,90', 'PEN'), parseMoney('S/ 20', 'PEN'), parseMoney('1.234', 'PEN'), parseMoney('', 'PEN')],
+        [
+          parseMoney('129,90', 'PEN'),
+          parseMoney('S/ 20', 'PEN'),
+          parseMoney('1.234', 'PEN'),
+          parseMoney('', 'PEN'),
+        ],
         [12990, 2000, null, null],
       );
       expect([parseMoney('5000', 'COP'), parseMoney('5000.5', 'COP')], [5000, null]);
@@ -317,7 +379,10 @@ void main() {
         'earlierCents': 6000,
       })!;
       expect((found.title, found.amount), ('Entrega a Calzados Rosa', 21200));
-      expect([for (final r in found.rows) (r.label, r.cents)], [('Cobrado hoy', 15200), ('De otros días', 6000)]);
+      expect(
+        [for (final r in found.rows) (r.label, r.cents)],
+        [('Cobrado hoy', 15200), ('De otros días', 6000)],
+      );
       expect(found.rows.first.detail.single, startsWith('0163 · Rocío P. · '));
     });
 
@@ -346,11 +411,10 @@ void main() {
   });
 
   test('los nombres cortos', () {
-    expect([shortName('Rocío Paredes Luna'), shortName(' Rocío '), firstName('Rocío Paredes')], [
-      'Rocío P.',
-      'Rocío',
-      'Rocío',
-    ]);
+    expect(
+      [shortName('Rocío Paredes Luna'), shortName(' Rocío '), firstName('Rocío Paredes')],
+      ['Rocío P.', 'Rocío', 'Rocío'],
+    );
     expect([initials('Calzados Rosa'), initials('')], ['CR', '·']);
   });
 }

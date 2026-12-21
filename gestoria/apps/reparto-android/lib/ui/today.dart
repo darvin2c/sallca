@@ -111,7 +111,8 @@ class _TodayTabState extends State<TodayTab> {
         if (!mounted) return;
         // «Ahora» queda fijo: la que sigue en la ruta tras la marcada, o la misma si espera a la tienda.
         setState(() => _done = marked);
-        final next = marked.keep ?? (marked.orderId == null ? _chosen : nextAfter(home.shown, marked.orderId));
+        final next =
+            marked.keep ?? (marked.orderId == null ? _chosen : nextAfter(home.shown, marked.orderId));
         _choose(next);
       },
     );
@@ -200,7 +201,13 @@ class _TodayTabState extends State<TodayTab> {
 
     final plan = todayPlan(days, _chosen);
     final toLeave = plan.sections.fold(0, (sum, s) => sum + s.toLeave.length);
-    final band = _TripBand(home, stops: plan.stops, toLeave: toLeave, onPause: _pause, onInstall: widget.onInstall);
+    final band = _TripBand(
+      home,
+      stops: plan.stops,
+      toLeave: toLeave,
+      onPause: _pause,
+      onInstall: widget.onInstall,
+    );
     final rejected = home.rejected;
     if (plan.total == 0 && rejected.isEmpty) {
       return RefreshIndicator(
@@ -228,7 +235,8 @@ class _TodayTabState extends State<TodayTab> {
     // Lo que falta y lo que ya hizo, en el orden de la ruta: el título y el avance de arriba.
     final finished = plan.sections.fold(0, (sum, s) => sum + s.done.length);
     final left =
-        (plan.now == null ? 0 : 1) + plan.sections.fold(0, (sum, s) => sum + s.street.length + s.agency.length);
+        (plan.now == null ? 0 : 1) +
+        plan.sections.fold(0, (sum, s) => sum + s.street.length + s.agency.length);
     final waiting = home.waiting, done = _done;
     final undoable = done == null ? const <Pending>[] : [...waiting.where((i) => done.keys.contains(i.key))];
     return Stack(
@@ -245,7 +253,6 @@ class _TodayTabState extends State<TodayTab> {
               key: _list,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 26,
                 children: [
                   Top(
                     left > 0
@@ -255,33 +262,37 @@ class _TodayTabState extends State<TodayTab> {
                         : 'Sin paradas por hacer',
                     left + finished > 0 ? '$finished de ${left + finished} hechas' : title,
                     side: 0,
+                    children: [if (left + finished > 0) _Progress(finished / (left + finished)), band],
+                  ),
+                  const SizedBox(height: 14),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 26,
                     children: [
-                      if (left + finished > 0) _Progress(finished / (left + finished)),
-                      band,
+                      ?_state(context),
+                      if (waiting.any((i) => i.tries > 0))
+                        const Note(
+                          'Todavía no se envía: lo que marcaste sale en cuanto haya señal.',
+                          tone: Tone.ink,
+                          icon: Glyph.noSignal,
+                          alert: true,
+                        ),
+                      for (final item in rejected) _Rejected(home, item),
+                      if (plan.now case final now?)
+                        Settle(
+                          'now',
+                          child: _NowCard(
+                            now,
+                            key: ValueKey(now.order.id),
+                            wait: _rising == null ? 60 : 130,
+                            first: _chosen == null && _done == null,
+                            onOpen: (action) => _open(action, now.order.id),
+                          ),
+                        ),
+                      ..._todo(plan, context),
+                      ..._closed(plan, context),
                     ],
                   ),
-                  ?_state(context),
-                  if (waiting.any((i) => i.tries > 0))
-                    const Note(
-                      'Todavía no se envía: lo que marcaste sale en cuanto haya señal.',
-                      tone: Tone.ink,
-                      icon: Glyph.noSignal,
-                      alert: true,
-                    ),
-                  for (final item in rejected) _Rejected(home, item),
-                  if (plan.now case final now?)
-                    Settle(
-                      'now',
-                      child: _NowCard(
-                        now,
-                        key: ValueKey(now.order.id),
-                        wait: _rising == null ? 60 : 130,
-                        first: _chosen == null && _done == null,
-                        onOpen: (action) => _open(action, now.order.id),
-                      ),
-                    ),
-                  ..._todo(plan, context),
-                  ..._closed(plan, context),
                 ],
               ),
             ),
@@ -367,7 +378,9 @@ class _TodayTabState extends State<TodayTab> {
               const SofiFace(Sofi.sad, width: 46, height: 46),
               Expanded(
                 child: T(
-                  at == null ? 'Sin señal: la lista puede estar atrasada.' : 'Sin señal. Ves la lista de las $at',
+                  at == null
+                      ? 'Sin señal: la lista puede estar atrasada.'
+                      : 'Sin señal. Ves la lista de las $at',
                   size: 15,
                   weight: 500,
                   color: p.amber.fg,
@@ -478,7 +491,15 @@ class Top extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 2,
       children: [
-        T(title, size: soft ? 22 : 26, weight: soft ? 500 : 600, height: 32, spacing: -.6, grow: 1.3, header: true),
+        T(
+          title,
+          size: soft ? 22 : 26,
+          weight: soft ? 500 : 600,
+          height: 32,
+          spacing: -.6,
+          grow: 1.3,
+          header: true,
+        ),
         T(line, size: 15, color: Palette.of(context).muted),
         ...children,
       ],
@@ -599,7 +620,11 @@ class _TripBandState extends State<_TripBand> {
         ('Activar', trip.activate),
         p.muted,
       ),
-      _ => ('Mientras llevas sus pedidos, $names puede ver tu ubicación.', ('Activar', trip.activate), p.muted),
+      _ => (
+        'Mientras llevas sus pedidos, $names puede ver tu ubicación.',
+        ('Activar', trip.activate),
+        p.muted,
+      ),
     };
     final sharing = button?.$1 == 'Pausar', problem = _failed.isEmpty ? trip.problem : _failed;
     return Column(
@@ -777,7 +802,9 @@ class _LeaveBlock extends StatelessWidget {
               if (lead)
                 Row(
                   spacing: 8,
-                  children: [for (final o in orders.take(4)) ProductPhoto(store, o.lines.firstOrNull, size: 72)],
+                  children: [
+                    for (final o in orders.take(4)) ProductPhoto(store, o.lines.firstOrNull, size: 72),
+                  ],
                 ),
               if (change > 0)
                 T('Sal con ${money(change, store.currency)} de sencillo', size: 15, color: p.amber.fg),
@@ -927,7 +954,10 @@ class _NowCard extends StatelessWidget {
     final p = Palette.of(context), o = stop.order, store = stop.day.store;
     final (:action, :label) = actionOf(o, store.currency);
     final charge = !o.isPaid && !o.isWaiting && !o.byAgency && !o.toPick;
-    final about = [if (o.zone case final zone?) o.byAgency ? 'Va a $zone' : zone, if (o.notes.isNotEmpty) o.notes];
+    final about = [
+      if (o.zone case final zone?) o.byAgency ? 'Va a $zone' : zone,
+      if (o.notes.isNotEmpty) o.notes,
+    ];
     final line = o.lines.firstOrNull, more = o.lines.length - 1;
     final change = o.changeCents ?? 0, pays = o.paysWithCents ?? 0;
     final pay = o.isWaiting
@@ -1076,7 +1106,13 @@ class _Rejected extends StatelessWidget {
 
 /// El resumen de lo marcado, con «Deshacer» mientras no se envió: la raya se acaba en 5 segundos.
 class DoneToast extends StatefulWidget {
-  const DoneToast({super.key, required this.done, required this.until, required this.onUndo, required this.onGone});
+  const DoneToast({
+    super.key,
+    required this.done,
+    required this.until,
+    required this.onUndo,
+    required this.onGone,
+  });
   final Done done;
 
   /// Hasta cuándo se puede deshacer, en milisegundos; 0 si ya no.

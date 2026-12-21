@@ -26,11 +26,15 @@ final _greener = ColorFilter.matrix(() {
     [r - c * r - s * (1 - r), g - c * g + s * g, b + c * (1 - b) + s * b],
   ];
   final soft = [
-    for (var i = 0; i < 3; i++) [for (final (j, w) in [r, g, b].indexed) w * (1 - k) + (i == j ? k : 0)],
+    for (var i = 0; i < 3; i++)
+      [
+        for (final (j, w) in [r, g, b].indexed) w * (1 - k) + (i == j ? k : 0),
+      ],
   ];
   return <double>[
     for (var i = 0; i < 3; i++) ...[
-      for (var j = 0; j < 3; j++) [for (var m = 0; m < 3; m++) soft[i][m] * turn[m][j]].reduce((x, y) => x + y),
+      for (var j = 0; j < 3; j++)
+        [for (var m = 0; m < 3; m++) soft[i][m] * turn[m][j]].reduce((x, y) => x + y),
       0,
       0,
     ],
@@ -170,7 +174,14 @@ Future<String?> pickPhoto({required bool camera}) async =>
 
 /// La foto que hay que tomar: con la cámara o de la galería, y «Volver a tomar».
 class PhotoTaker extends StatefulWidget {
-  const PhotoTaker(this.what, {super.key, required this.photo, required this.onPhoto, required this.ready, this.sub = ''});
+  const PhotoTaker(
+    this.what, {
+    super.key,
+    required this.photo,
+    required this.onPhoto,
+    required this.ready,
+    this.sub = '',
+  });
 
   /// «de su captura», «del voucher».
   final String what;

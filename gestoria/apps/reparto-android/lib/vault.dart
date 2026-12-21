@@ -79,8 +79,10 @@ Future<void> rememberIdentity(String who, Me me) {
   return _keep('identity', who, {'id': who, 'me': me.raw});
 }
 
-Future<void> rememberDays(String who, List<Day> days, [DateTime? now]) =>
-    _keep('today', who, {'savedAt': (now ?? DateTime.now()).millisecondsSinceEpoch, 'days': [for (final d in days) d.raw]});
+Future<void> rememberDays(String who, List<Day> days, [DateTime? now]) => _keep('today', who, {
+  'savedAt': (now ?? DateTime.now()).millisecondsSinceEpoch,
+  'days': [for (final d in days) d.raw],
+});
 
 void forgetDays() => _discard('today');
 

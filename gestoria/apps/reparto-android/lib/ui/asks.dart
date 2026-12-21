@@ -106,10 +106,7 @@ class _Location extends StatelessWidget {
       side: 22,
       top: 18,
       children: [
-        const Align(
-          alignment: Alignment.centerLeft,
-          child: SofiFace(Sofi.attentive, width: 68, height: 68),
-        ),
+        const Align(alignment: Alignment.centerLeft, child: SofiFace(Sofi.attentive, width: 68, height: 68)),
         const BrandTitle('Tu ubicación, solo ', 'durante el reparto'),
         T(
           'Mientras llevas sus pedidos, ${names.isEmpty ? 'la tienda' : names} puede ver tu ubicación. Así no te llama para preguntar por dónde vas.',

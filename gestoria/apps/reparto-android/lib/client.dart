@@ -45,7 +45,15 @@ class Reply {
 typedef Upload = ({Map<String, String> fields, String field, String path, String filename});
 
 class Call {
-  Call(this.url, {this.method = 'GET', this.headers = const {}, this.body, this.upload, this.cookies = false, this.limit});
+  Call(
+    this.url, {
+    this.method = 'GET',
+    this.headers = const {},
+    this.body,
+    this.upload,
+    this.cookies = false,
+    this.limit,
+  });
   final Uri url;
   final String method;
   final Map<String, String> headers;
@@ -75,7 +83,8 @@ void cancelPending() {
 }
 
 /// Solo HTTPS; la de prueba puede hablar con el servidor de esta misma máquina.
-bool _allowed(Uri url) => url.scheme == 'https' || (preview && url.scheme == 'http' && url.host == '127.0.0.1');
+bool _allowed(Uri url) =>
+    url.scheme == 'https' || (preview && url.scheme == 'http' && url.host == '127.0.0.1');
 
 Future<Reply> _exchange(Call call, void Function(HttpClientRequest) started) async {
   var url = call.url;
@@ -178,7 +187,8 @@ String? _codeOf(Object? data) {
 const _messages = {
   'INVALID_EMAIL_OR_PASSWORD': 'El correo o la contraseña no coinciden.',
   'EMAIL_NOT_VERIFIED': 'Confirma tu correo antes de entrar.',
-  'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL': 'Ya tienes cuenta con este correo. Entra o recupera tu contraseña.',
+  'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL':
+      'Ya tienes cuenta con este correo. Entra o recupera tu contraseña.',
   'PASSWORD_TOO_SHORT': 'Elige una contraseña más larga.',
   'INVALID_TWO_FACTOR_CODE': 'El código no coincide.',
   'PASSWORD_COMPROMISED': 'Elige otra contraseña.',
@@ -258,7 +268,11 @@ typedef Person = ({String id, String email, String name});
 Future<Person?> getSession() async {
   final user = (await askAccount('/get-session'))?['user'] as Map?;
   if (user == null) return null;
-  return (id: user['id'] as String, email: user['email'] as String? ?? '', name: user['name'] as String? ?? '');
+  return (
+    id: user['id'] as String,
+    email: user['email'] as String? ?? '',
+    name: user['name'] as String? ?? '',
+  );
 }
 
 /// Canjea el enlace del correo en la cuenta que configura la app, y nunca en otra.
@@ -297,7 +311,13 @@ Future<Map<String, String>> authHeaders([bool refresh = false]) async {
 
 /// La respuesta cruda de gestorIA con el permiso de la cuenta (las fotos la usan así). [data] va como
 /// JSON o, si son bytes, como una foto.
-Future<Reply> requestRaw(String path, {String method = 'GET', Object? data, Upload? upload, Duration? limit}) async {
+Future<Reply> requestRaw(
+  String path, {
+  String method = 'GET',
+  Object? data,
+  Upload? upload,
+  Duration? limit,
+}) async {
   if (!path.startsWith('/api/courier/')) throw ArgumentError('La ruta no pertenece a Reparto.');
   final owner = _generation;
   for (final refresh in [false, true]) {
@@ -322,11 +342,21 @@ Future<Reply> requestRaw(String path, {String method = 'GET', Object? data, Uplo
   throw HttpError(401, 'Entra de nuevo.');
 }
 
-typedef Request =
-    Future<Object?> Function(String path, {String method, Object? data, Upload? upload, Duration? limit});
+typedef Request = Future<Object?> Function(
+  String path, {
+  String method,
+  Object? data,
+  Upload? upload,
+  Duration? limit,
+});
 
 /// Una operación de gestorIA; las pruebas ponen la suya.
 Request request = sendRequest;
 
-Future<Object?> sendRequest(String path, {String method = 'GET', Object? data, Upload? upload, Duration? limit}) async =>
-    _read(await requestRaw(path, method: method, data: data, upload: upload, limit: limit));
+Future<Object?> sendRequest(
+  String path, {
+  String method = 'GET',
+  Object? data,
+  Upload? upload,
+  Duration? limit,
+}) async => _read(await requestRaw(path, method: method, data: data, upload: upload, limit: limit));

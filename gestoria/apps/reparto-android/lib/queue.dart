@@ -162,7 +162,8 @@ Future<FlushResult> flush(
         continue;
       }
       final refused = item.next(
-        rejected: outcome.rejected ?? 'gestorIA no pudo guardarlo. Avísale a la tienda para que lo marque ella.',
+        rejected:
+            outcome.rejected ?? 'gestorIA no pudo guardarlo. Avísale a la tienda para que lo marque ella.',
       );
       await store.put(refused);
       rejected.add(refused);
@@ -318,7 +319,13 @@ class Queue extends ChangeNotifier {
     if (!_alive || _sending) return;
     _sending = true;
     try {
-      final result = await flush(_store, sendAction, who, DateTime.now().millisecondsSinceEpoch, () => _alive);
+      final result = await flush(
+        _store,
+        sendAction,
+        who,
+        DateTime.now().millisecondsSinceEpoch,
+        () => _alive,
+      );
       // Si la lista tarda o falla, la cola sigue.
       if (_alive && result.sent.length + result.rejected.length > 0) await afterSend().timeout(_refreshLimit);
     } catch (_) {

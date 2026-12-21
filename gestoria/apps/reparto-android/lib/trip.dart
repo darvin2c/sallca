@@ -91,7 +91,14 @@ class _Line {
 }
 
 /// Los cambios del viaje, y las altas y bajas de avisos, llegan en el orden en que se hicieron.
-final _tripLine = _Line(), _noticeLine = _Line();
+_Line _tripLine = _Line(), _noticeLine = _Line();
+
+/// Cada prueba tiene su propio reloj: una fila de la anterior no avanza en la siguiente.
+@visibleForTesting
+void freshLines() {
+  _tripLine = _Line();
+  _noticeLine = _Line();
+}
 
 Future<String> _deviceId() async {
   final saved = await phone.read(_deviceKey);
@@ -103,10 +110,9 @@ Future<String> _deviceId() async {
 
 Future<Map<String, dynamic>> _timed(String path, {String method = 'GET', Object? data}) async =>
     await request(path, method: method, data: data).timeout(
-          waitLimit,
-          onTimeout: () => throw HttpError(0, 'El servidor no respondió.'),
-        )
-        as Map<String, dynamic>? ??
+      waitLimit,
+      onTimeout: () => throw HttpError(0, 'El servidor no respondió.'),
+    ) as Map<String, dynamic>? ??
     const {};
 
 Future<Map<String, dynamic>> _changeTrip(String action, [String reason = 'none']) => _tripLine.add(
@@ -397,7 +403,10 @@ class Trip extends ChangeNotifier {
 
   /// Algunos celulares cortan la ubicación con la pantalla apagada.
   void _tellInterrupted() {
-    if (!RegExp('xiaomi|redmi|poco|huawei|honor|oppo|vivo|samsung', caseSensitive: false).hasMatch(phone.brand)) {
+    if (!RegExp(
+      'xiaomi|redmi|poco|huawei|honor|oppo|vivo|samsung',
+      caseSensitive: false,
+    ).hasMatch(phone.brand)) {
       return;
     }
     unawaited(asks.ask(AskKind.interrupted, phone.brand).then((yes) => yes ? phone.openSettings() : null));

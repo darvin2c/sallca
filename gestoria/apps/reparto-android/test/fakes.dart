@@ -74,8 +74,12 @@ class FakePhone extends Phone {
   @override
   Future<void> openBatterySettings() async => opened.add('batería');
   @override
-  Future<String> shrink(String path, {required int side, required int maxBytes, required List<int> qualities}) async =>
-      path;
+  Future<String> shrink(
+    String path, {
+    required int side,
+    required int maxBytes,
+    required List<int> qualities,
+  }) async => path;
   @override
   Future<({bool granted, bool canAsk})> notices({bool ask = false}) async =>
       (granted: noticesGranted, canAsk: false);
@@ -102,7 +106,11 @@ class FakeGps extends Gps {
   @override
   Future<Position> current({required bool low}) async => throw Exception('sin GPS');
   @override
-  Future<void> start({required bool low, required String names, required void Function(Position) onPoint}) async {
+  Future<void> start({
+    required bool low,
+    required String names,
+    required void Function(Position) onPoint,
+  }) async {
     starts++;
     _on = true;
   }

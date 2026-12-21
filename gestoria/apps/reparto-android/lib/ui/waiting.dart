@@ -76,7 +76,13 @@ class _WaitingState extends State<Waiting> {
 /// No se pudo traer nada: Sofi lo dice, hay un botón y además se vuelve a probar sola ([onAuto] no
 /// corta lo que ya está en camino).
 class NoSignal extends StatefulWidget {
-  const NoSignal({super.key, required this.title, required this.text, required this.onRetry, required this.onAuto});
+  const NoSignal({
+    super.key,
+    required this.title,
+    required this.text,
+    required this.onRetry,
+    required this.onAuto,
+  });
   final String title, text;
   final FutureOr<void> Function() onRetry, onAuto;
   @override

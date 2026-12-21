@@ -18,7 +18,20 @@ import 'theme.dart';
 /// Entrar, registrarse y el correo. No se pega ningún enlace: el botón del correo abre la app (ADR
 /// 0252) y ella misma canjea el token en la cuenta. Un enlace que llega de fuera nunca deja al
 /// repartidor en una cuenta ajena sin preguntar.
-enum _Mode { login, register, recover, factor, mail, password, checking, expired, blocked, confirm, welcome, retry }
+enum _Mode {
+  login,
+  register,
+  recover,
+  factor,
+  mail,
+  password,
+  checking,
+  expired,
+  blocked,
+  confirm,
+  welcome,
+  retry,
+}
 
 /// Lo que se espera para volver a pedir el correo.
 const _resend = Duration(seconds: 45);
@@ -233,7 +246,10 @@ class _EntryState extends State<Entry> {
           children: [
             const Spacer(),
             const AspectRatio(aspectRatio: 4 / 3, child: SofiFace(Sofi.scooter)),
-            BrandTitle(_landedName.isEmpty ? 'Listo.\nYa estás ' : 'Listo, $_landedName.\nYa estás ', 'dentro'),
+            BrandTitle(
+              _landedName.isEmpty ? 'Listo.\nYa estás ' : 'Listo, $_landedName.\nYa estás ',
+              'dentro',
+            ),
             T(
               'Tu correo quedó confirmado. Falta un paso para que una tienda te pueda agregar.',
               color: p.muted,
@@ -396,9 +412,7 @@ class _EntryState extends State<Entry> {
           _Terms(accepted: _accepted, onChanged: (on) => setState(() => _accepted = on)),
         if (factor) ...[
           T(
-            _backup
-                ? 'Escribe uno de tus códigos de respaldo.'
-                : 'Tu cuenta tiene verificación en dos pasos. Escribe el código de 6 dígitos de tu aplicación de códigos.',
+            _backup ? 'Escribe uno de tus códigos de respaldo.' : 'Tu cuenta tiene verificación en dos pasos. Escribe el código de 6 dígitos de tu aplicación de códigos.',
           ),
           if (_backup)
             Field(
@@ -410,7 +424,11 @@ class _EntryState extends State<Entry> {
               done: next,
             )
           else
-            _Boxes('Código de la aplicación', value: _code, onChanged: (text) => setState(() => _code = text)),
+            _Boxes(
+              'Código de la aplicación',
+              value: _code,
+              onChanged: (text) => setState(() => _code = text),
+            ),
         ],
         const SizedBox(height: 8),
         const Spacer(),
@@ -475,7 +493,14 @@ class _Hero extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Logo(onInk: true),
-                        T('REPARTO', size: 13, weight: 500, spacing: .6, color: Color(0xffa9a9b2), say: 'Reparto'),
+                        T(
+                          'REPARTO',
+                          size: 13,
+                          weight: 500,
+                          spacing: .6,
+                          color: Color(0xffa9a9b2),
+                          say: 'Reparto',
+                        ),
                       ],
                     ),
                     Row(
@@ -663,7 +688,10 @@ class _BoxesState extends State<_Boxes> {
                 focusNode: _node,
                 onChanged: widget.onChanged,
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(6),
+                ],
                 autofillHints: const [AutofillHints.oneTimeCode],
                 showCursor: false,
                 enableInteractiveSelection: false,
@@ -720,7 +748,8 @@ class _MailWaitState extends State<_MailWait> {
           spans: [
             TextSpan(text: widget.email, style: strong),
             TextSpan(
-              text: ' para ${widget.kind == MailKind.verify ? 'confirmar tu cuenta' : 'elegir tu contraseña'}.',
+              text:
+                  ' para ${widget.kind == MailKind.verify ? 'confirmar tu cuenta' : 'elegir tu contraseña'}.',
             ),
           ],
         ),

@@ -34,7 +34,8 @@ class Phone {
   Future<void> delete(String key) => _call('delete', {'key': key});
 
   Future<String?> cookies(String url) => _call('cookies', {'url': url});
-  Future<void> setCookies(String url, List<String> values) => _call('setCookies', {'url': url, 'values': values});
+  Future<void> setCookies(String url, List<String> values) =>
+      _call('setCookies', {'url': url, 'values': values});
 
   /// AES-256-GCM (NIST SP 800-38D): el número único, lo cifrado y su etiqueta. [label] ata cada
   /// archivo a su nombre y a su dueño.
@@ -66,8 +67,17 @@ class Phone {
       await _call<bool>('install', {'path': path, 'sha256': sha256}) ?? false;
 
   /// Achica una foto a [side] px con su giro aplicado y sin sus datos (ni el lugar donde se tomó).
-  Future<String> shrink(String path, {required int side, required int maxBytes, required List<int> qualities}) async =>
-      (await _call<String>('shrink', {'path': path, 'side': side, 'maxBytes': maxBytes, 'qualities': qualities}))!;
+  Future<String> shrink(
+    String path, {
+    required int side,
+    required int maxBytes,
+    required List<int> qualities,
+  }) async => (await _call<String>('shrink', {
+    'path': path,
+    'side': side,
+    'maxBytes': maxBytes,
+    'qualities': qualities,
+  }))!;
 
   /// Si los avisos están permitidos; con [ask], Android lo pregunta si todavía puede.
   Future<({bool granted, bool canAsk})> notices({bool ask = false}) async {

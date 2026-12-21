@@ -99,7 +99,9 @@ class _CashTabState extends State<CashTab> {
                             : 'Sin conexión: estas cifras pueden estar atrasadas.',
                         tone: Tone.warnBox,
                         alert: true,
-                        children: [Button('Volver a intentar', kind: Kind.solid, compact: true, onTap: _load)],
+                        children: [
+                          Button('Volver a intentar', kind: Kind.solid, compact: true, onTap: _load),
+                        ],
                       ),
                     if (cash != null && widget.home.me.stores.isEmpty)
                       const T('Todavía no repartes para ninguna tienda.')
@@ -152,7 +154,12 @@ class _CashTabState extends State<CashTab> {
               Column(
                 children: [
                   for (final c in today)
-                    _line(p, shortName(c.customerName), '${c.number} · ${clockText(c.at)}', money(c.cents, currency)),
+                    _line(
+                      p,
+                      shortName(c.customerName),
+                      '${c.number} · ${clockText(c.at)}',
+                      money(c.cents, currency),
+                    ),
                   if (one.earlierCents > 0) _line(p, 'De otros días', '', money(one.earlierCents, currency)),
                 ],
               ),
@@ -171,11 +178,17 @@ class _CashTabState extends State<CashTab> {
       child: Row(
         spacing: 14,
         children: [
-          SizedBox(width: 28, child: Icon24(Glyph.cash, color: p.muted)),
+          SizedBox(
+            width: 28,
+            child: Center(child: Icon24(Glyph.cash, color: p.muted, size: 22)),
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [T(title, weight: 500), if (sub.isNotEmpty) T(sub, size: 15, color: p.muted)],
+              children: [
+                T(title, weight: 500),
+                if (sub.isNotEmpty) T(sub, size: 15, color: p.muted),
+              ],
             ),
           ),
           T(right, size: 15, weight: 500),

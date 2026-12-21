@@ -146,12 +146,12 @@ class _PressState extends State<Press> {
       child: FocusableActionDetector(
         enabled: tap != null,
         onShowFocusHighlight: (on) => setState(() => _focused = on),
-        actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => tap?.call()),
-        },
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => tap?.call())},
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapDown: tap == null ? null : (at) {
+          onTapDown: tap == null
+              ? null
+              : (at) {
                   lastTouch = at.globalPosition;
                   _set(true);
                 },
@@ -401,7 +401,9 @@ class _FieldState extends State<Field> {
       child: Row(
         children: [
           if (w.prefix case final prefix?) ...[
-            ExcludeSemantics(child: T(prefix, size: size, weight: w.big ? 600 : 400, grow: 1.2)),
+            ExcludeSemantics(
+              child: T(prefix, size: size, weight: w.big ? 600 : 400, grow: 1.2),
+            ),
             const SizedBox(width: 8),
           ],
           Expanded(
@@ -465,7 +467,15 @@ enum Tone { plain, warn, warnBox, bad, ok, ink }
 
 /// Un aviso con su ícono; [Tone.plain] y [Tone.warn] van sin caja.
 class Note extends StatelessWidget {
-  const Note(this.text, {super.key, this.tone = Tone.plain, this.icon, this.alert = false, this.children, this.spans});
+  const Note(
+    this.text, {
+    super.key,
+    this.tone = Tone.plain,
+    this.icon,
+    this.alert = false,
+    this.children,
+    this.spans,
+  });
   final String text;
   final Tone tone;
   final Glyph? icon;
@@ -815,7 +825,14 @@ class BarStyle extends StatelessWidget {
 
 /// Una pantalla que se desliza si no cabe y, si sobra, manda sus botones al fondo ([Spacer]).
 class FullPage extends StatelessWidget {
-  const FullPage({super.key, required this.children, this.side = 20, this.top = 0, this.center = false, this.gap = 14});
+  const FullPage({
+    super.key,
+    required this.children,
+    this.side = 20,
+    this.top = 0,
+    this.center = false,
+    this.gap = 14,
+  });
   final List<Widget> children;
   final double side, top, gap;
   final bool center;

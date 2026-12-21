@@ -33,7 +33,9 @@ MailLink? readMailLink(String url, String? site) {
         if (params[kind.name]?.isNotEmpty ?? false) (kind: kind, token: params[kind.name]!),
     ];
     // Uno solo, y con su forma: un enlace con dos tipos o cortado no se usa.
-    if (found case [final one] when one.token.length <= 2048 && _shapes[one.kind]!.hasMatch(one.token)) return one;
+    if (found case [final one] when one.token.length <= 2048 && _shapes[one.kind]!.hasMatch(one.token)) {
+      return one;
+    }
   }
   return null;
 }

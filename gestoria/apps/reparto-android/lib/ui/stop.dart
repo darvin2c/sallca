@@ -64,15 +64,14 @@ mixin _Marks<W extends StatefulWidget> on State<W> {
 }
 
 /// Lo que cada pantalla necesita para marcar: su pedido y la cola.
-typedef _Mark =
-    Future<void> Function(
-      String kind, {
-      Json data,
-      String? photo,
-      required String label,
-      required String text,
-      bool keep,
-    });
+typedef _Mark = Future<void> Function(
+  String kind, {
+  Json data,
+  String? photo,
+  required String label,
+  required String text,
+  bool keep,
+});
 
 class _StopScreen extends StatefulWidget {
   const _StopScreen(this.home, this.action, this.orderId, this.onDone);
@@ -90,9 +89,9 @@ class _StopScreenState extends State<_StopScreen> with _Marks {
   @override
   OnDone get onDone => widget.onDone;
 
-  void _missed() => Navigator.of(context).pushReplacement(
-    Push<void>((_) => _StopScreen(widget.home, null, widget.orderId, widget.onDone)),
-  );
+  void _missed() =>
+      Navigator.of(context)
+          .pushReplacement(Push<void>((_) => _StopScreen(widget.home, null, widget.orderId, widget.onDone)));
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -472,7 +471,11 @@ class _LeaveScreenState extends State<_LeaveScreen> with _Marks {
                                 spans: [
                                   TextSpan(
                                     text: ' ${o.number}',
-                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: p.muted),
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w400,
+                                      color: p.muted,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -511,7 +514,13 @@ String _pays(String wallet) => switch (wallet.trim().toLowerCase()) {
 };
 
 class _Deliver extends StatefulWidget {
-  const _Deliver(this.stop, this.send, {required this.onMissed, required this.served, required this.proofQueued});
+  const _Deliver(
+    this.stop,
+    this.send, {
+    required this.onMissed,
+    required this.served,
+    required this.proofQueued,
+  });
   final Stop stop;
   final _Mark send;
   final VoidCallback onMissed;
@@ -597,7 +606,11 @@ class _DeliverState extends State<_Deliver> {
         : quick.where((q) => q.key == _pick).firstOrNull?.cents;
     final change = _way == 'cash' ? changeText(given, due, _currency) : null;
     String cash(int cents) => money(cents, _currency);
-    final payment = method == null ? const <Json>[] : [<String, Object>{'methodId': method.id, 'amountCents': due}];
+    final payment = method == null
+        ? const <Json>[]
+        : [
+            <String, Object>{'methodId': method.id, 'amountCents': due},
+          ];
     void none() {}
 
     final List<Widget> footer;
@@ -630,9 +643,7 @@ class _DeliverState extends State<_Deliver> {
     } else if (_way == 'pos' && method != null) {
       footer = [
         Missing(
-          _photo != null
-              ? 'Voucher con foto. Al confirmar queda entregado.'
-              : 'Toma primero la foto del voucher aprobado. Si no puedes, entrega sin foto y Caja lo revisa con el POS.',
+          _photo != null ? 'Voucher con foto. Al confirmar queda entregado.' : 'Toma primero la foto del voucher aprobado. Si no puedes, entrega sin foto y Caja lo revisa con el POS.',
           ready: _photo != null,
         ),
         Button(
@@ -705,7 +716,8 @@ class _DeliverState extends State<_Deliver> {
             ] else ...[
               T(waiting ? 'Por confirmar' : 'Cobra', size: 15, color: p.muted),
               Amount(cash(due > 0 ? due : o.pendingCents)),
-              if (o.confirmedCents > 0) T('Ya pagó ${cash(o.confirmedCents)} antes.', size: 15, color: p.muted),
+              if (o.confirmedCents > 0)
+                T('Ya pagó ${cash(o.confirmedCents)} antes.', size: 15, color: p.muted),
             ],
           ],
         ),
@@ -757,8 +769,7 @@ class _DeliverState extends State<_Deliver> {
                   spacing: 2,
                   children: [
                     const T('¿Cuánto te dio?', weight: 500, header: true),
-                    if (said != null)
-                      T('$name dijo que paga con ${cash(said)}.', size: 15, color: p.muted),
+                    if (said != null) T('$name dijo que paga con ${cash(said)}.', size: 15, color: p.muted),
                   ],
                 ),
                 Segments(
@@ -784,10 +795,7 @@ class _DeliverState extends State<_Deliver> {
                     done: () => FocusManager.instance.primaryFocus?.unfocus(),
                   ),
                 if (change != null && change.ok)
-                  Semantics(
-                    liveRegion: true,
-                    child: T(change.text, size: 18, weight: 500, spacing: -.2),
-                  ),
+                  Semantics(liveRegion: true, child: T(change.text, size: 18, weight: 500, spacing: -.2)),
               ],
             ),
           if (_way == 'link' && o.link != null)
@@ -856,7 +864,7 @@ class QrView extends StatelessWidget {
     image: true,
     label: label,
     child: Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(30),
       decoration: BoxDecoration(color: white, borderRadius: BorderRadius.circular(18)),
       child: CustomPaint(size: Size.square(side), painter: _QrPaint(code)),
     ),

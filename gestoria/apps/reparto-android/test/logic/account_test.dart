@@ -43,7 +43,12 @@ void main() {
     });
 
     test('confirmar: entra, ya estaba, venció, está bloqueada o no se pudo juzgar', () {
-      expect(verifyOutcome(200, {'user': {'id': 'k'}}), MailOutcome.signedIn);
+      expect(
+        verifyOutcome(200, {
+          'user': {'id': 'k'},
+        }),
+        MailOutcome.signedIn,
+      );
       expect(verifyOutcome(200, {'user': null}), MailOutcome.already);
       expect(verifyOutcome(401, {'code': 'TOKEN_EXPIRED'}), MailOutcome.expired);
       expect(verifyOutcome(403, {'code': 'ACCOUNT_BLOCKED'}), MailOutcome.blocked);
@@ -67,7 +72,10 @@ void main() {
       expect(confirm((email: 'Kevin@Reparto.test', kind: MailKind.verify)), isFalse);
       expect(confirm((email: mail, kind: MailKind.password)), isTrue);
       expect(confirm((email: 'otra@x.test', kind: MailKind.verify)), isTrue);
-      expect(decodeAsked(encodeAsked((email: mail, kind: MailKind.verify))), (email: mail, kind: MailKind.verify));
+      expect(decodeAsked(encodeAsked((email: mail, kind: MailKind.verify))), (
+        email: mail,
+        kind: MailKind.verify,
+      ));
       expect(sameAccount((kind: MailKind.verify, token: jwt), mail), isTrue);
       expect(sameAccount((kind: MailKind.verify, token: jwt), 'otra@x.test'), isFalse);
       expect(sameAccount((kind: MailKind.password, token: secret), mail), isFalse);
@@ -89,7 +97,9 @@ void main() {
     });
 
     test('canjea el enlace solo en la cuenta configurada', () async {
-      final user = {'user': {'id': 'k', 'email': 'k@x.test'}};
+      final user = {
+        'user': {'id': 'k', 'email': 'k@x.test'},
+      };
       replies.addAll([replyOf(user), replyOf(user)]);
       expect(await redeemMailLink((kind: MailKind.verify, token: 'a.b.c')), MailOutcome.signedIn);
       expect('${calls.first.url}', 'https://account.gestoria24.com/api/auth/verify-email?token=a.b.c');
@@ -99,7 +109,9 @@ void main() {
       for (final pending in [false, true]) {
         replies.addAll([
           replyOf(null, url: 'https://app.test/'),
-          replyOf({'user': {'id': 'k'}}),
+          replyOf({
+            'user': {'id': 'k'},
+          }),
           replyOf({'pending': pending}),
         ]);
         expect(
@@ -116,7 +128,10 @@ void main() {
     });
 
     test('a gestorIA solo viaja el token firmado; la cookie se queda en la cuenta', () async {
-      replies.addAll([replyOf({'token': 'autorizado'}), replyOf({'stores': <Object>[]})]);
+      replies.addAll([
+        replyOf({'token': 'autorizado'}),
+        replyOf({'stores': <Object>[]}),
+      ]);
       await sendRequest('/api/courier/me');
       final [auth, asked] = calls;
       expect(('${auth.url}', auth.cookies), ('https://account.gestoria24.com/api/auth/token', true));
@@ -129,11 +144,15 @@ void main() {
         replyOf({'token': 'viejo'}),
         replyOf({}, status: 401),
         replyOf({'token': 'nuevo'}),
-        replyOf({'error': {'code': 'X', 'message': 'Ese pedido ya no está.'}}, status: 404),
+        replyOf({
+          'error': {'code': 'X', 'message': 'Ese pedido ya no está.'},
+        }, status: 404),
       ]);
       await expectLater(
         sendRequest('/api/courier/me'),
-        throwsA(isA<HttpError>().having((e) => (e.status, e.message), 'motivo', (404, 'Ese pedido ya no está.'))),
+        throwsA(
+          isA<HttpError>().having((e) => (e.status, e.message), 'motivo', (404, 'Ese pedido ya no está.')),
+        ),
       );
       expect(calls.last.headers['Authorization'], 'Bearer nuevo');
     });
@@ -158,22 +177,27 @@ void main() {
       'profile': null,
       'stores': <Object>[],
     });
-    final days = [day([orderJson('1', {'customerName': 'María Fernanda'})])];
+    final days = [
+      day([
+        orderJson('1', {'customerName': 'María Fernanda'}),
+      ]),
+    ];
     final noon = DateTime(2026, 11, 30, 12);
     late FakePhone fake;
     setUp(() async {
       phone = fake = FakePhone();
       await wipeVault();
     });
-    List<String> files() => [
-      for (final f in Directory(fake.filesDir).listSync()) f.uri.pathSegments.last,
-    ];
+    List<String> files() => [for (final f in Directory(fake.filesDir).listSync()) f.uri.pathSegments.last];
 
     test('lo abre solo su cuenta', () async {
       await rememberIdentity('kevin', me);
       await rememberDays('kevin', days, noon);
       final found = await remembered('kevin', noon);
-      expect((found?.me.name, found?.saved?.days.single.orders.single.customerName), ('Kevin', 'María Fernanda'));
+      expect(
+        (found?.me.name, found?.saved?.days.single.orders.single.customerName),
+        ('Kevin', 'María Fernanda'),
+      );
       expect(await remembered('otra', noon), isNull);
     });
 

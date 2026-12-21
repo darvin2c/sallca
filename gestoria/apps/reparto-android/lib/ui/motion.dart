@@ -13,7 +13,16 @@ const brake = Cubic(.05, .7, .1, 1), smooth = Cubic(.2, 0, 0, 1);
 /// Llega, se pasa apenas y se asienta.
 class Bounce extends Curve {
   const Bounce();
-  static const _stops = [(0.0, 0.0), (.12, .32), (.26, .72), (.40, .95), (.52, 1.03), (.66, 1.02), (.82, 1.0), (1.0, 1.0)];
+  static const _stops = [
+    (0.0, 0.0),
+    (.12, .32),
+    (.26, .72),
+    (.40, .95),
+    (.52, 1.03),
+    (.66, 1.02),
+    (.82, 1.0),
+    (1.0, 1.0),
+  ];
   @override
   double transformInternal(double t) {
     final at = _stops.indexWhere((s) => s.$1 >= t);
@@ -44,14 +53,24 @@ class Push<T> extends PageRoute<T> {
   bool canTransitionTo(TransitionRoute<dynamic> nextRoute) => nextRoute is Push;
 
   @override
-  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) => builder(context);
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
+      builder(context);
 
   @override
-  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) =>
-      slideOver(context, animation, secondaryAnimation, child);
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => slideOver(context, animation, secondaryAnimation, child);
 }
 
-Widget slideOver(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+Widget slideOver(
+  BuildContext context,
+  Animation<double> animation,
+  Animation<double> secondaryAnimation,
+  Widget child,
+) {
   if (stillOf(context)) return child;
   Animation<Offset> by(Animation<double> on, Offset from, Offset to) => Tween(
     begin: from,
@@ -84,7 +103,12 @@ class SheetRoute<T> extends PopupRoute<T> {
       Align(alignment: Alignment.bottomCenter, child: builder(context));
 
   @override
-  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
     if (stillOf(context)) return child;
     return SlideTransition(
       position: Tween(
@@ -134,14 +158,22 @@ class Settle extends StatefulWidget {
 
 class _SettleState extends State<Settle> with TickerProviderStateMixin {
   late final _move = AnimationController(vsync: this, duration: const Duration(milliseconds: 460), value: 1);
-  late final _enter = AnimationController(vsync: this, duration: Duration(milliseconds: 340 + widget.wait), value: 1);
+  late final _enter = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: 340 + widget.wait),
+    value: 1,
+  );
   SettleListState? _list;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final list = context.findAncestorStateOfType<SettleListState>();
-    if (_list == null && list != null && list.drawn && !list.spots.containsKey(widget.id) && !stillOf(context)) {
+    if (_list == null &&
+        list != null &&
+        list.drawn &&
+        !list.spots.containsKey(widget.id) &&
+        !stillOf(context)) {
       _enter.forward(from: 0);
     }
     _list = list;
@@ -160,7 +192,10 @@ class _SettleState extends State<Settle> with TickerProviderStateMixin {
     final list = _list;
     if (list == null) return widget.child;
     final wait = widget.wait / (340 + widget.wait);
-    final enter = CurvedAnimation(parent: _enter, curve: Interval(wait, 1, curve: brake));
+    final enter = CurvedAnimation(
+      parent: _enter,
+      curve: Interval(wait, 1, curve: brake),
+    );
     return _SettleBox(
       id: widget.id,
       list: list,
@@ -179,7 +214,13 @@ class _SettleState extends State<Settle> with TickerProviderStateMixin {
 }
 
 class _SettleBox extends SingleChildRenderObjectWidget {
-  const _SettleBox({required this.id, required this.list, required this.move, required this.still, super.child});
+  const _SettleBox({
+    required this.id,
+    required this.list,
+    required this.move,
+    required this.still,
+    super.child,
+  });
   final String id;
   final SettleListState list;
   final AnimationController move;
@@ -199,7 +240,10 @@ class _RenderSettle extends RenderProxyBox {
   bool still;
   double _from = 0;
 
-  double get _left => _from * (1 - bounce.transform(move.value));
+  /// Se dibuja donde estaba hasta el cuadro siguiente: al pintar no se puede mover la animación.
+  bool _held = false;
+
+  double get _left => _held ? _from : _from * (1 - bounce.transform(move.value));
 
   @override
   void attach(PipelineOwner owner) {
@@ -220,8 +264,9 @@ class _RenderSettle extends RenderProxyBox {
       final now = localToGlobal(Offset.zero, ancestor: base), before = list.spots[id];
       if (before != null && !still && (before.dy - now.dy).abs() > 1) {
         _from = before.dy - now.dy + _left;
-        move.value = 0;
+        _held = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
+          _held = false;
           if (attached) move.forward(from: 0);
         });
       }
@@ -267,7 +312,8 @@ void celebrate(BuildContext context, {required GlobalKey target, required VoidCa
   final overlay = Overlay.of(context, rootOverlay: true);
   late final OverlayEntry entry;
   entry = OverlayEntry(
-    builder: (_) => _Celebration(from: lastTouch, target: target, covered: covered, done: () => entry.remove()),
+    builder: (_) =>
+        _Celebration(from: lastTouch, target: target, covered: covered, done: () => entry.remove()),
   );
   overlay.insert(entry);
 }
@@ -284,7 +330,10 @@ class _Celebration extends StatefulWidget {
 class _CelebrationState extends State<_Celebration> with SingleTickerProviderStateMixin {
   // 300 el círculo, 210 más el ✓, 440 en recogerse.
   static const _whole = 950.0;
-  late final _time = AnimationController(vsync: this, duration: Duration(milliseconds: _whole.round()));
+  late final _time = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: _whole.round()),
+  );
   bool _covered = false;
 
   @override

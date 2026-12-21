@@ -12,11 +12,25 @@ import '../fakes.dart';
 /// que el servidor rechaza no se reintenta; mientras se puede deshacer, no sale; y queda guardado.
 const at = 1000000, who = 'kevin', due = at + 5001;
 
-Pending item(String key, {String kind = 'shipped', String? order, int later = 0, String owner = who, int tries = 0, String? photo}) =>
-    Pending(
-      key: key, kind: kind, who: owner, storeId: 'tienda', orderId: order ?? 'pedido-$key', //
-      at: at + later, label: key, tries: tries, photo: photo,
-    );
+Pending item(
+  String key, {
+  String kind = 'shipped',
+  String? order,
+  int later = 0,
+  String owner = who,
+  int tries = 0,
+  String? photo,
+}) => Pending(
+  key: key,
+  kind: kind,
+  who: owner,
+  storeId: 'tienda',
+  orderId: order ?? 'pedido-$key', //
+  at: at + later,
+  label: key,
+  tries: tries,
+  photo: photo,
+);
 
 Future<QueueStore> storeWith(List<Pending> items) async {
   final store = QueueStore();
@@ -52,7 +66,12 @@ void main() {
 
   test('lo que el servidor rechaza no se reintenta: queda con su motivo', () async {
     final store = await storeWith([item('a', kind: 'delivered')]);
-    final result = await flush(store, (_) async => throw HttpError(409, 'Hay un pago por confirmar.'), who, due);
+    final result = await flush(
+      store,
+      (_) async => throw HttpError(409, 'Hay un pago por confirmar.'),
+      who,
+      due,
+    );
     expect(result.rejected.single.rejected, 'Hay un pago por confirmar.');
     await flush(store, (_) async => fail('se reintentó'), who, due + 1);
   });
@@ -64,11 +83,17 @@ void main() {
   test('al cambiar de cuenta a mitad, no sigue ni cuenta el intento', () async {
     final store = await storeWith([item('a'), item('b', later: 1)]), tried = <String>[];
     var active = true;
-    await flush(store, (p) async {
-      tried.add(p.key);
-      active = false;
-      throw HttpError(401, 'La cuenta ha cambiado.');
-    }, who, due + 1, () => active);
+    await flush(
+      store,
+      (p) async {
+        tried.add(p.key);
+        active = false;
+        throw HttpError(401, 'La cuenta ha cambiado.');
+      },
+      who,
+      due + 1,
+      () => active,
+    );
     expect(tried, ['a']);
     expect([for (final p in await store.all()) p.tries], [0, 0]);
   });

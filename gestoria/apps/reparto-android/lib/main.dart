@@ -328,8 +328,7 @@ class _WorkState extends State<Work> {
       final seen = await showSheet<bool>(
         context,
         title: 'Te agregó ${stores.map((s) => s.name).join(' y ')}',
-        text:
-            'Ya puedes recibir sus entregas. Si no vas a repartir para esta tienda, sal de ella en «Yo».',
+        text: 'Ya puedes recibir sus entregas. Si no vas a repartir para esta tienda, sal de ella en «Yo».',
         top: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 6,
@@ -453,7 +452,9 @@ class _Tabs extends StatelessWidget {
                         children: [
                           SizedBox(
                             height: 26,
-                            child: Center(child: Icon24(glyph, color: at == tab ? p.link : p.muted, size: 23)),
+                            child: Center(
+                              child: Icon24(glyph, color: at == tab ? p.link : p.muted, size: 23),
+                            ),
                           ),
                           T(
                             label,

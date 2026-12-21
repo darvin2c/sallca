@@ -29,7 +29,10 @@ List<Day> withPending(List<Day> days, Iterable<Mark> pending) {
     }
     // No se entregó: ya no hay nada que hacer en la calle (vuelve a salir o vuelve a la tienda).
     if (marked.contains('not_delivered')) {
-      return order.copyWith(step: 'returning', missed: const Missed('Ya lo anotaste: se envía a la tienda', true));
+      return order.copyWith(
+        step: 'returning',
+        missed: const Missed('Ya lo anotaste: se envía a la tienda', true),
+      );
     }
     if (marked.contains('agency')) return order.copyWith(step: 'on_the_way');
     return order.copyWith(
@@ -345,7 +348,12 @@ List<Quick> quickAmounts(int due, String currency) {
   if (bills.isNotEmpty && due > 0) {
     final first = up(bills.first);
     out.add(amount('a', first));
-    final second = bills.skip(1).where((b) => b >= 5 * bills.first).map(up).where((v) => v > first).firstOrNull;
+    final second = bills
+        .skip(1)
+        .where((b) => b >= 5 * bills.first)
+        .map(up)
+        .where((v) => v > first)
+        .firstOrNull;
     if (second != null) out.add(amount('b', second));
   }
   return out..add((key: 'other', label: 'Otro', small: null, cents: null));
@@ -379,7 +387,10 @@ bool proofNotConfirmed(Order? before, Order now, {required bool queued}) =>
 int cashInHand(Json data, List<DoorMethod> methods) {
   final payments = data['payments'];
   if (payments is! List) return 0;
-  final cash = {for (final m in methods) if (m.kind == 'cash') m.id};
+  final cash = {
+    for (final m in methods)
+      if (m.kind == 'cash') m.id,
+  };
   return payments.fold(0, (sum, p) {
     final one = p as Map, cents = one['amountCents'];
     return sum + (cents is int && cash.contains(one['methodId']) ? cents : 0);
@@ -395,8 +406,9 @@ String? agencyMissing(String tracking, String? photo) {
 }
 
 /// «No pagó» solo si había algo que cobrar en la puerta.
-List<Choice> missedChoices(Order order) =>
-    [...missedReasons.where((c) => c.value != 'no_pago' || order.doorCents > 0)];
+List<Choice> missedChoices(Order order) => [
+  ...missedReasons.where((c) => c.value != 'no_pago' || order.doorCents > 0),
+];
 
 /// El código del link (ISO/IEC 18004), con la corrección media.
 QrImage qrOf(String text) =>

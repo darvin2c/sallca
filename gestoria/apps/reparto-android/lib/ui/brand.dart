@@ -66,10 +66,6 @@ class BrandTitle extends StatelessWidget {
 class VersionLine extends StatelessWidget {
   const VersionLine({super.key});
   @override
-  Widget build(BuildContext context) => T(
-    'Versión ${phone.version}',
-    size: 15,
-    color: Palette.of(context).muted,
-    align: TextAlign.center,
-  );
+  Widget build(BuildContext context) =>
+      T('Versión ${phone.version}', size: 15, color: Palette.of(context).muted, align: TextAlign.center);
 }

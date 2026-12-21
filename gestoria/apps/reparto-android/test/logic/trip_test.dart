@@ -41,8 +41,11 @@ void main() {
 
   group('la ubicación', () {
     test('solo después de «Salí», y nunca por lo de la agencia', () {
-      List<String> stores(String step, String trip) =>
-          routeStores([day([orderJson('1', {'step': step, 'trip': trip})])]);
+      List<String> stores(String step, String trip) => routeStores([
+        day([
+          orderJson('1', {'step': step, 'trip': trip}),
+        ]),
+      ]);
       expect(stores('to_ship', 'route'), isEmpty);
       expect(stores('on_the_way', 'agency'), isEmpty);
       expect(stores('on_the_way', 'route'), ['Calzados Rosa']);
@@ -53,7 +56,10 @@ void main() {
       const other = TripMode.other, none = (TripStep.none, null);
       expect(nextTripStep(ask, off), (TripStep.auto, null));
       expect([nextTripStep(paused, paused), nextTripStep(paused, off)], [none, none]);
-      expect([nextTripStep(off, off), nextTripStep(off, paused), nextTripStep(other, other)], [none, none, none]);
+      expect(
+        [nextTripStep(off, off), nextTripStep(off, paused), nextTripStep(other, other)],
+        [none, none, none],
+      );
       expect(nextTripStep(ask, other), (TripStep.adopt, other));
       expect(nextTripStep(ask, paused), (TripStep.adopt, paused));
       expect(nextTripStep(on, on), (TripStep.verify, null));
@@ -64,21 +70,26 @@ void main() {
       expect(nextTripStep(off, other), (TripStep.adopt, other));
     });
 
-    test('la pausa se reenvía con su motivo y el cierre sin ninguno; si falla, el siguiente sale igual', () async {
-      answer = offline;
-      await expectLater(resendTrip(TripStep.pause, 'personal'), throwsA(isA<HttpError>()));
-      answer = (_) async => <String, dynamic>{};
-      await resendTrip(TripStep.pause, 'lunch');
-      await resendTrip(TripStep.end, 'lunch');
-      expect(
-        [for (final s in sent.skip(1)) ((s.data! as Map)['action'], (s.data! as Map)['reason'])],
-        [('pause', 'lunch'), ('end', 'none')],
-      );
-      expect((sent.last.data! as Map)['version'], 7);
-    });
+    test(
+      'la pausa se reenvía con su motivo y el cierre sin ninguno; si falla, el siguiente sale igual',
+      () async {
+        answer = offline;
+        await expectLater(resendTrip(TripStep.pause, 'personal'), throwsA(isA<HttpError>()));
+        answer = (_) async => <String, dynamic>{};
+        await resendTrip(TripStep.pause, 'lunch');
+        await resendTrip(TripStep.end, 'lunch');
+        expect(
+          [for (final s in sent.skip(1)) ((s.data! as Map)['action'], (s.data! as Map)['reason'])],
+          [('pause', 'lunch'), ('end', 'none')],
+        );
+        expect((sent.last.data! as Map)['version'], 7);
+      },
+    );
 
     test('lo elegido, su motivo y la hora de la pausa valen por el día', () {
-      const at = '2026-11-27T20:20:00.000Z', today = '2026-11-27', none = (mode: TripMode.ask, reason: 'none', since: null);
+      const at = '2026-11-27T20:20:00.000Z',
+          today = '2026-11-27',
+          none = (mode: TripMode.ask, reason: 'none', since: null);
       String saved(String mode) => jsonEncode({'mode': mode, 'day': today, 'reason': 'lunch', 'since': at});
       expect(savedTrip(saved('paused'), today), (mode: TripMode.paused, reason: 'lunch', since: at));
       expect(savedTrip(saved('on'), today).since, isNull);
@@ -97,10 +108,17 @@ void main() {
       var server = 'off';
       answer = (line) async => line.startsWith('GET')
           ? {'mode': server}
-          : {'active': true, 'token': old, 'expires': expires, 'stores': ['Calzados Rosa']};
+          : {
+              'active': true,
+              'token': old,
+              'expires': expires,
+              'stores': ['Calzados Rosa'],
+            };
       final trip = Trip();
       addTearDown(trip.dispose);
-      trip.update([day([orderJson('1')])]);
+      trip.update([
+        day([orderJson('1')]),
+      ]);
       await pumpEventQueue();
       expect((trip.mode, radio.running, trip.names), (TripMode.on, true, 'Calzados Rosa'));
       server = 'on';
@@ -109,24 +127,33 @@ void main() {
       expect((trip.mode, radio.running, trip.pausedSince != null), (TripMode.paused, false, true));
       await trip.activate();
       expect((trip.mode, radio.running, trip.pausedSince), (TripMode.on, true, null));
-      trip.update([day([orderJson('1', {'step': 'delivered'})])]);
+      trip.update([
+        day([
+          orderJson('1', {'step': 'delivered'}),
+        ]),
+      ]);
       await pumpEventQueue();
       expect((trip.mode, radio.running), (TripMode.ask, false));
       expect((sent.last.data! as Map)['action'], 'end');
     });
 
-    test('la primera vez dice quién la ve antes de que Android pregunte; «ahora no» la deja apagada', () async {
-      radio.now = LocationPermission.denied;
-      answer = (_) async => {'mode': 'off'};
-      final trip = Trip();
-      addTearDown(trip.dispose);
-      trip.update([day([orderJson('1')])]);
-      await pumpEventQueue();
-      expect(asks.current, (kind: AskKind.location, detail: 'Calzados Rosa'));
-      asks.answer(false);
-      await pumpEventQueue();
-      expect((trip.mode, radio.starts), (TripMode.off, 0));
-    });
+    test(
+      'la primera vez dice quién la ve antes de que Android pregunte; «ahora no» la deja apagada',
+      () async {
+        radio.now = LocationPermission.denied;
+        answer = (_) async => {'mode': 'off'};
+        final trip = Trip();
+        addTearDown(trip.dispose);
+        trip.update([
+          day([orderJson('1')]),
+        ]);
+        await pumpEventQueue();
+        expect(asks.current, (kind: AskKind.location, detail: 'Calzados Rosa'));
+        asks.answer(false);
+        await pumpEventQueue();
+        expect((trip.mode, radio.starts), (TripMode.off, 0));
+      },
+    );
 
     test('con el permiso sigue sin esperar las hojas de «todo el tiempo» y de la batería', () async {
       expect(await locationPermission(), isTrue);
@@ -144,11 +171,21 @@ void main() {
     // Cada punto va un minuto después del anterior: antes, cae en el intervalo mínimo.
     var minute = 0;
     Position at(DateTime when) => Position(
-      latitude: -12, longitude: -77, timestamp: when, accuracy: 5, altitude: 0, altitudeAccuracy: 0, //
-      heading: 0, headingAccuracy: 0, speed: 0, speedAccuracy: 0,
+      latitude: -12,
+      longitude: -77,
+      timestamp: when,
+      accuracy: 5,
+      altitude: 0,
+      altitudeAccuracy: 0, //
+      heading: 0,
+      headingAccuracy: 0,
+      speed: 0,
+      speedAccuracy: 0,
     );
     Future<void> point() => sendPoint(at(DateTime.now().add(Duration(minutes: ++minute))));
-    Reply refused([String code = 'TRIP_ENDED']) => replyOf({'error': {'code': code}}, status: 403);
+    Reply refused([String code = 'TRIP_ENDED']) => replyOf({
+      'error': {'code': code},
+    }, status: 403);
     final accepted = Reply(204, Uri.parse('https://x.test/'), const []);
     List<String?> tokens() => [for (final c in points) c.headers['Authorization']];
     String? saved() => fake.saved[tripKey];
@@ -157,7 +194,11 @@ void main() {
       points.clear();
       replies = [];
       fake.saved['reparto.device'] = 'device';
-      fake.saved[tripKey] = jsonEncode({'token': old, 'expires': expires, 'stores': ['Calzados Rosa']});
+      fake.saved[tripKey] = jsonEncode({
+        'token': old,
+        'expires': expires,
+        'stores': ['Calzados Rosa'],
+      });
       transport = (call) async {
         points.add(call);
         return replies.length > 1 ? replies.removeAt(0) : replies.first;
@@ -171,7 +212,11 @@ void main() {
       expect(sent.single.data, {'action': 'refresh', 'device': 'device', 'version': 7});
       expect(tokens(), ['Bearer $old', 'Bearer $fresh']);
       expect(points[1].body, points[0].body);
-      expect(jsonDecode(saved()!), {'token': fresh, 'expires': expires, 'stores': ['Calzados Rosa']});
+      expect(jsonDecode(saved()!), {
+        'token': fresh,
+        'expires': expires,
+        'stores': ['Calzados Rosa'],
+      });
       expect(radio.stops, 0);
     });
 
@@ -232,7 +277,11 @@ void main() {
     });
 
     test('pasado el cierre del viaje se apaga sin pedir nada', () async {
-      fake.saved[tripKey] = jsonEncode({'token': old, 'expires': '1970-01-01T00:00:00Z', 'stores': <String>[]});
+      fake.saved[tripKey] = jsonEncode({
+        'token': old,
+        'expires': '1970-01-01T00:00:00Z',
+        'stores': <String>[],
+      });
       await point();
       expect((saved(), points.length, sent.length), (null, 0, 0));
     });

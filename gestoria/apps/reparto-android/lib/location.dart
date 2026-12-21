@@ -24,7 +24,11 @@ class Gps {
     locationSettings: LocationSettings(accuracy: low ? LocationAccuracy.medium : LocationAccuracy.high),
   );
 
-  Future<void> start({required bool low, required String names, required void Function(Position) onPoint}) async {
+  Future<void> start({
+    required bool low,
+    required String names,
+    required void Function(Position) onPoint,
+  }) async {
     await stop();
     late final StreamSubscription<Position> mine;
     void ended() {
@@ -115,13 +119,11 @@ Future<void> _listen(TripPass trip) => gps.start(
 Future<String?> _renew(TripPass trip, int owner) async {
   try {
     final device = await phone.read('reparto.device');
-    final next =
-        await request(
-              '/api/courier/trip',
-              method: 'POST',
-              data: {'action': 'refresh', 'device': device, 'version': phone.build},
-            )
-            as Map?;
+    final next = await request(
+      '/api/courier/trip',
+      method: 'POST',
+      data: {'action': 'refresh', 'device': device, 'version': phone.build},
+    ) as Map?;
     if (owner != _turn) return null;
     final token = next?['token'] as String?;
     if (next?['active'] != true || token == null) {
