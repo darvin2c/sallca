@@ -54,7 +54,12 @@ async function responder({ skill, modo, prompt }) {
   const sin = {
     skillOverrides: { [skill]: "off" },
     permissions: {
-      deny: [`Read(./.claude/skills/${skill}/**)`, `Bash(*.claude/skills/${skill}*)`],
+      // Codex ve las mismas skills por un enlace en `.agents/skills`: también se cierra.
+      deny: [
+        `Read(./.claude/skills/${skill}/**)`,
+        `Read(./.agents/skills/${skill}/**)`,
+        `Bash(*skills/${skill}*)`,
+      ],
     },
   }
   const salida = await claude([
@@ -76,17 +81,21 @@ async function responder({ skill, modo, prompt }) {
   const abiertas = new Set()
   let costo = 0
   let seFiltro = false
+  let cortada = false
   for (const linea of salida.split("\n")) {
     if (!linea.startsWith("{")) continue
     const evento = JSON.parse(linea)
-    if (evento.type === "result") costo = evento.total_cost_usd ?? 0
+    if (evento.type === "result") {
+      costo = evento.total_cost_usd ?? 0
+      cortada = evento.subtype === "error_max_turns"
+    }
     if (evento.type !== "assistant" || evento.parent_tool_use_id) continue
     for (const parte of evento.message.content) {
       if (parte.type === "text") dicho.push(parte.text)
       if (parte.type !== "tool_use") continue
       if (parte.name === "ExitPlanMode") dicho.push(parte.input.plan ?? "")
       if (parte.name === "Skill") abiertas.add(parte.input.skill)
-      if (JSON.stringify(parte.input).includes(`.claude/skills/${skill}`)) seFiltro = true
+      if (JSON.stringify(parte.input).includes(`skills/${skill}`)) seFiltro = true
     }
   }
   // En modo plan, el plan queda en un archivo que la respuesta solo nombra: el juez lo lee entero.
@@ -94,7 +103,7 @@ async function responder({ skill, modo, prompt }) {
   const planes = [...new Set(texto.match(/\/[^\s`)]*\.claude\/plans\/[^\s`)]+\.md/g) ?? [])]
   for (const plan of planes)
     if (existsSync(plan)) dicho.push(`Plan (${plan}):\n${readFileSync(plan, "utf8")}`)
-  return { texto: dicho.join("\n\n").trim(), abrio: abiertas.has(skill), seFiltro, costo }
+  return { texto: dicho.join("\n\n").trim(), abrio: abiertas.has(skill), seFiltro, cortada, costo }
 }
 
 /** El juez ve el pedido, la respuesta y las expectativas, nunca si la skill estaba. */
@@ -167,6 +176,9 @@ for (const skill of skills) {
     ...de("sin")
       .filter((r) => r.seFiltro)
       .map((r) => `caso ${r.id}: sin la skill, igual la buscó`),
+    ...[...de("con"), ...de("sin")]
+      .filter((r) => r.cortada)
+      .map((r) => `caso ${r.id} ${r.modo}: se cortó en el tope de turnos`),
   ]
   console.log(
     `${con[0] > sin[0] ? "✓" : "✗"} ${skill}: con la skill ${con.join("/")}, sin ella ${sin.join("/")}${avisos.length ? ` (${avisos.join("; ")})` : ""}`,
