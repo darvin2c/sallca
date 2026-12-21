@@ -14,7 +14,7 @@ import { useStoreContext } from "./stores"
  * Lo que se abre (`?action=`, `?destination=`…) va en la dirección, como en el cajón. Terminar o
  * volver deja el pedido a la vista, no cierra nada.
  */
-function useChatOrder(orderId: string) {
+export function useChatOrder(orderId: string) {
   const search = orderDrawerSearch(useSearch({ strict: false }) as Record<string, unknown>)
   const drawer = useOrderDrawer()
   // Solo vale lo de la dirección si es de este pedido.

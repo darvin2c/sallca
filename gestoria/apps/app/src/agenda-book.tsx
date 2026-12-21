@@ -1,0 +1,326 @@
+import { toast } from "@shared/ui"
+import {
+  type CountryCode,
+  DatePickerButton,
+  FormDrawer,
+  normalizeCountry,
+  useAppForm,
+  useFormSurface,
+} from "@shared/ui-patterns"
+import { useStore } from "@tanstack/react-form"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useRef } from "react"
+import { refreshAppointments } from "./agenda-move"
+import { isOutside, SlotChips, useFreeDay } from "./agenda-slots"
+import { useDeliveryOptions } from "./deliveries"
+import { appointmentDone, appointmentName } from "./lib/action-words"
+import { api } from "./lib/api"
+import { type AppointmentDetail, clockOf, dayOf } from "./lib/appointments"
+import type { CustomerList } from "./lib/customers"
+import { storeToday } from "./lib/orders"
+import { money } from "./lib/store"
+import { useStoreContext } from "./stores"
+
+interface ServiceRow {
+  id: string
+  name: string
+  status: string | null
+  listPriceCents: number
+  durationMinutes: number
+  staff: string[]
+}
+
+/**
+ * «Agendar cita» (`APPOINTMENT_WORDS.book`): el cajón con servicio, quién atiende, día y horas libres
+ * (`GET availability`), la clienta (de su ficha, del chat o con nombre y celular) y cómo paga. Lo usan
+ * la Agenda (desde el «+» de una hora libre) y la Bandeja (la clienta sin cita). El cobro es el que
+ * dice «Cuándo te pagan» de Ajustes, salvo que aquí se elija otro medio.
+ */
+export function BookDrawer({
+  open,
+  onClose,
+  initial,
+  onBooked,
+}: {
+  open: boolean
+  onClose: () => void
+  initial?: {
+    /** ISO con zona: la hora elegida en la Agenda. */
+    startsAt?: string
+    staffUserId?: string | null
+    productId?: string
+    customer?: { id?: string | null; name?: string; phone?: string | null }
+    conversationId?: string | null
+  }
+  onBooked?: (appointment: AppointmentDetail) => void
+}) {
+  const { store } = useStoreContext()
+  const queryClient = useQueryClient()
+  const clientKey = useRef(crypto.randomUUID())
+  const services = useQuery({
+    queryKey: ["agenda", store.id, "services"],
+    enabled: open,
+    queryFn: async () =>
+      (await api<{ services: ServiceRow[] }>(`/api/stores/${store.id}/services`)).services.filter(
+        (s) => s.status !== "discontinued",
+      ),
+  })
+  const { payments } = useDeliveryOptions()
+  const methods = payments.filter((m) => m.isActive)
+  const form = useAppForm({
+    defaultValues: {
+      productId: initial?.productId ?? "",
+      day: initial?.startsAt ? dayOf(initial.startsAt, store.timeZone) : storeToday(store.timeZone),
+      staffUserId: initial?.staffUserId ?? "",
+      startsAt: initial?.startsAt ?? "",
+      customerId: initial?.customer?.id ?? "",
+      customerName: initial?.customer?.name ?? "",
+      customerPhone: initial?.customer?.phone ?? "",
+      paymentMethodId: "",
+      query: "",
+    },
+    validators: {
+      onSubmit: ({ value }) => {
+        const fields: Record<string, string> = {}
+        if (!value.productId && !initialService) fields.productId = "Elige el servicio"
+        if (!value.startsAt) fields.startsAt = "Elige la hora"
+        if (!value.customerId && !value.customerName.trim())
+          fields.customerName = "Escribe el nombre de la clienta"
+        return Object.keys(fields).length > 0 ? { fields } : undefined
+      },
+    },
+    onSubmit: async ({ value }) => {
+      const productId = value.productId || initialService
+      const booked = await api<{ appointment: AppointmentDetail }>(
+        `/api/stores/${store.id}/appointments`,
+        {
+          method: "POST",
+          body: {
+            productId,
+            startsAt: new Date(value.startsAt).toISOString(),
+            staffUserId: value.staffUserId || null,
+            outsideHours: isOutside(slots, value.startsAt),
+            customerId: value.customerId || null,
+            customerName: value.customerName.trim(),
+            customerPhone: value.customerPhone.trim(),
+            ...(initial?.conversationId ? {} : { channel: "counter" }),
+            paymentMethodId: value.paymentMethodId || null,
+            conversationId: initial?.conversationId ?? null,
+            clientKey: clientKey.current,
+          },
+        },
+      )
+      await refreshAppointments(queryClient, store.id)
+      toast.success(appointmentDone("book"))
+      onBooked?.(booked.appointment)
+      onClose()
+    },
+  })
+  const surface = useFormSurface(form)
+  const values = useStore(form.store, (s) => s.values)
+  const list = services.data ?? []
+  // Sin elegir, el primero: así las horas libres se ven de entrada.
+  const initialService = initial?.productId ?? list[0]?.id ?? ""
+  const productId = values.productId || initialService
+  const service = list.find((s) => s.id === productId)
+  const free = useFreeDay(productId || null, values.day, values.staffUserId || null)
+  const day = free.data?.days[0]
+  const slots = day?.slots ?? []
+  const timeZone = free.data?.timeZone ?? store.timeZone
+  // Quiénes atienden ese servicio ese día (con «Cualquiera», todos los que salen en alguna hora).
+  const anyDay = useFreeDay(productId || null, values.day, null)
+  const people = new Map<string, string>()
+  for (const slot of anyDay.data?.days[0]?.slots ?? [])
+    for (const p of slot.staff) people.set(p.userId, p.name)
+  const outside =
+    Boolean(free.data) && Boolean(values.startsAt) && isOutside(slots, values.startsAt)
+  const search = useQuery({
+    queryKey: ["agenda", store.id, "customers", values.query],
+    enabled: open && values.query.trim().length >= 2,
+    queryFn: () =>
+      api<CustomerList>(
+        `/api/stores/${store.id}/customers?q=${encodeURIComponent(values.query.trim())}`,
+      ),
+  })
+  const fixedCustomer = Boolean(initial?.customer?.id)
+  return (
+    <FormDrawer
+      {...surface}
+      open={open}
+      onClose={onClose}
+      title={appointmentName("book")}
+      description={
+        initial?.startsAt
+          ? `${clockOf(initial.startsAt, store.timeZone)} del ${dayOf(initial.startsAt, store.timeZone)}`
+          : undefined
+      }
+      isLoading={services.isPending}
+      submitLabel={appointmentName("book")}
+      dock={false}
+    >
+      {list.length === 0 && !services.isPending ? (
+        <p role="alert" className="text-sm text-destructive">
+          Todavía no hay servicios para agendar: créalos en el Catálogo.
+        </p>
+      ) : null}
+      <form.AppField
+        name="productId"
+        listeners={{
+          onChange: () => form.setFieldValue("startsAt", ""),
+        }}
+      >
+        {(field) => (
+          <field.SelectField
+            label="Servicio"
+            placeholder="Elige el servicio"
+            options={list.map((s) => ({
+              value: s.id,
+              label: `${s.name} · ${s.durationMinutes} min · ${money(s.listPriceCents, store.currency)}`,
+            }))}
+          />
+        )}
+      </form.AppField>
+      <form.AppField name="day" listeners={{ onChange: () => form.setFieldValue("startsAt", "") }}>
+        {(field) => (
+          <field.Group legend="Día" id="book-day">
+            {(control) => (
+              <DatePickerButton
+                id={control.id}
+                value={field.state.value}
+                onChange={(next) => field.handleChange(next)}
+                aria-label="Día de la cita"
+                className="w-full"
+              />
+            )}
+          </field.Group>
+        )}
+      </form.AppField>
+      <form.AppField
+        name="staffUserId"
+        listeners={{ onChange: () => form.setFieldValue("startsAt", initial?.startsAt ?? "") }}
+      >
+        {(field) => (
+          <field.SelectField
+            label="Quién atiende"
+            options={[
+              { value: "", label: "Cualquiera" },
+              ...[...people.entries()].map(([value, label]) => ({ value, label })),
+              // La persona de la columna donde se tocó, aunque no salga libre: se agenda a sabiendas.
+              ...(initial?.staffUserId && !people.has(initial.staffUserId)
+                ? [{ value: initial.staffUserId, label: "La de esa columna" }]
+                : []),
+            ]}
+          />
+        )}
+      </form.AppField>
+      <form.AppField name="startsAt">
+        {(field) => (
+          <field.Group
+            legend="Hora"
+            id="book-time"
+            description={
+              day?.closed
+                ? `${day.closed}: no hay horas libres.`
+                : free.data?.missing
+                  ? "La tienda todavía no tiene horario de atención."
+                  : free.isPending
+                    ? "Buscando horas libres…"
+                    : slots.length === 0
+                      ? "No quedan horas libres ese día."
+                      : service
+                        ? `${service.durationMinutes} min cada cita.`
+                        : undefined
+            }
+          >
+            {(control) => (
+              <SlotChips
+                id={control.id}
+                aria-label="Hora de la cita"
+                aria-describedby={control.describedBy}
+                onBlur={control.onBlur}
+                slots={slots}
+                value={field.state.value}
+                timeZone={timeZone}
+                onChange={(next) => field.handleChange(next)}
+              />
+            )}
+          </field.Group>
+        )}
+      </form.AppField>
+      {outside ? (
+        <p className="text-sm text-muted-foreground">
+          {clockOf(values.startsAt, timeZone)} no figura entre las horas libres: se agenda fuera del
+          horario, a sabiendas. Si se cruza con otra cita de esa persona, gestorIA lo dirá.
+        </p>
+      ) : null}
+      {fixedCustomer ? (
+        <p className="text-sm">
+          <span className="font-medium">Clienta: </span>
+          {initial?.customer?.name}
+          {initial?.customer?.phone ? ` · ${initial.customer.phone}` : ""}
+        </p>
+      ) : (
+        <>
+          <form.AppField name="query">
+            {(field) => (
+              <field.TextField
+                label="Buscar una clienta de la tienda"
+                autoComplete="off"
+                description="Opcional: si no la encuentras, escribe su nombre y su celular abajo."
+              />
+            )}
+          </form.AppField>
+          {search.data && search.data.customers.length > 0 ? (
+            <ul className="flex flex-col gap-1" aria-label="Clientas encontradas">
+              {search.data.customers.slice(0, 5).map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    className="flex min-h-9 w-full items-center justify-between rounded-md border px-3 text-left text-sm hover:bg-muted touch:min-h-11"
+                    aria-pressed={values.customerId === c.id}
+                    onClick={() => {
+                      form.setFieldValue("customerId", c.id)
+                      form.setFieldValue("customerName", c.name)
+                      form.setFieldValue("customerPhone", c.phones[0] ?? "")
+                    }}
+                  >
+                    <span className="font-medium">{c.name}</span>
+                    <span className="text-muted-foreground">{c.phones[0] ?? "Sin celular"}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <form.AppField
+            name="customerName"
+            listeners={{ onChange: () => form.setFieldValue("customerId", "") }}
+          >
+            {(field) => (
+              <field.TextField label="Nombre de la clienta" autoComplete="off" maxLength={120} />
+            )}
+          </form.AppField>
+          <form.AppField name="customerPhone">
+            {(field) => (
+              <field.PhoneField
+                label="Celular"
+                defaultCountry={normalizeCountry(store.country) as CountryCode | undefined}
+              />
+            )}
+          </form.AppField>
+        </>
+      )}
+      <form.AppField name="paymentMethodId">
+        {(field) => (
+          <field.SelectField
+            label="Cobro"
+            description="Sin elegir, se cobra como dice «Cuándo te pagan» en Ajustes."
+            options={[
+              { value: "", label: "Como lo dice la tienda" },
+              ...methods.map((m) => ({ value: m.id, label: m.name })),
+            ]}
+          />
+        )}
+      </form.AppField>
+    </FormDrawer>
+  )
+}

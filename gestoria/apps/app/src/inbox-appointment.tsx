@@ -1,0 +1,372 @@
+import {
+  Badge,
+  Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  ScrollArea,
+} from "@shared/ui"
+import { ErrorState, LoadingState } from "@shared/ui-patterns"
+import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
+import { CalendarPlus, ChevronLeft, ExternalLink, MoreHorizontal } from "lucide-react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
+import { useAppointmentActions } from "./agenda-actions"
+import { BookDrawer } from "./agenda-book"
+import { useChatOrder } from "./inbox-order"
+import { appointmentName } from "./lib/action-words"
+import { api } from "./lib/api"
+import {
+  type AppointmentDetail,
+  APPOINTMENT_KEY,
+  canNoShow,
+  dayOf,
+  whenWords,
+} from "./lib/appointments"
+import { serviceFollowText, serviceTaskOf } from "./lib/my-turn"
+import { money } from "./lib/store"
+import { useOrderDrawer } from "./order/drawer"
+import { useStoreContext } from "./stores"
+import { PathCells } from "./order/parts"
+
+/**
+ * La cita del chat, en la Bandeja de una tienda de servicios: el mismo orden que el panel del pedido
+ * (`inbox-order.tsx`): sus pasos, «Te toca» o «Sigue solo» con un solo botón y ⋯, la venta, el cobro
+ * y el pie con «Ver en Agenda» y «Cambiar la hora». Lo que se hace con la cita sale de
+ * `useAppointmentActions`, el mismo de la Agenda y de Ventas; confirmar el pago, del cajón del pedido.
+ */
+
+/** Los pasos de la cita a lo ancho (los dice el servidor: Por cobrar · … · Atendida). */
+function CitaSteps({ appointment }: { appointment: AppointmentDetail }) {
+  return (
+    <section aria-label="Los pasos" className="elevated min-w-0 rounded-xl border bg-card p-3 md:p-4">
+      <PathCells
+        label="Pasos de la cita"
+        cells={appointment.path.map((p) => ({
+          key: p.key,
+          label: p.label,
+          status: p.status === "skipped" ? "not_reached" : p.status === "todo" ? "pending" : p.status,
+          done: null,
+          next: null,
+        }))}
+      />
+      {appointment.state === "cancelled" ? (
+        <Badge variant="outline" className="mt-2">
+          Cita cancelada{appointment.cancelReason ? `: ${appointment.cancelReason}` : ""}
+        </Badge>
+      ) : null}
+    </section>
+  )
+}
+
+/** «Te toca» o «Sigue solo»: lo que espera a quien mira, con su único botón y el ⋯ de la cita. */
+export function TurnCard({
+  label,
+  person,
+  text,
+  button,
+  onOpen,
+  menu,
+}: {
+  label: string
+  person: boolean
+  text: string
+  button: string | null
+  onOpen: () => void
+  menu: ReactNode
+}) {
+  return (
+    <section
+      aria-label={label}
+      className={cn(
+        "flex flex-col gap-3 rounded-2xl border p-4",
+        person ? "border-primary/25 bg-primary-soft/60" : "bg-card",
+      )}
+    >
+      <div className="-my-1 flex items-center justify-between gap-2">
+        <h3
+          className={cn(
+            "text-xs font-bold tracking-wide uppercase",
+            person ? "text-primary" : "text-muted-foreground",
+          )}
+        >
+          {label}
+        </h3>
+        {menu}
+      </div>
+      <p className="text-sm">{text}</p>
+      {button ? (
+        <Button className="min-h-11 w-full" onClick={onOpen}>
+          {button}
+        </Button>
+      ) : null}
+    </section>
+  )
+}
+
+function useChatAppointment(orderId: string) {
+  const { store } = useStoreContext()
+  const orderPanel = useChatOrder(orderId)
+  const appointmentId =
+    (orderPanel.order as { appointmentId?: string | null } | undefined)?.appointmentId ?? null
+  const detail = useQuery({
+    queryKey: APPOINTMENT_KEY(store.id, appointmentId ?? ""),
+    enabled: Boolean(appointmentId),
+    queryFn: async () =>
+      (await api<{ appointment: AppointmentDetail }>(`/api/stores/${store.id}/appointments/${appointmentId}`))
+        .appointment,
+  })
+  const actions = useAppointmentActions({ onDone: () => void detail.refetch() })
+  const drawer = useOrderDrawer()
+  const can = (permission: string) => store.permissions.includes(permission)
+  const a = detail.data
+  const now = new Date()
+  const m = (cents: number) => money(cents, a?.currency ?? store.currency)
+  const task = a
+    ? serviceTaskOf(a, m, now, store.timeZone, can("payments.confirm"))
+    : null
+  const follow = a ? serviceFollowText(a, now, store.timeZone) : null
+  const open = a ? a.state === "scheduled" || a.state === "no_show" : false
+
+  const body = detail.isError ? (
+    <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
+  ) : orderPanel.detail.isError ? null : !a ? (
+    <LoadingState message="Cargando la cita" />
+  ) : (
+    <div className="flex flex-col gap-5">
+      <CitaSteps appointment={a} />
+      <TurnCard
+        label={task ? "Te toca" : (follow?.label ?? "Sigue solo")}
+        person={Boolean(task)}
+        text={task ? task.text : (follow?.text ?? "")}
+        button={task?.button ?? null}
+        onOpen={() => {
+          if (!task) return
+          if (task.action === "confirm") drawer.switchTo(a.orderId, "confirm")
+          else actions.open(task.action, a)
+        }}
+        menu={
+          a.state === "scheduled" || a.state === "no_show" ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-11 shrink-0"
+                    aria-label={`Más: la cita ${a.number}`}
+                  />
+                }
+              >
+                <MoreHorizontal aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-56">
+                {a.state === "scheduled" ? (
+                  <DropdownMenuItem className="min-h-11" onClick={() => actions.open("cancel", a)}>
+                    {appointmentName("cancel")}
+                  </DropdownMenuItem>
+                ) : null}
+                {canNoShow(a, now) ? (
+                  <DropdownMenuItem className="min-h-11" onClick={() => actions.open("no_show", a)}>
+                    {appointmentName("no_show")}
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null
+        }
+      />
+      <section aria-label="Venta" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-heading text-base font-semibold">Cita {a.number}</h3>
+          <Badge variant="outline">{a.label}</Badge>
+        </div>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+          <dt className="text-muted-foreground">Servicio</dt>
+          <dd>{a.serviceName}</dd>
+          <dt className="text-muted-foreground">Cuándo</dt>
+          <dd>{whenWords(a.startsAt, store.timeZone, now)}</dd>
+          <dt className="text-muted-foreground">Atiende</dt>
+          <dd>{a.staffName}</dd>
+          <dt className="text-muted-foreground">Asistencia</dt>
+          <dd>{a.attendanceLabel}</dd>
+        </dl>
+        <div className="flex flex-col gap-1 border-t pt-3 text-sm">
+          <div className="flex justify-between gap-2">
+            <span className="text-muted-foreground">Venta</span>
+            <b className="tabular-nums">{m(a.totalCents)}</b>
+          </div>
+          <div className="flex justify-between gap-2">
+            <span className="text-muted-foreground">Cobro{a.paymentName ? ` · ${a.paymentName}` : ""}</span>
+            <span className="tabular-nums">
+              {a.state === "cancelled"
+                ? "—"
+                : a.balance.paid
+                  ? "Pagado"
+                  : `Falta ${m(a.balance.dueCents)}`}
+            </span>
+          </div>
+          {a.balance.pendingCents > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {m(a.balance.pendingCents)} por confirmar
+            </p>
+          ) : null}
+        </div>
+      </section>
+    </div>
+  )
+
+  const footer = a ? (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        variant="outline"
+        className="min-h-11 flex-1"
+        render={
+          <Link
+            to="/s/$id/agenda"
+            params={{ id: store.id }}
+            search={{ day: dayOf(a.startsAt, store.timeZone), appointment: a.id }}
+          />
+        }
+      >
+        Ver en Agenda
+      </Button>
+      {open ? (
+        <Button variant="outline" className="min-h-11 flex-1" onClick={() => actions.open("move", a)}>
+          {appointmentName("move")}
+        </Button>
+      ) : null}
+    </div>
+  ) : null
+  return { body, footer, sheet: orderPanel.sheet, actionsSheet: actions.sheet, appointment: a, order: orderPanel.order }
+}
+
+/** Al lado del chat (escritorio): el cuerpo se desplaza y el pie queda abajo. */
+export function AppointmentColumn({ orderId }: { orderId: string }) {
+  const panel = useChatAppointment(orderId)
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {panel.sheet}
+      {panel.actionsSheet}
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="pt-3 pr-3">{panel.body}</div>
+      </ScrollArea>
+      <div className="pt-3">{panel.footer}</div>
+    </div>
+  )
+}
+
+/** En el celular: hoja a pantalla completa con «‹ Volver», como la del pedido. */
+export function AppointmentSheet({
+  orderId,
+  onBack,
+  onCustomer,
+}: {
+  orderId: string
+  onBack: () => void
+  onCustomer?: () => void
+}) {
+  const { store } = useStoreContext()
+  const panel = useChatAppointment(orderId)
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    root.current?.focus()
+  }, [])
+  return (
+    <div
+      ref={root}
+      role="dialog"
+      aria-modal="true"
+      aria-label={panel.appointment ? `Cita ${panel.appointment.number}` : "Cita"}
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onBack()
+      }}
+      className="fixed inset-0 z-50 flex flex-col bg-background outline-none sm:left-auto sm:w-[28rem] sm:border-l sm:shadow-xl"
+    >
+      <header className="grid min-h-14 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b px-2">
+        <Button variant="ghost" className="min-h-11 justify-self-start text-primary" onClick={onBack}>
+          <ChevronLeft aria-hidden />
+          Volver
+        </Button>
+        <h2 className="text-sm font-medium text-muted-foreground">
+          {panel.appointment ? `Cita ${panel.appointment.number}` : "Cita"}
+        </h2>
+        <span className="flex items-center gap-1 justify-self-end">
+          {onCustomer ? (
+            <Button variant="ghost" className="min-h-11" onClick={onCustomer}>
+              Ver clienta
+            </Button>
+          ) : null}
+          {panel.order ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11"
+              aria-label="Ver la venta"
+              render={
+                <Link to="/s/$id/orders/$orderId" params={{ id: store.id, orderId: panel.order.id }} />
+              }
+            >
+              <ExternalLink aria-hidden />
+            </Button>
+          ) : null}
+        </span>
+      </header>
+      {panel.sheet}
+      {panel.actionsSheet}
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">{panel.body}</div>
+      <div className="border-t bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        {panel.footer}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * La clienta que todavía no tiene cita: «Agendar cita» abre el cajón con ella y su chat ya puestos.
+ * Va en la pestaña «Cita» y arriba de su ficha en el celular.
+ */
+export function BookCard({
+  chat,
+}: {
+  chat: { id: string; name: string | null; customerId: string | null }
+}) {
+  const [open, setOpen] = useState(false)
+  const first = chat.name?.trim().split(/\s+/)[0]
+  return (
+    <section aria-label="Cita" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+      <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">Cita</h3>
+      <p className="text-sm">{first ? `${first} todavía no tiene una cita.` : "Todavía no tiene una cita."}</p>
+      <Button className="min-h-11 w-full" onClick={() => setOpen(true)}>
+        <CalendarPlus aria-hidden />
+        {appointmentName("book")}
+      </Button>
+      <BookDrawer
+        open={open}
+        onClose={() => setOpen(false)}
+        initial={{
+          customer: { id: chat.customerId, ...(chat.name ? { name: chat.name } : {}) },
+          conversationId: chat.id,
+        }}
+      />
+    </section>
+  )
+}
+
+/** La pestaña «Cita» de un chat sin cita, al lado (escritorio). */
+export function BookColumn({
+  chat,
+}: {
+  chat: { id: string; name: string | null; customerId: string | null }
+}) {
+  return (
+    <ScrollArea className="min-h-0 flex-1">
+      <div className="pt-3 pr-3">
+        <BookCard chat={chat} />
+      </div>
+    </ScrollArea>
+  )
+}

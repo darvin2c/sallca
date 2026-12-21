@@ -44,6 +44,7 @@ import { download, Photo } from "./parts"
 import { useTemplates } from "./product/details"
 import { SofiDot, Swatch } from "./product/parts"
 import { StateBadge } from "./product/sidebar"
+import { ServicesCatalogPage } from "./services"
 import { StoreHeader, useStoreContext } from "./stores"
 
 /**
@@ -185,7 +186,13 @@ function DraftList({ drafts, storeId }: { drafts: DraftRow[]; storeId: string })
   )
 }
 
+/** Una tienda de servicios tiene su propio catálogo (`services.tsx`); la de productos, este. */
 export function CatalogPage() {
+  const { store } = useStoreContext()
+  return store.sells === "services" ? <ServicesCatalogPage /> : <ProductsCatalogPage />
+}
+
+function ProductsCatalogPage() {
   const { store } = useStoreContext()
   const canEdit = store.permissions.includes("settings")
   const costs = store.permissions.includes("costs.view")

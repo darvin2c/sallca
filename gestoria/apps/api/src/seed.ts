@@ -55,6 +55,7 @@ import { seedDemoPromotionMeta } from "./seed-promotion-meta.js"
 import { seedDemoPromotionProfit } from "./seed-promotion-profit.js"
 import { seedDemoPromotions } from "./seed-promotions.js"
 import { seedDemoReturns } from "./seed-return-cases.js"
+import { DEMO_SALON_OWNER, DEMO_SALON_STORE_ID, seedDemoSalon } from "./seed-salon.js"
 import { seedDemoSocial } from "./seed-social.js"
 import { seedDemoSofi, seedDemoSofiKnows } from "./seed-sofi.js"
 import { seedDemoStoreData } from "./seed-store-details.js"
@@ -210,6 +211,8 @@ export async function seedDemoStore(
     await seedDemoPromotionMeta(tx as unknown as Db, DEMO_STORE_ID)
     await seedDemoSetupDone(tx as unknown as Db, DEMO_STORE_ID)
     await seedDemoNewStore(tx as unknown as Db)
+    // Salón Aura, la tienda de servicios (ADR 0262).
+    await seedDemoSalon(tx as unknown as Db)
     await seedDemoDelivered(tx as unknown as Db, DEMO_STORE_ID)
     // Al final: su pedido separa un botín, y lo de arriba cuenta con su stock.
     await seedDemoWhatsAppLocation(tx as unknown as Db, DEMO_STORE_ID)
@@ -247,6 +250,13 @@ export async function seedDemoStore(
         tx as unknown as Db,
         DEMO_NEW_STORE_ID,
         DEMO_NEW_STORE_OWNER,
+        email,
+        guest?.userId,
+      )
+      await inviteGuest(
+        tx as unknown as Db,
+        DEMO_SALON_STORE_ID,
+        DEMO_SALON_OWNER,
         email,
         guest?.userId,
       )

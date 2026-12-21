@@ -56,3 +56,40 @@ export const STEP: Record<
   returning: { label: "Vuelve a la tienda", short: "Vuelve", tone: "destructive" },
   at_store: { label: "De vuelta en la tienda", short: "En la tienda", tone: "secondary" },
 }
+
+/**
+ * Cómo se llama el paso en una venta de servicio (los pasos son los mismos; el servidor los dice en
+ * `serviceStepsOf`): «Por cobrar» · «Pago por confirmar» · «Pagada» · «Atendida» · «Anulada».
+ */
+export const SERVICE_STEP_LABEL: Partial<Record<OrderStep, string>> = {
+  to_pay: "Por cobrar",
+  to_confirm: "Pago por confirmar",
+  paid: "Pagada",
+  delivered: "Atendida",
+  cancelled: "Anulada",
+}
+
+export const stepLabel = (step: OrderStep, service = false) =>
+  (service && SERVICE_STEP_LABEL[step]) || STEP[step].label
+
+/** Los pasos de una venta de servicio, en orden; «Anulada» sale aparte (el servidor: `serviceStepsOf`). */
+export const SERVICE_PATH = ["to_pay", "to_confirm", "paid", "delivered"] as const
+
+/** El camino de una venta de servicio con lo hecho, lo de ahora y lo que falta (o lo que no pasó). */
+export function serviceSteps(step: OrderStep) {
+  const at = SERVICE_PATH.findIndex((s) => s === step)
+  const cancelled = step === "cancelled"
+  return [...SERVICE_PATH, ...(cancelled ? (["cancelled"] as const) : [])].map((key) => ({
+    step: key as OrderStep,
+    label: stepLabel(key, true),
+    status: cancelled
+      ? key === "cancelled"
+        ? ("current" as const)
+        : ("skipped" as const)
+      : key === step
+        ? ("current" as const)
+        : SERVICE_PATH.indexOf(key as (typeof SERVICE_PATH)[number]) < at
+          ? ("done" as const)
+          : ("todo" as const),
+  }))
+}

@@ -470,3 +470,38 @@ describe("las automatizaciones de entrega no tocan una venta de servicio", () =>
     expect(await db.ownerDb.select().from(storePaymentMethod)).not.toHaveLength(0)
   })
 })
+
+describe("el catálogo de una tienda de servicios", () => {
+  it("la lista del catálogo trae el servicio con su duración, y «Ya no se vende» lo saca de las horas libres", async () => {
+    const created = await call("rosa", "POST", `${base}/services`, {
+      name: "Peinado de fiesta",
+      listPriceCents: 6000,
+      durationMinutes: 90,
+    })
+    expect(created.status).toBe(201)
+    const listed = await call("rosa", "GET", `${base}/catalog`)
+    const row = (listed.json.products as Json[]).find((p) => p.id === created.json.id)!
+    expect(row).toMatchObject({ kind: "service", durationMinutes: 90, listPriceCents: 6000 })
+
+    const stopped = await call("rosa", "PATCH", `${base}/services/${created.json.id}`, {
+      onSale: false,
+    })
+    expect(stopped.status).toBe(200)
+    const after = await call("rosa", "GET", `${base}/services`)
+    expect((after.json.services as Json[]).find((s) => s.id === created.json.id)!.status).toBe(
+      "discontinued",
+    )
+    const back = await call("rosa", "PATCH", `${base}/services/${created.json.id}`, {
+      onSale: true,
+      staff: ["u-mario"],
+      places: ["local", "online"],
+    })
+    expect(back.status).toBe(200)
+    const again = await call("rosa", "GET", `${base}/services`)
+    expect((again.json.services as Json[]).find((s) => s.id === created.json.id)).toMatchObject({
+      status: null,
+      staff: ["u-mario"],
+      places: ["local", "online"],
+    })
+  })
+})

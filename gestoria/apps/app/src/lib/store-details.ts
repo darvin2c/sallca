@@ -25,6 +25,8 @@ import {
 /** Lo que da `GET /api/stores/:id/details`. */
 export interface StoreProfile {
   name: string
+  /** Qué vende: «products» (con entrega) o «services» (con agenda). */
+  sells: "products" | "services"
   country: string | null
   timeZone: string
   currency: string
@@ -67,6 +69,8 @@ export interface StoreProfile {
 
 export interface DataValues {
   name: string
+  /** Qué vende: productos con entrega o servicios con agenda. */
+  sells: "products" | "services"
   country: string
   timeZone: string
   currency: string
@@ -97,6 +101,7 @@ export function valuesOf(profile: StoreProfile): DataValues {
   const { tax, contact } = profile
   return {
     name: profile.name,
+    sells: profile.sells,
     country: profile.country ?? "",
     timeZone: profile.timeZone,
     currency: profile.currency,
@@ -149,6 +154,7 @@ function taxOf(values: DataValues) {
 function fieldsOf(values: DataValues) {
   return {
     name: values.name.trim(),
+    sells: values.sells,
     country: values.country || null,
     timeZone: values.timeZone,
     currency: values.currency,
@@ -225,6 +231,7 @@ export function problemsOf(values: DataValues): Partial<Record<keyof DataValues,
 
 /** El nombre con que el servidor señala cada campo, para ponerlo en el suyo. */
 export const SERVER_FIELDS: Record<string, keyof DataValues> = {
+  sells: "sells",
   taxRegime: "regime",
   taxId: "taxId",
   legalName: "legalName",

@@ -519,6 +519,7 @@ export async function catalog(appDb: Db, person: Person, storeId: string) {
         packageWeightG: product.packageWeightG,
         packageLengthMm: product.packageLengthMm,
         kind: product.kind,
+        durationMinutes: product.durationMinutes,
       })
       .from(product)
       .where(eq(product.storeId, storeId))
@@ -631,6 +632,8 @@ export async function catalog(appDb: Db, person: Person, storeId: string) {
           industry: p.industry,
           colors: colors.map(({ hasPhoto: _photo, ...color }) => color),
           kind: p.kind,
+          /** Lo que dura un servicio, en minutos; nulo en un producto. */
+          durationMinutes: p.durationMinutes,
           state: saleStateOf(p.status, stock, p.kind),
           readiness: {
             level: readiness.level,

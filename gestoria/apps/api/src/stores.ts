@@ -209,6 +209,7 @@ export async function myStores(appDb: Db, person: Person) {
         timeZone: store.timeZone,
         country: store.country,
         brandColor: store.brandColor,
+        sells: store.sells,
         demoKind: store.demoKind,
         role: storeMember.role,
       })
@@ -382,6 +383,7 @@ export async function createStore(appDb: Db, person: Person, input: z.infer<type
     country: input.country ?? null,
     timeZone: DEFAULT_TIME_ZONE,
     brandColor: null,
+    sells: input.sells,
     demo: false,
     role: "owner" as const,
     permissions: ROLE_PERMISSIONS.owner,

@@ -268,7 +268,7 @@ export type OrderFilter = keyof typeof ORDER_FILTERS
 export const LINK_ACTOR = "link-de-pago"
 
 /** Lo que dice el aviso que no se envió. */
-const NOT_SENT = "Sin enviar: WhatsApp todavía no está conectado"
+export const NOT_SENT = "Sin enviar: WhatsApp todavía no está conectado"
 /** Lo que dice el aviso que la persona envió desde su celular («Avisar», decisión 4). */
 const SENT_BY_YOU = "Enviado por usted desde su WhatsApp: gestorIA no sabe si llegó"
 
@@ -2779,6 +2779,16 @@ export async function orderDetailIn(
     issuesInvoices: await issuesInvoicesIn(tx, storeId),
     /** Sus cambios y devoluciones con la política (o el caso del que salió este pedido). */
     cases: cases.map(({ exchange: _, ...c }) => c),
+    /** La cita de una venta de servicio (su detalle: `GET appointments/:id`); null en productos. */
+    appointmentId:
+      order.kind === "service"
+        ? ((
+            await tx
+              .select({ id: appointment.id })
+              .from(appointment)
+              .where(and(eq(appointment.orderId, order.id), eq(appointment.storeId, storeId)))
+          )[0]?.id ?? null)
+        : null,
     /** Lo armó Sofi en la conversación. */
     bySofi: order.createdBy === SOFI_ACTOR,
     /** La tienda conectó su link de pago: se puede ofrecer «Link de pago». */

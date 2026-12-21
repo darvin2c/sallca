@@ -24,7 +24,14 @@ import { and, asc, count, countDistinct, eq, gt, isNull } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "./account.js"
 import { couriersIn, slotLabel, storeSlotsIn } from "./couriers.js"
-import { checkZonesIn, shipPointOf, type ZoneSent, zoneInput, zonesProblem } from "./delivery.js"
+import {
+  checkZonesIn,
+  shipPointOf,
+  type ZoneSent,
+  upcomingHolidaysIn,
+  zoneInput,
+  zonesProblem,
+} from "./delivery.js"
 import { fitProposalsIn } from "./fit-learning.js"
 import { chargingPaymentsIn, setupFactsIn, setupSteps, skippedStepsIn } from "./onboarding.js"
 import { linkStateIn } from "./payment-gateway.js"
@@ -556,9 +563,46 @@ export async function configOverview(appDb: Db, person: Person, storeId: string,
           .from(storeWhatsapp)
           .where(eq(storeWhatsapp.storeId, storeId))
       : []
+    // Una tienda de servicios: su horario, quién atiende y cuándo le pagan (Ajustes › Horario).
+    const [kind] = await tx
+      .select({
+        sells: store.sells,
+        staffChoice: store.staffChoice,
+        payTiming: store.payTiming,
+        advancePercent: store.advancePercent,
+      })
+      .from(store)
+      .where(eq(store.id, storeId))
+    const services = kind?.sells === "services"
+    const [hours] = services
+      ? await tx
+          .select({ teamHours: storeAgent.teamHours })
+          .from(storeAgent)
+          .where(eq(storeAgent.storeId, storeId))
+      : []
+    const staff = services
+      ? await tx
+          .select({ attends: storeMember.attends, workHours: storeMember.workHours })
+          .from(storeMember)
+          .where(eq(storeMember.storeId, storeId))
+      : []
+    const holidays = services ? await upcomingHolidaysIn(tx, storeId) : []
     return {
       steps,
       facts,
+      sells: kind?.sells ?? "products",
+      schedule:
+        services && kind
+          ? {
+              openingHours: hours?.teamHours ?? null,
+              holidays: holidays.length,
+              attending: staff.filter((m) => m.attends).length,
+              withHours: staff.filter((m) => m.attends && (m.workHours ?? []).length > 0).length,
+              staffChoice: kind.staffChoice,
+              payTiming: kind.payTiming,
+              advancePercent: kind.advancePercent,
+            }
+          : null,
       // Cómo dijo que paga sus impuestos (Datos de la tienda): solo el régimen, nunca el RUC.
       fiscal: { country: shop?.country ?? null, taxRegime: shop?.taxRegime ?? null },
       brand: {

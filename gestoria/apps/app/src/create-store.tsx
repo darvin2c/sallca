@@ -9,6 +9,8 @@ import {
   ComboboxTrigger,
   cn,
   Input,
+  RadioGroup,
+  RadioGroupItem,
 } from "@shared/ui"
 import {
   clearSubmitErrors,
@@ -25,7 +27,7 @@ import {
 import { useStore } from "@tanstack/react-form"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { Check, CircleAlert, CircleCheck, XCircle } from "lucide-react"
+import { CalendarDays, Check, CircleAlert, CircleCheck, Package, XCircle } from "lucide-react"
 import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { AccountChrome, useAdminAccess } from "./account-chrome"
 import { authClient, forgetToken } from "./lib/account"
@@ -39,9 +41,11 @@ import {
   currencyWord,
   DEFAULT_COUNTRY,
   DEFAULT_CURRENCY,
+  DEFAULT_SELLS,
   type NamedOption,
   readStoreDraft,
   rememberLastStore,
+  type StoreSells,
   saveStoreDraft,
   splitFullName,
   suggestedLinkFromStoreName,
@@ -70,11 +74,28 @@ const WIZARD_STEPS = [
 const STEP_LABELS = ["el nombre de tu tienda", "su dirección web", "país y moneda"] as const
 type StepIndex = 0 | 1 | 2
 
+/** Las dos formas de vender: de ellas depende si la tienda gira en torno a las Entregas o a la Agenda. */
+const SELLS_OPTIONS = [
+  {
+    value: "products",
+    label: "Productos",
+    hint: "Se entregan: tu tienda gira en torno a las Entregas.",
+    Icon: Package,
+  },
+  {
+    value: "services",
+    label: "Servicios",
+    hint: "Se agendan: tu tienda gira en torno a la Agenda.",
+    Icon: CalendarDays,
+  },
+] as const
+
 /** Lo escrito en el asistente (los pasos comparten un solo formulario). */
 interface WizardValues {
   firstName: string
   lastName: string
   name: string
+  sells: StoreSells
   link: string
   country: string
   currency: string
@@ -162,6 +183,7 @@ export function NewStoreWizard({ me }: { me: Me }) {
     firstName: initialDraft?.firstName || live?.firstName || initialSplit.firstName,
     lastName: initialDraft?.lastName || live?.lastName || initialSplit.lastName,
     name: initialDraft?.name ?? "",
+    sells: initialDraft?.sells ?? DEFAULT_SELLS,
     link: initialDraft?.link ?? "",
     country: initialDraft?.country ?? DEFAULT_COUNTRY,
     currency: initialDraft?.currency ?? DEFAULT_CURRENCY,
@@ -199,16 +221,18 @@ export function NewStoreWizard({ me }: { me: Me }) {
     },
   })
   const values = useStore(form.store, (state) => state.values)
-  const { firstName, lastName, name, link, country, currency } = values
+  const { firstName, lastName, name, sells, link, country, currency } = values
   const submit = useFormSubmit(form)
   const submitError = useFormSubmitError(form)
   const submitting = useStore(form.store, (state) => state.isSubmitting)
+  const serviceStore = sells === "services"
 
   // Guarda el borrador en este navegador por cuenta (`userId`), sin crear la tienda todavía.
   useEffect(() => {
     saveStoreDraft(userId, {
       step,
       name,
+      sells,
       link,
       linkEdited,
       country,
@@ -217,7 +241,19 @@ export function NewStoreWizard({ me }: { me: Me }) {
       firstName,
       lastName,
     })
-  }, [userId, step, name, link, linkEdited, country, currency, currencyEdited, firstName, lastName])
+  }, [
+    userId,
+    step,
+    name,
+    sells,
+    link,
+    linkEdited,
+    country,
+    currency,
+    currencyEdited,
+    firstName,
+    lastName,
+  ])
 
   // Al cambiar de paso: anuncia el paso nuevo y lleva el foco al primer campo (tablero 06).
   useEffect(() => {
@@ -313,6 +349,7 @@ export function NewStoreWizard({ me }: { me: Me }) {
       firstName: form.state.values.firstName,
       lastName: form.state.values.lastName,
       name: "",
+      sells: DEFAULT_SELLS,
       link: "",
       country: DEFAULT_COUNTRY,
       currency: DEFAULT_CURRENCY,
@@ -367,6 +404,7 @@ export function NewStoreWizard({ me }: { me: Me }) {
         method: "POST",
         body: {
           name: trimmedName,
+          sells: value.sells,
           link: trimmedLink,
           country: value.country,
           currency: value.currency,
@@ -505,8 +543,53 @@ export function NewStoreWizard({ me }: { me: Me }) {
                   description="Como lo ven tus clientes. Lo puedes cambiar después."
                   maxLength={80}
                   autoFocus={!needsPersonName}
-                  placeholder="Por ejemplo, Calzados Rosa"
+                  placeholder={
+                    serviceStore ? "Por ejemplo, Salón Aura" : "Por ejemplo, Calzados Rosa"
+                  }
                 />
+              )}
+            </form.AppField>
+
+            <form.AppField name="sells">
+              {(field) => (
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-2 text-sm font-medium">¿Qué vendes?</legend>
+                  <RadioGroup
+                    name={`${id}-sells`}
+                    value={field.state.value}
+                    onValueChange={(next) => {
+                      field.handleChange(next === "services" ? "services" : "products")
+                      field.handleBlur()
+                    }}
+                    className="gap-2"
+                  >
+                    {SELLS_OPTIONS.map(({ value, label, hint, Icon }) => (
+                      <label
+                        key={value}
+                        htmlFor={`${id}-sells-${value}`}
+                        className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3 has-[[data-checked]]:border-primary has-[[data-checked]]:bg-primary/5"
+                      >
+                        <RadioGroupItem
+                          id={`${id}-sells-${value}`}
+                          value={value}
+                          className="mt-1"
+                        />
+                        <Icon
+                          aria-hidden
+                          className="mt-0.5 size-5 shrink-0 text-muted-foreground"
+                        />
+                        <span className="flex flex-col">
+                          <span className="font-medium">{label}</span>
+                          <span className="text-sm text-muted-foreground">{hint}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </RadioGroup>
+                  <p className="text-sm text-muted-foreground">
+                    Lo puedes cambiar después en Ajustes, en Datos de la tienda, mientras no tengas
+                    ventas.
+                  </p>
+                </fieldset>
               )}
             </form.AppField>
 
@@ -546,7 +629,7 @@ export function NewStoreWizard({ me }: { me: Me }) {
                 <field.Control
                   id={`${id}-link`}
                   label="Dirección web de tu tienda"
-                  description="Es la dirección de tu vitrina: la que compartes para que vean tus productos. Sin tildes ni espacios."
+                  description={`Es la dirección de tu vitrina: la que compartes para que vean tus ${serviceStore ? "servicios y agenden" : "productos"}. Sin tildes ni espacios.`}
                 >
                   {(control) => (
                     <>
@@ -694,7 +777,7 @@ export function NewStoreWizard({ me }: { me: Me }) {
                 <field.Control
                   id={`${id}-currency`}
                   label="Moneda en que vendes"
-                  description={`Todos tus precios y pedidos van en ${currencyWord(field.state.value)}.`}
+                  description={`Todos tus precios y ${serviceStore ? "ventas" : "pedidos"} van en ${currencyWord(field.state.value)}.`}
                 >
                   {(control) => (
                     <SearchableSelect

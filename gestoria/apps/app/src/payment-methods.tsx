@@ -66,6 +66,7 @@ import { money } from "./lib/store"
 import { FAILED_TRIP_TEXT } from "./lib/zones"
 import { ON_DELIVERY_KEY, OnDeliveryRulesDrawer } from "./on-delivery"
 import { shrinkPhoto } from "./parts"
+import { PayTimingCard } from "./schedule-settings"
 import { StoreHeader, useStoreContext } from "./stores"
 
 /**
@@ -197,6 +198,8 @@ export function PaymentMethodsPage() {
         }
       />
 
+      {store.sells === "services" ? <PayTimingCard canEdit={canEdit} /> : null}
+
       <OnlineBlock
         storeId={store.id}
         canEdit={canEdit}
@@ -224,27 +227,43 @@ export function PaymentMethodsPage() {
         onAdd={() => setEditing("add")}
       />
 
-      <OnDeliveryBlock
-        storeId={store.id}
-        currency={store.currency}
-        canEdit={canEdit}
-        listsPending={lists.isPending}
-        listsError={lists.isError ? lists.error : null}
-        onRetryLists={() => void lists.refetch()}
-        screenQuery={onDelivery}
-        cashMethod={cashMethod}
-        posMethod={posMethod}
-        otherDoorMethods={otherDoorMethods}
-        wallets={wallets}
-        onAddWallet={() => setEditing("add-wallet")}
-        warnings={warnings}
-        onConfigureMethod={(method) => setEditing({ method })}
-        onConfigureRules={() => setConfiguringRules(true)}
-      />
+      {store.sells === "services" ? (
+        <InPlaceBlock
+          storeId={store.id}
+          canEdit={canEdit}
+          pending={lists.isPending}
+          error={lists.isError ? lists.error : null}
+          onRetry={() => void lists.refetch()}
+          cashMethod={cashMethod}
+          posMethod={posMethod}
+          otherDoorMethods={otherDoorMethods}
+          onConfigureMethod={(method) => setEditing({ method })}
+        />
+      ) : (
+        <OnDeliveryBlock
+          storeId={store.id}
+          currency={store.currency}
+          canEdit={canEdit}
+          listsPending={lists.isPending}
+          listsError={lists.isError ? lists.error : null}
+          onRetryLists={() => void lists.refetch()}
+          screenQuery={onDelivery}
+          cashMethod={cashMethod}
+          posMethod={posMethod}
+          otherDoorMethods={otherDoorMethods}
+          wallets={wallets}
+          onAddWallet={() => setEditing("add-wallet")}
+          warnings={warnings}
+          onConfigureMethod={(method) => setEditing({ method })}
+          onConfigureRules={() => setConfiguringRules(true)}
+        />
+      )}
 
-      <p className="text-sm text-muted-foreground">
-        En las tres formas, el pedido se entrega solo con el pago completo confirmado.
-      </p>
+      {store.sells === "services" ? null : (
+        <p className="text-sm text-muted-foreground">
+          En las tres formas, el pedido se entrega solo con el pago completo confirmado.
+        </p>
+      )}
 
       {editing && lists.data ? (
         <PaymentForm
@@ -993,6 +1012,113 @@ function OnDeliveryBlock({
           </div>
         </div>
       ) : null}
+    </BlockFrame>
+  )
+}
+
+/**
+ * Cobros de una tienda de servicios, bloque 3: «En el local». Es lo que la clienta paga al llegar,
+ * con efectivo o el POS; sin zonas, repartidor ni reglas de entrega. Cuándo se cobra (en el local,
+ * adelanto o todo antes) lo dice «Cuándo te pagan»: aquí solo se eligen los medios.
+ */
+function InPlaceBlock({
+  storeId,
+  canEdit,
+  pending,
+  error,
+  onRetry,
+  cashMethod,
+  posMethod,
+  otherDoorMethods,
+  onConfigureMethod,
+}: {
+  storeId: string
+  canEdit: boolean
+  pending: boolean
+  error: Error | null
+  onRetry: () => void
+  cashMethod: PaymentMethod | null
+  posMethod: PaymentMethod | null
+  otherDoorMethods: PaymentMethod[]
+  onConfigureMethod: (method: PaymentMethod) => void
+}) {
+  const words = (name: string) => (isActive: boolean) =>
+    isActive ? `${name}: encendido en el local` : `${name}: apagado`
+  return (
+    <BlockFrame
+      id="bloque-en-el-local"
+      headingId="cobro-en-el-local"
+      number={3}
+      title="En el local"
+      description="La clienta paga al llegar. Quien atiende anota lo que cobró y con qué."
+      pill={<Badge variant="outline">Lo anota quien atiende</Badge>}
+      footer="Cuándo se cobra (en el local, con adelanto o todo antes) lo eliges en «Cuándo te pagan»."
+    >
+      {pending ? (
+        <SkeletonRegion message="Cargando los cobros en el local">
+          <div className="flex flex-col gap-3 px-5 py-4">
+            {[0, 1].map((i) => (
+              <div key={i} className="h-12 animate-pulse rounded-lg bg-muted" />
+            ))}
+          </div>
+        </SkeletonRegion>
+      ) : error ? (
+        <div className="px-5 py-4">
+          <ErrorState error={error} onRetry={onRetry} />
+        </div>
+      ) : (
+        <ul className="m-5 flex flex-col divide-y rounded-lg border">
+          <DoorMethodRow
+            storeId={storeId}
+            kind="cash"
+            title="Efectivo"
+            description="Se le pregunta con cuánto paga, para darle su vuelto."
+            method={cashMethod}
+            words={words("Efectivo")}
+            canEdit={canEdit}
+          />
+          <DoorMethodRow
+            storeId={storeId}
+            kind="pos"
+            title="Tarjeta con tu POS"
+            description="Se cobra con tu POS en el local."
+            method={posMethod}
+            words={words("Tarjeta con tu POS")}
+            canEdit={canEdit}
+          />
+          {otherDoorMethods.map((method) => (
+            <li key={method.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <Mark text={KINDS.other.badge} />
+              <div className="flex min-w-0 flex-1 basis-44 flex-col gap-0.5">
+                <span className="font-medium">{method.name}</span>
+                <span className="text-xs text-muted-foreground">
+                  {method.details || "Sin nota"}
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                {canEdit ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11"
+                    onClick={() => onConfigureMethod(method)}
+                    aria-label={`Editar ${method.name}`}
+                  >
+                    Editar
+                  </Button>
+                ) : null}
+                <ActiveSwitch
+                  storeId={storeId}
+                  method={method}
+                  canEdit={canEdit}
+                  words={words(method.name)}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </BlockFrame>
   )
 }

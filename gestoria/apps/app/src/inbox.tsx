@@ -64,6 +64,8 @@ import {
   untilWords,
   whenShort,
 } from "./inbox-chat"
+import { AppointmentColumn, AppointmentSheet, BookColumn } from "./inbox-appointment"
+import { isServices } from "./lib/appointments"
 import { OrderPanelColumn, OrderSheet } from "./inbox-order"
 import { type PanelRequest, ReviewPaymentContext } from "./inbox-panel"
 import {
@@ -214,8 +216,12 @@ function Inbox() {
   // Abierto en el teléfono: un chat o «Tu tienda» ocupan la pantalla.
   const opened = Boolean(chat) || selected === STORE_ROW
   // «+ Nueva venta»: la caja «Vender», para quien entrega y confirma pagos (como su entrada de antes).
+  // En una tienda de servicios no hay caja de «Vender»: se agenda una cita.
+  const services = isServices(store)
   const sells =
-    store.permissions.includes("deliveries") && store.permissions.includes("payments.confirm")
+    !services &&
+    store.permissions.includes("deliveries") &&
+    store.permissions.includes("payments.confirm")
   const attachment = chat && files[chat.id]
   const refresh = async (chatId: string) => {
     await Promise.all([
@@ -672,7 +678,7 @@ function Inbox() {
           : []),
       ]
     : []
-  const sideTitle = chat?.name ? `Ficha de ${chat.name.split(" ")[0]}` : "Clienta y pedido"
+  const sideTitle = chat?.name ? `Ficha de ${chat.name.split(" ")[0]}` : services ? "Clienta y cita" : "Clienta y pedido"
   const chatsColumn = (
     <aside
       aria-label="Chats"
@@ -934,7 +940,7 @@ function Inbox() {
             <PanelRight className="size-4" aria-hidden />
             {/* En el teléfono, corto y a la vista: ahí están su pedido, sus pasos y su ficha. */}
             <span aria-hidden className="sm:hidden">
-              {chat.order ? "Pedido" : "Ficha"}
+              {services ? "Cita" : chat.order ? "Pedido" : "Ficha"}
             </span>
             <span className="max-sm:sr-only">{sideTitle}</span>
           </Button>
@@ -1221,6 +1227,8 @@ function Inbox() {
   const shownOrderId = urlOrder ?? chat?.order?.id ?? null
   // Sin chat (en «Tu tienda»), el pedido que se abrió también se ve: un reclamo, un aviso de la tienda.
   const showOrder = Boolean(shownOrderId && sideTab === "order" && (chat || urlOrder))
+  // Una clienta de una tienda de servicios sin cita: su pestaña «Cita» ofrece «Agendar cita».
+  const showBook = Boolean(services && chat && !shownOrderId && sideTab === "order")
   const customerSide = (
     <ScrollArea className="min-h-0 flex-1">
       <div className={cn("p-4", desktop && "mt-3 mr-3 rounded-2xl border bg-card")}>
@@ -1233,15 +1241,15 @@ function Inbox() {
     </ScrollArea>
   )
   const sideTabs =
-    chat && shownOrderId ? (
+    chat && (shownOrderId || services) ? (
       <Tabs
         value={sideTab}
         onValueChange={(next) => setSideTab(next as "order" | "customer")}
         className={desktop ? "" : "border-b p-2"}
       >
-        <TabsList aria-label="Pedido y clienta" className="grid w-full grid-cols-2 content-center">
+        <TabsList aria-label={services ? "Cita y clienta" : "Pedido y clienta"} className="grid w-full grid-cols-2 content-center">
           <TabsTrigger value="order" className="touch:min-h-11">
-            Pedido
+            {services ? "Cita" : "Pedido"}
           </TabsTrigger>
           <TabsTrigger value="customer" className="touch:min-h-11">
             Clienta
@@ -1250,10 +1258,16 @@ function Inbox() {
       </Tabs>
     ) : null
   const sideColumn = (
-    <aside aria-label="Clienta y pedido" className="flex h-full min-h-0 flex-col">
+    <aside aria-label={services ? "Clienta y cita" : "Clienta y pedido"} className="flex h-full min-h-0 flex-col">
       {sideTabs}
       {showOrder && shownOrderId ? (
-        <OrderPanelColumn key={shownOrderId} orderId={shownOrderId} />
+        services ? (
+          <AppointmentColumn key={shownOrderId} orderId={shownOrderId} />
+        ) : (
+          <OrderPanelColumn key={shownOrderId} orderId={shownOrderId} />
+        )
+      ) : showBook && chat ? (
+        <BookColumn chat={chat} />
       ) : (
         customerSide
       )}
@@ -1376,15 +1390,27 @@ function Inbox() {
       </div>
       {sheet && !sideInline && showOrder && shownOrderId ? (
         // El pedido a pantalla completa con «‹ Volver»: tapa la barra de abajo (tablero del celular).
-        <OrderSheet
-          key={shownOrderId}
-          orderId={shownOrderId}
-          onCustomer={() => setSideTab("customer")}
-          onBack={() => {
-            setSheet(false)
-            if (urlOrder) orderDrawer.reset()
-          }}
-        />
+        services ? (
+          <AppointmentSheet
+            key={shownOrderId}
+            orderId={shownOrderId}
+            onCustomer={() => setSideTab("customer")}
+            onBack={() => {
+              setSheet(false)
+              if (urlOrder) orderDrawer.reset()
+            }}
+          />
+        ) : (
+          <OrderSheet
+            key={shownOrderId}
+            orderId={shownOrderId}
+            onCustomer={() => setSideTab("customer")}
+            onBack={() => {
+              setSheet(false)
+              if (urlOrder) orderDrawer.reset()
+            }}
+          />
+        )
       ) : null}
       {sheet && !sideInline && !showOrder && (
         <DetailDrawer

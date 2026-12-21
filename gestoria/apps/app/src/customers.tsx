@@ -147,13 +147,19 @@ export function CustomersIndex() {
       value,
       label: value,
     }))
+  // En una tienda de servicios no hay talla: se ve el servicio de su última cita.
+  const services = store.sells === "services"
   const filterDefs: FilterDef[] = [
-    {
-      key: "measure",
-      label: measureLabel,
-      type: "select" as const,
-      options: optionsOf(facets?.measures, search.measure),
-    },
+    ...(services
+      ? []
+      : [
+          {
+            key: "measure",
+            label: measureLabel,
+            type: "select" as const,
+            options: optionsOf(facets?.measures, search.measure),
+          },
+        ]),
     {
       key: "category",
       label: "Categoría",
@@ -219,17 +225,29 @@ export function CustomersIndex() {
             <span className="text-muted-foreground">—</span>
           ),
       },
-      {
-        id: "measure",
-        header: measureLabel,
-        meta: { view: { tableOnly: true } },
-        cell: ({ row }) =>
-          row.original.measure ? (
-            <span className="tabular-nums">{row.original.measure}</span>
-          ) : (
-            <span className="text-muted-foreground">—</span>
-          ),
-      },
+      services
+        ? {
+            id: "service",
+            header: "Servicio",
+            meta: { view: { tableOnly: true } },
+            cell: ({ row }) =>
+              row.original.lastOrder?.text ? (
+                <span className="block max-w-56 truncate">{row.original.lastOrder.text}</span>
+              ) : (
+                <span className="text-muted-foreground">—</span>
+              ),
+          }
+        : {
+            id: "measure",
+            header: measureLabel,
+            meta: { view: { tableOnly: true } },
+            cell: ({ row }) =>
+              row.original.measure ? (
+                <span className="tabular-nums">{row.original.measure}</span>
+              ) : (
+                <span className="text-muted-foreground">—</span>
+              ),
+          },
       {
         id: "district",
         header: "Distrito",
@@ -294,7 +312,7 @@ export function CustomersIndex() {
         },
       },
     ],
-    [store.id, store.currency, store.timeZone, measureLabel],
+    [store.id, store.currency, store.timeZone, measureLabel, services],
   )
   const table = useReactTable({ data: customers, columns, getCoreRowModel: getCoreRowModel() })
 

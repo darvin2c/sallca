@@ -4,7 +4,9 @@ import { useStore } from "@tanstack/react-form"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { Link2, Package } from "lucide-react"
 import { useEffect, useRef } from "react"
+import { BookCard } from "./inbox-appointment"
 import type { Chat } from "./inbox-chat"
+import { isServices } from "./lib/appointments"
 import { CustomerContext } from "./inbox-context"
 import {
   NowSection,
@@ -83,6 +85,8 @@ function PanelBody({
   // Lo que se hace con el vínculo: quitar el manual o, sin ficha, vincularla.
   const top = (
     <>
+      {/* Una tienda de servicios: la clienta sin cita la agenda desde aquí (también en el celular). */}
+      {isServices(store) && !chat.order ? <BookCard chat={chat} /> : null}
       {chat.customerId && chat.explicitlyLinked ? (
         <Button
           size="sm"

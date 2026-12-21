@@ -345,6 +345,9 @@ export const ORDER_VIEWS = {
     "at_store",
   ],
   to_collect: ["to_pay", "to_confirm"],
+  /** Las pestañas de Ventas de una tienda de servicios: «Por cobrar» y «Pago por confirmar». */
+  to_pay: ["to_pay"],
+  to_confirm: ["to_confirm"],
   to_prepare: ["paid", "preparing", "to_ship", "not_delivered"],
   on_the_way: ["on_the_way"],
   delivered: ["delivered"],

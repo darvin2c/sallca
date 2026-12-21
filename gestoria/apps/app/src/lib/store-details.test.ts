@@ -4,6 +4,7 @@ import { type DataValues, isChanged, payloadOf, problemsOf } from "./store-detai
 
 const saved: DataValues = {
   name: "Calzados Rosa",
+  sells: "products",
   country: "PE",
   timeZone: "America/Lima",
   currency: "PEN",
@@ -43,6 +44,11 @@ describe("lo que se manda al guardar Datos de la tienda", () => {
     expect(problemsOf({ ...on, from: "19:00", to: "09:00" }).to).toBe(
       "La hora de cierre va después de la de apertura",
     )
+  })
+
+  it("«Qué vendes» viaja solo si cambia", () => {
+    expect(payloadOf({ ...saved, sells: "services" }, saved)).toEqual({ sells: "services" })
+    expect(isChanged(saved, saved)).toBe(false)
   })
 
   it("las horas de separado viajan como número, solo si cambian, y se revisan", () => {

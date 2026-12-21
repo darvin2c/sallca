@@ -14,12 +14,15 @@ import {
 } from "lucide-react"
 import { OrderPageSkeleton } from "../components/skeletons/order"
 import { ApiError } from "../lib/api"
+import { isServices } from "../lib/appointments"
 import { followText, type OrderAction, taskOf } from "../lib/my-turn"
 import { CHANNELS, type OrderDetail, storeToday } from "../lib/orders"
+import { serviceSteps } from "../lib/order-steps"
 import { money } from "../lib/store"
 import { cameFromList, ordersListSearch } from "../orders"
 import { StepBadge } from "../parts"
 import { StoreHeader, useStoreContext } from "../stores"
+import { ServiceFacts, ServiceFooter, useServiceOrder } from "./service"
 import { correctionsOf, useOrder, useOrderDrawer } from "./drawer"
 import { InvoiceBlock } from "./invoice"
 import {
@@ -100,7 +103,7 @@ function BackToList() {
         className="inline-flex min-h-11 w-fit items-center gap-1.5 self-start rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:min-h-0"
     >
       <ArrowLeft aria-hidden className="size-4" />
-      Volver a Pedidos
+      Volver a {isServices(store) ? "Ventas" : "Pedidos"}
     </Link>
   )
 }
@@ -122,6 +125,11 @@ function OrderView({ order }: { order: OrderDetail }) {
   const cur = order.currency
   const today = storeToday(store.timeZone)
   const task = order.toDo ? taskOf(order.toDo, (c) => money(c, cur), today) : null
+  // Una venta de servicio: la cita en lugar de la entrega, y su Te toca (Llegó, Atendida).
+  const svc = useServiceOrder(order)
+  const svcTask = task ? null : svc.task
+  const shown = task ?? svcTask
+  const followed = svc.service ? svc.follow : null
   // El caso del pedido, para decir su paso siguiente cuando no le toca nada a quien mira.
   const followCase = useFollowCase(order)
   const corrections = correctionsOf(order, can, store.timeZone)
@@ -139,7 +147,17 @@ function OrderView({ order }: { order: OrderDetail }) {
         />
       ) : null}
       <InvoiceBlock order={order} onIssue={() => drawer.open(order.id, "invoice")} />
-      <Delivery order={order} />
+      {svc.service ? (
+        <section aria-label="Cita" className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+          <h3 className="font-heading text-base font-semibold">Cita</h3>
+          <ServiceFacts order={order} appointment={svc.appointment} />
+          <div className="flex flex-wrap gap-2 [&>*]:min-h-11">
+            <ServiceFooter svc={svc} />
+          </div>
+        </section>
+      ) : (
+        <Delivery order={order} />
+      )}
     </>
   )
   const extras = (
@@ -154,22 +172,25 @@ function OrderView({ order }: { order: OrderDetail }) {
       <div className="flex min-w-0 flex-col gap-1.5">
         <StoreHeader
           inline
-          title={`Pedido ${order.number} · ${order.customerName}`}
-          menu={corrections.map((c) => {
-            const Icon = ICONS[c.action] ?? PencilLine
-            return {
-              label: c.label,
-              icon: <Icon aria-hidden />,
-              onSelect: () => drawer.open(order.id, c.action),
-            }
-          })}
+          title={`${svc.service ? "Venta" : "Pedido"} ${order.number} · ${order.customerName}`}
+          menu={[
+            ...svc.menu.map((item) => ({ ...item, icon: <Ban aria-hidden /> })),
+            ...corrections.map((c) => {
+              const Icon = ICONS[c.action] ?? PencilLine
+              return {
+                label: c.label,
+                icon: <Icon aria-hidden />,
+                onSelect: () => drawer.open(order.id, c.action),
+              }
+            }),
+          ]}
         />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
           <span>
             {CHANNELS[order.channel].replace(/ \(.*\)$/, "")} ·{" "}
             {stamp(order.createdAt, store.timeZone)}
           </span>
-          <StepBadge step={order.step} />
+          <StepBadge step={order.step} service={svc.service} />
           {order.test ? <Badge variant="outline">Prueba</Badge> : null}
           {order.origin.kind === "campaign" ? <Badge variant="secondary">Campaña</Badge> : null}
           {order.step === "cancelled" ? null : balance.paid ? (
@@ -187,18 +208,18 @@ function OrderView({ order }: { order: OrderDetail }) {
         role="status"
         className={cn(
           "flex flex-col gap-3 rounded-xl px-4 py-3 text-sm sm:flex-row sm:items-center",
-          task ? "bg-warning-soft" : "bg-success-soft/60",
+          shown ? "bg-warning-soft" : "bg-success-soft/60",
         )}
       >
         <span className="flex min-w-0 flex-1 items-start gap-2.5">
-          {task ? (
+          {shown ? (
             <UserRound aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
           ) : (
             <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
           )}
           <span>
-            <b>{task ? "Te toca" : followText(order, followCase).label}: </b>
-            {task ? task.text : followText(order, followCase).text}
+            <b>{shown ? "Te toca" : (followed ?? followText(order, followCase)).label}: </b>
+            {shown ? shown.text : (followed ?? followText(order, followCase)).text}
           </span>
         </span>
         {task ? (
@@ -208,10 +229,21 @@ function OrderView({ order }: { order: OrderDetail }) {
           >
             {task.button}
           </Button>
+        ) : svcTask ? (
+          <Button
+            className="min-h-11 shrink-0 self-start sm:min-h-10 sm:self-auto"
+            onClick={() => {
+              if (svcTask.action === "confirm") drawer.open(order.id, "confirm")
+              else if (svc.appointment) svc.actions.open(svcTask.action, svc.appointment)
+            }}
+          >
+            {svcTask.button}
+          </Button>
         ) : null}
       </div>
-      <Steps order={order} />
-      <Links order={order} />
+      {svc.service ? <ServiceSteps order={order} /> : <Steps order={order} />}
+      {svc.service ? null : <Links order={order} />}
+      {svc.actions.sheet}
       {/* A la derecha, el seguimiento y lo demás, con más ancho; en el celular, después del pedido. */}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-5">
         <div className="flex min-w-0 flex-col gap-4">{left}</div>
@@ -221,5 +253,31 @@ function OrderView({ order }: { order: OrderDetail }) {
         </div>
       </div>
     </div>
+  )
+}
+
+/** Los pasos de una venta de servicio, a lo ancho: Por cobrar · Pago por confirmar · Pagada · Atendida. */
+function ServiceSteps({ order }: { order: OrderDetail }) {
+  return (
+    <ol aria-label="Pasos de la venta" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {serviceSteps(order.step).map((item) => (
+        <li
+          key={item.step}
+          aria-current={item.status === "current" ? "step" : undefined}
+          className={cn(
+            "rounded-xl border px-3 py-2 text-sm",
+            item.status === "current" && "border-primary/40 bg-primary-soft/60 font-semibold",
+            item.status === "done" && "bg-card",
+            (item.status === "todo" || item.status === "skipped") && "text-muted-foreground",
+          )}
+        >
+          {item.status === "done" ? "✓ " : ""}
+          {item.label}
+          <span className="sr-only">
+            {item.status === "done" ? ": hecho" : item.status === "current" ? ": ahora" : ": falta"}
+          </span>
+        </li>
+      ))}
+    </ol>
   )
 }

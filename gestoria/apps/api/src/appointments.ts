@@ -29,6 +29,7 @@ import { isAgent } from "./agent.js"
 import { balanceIn } from "./balance.js"
 import { freeSlug, makeSku, money, takenSkus } from "./catalog.js"
 import { customerForOrderIn } from "./customers.js"
+import { upcomingHolidaysIn } from "./delivery.js"
 import { advanceOf } from "./on-delivery.js"
 import {
   cancelInput,
@@ -328,6 +329,25 @@ async function staffOf(tx: Db, storeId: string, productId: string, members: Memb
   return members.filter((m) => m.attends && (ids.size === 0 || ids.has(m.userId)))
 }
 
+/**
+ * Quiénes atienden cada servicio, para que la vitrina pregunte «¿Con quién?». Es la misma lista que
+ * usan las horas libres y al agendar (`staffOf`).
+ */
+export async function staffOfServicesIn(tx: Db, storeId: string, productIds: string[]) {
+  const now = new Date()
+  const facts = await factsIn(tx, storeId, now, now)
+  const out = new Map<string, { userId: string; name: string }[]>()
+  for (const id of productIds)
+    out.set(
+      id,
+      (await staffOf(tx, storeId, id, facts.members)).map((m) => ({
+        userId: m.userId,
+        name: m.name,
+      })),
+    )
+  return { staffChoice: facts.staffChoice, byService: out }
+}
+
 /* --------------------------------------------------------------- las horas libres */
 
 export interface Slot {
@@ -526,7 +546,11 @@ export async function bookIn(
   actorUserId: string,
   storeId: string,
   input: BookInput,
-  options: { now?: Date } = {},
+  options: {
+    now?: Date
+    /** La ficha que ya abrió este mismo carrito de la vitrina: la misma clienta, sin otra ficha. */
+    cartCustomerId?: string | null
+  } = {},
 ) {
   const now = options.now ?? new Date()
   const byAgent = isAgent(actorUserId)
@@ -630,6 +654,7 @@ export async function bookIn(
   // La clienta (nunca por el teléfono) y el precio de hoy, con su promoción.
   const client = await customerForOrderIn(tx, storeId, actorUserId, input, {
     conversationId: input.conversationId,
+    cartCustomerId: options.cartCustomerId,
   })
   if (!client && !input.customerName)
     throw new StoreError(400, "VALIDATION_ERROR", "Escribe el nombre de la clienta", {
@@ -832,7 +857,10 @@ export function serviceStepsOf(step: ServiceStep) {
   }
 }
 
-function stepKeyOf(order: { state: string }, balance: { paid: boolean; pendingCents: number }) {
+export function stepKeyOf(
+  order: { state: string },
+  balance: { paid: boolean; pendingCents: number },
+) {
   if (order.state === "cancelled" || order.state === "delivered") return order.state as ServiceStep
   if (balance.paid) return "paid" as const
   return balance.pendingCents > 0 ? ("to_confirm" as const) : ("to_pay" as const)
@@ -1209,7 +1237,33 @@ export async function markArrived(
   })
 }
 
-/** Confirmar la asistencia: solo informa; no cambia el estado de la cita. */
+/**
+ * Confirmar la asistencia: solo informa; no cambia el estado de la cita. La misma operación sirve a
+ * la persona del equipo y a Sofi, cuando la clienta responde «sí» al recordatorio.
+ */
+export async function confirmAttendanceIn(
+  tx: Db,
+  actorUserId: string,
+  storeId: string,
+  appointmentId: string,
+) {
+  const row = await lockAppointment(tx, storeId, appointmentId)
+  mustBe(row, ["scheduled"])
+  if (row.attendance !== "confirmed") {
+    await tx
+      .update(appointment)
+      .set({
+        attendance: "confirmed",
+        version: sql`${appointment.version} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(eq(appointment.id, row.id))
+    await logEvent(tx, storeId, row.orderId, actorUserId, "appointment", {
+      step: "attendance_confirmed",
+    })
+  }
+}
+
 export async function confirmAttendance(
   appDb: Db,
   person: Person,
@@ -1217,21 +1271,7 @@ export async function confirmAttendance(
   appointmentId: string,
 ) {
   return inStore(appDb, person, storeId, "sales.handle", async (tx) => {
-    const row = await lockAppointment(tx, storeId, appointmentId)
-    mustBe(row, ["scheduled"])
-    if (row.attendance !== "confirmed") {
-      await tx
-        .update(appointment)
-        .set({
-          attendance: "confirmed",
-          version: sql`${appointment.version} + 1`,
-          updatedAt: new Date(),
-        })
-        .where(eq(appointment.id, row.id))
-      await logEvent(tx, storeId, row.orderId, person.userId, "appointment", {
-        step: "attendance_confirmed",
-      })
-    }
+    await confirmAttendanceIn(tx, person.userId, storeId, appointmentId)
     return appointmentDetailIn(tx, storeId, appointmentId)
   })
 }
@@ -1361,6 +1401,8 @@ export async function scheduleSettingsIn(tx: Db, storeId: string) {
     ...config,
     /** El horario de atención del local: el de «Datos de la tienda» (no hay otro). */
     openingHours: agent?.teamHours ?? null,
+    /** Los feriados que vienen (el local no atiende): los mismos de «Feriados» de siempre. */
+    holidays: await upcomingHolidaysIn(tx, storeId),
     members,
   }
 }
@@ -1612,7 +1654,11 @@ export const serviceInput = z.object({
   places: serviceFields.places.default(["local"]),
   staff: serviceFields.staff.default([]),
 })
-export const servicePatch = z.object(serviceFields).partial()
+export const servicePatch = z
+  .object(serviceFields)
+  .partial()
+  /** Falso: «Ya no se vende» (no sale en la vitrina ni se agenda); verdadero lo vuelve a ofrecer. */
+  .extend({ onSale: z.boolean().optional() })
 
 /** Lo que cambia quién atiende un servicio: solo miembros del equipo; vacío, todo el que atiende. */
 async function setServiceStaff(tx: Db, storeId: string, productId: string, userIds: string[]) {
@@ -1722,8 +1768,9 @@ export async function changeService(
       .for("update")
     if (!current || current.kind !== "service")
       throw new StoreError(404, "NOT_FOUND", "Ese servicio ya no está en el catálogo")
-    const { staff, ...fields } = patch
+    const { staff, onSale, ...fields } = patch
     const set = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))
+    if (onSale !== undefined) set.status = onSale ? null : "discontinued"
     if (Object.keys(set).length > 0)
       await tx
         .update(product)

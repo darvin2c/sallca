@@ -12,6 +12,8 @@ const PATHS = {
   catalog: "/catalog",
   payments: "/settings/payment-methods",
   deliveries: "/settings/delivery",
+  /** Con servicios, el mismo paso lleva al horario de atención. */
+  schedule: "/settings/schedule",
   chats: "/settings/integrations",
   sofi: "/sofi",
 } as const
@@ -48,6 +50,15 @@ function wordsOf(step: Exclude<SetupStep, "team">, done: boolean, facts: SetupFa
         hint: "elige el país de tu tienda.",
       }
     case "catalog":
+      if (facts.sells === "services")
+        return {
+          title: "Tu catálogo de servicios",
+          detail: done
+            ? plural(facts.productsWithStock, "servicio a la venta", "servicios a la venta")
+            : "Con su precio y cuánto dura.",
+          action: go("Ir al catálogo", PATHS.catalog),
+          hint: "agrega un servicio con su precio y su duración: Sofi ya puede agendarlo.",
+        }
       return {
         title: "Tu catálogo con stock",
         detail: done
@@ -57,6 +68,15 @@ function wordsOf(step: Exclude<SetupStep, "team">, done: boolean, facts: SetupFa
         hint: "agrega un producto con su precio y su stock: Sofi ya puede venderlo.",
       }
     case "payments": {
+      if (facts.sells === "services")
+        return {
+          title: "Cómo te pagan",
+          detail: done
+            ? listText(facts.payments)
+            : "Billetera, transferencia o efectivo en el local.",
+          action: go("Agregar un medio", PATHS.payments),
+          hint: "elige cómo te pagan: billetera, transferencia o efectivo en el local.",
+        }
       // Efectivo o POS sin ningún lugar que acepte pago al recibir: lo que falta es dónde.
       const where = !done && facts.payments.length > 0
       return {
@@ -78,6 +98,20 @@ function wordsOf(step: Exclude<SetupStep, "team">, done: boolean, facts: SetupFa
       }
     }
     case "deliveries":
+      if (facts.sells === "services")
+        return {
+          title: "Horario de atención",
+          detail: done
+            ? "Tu local y quien atiende tienen horario."
+            : facts.schedule === "no_staff"
+              ? "El local tiene horario, pero nadie atiende todavía: marca quién atiende y su horario."
+              : "Cuándo atiende el local y quién atiende, para ofrecer horas libres.",
+          action: go(
+            facts.schedule === "no_staff" ? "Elegir quién atiende" : "Poner horario",
+            PATHS.schedule,
+          ),
+          hint: "pon el horario del local y el de quien atiende: así se ofrecen horas libres.",
+        }
       return {
         title: "Cómo entregas",
         detail: done
@@ -131,7 +165,9 @@ export function setupItems(steps: readonly SetupStepRow[], facts: SetupFacts): S
         id: step,
         state,
         detail: state === "saltado" ? "Dijiste que no la usas por ahora." : words.detail,
-        activePaths: words.activePaths ?? [PATHS[step]],
+        activePaths: words.activePaths ?? [
+          step === "deliveries" && facts.sells === "services" ? PATHS.schedule : PATHS[step],
+        ],
         skippable,
       },
     ]
