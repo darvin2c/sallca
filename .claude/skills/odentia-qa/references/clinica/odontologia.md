@@ -2,6 +2,8 @@
 
 El catálogo que supervisa la voz clínica en odentIA. Cada proceso trae dónde vive, qué se comprueba, lo que ya falló (para ver que no vuelva), los huecos conocidos y sus fuentes. Al final están los casos para recorrerlos.
 
+**Contenido:** «El recorrido del paciente en el tiempo», «P-ODO-01 Registro del paciente y su responsable», «P-ODO-02 Antecedentes, alergias, medicación y ASA», «P-ODO-03 Abrir la atención: «Hoy viene a…», motivo y relato», «P-ODO-04 Examen clínico», «P-ODO-05 Odontograma», «P-ODO-30 Guías y plantillas públicas de la web», «P-ODO-06 Diagnóstico», «P-ODO-07 Plan de tratamiento, caminos y sesiones», «P-ODO-08 Presupuesto del plan», «P-ODO-09 Consentimiento informado», «P-ODO-10 Anestesia local», «P-ODO-11 Procedimientos de hoy», «P-ODO-12 Periodontograma», «P-ODO-13 Receta», «P-ODO-14 Imágenes, radiografías y tomografía», «P-ODO-15 Evolución, cierre y lo que sigue», «P-ODO-16 Anular y corregir», «P-ODO-17 Historia clínica y papeles», «P-ODO-18 Controles y seguimiento», «P-ODO-19 Clío: el dictado», «P-ODO-20 Quién ve lo clínico», «P-ODO-21 Especialidades con tratamiento largo», «P-ODO-29 Nota clínica fuera de una atención», «Lo que hace una consulta y la app todavía no tiene», «Casos».
+
 **Cómo se usa:**
 
 - **Comprobaciones:** cada una se marca como cumple, no cumple o no se pudo ver.

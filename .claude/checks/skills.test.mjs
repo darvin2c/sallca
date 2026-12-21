@@ -158,3 +158,31 @@ test("las secciones que se citan existen", () => {
   )
   assert.deepEqual(missing, [], "Cita el archivo donde está ahora esa sección")
 })
+
+// Claude lee a veces solo el principio de una referencia larga: el índice le muestra todo lo que hay.
+// Y cada referencia se nombra en su SKILL.md, a un solo nivel, para que no quede escondida tras otra.
+const REFERENCES = TEXTS.filter((file) => /^\.claude\/skills\/[^/]+\/references\//.test(file))
+
+test("cada referencia larga tiene su índice al día", () => {
+  const wrong = REFERENCES.flatMap((file) => {
+    const lines = read(file).split("\n")
+    if (lines.length <= 100) return []
+    const toc = lines.find((line) => line.startsWith("**Contenido:**"))
+    if (!toc) return [`${file}: sin «**Contenido:**» con sus secciones`]
+    return lines
+      .filter((line) => line.startsWith("## "))
+      .map((line) => line.slice(3).replace(/\s*\(.*\)\s*$/, "").trim())
+      .filter((head) => !toc.includes(`«${head}»`))
+      .map((head) => `${file}: el índice no nombra «${head}»`)
+  })
+  assert.deepEqual(wrong, [], "Agrega la sección al «**Contenido:**» del principio")
+})
+
+test("cada referencia se nombra en su SKILL.md", () => {
+  const hidden = REFERENCES.filter((file) => {
+    const [, skill] = file.match(/^\.claude\/skills\/([^/]+)\//)
+    const name = file.split("/").pop()
+    return !read(`.claude/skills/${skill}/SKILL.md`).includes(name)
+  })
+  assert.deepEqual(hidden, [], "Nómbrala en el SKILL.md de su skill, no solo desde otra referencia")
+})

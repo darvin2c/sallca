@@ -2,6 +2,8 @@
 
 El catálogo de la voz de diseño UX: las tareas que más se repiten en un día, con sus pasos medidos, para saber si un cambio las mejora o las empeora. Es el piso, no el techo: la voz revisa las tareas que el área toca, vuelve a medirlas y además arma sus casos y sus giras. Cada ronda vuelve a medir y actualiza la línea base (la fecha la da git). Crece con lo que la voz devuelve en «Para mi catálogo», y se poda lo que ya no existe.
 
+**Contenido:** «Atención», «Ficha», «Agenda», «Enlace del paciente», «Cobros», «Bandeja», «Web pública», «Mostrador de óptica», «Configuración», «En toda pantalla», «Papeles del paciente», «Lo que se le pregunta al paciente», «Copia de la historia», «Soporte de odentIA», «Lo que se le pregunta al paciente».
+
 **Cómo se mide:** pantallas, cajones, clics o toques, tecleos (campos escritos), saltos (salir de donde estaba) y decisiones, siempre con el ancho. «A mantener» = no debe subir. «A mejorar» = todavía cuesta de más. «Medida vieja» = la pantalla cambió después; se mide de nuevo antes de comparar. Una voz simulada contó estos pasos: no es el tiempo de una clínica real.
 
 **Abreviaturas:** `CA` = `clinics/packages/clinic-app/src/components/`, `R` = `clinics/packages/clinic-app/src/routes/_org/`, `UP` = `shared/packages/ui-patterns/src/`, `UI` = `shared/packages/ui/src/components/`. Cuántas veces al día se hace cada tarea es **supuesto** en todas: ninguna tiene fuente de una clínica real.

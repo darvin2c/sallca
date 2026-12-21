@@ -2,6 +2,8 @@
 
 El catálogo que supervisa la voz clínica en latidIA. Cada proceso trae dónde vive, qué se comprueba, los huecos ya conocidos y sus fuentes. Al final están los casos para recorrerlos. La demo es Pediatría Los Olivos, así que los casos pediátricos van primero, pero latidIA también atiende adultos: los dos se revisan.
 
+**Contenido:** «El recorrido del paciente en el tiempo», «P-MED-01 Registro del paciente y su responsable», «P-MED-02 Triaje y signos vitales», «P-MED-03 Antecedentes, alergias y medicación», «P-MED-04 Vacunas», «P-MED-05 Motivo de consulta y enfermedad actual», «P-MED-06 Examen físico por sistemas», «P-MED-07 Crecimiento», «P-MED-08 Diagnóstico», «P-MED-09 Plan, indicaciones y controles», «P-MED-10 Receta», «P-MED-11 Órdenes de laboratorio e imágenes, y sus resultados», «P-MED-12 Imágenes y tomografía», «P-MED-13 Interconsulta y referencia», «P-MED-14 Descanso médico y certificados», «P-MED-15 Procedimientos de hoy», «P-MED-16 Consentimiento», «P-MED-17 Evolución, firma, cierre y adenda», «P-MED-18 Historia clínica y documentos», «P-MED-19 Clío: el dictado», «P-MED-20 Señales de alarma en los mensajes», «P-MED-21 Quién ve lo clínico», «Lo que hace una consulta y la app todavía no tiene», «Casos», «P-MED-26».
+
 **Cómo se usa:**
 
 - **Comprobaciones:** cada una se marca como cumple, no cumple o no se pudo ver.

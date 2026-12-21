@@ -2,6 +2,8 @@
 
 La mesa es la forma de convocar a las voces de `voces.md` y de conducirlas. Sirve para dos cosas, y solo cuando el usuario la pide. Antes de entregar no hay mesa: va una sola pasada (etapa 7 de `odentia-entrega`).
 
+**Contenido:** «El moderador», «Quién entra», «El tamaño», «El modelo de cada voz», «Reglas de las voces», «El proceso», «La mesa aprende», «Cada voz tiene su catálogo».
+
 Las dos cosas:
 
 - **Sobre un área**, sin cambio: la ronda de `SKILL.md`, o «lanza la mesa sobre Cobros».
@@ -178,14 +180,7 @@ Cada ronda y cada pasada antes de entregar dejan una fila en `~/odentia-qa/recor
 
 ## Cada voz tiene su catálogo
 
-| Voz | Catálogo | Qué guarda |
-|---|---|---|
-| Clínica | `clinica/odontologia.md`, `medicina.md`, `optica.md` y `comunes.md` | Los procesos clínicos, con sus comprobaciones y casos |
-| Desarrollo | `catalogos/operaciones.md` | Lo que cada operación de negocio debe cumplir siempre y cómo ya falló |
-| Auditor | `catalogos/verdad.md` | Las cifras y los datos que deben coincidir, con cada lugar donde aparecen |
-| Diseño UX | `catalogos/medidas.md` | Las tareas frecuentes con sus pasos medidos |
-| Comercial | `catalogos/ventas.md` | Lo que hace vender y lo que hace perder la venta |
-| Novato | Ninguno | `catalogos/tareas.md` lo usa el moderador para cruzar lo que el novato no vio; el novato no lo lee, para no copiar sus tareas |
+La tabla de qué catálogo es de cada voz está en `SKILL.md`, «Los catálogos».
 
 - **Es el piso, no el techo.** La voz lee el índice (`grep -n "^##" <catálogo>`) y solo las secciones que nombra la ficha, revisa sus comprobaciones una por una y en el informe pone las que fallan o no pudo ver, con el conteo («11 de 13 cumplen»). No es una lista de sospechas, y por eso no rompe la ficha neutra.
 - **Se escribe leyendo el código y la pantalla**, no un ADR ni la memoria.

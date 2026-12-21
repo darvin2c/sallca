@@ -5,6 +5,8 @@ Crece con lo que cada recorrido devuelve en «Para mi catálogo» y con lo que s
 Se escribe leyendo el código y la pantalla: lo que dice «Dónde» existe. Los casos son ficticios; si la demo no los trae, se crean.
 Rutas: `W` = `clinics/apps/web/src/`, `G` = `gestoria/apps/`, `R` = `clinics/packages/clinic-app/src/routes/`, `CA` = `clinics/packages/clinic-app/src/components/`. Códigos: `WEB` la web, `GES` gestorIA, `CLI` lo que vende en las clínicas.
 
+**Contenido:** «En toda venta», «La web», «gestorIA», «Lo que vende en las clínicas».
+
 ---
 
 ## En toda venta

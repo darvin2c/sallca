@@ -6,6 +6,8 @@ Crece con lo que cada recorrido devuelve en «Para mi catálogo», y se poda: lo
 Cada comprobación se mira en la pantalla, sin leer el código. «Ya falló» dice cómo tropezó alguien antes; no es una sospecha sobre el cambio de hoy.
 Rutas: `R` = `clinics/packages/clinic-app/src/routes/`, `C` = `clinics/packages/clinic-app/src/components/`.
 
+**Contenido:** «En toda tarea», «Recepción», «Odontólogo», «Caja», «Quien administra la clínica», «Ventas en óptica», «Paciente o apoderado, desde su enlace», «Casos».
+
 En toda tarea se prueban cuatro cosas, además de las suyas: **interrupción** (dejarla a medias y volver), **error propio** (equivocarse y corregir), **«¿se guardó?»** y **otro día** (lo que quedó de ayer).
 
 ---

@@ -15,6 +15,19 @@ Quién entra, el moderador y el proceso están en `references/mesa.md`; el méto
 
 **Liviana a propósito.** Pocas voces, una sola pasada y cada voz con un solo trabajo. Así los informes no se pisan y se leen enteros.
 
+## Los catálogos
+
+Cada voz lee el suyo: lo que ya se sabe de su área y cómo falló antes. Cómo se usan, en «Cada voz tiene su catálogo» de `references/mesa.md`.
+
+| Voz | Catálogo | Qué guarda |
+|---|---|---|
+| Clínica | `references/clinica/odontologia.md`, `medicina.md`, `optica.md` y `comunes.md` | Los procesos clínicos, con sus comprobaciones y casos |
+| Desarrollo | `references/catalogos/operaciones.md` | Lo que cada operación de negocio debe cumplir siempre y cómo ya falló |
+| Auditor | `references/catalogos/verdad.md` | Las cifras y los datos que deben coincidir, con cada lugar donde aparecen |
+| Diseño UX | `references/catalogos/medidas.md` | Las tareas frecuentes con sus pasos medidos |
+| Comercial | `references/catalogos/ventas.md` | Lo que hace vender y lo que hace perder la venta |
+| Novato | Ninguno | `references/catalogos/tareas.md` lo usa el moderador para cruzar lo que el novato no vio; el novato no lo lee, para no copiar sus tareas |
+
 ## Reglas de toda ronda
 
 - **La ronda no pregunta.** Si falta un acceso, usa la alternativa de esta skill (local) y lo anota. Solo se frena ante lo que esta skill prohíbe.
