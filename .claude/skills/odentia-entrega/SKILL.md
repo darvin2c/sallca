@@ -42,7 +42,7 @@ Si arriba se ve un comando y no la carpeta de pstack, tu herramienta no lo corre
 
 ## El gasto
 
-- **Esfuerzo medio** en la sesión y en cada subagente; nunca xhigh ni max. **Subagentes en Sonnet**, y el verificador en Haiku. Opus o Fable solo para una revisión que lo necesite, como la de un cambio donde una regla del negocio se puede perder sin que nada falle, y se dice por qué.
+- **Esfuerzo medio** en la sesión y en cada subagente (bajo en el verificador); nunca xhigh ni max. **Subagentes en Sonnet**, y el verificador en Haiku. Opus o Fable solo para una revisión que lo necesite, como la de un cambio donde una regla del negocio se puede perder sin que nada falle, y se dice por qué.
 - **Ningún subagente de horas.** Cada uno hace una tarea corta y termina, con pocas capturas: cada imagen se vuelve a leer en cada paso.
 - **No se espera más de 15 minutos** a que haya memoria o levante la demo. Lo que no se pudo correr se dice en el PR, y cuentan los recorridos del CI.
 

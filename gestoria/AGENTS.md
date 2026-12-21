@@ -125,9 +125,9 @@ siempre primero: antes que cualquier función, opción o botón.
 
 ## Trabajo
 
-- La mesa y la QA llevan las voces de gestorIA según el riesgo: novato, comercial (la experta en
-  vender) y desarrollo siempre; el auditor si hay dinero o stock; diseño UX si cambia una pantalla;
-  nunca clínica (`.claude/skills/odentia-qa/references/mesa.md`, «Quién entra»).
+- La mesa y la QA llevan en gestorIA al novato y a la voz del riesgo mayor, con comercial como la
+  experta del negocio y nunca la clínica (`.claude/skills/odentia-qa/references/mesa.md`,
+  «Quién entra»).
   Su recorrido base: subir un producto con tallas y stock, venderlo en «Probar a Sofi», anotar un
   pedido, cobrarlo con captura y entregarlo.
 - La tienda de ejemplo es Calzados Rosa (`apps/api/src/seed.ts`, `seed:dev`), con Tortas Carmen
