@@ -33,7 +33,7 @@ import {
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import { CalendarClock, ChevronDown, Lock, Plus } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useAppointmentActions } from "./agenda-actions"
 import { BlockDrawer } from "./agenda-block"
 import { BookDrawer } from "./agenda-book"
@@ -275,6 +275,31 @@ export function AgendaPage() {
       SCHEDULE_DEFAULT_WINDOW,
     )
   }, [lanes, availability, entries, timeZone])
+
+  // Al abrir (o cambiar de día o de vista) la grilla nunca corta una cita bajo el encabezado: otro
+  // día abre en la primera cita entera; hoy conserva la hora actual y solo sube lo que cortaba.
+  const lastShown = useRef<string | null>(null)
+  const firstDone = view === "list" || !gridRoot || !data
+  const shownKey = `${day}:${view}:${weekPerson}:${chosen}:${hourHeight}:${entries.length > 0}`
+  useLayoutEffect(() => {
+    if (firstDone || lastShown.current === shownKey) return
+    lastShown.current = shownKey
+    const viewport = gridRoot.closest<HTMLElement>("[data-slot=scroll-area-viewport]")
+    if (!viewport) return
+    const cards = [...gridRoot.querySelectorAll<HTMLElement>("[data-entry]")]
+    if (cards.length === 0) return
+    const header = gridRoot.querySelector<HTMLElement>("[data-lane-header]")?.parentElement
+    const headerHeight = header && header.offsetHeight > 0 ? header.offsetHeight : 0
+    const edge = viewport.getBoundingClientRect().top + headerHeight
+    const tops = cards.map((card) => card.getBoundingClientRect())
+    if (day === today) {
+      const cut = tops.find((box) => box.top < edge && box.bottom > edge)
+      if (cut) viewport.scrollTop = Math.max(0, viewport.scrollTop - (edge - cut.top) - 12)
+      return
+    }
+    const first = Math.min(...tops.map((box) => box.top))
+    viewport.scrollTop = Math.max(0, viewport.scrollTop + (first - edge) - 12)
+  })
 
   const openAppointment = (id: string | undefined) => setSearch({ appointment: id })
   const moveFromDrag = (id: string, startsAt: string, staffUserId: string) => {

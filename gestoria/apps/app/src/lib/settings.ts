@@ -2,8 +2,8 @@ import { type AnyTaxRegime, REGIMES, TAX_COUNTRY } from "../../../api/src/store-
 import type { MyStore } from "./api"
 import type { SetupFacts, SetupStep, SetupStepRow } from "./home"
 import { STATUS_WORDS } from "./plan"
-import { daysWords, openingWords, payTimingWords } from "./schedule"
 import { policySummary, type ReturnMoney } from "./return-policy"
+import { daysWords, openingWords, payTimingWords } from "./schedule"
 import { type SetupItem, setupItems, setupProgress } from "./setup-checklist"
 import {
   type DeliveryCost,

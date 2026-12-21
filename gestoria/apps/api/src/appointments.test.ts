@@ -14,6 +14,7 @@ import {
   storeLink,
   storeMember,
   storePaymentMethod,
+  type TeamHours,
 } from "@gestoria/db"
 import { startTestDb, type TestDb } from "@gestoria/db/testing"
 import { eq } from "drizzle-orm"
@@ -23,7 +24,7 @@ import { createApp } from "./app.js"
 import { translated } from "./appointments.js"
 import { cancelExpiredIn, prepareDueIn } from "./automations.js"
 import { memoryBuckets } from "./files.js"
-import { addDays, dayIn } from "./time.js"
+import { addDays, dayIn, weekdayOf } from "./time.js"
 
 const ACCOUNT = "https://api.gestoria.test"
 const WEB = "https://app.gestoria.test"
@@ -637,6 +638,58 @@ describe("lo que corrigió la revisión", () => {
         expect(JSON.stringify(r.json)).not.toContain("ya tiene una cita")
       }
       expect(cancelled.status === 200 || moved.status === 200).toBe(true)
+    }
+  })
+})
+
+describe("el horario por día: sábado corto y domingo cerrado", () => {
+  // El primer sábado después de las citas de las otras pruebas, y el domingo siguiente.
+  let saturday = addDays(day, 14)
+  while (weekdayOf(saturday) !== 5) saturday = addDays(saturday, 1)
+  const sunday = addDays(saturday, 1)
+  const full = { days: [1, 2, 3, 4, 5, 6, 7], from: "09:00", to: "18:00" }
+  const setLocal = (teamHours: TeamHours) =>
+    db.ownerDb.update(storeAgent).set({ teamHours }).where(eq(storeAgent.storeId, storeId))
+  afterAll(async () => {
+    await setLocal(full)
+  })
+
+  it("el local cierra el domingo y el sábado termina antes", async () => {
+    await setLocal({
+      days: [1, 2, 3, 4, 5, 6],
+      from: "09:00",
+      to: "18:00",
+      byDay: { "6": { from: "09:00", to: "13:00" } },
+    })
+    const lastHour = (slots: Json[]) => slots.at(-1)!.startsAt
+    const sat = await slotsOf(saturday)
+    // De 09:00 a 13:00 con citas de 60 minutos: cuatro horas, la última a las 12:00 (17:00 UTC).
+    expect(sat).toHaveLength(4)
+    expect(lastHour(sat)).toBe(`${saturday}T17:00:00.000Z`)
+    expect(await slotsOf(sunday)).toHaveLength(0)
+    expect(await slotsOf(addDays(saturday, 2))).toHaveLength(9)
+  })
+
+  it("una persona con sábado corto y domingo cerrado, dentro del horario del local", async () => {
+    await setLocal(full)
+    const patched = await call("rosa", "PATCH", `${base}/team/u-mario/schedule`, {
+      workHours: [
+        { days: [1, 2, 3, 4, 5], opens: 9 * 60, closes: 18 * 60 },
+        { days: [6], opens: 10 * 60, closes: 12 * 60 },
+      ],
+    })
+    expect(patched.status).toBe(200)
+    try {
+      const sat = await slotsOf(saturday, "u-mario")
+      expect(sat).toHaveLength(2)
+      expect(sat[0]!.startsAt).toBe(`${saturday}T15:00:00.000Z`)
+      expect(await slotsOf(sunday, "u-mario")).toHaveLength(0)
+      // Rosa sigue atendiendo el domingo.
+      expect((await slotsOf(sunday, "u-rosa")).length).toBeGreaterThan(0)
+    } finally {
+      await call("rosa", "PATCH", `${base}/team/u-mario/schedule`, {
+        workHours: [{ days: [1, 2, 3, 4, 5, 6, 7], opens: 9 * 60, closes: 18 * 60 }],
+      })
     }
   })
 })

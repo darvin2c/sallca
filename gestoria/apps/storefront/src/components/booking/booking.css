@@ -15,7 +15,8 @@
 }
 .bk-title h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: clamp(22px, 2vw, 30px);
+  line-height: 1.15;
 }
 .bk-title small {
   display: inline-flex;
@@ -98,10 +99,31 @@ button.bk-service[aria-pressed="true"] .bk-radio {
   display: grid;
   gap: 14px;
 }
-/* La fila de la semana: siete días y una flecha a cada lado, sin barra de desplazamiento. */
+/* Los días en su tarjeta, con el mes y las flechas de la semana (como el lienzo aprobado). */
+.bk-band {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border-radius: 22px;
+  background: #f4f8f5;
+}
+.bk-month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bk-arrows {
+  display: flex;
+  gap: 4px;
+}
+.bk-arrow {
+  width: 32px;
+  height: 32px;
+}
 .bk-days {
   display: grid;
-  grid-template-columns: 32px repeat(7, minmax(0, 1fr)) 32px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   align-items: stretch;
   gap: 4px;
 }
@@ -145,7 +167,7 @@ button.bk-service[aria-pressed="true"] .bk-radio {
 }
 /* Un feriado o un día cerrado se ve tachado y en gris: se puede tocar para ver por qué. */
 .bk-day[data-closed] {
-  color: #8a8791;
+  color: #9b5426;
 }
 .bk-day[data-closed] b {
   text-decoration: line-through;

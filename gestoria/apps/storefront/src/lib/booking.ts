@@ -144,6 +144,27 @@ export function dayParts(day: string) {
   }
 }
 
+const MONTH_NAMES = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+]
+
+/** «Diciembre 2026»: el mes de la tarjeta de días. */
+export function monthYear(day: string): string {
+  const date = at(day)
+  return `${MONTH_NAMES[date.getUTCMonth()]} ${date.getUTCFullYear()}`
+}
+
 /** «vie 25 dic». */
 export function dayText(day: string): string {
   const { weekday, number, month } = dayParts(day)
@@ -197,9 +218,9 @@ export function placeText(places: BookingService["places"]): string | null {
     : places.map((p) => words[p]).join(" · ")
 }
 
-/** «45 min» o «1 h 30 min». */
+/** «60 min» o «90 min» hasta hora y media; después «2 h» o «2 h 30 min», como en la app de la tienda. */
 export function durationText(minutes: number): string {
-  if (minutes < 60) return `${minutes} min`
+  if (minutes <= 90) return `${minutes} min`
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
   return rest ? `${hours} h ${rest} min` : `${hours} h`

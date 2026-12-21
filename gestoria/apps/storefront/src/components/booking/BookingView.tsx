@@ -16,6 +16,7 @@ import {
   type FreeDay,
   firstFreeDay,
   hourText,
+  monthYear,
   nextFreeDay,
   placeText,
   shiftsOf,
@@ -103,7 +104,6 @@ export function BookingView({
     booking.services[0] ??
     null
   const [serviceId, setServiceId] = useState(first?.id ?? "")
-  const [changing, setChanging] = useState(false)
   const [staffId, setStaffId] = useState(ANY)
   // El día de la tienda se sabe en el navegador: la página se guarda un minuto y no lo trae.
   const [today, setToday] = useState<string | null>(null)
@@ -335,30 +335,25 @@ export function BookingView({
         {booking.services.length > 1 ? (
           <div className="bk-head">
             <b>Servicio</b>
-            <button type="button" className="sh-link" onClick={() => setChanging((on) => !on)}>
-              {changing ? "Listo" : "Cambiar"}
-            </button>
           </div>
         ) : null}
-        {changing ? (
-          booking.services.map((s) => (
-            <ServiceRow
-              key={s.id}
-              service={s}
-              currency={store.currency}
-              selected={s.id === service.id}
-              onPick={() =>
-                choose(() => {
-                  setServiceId(s.id)
-                  setStaffId(ANY)
-                  setChanging(false)
-                })
-              }
-            />
-          ))
-        ) : (
-          <ServiceRow service={service} currency={store.currency} selected />
-        )}
+        {booking.services.map((s) => (
+          <ServiceRow
+            key={s.id}
+            service={s}
+            currency={store.currency}
+            selected={s.id === service.id}
+            onPick={
+              booking.services.length > 1
+                ? () =>
+                    choose(() => {
+                      setServiceId(s.id)
+                      setStaffId(ANY)
+                    })
+                : undefined
+            }
+          />
+        ))}
       </section>
       {showStaff ? (
         <section className="bk-block" aria-label="¿Con quién?">
@@ -395,54 +390,61 @@ export function BookingView({
           <Clock size={15} aria-hidden /> {zone.split("/").pop()?.replace(/_/g, " ")}
         </small>
       </div>
-      <div className="bk-days" role="group" aria-label="Día">
-        <button
-          type="button"
-          className="bk-arrow"
-          aria-label="Semana anterior"
-          disabled={!canBack}
-          onClick={() => {
-            setWeekStart(shiftWeek(weekStart, today, -1))
-            setDay(null)
-            setSlot(null)
-          }}
-        >
-          <ChevronLeft size={18} aria-hidden />
-        </button>
-        {weekDays.map((d) => {
-          const info = days.find((x) => x.day === d)
-          const parts = dayParts(d)
-          const closed = Boolean(info?.closed)
-          return (
+      <div className="bk-band">
+        <div className="bk-month">
+          <b>{monthYear(day ?? weekStart)}</b>
+          <div className="bk-arrows">
             <button
-              key={d}
               type="button"
-              className="bk-day"
-              data-closed={closed || undefined}
-              data-past={d < today || undefined}
-              disabled={d < today}
-              aria-pressed={d === day}
-              aria-label={`${dayWords(d, today)} ${parts.number} de ${parts.month}${info?.closed ? `, ${info.closed}` : ""}`}
-              onClick={() => goDay(d)}
+              className="bk-arrow"
+              aria-label="Semana anterior"
+              disabled={!canBack}
+              onClick={() => {
+                setWeekStart(shiftWeek(weekStart, today, -1))
+                setDay(null)
+                setSlot(null)
+              }}
             >
-              <span>{parts.weekday}</span>
-              <b>{parts.number}</b>
+              <ChevronLeft size={18} aria-hidden />
             </button>
-          )
-        })}
-        <button
-          type="button"
-          className="bk-arrow"
-          aria-label="Semana siguiente"
-          disabled={!canNext}
-          onClick={() => {
-            setWeekStart(shiftWeek(weekStart, today, 1))
-            setDay(null)
-            setSlot(null)
-          }}
-        >
-          <ChevronRight size={18} aria-hidden />
-        </button>
+            <button
+              type="button"
+              className="bk-arrow"
+              aria-label="Semana siguiente"
+              disabled={!canNext}
+              onClick={() => {
+                setWeekStart(shiftWeek(weekStart, today, 1))
+                setDay(null)
+                setSlot(null)
+              }}
+            >
+              <ChevronRight size={18} aria-hidden />
+            </button>
+          </div>
+        </div>
+        <div className="bk-days" role="group" aria-label="Día">
+          {weekDays.map((d) => {
+            const info = days.find((x) => x.day === d)
+            const parts = dayParts(d)
+            const closed = Boolean(info?.closed)
+            return (
+              <button
+                key={d}
+                type="button"
+                className="bk-day"
+                data-closed={closed || undefined}
+                data-past={d < today || undefined}
+                disabled={d < today}
+                aria-pressed={d === day}
+                aria-label={`${dayWords(d, today)} ${parts.number} de ${parts.month}${info?.closed ? `, ${info.closed}` : ""}`}
+                onClick={() => goDay(d)}
+              >
+                <span>{parts.weekday}</span>
+                <b>{parts.number}</b>
+              </button>
+            )
+          })}
+        </div>
       </div>
       <div className="bk-hours" ref={hours} aria-live="polite" aria-busy={!data && !loadProblem}>
         {loadProblem ? (

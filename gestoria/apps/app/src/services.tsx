@@ -30,6 +30,7 @@ import {
 } from "./lib/services"
 import { type CatalogItem, money, moneyInput, readMoney } from "./lib/store"
 import { Photo } from "./parts"
+import { ServicePreviewCard } from "./product/service-preview"
 import { StoreHeader, useStoreContext } from "./stores"
 
 /**
@@ -255,9 +256,9 @@ export function newServiceProblems(
 
 /* ---------------------------------------------------------------------- la ficha */
 
-type Section = "service" | "photos" | "staff" | "places"
+export type Section = "service" | "photos" | "staff" | "places"
 
-const SECTION_TITLES: Record<Section, { title: string; description: string }> = {
+export const SECTION_TITLES: Record<Section, { title: string; description: string }> = {
   service: {
     title: "Cambiar el servicio",
     description:
@@ -277,13 +278,16 @@ const SECTION_TITLES: Record<Section, { title: string; description: string }> = 
   },
 }
 
-function Card({
+export function Card({
   title,
   onChange,
+  changeLabel = "Cambiar",
   children,
 }: {
   title: string
   onChange?: () => void
+  /** «Completar» mientras la tarjeta está vacía; «Cambiar» después. */
+  changeLabel?: string
   children: ReactNode
 }) {
   const id = useId()
@@ -301,11 +305,11 @@ function Card({
             type="button"
             variant="outline"
             size="sm"
-            aria-label={`Cambiar: ${title}`}
+            aria-label={`${changeLabel}: ${title}`}
             className="shrink-0 max-sm:min-h-11"
             onClick={onChange}
           >
-            Cambiar
+            {changeLabel}
           </Button>
         ) : null}
       </div>
@@ -430,6 +434,26 @@ export function ServicePage() {
           <Card title="Dónde se atiende" onChange={canEdit ? () => setOpen("places") : undefined}>
             <p className="font-medium">{placesText(service.places)}</p>
           </Card>
+          <Card title="Así lo ve tu clienta">
+            <ServicePreviewCard
+              look={{
+                name: service.name,
+                price: money(service.listPriceCents, store.currency),
+                duration: durationText(service.durationMinutes),
+                description: service.description,
+                photo: photos[0] ? (
+                  <Photo
+                    storeId={store.id}
+                    photoId={photos[0].id}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                ) : null,
+                storeName: store.name,
+              }}
+              note="Así se ve en tu vitrina, con lo guardado."
+            />
+          </Card>
         </div>
       </div>
       {open && open !== "photos" ? (
@@ -455,16 +479,33 @@ function refreshService(queryClient: ReturnType<typeof useQueryClient>, storeId:
   ])
 }
 
-/** Qué se guarda en cada cajón: solo viaja lo que esa tarjeta cambia. */
-function ServiceDrawer({
+export interface ServiceDrawerValue {
+  name: string
+  description: string
+  price: string
+  duration: string
+  staff: string[]
+  places: string[]
+}
+
+/**
+ * Qué se guarda en cada cajón: solo viaja lo que esa tarjeta cambia. Con `onSave` no se guarda en
+ * el servidor: devuelve lo escrito (el borrador de «Nuevo servicio» usa los mismos cajones).
+ */
+export function ServiceDrawer({
   section,
   service,
   attendants,
+  onSave,
   onClose,
 }: {
   section: Exclude<Section, "photos">
-  service: ServiceRow
+  service: Pick<
+    ServiceRow,
+    "name" | "description" | "listPriceCents" | "durationMinutes" | "staff" | "places"
+  > & { id?: string }
   attendants: Attendant[]
+  onSave?: (value: ServiceDrawerValue) => void
   onClose: () => void
 }) {
   const { store } = useStoreContext()
@@ -474,12 +515,17 @@ function ServiceDrawer({
     defaultValues: {
       name: service.name,
       description: service.description,
-      price: moneyInput(service.listPriceCents, store.currency),
-      duration: durationText(service.durationMinutes),
+      price: service.listPriceCents ? moneyInput(service.listPriceCents, store.currency) : "",
+      duration: service.durationMinutes ? durationText(service.durationMinutes) : "",
       staff: service.staff,
       places: service.places as string[],
     },
     onSubmit: async ({ value }) => {
+      if (onSave) {
+        onSave(value)
+        onClose()
+        return
+      }
       const body =
         section === "service"
           ? {
@@ -518,9 +564,13 @@ function ServiceDrawer({
     <FormDrawer
       {...surface}
       open
-      title={title}
-      description={description}
-      submitLabel="Guardar"
+      title={onSave && section === "service" ? "El servicio" : title}
+      description={
+        onSave && section === "service"
+          ? "Nombre, precio, duración y descripción. Lo ve tu clienta al agendar."
+          : description
+      }
+      submitLabel={onSave ? "Listo" : "Guardar"}
       onClose={onClose}
     >
       <div className="flex flex-col gap-5 max-sm:[&_input]:h-11">

@@ -21,11 +21,11 @@ export interface ServiceRow {
 
 export const SERVICES_KEY = (storeId: string) => ["servicios", storeId]
 
-/** «45 min», «1 h» o «1 h 30 min». */
+/** «45 min», «90 min», «2 h» o «2 h 30 min»: en minutos hasta 90, y en horas desde ahí. */
 export function durationText(minutes: number): string {
+  if (minutes <= 90) return `${minutes} min`
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
-  if (hours === 0) return `${rest} min`
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
 }
 

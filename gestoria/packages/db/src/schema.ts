@@ -3857,13 +3857,16 @@ export const AGENT_EMOJIS = ["none", "few"] as const
 export type AgentEmojis = (typeof AGENT_EMOJIS)[number]
 
 /**
- * El horario del equipo: los días (ISO 8601, 1 = lunes … 7 = domingo) y las horas, en la zona de
- * la tienda (`store.time_zone`), «HH:MM».
+ * El horario del equipo: los días que atiende (ISO 8601, 1 = lunes … 7 = domingo) y las horas, en
+ * la zona de la tienda (`store.time_zone`), «HH:MM». `from` y `to` son las de siempre; `byDay`
+ * (opcional, clave «1» a «7») cambia las de un día que atiende (un sábado más corto). Un día que no
+ * está en `days` está cerrado. Sin `byDay` es el de antes: nada que migrar.
  */
 export interface TeamHours {
   days: number[]
   from: string
   to: string
+  byDay?: Record<string, { from: string; to: string }>
 }
 
 export const storeAgent = pgTable(

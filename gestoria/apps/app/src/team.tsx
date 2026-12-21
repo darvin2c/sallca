@@ -17,6 +17,7 @@ import {
   useFormSurface,
 } from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 import { ChevronRight, Copy, MessageCircle, ScanLine, Truck, UserPlus } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { z } from "zod"
@@ -415,6 +416,18 @@ function MemberRow({
         side={<Badge variant={member.role === "owner" ? "secondary" : "outline"}>{role}</Badge>}
         onOpen={touchable ? () => setOpen(true) : undefined}
         openLabel={`Cambiar el rol de ${member.name}`}
+        actions={
+          attends ? (
+            <Link
+              to="/s/$id/settings/schedule"
+              params={{ id: store.id }}
+              search={{ de: member.userId }}
+              className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Horario de atención
+            </Link>
+          ) : undefined
+        }
       />
       {open ? (
         <MemberForm

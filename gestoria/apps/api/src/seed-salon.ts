@@ -5,10 +5,12 @@ import {
   conversationMessage,
   type Db,
   orderPayment,
+  POLICY_PARTS,
   product,
   productPhoto,
   productVariant,
   saleOrder,
+  scheduleBlock,
   serviceStaff,
   store,
   storeAgent,
@@ -17,17 +19,24 @@ import {
   storeLink,
   storeMember,
   storePaymentMethod,
+  storeReturnPolicy,
 } from "@gestoria/db"
 import { and, eq } from "drizzle-orm"
 import { bookIn, bookInput } from "./appointments.js"
+import { customerForChatIn } from "./chat-customer.js"
 import { demoPhoto } from "./demo-store/images.js"
+import { seedPolicyPages } from "./policy-pages.js"
+import { DEMO_POLICIES, faultDaysCopy, policyColumns } from "./return-policy.js"
 import { addDays, dayIn } from "./time.js"
 
 /**
  * Salón Aura, la tienda de servicios de ejemplo (ADR 0262): un salón con dos personas que atienden,
  * Camila Ríos y Lucía Vega, cada una con su horario; cuatro servicios con foto (de licencia libre,
- * con sus créditos en `seed-photos/CREDITS.txt`); las citas de hoy y de esta semana; un feriado y
- * una venta con el pago por confirmar. Solo para desarrollo y demostraciones, como el resto de
+ * con sus créditos en `seed-photos/CREDITS.txt`); las citas de hoy y de esta semana; dos feriados
+ * (Navidad y el aniversario), el almuerzo bloqueado de las dos, su WhatsApp y su política de
+ * cambios (la vitrina lleva el mismo marco que la de productos), una clienta que escribió por
+ * WhatsApp y todavía no tiene cita (para «Agendar cita» desde la Bandeja) y una venta
+ * con el pago por confirmar. Solo para desarrollo y demostraciones, como el resto de
  * `seed.ts`: nunca se importa en las pruebas ni en el CI. Se agrega una vez: si la tienda ya
  * existe, no la toca.
  */
@@ -74,6 +83,8 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
       currency: "PEN",
       country: "PE",
       sells: "services",
+      // Un número reservado para ficción (no es de nadie), como el de Calzados Rosa.
+      contactWhatsapp: "+447700900811",
       createdBy: DEMO_SALON_OWNER,
     })
     .onConflictDoNothing()
@@ -144,6 +155,40 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
     name: "Aniversario del salón",
     createdBy: DEMO_SALON_OWNER,
   })
+
+  // Navidad, como la ve la clienta en la vitrina: el día tachado y sin horas.
+  await tx.insert(storeHoliday).values({
+    storeId,
+    day: `${today.slice(0, 4)}-12-25`,
+    name: "Navidad",
+    createdBy: DEMO_SALON_OWNER,
+  })
+  // El almuerzo de 13:00 a 14:00 de las dos, de hoy a cinco días: se ve en la Agenda y no se ofrece.
+  await tx.insert(scheduleBlock).values(
+    [0, 1, 2, 3, 4, 5].flatMap((offset) =>
+      [DEMO_SALON_OWNER, LUCIA].map((staffUserId) => ({
+        storeId,
+        staffUserId,
+        startsAt: limaAt(addDays(today, offset), 13),
+        endsAt: limaAt(addDays(today, offset), 14),
+        reason: "Almuerzo",
+        createdBy: DEMO_SALON_OWNER,
+      })),
+    ),
+  )
+  // Su política de cambios (la de belleza: sin devoluciones salvo falla): el pie de la vitrina
+  // lleva «Cambios y devoluciones» y «Garantía», igual que la de una tienda de productos.
+  await tx.insert(storeReturnPolicy).values({
+    storeId,
+    ...policyColumns(DEMO_POLICIES.cosmetics),
+    warrantyDuration: "P30D",
+    warrantyCovers: "Si algo del servicio no quedó bien, lo corregimos.",
+    faultDays: faultDaysCopy({ ...DEMO_POLICIES.cosmetics, warrantyDuration: "P30D" }),
+    adoptedAt: new Date(),
+    reviewed: [...POLICY_PARTS],
+    updatedBy: DEMO_SALON_OWNER,
+  })
+  await seedPolicyPages(tx, storeId)
 
   const ids: Record<string, string> = {}
   for (const [position, service] of SERVICES.entries()) {
@@ -328,4 +373,27 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
     .update(saleOrder)
     .set({ state: "to_confirm", updatedAt: new Date() })
     .where(eq(saleOrder.id, booked!.orderId))
+
+  // Una clienta que escribió por WhatsApp y todavía no tiene cita: sirve para probar «Agendar cita»
+  // desde la Bandeja (ya tiene su ficha, como la de cualquier chat nuevo).
+  const [asking] = await tx
+    .insert(conversation)
+    .values({
+      storeId,
+      channel: "whatsapp",
+      channelAccountId: "demo-whatsapp",
+      externalThreadId: "wa:51987111010",
+      createdBy: "channel:whatsapp",
+      customerName: "Fiorella Campos",
+      lastCustomerAt: new Date(),
+    })
+    .returning({ id: conversation.id })
+  await customerForChatIn(tx, storeId, asking!.id, "whatsapp", "Fiorella Campos", "wa:51987111010")
+  await tx.insert(conversationMessage).values({
+    storeId,
+    conversationId: asking!.id,
+    author: "customer",
+    text: "Hola, ¿tienes hora para un corte el jueves por la tarde?",
+    actorUserId: "semilla",
+  })
 }

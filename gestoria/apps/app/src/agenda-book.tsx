@@ -26,6 +26,7 @@ import { api } from "./lib/api"
 import { type AppointmentDetail, clockOf, dayOf } from "./lib/appointments"
 import type { CustomerList } from "./lib/customers"
 import { storeToday } from "./lib/orders"
+import { durationText } from "./lib/services"
 import { money } from "./lib/store"
 import { useStoreContext } from "./stores"
 
@@ -165,7 +166,7 @@ export function BookDrawer({
             placeholder="Elige el servicio"
             options={list.map((s) => ({
               value: s.id,
-              label: `${s.name} · ${s.durationMinutes} min · ${money(s.listPriceCents, store.currency)}`,
+              label: `${s.name} · ${durationText(s.durationMinutes)} · ${money(s.listPriceCents, store.currency)}`,
             }))}
           />
         )}
@@ -218,7 +219,7 @@ export function BookDrawer({
                     : slots.length === 0
                       ? "No quedan horas libres ese día."
                       : service
-                        ? `${service.durationMinutes} min cada cita.`
+                        ? `${durationText(service.durationMinutes)} cada cita.`
                         : undefined
             }
           >

@@ -878,7 +878,11 @@ export function appointmentParts(
 }
 
 /** La cita en una sola línea: «hoy 10:30 · con Camila». */
-export const appointmentText = (order: Pick<OrderRow, "appointment">, timeZone: string, now = new Date()) => {
+export const appointmentText = (
+  order: Pick<OrderRow, "appointment">,
+  timeZone: string,
+  now = new Date(),
+) => {
   const [when, who] = appointmentParts(order, timeZone, now)
   return who ? `${when} · con ${who}` : when
 }

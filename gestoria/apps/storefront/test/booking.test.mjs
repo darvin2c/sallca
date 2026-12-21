@@ -17,8 +17,10 @@ const {
   addDays,
   appointmentWords,
   dayWords,
+  durationText,
   firstFreeDay,
   hourText,
+  monthYear,
   nextFreeDay,
   opensOn,
   shiftOf,
@@ -236,4 +238,17 @@ test("las horas libres pasan solo lo permitido y sin la clave del carrito", asyn
     `/public/stores/salon/availability?productId=${ID}&from=2026-12-21&to=2026-12-27&staff=any`,
   )
   assert.equal(api.calls[0].key, undefined)
+})
+
+test("monthYear dice el mes y el año de la tarjeta de días", () => {
+  assert.equal(monthYear("2026-12-25"), "Diciembre 2026")
+  assert.equal(monthYear("2027-01-03"), "Enero 2027")
+})
+
+test("la duración se dice igual que en la app de la tienda", () => {
+  assert.equal(durationText(45), "45 min")
+  assert.equal(durationText(60), "60 min")
+  assert.equal(durationText(90), "90 min")
+  assert.equal(durationText(120), "2 h")
+  assert.equal(durationText(150), "2 h 30 min")
 })

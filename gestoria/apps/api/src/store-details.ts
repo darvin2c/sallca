@@ -4,13 +4,13 @@ import {
   bulkLoadItem,
   type Db,
   product,
+  STORE_SELLS,
   saleOrder,
   store,
   storeAgent,
   storeCourier,
   storeDeliveryMethod,
   storeEvent,
-  STORE_SELLS,
   storePaymentMethod,
   TAX_REGIMES,
 } from "@gestoria/db"
@@ -373,7 +373,7 @@ async function saveTeamHoursIn(
     .where(eq(storeAgent.storeId, storeId))
     .for("update")
   const plain = (h: z.infer<typeof teamHoursInput> | null | undefined) =>
-    h ? JSON.stringify([h.days, h.from, h.to]) : null
+    h ? JSON.stringify([h.days, h.from, h.to, h.byDay ?? null]) : null
   if (plain(before?.teamHours) === plain(hours)) return
   // Quien lo cambia queda anotado (la regla de la base lo exige, `0007`).
   await tx

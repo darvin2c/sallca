@@ -1,4 +1,5 @@
-import { Button, cn, toast } from "@shared/ui"
+import { Button, cn, Tabs, TabsList, TabsTrigger, toast } from "@shared/ui"
+import { Switch } from "@shared/ui/components/switch"
 import { ToggleGroup, ToggleGroupItem } from "@shared/ui/components/toggle-group"
 import {
   DatePickerButton,
@@ -16,26 +17,28 @@ import { CalendarX, Plus, Trash2 } from "lucide-react"
 import { type ReactNode, useId, useState } from "react"
 import { api } from "./lib/api"
 import { clockOf } from "./lib/appointments"
-import { SUMMARY_KEY } from "./lib/home"
+import { firstName, SUMMARY_KEY } from "./lib/home"
 import { storeToday } from "./lib/orders"
 import {
   BLOCKS_KEY,
-  daysWords,
-  hhmmOf,
+  dayLabel,
   instantIn,
-  minutesOf,
-  openingWords,
+  localOfWeek,
   PAY_TIMING_WORDS,
   type PayTiming,
   payTimingWords,
   percentProblem,
-  rangeProblem,
+  rangesOfWeek,
+  rowWords,
   SCHEDULE_KEY,
   type ScheduleBlock,
   type ScheduleSettings,
+  splitDaysOf,
   WEEK,
-  type WorkRange,
-  workWords,
+  type WeekRow,
+  weekOfLocal,
+  weekOfRanges,
+  weekProblem,
 } from "./lib/schedule"
 import { StoreHeader, useStoreContext } from "./stores"
 
@@ -117,6 +120,12 @@ export function SchedulePage() {
     enabled: seesBlocks,
   })
   const [editing, setEditing] = useState<Editing | null>(null)
+  // Quién se ve en las pestañas: «local» o el id de una persona (`?de=` lo trae de Equipo).
+  const [who, setWho] = useState(
+    () =>
+      new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("de") ??
+      "local",
+  )
   const change = (next: Editing) => (canEdit ? () => setEditing(next) : undefined)
   const data = schedule.data
   const close = () => setEditing(null)
@@ -137,40 +146,26 @@ export function SchedulePage() {
       ) : (
         <div className="@container">
           <div className="grid gap-4 @2xl:grid-cols-2">
-            <SettingCard title="Horario del local" onChange={change({ kind: "local" })} wide>
-              <p className="text-sm font-medium">{openingWords(data.openingHours)}</p>
-              <p className="text-sm text-muted-foreground">
-                {data.openingHours
-                  ? "Fuera de estas horas no se ofrecen citas."
-                  : "Sin horario del local no se ofrecen horas. Es el mismo de Datos de la tienda."}
-              </p>
-            </SettingCard>
-
-            {data.members
-              .filter((member) => member.attends)
-              .map((member) => (
-                <SettingCard
-                  key={member.userId}
-                  title={member.name}
-                  onChange={change({ kind: "person", userId: member.userId })}
-                >
-                  <p className="text-sm font-medium">{workWords(member.workHours)}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {member.workHours.length === 0
-                      ? "Sin horario no se le ofrecen horas."
-                      : "Atiende dentro del horario del local."}
-                  </p>
-                </SettingCard>
-              ))}
-            {data.members.every((member) => !member.attends) ? (
-              <SettingCard title="Quién atiende" wide>
-                <p className="text-sm text-muted-foreground">
-                  Nadie atiende todavía. Elige quién atiende en Equipo.
-                </p>
-              </SettingCard>
-            ) : null}
+            <HoursCard
+              schedule={data}
+              who={who}
+              onWho={setWho}
+              onChange={canEdit ? (next) => setEditing(next) : undefined}
+            />
 
             <SettingCard title="Feriados" onChange={change({ kind: "holidays" })}>
+              {canEdit ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-fit max-sm:min-h-11"
+                  onClick={() => setEditing({ kind: "holidays" })}
+                >
+                  <Plus aria-hidden />
+                  Agregar feriado
+                </Button>
+              ) : null}
               {data.holidays.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Todavía no marcaste feriados.</p>
               ) : (
@@ -261,8 +256,87 @@ function blockWords(block: ScheduleBlock, schedule: ScheduleSettings, zone: stri
   return [who, when, block.reason].filter(Boolean).join(" · ")
 }
 
+/** Las pestañas Local · cada persona y su tabla de siete días; «Cambiar» abre el cajón de la pestaña. */
+function HoursCard({
+  schedule,
+  who,
+  onWho,
+  onChange,
+}: {
+  schedule: ScheduleSettings
+  who: string
+  onWho: (next: string) => void
+  onChange?: (next: Editing) => void
+}) {
+  const people = schedule.members.filter((member) => member.attends)
+  const person = people.find((member) => member.userId === who)
+  const current = person ? person.userId : "local"
+  const week = person ? weekOfRanges(person.workHours) : weekOfLocal(schedule.openingHours)
+  const empty = person ? person.workHours.length === 0 : !schedule.openingHours
+  const title = person ? `Horario de ${firstName(person.name)}` : "Horario del local"
+  return (
+    <div className="flex min-w-0 flex-col gap-3 @2xl:col-span-2">
+      <Tabs value={current} onValueChange={(next) => onWho(String(next))}>
+        <TabsList aria-label="De quién es el horario" className="group-data-horizontal/tabs:h-11">
+          <TabsTrigger value="local" className="min-h-9 px-4 touch:min-h-11">
+            Local
+          </TabsTrigger>
+          {people.map((member) => (
+            <TabsTrigger
+              key={member.userId}
+              value={member.userId}
+              className="min-h-9 px-4 touch:min-h-11"
+            >
+              {firstName(member.name)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <SettingCard
+        title={title}
+        wide
+        onChange={
+          onChange
+            ? () => onChange(person ? { kind: "person", userId: person.userId } : { kind: "local" })
+            : undefined
+        }
+      >
+        {empty ? (
+          <p className="text-sm text-muted-foreground">
+            {person
+              ? "Sin horario no se le ofrecen horas."
+              : "Sin horario del local no se ofrecen horas. Es el mismo de Datos de la tienda."}
+          </p>
+        ) : (
+          <ul className="flex flex-col divide-y rounded-lg border">
+            {week.map((row) => (
+              <li
+                key={row.day}
+                className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+              >
+                <span className="font-medium">{dayLabel(row.day)}</span>
+                <span className={cn(!row.open && "text-muted-foreground")}>{rowWords(row)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-sm text-muted-foreground">
+          {person
+            ? "Atiende dentro del horario del local."
+            : "Fuera de estas horas no se ofrecen citas. Cada persona tiene el suyo, dentro de este."}
+        </p>
+        {people.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Nadie atiende todavía. Elige quién atiende en Equipo.
+          </p>
+        ) : null}
+      </SettingCard>
+    </div>
+  )
+}
+
 /** Los días de la semana como botones: se elige uno o varios. */
-function DaysField({
+function _DaysField({
   legend,
   value,
   onChange,
@@ -313,6 +387,99 @@ function useRefreshSchedule() {
   return () => queryClient.invalidateQueries()
 }
 
+/**
+ * El cajón de un horario por día: una fila por día, con «Cerrado» o sus horas. Sirve al local y a
+ * cada persona; quien lo abre decide qué se guarda con `onSave`.
+ */
+function WeekForm({
+  title,
+  description,
+  initial,
+  note,
+  onSave,
+  onClose,
+}: {
+  title: string
+  description: string
+  initial: WeekRow[]
+  note?: string
+  onSave: (week: WeekRow[]) => Promise<void>
+  onClose: () => void
+}) {
+  const form = useAppForm({
+    defaultValues: { week: initial },
+    onSubmit: async ({ value }) => {
+      if (weekProblem(value.week)) return
+      await onSave(value.week)
+      onClose()
+    },
+  })
+  const surface = useFormSurface(form)
+  return (
+    <FormDrawer
+      {...surface}
+      open
+      title={title}
+      description={description}
+      submitLabel="Guardar"
+      onClose={onClose}
+    >
+      <form.AppField name="week">
+        {(field) => {
+          const week = field.state.value
+          const set = (day: number, patch: Partial<WeekRow>) =>
+            field.handleChange(week.map((r) => (r.day === day ? { ...r, ...patch } : r)))
+          const problem = weekProblem(week)
+          return (
+            <div className="flex min-w-0 flex-col gap-3">
+              <ul className="flex flex-col divide-y rounded-lg border">
+                {week.map((row) => (
+                  <li
+                    key={row.day}
+                    className="grid grid-cols-[5.5rem_auto_1fr] items-center gap-3 px-3 py-2.5"
+                  >
+                    <span className="text-sm font-medium">{dayLabel(row.day)}</span>
+                    <Switch
+                      aria-label={`${dayLabel(row.day)}: ${row.open ? "abierto" : "cerrado"}`}
+                      checked={row.open}
+                      onCheckedChange={(open) => set(row.day, { open })}
+                    />
+                    {row.open ? (
+                      <div className="flex min-w-0 items-center gap-2">
+                        <TimeSelect
+                          aria-label={`${dayLabel(row.day)}, desde`}
+                          value={row.from}
+                          onChange={(from) => set(row.day, { from })}
+                        />
+                        <span aria-hidden className="text-muted-foreground">
+                          –
+                        </span>
+                        <TimeSelect
+                          aria-label={`${dayLabel(row.day)}, hasta`}
+                          value={row.to}
+                          onChange={(to) => set(row.day, { to })}
+                        />
+                      </div>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">Cerrado</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {problem ? (
+                <p role="alert" className="text-sm text-danger">
+                  {problem}
+                </p>
+              ) : null}
+              {note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
+            </div>
+          )
+        }}
+      </form.AppField>
+    </FormDrawer>
+  )
+}
+
 /** El horario del local: el mismo de «Datos de la tienda» (`store_agent.team_hours`). */
 function LocalHoursForm({
   schedule,
@@ -323,93 +490,25 @@ function LocalHoursForm({
 }) {
   const { store } = useStoreContext()
   const refresh = useRefreshSchedule()
-  const saved = schedule.openingHours ?? { days: [1, 2, 3, 4, 5, 6], from: "09:00", to: "19:00" }
-  const form = useAppForm({
-    defaultValues: saved,
-    onSubmit: async ({ value }) => {
-      await api(`/api/stores/${store.id}/details`, {
-        method: "PATCH",
-        body: { teamHours: { days: value.days, from: value.from, to: value.to } },
-      })
-      toast.success("Horario del local guardado")
-      await refresh()
-      onClose()
-    },
-  })
-  const surface = useFormSurface(form, {
-    fieldMap: { "teamHours.days": "days", "teamHours.from": "from", "teamHours.to": "to" },
-  })
   return (
-    <FormDrawer
-      {...surface}
-      open
+    <WeekForm
       title="Cambiar el horario del local"
       description="Las citas se ofrecen solo dentro de estas horas. Cada persona tiene el suyo, dentro de este."
-      submitLabel="Guardar"
+      initial={weekOfLocal(schedule.openingHours)}
       onClose={onClose}
-    >
-      <div className="flex min-w-0 flex-col gap-5">
-        <form.AppField
-          name="days"
-          validators={{
-            onChange: ({ value }) => (value.length === 0 ? "Elige al menos un día" : undefined),
-          }}
-        >
-          {(field) => (
-            <DaysField
-              legend="Días de atención"
-              value={field.state.value}
-              onChange={field.handleChange}
-            />
-          )}
-        </form.AppField>
-        <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
-          <form.AppField name="from">
-            {(field) => (
-              <field.Control label="Desde">
-                {(control) => (
-                  <TimeSelect
-                    id={control.id}
-                    aria-describedby={control.describedBy}
-                    invalid={control.invalid}
-                    value={field.state.value}
-                    onChange={(next) => field.handleChange(next)}
-                  />
-                )}
-              </field.Control>
-            )}
-          </form.AppField>
-          <form.AppField
-            name="to"
-            validators={{
-              onChangeListenTo: ["from"],
-              onChange: ({ value, fieldApi }) =>
-                value <= fieldApi.form.getFieldValue("from")
-                  ? "La hora de cierre va después de la de apertura"
-                  : undefined,
-            }}
-          >
-            {(field) => (
-              <field.Control label="Hasta">
-                {(control) => (
-                  <TimeSelect
-                    id={control.id}
-                    aria-describedby={control.describedBy}
-                    invalid={control.invalid}
-                    value={field.state.value}
-                    onChange={(next) => field.handleChange(next)}
-                  />
-                )}
-              </field.Control>
-            )}
-          </form.AppField>
-        </div>
-      </div>
-    </FormDrawer>
+      onSave={async (week) => {
+        await api(`/api/stores/${store.id}/details`, {
+          method: "PATCH",
+          body: { teamHours: localOfWeek(week) },
+        })
+        toast.success("Horario del local guardado")
+        await refresh()
+      }}
+    />
   )
 }
 
-/** El horario de una persona: uno o varios rangos de días y horas. */
+/** El horario de una persona: las horas de cada día, o «Cerrado». */
 function PersonHoursForm({
   schedule,
   userId,
@@ -422,118 +521,28 @@ function PersonHoursForm({
   const { store } = useStoreContext()
   const refresh = useRefreshSchedule()
   const member = schedule.members.find((m) => m.userId === userId)
-  const form = useAppForm({
-    defaultValues: { ranges: (member?.workHours ?? []) as WorkRange[] },
-    onSubmit: async ({ value }) => {
-      if (value.ranges.some((range) => rangeProblem(range))) return
-      await api(`/api/stores/${store.id}/team/${encodeURIComponent(userId)}/schedule`, {
-        method: "PATCH",
-        body: { workHours: value.ranges },
-      })
-      toast.success(`Horario de ${member?.name ?? "la persona"} guardado`)
-      await refresh()
-      onClose()
-    },
-  })
-  const surface = useFormSurface(form)
   if (!member) return null
+  const split = splitDaysOf(member.workHours)
   return (
-    <FormDrawer
-      {...surface}
-      open
-      title={`Cambiar el horario de ${member.name}`}
-      description="Cuándo atiende. Sin horario, no se le ofrecen horas."
-      submitLabel="Guardar"
+    <WeekForm
+      title={`Cambiar el horario de ${firstName(member.name)}`}
+      description="Cuándo atiende. Un día cerrado no se le ofrece."
+      initial={weekOfRanges(member.workHours)}
+      note={
+        split.length > 0
+          ? `Tenía más de un horario el mismo día (${split.map((d) => dayLabel(d).toLowerCase()).join(", ")}); al guardar queda el primero.`
+          : undefined
+      }
       onClose={onClose}
-    >
-      <form.AppField name="ranges">
-        {(field) => {
-          const ranges = field.state.value
-          const set = (index: number, patch: Partial<WorkRange>) =>
-            field.handleChange(ranges.map((r, i) => (i === index ? { ...r, ...patch } : r)))
-          return (
-            <div className="flex min-w-0 flex-col gap-5">
-              {ranges.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Todavía no tiene horario.</p>
-              ) : null}
-              {ranges.map((range, index) => {
-                const problem = rangeProblem(range)
-                return (
-                  <div
-                    // El orden es la identidad: no hay otro dato que distinga dos rangos.
-                    // biome-ignore lint/suspicious/noArrayIndexKey: ver arriba
-                    key={index}
-                    className="flex flex-col gap-3 rounded-lg border p-3"
-                  >
-                    <DaysField
-                      legend={`Días del horario ${index + 1}`}
-                      value={range.days}
-                      onChange={(days) => set(index, { days })}
-                    />
-                    <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
-                      <div className="flex flex-col gap-1.5">
-                        <span className="text-sm font-medium">Desde</span>
-                        <TimeSelect
-                          aria-label={`Desde, horario ${index + 1}`}
-                          value={hhmmOf(range.opens)}
-                          onChange={(next) => set(index, { opens: minutesOf(next) })}
-                        />
-                      </div>
-                      <div className="flex flex-col gap-1.5">
-                        <span className="text-sm font-medium">Hasta</span>
-                        <TimeSelect
-                          aria-label={`Hasta, horario ${index + 1}`}
-                          value={hhmmOf(Math.min(range.closes, 1435))}
-                          onChange={(next) => set(index, { closes: minutesOf(next) })}
-                        />
-                      </div>
-                    </div>
-                    {problem ? (
-                      <p role="alert" className="text-sm text-danger">
-                        {problem}
-                      </p>
-                    ) : null}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="w-fit max-sm:min-h-11"
-                      onClick={() => field.handleChange(ranges.filter((_, i) => i !== index))}
-                    >
-                      <Trash2 aria-hidden />
-                      Quitar este horario
-                    </Button>
-                  </div>
-                )
-              })}
-              <Button
-                type="button"
-                variant="outline"
-                className="w-fit max-sm:min-h-11"
-                disabled={ranges.length >= 14}
-                onClick={() =>
-                  field.handleChange([
-                    ...ranges,
-                    { days: [1, 2, 3, 4, 5], opens: 9 * 60, closes: 18 * 60 },
-                  ])
-                }
-              >
-                <Plus aria-hidden />
-                Agregar un horario
-              </Button>
-              {ranges.length > 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {ranges
-                    .map((r) => daysWords(r.days))
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              ) : null}
-            </div>
-          )
-        }}
-      </form.AppField>
-    </FormDrawer>
+      onSave={async (week) => {
+        await api(`/api/stores/${store.id}/team/${encodeURIComponent(userId)}/schedule`, {
+          method: "PATCH",
+          body: { workHours: rangesOfWeek(week) },
+        })
+        toast.success(`Horario de ${firstName(member.name)} guardado`)
+        await refresh()
+      }}
+    />
   )
 }
 
@@ -889,31 +898,39 @@ function PayTimingForm({ schedule, onClose }: { schedule: ScheduleSettings; onCl
       onClose={onClose}
     >
       <div className="flex min-w-0 flex-col gap-5">
-        <form.AppField name="payTiming">
-          {(field) => (
-            <field.Group
-              legend="Cuándo te pagan"
-              description={PAY_TIMING_WORDS[field.state.value].description}
-              id="pay-timing"
-            >
-              {(control) => (
-                <RadioChips
-                  id={control.id}
-                  value={field.state.value}
-                  options={(["at_store", "advance", "upfront"] as const).map((value) => ({
-                    value,
-                    label: PAY_TIMING_WORDS[value].label,
-                  }))}
-                  onChange={(next) => field.handleChange(next)}
-                  onBlur={control.onBlur}
-                  invalid={control.invalid}
-                  aria-label="Cuándo te pagan"
-                  aria-describedby={control.describedBy}
-                />
+        <form.Subscribe selector={(state) => state.values.percent}>
+          {(percent) => (
+            <form.AppField name="payTiming">
+              {(field) => (
+                <field.Group
+                  legend="Cuándo te pagan"
+                  description={PAY_TIMING_WORDS[field.state.value].description}
+                  id="pay-timing"
+                >
+                  {(control) => (
+                    <RadioChips
+                      id={control.id}
+                      value={field.state.value}
+                      options={(["at_store", "advance", "upfront"] as const).map((value) => ({
+                        value,
+                        // «Adelanto del 50 %»: la opción dice cuánto es, no solo «Un adelanto».
+                        label:
+                          value === "advance" && !percentProblem(percent)
+                            ? payTimingWords("advance", Number(percent))
+                            : PAY_TIMING_WORDS[value].label,
+                      }))}
+                      onChange={(next) => field.handleChange(next)}
+                      onBlur={control.onBlur}
+                      invalid={control.invalid}
+                      aria-label="Cuándo te pagan"
+                      aria-describedby={control.describedBy}
+                    />
+                  )}
+                </field.Group>
               )}
-            </field.Group>
+            </form.AppField>
           )}
-        </form.AppField>
+        </form.Subscribe>
         <form.Subscribe selector={(state) => state.values.payTiming}>
           {(timing) =>
             timing === "advance" ? (

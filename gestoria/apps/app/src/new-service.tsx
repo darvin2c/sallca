@@ -1,26 +1,47 @@
 import { Button, toast } from "@shared/ui"
-import { PageNotice, submitForm, useAppForm, useFormSubmitError } from "@shared/ui-patterns"
+import {
+  FormDrawer,
+  PageNotice,
+  submitForm,
+  useAppForm,
+  useFormSubmitError,
+  useFormSurface,
+} from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { Check, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { CATALOG_KEY, CatalogCrumbs } from "./catalog"
-import { MoneyInput } from "./fields"
 import { api } from "./lib/api"
 import { HOME_KEY } from "./lib/home"
 import { isImageFile, MAX_PHOTOS, preparePhoto } from "./lib/media"
-import { PLACE_WORDS, readMinutes, SERVICES_KEY } from "./lib/services"
-import { readMoney } from "./lib/store"
-import { Card } from "./new-product"
+import {
+  durationText,
+  placesText,
+  readMinutes,
+  SERVICES_KEY,
+  type ServicePlace,
+  staffText,
+} from "./lib/services"
+import { money, readMoney } from "./lib/store"
 import { AddTile, PhotoFrame, PhotoGrid } from "./product/photo-parts"
-import { newServiceProblems } from "./services"
+import { ServicePreviewCard } from "./product/service-preview"
+import {
+  Card,
+  newServiceProblems,
+  SECTION_TITLES,
+  type Section,
+  ServiceDrawer,
+  type ServiceDrawerValue,
+} from "./services"
 import { StoreHeader, useStoreContext } from "./stores"
 
 /**
- * «Nuevo servicio»: la misma página que «Nuevo producto» (`catalog/new`, con su «Borrador»), con lo
- * de un servicio: nombre, precio, duración, quién atiende, dónde, descripción y fotos. «Crear
- * servicio» lo crea de una vez y sube las fotos.
+ * «Nuevo servicio»: una página con tarjetas como la ficha del servicio (Servicio, Fotos, Quién
+ * atiende, Dónde se atiende), cada una con «Completar» o «Cambiar» que abre su cajón (los mismos
+ * de la ficha, `ServiceDrawer`), y «Así lo ve tu clienta» con lo escrito hasta ahora. Nunca hay un
+ * formulario abierto en la página. «Crear servicio» lo crea de una vez y sube las fotos.
  *
  * El borrador del producto vive en el servidor (una carga de un solo producto, `bulk-loads.ts`) y
  * no sabe de duración ni de quién atiende; el de un servicio se guarda en este navegador (el texto,
@@ -33,9 +54,17 @@ interface Draft {
   duration: string
   description: string
   staff: string[]
+  places: string[]
 }
 
-const EMPTY: Draft = { name: "", price: "", duration: "", description: "", staff: [] }
+const EMPTY: Draft = {
+  name: "",
+  price: "",
+  duration: "",
+  description: "",
+  staff: [],
+  places: ["local"],
+}
 const draftKey = (storeId: string) => `servicio-borrador:${storeId}`
 
 function readDraft(storeId: string): Draft {
@@ -60,7 +89,7 @@ export function NewServicePage() {
   const navigate = useNavigate()
   const [saved, setSaved] = useState(false)
   const [photos, setPhotos] = useState<Queued[]>([])
-  const input = useRef<HTMLInputElement>(null)
+  const [open, setOpen] = useState<Section | null>(null)
   const team = useQuery({
     queryKey: ["agenda-equipo", store.id],
     enabled: store.permissions.includes("team.view"),
@@ -73,6 +102,12 @@ export function NewServicePage() {
   const form = useAppForm({
     defaultValues: readDraft(store.id),
     onSubmit: async ({ value }) => {
+      const problems = newServiceProblems(value, store.currency)
+      const first = Object.values(problems)[0]
+      if (first) {
+        setOpen("service")
+        throw new Error(`Falta completar el servicio: ${first.toLowerCase()}.`)
+      }
       const created = await api<{ id: string }>(`/api/stores/${store.id}/services`, {
         method: "POST",
         body: {
@@ -81,6 +116,7 @@ export function NewServicePage() {
           listPriceCents: readMoney(value.price, store.currency),
           durationMinutes: readMinutes(value.duration),
           staff: value.staff,
+          places: value.places,
         },
       })
       let failed = 0
@@ -113,10 +149,6 @@ export function NewServicePage() {
   const creating = useStore(form.store, (state) => state.isSubmitting)
   const draft = useStore(form.store, (state) => state.values)
   const empty = !draft.name && !draft.price && !draft.duration && !draft.description
-  const check = (key: "name" | "price" | "duration") => ({
-    onChange: ({ fieldApi }: { fieldApi: { form: { state: { values: never } } } }) =>
-      newServiceProblems(fieldApi.form.state.values, store.currency)[key],
-  })
   useEffect(() => {
     const id = window.setTimeout(() => {
       try {
@@ -139,6 +171,15 @@ export function NewServicePage() {
     [],
   )
 
+  const attendants = team.data ?? []
+  const names = new Map(attendants.map((m) => [m.userId, m.name]))
+  const cents = readMoney(draft.price, store.currency)
+  const minutes = readMinutes(draft.duration)
+  const set = (value: ServiceDrawerValue) => {
+    for (const key of Object.keys(value) as (keyof ServiceDrawerValue)[])
+      form.setFieldValue(key, value[key] as never)
+  }
+  const filled = draft.name.trim() !== ""
   const back = <CatalogCrumbs current="Nuevo servicio" />
   if (!canCreate)
     return (
@@ -164,7 +205,7 @@ export function NewServicePage() {
           </span>
         }
         primary={{
-          label: "Crear servicio",
+          label: creating ? "Creando…" : "Crear servicio",
           icon: <Check aria-hidden />,
           onClick: () => void submitForm(form),
           disabled: creating,
@@ -176,165 +217,183 @@ export function NewServicePage() {
         </PageNotice>
       ) : null}
       <div className="@container">
-        <div className="grid items-start gap-4 @3xl:grid-cols-2">
-          <div className="flex flex-col gap-4">
-            <Card title="Servicio">
-              <form.AppField name="name" validators={check("name") as never}>
-                {(field) => (
-                  <field.TextField
-                    label="Nombre del servicio"
-                    id="servicio-nombre"
-                    maxLength={120}
-                    placeholder="Corte y brushing"
-                  />
-                )}
-              </form.AppField>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <form.AppField name="price" validators={check("price") as never}>
-                  {(field) => (
-                    <field.Control label="Precio" id="servicio-precio">
-                      {(control) => (
-                        <MoneyInput
-                          control={control}
-                          currency={store.currency}
-                          value={field.state.value}
-                          onChange={field.handleChange}
-                        />
-                      )}
-                    </field.Control>
-                  )}
-                </form.AppField>
-                <form.AppField name="duration" validators={check("duration") as never}>
-                  {(field) => (
-                    <field.TextField
-                      label="Duración"
-                      id="servicio-duracion"
-                      placeholder="45 min"
-                      description="De 5 en 5 minutos: 45, 1 h 30."
-                    />
-                  )}
-                </form.AppField>
-              </div>
-              <form.AppField name="description">
-                {(field) => (
-                  <field.TextareaField
-                    label="Descripción"
-                    id="servicio-descripcion"
-                    maxLength={2000}
-                    rows={4}
-                    description="Lo que incluye, para quién es. Sofi lo usa para responder."
-                  />
-                )}
-              </form.AppField>
-            </Card>
-            <Card title="Fotos">
-              <input
-                ref={input}
-                type="file"
-                accept="image/*"
-                multiple
-                className="sr-only"
-                tabIndex={-1}
-                aria-hidden
-                onChange={(e) => {
-                  const files = [...(e.target.files ?? [])].filter(isImageFile)
-                  e.target.value = ""
-                  setPhotos((now) => [
-                    ...now,
-                    ...files.slice(0, Math.max(0, MAX_PHOTOS - now.length)).map((file) => ({
-                      key: crypto.randomUUID(),
-                      file,
-                      url: URL.createObjectURL(file),
-                    })),
-                  ])
-                }}
-              />
-              <PhotoGrid aria-label="Fotos del servicio">
-                {photos.map((photo, index) => (
-                  <div key={photo.key} className="flex flex-col gap-1">
-                    <PhotoFrame cover={index === 0}>
-                      {/* biome-ignore lint/performance/noImgElement: copia local de la foto elegida */}
-                      <img src={photo.url} alt="" className="size-full object-cover" />
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="secondary"
-                        aria-label="Quitar esta foto"
-                        className="absolute top-1 right-1 size-7"
-                        onClick={() => setPhotos((now) => now.filter((p) => p.key !== photo.key))}
-                      >
-                        <X aria-hidden />
-                      </Button>
-                    </PhotoFrame>
-                    <span className="h-5" aria-hidden />
-                  </div>
+        <div className="grid items-start gap-4 @2xl:grid-cols-2">
+          <Card
+            title="Servicio"
+            changeLabel={filled ? "Cambiar" : "Completar"}
+            onChange={() => setOpen("service")}
+          >
+            {filled ? (
+              <dl className="flex flex-col gap-1.5">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Nombre</dt>
+                  <dd className="font-semibold">{draft.name.trim()}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Precio</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {cents != null ? money(cents, store.currency) : "Falta"}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Duración</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {minutes != null ? durationText(minutes) : "Falta"}
+                  </dd>
+                </div>
+                <div className="flex flex-col gap-0.5 pt-1">
+                  <dt className="text-muted-foreground">Descripción</dt>
+                  <dd className="whitespace-pre-line break-words">
+                    {draft.description.trim() || (
+                      <span className="text-muted-foreground">Sin descripción.</span>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="text-muted-foreground">Nombre, precio, duración y descripción.</p>
+            )}
+          </Card>
+          <Card
+            title="Fotos"
+            changeLabel={photos.length > 0 ? "Cambiar" : "Completar"}
+            onChange={() => setOpen("photos")}
+          >
+            {photos.length === 0 ? (
+              <p className="text-muted-foreground">Sin fotos todavía.</p>
+            ) : (
+              <ul className="flex flex-wrap gap-2" aria-label="Fotos del servicio">
+                {photos.slice(0, 6).map((photo) => (
+                  <li key={photo.key}>
+                    {/* biome-ignore lint/performance/noImgElement: copia local de la foto elegida */}
+                    <img src={photo.url} alt="" className="size-16 rounded-lg object-cover" />
+                  </li>
                 ))}
-                {photos.length < MAX_PHOTOS ? (
-                  <AddTile label="Agregar fotos" onClick={() => input.current?.click()} />
-                ) : null}
-              </PhotoGrid>
-            </Card>
-          </div>
-          <div className="flex flex-col gap-4">
-            <Card title="Quién atiende">
-              {team.data && team.data.length > 0 ? (
-                <form.AppField name="staff">
-                  {(field) => (
-                    <field.Group legend="Quién lo atiende">
-                      {() => (
-                        <div className="flex flex-col gap-2">
-                          <p className="text-sm text-muted-foreground">
-                            Sin elegir a nadie, lo atiende todo el equipo que atiende.
-                          </p>
-                          {(team.data ?? []).map((member) => {
-                            const checked = field.state.value.includes(member.userId)
-                            return (
-                              <label
-                                key={member.userId}
-                                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 sm:min-h-10"
-                              >
-                                <input
-                                  type="checkbox"
-                                  className="size-4 accent-primary"
-                                  checked={checked}
-                                  onChange={() =>
-                                    field.handleChange(
-                                      checked
-                                        ? field.state.value.filter((u) => u !== member.userId)
-                                        : [...field.state.value, member.userId],
-                                    )
-                                  }
-                                />
-                                <span className="text-sm font-medium">{member.name}</span>
-                              </label>
-                            )
-                          })}
-                        </div>
-                      )}
-                    </field.Group>
-                  )}
-                </form.AppField>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Lo atiende todo el equipo que atiende.
-                </p>
-              )}
-            </Card>
-            <Card title="Dónde se atiende">
-              <p className="text-sm font-medium">{PLACE_WORDS.local}</p>
-              <p className="text-sm text-muted-foreground">
-                Es un dato del servicio: las citas se agendan en el local.
-              </p>
-            </Card>
-            <p className="text-sm text-muted-foreground">
-              <Link to="/s/$id/catalog" params={{ id: store.id }} className="underline">
-                Volver al Catálogo
-              </Link>{" "}
-              deja el borrador guardado en este navegador.
-            </p>
-          </div>
+              </ul>
+            )}
+          </Card>
+          <Card title="Quién atiende" changeLabel="Cambiar" onChange={() => setOpen("staff")}>
+            <p className="font-medium">{staffText(draft.staff, names)}</p>
+          </Card>
+          <Card title="Dónde se atiende" changeLabel="Cambiar" onChange={() => setOpen("places")}>
+            <p className="font-medium">{placesText(draft.places as ServicePlace[])}</p>
+          </Card>
+          <Card title="Así lo ve tu clienta">
+            <ServicePreviewCard
+              look={{
+                name: draft.name,
+                price: cents != null ? money(cents, store.currency) : "",
+                duration: minutes != null ? durationText(minutes) : "",
+                description: draft.description,
+                photo: photos[0] ? (
+                  // biome-ignore lint/performance/noImgElement: copia local de la foto elegida
+                  <img src={photos[0].url} alt="" className="size-full object-cover" />
+                ) : null,
+                storeName: store.name,
+              }}
+              note="Con lo que hay escrito ahora. Aún es un borrador: no está en tu vitrina hasta que lo crees."
+            />
+          </Card>
         </div>
       </div>
+      <p className="text-sm text-muted-foreground">
+        <Link to="/s/$id/catalog" params={{ id: store.id }} className="underline">
+          Volver al Catálogo
+        </Link>{" "}
+        deja el borrador guardado en este navegador.
+      </p>
+      {open && open !== "photos" ? (
+        <ServiceDrawer
+          section={open}
+          service={{
+            name: draft.name,
+            description: draft.description,
+            listPriceCents: cents ?? 0,
+            durationMinutes: minutes ?? 0,
+            staff: draft.staff,
+            places: draft.places as ServicePlace[],
+          }}
+          attendants={attendants}
+          onSave={set}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
+      {open === "photos" ? (
+        <QueuedPhotosDrawer photos={photos} onChange={setPhotos} onClose={() => setOpen(null)} />
+      ) : null}
     </>
+  )
+}
+
+/** Las fotos de un servicio que todavía no existe: se ven aquí y se suben al crearlo. */
+function QueuedPhotosDrawer({
+  photos,
+  onChange,
+  onClose,
+}: {
+  photos: Queued[]
+  onChange: (next: Queued[]) => void
+  onClose: () => void
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const form = useAppForm({ defaultValues: {}, onSubmit: async () => onClose() })
+  const surface = useFormSurface(form)
+  return (
+    <FormDrawer
+      {...surface}
+      open
+      title={SECTION_TITLES.photos.title}
+      description={SECTION_TITLES.photos.description}
+      submitLabel="Listo"
+      onClose={onClose}
+    >
+      <div className="flex flex-col gap-4">
+        <input
+          ref={input}
+          type="file"
+          accept="image/*"
+          multiple
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])].filter(isImageFile)
+            e.target.value = ""
+            onChange([
+              ...photos,
+              ...files.slice(0, Math.max(0, MAX_PHOTOS - photos.length)).map((file) => ({
+                key: crypto.randomUUID(),
+                file,
+                url: URL.createObjectURL(file),
+              })),
+            ])
+          }}
+        />
+        <PhotoGrid aria-label="Fotos del servicio">
+          {photos.map((photo, index) => (
+            <div key={photo.key} className="flex flex-col gap-1">
+              <PhotoFrame cover={index === 0}>
+                {/* biome-ignore lint/performance/noImgElement: copia local de la foto elegida */}
+                <img src={photo.url} alt="" className="size-full object-cover" />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="secondary"
+                  aria-label="Quitar esta foto"
+                  className="absolute top-1 right-1 size-7 max-sm:size-11"
+                  onClick={() => onChange(photos.filter((p) => p.key !== photo.key))}
+                >
+                  <X aria-hidden />
+                </Button>
+              </PhotoFrame>
+              <span className="h-5" aria-hidden />
+            </div>
+          ))}
+          {photos.length < MAX_PHOTOS ? (
+            <AddTile label="Agregar fotos" onClick={() => input.current?.click()} />
+          ) : null}
+        </PhotoGrid>
+      </div>
+    </FormDrawer>
   )
 }

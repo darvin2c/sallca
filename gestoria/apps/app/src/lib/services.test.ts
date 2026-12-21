@@ -4,8 +4,10 @@ import { durationText, placesText, readMinutes, staffText } from "./services"
 describe("durationText", () => {
   it("dice minutos, horas o ambos", () => {
     expect(durationText(45)).toBe("45 min")
-    expect(durationText(60)).toBe("1 h")
-    expect(durationText(90)).toBe("1 h 30 min")
+    expect(durationText(60)).toBe("60 min")
+    expect(durationText(90)).toBe("90 min")
+    expect(durationText(120)).toBe("2 h")
+    expect(durationText(150)).toBe("2 h 30 min")
   })
 })
 

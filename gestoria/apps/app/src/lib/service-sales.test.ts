@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest"
-import { salesNoun } from "../orders"
 import { correctionsOf } from "../order/corrections"
+import { salesNoun } from "../orders"
 import { serviceSteps, stepLabel } from "./order-steps"
-import { appointmentParts, appointmentText, type OrderDetail, SERVICE_VIEWS, VIEWS, viewsOf } from "./orders"
+import {
+  appointmentParts,
+  appointmentText,
+  type OrderDetail,
+  SERVICE_VIEWS,
+  VIEWS,
+  viewsOf,
+} from "./orders"
 
 /** Ventas de una tienda de servicios: pestañas, columna «Cita», pasos y lo que se puede corregir. */
 const TZ = "America/Lima"

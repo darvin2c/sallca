@@ -22,6 +22,7 @@ import {
   storeHoliday,
   storeMember,
   storePaymentMethod,
+  type TeamHours,
 } from "@gestoria/db"
 import { and, asc, eq, gt, gte, inArray, lt, lte, ne, sql } from "drizzle-orm"
 import { z } from "zod"
@@ -85,8 +86,19 @@ export function stepMinutesOf(durationMinutes: number): number {
 const hhmm = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5))
 
 /** Las horas de un horario del equipo para Sofi, como las del recojo (rangos por días ISO 8601). */
-function openingOf(hours: { days: number[]; from: string; to: string } | null): OpeningHours[] {
-  return hours ? [{ days: hours.days, opens: hhmm(hours.from), closes: hhmm(hours.to) }] : []
+function openingOf(hours: TeamHours | null): OpeningHours[] {
+  if (!hours) return []
+  // Un rango por cada horario distinto: lunes a viernes de siempre, y el sábado corto aparte.
+  const out: OpeningHours[] = []
+  for (const day of [...hours.days].sort((a, b) => a - b)) {
+    const r = hours.byDay?.[String(day)] ?? hours
+    const opens = hhmm(r.from)
+    const closes = hhmm(r.to)
+    const same = out.find((o) => o.opens === opens && o.closes === closes)
+    if (same) same.days.push(day)
+    else out.push({ days: [day], opens, closes })
+  }
+  return out
 }
 
 interface Range {

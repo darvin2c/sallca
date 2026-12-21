@@ -28,7 +28,7 @@ import {
   dayOf,
 } from "./lib/appointments"
 import { serviceFollowText, serviceTaskOf } from "./lib/my-turn"
-import { placesText, type ServicePlace } from "./lib/services"
+import { durationText, placesText, type ServicePlace } from "./lib/services"
 import { money } from "./lib/store"
 import { useOrderDrawer } from "./order/drawer"
 import { Block, PathCells } from "./order/parts"
@@ -218,7 +218,7 @@ function useChatAppointment(orderId: string) {
             <div className="min-w-0 flex-1">
               <b className="block truncate">{a.serviceName}</b>
               <span className="text-xs text-muted-foreground">
-                {a.durationMinutes ? `${a.durationMinutes} min · ` : ""}
+                {a.durationMinutes ? `${durationText(a.durationMinutes)} · ` : ""}
                 {placesText([a.place as ServicePlace])}
               </span>
             </div>

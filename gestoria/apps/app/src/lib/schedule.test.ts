@@ -3,10 +3,17 @@ import {
   clockWords,
   daysWords,
   instantIn,
+  localOfWeek,
   openingWords,
   payTimingWords,
   percentProblem,
   rangeProblem,
+  rangesOfWeek,
+  rowWords,
+  splitDaysOf,
+  weekOfLocal,
+  weekOfRanges,
+  weekProblem,
   workWords,
 } from "./schedule"
 
@@ -53,5 +60,51 @@ describe("las palabras del horario", () => {
     // Lima va 5 horas detrás de UTC, sin horario de verano.
     expect(instantIn("2026-12-25", "13:00", "America/Lima")).toBe("2026-12-25T18:00:00.000Z")
     expect(instantIn("2026-12-25", "23:30", "America/Lima")).toBe("2026-12-26T04:30:00.000Z")
+  })
+})
+
+describe("el horario por día", () => {
+  const local = {
+    days: [1, 2, 3, 4, 5, 6],
+    from: "09:00",
+    to: "19:00",
+    byDay: { "6": { from: "09:00", to: "16:00" } },
+  }
+
+  it("la tabla muestra el sábado corto y el domingo cerrado", () => {
+    const week = weekOfLocal(local)
+    expect(week).toHaveLength(7)
+    expect(rowWords(week[5]!)).toBe("9:00 a. m. – 4:00 p. m.")
+    expect(rowWords(week[6]!)).toBe("Cerrado")
+    expect(openingWords(local)).toContain("Sábado, de 9:00 a. m. a 4:00 p. m.")
+  })
+
+  it("guardar la tabla devuelve el mismo horario, sin byDay si todo es igual", () => {
+    expect(localOfWeek(weekOfLocal(local))).toEqual(local)
+    const plain = { days: [1, 2, 3], from: "09:00", to: "18:00" }
+    expect(localOfWeek(weekOfLocal(plain))).toEqual(plain)
+  })
+
+  it("una persona: un rango por cada horario distinto y los días cerrados no entran", () => {
+    const ranges = rangesOfWeek(weekOfLocal(local))
+    expect(ranges).toEqual([
+      { days: [1, 2, 3, 4, 5], opens: 540, closes: 1140 },
+      { days: [6], opens: 540, closes: 960 },
+    ])
+    expect(weekOfRanges(ranges)[6]!.open).toBe(false)
+    expect(
+      splitDaysOf([
+        { days: [1], opens: 540, closes: 780 },
+        { days: [1], opens: 840, closes: 1080 },
+      ]),
+    ).toEqual([1])
+  })
+
+  it("pide al menos un día abierto y un cierre después de la apertura", () => {
+    expect(weekProblem(weekOfLocal(local))).toBeUndefined()
+    expect(weekProblem(weekOfLocal(local).map((r) => ({ ...r, open: false })))).toMatch(
+      /al menos un día/,
+    )
+    expect(weekProblem(weekOfLocal(local).map((r) => ({ ...r, from: "20:00" })))).toMatch(/después/)
   })
 })
