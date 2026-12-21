@@ -442,6 +442,8 @@ export async function showcaseIn(
     product: {
       id: row.id,
       name: row.name,
+      /** «service»: se agenda en lugar de comprarse; su enlace abre la reserva de la vitrina. */
+      kind: row.kind,
       category: row.category,
       /** La frase de venta, bajo el nombre (lienzo «La ficha que vende», D1). */
       tagline: row.tagline,
@@ -817,7 +819,13 @@ export async function publicCatalog(
   if (!found) return null
   const catalog = await catalogIn(ownerDb, storage, found.storeId, PUBLIC_LINK_SECONDS)
   if (catalog.store.pagesStale) onStalePages?.(found.storeId)
-  return catalog
+  // Una tienda de servicios se muestra como una forma de agendar (`storefront-booking.ts`); la de
+  // productos responde igual que siempre, sin esa clave.
+  const photos = new Map(catalog.products.map((p) => [p.id, p.photo]))
+  // Se carga aquí y no arriba: `appointments` y `orders` ya dependen de este archivo.
+  const { bookingIn } = await import("./storefront-booking.js")
+  const booking = await bookingIn(ownerDb, found.storeId, photos)
+  return booking ? { ...catalog, booking } : catalog
 }
 
 /**

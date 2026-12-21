@@ -2,6 +2,12 @@ import type { Context, Env, Hono } from "hono"
 import type { z } from "zod"
 import { clientIp, createRateLimit } from "./rate-limit.js"
 import {
+  bookFromCart,
+  bookingQuery,
+  cartBookingInput,
+  publicAvailability,
+} from "./storefront-booking.js"
+import {
   abandonCartOrder,
   CHAT_CART,
   cartAbandonInput,
@@ -61,6 +67,29 @@ export function registerStorefrontCartRoutes<E extends Env>(
       /^Bearer (\S+)$/.exec(c.req.header("authorization") ?? "")?.[1] ?? "",
     ] as const
 
+  // Las horas libres de un servicio (tienda de servicios): sin cuenta, sin caché.
+  app.use("/public/stores/:link/availability", async (c, next) => {
+    c.header("cache-control", "private, no-store")
+    c.header("referrer-policy", "no-referrer")
+    c.header("x-content-type-options", "nosniff")
+    c.header("x-robots-tag", "noindex, nofollow")
+    hold(
+      byIp.hit(clientIp(c.req.raw.headers, deps.storefrontKey)),
+      byStore.hit(c.req.param("link") ?? ""),
+    )
+    await next()
+  })
+  app.get("/public/stores/:link/availability", async (c) =>
+    c.json(
+      await publicAvailability(
+        deps.ownerDb,
+        c.req.param("link"),
+        bookingQuery.parse(c.req.query()),
+        deps.now?.(),
+      ),
+    ),
+  )
+
   const base = "/public/stores/:link/carts"
   app.use(`${base}/*`, async (c, next) => {
     c.header("cache-control", "private, no-store")
@@ -99,6 +128,17 @@ export function registerStorefrontCartRoutes<E extends Env>(
     // Con la sesión del chat, el tope es de esa sesión, no de todas.
     hold(ordersByCart.hit(chat ? hashOf(key) : cartId), ordersByStore.hit(link))
     const result = await orderCart(deps, link, cartId, key, input)
+    return c.json(result, result.created ? 201 : 200)
+  })
+  // Agendar una cita: como pedir, con su tope por carrito y por tienda (cada una separa una hora).
+  app.post(`${base}/:cartId/appointments`, async (c) => {
+    const input = await bodyOf(c, cartBookingInput)
+    const [link, cartId, key] = of(c)
+    const chat = cartId === CHAT_CART
+    if (!LINK.test(link) || !(chat || UUID.test(cartId)))
+      throw new StoreError(404, "NOT_FOUND", "No encontramos esa cita.")
+    hold(ordersByCart.hit(chat ? hashOf(key) : cartId), ordersByStore.hit(link))
+    const result = await bookFromCart(deps, link, cartId, key, input)
     return c.json(result, result.created ? 201 : 200)
   })
   app.post(`${base}/:cartId/abandon`, async (c) =>
