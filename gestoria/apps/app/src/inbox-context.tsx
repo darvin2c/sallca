@@ -30,8 +30,9 @@ import {
   PanelItem,
   type PanelView,
 } from "./inbox-panel"
-import { COMPARE, REPEAT, SELL } from "./lib/action-words"
+import { APPOINTMENT_WORDS, COMPARE, REPEAT, SELL } from "./lib/action-words"
 import { api } from "./lib/api"
+import { isServices } from "./lib/appointments"
 import {
   addressParts,
   CUSTOMER_KEY,
@@ -139,6 +140,7 @@ function CustomerFicha({
   windowText: string | null
 }) {
   const { store } = useStoreContext()
+  const services = isServices(store)
   const drawer = useOrderDrawer()
   const queryClient = useQueryClient()
   // Al crear el pedido se abre su cajón, en la Bandeja, y el chat lo muestra en «Pedidos»; si se une
@@ -174,7 +176,7 @@ function CustomerFicha({
   const zone = c.addresses[0]?.zone ?? profile?.facts.district?.value ?? null
 
   const titles: Record<PanelView, string> = {
-    orders: "Pedidos",
+    orders: services ? "Ventas" : "Pedidos",
     known: "Lo que sabemos",
     argos: "Lo que Argos sabe y calcula",
     purchases: "Todas sus compras",
@@ -284,12 +286,18 @@ function CustomerFicha({
 
       <dl className="grid grid-cols-2 gap-2">
         {/* Sus pedidos, también los por pagar; su grupo cuenta solo los pagados. */}
-        <Figure label="Pedidos">
-          {c.purchases ? plural(c.purchases, "pedido", "pedidos") : "Ninguno"}
+        <Figure label={services ? "Ventas" : "Pedidos"}>
+          {!c.purchases
+            ? services
+              ? "Ninguna"
+              : "Ninguno"
+            : services
+              ? plural(c.purchases, "venta", "ventas")
+              : plural(c.purchases, "pedido", "pedidos")}
         </Figure>
         <Figure label="Debe" tone={c.dueCents > 0 ? "warning" : undefined}>
           {c.dueCents > 0
-            ? `${money(c.dueCents, store.currency)}${c.dueOnDelivery ? " al entregar" : ""}`
+            ? `${money(c.dueCents, store.currency)}${c.dueOnDelivery ? (services ? " en el local" : " al entregar") : ""}`
             : "Nada"}
         </Figure>
       </dl>
@@ -323,8 +331,8 @@ function CustomerFicha({
           panel={panel}
           view="orders"
           icon={Package}
-          title="Pedidos"
-          summary={`${inCourse.length ? `${inCourse.length} en curso` : "Ninguno en curso"} · ${
+          title={titles.orders}
+          summary={`${inCourse.length ? `${inCourse.length} en curso` : services ? "Ninguna en curso" : "Ninguno en curso"} · ${
             c.dueCents > 0 ? `debe ${money(c.dueCents, store.currency)}` : "no debe nada"
           }`}
         />
@@ -358,7 +366,9 @@ function CustomerFicha({
               ? "Todavía ninguna"
               : computed && computed.ordersCount > 0
                 ? `${plural(computed.ordersCount, "compra", "compras")} · ${money(computed.totalCents, store.currency)}`
-                : plural(c.orders.length, "pedido", "pedidos")
+                : services
+                  ? plural(c.orders.length, "venta", "ventas")
+                  : plural(c.orders.length, "pedido", "pedidos")
           }
         />
         {profile ? (
@@ -402,9 +412,9 @@ function CustomerFicha({
           onClick={sheets.newOrder}
         >
           <Plus aria-hidden />
-          {SELL}
+          {services ? APPOINTMENT_WORDS.book.name : SELL}
         </Button>
-        {c.repeat ? (
+        {c.repeat && !services ? (
           <Button
             variant="outline"
             size="sm"

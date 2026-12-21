@@ -1384,9 +1384,11 @@ function ActionSheet({
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium">
-          Pedido {order.number} · {order.customerName}
+          {order.service ? "Venta" : "Pedido"} {order.number} · {order.customerName}
         </span>
-        <span className="text-xs text-muted-foreground">Ver el pedido</span>
+        <span className="text-xs text-muted-foreground">
+          {order.service ? "Ver la venta" : "Ver el pedido"}
+        </span>
       </span>
       <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </button>

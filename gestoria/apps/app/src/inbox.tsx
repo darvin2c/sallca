@@ -1,13 +1,13 @@
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   Avatar,
   AvatarBadge,
   AvatarFallback,
   Button,
   cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
@@ -52,6 +52,7 @@ import {
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { orderChannelOf } from "./customer-sections"
 import { StorePending, useStorePending } from "./home"
+import { AppointmentColumn, AppointmentSheet, BookColumn } from "./inbox-appointment"
 import { AnnotateCartContext, CartCaja, type CartToAnnotate } from "./inbox-cart"
 import {
   ChannelIcon,
@@ -64,8 +65,6 @@ import {
   untilWords,
   whenShort,
 } from "./inbox-chat"
-import { AppointmentColumn, AppointmentSheet, BookColumn } from "./inbox-appointment"
-import { isServices } from "./lib/appointments"
 import { OrderPanelColumn, OrderSheet } from "./inbox-order"
 import { type PanelRequest, ReviewPaymentContext } from "./inbox-panel"
 import {
@@ -81,6 +80,7 @@ import { CustomerPanel } from "./inbox-side"
 import { messageDomId, PaymentBesideContext, Thread, type ThreadMark } from "./inbox-thread"
 import { actionName, CHAT_SHORTCUTS, SELL } from "./lib/action-words"
 import { api } from "./lib/api"
+import { isServices } from "./lib/appointments"
 import { dispatchSearch } from "./lib/dispatch"
 import { fillHeight } from "./lib/fill-height"
 import { taskOf } from "./lib/my-turn"
@@ -703,7 +703,7 @@ function Inbox() {
             <InputGroupInput
               type="search"
               aria-label="Buscar chats"
-              placeholder="Buscar cliente o pedido"
+              placeholder={services ? "Buscar cliente o venta" : "Buscar cliente o pedido"}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -861,7 +861,7 @@ function Inbox() {
             }
           >
             <ChevronLeft aria-hidden />
-            Volver a {backTo.name}
+            Volver a {services && raw.from === "orders" ? "Ventas" : backTo.name}
             {backWords ? (
               <span className="font-normal text-muted-foreground"> · {backWords}</span>
             ) : null}

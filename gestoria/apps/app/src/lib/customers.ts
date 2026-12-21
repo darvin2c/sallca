@@ -483,10 +483,11 @@ export function purchasesText(
 export function owedText(
   owed: { dueCents: number; dueOnDelivery: boolean },
   currency: string,
+  services = false,
 ): string | null {
   if (owed.dueCents <= 0) return null
   const amount = `Debe ${money(owed.dueCents, currency)}`
-  return owed.dueOnDelivery ? `${amount} · contra entrega` : amount
+  return owed.dueOnDelivery ? `${amount} · ${services ? "en el local" : "contra entrega"}` : amount
 }
 
 /** «clienta desde oct 2026» */

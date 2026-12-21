@@ -6,7 +6,6 @@ import { Link2, Package } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { BookCard } from "./inbox-appointment"
 import type { Chat } from "./inbox-chat"
-import { isServices } from "./lib/appointments"
 import { CustomerContext } from "./inbox-context"
 import {
   NowSection,
@@ -17,6 +16,7 @@ import {
   usePanelView,
 } from "./inbox-panel"
 import { api } from "./lib/api"
+import { isServices } from "./lib/appointments"
 import type { CustomerList } from "./lib/customers"
 import { dayName, storeToday } from "./lib/orders"
 import type { ConversationView } from "./lib/sofi"
@@ -105,7 +105,7 @@ function PanelBody({
   )
   // El chat solo, sin ficha (o mientras llega): sus pedidos y nada más.
   const chatOnly = panel.view ? (
-    <PanelDetail panel={panel} title="Pedidos">
+    <PanelDetail panel={panel} title={isServices(store) ? "Ventas" : "Pedidos"}>
       <OrdersView panel={panel} chat={orderChat} chatOrders={orders} others={[]} />
     </PanelDetail>
   ) : (
@@ -125,11 +125,13 @@ function PanelBody({
           panel={panel}
           view="orders"
           icon={Package}
-          title="Pedidos"
+          title={isServices(store) ? "Ventas" : "Pedidos"}
           summary={
             orders.length
               ? `${orders.filter((o) => o.state !== "delivered" && o.state !== "cancelled").length} en curso`
-              : "Todavía no hay pedidos en este chat"
+              : isServices(store)
+                ? "Todavía no hay ventas en este chat"
+                : "Todavía no hay pedidos en este chat"
           }
         />
       </ul>

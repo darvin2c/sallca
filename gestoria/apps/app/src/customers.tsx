@@ -42,8 +42,9 @@ import {
   useCustomerSheets,
   WhatWeKnow,
 } from "./customer-sections"
-import { COMPARE, REPEAT, SELL, WRITE_WHATSAPP } from "./lib/action-words"
+import { APPOINTMENT_WORDS, COMPARE, REPEAT, SELL, WRITE_WHATSAPP } from "./lib/action-words"
 import { api } from "./lib/api"
+import { isServices } from "./lib/appointments"
 import { backToList, FROM_LIST } from "./lib/back-to-list"
 import {
   CUSTOMER_KEY,
@@ -192,7 +193,7 @@ export function CustomersIndex() {
         meta: { view: { role: "title" } },
         cell: ({ row }) => {
           const c = row.original
-          const owes = owedText(c, store.currency)
+          const owes = owedText(c, store.currency, isServices(store))
           const line = lineOf(c)
           return (
             <span className="flex min-w-0 items-center gap-3">
@@ -703,9 +704,11 @@ function CustomerCard({ customer }: { customer: CustomerDetail }) {
   const contact = contactOf(customer)
   const computed = customer.computed ?? null
   const campaigns = customer.campaigns ?? null
+  // En una tienda de servicios no hay caja de «Vender»: se agenda una cita.
+  const repeat = customer.repeat && !isServices(store)
   const order = {
-    label: customer.repeat ? REPEAT : SELL,
-    icon: customer.repeat ? <Repeat aria-hidden /> : <Plus aria-hidden />,
+    label: isServices(store) ? APPOINTMENT_WORDS.book.name : repeat ? REPEAT : SELL,
+    icon: repeat ? <Repeat aria-hidden /> : <Plus aria-hidden />,
     onClick: sheets.order,
   }
 

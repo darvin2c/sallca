@@ -62,7 +62,8 @@ export function BookDrawer({
   const methods = payments.filter((m) => m.isActive)
   const form = useAppForm({
     defaultValues: {
-      productId: initial?.productId ?? "",
+      // Con el primero puesto, a la vista: así las horas libres se ven de entrada.
+      productId: initial?.productId ?? services.data?.[0]?.id ?? "",
       day: initial?.startsAt ? dayOf(initial.startsAt, store.timeZone) : storeToday(store.timeZone),
       staffUserId: initial?.staffUserId ?? "",
       startsAt: initial?.startsAt ?? "",
@@ -75,7 +76,7 @@ export function BookDrawer({
     validators: {
       onSubmit: ({ value }) => {
         const fields: Record<string, string> = {}
-        if (!value.productId && !initialService) fields.productId = "Elige el servicio"
+        if (!value.productId) fields.productId = "Elige el servicio"
         if (!value.startsAt) fields.startsAt = "Elige la hora"
         if (!value.customerId && !value.customerName.trim())
           fields.customerName = "Escribe el nombre de la clienta"
@@ -83,13 +84,12 @@ export function BookDrawer({
       },
     },
     onSubmit: async ({ value }) => {
-      const productId = value.productId || initialService
       const booked = await api<{ appointment: AppointmentDetail }>(
         `/api/stores/${store.id}/appointments`,
         {
           method: "POST",
           body: {
-            productId,
+            productId: value.productId,
             startsAt: new Date(value.startsAt).toISOString(),
             staffUserId: value.staffUserId || null,
             outsideHours: isOutside(slots, value.startsAt),
@@ -112,9 +112,7 @@ export function BookDrawer({
   const surface = useFormSurface(form)
   const values = useStore(form.store, (s) => s.values)
   const list = services.data ?? []
-  // Sin elegir, el primero: así las horas libres se ven de entrada.
-  const initialService = initial?.productId ?? list[0]?.id ?? ""
-  const productId = values.productId || initialService
+  const { productId } = values
   const service = list.find((s) => s.id === productId)
   const free = useFreeDay(productId || null, values.day, values.staffUserId || null)
   const day = free.data?.days[0]
