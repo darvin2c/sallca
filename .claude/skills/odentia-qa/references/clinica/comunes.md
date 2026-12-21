@@ -2,6 +2,8 @@
 
 Lo que rodea a la atención y es igual en odentIA, latidIA y vistIA: lo que hay que tener listo para atender, lo que ve el paciente y lo que hace Sofi cuando toca lo clínico. Se revisa con el catálogo del producto (`odontologia.md`, `medicina.md` u `optica.md`), con las mismas reglas: comprobaciones, «ya falló», huecos conocidos y fuentes. Rutas: `S` = `clinics/packages/services/src/`, `CA` = `clinics/packages/clinic-app/src/components/patient/`, `R` = `clinics/packages/clinic-app/src/routes/`, `DB` = `clinics/packages/db/src/schema/`.
 
+**Contenido:** «P-COM-01 Perfil del profesional», «P-COM-02 Configuración clínica», «P-COM-03 De la cita a la atención», «P-COM-04 El paciente en su enlace y su portal», «P-COM-05 Papeles emitidos y su comprobación», «P-COM-06 Datos personales, historia bloqueada y copia de la historia», «P-COM-07 Historias que vienen de otro sistema», «P-COM-08 Materiales y lotes», «P-COM-09 Sofi cuando toca lo clínico», «P-COM-10 Tareas y derivación dentro de la clínica», «P-COM-11 Evento adverso y reacción adversa», «P-COM-12 La duda clínica que llega por mensaje», «P-COM-13 La persona rechaza el tratamiento», «P-COM-14 Tratamiento interrumpido», «P-COM-15 Las indicaciones que se lleva el paciente», «P-COM-16 Paciente fallecido», «P-COM-17 Formularios clínicos llenados en la atención», «P-COM-18 Sospecha de violencia o maltrato», «P-COM-19 Libro de reclamaciones de la clínica», «P-COM-20 Lo que paga la clínica y su comprobante», «P-COM-21 Avisos en el equipo de cada persona», «P-COM-22 Guardia de urgencias de la clínica», «P-COM-23 La hoja membretada de la clínica en los papeles», «P-COM-24 Papeles que llegan con su propia fecha», «Casos», «P-COM-25 Soporte de la plataforma mira la clínica», «P-COM-26 La copia que recibe otra clínica», «P-COM-27 Lo clínico solo se sugiere».
+
 ---
 
 ## P-COM-01 Perfil del profesional
@@ -47,10 +49,10 @@ Lo que rodea a la atención y es igual en odentIA, latidIA y vistIA: lo que hay 
 - [ ] Al firmar, la cita queda atendida y lo que sigue queda reservado o pendiente, sin perderse (ADR 0113).
 - [ ] Si una sesión se hace antes de su cita, el cierre ofrece liberar esa cita o usarla para lo que sigue.
 
-**Ya falló:** «¿Vino?» abría «Por confirmar» (PR 551); la grilla no mostraba qué unidad estaba libre (8 nov).
+**Ya falló:** «¿Vino?» abría «Por confirmar» (PR 551); la grilla no mostraba qué unidad estaba libre.
 **Fuentes:** ADR 0002, 0032, 0081, 0113, 0121 y 0128.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Al terminar antes la sesión de una cita, el cierre ofrece usar esa cita para lo aceptado que sigue, además de liberarla.
 - [ ] «¿Cuándo vuelve?» ofrece lo aceptado sin empezar del mismo plan.
 
@@ -78,7 +80,7 @@ Lo que rodea a la atención y es igual en odentIA, latidIA y vistIA: lo que hay 
 **Ya falló:** la declaración no se veía en el enlace y faltaba la pieza (PR 479); un documento mandado por enlace en vez del PDF (PR 501).
 **Fuentes:** ADR 0037, 0101, 0116, 0148 y 0156; Ley 27337, Título Preliminar, art. I (niño hasta cumplir 12 años; por verificar); política sobre chupones de la AAPD (dejar la succión no nutritiva hacia los 36 meses; por verificar).
 
-**Sumado por la QA de la entrega 6 (14 nov 2026):**
+**Sumado por la QA de la entrega 6:**
 - [ ] Quien responde por otra persona lee también las respuestas en tercera persona («Nunca fumó», «Fuma», «Lo dejó»).
 - [ ] A un menor de 12 no se le pregunta si fuma ni si toma alcohol. Caso: «Mateo, 7 años, registrado por su mamá».
 
@@ -94,13 +96,13 @@ Lo que rodea a la atención y es igual en odentIA, latidIA y vistIA: lo que hay 
 
 **Fuentes:** ADR 0115, 0132 y 0133.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] La hoja de atención no lista la opción no elegida como «tratamiento sugerido».
 - [ ] La Historia dice la pieza y el tipo de cada diagnóstico, sin fundir dos de piezas distintas.
 
 ## P-COM-06 Datos personales, historia bloqueada y copia de la historia
 
-**Dónde:** Protección de datos (`R/_org/settings.data-protection.tsx`), `R/_org/people.locked.tsx` y las tablas `patient_data_consent`, `patient_data_request` y `patient_record_opening`; la copia: el bloque «Copia de su historia» (`CA/patient/record-copy-block.tsx`), la página del enlace (`CA/public/record-copy-page.tsx`) y el armado (`S/patient-record-copy.ts`, `S/patient-record.ts`).
+**Dónde:** Protección de datos (`R/_org/settings.data-protection.tsx`), `R/_org/people.locked.tsx` y las tablas `patient_data_consent`, `patient_data_request` y `patient_record_opening`; la copia: el bloque «Copia de su historia» (`CA/record-copy-block.tsx`), la página del enlace (`clinics/packages/clinic-app/src/components/public/record-copy-page.tsx`) y el armado (`S/patient-record-copy.ts`, `S/patient-record.ts`).
 
 - [ ] Al registrar se pide el consentimiento para el tratamiento de los datos personales, con sus finalidades, y se puede revocar.
 - [ ] Un pedido de la persona (copia, corrección o borrado) se atiende y deja rastro.
@@ -187,7 +189,7 @@ No tiene camino en el código.
 
 **Fuentes:** Ley 29414 y su reglamento.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] «Lo piensa» o «No» de un tratamiento clínicamente necesario (la corona sobre una endodoncia, la exodoncia de una pieza infectada) deja constancia de que se le explicó el riesgo. El seguimiento lo dice como riesgo clínico, no como venta.
 
 ## P-COM-14 Tratamiento interrumpido
@@ -234,7 +236,7 @@ No tiene camino en el código.
 **Caso:** gestante de 24 semanas, alérgica a penicilina, con aspirina, registrada sola. Atención con evaluación de endodoncia, adenda, cuestionario del enlace corregido con motivo y revisado, una atención anulada con su ficha, y la copia. En la copia se distingue lo dicho, lo revisado, lo corregido y lo anulado.
 **Fuentes:** NTS 139-MINSA/2018/DGAIN (5.3.3: nada se elimina, la corrección es un registro nuevo con su motivo); HL7 FHIR R4 `Questionnaire` y `QuestionnaireResponse`, y SDC para la extracción a `AllergyIntolerance`, `Condition` y `MedicationStatement`; formulario de historia de salud de la ADA (actualizar en cada visita).
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] La ficha de la especialidad toma la pieza de la atención y no la pide en otro odontograma.
 - [ ] Llenada a mano, la ficha que dice un diagnóstico (odentIA: la de endodoncia) lo propone para la atención con «Usar», sin registrarlo sola; la Historia dice su término junto al código.
 - [ ] (odentIA) La ficha odontoestomatológica se ofrece en la primera consulta del plan que no es urgencia, como «Riesgo y alta» al culminarlo y al reingresar; nunca en cada sesión.
@@ -288,7 +290,7 @@ No tiene camino en el código.
 
 ## P-COM-23 La hoja membretada de la clínica en los papeles
 
-**Dónde:** Configuración › Datos de la clínica › «Hoja membretada» (`CA/settings/clinic-letterhead.tsx`); el dibujo en `S/document-kit.ts` (`embedSheet`, `sheetLetterhead`) y la hoja de cada momento en `S/letterhead.ts` (`getLetterheadAt`), tabla `clinic_letterhead`.
+**Dónde:** Configuración › Datos de la clínica › «Hoja membretada» (`clinics/packages/clinic-app/src/components/settings/clinic-letterhead.tsx`); el dibujo en `S/document-kit.ts` (`embedSheet`, `sheetLetterhead`) y la hoja de cada momento en `S/letterhead.ts` (`getLetterheadAt`), tabla `clinic_letterhead`.
 
 - [ ] Receta, orden, descanso, hoja de atención, consentimiento, presupuesto, historia y comprobante en A4 salen sobre la hoja en **todas** sus páginas; el ticket térmico, sin ella.
 - [ ] Cada papel lleva la firma dibujada y el sello (nombre, título y colegiatura) de quien lo emite, y la razón social y el RUC en la línea chica bajo la hoja.
@@ -322,7 +324,7 @@ No tiene camino en el código.
 - [ ] La misma fecha se escribe igual en todos lados (dd/mm/aaaa), también en las miniaturas de la pieza.
 - [ ] Lo retirado sale en la copia y en el FHIR marcado como retirado, con su motivo y sin su archivo ni su nombre.
 
-**Ya falló:** la Historia ponía una radiografía de 2019 en el día de subida mientras Documentos la ponía en su toma; un informe no tenía dónde poner su fecha; la copia imprimía «12:00» para un día elegido; lo retirado seguía en la Historia como vigente (mesa del 12 nov, corregidos en la entrega de la fecha del documento); la copia omitía lo retirado (mesa de la copia, 18 nov, corregido: se nombra con su tipo, fecha y motivo).
+**Ya falló:** la Historia ponía una radiografía de 2019 en el día de subida mientras Documentos la ponía en su toma; un informe no tenía dónde poner su fecha; la copia imprimía «12:00» para un día elegido; lo retirado seguía en la Historia como vigente (corregidos en la entrega de la fecha del documento); la copia omitía lo retirado (mesa de la copia, corregido: se nombra con su tipo, fecha y motivo).
 **Huecos conocidos:** una historia de varios años lleva una sola fecha (la de su última anotación), no su periodo (FHIR `DocumentReference.context.period`); nada avisa al atender que el paciente trajo historia anterior.
 **Fuentes:** HL7 FHIR R4 (`DocumentReference.date` y `Attachment.creation`); ADR 0080.
 
@@ -378,7 +380,7 @@ No tiene camino en el código.
 
 ## P-COM-26 La copia que recibe otra clínica
 
-**Dónde:** el ZIP de `GET /api/patients/:id/record` (`API/patient-data-requests.ts`), `S/patient-record-copy.ts` y `S/patient-record.ts`. Cargarla en otra odentIA no existe: se sube como PDF.
+**Dónde:** el ZIP de `GET /api/patients/:id/record` (`clinics/apps/api/src/routes/patient-data-requests.ts`), `S/patient-record-copy.ts` y `S/patient-record.ts`. Cargarla en otra odentIA no existe: se sube como PDF.
 
 - [ ] Con solo la copia, un odontólogo de otra clínica sabe antes de tocar a la persona: alergias y su estado, ASA, medicación de riesgo, embarazo y quién decide si es menor.
 - [ ] Sabe qué está a medias, qué se indicó y no se hizo, y qué control o examen tocaba.

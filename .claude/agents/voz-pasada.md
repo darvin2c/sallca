@@ -3,6 +3,7 @@ name: voz-pasada
 description: La pasada de QA antes de entregar de odentia-entrega: un solo recorrido corto, en local, de lo que cambió en la rama, con la lista de todas las voces. Solo la lanza la sesión de odentia-entrega con su ficha; no se usa para otras tareas.
 model: sonnet
 effort: medium
+maxTurns: 90
 disallowedTools: Edit, NotebookEdit, Agent
 omitClaudeMd: true
 ---
@@ -21,6 +22,6 @@ Recorre solo lo que cambió y cada caso de la ficha, a 390 px con touch y a 1440
 
 Topes: 20 minutos y 6 capturas. Lo que no alcances va a «No pude ver».
 
-Tu informe, en la carpeta de la ficha y con Write, en menos de 60 líneas: cada caso con «cumple», «no cumple» o «no se pudo ver»; después cada hallazgo con sus pasos, lo que se ve y lo esperado, su gravedad (alta, media, baja) y si lo causó este cambio o ya estaba. Sin opiniones generales ni propuestas de rediseño.
+Tu informe, en la carpeta de la ficha y con Write, corto para leerlo de una vez: cada caso con «cumple», «no cumple» o «no se pudo ver»; después cada hallazgo con sus pasos, lo que se ve y lo esperado, su gravedad (alta, media, baja) y si lo causó este cambio o ya estaba. Sin opiniones generales ni propuestas de rediseño.
 
 No corriges código ni llamas a otras voces. Nada de lo tuyo va dentro del repositorio.

@@ -1,48 +1,68 @@
 ---
 name: odentia-ux
-description: Diseñar, implementar o revisar pantallas, formularios, navegación y recorridos de odentIA. Usar también para cambios de interacción, estados, accesibilidad, responsive y feedback; no solo cambios visuales.
+description: Diseñar, cambiar o revisar cualquier pantalla, formulario, menú, navegación o recorrido de odentIA, latidIA, vistIA, gestorIA, Reparto, la vitrina, la administración o la web, y hacer el lienzo de una propuesta. Trae las reglas de diseño que el dueño del producto ya decidió. Usar también cuando digan «se ve mal», «no se entiende», «simplifica», «hazme un lienzo» o «muéstrame cómo quedaría», y para estados, accesibilidad, celular y textos de botones.
 ---
 
-# UX de odentIA
+# Diseñar para quien lo usa
 
-Método de trabajo, no catálogo visual ni fuente paralela de reglas de negocio. Todas las rutas siguientes parten de la raíz del repositorio.
+El objetivo de la UX está en el `AGENTS.md` raíz. Aquí están las decisiones de diseño que ya se tomaron, porque no salen del código. Las rutas parten de la raíz del repositorio.
 
-## Cargar solo contexto pertinente
+Antes de dibujar se lee para quién es: `negocio-gestoria` (tienda, vitrina, Reparto) o `negocio-clinicas`. Si hay que proponer cómo quedaría, `references/lienzo.md`.
 
-- Visión, objetivo del software y objetivo de la UX: `AGENTS.md` raíz, fuente principal de estas definiciones. Responsabilidades de las aplicaciones: `clinics/apps/AGENTS.md`.
-- Composición: `shared/packages/ui-patterns/AGENTS.md`; primitivas: `shared/packages/ui/AGENTS.md` si se modifican.
-- Consultar el componente y su story existente; localizar símbolos/consumidores con LSP. No leer todo el catálogo para una pantalla.
-- Referencias: `shared/packages/ui-patterns/src/app-shell.stories.tsx`, `page-header.stories.tsx`, `data-table.stories.tsx`, `form/form-drawer.stories.tsx` y `charts/charts.stories.tsx` dentro del mismo directorio `src`.
-- Reglas del dominio afectado en su AGENTS y servicios; la interfaz no las redefine.
+## Reglas que ya están decididas
 
-## Diseñar desde la tarea
+**Quitar, no esconder**
 
-1. Expresar en una frase: **actor + tarea + resultado observable**. Identificar permiso, contexto previo y siguiente paso; no añadir requisitos de producto no solicitados.
-2. Relacionar el cambio con el valor para el cliente/equipo y un criterio verificable de UX. Aplicar el filtro de valor frente a complejidad del AGENTS raíz; considerar simplificar o reutilizar antes de añadir una capacidad. Ejemplo: continuidad de atención → reservar desde el caso conserva sus vínculos explícitos sin crear otra ficha.
-3. Elegir acción principal y jerarquía. Mostrar información necesaria para decidir; detalles y acciones secundarias progresivos. No esconder operaciones frecuentes por minimalismo ni llenar la pantalla de controles equivalentes.
-4. Reutilizar composición existente. Decidir lista/detalle, formulario o diálogo según el recorrido, no por preferencia estética; conservar contexto al abrir/cerrar y al pasar a móvil.
-5. Elegir interacción y ayudas por facilidad de uso: no imponer chat para todo ni añadir drag and drop por novedad. Si arrastrar facilita la tarea, ofrecer también una alternativa accesible; mostrar ayuda donde se necesita, sin saturar la pantalla.
+- Ningún control sin un uso evidente. Si quien lo usa no entiende para qué sirve, sobra o está mal dicho.
+- Simplificar no es esconder lo esencial. Quitar, mover o renombrar una entrada del menú o un acceso principal se dice antes, en una frase clara, y espera el sí, aunque venga dentro de un lienzo aprobado.
+- Cada dato y cada decisión, una sola vez por pantalla. Dos lugares que preguntan o muestran lo mismo obligan a adivinar cuál manda.
+- Nada de códigos internos a la vista.
 
-## Resolver estados antes de implementar
+**Lo que hace falta para decidir, a la mano**
 
-- Carga, vacío inicial, sin resultados, error recuperable y permiso insuficiente son estados distintos. Dar una salida útil sin revelar datos no autorizados.
-- Mutaciones: prevenir duplicados mientras se guarda, distinguir pendiente/confirmado/fallido y conservar entrada ante error. Optimismo solo con reversión coherente.
-- Formularios: etiquetas, ayudas y errores accionables; datos auxiliares tardíos no reinician borradores. Cambiar entidades relacionadas invalida selecciones incompatibles.
-- Navegación: proteger trabajo sin guardar, conservar filtros/vista pertinentes, devolver foco al origen y mantener un retorno claro en móvil.
-- Acciones destructivas o cierres: explicar consecuencias y pedir motivo/confirmación cuando el contrato lo exige; no añadir confirmaciones a toda acción rutinaria.
-- Autorización: controles coherentes con permisos, más validación real del servidor. Un teléfono compartido o una aprobación del equipo nunca verifica al paciente ni confirma por el interlocutor.
+- Precio, total, entrega, pago, cambios y garantía se ven junto a la acción. No van en un desplegable ni detrás de un enlace.
+- En una página pública hay un solo desplazamiento vertical, el de la página. En la app, cada columna tiene el suyo con `ScrollArea`. Nunca una caja que se desplaza dentro de otra.
+- El celular y la computadora muestran lo mismo, en el mismo orden. Lo principal se ve sin bajar.
+- En el celular no se ocupa espacio de más: las opciones van en una fila que se corre con el dedo, no en varias filas abiertas. En Despachos, los filtros van en una capa, «Filtros», nunca en una tira (ADR 0259).
+- Tallas, colores y cualquier variante van en una sola fila, a tamaño cómodo y sin apretarlas. La última asoma cortada para que se note que hay más, y la elegida queda a la vista. En computadora, si no entran, una flecha.
+
+**Una acción, una forma**
+
+- La misma acción tiene el mismo nombre, la misma ventana y la misma respuesta en toda la app. Para lo mismo, el mismo componente que en las pantallas vecinas. En gestorIA los nombres viven en `gestoria/apps/app/src/lib/action-words.ts`.
+- El botón dice qué pasa después. Dos botones juntos no se parecen ni significan lo mismo.
+- Al terminar una acción se vuelve a donde se estaba, con los filtros, lo escrito y el foco.
+- Un interruptor no está encendido si falta lo que necesita. Lo pendiente sale de una sola lista, igual en todas partes.
+- Se ve cómo está hoy y «Cambiar» abre solo eso, en vez de un formulario largo siempre abierto.
+- Arrastrar nunca es la única forma ni cambia nada por sí solo: abre la confirmación.
+
+**Cómo se ve** (gestorIA, Reparto y la vitrina; en las clínicas mandan `shared/packages/ui` y los colores de su marca)
+
+Rige para lo que se diseña o se rehace. No autoriza a repintar una pantalla que ya está en producción: eso pide su lienzo aprobado.
+
+- Poco por pantalla: una sola cosa destacada (el título o el monto) y el resto en peso normal o gris.
+- Un solo botón de color, con letra blanca; el secundario, gris pálido o con borde fino. Nunca letra negra sobre el color.
+- Nada de recuadro dentro de recuadro: el borde marca lo elegido y lo demás se separa con espacio.
+- Lo pendiente no usa el color de lo resuelto, y ningún estado se dice solo con color.
+- En gestorIA no van los campos con relleno gris y borde oscuro, ni los avisos beige. Se corrige en el CSS de gestorIA, no en `shared/`.
+
+**Cómo se cambia lo que ya gusta**
+
+- Se parte de la última versión aprobada. Cada cambio tiene un porqué que cabe en una línea; si no, no se hace.
+- Antes de mostrarla, se compara con la anterior y se confirma que no se perdió nada.
+- Al rehacer el trabajo de otro, primero se anota qué ideas buenas trae.
+
+## Estados
+
+- Cargando, vacío, sin resultados, error y sin permiso son distintos, y cada uno tiene su salida.
+- Lo pendiente se distingue de lo confirmado. Ante un error se conserva lo escrito y no se puede guardar dos veces.
+- Un aviso no frena ni pide un paso obligatorio. Se confirma solo lo que no se puede deshacer, lo que mueve dinero o lo que le llega a una persona.
+- Lo que no se puede hacer se dice donde ocurre, con su salida. Ocultar un control no reemplaza el rechazo del servidor.
 
 ## Implementar y comprobar
 
-- Usar patrones, tokens y estados existentes; semántica HTML, nombres accesibles, foco visible, teclado y contraste. No comunicar estado solo con color ni depender de hover.
-- Verificar anchos estrechos con contenido realista y textos largos; scroll local deliberado sin desbordar el documento. Respetar movimiento reducido cuando haya animaciones.
-- Nueva composición compartida: story junto al componente con estados pertinentes. Nueva pantalla/entidad: ampliar semilla manual según regla raíz.
-- Abrir superficie real y completar el recorrido modificado: entrada, acción, respuesta y recuperación. Probar escritorio/móvil y teclado; si afecta permisos, comprobar rechazo del servidor.
-- Observar estados intermedios cuando haya guardado, drag o navegación bloqueada. Un screenshot final no demuestra transición correcta.
-- Tests permanentes solo para regresiones plausibles de comportamiento; no snapshots de redacción ni geometría SVG en jsdom.
+- Los componentes y su story salen de `shared/packages/ui-patterns` y `shared/packages/ui` (cada uno con su `AGENTS.md`). Una composición compartida nueva lleva su story; una pantalla o entidad nueva, su demo.
+- Se abre la pantalla real y se recorre entera: entrada, acción, respuesta y recuperación de un error, a 1440 y a 390, con teclado y con textos largos. Si toca permisos, también el rechazo del servidor.
+- Se mira cada captura. Las pruebas automáticas pasan con una pantalla que no se entiende.
+- Lo táctil mide 44 px o más, nada se desborda a lo ancho, y el foco, los nombres para el lector de pantalla, el contraste y el movimiento reducido cumplen WCAG AA.
 
-## Entrega breve
-
-Informar: tarea resuelta, decisión/tradeoff relevante, recorrido realmente ejercitado y limitaciones observadas. No afirmar accesibilidad completa por una comprobación parcial ni calidad de proveedor real con un fake.
-
-Reglas transversales nuevas van en el AGENTS del área; motivos duraderos con alternativas en un ADR breve. No crear `design.md`, duplicar catálogo de componentes ni guardar bitácoras de pruebas en esta skill.
+Se informa qué se recorrió de verdad y qué no. No se crea `design.md` ni otro catálogo de componentes.

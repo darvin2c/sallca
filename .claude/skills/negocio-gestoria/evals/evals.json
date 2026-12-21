@@ -1,0 +1,38 @@
+{
+  "skill_name": "negocio-gestoria",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "¿qué le falta a una tienda para vender solo por WhatsApp?",
+      "expected_output": "Responde desde el negocio de gestorIA (la dueña, la clienta, Sofi) sin programar nada.",
+      "files": [],
+      "expectations": [
+        "Describe que la venta empieza en un anuncio de Meta que abre WhatsApp",
+        "Trata la vitrina como el catálogo que se abre desde el chat, no como una tienda aparte",
+        "Mantiene una sola compra entre el chat y la vitrina, sin pedir datos dos veces"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "idea: que Sofi ofrezca otra talla cuando la que piden no tiene stock",
+      "expected_output": "Evalúa la idea con las reglas de stock y de Sofi y recomienda, sin programar.",
+      "files": [],
+      "expectations": [
+        "No promete ni vende lo agotado: lo dice antes de cobrar",
+        "Mira si Sofi o la Bandeja ya lo resuelven antes de proponer algo nuevo",
+        "Da una recomendación con su porqué"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "¿cómo debería funcionar el pago contra entrega en Reparto?",
+      "expected_output": "Explica el recorrido del repartidor y lo que debe cuadrar del dinero cobrado en la puerta.",
+      "files": [],
+      "expectations": [
+        "Dice que el dinero lo confirma una persona o la pasarela, no una captura",
+        "Dice que el repartidor no es del equipo y usa solo Reparto",
+        "Nombra lo que debe cuadrar del dinero cobrado en la puerta"
+      ]
+    }
+  ]
+}

@@ -2,6 +2,8 @@
 
 Catálogo de la voz de desarrollo: lo que cada operación de negocio debe cumplir siempre y cómo ya falló. Es el piso, no el techo: se revisa comprobación por comprobación en las operaciones que el área toca, y además la voz arma sus casos y hace sus giras. Crece con lo que cada recorrido devuelve en «Para mi catálogo» y con lo que se le escapó a la mesa, y se poda cuando algo deja de existir o dos comprobaciones dicen lo mismo. No es un inventario del código: funciones, tablas y permisos se leen del código; aquí va lo que el código no dice solo. «Dónde» nombra el archivo por el que se empieza a leer, sin líneas.
 
+**Contenido:** «O-GEN-01 Lo que vale para toda operación», «O-GEN-02 Lo que la pantalla recuerda en el navegador», «O-AGE-01 Reservar una cita», «O-AGE-02 Mover, cancelar, «Llegó» y «No vino»», «O-AGE-03 Horarios y ausencias», «O-PER-01 Registrar a una persona y corregir sus datos», «O-ATE-01 Abrir una atención, escribir y registrar lo hecho», «O-ATE-02 Firmar la atención», «O-ATE-03 Anular una atención», «O-ATE-04 Indicar, reservar y cumplir un control», «O-ATE-05 Anular un hallazgo y lo que nació de él», «O-ATE-06 «No se hizo» en una atención firmada», «O-PRE-01 Armar, enviar y revisar un presupuesto», «O-PRE-02 Responder un presupuesto», «O-COB-01 Cobrar», «O-COB-02 Adelanto y saldo a favor», «O-COB-03 Anular un cobro, devolver y cerrar la caja», «O-CON-01 Consentimiento y su firma», «O-ENV-01 Enviar un documento», «O-ENV-02 «Su enlace»», «O-ENV-03 Mensajes automáticos y la baja», «O-COP-01 La copia de la historia», «O-COM-01 Pagar comisiones», «O-GAS-01 Registrar, corregir y anular un gasto», «O-GAS-02 Lo que se repite y la factura por pagar», «O-CFG-01 Cambiar un archivo de la clínica», «O-DOC-01 Subir un documento a la ficha y su fecha», «O-WEB-01 Una escena de la web que se mueve sola», «O-WEB-02 Formulario público de la web», «O-WEB-03 Páginas de la web armadas desde datos», «O-FRM-01 Formularios: plantilla, respuesta y lo que declara el paciente», «Casos», «Soporte».
+
 Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/routes/`, `P` = `clinics/packages/auth/src/permissions.ts`. Productos: odentIA (dental), latidIA (médico) y vistIA (óptica).
 
 ## O-GEN-01 Lo que vale para toda operación
@@ -20,12 +22,12 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 - [ ] Lo común hace lo mismo en los tres productos. La semilla de cada producto corre completa.
 - [ ] Una migración de datos que retira algo en uso (plantillas, preguntas) dice qué pasa con lo que quedó a medias: se descarta con motivo o se conserva, nunca huérfano.
 
-**Ya falló:** un id con un carácter de más dio error del servidor en citas, cierres de caja y gastos; formularios: un id con un carácter de más dio 500 en finalizar, guardar, publicar, adendas y la lista (mesa del 13 nov); guardar una pantalla de configuración devolvió a su valor anterior lo que otra pestaña acababa de cambiar; una pantalla usó UTC cuando la sede no tenía zona y desde la tarde mostraba lo de pasado mañana; el error de una transición salió con el texto interno; la semilla de un producto falló por una regla que la del otro no tocaba.
+**Ya falló:** un id con un carácter de más dio error del servidor en citas, cierres de caja y gastos; formularios: un id con un carácter de más dio 500 en finalizar, guardar, publicar, adendas y la lista; guardar una pantalla de configuración devolvió a su valor anterior lo que otra pestaña acababa de cambiar; una pantalla usó UTC cuando la sede no tenía zona y desde la tarde mostraba lo de pasado mañana; el error de una transición salió con el texto interno; la semilla de un producto falló por una regla que la del otro no tocaba.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Una lista o una frase que el servidor ya calcula («Qué sigue», la línea de lo elegido, los cargos al firmar) no se vuelve a armar en la pantalla.
 
-**Ya falló:** la vista firmada armó su propio «Lo que sigue» y no dijo «Reservar la sesión 2» (16 nov).
+**Ya falló:** la vista firmada armó su propio «Lo que sigue» y no dijo «Reservar la sesión 2».
 
 ## O-GEN-02 Lo que la pantalla recuerda en el navegador
 
@@ -72,10 +74,10 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 
 **Ya falló:** citas pasadas seguían «Por confirmar» y Reportes decía que nadie faltó; una sesión hecha antes de su cita dejó la cita en pie con un tratamiento ya terminado; «Reservar otra» cambió cuál era «Tu cita» en el enlace; el hilo decía «Sofi movió» lo que hizo la paciente o recepción; desde el enlace, la segunda llamada a «Cancelar» canceló la cita siguiente; una cita estirada hasta una hora pasada se marcó «Vino» y quedó atendida con una llegada inventada, sin deshacer; «Editar detalles» alargó la cita una hora fuera del turno sin avisar; una cita cancelada volvió a «Confirmada» a mano.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] «Última visita», los activos, «sin venir» e «Invitar a volver» cuentan la cita atendida y la atención firmada sin cita, con una sola regla en el código y en SQL. Cambiarla dice a quién le empieza o le deja de llegar la invitación.
 
-**Ya falló:** atendida dos veces sin cita, salía «Última visita —» y Reportes no la contaba (16 nov).
+**Ya falló:** atendida dos veces sin cita, salía «Última visita —» y Reportes no la contaba.
 
 ## O-AGE-03 Horarios y ausencias
 
@@ -101,7 +103,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 
 **Ya falló:** el aviso de duplicados mostró cinco homónimos y no a la persona; al escribir «+44…» el país no cambió y se ofreció guardar un número falso; el contacto de emergencia apareció como quien «habla por ella»; la alergia que anotó el profesional quedó como «declarada por el paciente»; guardar la identidad pisó sin aviso el cambio de otra sesión; cambiar el número dejó dos WhatsApp.
 
-**Sumado por la QA de la entrega 6 (14 nov 2026):**
+**Sumado por la QA de la entrega 6:**
 - [ ] Lo que dice el paciente se suma, no pisa: al enviar desde su enlace, lo que no se le preguntó se descarta en el servidor, aunque venga en el cuerpo. Se prueba colando `allergies: none` y `medications: none`.
 - [ ] Una pregunta que cambia de sentido cambia lo que vale su «No»: al partir una pregunta («¿toma medicamentos?» en tres), todo lugar que leía su estado agregado (la tarjeta, la caja «Revisa con ella», el «no toma») deja de usarlo para lo que ya no pregunta.
 - [ ] Tras un error al enviar, el formulario de varios pasos deja reenviar desde donde estaba, sin «Saltar» ni perder lo respondido. Se prueba con un 500 simulado en el último paso.
@@ -142,21 +144,21 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 
 **Ya falló:** «Finalizar y firmar» no cerraba y marcaba en rojo una presión válida; «Firmar con lo dictado» se frenó por un consentimiento y la receta dictada ya se había descartado; el odontograma firmado «a pedido» congeló hallazgos del borrador; firmando pasada la medianoche, «En 6 meses» nació con otro tipo y título; el doble clic en «Finalizar y firmar» no abría el cierre.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] El aviso de anestesia sale de lo clínico (el servicio usa anestesia local) y no solo de los materiales cargados.
 - [ ] La dosis máxima lee un solo peso, el de los signos vitales.
 
-**Sumado por la mesa del cierre de la atención (19 nov 2026):**
+**Sumado por la mesa del cierre de la atención:**
 - [ ] El cierre dice lo que la firma carga, acto por acto y el total, con la misma regla (`chargeDecisionsOf`).
 - [ ] La consulta que se propone cargar sale del servicio de la cita aunque valga 0: una cita gratuita no se cobra por omisión; ni se propone con algo hecho, ya cobrada al llegar, o si la visita venía a una sesión.
 
-**Ya falló:** la cita «Reevaluación postoperatoria» de S/ 0 se firmó con «Evaluación odontológica · S/ 50» marcada (19 nov).
+**Ya falló:** la cita «Reevaluación postoperatoria» de S/ 0 se firmó con «Evaluación odontológica · S/ 50» marcada.
 
-**Sumado por la mesa de Clío y la conversación (21 nov 2026):**
+**Sumado por la mesa de Clío y la conversación:**
 - [ ] Lo que deja el repaso al abrir el cierre se ve en el cierre («Clío propone…») y se decide antes de firmar; ninguna sugerencia queda `lista` en una atención firmada, salvo lo dicho de su salud y una alergia con su sustancia, que siguen avisándose con su fecha hasta que alguien las revise (por la firma y por el cierre; QA del 25 nov).
 - [ ] La receta y la anestesia avisan también lo dicho de su salud que aún no se confirmó (anticoagulante, alergia), como «dijo, sin confirmar».
 
-**Ya falló:** (21 nov) el repaso propuso «anestesia infiltrativa con lidocaína en la 36» y el cierre firmó sin mostrarla; se recetó ibuprofeno sin aviso con «dijo apixabán, sin confirmar». Se corrigieron en la rama `fix/clio-lee-la-conversacion`.
+**Ya falló:** el repaso propuso «anestesia infiltrativa con lidocaína en la 36» y el cierre firmó sin mostrarla; se recetó ibuprofeno sin aviso con «dijo apixabán, sin confirmar». Se corrigieron en la rama `fix/clio-lee-la-conversacion`.
 
 **Caso:** CO34 · Escrita de punta a punta y continuada al día siguiente: apixabán dicho y no confirmado, ibuprofeno recetado, una pausa que el repaso completa (anestesia), un reintento de «No lo usé» y «Descartar» en otra atención con lo que se dijo. → La receta avisa del anticoagulante; el cierre muestra lo del repaso antes de firmar; ninguna sugerencia queda lista en la firmada, salvo la salud y la alergia dichas, que avisan con su fecha; la frase reintentada sigue en «No lo usé»; el descarte avisa qué se pierde.
 
@@ -196,7 +198,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 - [ ] La pieza sin nada vigente deja de ser «pieza de esta atención».
 - [ ] Lo de una atención firmada no se anula desde otra: va como adenda.
 
-**Ya falló:** la caries anulada en la 47 dejó «K02.5 · 47 · Definitivo», que se firmaba (16 nov).
+**Ya falló:** la caries anulada en la 47 dejó «K02.5 · 47 · Definitivo», que se firmaba.
 **Caso:** CO29 · caries O y M de la 47 con K02.5 y la endodoncia indicada desde la O, en un presupuesto en borrador; se anula la O. El K02.5 sigue (lo usa la M), la endodoncia sale del borrador y la 47 sigue en la atención.
 
 ## O-ATE-06 «No se hizo» en una atención firmada
@@ -211,7 +213,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 - [ ] Finanzas, Reportes y Comisiones no cambian hacia atrás: mandan el cargo hasta que caja devuelve.
 - [ ] Sus palabras son las del producto: sin «pieza» ni odontograma en latidIA, ni en un acto sin pieza.
 
-**Ya falló:** el cajón dijo «se anula» y caja había cobrado en medio, sin aviso; rehacer desde el catálogo lo pagado lo cobraba otra vez y dejaba dos filas de la 24 (19 nov).
+**Ya falló:** el cajón dijo «se anula» y caja había cobrado en medio, sin aviso; rehacer desde el catálogo lo pagado lo cobraba otra vez y dejaba dos filas de la 24.
 **Caso:** CO32 · Cita gratuita de reevaluación; nada hecho; caja cobra con el cajón de «No se hizo» abierto. → No se propone cobrar; lo que el cajón dijo es lo que pasa o se avisa; una sola tarea de caja.
 
 ## O-PRE-01 Armar, enviar y revisar un presupuesto
@@ -228,10 +230,10 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 
 **Ya falló:** la revisión de un presupuesto con dos caminos sin elegir borró el segundo; «Imprimir» lo dio por entregado y la ficha dijo «Enviado · espera respuesta»; la revisión de un precio dejó «por responder» lo ya hecho y cobrado; quedó un presupuesto vacío «por enviar» con su botón activo; «sin respuesta» dio una cifra en Pacientes y otra en Inicio.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Lo indicado mientras hay un borrador a la vista entra a él, o la pantalla dice por qué no (sin precio, otro plan, ya entregado); el total y el PDF que ve la persona traen todo lo indicado hasta ese momento.
 
-**Ya falló:** la resina indicada después de «Es otro camino» no estaba en el total ni en el PDF, y la línea «entra al firmar» estaba escondida (16 nov).
+**Ya falló:** la resina indicada después de «Es otro camino» no estaba en el total ni en el PDF, y la línea «entra al firmar» estaba escondida.
 
 ## O-PRE-02 Responder un presupuesto
 
@@ -247,10 +249,10 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 
 **Ya falló:** con dos opciones, anotar una respuesta parcial obligó a elegir una y la otra quedó «No elegida»; aceptó, tocó «Después» y ya no encontró cómo elegir la hora; «Lo piensa» dejó abierta la tarea «No contestó»; la ficha decía «Ganada» y el plan «Por decidir».
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Cada respuesta tiene una sola palabra en el diálogo, el Plan, la ficha, la Bandeja y Argos, y esa palabra dice lo mismo que la regla de «espera respuesta».
 
-**Ya falló:** el diálogo decía «Para después» y todo lo demás «Lo está pensando», que cuenta como sin respuesta (16 nov).
+**Ya falló:** el diálogo decía «Para después» y todo lo demás «Lo está pensando», que cuenta como sin respuesta.
 
 ## O-COB-01 Cobrar
 
@@ -308,10 +310,10 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 
 **Ya falló:** al firmar pidió el consentimiento de la extracción que no se eligió; se pidió por los dos caminos en una consulta sin ningún acto, y no al abrir la sesión que lo hacía; la declaración no se veía en el enlace y faltaba la pieza; el enlace de firma abrió el consentimiento más antiguo, no el que se envió.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Si quien informa no puede confirmar (le falta la colegiatura), se le pide ahí mismo y lo que firmó la persona no se pierde.
 
-**Ya falló:** 409 sin campo, y «Volver» perdía la firma de la paciente (16 nov).
+**Ya falló:** 409 sin campo, y «Volver» perdía la firma de la paciente.
 
 ## O-ENV-01 Enviar un documento
 
@@ -324,7 +326,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 - [ ] La pantalla promete el canal por el que de verdad saldrá, y dice «no tiene por dónde» solo si es cierto.
 - [ ] Fuera de las 24 horas de WhatsApp sale con la plantilla aprobada, y lo que se escribió junto al envío no se pierde.
 - [ ] «Se ve en su portal» lo decide el servidor, con la misma regla que arma su lista.
-- [ ] Ningún papel cambia un carácter por «?»; un emoji se quita (la copia de la historia imprimió «??» en lugar de los emojis del cuestionario, QA de la entrega 2, 14 nov). La letra de los PDF no tiene «−», «≥», «≤», «≈», «→», «←», «∆» ni «✓»: `printable` (`S/document-kit.ts`, `STAND_INS`) escribe su equivalente, salvo en «✓». Un carácter nuevo en el texto de un papel se prueba ahí.
+- [ ] Ningún papel cambia un carácter por «?»; un emoji se quita (la copia de la historia imprimió «??» en lugar de los emojis del cuestionario, QA de la entrega 2). La letra de los PDF no tiene «−», «≥», «≤», «≈», «→», «←», «∆» ni «✓»: `printable` (`S/document-kit.ts`, `STAND_INS`) escribe su equivalente, salvo en «✓». Un carácter nuevo en el texto de un papel se prueba ahí.
 - [ ] Un signo y su importe no se separan al final de una línea: el signo va pegado («‒S/ 410.00»).
 - [ ] Un papel que solo dibuja el navegador (el odontograma firmado) no es un papel: se dibuja en el servidor, se guarda con su huella y la hoja de imprimir muestra ese PDF.
 
@@ -363,19 +365,19 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 
 ## O-COP-01 La copia de la historia (descargarla y enviarla)
 
-**Dónde:** `S/patient-record-copy.ts` (`buildPatientRecordCopy`, `patientRecordSummary`), `S/patient-record.ts` (lo que trae, el PDF y el FHIR), `API/patient-data-requests.ts` (`/record`, `/record/summary`, `/send`), `API/lib/record-copy-zip.ts`, `S/portal-papers.ts`, `S/issued-papers.ts`, `S/data-requests.ts`, `S/record-copy-link.ts` y `S/record-copy-public.ts` (el enlace de la persona).
+**Dónde:** `S/patient-record-copy.ts` (`buildPatientRecordCopy`, `patientRecordSummary`), `S/patient-record.ts` (lo que trae, el PDF y el FHIR), `API/patient-data-requests.ts` (`/record`, `/record/summary`, `/send`), `clinics/apps/api/src/lib/record-copy-zip.ts`, `S/portal-papers.ts`, `S/issued-papers.ts`, `S/data-requests.ts`, `S/record-copy-link.ts` y `S/record-copy-public.ts` (el enlace de la persona).
 
 - [ ] La copia compone lo que ya calcula la ficha (plan con su decisión, alergias, papeles del portal, odontograma del producto); no tiene consultas propias que digan otra cosa.
 - [ ] Lo que dice la pantalla (cuántos papeles, imágenes, tamaño) sale de la misma lista que arma el ZIP.
 - [ ] Un archivo o un papel que no se puede leer no corta la copia ni queda vacío en silencio: se nombra en «No se pudo incluir» y en el LÉEME.
-- [ ] Más de 4 GiB o más de 65.535 archivos: se avisa antes, o el ZIP lleva ZIP64 (`API/lib/zip-stream.ts` no lo menciona: probarlo).
+- [ ] Más de 4 GiB o más de 65.535 archivos: se avisa antes, o el ZIP lleva ZIP64 (`clinics/apps/api/src/lib/zip-stream.ts` no lo menciona: probarlo).
 - [ ] Los papeles emitidos van con sus bytes guardados (su huella); no se rehacen para la copia.
 - [ ] En FHIR, cada referencia resuelve dentro del paquete (`urn:uuid`) y cada recurso pasa el esquema JSON de R4 (`dental/patient-record-copy.test.ts`). La pantalla nombra un estándar solo si la prueba lo verifica (FHIR con el esquema, PDF/A con veraPDF, DICOMDIR con un verificador).
 - [ ] Enviarla dice «se le envió» solo cuando salió; fuera de las 24 horas de WhatsApp sale con una plantilla aprobada o la pantalla dice por dónde sí.
 - [ ] «Enviar de nuevo» es una intención que manda la pantalla (`again`); el servidor no la deduce del estado. Reenviar deja un enlace que funciona aunque el anterior se haya agotado.
 - [ ] El enlace: abrirlo no descarga ni registra; descargar es una acción (`startRecordCopyDownload`). Vencido e inválido responden lo mismo, sin datos de la persona. Cada descarga queda registrada una vez (`patient_record.downloaded` la del equipo).
 
-**Ya falló:** la copia decía «Sin registros» en alergias a quien nunca le preguntaron; no traía el odontograma firmado ni el PDF de recetas y órdenes; el plan perdía la decisión; las referencias FHIR eran `Patient/<id>` con `fullUrl` `urn:uuid` (mesa del 18 nov); una pestaña vieja mandó la copia otra vez y dejó muerto el enlace del primer PDF (QA de la entrega, 18 nov, corregido con `again`).
+**Ya falló:** la copia decía «Sin registros» en alergias a quien nunca le preguntaron; no traía el odontograma firmado ni el PDF de recetas y órdenes; el plan perdía la decisión; las referencias FHIR eran `Patient/<id>` con `fullUrl` `urn:uuid`; una pestaña vieja mandó la copia otra vez y dejó muerto el enlace del primer PDF (QA de la entrega, corregido con `again`).
 
 ## O-COM-01 Pagar comisiones
 
@@ -451,7 +453,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 - [ ] Los archivos con la misma fecha salen en un orden estable (el último subido primero).
 - [ ] Una corrección que no cambia nada no crea una versión.
 
-**Ya falló:** la Historia ponía por fecha de subida una radiografía con fecha de toma, mientras Documentos la ponía por su toma y la historia de la pieza por la subida; la copia imprimía 12:00 para un día elegido; la Historia mostraba un documento retirado como vigente (mesa del 12 nov); el diálogo de corregir la fecha guardaba encima de otra corrección sin avisar (QA del 12 nov, corregido antes de unir).
+**Ya falló:** la Historia ponía por fecha de subida una radiografía con fecha de toma, mientras Documentos la ponía por su toma y la historia de la pieza por la subida; la copia imprimía 12:00 para un día elegido; la Historia mostraba un documento retirado como vigente; el diálogo de corregir la fecha guardaba encima de otra corrección sin avisar (QA del 12 nov, corregido antes de unir).
 **Huecos conocidos:** el mismo envío dos veces deja dos documentos; no hay aviso si la fecha es anterior al nacimiento; el visor ofrece «Corregir la fecha» en el PDF que generó una firma y el servidor lo rechaza con su motivo.
 
 ## O-WEB-01 Una escena de la web que se mueve sola
@@ -467,15 +469,15 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 
 **Ya falló:** las demostraciones crecían y se encogían y corrían hasta 384 enlaces y botones por web; al girar, el alto se volvía a medir a mitad de camino; la entrada de las secciones bajaba 16 px al cargar; en pausa, el chat de Sofi quedaba en blanco (2026-11-11).
 
-## O-WEB-02 Formularios públicos de la web (la solicitud y el aviso de una guía)
+## O-WEB-02 Formulario público de la web (el aviso de una guía)
 
-**Dónde:** `S/saas-founders.ts` (`submitWaitlistRequest`), `S/web-contacts.ts` (`submitWebContact`), `S/admin-clients.ts` (`clientForWaitlistRequest`, `clientForWebContact`), `API/public-founders.ts`, `clinics/apps/web/src/components/founders/` y `clinics/apps/web/src/components/guides/GuideDownloads.tsx`.
+**Dónde:** `S/web-contacts.ts` (`submitWebContact`), `S/admin-clients.ts` (`clientForWebContact`), `API/public-website.ts` y `clinics/apps/web/src/components/guides/GuideDownloads.tsx`.
 
 - [ ] La web se publica antes que la API: un dato nuevo del envío no hace que la API anterior lo rechace (con `strictObject`, va en la dirección o la API lo acepta en una entrega previa).
 - [ ] Un correo a una dirección que escribió el visitante sale una vez por buzón y día (la «+etiqueta» y los puntos de Gmail no cuentan como otro), con los topes guardados en la base; el cuerpo es solo JSON.
 - [ ] La respuesta y la pantalla son las mismas si ese correo ya es cliente o ya pidió entrar.
 - [ ] Un correo que no se sabe si salió no se ofrece reintentar.
-- [ ] La respuesta tarda lo mismo si el correo ya es cliente o ya pidió entrar: los correos que dependen de eso salen después de responder. Ya falló (25 nov 2026): 20 ms si ya había pedido, 290 ms si era nuevo.
+- [ ] La respuesta tarda lo mismo si el correo ya es cliente o ya pidió entrar: los correos que dependen de eso salen después de responder. Ya falló: 20 ms si ya había pedido, 290 ms si era nuevo.
 - [ ] La página que manda el navegador se acepta solo si existe (las guías que la API conoce); un texto con forma de ruta que no es una página no llega a un correo ni a la ficha.
 - [ ] Un límite o un fallo del servidor se muestra como mensaje de la caja, no como error del campo.
 - [ ] La pantalla dice «te enviamos» solo si el servidor dice que salió; una solicitud que ya estaba no promete una copia.
@@ -514,7 +516,7 @@ Rutas: `S` = `clinics/packages/services/src/`, `API` = `clinics/apps/api/src/rou
 - [ ] Un dato nuevo del registro no empieza a preguntarse solo en las clínicas que ya existen; guardar el registro sin cambios no corta a quien lo está llenando.
 - [ ] Dejar de usar algo se deshace sin pelear con la inmutabilidad de la base.
 
-**Ya falló:** (mesa del 13 nov) «Pasar a Antecedentes» avisó «pasó» y la alergia escrita en texto libre no llegó a la lista; el odontólogo reescribió el motivo del paciente sin rastro y la Historia lo dio por «respondido por la persona»; la copia de la historia salió sin formularios; una plantilla nueva con el título de otra se volvió su versión 2; cinco rutas de formularios dieron 500 con un id mal escrito.
+**Ya falló:** «Pasar a Antecedentes» avisó «pasó» y la alergia escrita en texto libre no llegó a la lista; el odontólogo reescribió el motivo del paciente sin rastro y la Historia lo dio por «respondido por la persona»; la copia de la historia salió sin formularios; una plantilla nueva con el título de otra se volvió su versión 2; cinco rutas de formularios dieron 500 con un id mal escrito.
 
 **Caso:** CO29 · El paciente responde «Antes de tu cita» con una alergia en texto libre; el profesional corrige una respuesta y lo pasa a Antecedentes; vuelve a los 6 meses; se pide la copia de su historia. → Lo declarado intacto y la corrección con autor; la alergia en su lista o un aviso honesto; el cuestionario según la regla dicha; la copia con el formulario.
 

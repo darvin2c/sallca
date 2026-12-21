@@ -2,6 +2,8 @@
 
 El catálogo de la voz de diseño UX: las tareas que más se repiten en un día, con sus pasos medidos, para saber si un cambio las mejora o las empeora. Es el piso, no el techo: la voz revisa las tareas que el área toca, vuelve a medirlas y además arma sus casos y sus giras. Cada ronda vuelve a medir y actualiza la línea base (la fecha la da git). Crece con lo que la voz devuelve en «Para mi catálogo», y se poda lo que ya no existe.
 
+**Contenido:** «Atención», «Ficha», «Agenda», «Enlace del paciente», «Cobros», «Bandeja», «Web pública», «Mostrador de óptica», «Configuración», «En toda pantalla», «Papeles del paciente», «Lo que se le pregunta al paciente», «Copia de la historia», «Soporte de odentIA», «Lo que se le pregunta al paciente».
+
 **Cómo se mide:** pantallas, cajones, clics o toques, tecleos (campos escritos), saltos (salir de donde estaba) y decisiones, siempre con el ancho. «A mantener» = no debe subir. «A mejorar» = todavía cuesta de más. «Medida vieja» = la pantalla cambió después; se mide de nuevo antes de comparar. Una voz simulada contó estos pasos: no es el tiempo de una clínica real.
 
 **Abreviaturas:** `CA` = `clinics/packages/clinic-app/src/components/`, `R` = `clinics/packages/clinic-app/src/routes/_org/`, `UP` = `shared/packages/ui-patterns/src/`, `UI` = `shared/packages/ui/src/components/`. Cuántas veces al día se hace cada tarea es **supuesto** en todas: ninguna tiene fuente de una clínica real.
@@ -30,17 +32,17 @@ El catálogo de la voz de diseño UX: las tareas que más se repiten en un día,
 - [ ] «Indicado hoy» no se lee como «hecho hoy».
 - [ ] A 390 px las filas del Plan se leen sin desplazamiento lateral.
 - [ ] «Hoy viene a…» no repite el punto final tras «a. m.» o «p. m.».
-**Ya falló:** una pantalla en blanco que no sabía a qué venía el paciente; cajones apilados para cada dato; «Hoy viene a…» con doble punto tras la hora («… p. m..», 13 nov).
+**Ya falló:** una pantalla en blanco que no sabía a qué venía el paciente; cajones apilados para cada dato; «Hoy viene a…» con doble punto tras la hora («… p. m..»).
 **Patrones:** `PageNotice` y `NoticeStrip` (`UP/`) para el aviso con su botón; `Field` (`UI/field.tsx`).
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 **Medida (1440):** 46 acciones (8 campos) hasta lista para firmar; recorrido vertical entre objetivos de 11 871 px. Alto de la página: vacía 3527 px; cargada 3777 px a 1440, 3857 a 820 y 5002 a 390. Controles: 74 (42 sin las piezas). Textos de ayuda: 20. «Endodoncia posterior vital» aparece 7 veces. La distancia al paciente al escribir la evolución: 2474 px.
 - [ ] Con una pieza abierta, «Anotar su respuesta», «Registrar lo de hoy», «Dictar» o «Antecedentes» no hacen saltar la pieza encima como ventana.
 - [ ] En el panel de la pieza, «¿Qué observas?» es lo primero; la historia va plegada.
 - [ ] Al escribir la evolución se ven el nombre y las alertas.
 - [ ] Un tratamiento aparece una vez por bloque como máximo, y nunca en «Hoy viene a…» si se indicó en esta misma atención.
 
-**Ya falló:** «Anotar su respuesta» y «Registrar lo de hoy» abrieron la pieza 46 o la 36 como ventana encima (16 nov, 4 veces entre dos voces).
+**Ya falló:** «Anotar su respuesta» y «Registrar lo de hoy» abrieron la pieza 46 o la 36 como ventana encima (4 veces entre dos voces).
 
 ### M-ATE-02 La sesión que sigue («Continuar hoy»)
 **Quién:** odontólogo; varias veces al día (supuesto).
@@ -55,7 +57,7 @@ El catálogo de la voz de diseño UX: las tareas que más se repiten en un día,
 **Ya falló:** volver a escribir el diagnóstico de la sesión anterior; «sesión 1 de 2» haciendo la 2; la cita huérfana que nadie decide.
 **Patrones:** la fila de `CA/patient/next-up.tsx`; `freed-appointments.tsx`.
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 **Recorrido (1440):** 5169 px entre objetivos para 9 toques. **A mejorar:** «Continuar hoy», «Registrar la sesión» y la evolución están a 2600 px uno del otro.
 
 ### M-ATE-03 Cerrar y firmar
@@ -73,12 +75,12 @@ El catálogo de la voz de diseño UX: las tareas que más se repiten en un día,
 **Ya falló:** tres listas con tres fuentes distintas en el mismo cierre; una decisión que vive en un aviso que se cierra.
 **Patrones:** `ConfirmDialog` (`UP/confirm-dialog.tsx`); `CA/choice-buttons.tsx`; `DatePickerButton` (`UP/`).
 
-**Sumado por el estudio de la atención (16 nov 2026):**
+**Sumado por el estudio de la atención:**
 - [ ] Confirmar un consentimiento sin colegiatura en el perfil pide la colegiatura ahí mismo, como el cierre, y no pierde lo que firmó la paciente.
 
-**Ya falló:** 409 y «Registra tu colegiatura en tu perfil profesional para firmar», sin campo; «Volver» perdía la firma de la paciente (16 nov).
+**Ya falló:** 409 y «Registra tu colegiatura en tu perfil profesional para firmar», sin campo; «Volver» perdía la firma de la paciente.
 
-**Sumado por la QA del cierre (19 nov 2026), medida a 1440:** 6 bloques en una consulta sin actos y 9 con dos resinas; 0 decisiones necesarias (la consulta viene marcada).
+**Sumado por la QA del cierre, medida a 1440:** 6 bloques en una consulta sin actos y 9 con dos resinas; 0 decisiones necesarias (la consulta viene marcada).
 - [ ] Lo que firmas como hecho hoy y el total no se repiten en «Después: …» ni en «Procedimientos: N».
 - [ ] El texto del cierre llama a la acción de quitar con el mismo nombre que el botón de la fila.
 - [ ] «Cambiar» dice qué cambia y si está abierto.
@@ -112,41 +114,41 @@ El catálogo de la voz de diseño UX: las tareas que más se repiten en un día,
 ### M-ATE-06 Corregir la pieza equivocada de un hallazgo
 **Quién:** odontólogo; alguna vez a la semana (supuesto).
 **Dónde:** `clinics/apps/dental-clinic/src/components/dental/tooth-drawer.tsx` (anular), `CA/patient/encounter-diagnoses.tsx`.
-**Medida (1440, 16 nov 2026):** 7 acciones y 2 motivos para deshacer (el hallazgo y su diagnóstico, en lugares a 2100 px), más 10 para registrarlo en la pieza correcta: 17. **A mejorar.**
+**Medida (1440):** 7 acciones y 2 motivos para deshacer (el hallazgo y su diagnóstico, en lugares a 2100 px), más 10 para registrarlo en la pieza correcta: 17. **A mejorar.**
 - [ ] Anular el hallazgo ofrece anular, en el mismo paso y con un solo motivo, el diagnóstico y lo indicado que nacieron de él.
 - [ ] Al terminar, el Diagnóstico y «Última atención» de la ficha no nombran la pieza equivocada.
 
-**Ya falló:** la caries anulada en la 47 dejó «K02.5 · 47 · Definitivo» en el Diagnóstico (16 nov).
+**Ya falló:** la caries anulada en la 47 dejó «K02.5 · 47 · Definitivo» en el Diagnóstico.
 
 ### M-ATE-07 Volver a la atención que dejé a medias hoy
 **Quién:** odontólogo; varias veces al día cuando hay interrupciones (supuesto).
 **Dónde:** `CA/home/today.tsx`, `clinics/packages/services/src/workspace.ts` (`waitingStaleEncounters`).
-**Medida (1440, 16 nov 2026):** 4 acciones y recordar el nombre (Ctrl+K, nombre, Enter, «Continuar la atención»); Inicio y Tareas no la muestran. **A mejorar.**
+**Medida (1440):** 4 acciones y recordar el nombre (Ctrl+K, nombre, Enter, «Continuar la atención»); Inicio y Tareas no la muestran. **A mejorar.**
 - [ ] La atención abierta hoy está en «Mis pacientes de hoy» con «Continuar».
 - [ ] Al volver, lo escrito sigue ahí.
 
-Gira del teclado (Clío, 22 nov 2026): tras cada acción de Clío, ¿dónde queda el foco? Si cae en `BODY`, es un hallazgo.
+Gira del teclado (Clío): tras cada acción de Clío, ¿dónde queda el foco? Si cae en `BODY`, es un hallazgo.
 
-**Giras que se suman (estudio de la atención, 16 nov 2026):**
+**Giras que se suman (estudio de la atención):**
 - **Del sillón (tablet a 820):** registrar un hallazgo en una pieza con historia sin perder de vista el odontograma. Se mide a qué altura queda «¿Qué observas?» dentro del panel y si el arco se ve.
 - **Del profesional nuevo:** un odontólogo sin colegiatura en su perfil hace firmar un consentimiento en la tablet y firma la atención.
 
-**Teclado de la atención (1440, 16 nov 2026):** de la ficha a «Atender», 20 Tab; al abrir, el foco queda en `body`; hasta el primer antecedente, 9; del motivo al arco, 9; de la pieza al buscador, 4; de la lesión a «Registrar hallazgo», unas 34; de la evolución a «Finalizar y firmar», 12.
+**Teclado de la atención (1440):** de la ficha a «Atender», 20 Tab; al abrir, el foco queda en `body`; hasta el primer antecedente, 9; del motivo al arco, 9; de la pieza al buscador, 4; de la lesión a «Registrar hallazgo», unas 34; de la evolución a «Finalizar y firmar», 12.
 
 ### M-ATE-08 El diagnóstico de un sano
 **Quién:** odontólogo; varias veces al día (supuesto).
 **Dónde:** `CA/patient/encounter-diagnoses.tsx` (`DiagnosisProposals`).
-**Medida (1440, 19 nov 2026):** 1 clic, 0 tecleos, 0 saltos; antes 4 clics, 1 tecleo y 2 decisiones. **A mantener.**
+**Medida (1440):** 1 clic, 0 tecleos, 0 saltos; antes 4 clics, 1 tecleo y 2 decisiones. **A mantener.**
 
 - [ ] «Sin enfermedad» no sale si algo de hoy (un tratamiento, un hallazgo, una ficha o un acto registrado) propone un diagnóstico.
 - [ ] El atajo y la fila registrada usan el mismo nombre.
 - [ ] Tras el toque, el foco no cae en la página entera.
-**Ya falló:** «Control después de un tratamiento» encima de dos caries de una primera visita (19 nov).
+**Ya falló:** «Control después de un tratamiento» encima de dos caries de una primera visita.
 
 ### M-ATE-09 «No se hizo» en lo firmado
 **Quién:** odontólogo; alguna vez al mes (supuesto).
 **Dónde:** `CA/patient/encounter-not-done.tsx`, `encounter-detail-view.tsx`.
-**Medida (1440, 19 nov 2026):** 2 clics y 1 tecleo, 0 saltos; antes no se podía.
+**Medida (1440):** 2 clics y 1 tecleo, 0 saltos; antes no se podía.
 
 - [ ] Mismo nombre de campo («Motivo») y variante de botón que «Anular…»; el foco empieza en «Motivo».
 - [ ] Sin texto de ejemplo que parezca un motivo escrito; sin «otra pieza» cuando no hay pieza.
@@ -167,34 +169,34 @@ Gira del teclado (Clío, 22 nov 2026): tras cada acción de Clío, ¿dónde qued
 **Ya falló (corregido en la rama `fix/clio-lee-la-conversacion`):** «Conversación» desactivada tras «Terminar» con «nada nuevo» (Rosa, 6 pausas); el cuadro se corrió 126 px en 4 pausas a 390; el foco caía en la página entera; tres números distintos para lo mismo (22–23 nov).
 
 ### M-ATE-11 Confirmar lo que dijo de su salud en la consulta
-**Medida (1440, 22 nov 2026):** 1 clic, 0 saltos; 75 Tab desde el foco inicial (el motivo); la acción al pie de 6 filas, unos 520 px bajo el título; 7 botones en el bloque. **A mejorar.**
+**Medida (1440):** 1 clic, 0 saltos; 75 Tab desde el foco inicial (el motivo); la acción al pie de 6 filas, unos 520 px bajo el título; 7 botones en el bloque. **A mejorar.**
 - [ ] «Lo revisé con…» está en la línea del título.
 - [ ] Cada fila trae la frase que se oyó; «dijo, sin confirmar» va una vez.
 - [ ] Mientras hay algo dicho por revisar, el bloque no ofrece además «No tiene alergias», «Niega enfermedades» ni «Registrar…».
-**Ya falló (corregido en la rama `fix/clio-lee-la-conversacion`):** «Lo revisé con…» nombraba a quien no era, y el foco no seguía tras confirmar una tarjeta (22 nov).
+**Ya falló (corregido en la rama `fix/clio-lee-la-conversacion`):** «Lo revisé con…» nombraba a quien no era, y el foco no seguía tras confirmar una tarjeta.
 
 ### M-ATE-12 Recuperar lo que Clío no usó y cambiar quién habló
-**Medida (390, 23 nov 2026):** «Llevar a su salud», 5 toques y 2 saltos sin recuperar nada (abre Antecedentes vacío, «Familiares» a 2 pantallas); cambiar quién habló, 2 toques y 0 saltos. **Lo primero, a mejorar; lo segundo, a mantener.**
+**Medida (390):** «Llevar a su salud», 5 toques y 2 saltos sin recuperar nada (abre Antecedentes vacío, «Familiares» a 2 pantallas); cambiar quién habló, 2 toques y 0 saltos. **Lo primero, a mejorar; lo segundo, a mantener.**
 - [ ] El aviso y el panel dan el mismo motivo; lo de un familiar o un peso no ofrece «Llevar a su salud».
 - [ ] «Intentar otra vez» dice qué pasó.
 - [ ] Tras cambiar quién habló, el foco vuelve a ese turno.
 **Ya falló (corregido en la rama `fix/clio-lee-la-conversacion`):** «no supe dónde va» en el panel con «Es de la salud de un familiar…» en el aviso; «Llevar a su salud» vacío (22–23 nov).
 
-**Revisión final de «salud y familia» (25 nov 2026):**
+**Revisión final de «salud y familia»:**
 
 **M-ATE-11 (medir de nuevo):** a 1440, «Lo revisé con…» queda a 34 Tab desde el principio de la página (31 sin el aviso de soporte de la demo), en la línea del título. A 390, el aviso con «Ya no toma» mide 675 px y sus botones, 44 px. **A mantener.** Comprobación nueva:
-- [ ] Ningún clic del botón principal deja el aviso a medias: tras «Lo revisé con…», la franja no muestra dos antitrombóticos vigentes. **Ya falló:** con apixabán «ya no toma» y aspirina, solo «Lo revisé con su hija» dejó los dos en la franja (26 nov).
+- [ ] Ningún clic del botón principal deja el aviso a medias: tras «Lo revisé con…», la franja no muestra dos antitrombóticos vigentes. **Ya falló:** con apixabán «ya no toma» y aspirina, solo «Lo revisé con su hija» dejó los dos en la franja.
 
-**M-ATE-13 Corregir un parentesco de «De su familia» antes de revisarlo** (odontólogo o médico; supuesto: varias veces por semana). **Dónde:** `CA/patient/health-review-notice.tsx` (fila «De su familia»), `CA/patient/patient-health-fields.tsx` (`SAID_HEALTH_IN_FORM`). **Medida (1440, 26 nov 2026):** 9 clics, 1 tecleo, 2 formularios, 2 bajadas de unos 1250 px (32 Tab hasta «Parentesco») y un familiar falso guardado entre medio. **A mejorar** (meta: 3 clics en la fila).
+**M-ATE-13 Corregir un parentesco de «De su familia» antes de revisarlo** (odontólogo o médico; supuesto: varias veces por semana). **Dónde:** `CA/patient/health-review-notice.tsx` (fila «De su familia»), `CA/patient/patient-health-fields.tsx` (`SAID_HEALTH_IN_FORM`). **Medida (1440):** 9 clics, 1 tecleo, 2 formularios, 2 bajadas de unos 1250 px (32 Tab hasta «Parentesco») y un familiar falso guardado entre medio. **A mejorar** (meta: 3 clics en la fila).
 - [ ] Cada fila de «De su familia» se cambia o se quita ahí mismo, y cita su propia frase.
 - [ ] «Lo revisé con…» nunca guarda una fila que se corrigió por otra vía.
 - **Caso:** la hija dice «mi hermana tiene diabetes»; es hija de la paciente.
 
-**M-ATE-14 Leer lo de su familia y lo que ya no toma, otro día** (odontólogo o médico; supuesto: en cada paciente con antecedentes). **Dónde:** `CA/patient/antecedentes-tab.tsx` (`AntecedentesSummary`), `CA/patient/encounter-context.tsx`. **Medida (1440, 26 nov 2026):** en la ficha, 3 clics y 2137 px dentro de «Editar antecedentes»; en la atención no se puede. **A mejorar** (meta: 0 clics en la lectura de Antecedentes y la sección en el panel de la atención).
+**M-ATE-14 Leer lo de su familia y lo que ya no toma, otro día** (odontólogo o médico; supuesto: en cada paciente con antecedentes). **Dónde:** `CA/patient/antecedentes-tab.tsx` (`AntecedentesSummary`), `CA/patient/encounter-context.tsx`. **Medida (1440):** en la ficha, 3 clics y 2137 px dentro de «Editar antecedentes»; en la atención no se puede. **A mejorar** (meta: 0 clics en la lectura de Antecedentes y la sección en el panel de la atención).
 - [ ] «Familiares» y «antes X, lo dejó el …» se leen sin abrir un formulario.
 - [ ] Tras «Lo revisé con…» con solo familia queda la línea «… quedó en sus antecedentes».
 
-**M-ATE-15 El peso medido y la dosis máxima** (odontólogo; supuesto: en cada niño que se anestesia). **Dónde:** `CA/patient/encounter-editor.tsx` (signos), `CA/patient/encounter-anesthesia.tsx`, `CA/patient/vitals-alert.tsx`. **Medida (1440, 26 nov 2026):**
+**M-ATE-15 El peso medido y la dosis máxima** (odontólogo; supuesto: en cada niño que se anestesia). **Dónde:** `CA/patient/encounter-editor.tsx` (signos), `CA/patient/encounter-anesthesia.tsx`, `CA/patient/vitals-alert.tsx`. **Medida (1440):**
 - Con dictado y «Confirmar las N»: 1 clic. La propuesta queda a 468 px bajo su campo.
 - Con el peso vacío: 2 Enter, 1 tecleo y 2 Tab, con dos saltos guiados.
 - Corregir 230 desde «Corregir su peso»: 1 clic y 1 tecleo.
@@ -443,7 +445,7 @@ En todas las tareas de Agenda, además de lo propio:
 ### M-WEB-05 Bajar una plantilla y dejar el correo
 **Quién:** quien llega buscando «odontograma pdf».
 **Dónde:** la sección de descarga de cada guía y su aviso «¿Tienes una clínica?» (`clinics/apps/web/src/components/guides/GuideDownloads.tsx`).
-**Medida (24 nov 2026):** bajar, 1 toque; dejar el correo, 1 toque, 1 tecleo y 1 toque; corregir un correo mal escrito, 1 toque.
+**Medida:** bajar, 1 toque; dejar el correo, 1 toque, 1 tecleo y 1 toque; corregir un correo mal escrito, 1 toque.
 - [ ] El aviso aparece junto a lo que se tocó, una sola vez por visita.
 - [ ] No dice «ya se descargó»: dice que se está descargando y ofrece abrirlo si no bajó.
 - [ ] Sus estados (pedir, enviando, listo, no se pudo) van en la misma caja, sin cambiar de alto.
@@ -456,7 +458,7 @@ En todas las tareas de Agenda, además de lo propio:
 ### M-WEB-06 Leer una tabla de la guía en el teléfono
 **Quién:** la odontóloga que llega desde Google, en el celular.
 **Dónde:** `clinics/apps/web/src/components/guides/GuideFigure.astro` (`.gf-stack`).
-**Medida (25 nov 2026, 390):** la tabla de fases del presupuesto pasó de desplazarse de lado (620 px en 343) a fichas con el primer dato de título.
+**Medida (390):** la tabla de fases del presupuesto pasó de desplazarse de lado (620 px en 343) a fichas con el primer dato de título.
 - [ ] Ninguna tabla desplaza de lado a 390.
 - [ ] Una celda con texto y negrita («Quirúrgica, **opción A**») queda entera en su columna.
 - [ ] Ningún importe se parte en dos renglones, a ningún ancho.
@@ -524,7 +526,7 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 
 ### M-DOC-01 Subir varios papeles con su fecha
 **Quién:** el clínico o quien sube por él; al recibir a un paciente de otra clínica y con cada papel que trae (supuesto).
-**Dónde:** `CA/document-upload-dialog.tsx` («Para todos», una fila por archivo), `CA/documentos-panel.tsx`.
+**Dónde:** `CA/patient/document-upload-dialog.tsx` («Para todos», una fila por archivo), `CA/patient/documentos-panel.tsx`.
 **Medida (390 px):** seis papeles con la misma fecha y una radiografía, con «Para todos» 14 clics; fila por fila 42 antes de abrir cada calendario en la fecha común. Uno sin fecha, 6; uno con fecha de la semana, 8. 38 paradas de Tab hasta «Subir» con seis archivos (QA del 12 nov).
 - [ ] «Para todos» copia a las filas que no tienen una propia y no pisa lo hecho a mano (fecha, categoría, tipo de imagen).
 - [ ] Cada calendario abre cerca de la fecha ya elegida, no en el mes de hoy.
@@ -536,7 +538,7 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 
 ### M-DOC-02 Corregir la fecha de un papel
 **Quién:** quien atiende; alguna vez a la semana (supuesto).
-**Dónde:** `CA/document-viewer.tsx` («Corregir la fecha», «Cambios del archivo»).
+**Dónde:** `CA/patient/document-viewer.tsx` («Corregir la fecha», «Cambios del archivo»).
 **Medida:** desde la lista de Documentos, 7 clics y 1 tecleo a 1440; 8 y 1 a 390. Con teclado, unas 20 paradas desde «Anterior» hasta el botón, 15 dentro del PDF (Chromium sin interfaz).
 - [ ] El diálogo pide la fecha y el motivo, y dice que la anterior queda con su nombre.
 - [ ] Si otra pestaña cambió el archivo, avisa, conserva fecha y motivo y pide guardar de nuevo.
@@ -546,7 +548,7 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 
 ### M-DOC-03 Leer la Historia con papeles viejos
 **Quién:** el clínico; con cada paciente que trae historia de otra clínica (supuesto).
-**Dónde:** `CA/timeline.tsx`.
+**Dónde:** `CA/patient/timeline.tsx`.
 - [ ] Cada papel va el día de su fecha y dice «Subido el …» cuando entró otro día, entero a 390 px.
 - [ ] Lo retirado queda plegado, con su motivo legible y sin «Abrir».
 - [ ] Los papeles del mismo día salen en el mismo orden en Documentos y en la Historia (hoy no siempre).
@@ -557,7 +559,7 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 ### M-FRM-01 La dueña decide qué se le pregunta al paciente
 **Quién:** la dueña o quien administra; al alta y alguna vez después (supuesto).
 **Dónde:** `R/settings.patient-registration.tsx`, `R/settings.forms.tsx` («Formularios propios», al pie de Consentimientos).
-**Medida (1440, 13 nov 2026):** llegar a «Formularios propios», 3 clics y 1 desplazamiento de ~2 pantallas (el enlace a 1711 px, 408 palabras antes); sola, no se encuentra. Una pregunta Sí/No con teclado, ~17 teclas; 11 preguntas con ratón, ~80 clics. Publicar, 2 clics, sin decir a quién le llega. **A mejorar** (meta: 3 clics desde Configuración, con la vista del paciente al lado).
+**Medida (1440):** llegar a «Formularios propios», 3 clics y 1 desplazamiento de ~2 pantallas (el enlace a 1711 px, 408 palabras antes); sola, no se encuentra. Una pregunta Sí/No con teclado, ~17 teclas; 11 preguntas con ratón, ~80 clics. Publicar, 2 clics, sin decir a quién le llega. **A mejorar** (meta: 3 clics desde Configuración, con la vista del paciente al lado).
 - [ ] Se llega desde el menú de Configuración, sin la Ayuda.
 - [ ] Antes de guardar o publicar, dice a quién le llega, desde cuándo y qué reemplaza.
 - [ ] «Así lo ve el paciente» está al lado, también para la mamá de un niño.
@@ -570,7 +572,7 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 ### M-FRM-02 El paciente responde antes de su cita, en el celular
 **Quién:** paciente o quien lo cuida; antes de cada cita (supuesto).
 **Dónde:** `CA/public/personal-link-page.tsx`, `link-steps.tsx`, `CA/patient/registration-questionnaire.tsx`.
-**Medida (390, 13 nov 2026):** «Tus datos y tu salud», 16 toques y 5 tecleos en 4 pasos; «Antes de tu cita», otra tarjeta, ~10 toques, 21 teclas con teclado (escala 0–10 de 11 paradas). Salir a mitad pierde todo; tras enviar no queda nada que leer. **A mejorar** (meta: una tarjeta, un recorrido, nada perdido).
+**Medida (390):** «Tus datos y tu salud», 16 toques y 5 tecleos en 4 pasos; «Antes de tu cita», otra tarjeta, ~10 toques, 21 teclas con teclado (escala 0–10 de 11 paradas). Salir a mitad pierde todo; tras enviar no queda nada que leer. **A mejorar** (meta: una tarjeta, un recorrido, nada perdido).
 - [ ] Con cita por venir, una sola tarjeta y un solo «Enviar».
 - [ ] Salir a mitad y volver conserva lo escrito, y lo dice.
 - [ ] Enter o «Ir» pasa a la pregunta siguiente; solo «Enviar» envía.
@@ -583,7 +585,7 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 ### M-FRM-03 La doctora lee lo que contó el paciente y lo usa
 **Quién:** odontólogo; con cada paciente que respondió (supuesto).
 **Dónde:** `CA/patient/encounter-context.tsx`, `encounter-visit.tsx`, `health-review-notice.tsx`, `formularios-tab.tsx`.
-**Medida (1440, 13 nov 2026):** «Atender» 1 clic; la caja del cuestionario a 0 clics; «Pasar a Antecedentes» a 29 Tab; tras pulsarlo, la caja desaparece y el motivo se escribe a mano (1 tecleo). **A mejorar** (meta: 2 clics con «Usar como motivo», y lo leído sigue a la vista).
+**Medida (1440):** «Atender» 1 clic; la caja del cuestionario a 0 clics; «Pasar a Antecedentes» a 29 Tab; tras pulsarlo, la caja desaparece y el motivo se escribe a mano (1 tecleo). **A mejorar** (meta: 2 clics con «Usar como motivo», y lo leído sigue a la vista).
 - [ ] Lo que contó de esta visita está en «Hoy viene a…», con «Usar como motivo».
 - [ ] Revisar no esconde: sigue en la atención, la firmada y la Historia, con quién lo revisó.
 - [ ] El aviso dice lo que pasó a Antecedentes y lo que no.
@@ -595,7 +597,7 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 ### M-FRM-04 La ficha de especialidad en la atención y en el control
 **Quién:** odontólogo especialista; en cada caso que abre y en cada control (supuesto).
 **Dónde:** `CA/patient/encounter-documents.tsx` («Nuevo › Formulario»), `R/settings.forms.tsx`.
-**Medida (1440, de la voz clínica, 13 nov 2026):** abrir la ficha, 5 clics desde una lista sin especialidad; ver la del control anterior, ~4 clics y 1 salto a Documentos. **A mejorar** (meta: 1 clic y 0 saltos).
+**Medida (1440, de la voz clínica):** abrir la ficha, 5 clics desde una lista sin especialidad; ver la del control anterior, ~4 clics y 1 salto a Documentos. **A mejorar** (meta: 1 clic y 0 saltos).
 - [ ] La ficha se ofrece sola por el servicio de la cita o de lo indicado.
 - [ ] La última del mismo tipo se ve desde la atención siguiente.
 - [ ] La atención firmada y la copia de la historia la traen con sus respuestas.
@@ -607,46 +609,46 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 ### M-COP-01 Bajar la copia para derivar
 **Quién:** el odontólogo; con cada derivación (supuesto). La propietaria y administración también la bajan.
 **Dónde:** `CA/patient/record-copy-block.tsx`, el «…» de la ficha (`CA/patient/wide-section.tsx`).
-**Medida (1440, 18 nov 2026):** desde la ficha, 3 clics; con teclado, 14 teclas (8 Tab hasta «Más acciones», Enter, ↓, Enter, 3 Tab, Enter). A mantener.
+**Medida (1440):** desde la ficha, 3 clics; con teclado, 14 teclas (8 Tab hasta «Más acciones», Enter, ↓, Enter, 3 Tab, Enter). A mantener.
 - [ ] Antes de bajarla se sabe qué trae, con las cifras de esa persona, en una línea; los estándares, plegados.
 - [ ] El panel tiene un solo título; el contenido no lleva tarjeta propia.
 - [ ] Al cerrar con Escape o ×, el foco vuelve a «Más acciones».
 - [ ] «Descargar copia» deja la descarga al navegador, dice que puede tardar y muestra «Preparando…» y el error donde ocurre.
 - [ ] El odontólogo la encuentra desde cualquier pestaña de la ficha.
 - [ ] Los grupos del bloque, las carpetas del ZIP y el índice del PDF se llaman igual.
-**Ya falló:** siete nombres para la misma cosa; una referencia a una pantalla que no existe (18 nov).
+**Ya falló:** siete nombres para la misma cosa; una referencia a una pantalla que no existe.
 **Patrones:** `WideSectionProvider`, `SubmitButton`, `Collapsible` (`UI/collapsible.tsx`), `Item` (`UI/item.tsx`).
 
 ### M-COP-02 Enviar la copia a quien no viene
 **Quién:** recepción o la propietaria; con cada pedido de copia (supuesto).
 **Dónde:** `CA/patient/data-requests-panel.tsx` (`SendCopy`, `RequestRow`, `AttendDrawer`), sección «pedidos» de `R/people.$personId.tsx`.
-**Medida (1440, 18 nov 2026):** desde la fila, 3 clics (Atender, Comprobé, Enviar); con teclado, 7 teclas. Reenviar, 2 clics. A mantener.
+**Medida (1440):** desde la fila, 3 clics (Atender, Comprobé, Enviar); con teclado, 7 teclas. Reenviar, 2 clics. A mantener.
 - [ ] Tras cada paso, el foco va al siguiente.
 - [ ] El paso de envío se lee en una línea; lo demás va a la Ayuda.
 - [ ] Lo que le llega dice lo mismo que la pantalla prometió (PDF y enlace, o solo PDF).
 - [ ] Después de enviar, quien envió ve en la fila si la persona ya la bajó y si el enlace vence o ya no sirve, con icono y texto, y esa acción va destacada.
 - [ ] «Enviar de nuevo» dice antes del botón que el enlace anterior deja de servir, y se hace desde el pedido respondido sin registrar otro ni volver a comprobar.
 - [ ] Hay un solo final visible: si el envío responde el pedido, «Marcar respondida» no compite con él.
-**Ya falló:** «Le llega el PDF…» y el resto «para entregarlo en mano» a quien se mudó; «sirve otra semana» después de matar el enlace anterior (18 nov, corregidos antes de unir); no se movía el foco tras «Comprobé que es ella».
+**Ya falló:** «Le llega el PDF…» y el resto «para entregarlo en mano» a quien se mudó; «sirve otra semana» después de matar el enlace anterior (corregidos antes de unir); no se movía el foco tras «Comprobé que es ella».
 **Patrones:** `Step` del cajón, `submitErrorMessage`.
 
 ### M-COP-03 La persona baja su copia desde el enlace, en el celular
 **Quién:** paciente o su representante; una vez por pedido (supuesto).
 **Dónde:** el PDF que le llega y `CA/public/record-copy-page.tsx` (familia de `CA/public/personal-link-page.tsx` y `CA/public/document-check.tsx`).
-**Medida (390, 18 nov 2026):** 3 toques y 1 tecleo (PDF, enlace, documento, Descargar); con teclado, 2 paradas. A mantener.
+**Medida (390):** 3 toques y 1 tecleo (PDF, enlace, documento, Descargar); con teclado, 2 paradas. A mantener.
 - [ ] El enlace del PDF se toca y parece un enlace.
 - [ ] Mismo armazón que «Su enlace»: clínica arriba, `h1`, botón de 44 px a todo el ancho; le habla a quien la abre («tu historia» o «la historia de Mateo» si es su representante), sin número de historia.
 - [ ] Documento mal: el error en su campo, con los intentos que quedan.
 - [ ] Dice cuánto pesa y hasta cuándo sirve; si la descarga se corta, se baja de nuevo sin recargar y dice cuántas quedan.
 - [ ] Un enlace que ya no sirve dice de qué clínica es y cómo pedir otro, con el `EmptyState` de «Su enlace» y sin datos de la persona.
-**Ya falló:** el enlace era texto partido en dos líneas, sin vínculo (18 nov, corregido antes de unir); el foco caía en `BODY` tras «Descargar».
+**Ya falló:** el enlace era texto partido en dos líneas, sin vínculo (corregido antes de unir); el foco caía en `BODY` tras «Descargar».
 
 ## Soporte de odentIA
 
 ### M-SOP-01 Dar acceso a soporte de odentIA desde Ayuda
 **Quién:** la propietaria o quien administra; rara vez (supuesto).
 **Dónde:** `CA/help-panel.tsx` (pie de Ayuda), `CA/support-cases.tsx`, `CA/clinic-notices.tsx`.
-**Medida (1440×900, 12 nov 2026):** 3 clics, 0 tecleos, 1 vista, 0 saltos, 2 decisiones con valor puesto, unas 75 palabras; 1 desplazamiento dentro del panel porque el botón queda cortado. A 390 px, 4 toques y 1 desplazamiento. Con teclado, unas 60 teclas (el foco queda 19 paradas antes del formulario). **A mantener los clics; a mejorar el teclado y el desplazamiento.**
+**Medida (1440×900):** 3 clics, 0 tecleos, 1 vista, 0 saltos, 2 decisiones con valor puesto, unas 75 palabras; 1 desplazamiento dentro del panel porque el botón queda cortado. A 390 px, 4 toques y 1 desplazamiento. Con teclado, unas 60 teclas (el foco queda 19 paradas antes del formulario). **A mantener los clics; a mejorar el teclado y el desplazamiento.**
 - [ ] Se da desde Ayuda sin escribir un mensaje antes.
 - [ ] Antes de dar, dice qué verán según el rol elegido y hasta cuándo; el botón lleva el tiempo.
 - [ ] Al dar, la franja aparece en el acto, sin recargar.
@@ -659,7 +661,7 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 ### M-SOP-02 Ver y quitar el acceso de soporte (escritorio y celular)
 **Quién:** la propietaria o quien administra, y el resto del equipo para saberlo.
 **Dónde:** `UP/notice-strip.tsx`, `CA/clinic-notices.tsx`.
-**Medida (12 nov 2026):** 390 px: 0 toques para ver la hora, 1 para quitar; sin X; sin desplazamiento. Corregir un rol equivocado: 3 clics en 1 superficie desde la tarjeta del panel, 5 desde la franja con el panel cerrado. **A mantener; a mejorar el aviso al quitar.**
+**Medida:** 390 px: 0 toques para ver la hora, 1 para quitar; sin X; sin desplazamiento. Corregir un rol equivocado: 3 clics en 1 superficie desde la tarjeta del panel, 5 desde la franja con el panel cerrado. **A mantener; a mejorar el aviso al quitar.**
 - [ ] La hora y el motivo caben en la franja a 390 px, sin desplazar y con su punto final.
 - [ ] Mientras el acceso dura, la franja no se cierra con una X.
 - [ ] «Quitar acceso» se llama igual en la franja (escritorio y 390), en Ayuda y en la administración.
@@ -667,7 +669,7 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 - [ ] Al quitar desde cualquier lugar, la tarjeta del panel de Ayuda cambia a la vez (no queda «Listo… puede mirar»).
 - [ ] Todo el equipo ve que soporte puede mirar, sin texto del caso.
 - [ ] La franja se va a la hora de vencer y cuando se resuelve el caso (no a los 5 minutos).
-**Ya falló:** la X escondía el aviso con el acceso vigente; la franja seguía diciendo «Diste acceso» después de quitarlo; quitar con error no decía nada (sigue sin decirlo, 12 nov); la tarjeta del panel quedaba con «Listo» tras quitar desde la franja.
+**Ya falló:** la X escondía el aviso con el acceso vigente; la franja seguía diciendo «Diste acceso» después de quitarlo; quitar con error no decía nada (no se corrigió entonces); la tarjeta del panel quedaba con «Listo» tras quitar desde la franja.
 
 ### M-SOP-03 Saber qué miró soporte
 **Quién:** la propietaria, quien atiende al paciente; alguna vez (supuesto).
@@ -682,19 +684,19 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 ### M-SOP-04 Mirar la clínica como soporte («Solo mirar»)
 **Quién:** soporte de odentIA, desde la administración.
 **Dónde:** `UP/notice-strip.tsx` (tono alarma), `CA/support-access.tsx`, la ruta `/soporte`.
-**Medida (12 nov 2026):** «Abrir la clínica (solo mirar)» → 1 pestaña nueva con la franja ámbar; salir, 1 clic; con el acceso quitado, la siguiente acción lleva a «El acceso terminó».
+**Medida:** «Abrir la clínica (solo mirar)» → 1 pestaña nueva con la franja ámbar; salir, 1 clic; con el acceso quitado, la siguiente acción lleva a «El acceso terminó».
 - [ ] La franja ámbar es permanente, sin X, con el rol y la hora (también a 390 px, con su punto final).
 - [ ] No hay botones de escribir en ninguna pantalla, tampoco en Ayuda (los enlaces de escribir a soporte no salen).
 - [ ] Una pantalla que el rol no abre dice por qué sin pedirle a soporte que «pida a quien administra».
 - [ ] «Salir» no dice «El acceso terminó» si el acceso sigue vigente; dice que puede volver a abrir.
 - [ ] «El acceso terminó» dice quién lo quitó o que venció, tiene `h1` y sale de la clínica sin desplazamiento a 390 px.
 - [ ] Sin errores de consola en cada navegación.
-**Ya falló:** «Salir» presentado como fin del acceso; `POST /api/workspace/visit` 403 en cada pantalla (12 nov).
+**Ya falló:** «Salir» presentado como fin del acceso; `POST /api/workspace/visit` 403 en cada pantalla.
 
 ### M-ODO-01 Ver la boca y elegir una pieza (ficha y atención)
 **Quién:** odontólogo y asistente, en cada atención (supuesto).
 **Dónde:** `clinics/apps/dental-clinic/src/components/dental/odontogram-studio.tsx`, `odontogram-layout.ts` (`planMouth`), `odontogram-arch.tsx`, `odontogram-front.tsx`.
-**Medida (23 nov 2026, antes de las dos vistas):** ficha → odontograma 2 clics; teclado 7 Tab (ficha) y 5 (atención) hasta el arco. Lugar de la boca con la pieza al lado: 657 px (1280), 743 (1366) y 817 (1440). Pieza más chica: 41×38 (1440), 34×37 (360), temporal 28×29. Lo de dentro del diente (perno, implante, puente) no se veía sin abrir la pieza.
+**Medida (antes de las dos vistas):** ficha → odontograma 2 clics; teclado 7 Tab (ficha) y 5 (atención) hasta el arco. Lugar de la boca con la pieza al lado: 657 px (1280), 743 (1366) y 817 (1440). Pieza más chica: 41×38 (1440), 34×37 (360), temporal 28×29. Lo de dentro del diente (perno, implante, puente) no se veía sin abrir la pieza.
 - [ ] Ninguna pieza de frente por debajo de 24×24 px en 1440, 1366, 1280, 1024, 820, 390 y 360, con y sin la pieza abierta, también en la mixta y solo con temporales.
 - [ ] 360 px sin desplazamiento lateral.
 - [ ] Siempre las dos arcadas, en todos los anchos: sin pestañas de arcada.
@@ -703,7 +705,7 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 - [ ] La elegida se marca igual en las dos vistas, con una señal que no es solo color (el número en su pastilla).
 - [ ] Una parada de Tab por vista; Escape devuelve el foco a la pieza de la vista donde se abrió.
 - [ ] Cambiar de pieza, cerrar o salir con un hallazgo a medias avisa con el mismo diálogo.
-**Ya falló:** «Inferior · 2 hallazgos» desbordaba 33 px a 360; salir a Agenda perdía la caries a medias sin aviso (23 nov). En producción (24 nov): la vista de frente se estiraba a todo el ancho (muelas de 60 px o más) junto a un arco chico, la atención en dos filas de 8 enormes y las coronas desparejas; la QA medía 24 px y nadie comparó cómo se veía en cada ancho.
+**Ya falló:** «Inferior · 2 hallazgos» desbordaba 33 px a 360; salir a Agenda perdía la caries a medias sin aviso. En producción: la vista de frente se estiraba a todo el ancho (muelas de 60 px o más) junto a un arco chico, la atención en dos filas de 8 enormes y las coronas desparejas; la QA medía 24 px y nadie comparó cómo se veía en cada ancho.
 
 ### Giras nuevas (para «Sus giras»)
 - **Red caída al dar y al quitar** (`page.route('**/grants/revoke', abort)`): ¿lo dice con palabras, conserva lo elegido, y el foco queda donde puede reintentar?
@@ -729,7 +731,7 @@ Gira nueva, **el teclado hacia atrás:** con Shift+Tab desde el final hasta arri
 - [ ] Una pantalla no lleva una sola pregunta si cabe en la anterior.
 - [ ] Lo que se escribe en «¿Cuál?» u «Otra» sigue diciendo qué es después de escribir.
 
-### M-FRM-03 Lo que dijo, en la atención (14 nov 2026, 1440 y 390)
+### M-FRM-03 Lo que dijo, en la atención (1440 y 390)
 Anticoagulante y huesos: 0 clics en la franja y en «Revisa con ella». Atender sin cita y firmar: 9 clics y 2 tecleos, y nada nuevo frena.
 - [ ] Lo que la paciente responde en su enlace y cambia la cita (anestesia o sangrado, antibiótico antes, lactancia) se ve en la atención, no solo en Antecedentes.
 - [ ] Todo lo que vino de su enlace lleva «lo dijo ella · sin revisar» hasta que se revisa, también en el resumen de la entrevista.

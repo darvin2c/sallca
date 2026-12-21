@@ -1,0 +1,22 @@
+[
+  {
+    "query": "aprobado, implementa el lienzo de Despachos",
+    "should_trigger": true
+  },
+  {
+    "query": "en la ficha del paciente el botón Guardar no hace nada cuando falta el teléfono, arréglalo",
+    "should_trigger": true
+  },
+  {
+    "query": "agrega en Pedidos de gestorIA un filtro por distrito",
+    "should_trigger": true
+  },
+  {
+    "query": "¿cómo funciona hoy el cobro por acción de las clínicas?",
+    "should_trigger": false
+  },
+  {
+    "query": "corre las pruebas de services y dime si pasan",
+    "should_trigger": false
+  }
+]

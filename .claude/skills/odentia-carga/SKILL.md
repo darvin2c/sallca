@@ -1,6 +1,6 @@
 ---
 name: odentia-carga
-description: Cargar todo lo de una clínica nueva desde lo que ya tiene, sin plantilla nuestra: su configuración (empresa, marca, hoja membretada, sedes, servicios de la biblioteca con su código, caja, inventario, asistente, formatos y equipo), sus pacientes (su Excel o lo que exporta su sistema) y, el día de corte, las citas que ya tenía agendadas. Pedirle los datos con la carta de bienvenida en PDF, estudiarlos, presentar el plan de carga en PDF para aprobarlo, cargarlos en producción desde la skill con aprobación y, después, el informe a la clínica en PDF, que se envía también desde la skill con aprobación y queda en la administración. Usar cuando el equipo trae los datos de una clínica que empieza o pide la carta, el documento o el mensaje para pedírselos a una clínica nueva.
+description: Cargar los datos de una clínica nueva desde lo que ya tiene (su Excel o su sistema), sin plantilla nuestra, con su configuración, sus pacientes y las citas del día de corte. Incluye la carta de bienvenida que pide los datos, el plan de carga y el informe a la clínica, en PDF y con aprobación antes de escribir en producción o de enviar. Usar cuando el equipo trae los datos de una clínica que empieza o pide la carta para pedírselos.
 ---
 
 # Cargar los datos de una clínica nueva
@@ -33,6 +33,8 @@ Corre la orden dentro del contenedor de la API por SSH (`vps`), con la base, el 
 | `pacientes-cargar <slug> <plan.json>` | La carga entera, por tandas; repetirla no duplica | Sí |
 | `citas-ensayo <slug> <citas.json>` | Lo que haría la carga de las citas: cuáles entran, esperan, ya pasaron o no caben, y a cuántos pacientes les llegará el recordatorio y por dónde | No |
 | `citas-cargar <slug> <citas.json>` | La carga de las citas, por tandas, sin el aviso de «reservada» (los recordatorios, los de siempre); repetirla no duplica | Sí |
+| `balances-preview <slug> <balances.json>` | Lo que haría la carga de los saldos y si cuadran con el total del sistema anterior | No |
+| `balances-apply <slug> <balances.json>` | La carga de los saldos: entran todos o ninguno | Sí |
 | `informe-ver <slug> <informe.json>` | A quién va, el asunto, las hojas y si ese número ya salió | No |
 | `informe-enviar <slug> <informe.json>` | El informe con su PDF, una sola vez; el PDF queda guardado | Sí |
 | `informe-registrar <slug> <informe.json> --enviado-el <AAAA-MM-DD>` | Deja en el registro un informe que salió por otra vía, sin enviarlo | Sí |
@@ -109,7 +111,7 @@ El comando dice cuántas páginas salió: tres como máximo, y si pasan, falla. 
 ## Antes de empezar
 
 - La clínica ya existe (alta asistida) y tiene su país. El plan se prepara con ese país.
-- La lista llega por correo a soporte. Antes de abrir el adjunto, la clínica tiene que haber aceptado el contrato de encargo vigente, desde la versión 2026-11-12, la que nombra a los proveedores de la carga: odentIA se lo pide a la propietaria al entrar y no la deja seguir sin él. Que haya aceptado la invitación no basta, y la administración todavía no muestra el contrato: confírmalo con ella. Si no lo aceptó, no se abre: se le recuerda entrar.
+- La lista llega por correo a soporte. Antes de abrir el adjunto, la clínica tiene que haber aceptado el contrato de encargo vigente (`agreement` en `clinics/packages/auth/src/legal.ts`), que nombra a los proveedores de la carga: odentIA se lo pide a la propietaria al entrar y no la deja seguir sin él. Que haya aceptado la invitación no basta, y la administración todavía no muestra el contrato: confírmalo con ella. Si no lo aceptó, no se abre: se le recuerda entrar.
 - En la administración, alguien de Administración marca el adjunto como «Es la carga de datos» desde Hoy (Kairós pregunta «¿Es la carga de datos?» por un Excel, CSV o Word que llega) o desde la ficha › Documentos. Los 30 días que promete la carta corren desde que llegó el correo, no desde que se marca: lo marcado se borra solo ese día, con el texto de su correo, y lo marcado después de los 30 días se borra al marcarlo. Lo que nadie marca no se borra. La marca no se deshace.
 - Los archivos van en una carpeta privada fuera del repositorio (por ejemplo `~/odentia-cargas/<clinica>/`). Nunca se suben al repositorio ni se pegan en el chat.
 - El mapa se escribe con `import:peek` (las hojas y la forma de cada columna): no hace falta leer filas de personas. Lo dudoso se revisa con la persona sobre el `informe.md`.
