@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 
+import { setFormatRegion } from "@shared/ui-patterns"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Agenda, Appointment } from "./lib/appointments"
+
+// Como la tienda al abrirse (`stores.tsx`): las fechas en español, sea cual sea el idioma de la máquina.
+setFormatRegion({ locale: "es-PE", timeZone: "America/Lima", country: "PE" })
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined

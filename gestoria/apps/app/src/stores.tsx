@@ -23,6 +23,7 @@ import {
   SideDockSlot,
   type StripNotice,
   SubmitButton,
+  setFormatRegion,
   submitErrorMessage,
 } from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -40,8 +41,8 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   Banknote,
-  CalendarDays,
   Bot,
+  CalendarDays,
   ChartColumn,
   ChevronRight,
   CreditCard,
@@ -76,8 +77,8 @@ import {
 import { AccountChrome, StaffEntryCard, signOutAccount, useAdminAccess } from "./account-chrome"
 import { HelpMenuItem, StoreHelpButton } from "./help"
 import { accountToken, authClient, forgetToken, forgetUser } from "./lib/account"
-import { isServices } from "./lib/appointments"
 import { ApiError, api, type Me, type MyStore, type MySupportState, ROLES } from "./lib/api"
+import { isServices } from "./lib/appointments"
 import { ARGOS_KEY, type ArgosView } from "./lib/argos"
 import { LINK_DOMAIN } from "./lib/brand"
 import {
@@ -453,18 +454,27 @@ export function Shell({
  * «dentro»: en el celular ocupa toda la pantalla, sin la barra de abajo, y se sale con la flecha
  * junto al título (lienzo «gestorIA en verde WhatsApp», 19 dic 2026).
  */
-export const isInsideScreen = (pathname: string) => !/^\/s\/[^/]+\/([a-z-]+|catalog\/inventory)\/?$/.test(pathname)
+export const isInsideScreen = (pathname: string) =>
+  !/^\/s\/[^/]+\/([a-z-]+|catalog\/inventory)\/?$/.test(pathname)
 
 /** En el celular, abajo: lo de todos los días a un toque; «Más» abre el menú entero de siempre. */
 function BottomNav({ items, pathname }: { items: AppShellNavEntry[]; pathname: string }) {
   const { toggleSidebar, openMobile } = useSidebar()
   const four = items.filter((item): item is AppShellNavItem => "to" in item).slice(0, 4)
   return (
-    <nav aria-label="Atajos" className="bottom-nav" data-inside={isInsideScreen(pathname) ? "" : undefined}>
+    <nav
+      aria-label="Atajos"
+      className="bottom-nav"
+      data-inside={isInsideScreen(pathname) ? "" : undefined}
+    >
       {four.map((item) => {
         const Icon = item.icon
         return (
-          <Link key={item.to} to={item.to} aria-current={pathname.startsWith(item.to) ? "page" : undefined}>
+          <Link
+            key={item.to}
+            to={item.to}
+            aria-current={pathname.startsWith(item.to) ? "page" : undefined}
+          >
             <span>
               <Icon aria-hidden />
               {item.badge ? (
@@ -533,7 +543,12 @@ function BackArrow() {
     else router.history.push(pathname.split("/").slice(0, 4).join("/"))
   }
   return (
-    <button type="button" className="back-arrow md:hidden" aria-label={parent ? `Volver a ${parent}` : "Volver"} onClick={back}>
+    <button
+      type="button"
+      className="back-arrow md:hidden"
+      aria-label={parent ? `Volver a ${parent}` : "Volver"}
+      onClick={back}
+    >
       <ArrowLeft aria-hidden />
     </button>
   )
@@ -968,7 +983,11 @@ export function useStoreContext() {
  * El número de Entregas es lo que no se entregó y todavía no sale; el de Argos, lo que espera el sí
  * de quien decide.
  */
-export function storeSections(store: MyStore, missed: number, argosWaiting: number): AppShellNavEntry[] {
+export function storeSections(
+  store: MyStore,
+  missed: number,
+  argosWaiting: number,
+): AppShellNavEntry[] {
   const id = store.id
   // Soporte de gestorIA solo mira: sin pedidos, clientas ni conversaciones (`sales.handle`).
   const attends = store.permissions.includes("sales.handle")
@@ -989,7 +1008,9 @@ export function storeSections(store: MyStore, missed: number, argosWaiting: numb
     ...(attends
       ? [{ label: services ? "Ventas" : "Pedidos", to: `/s/${id}/orders`, icon: ReceiptText }]
       : []),
-    ...(services && attends ? [{ label: "Agenda", to: `/s/${id}/agenda`, icon: CalendarDays }] : []),
+    ...(services && attends
+      ? [{ label: "Agenda", to: `/s/${id}/agenda`, icon: CalendarDays }]
+      : []),
     ...(!services && store.permissions.includes("deliveries")
       ? [
           {
@@ -1100,6 +1121,13 @@ export function StoreLayout() {
   // El color de «Tu marca» pinta la app de todo el equipo, como el de cada clínica (los tonos para
   // que se lea salen de la misma cuenta). Sin color, el naranja de gestorIA.
   const brandCss = brandColorCss(store.brandColor)
+  // Las piezas comunes (la Agenda, las fechas) escriben con el formato que se les fija: gestorIA es en
+  // español y cuenta los días con la hora de la tienda, nunca con el idioma o la zona del navegador.
+  setFormatRegion({
+    locale: store.country ? `es-${store.country}` : "es",
+    timeZone: store.timeZone,
+    country: store.country,
+  })
   return (
     <StoreContext.Provider value={{ store, meId: me.data.person.userId }}>
       {brandCss ? <style data-store-color="">{brandCss}</style> : null}

@@ -1,3 +1,4 @@
+import { setFormatRegion } from "@shared/ui-patterns"
 import { describe, expect, it } from "vitest"
 import {
   agendaSearch,
@@ -15,6 +16,9 @@ import {
   workRangesOn,
 } from "./agenda"
 import type { Appointment } from "./appointments"
+
+// Como la tienda al abrirse (`stores.tsx`): las fechas en español, sea cual sea el idioma de la máquina.
+setFormatRegion({ locale: "es-PE", timeZone: "America/Lima", country: "PE" })
 
 const lima = "America/Lima"
 const HOURS = [{ days: [1, 2, 3, 4, 5], opens: 540, closes: 1080 }]
