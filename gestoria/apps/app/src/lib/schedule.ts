@@ -4,6 +4,8 @@
  * dice, y se revisa lo mismo antes de enviar.
  */
 
+import { hourLabel } from "@shared/ui-patterns"
+
 /** Los días de la semana, ISO 8601: 1 = lunes … 7 = domingo. */
 export const WEEK = [
   { value: 1, short: "Lun", label: "lunes" },
@@ -158,9 +160,9 @@ export function dayLabel(day: number): string {
   return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
-/** Lo que dice la tabla de un día: «9:00 a. m. – 7:00 p. m.» o «Cerrado». */
+/** Lo que dice la tabla de un día: «09:00–19:00», como la Agenda (`hourLabel`), o «Cerrado». */
 export function rowWords(row: WeekRow): string {
-  return row.open ? `${clockWords(row.from)} – ${clockWords(row.to)}` : "Cerrado"
+  return row.open ? `${hourLabel(minutesOf(row.from))}–${hourLabel(minutesOf(row.to))}` : "Cerrado"
 }
 
 /** Minutos desde las 00:00 a «HH:MM». */

@@ -91,7 +91,7 @@ export function ServicePreviewCard({ look, note }: { look: ServiceLook; note: st
     <>
       <div className="flex flex-col gap-3">
         <div className="h-[26rem]">
-          <PhoneFrame height={560}>
+          <PhoneFrame height={560} className="h-full">
             <ServiceStorefront look={look} />
           </PhoneFrame>
         </div>

@@ -317,7 +317,7 @@ export function AppointmentColumn({ orderId }: { orderId: string }) {
       <ScrollArea className="min-h-0 flex-1">
         <div className="pt-3 pr-3">{panel.body}</div>
       </ScrollArea>
-      <div className="pt-3">{panel.footer}</div>
+      <div className="pt-3 pr-3">{panel.footer}</div>
     </div>
   )
 }

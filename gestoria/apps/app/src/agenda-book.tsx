@@ -1,4 +1,4 @@
-import { toast } from "@shared/ui"
+import { FieldGroup, toast } from "@shared/ui"
 import {
   type CountryCode,
   DatePickerButton,
@@ -149,182 +149,187 @@ export function BookDrawer({
       submitLabel={appointmentName("book")}
       dock={false}
     >
-      {list.length === 0 && !services.isPending ? (
-        <p role="alert" className="text-sm text-destructive">
-          Todavía no hay servicios para agendar: créalos en el Catálogo.
-        </p>
-      ) : null}
-      <form.AppField
-        name="productId"
-        listeners={{
-          onChange: () => form.setFieldValue("startsAt", ""),
-        }}
-      >
-        {(field) => (
-          <field.SelectField
-            label="Servicio"
-            placeholder="Elige el servicio"
-            options={list.map((s) => ({
-              value: s.id,
-              label: `${s.name} · ${durationText(s.durationMinutes)} · ${money(s.listPriceCents, store.currency)}`,
-            }))}
-          />
+      <FieldGroup>
+        {list.length === 0 && !services.isPending ? (
+          <p role="alert" className="text-sm text-destructive">
+            Todavía no hay servicios para agendar: créalos en el Catálogo.
+          </p>
+        ) : null}
+        <form.AppField
+          name="productId"
+          listeners={{
+            onChange: () => form.setFieldValue("startsAt", ""),
+          }}
+        >
+          {(field) => (
+            <field.SelectField
+              label="Servicio"
+              placeholder="Elige el servicio"
+              options={list.map((s) => ({
+                value: s.id,
+                label: `${s.name} · ${durationText(s.durationMinutes)} · ${money(s.listPriceCents, store.currency)}`,
+              }))}
+            />
+          )}
+        </form.AppField>
+        <form.AppField
+          name="day"
+          listeners={{ onChange: () => form.setFieldValue("startsAt", "") }}
+        >
+          {(field) => (
+            <field.Group legend="Día" id="book-day">
+              {(control) => (
+                <DatePickerButton
+                  id={control.id}
+                  value={field.state.value}
+                  onChange={(next) => field.handleChange(next)}
+                  aria-label="Día de la cita"
+                  className="w-full"
+                />
+              )}
+            </field.Group>
+          )}
+        </form.AppField>
+        <form.AppField
+          name="staffUserId"
+          listeners={{ onChange: () => form.setFieldValue("startsAt", initial?.startsAt ?? "") }}
+        >
+          {(field) => (
+            <field.SelectField
+              label="Quién atiende"
+              options={[
+                { value: "", label: "Cualquiera" },
+                ...[...people.entries()].map(([value, label]) => ({ value, label })),
+                // La persona de la columna donde se tocó, aunque no salga libre: se agenda a sabiendas.
+                ...(initial?.staffUserId && !people.has(initial.staffUserId)
+                  ? [{ value: initial.staffUserId, label: "La de esa columna" }]
+                  : []),
+              ]}
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="startsAt">
+          {(field) => (
+            <field.Group
+              legend="Hora"
+              id="book-time"
+              description={
+                day?.closed
+                  ? `${day.closed}: no hay horas libres.`
+                  : free.data?.missing
+                    ? "La tienda todavía no tiene horario de atención."
+                    : free.isPending
+                      ? "Buscando horas libres…"
+                      : slots.length === 0
+                        ? "No quedan horas libres ese día."
+                        : service
+                          ? `${durationText(service.durationMinutes)} cada cita.`
+                          : undefined
+              }
+            >
+              {(control) => (
+                <SlotChips
+                  id={control.id}
+                  aria-label="Hora de la cita"
+                  aria-describedby={control.describedBy}
+                  onBlur={control.onBlur}
+                  slots={slots}
+                  value={field.state.value}
+                  timeZone={timeZone}
+                  onChange={(next) => field.handleChange(next)}
+                />
+              )}
+            </field.Group>
+          )}
+        </form.AppField>
+        {outside ? (
+          <p className="text-sm text-muted-foreground">
+            {clockOf(values.startsAt, timeZone)} no figura entre las horas libres: se agenda fuera
+            del horario, a sabiendas. Si se cruza con otra cita de esa persona, gestorIA lo dirá.
+          </p>
+        ) : null}
+        {outside && near.length > 0 ? (
+          <div className="flex flex-col gap-1.5">
+            <p className="text-sm font-medium">Las horas libres más cercanas</p>
+            <SlotChips
+              aria-label="Horas libres cercanas"
+              slots={near}
+              showOff={false}
+              value={values.startsAt}
+              timeZone={timeZone}
+              onChange={(next) => form.setFieldValue("startsAt", next)}
+            />
+          </div>
+        ) : null}
+        {fixedCustomer ? (
+          <p className="text-sm">
+            <span className="font-medium">Clienta: </span>
+            {initial?.customer?.name}
+            {initial?.customer?.phone ? ` · ${initial.customer.phone}` : ""}
+          </p>
+        ) : (
+          <>
+            <form.AppField name="query">
+              {(field) => (
+                <field.TextField
+                  label="Buscar una clienta de la tienda"
+                  autoComplete="off"
+                  description="Opcional: si no la encuentras, escribe su nombre y su celular abajo."
+                />
+              )}
+            </form.AppField>
+            {search.data && search.data.customers.length > 0 ? (
+              <ul className="flex flex-col gap-1" aria-label="Clientas encontradas">
+                {search.data.customers.slice(0, 5).map((c) => (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      className="flex min-h-9 w-full items-center justify-between rounded-md border px-3 text-left text-sm hover:bg-muted touch:min-h-11"
+                      aria-pressed={values.customerId === c.id}
+                      onClick={() => {
+                        form.setFieldValue("customerId", c.id)
+                        form.setFieldValue("customerName", c.name)
+                        form.setFieldValue("customerPhone", c.phones[0] ?? "")
+                      }}
+                    >
+                      <span className="font-medium">{c.name}</span>
+                      <span className="text-muted-foreground">{c.phones[0] ?? "Sin celular"}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <form.AppField
+              name="customerName"
+              listeners={{ onChange: () => form.setFieldValue("customerId", "") }}
+            >
+              {(field) => (
+                <field.TextField label="Nombre de la clienta" autoComplete="off" maxLength={120} />
+              )}
+            </form.AppField>
+            <form.AppField name="customerPhone">
+              {(field) => (
+                <field.PhoneField
+                  label="Celular"
+                  defaultCountry={normalizeCountry(store.country) as CountryCode | undefined}
+                />
+              )}
+            </form.AppField>
+          </>
         )}
-      </form.AppField>
-      <form.AppField name="day" listeners={{ onChange: () => form.setFieldValue("startsAt", "") }}>
-        {(field) => (
-          <field.Group legend="Día" id="book-day">
-            {(control) => (
-              <DatePickerButton
-                id={control.id}
-                value={field.state.value}
-                onChange={(next) => field.handleChange(next)}
-                aria-label="Día de la cita"
-                className="w-full"
-              />
-            )}
-          </field.Group>
-        )}
-      </form.AppField>
-      <form.AppField
-        name="staffUserId"
-        listeners={{ onChange: () => form.setFieldValue("startsAt", initial?.startsAt ?? "") }}
-      >
-        {(field) => (
-          <field.SelectField
-            label="Quién atiende"
-            options={[
-              { value: "", label: "Cualquiera" },
-              ...[...people.entries()].map(([value, label]) => ({ value, label })),
-              // La persona de la columna donde se tocó, aunque no salga libre: se agenda a sabiendas.
-              ...(initial?.staffUserId && !people.has(initial.staffUserId)
-                ? [{ value: initial.staffUserId, label: "La de esa columna" }]
-                : []),
-            ]}
-          />
-        )}
-      </form.AppField>
-      <form.AppField name="startsAt">
-        {(field) => (
-          <field.Group
-            legend="Hora"
-            id="book-time"
-            description={
-              day?.closed
-                ? `${day.closed}: no hay horas libres.`
-                : free.data?.missing
-                  ? "La tienda todavía no tiene horario de atención."
-                  : free.isPending
-                    ? "Buscando horas libres…"
-                    : slots.length === 0
-                      ? "No quedan horas libres ese día."
-                      : service
-                        ? `${durationText(service.durationMinutes)} cada cita.`
-                        : undefined
-            }
-          >
-            {(control) => (
-              <SlotChips
-                id={control.id}
-                aria-label="Hora de la cita"
-                aria-describedby={control.describedBy}
-                onBlur={control.onBlur}
-                slots={slots}
-                value={field.state.value}
-                timeZone={timeZone}
-                onChange={(next) => field.handleChange(next)}
-              />
-            )}
-          </field.Group>
-        )}
-      </form.AppField>
-      {outside ? (
-        <p className="text-sm text-muted-foreground">
-          {clockOf(values.startsAt, timeZone)} no figura entre las horas libres: se agenda fuera del
-          horario, a sabiendas. Si se cruza con otra cita de esa persona, gestorIA lo dirá.
-        </p>
-      ) : null}
-      {outside && near.length > 0 ? (
-        <div className="flex flex-col gap-1.5">
-          <p className="text-sm font-medium">Las horas libres más cercanas</p>
-          <SlotChips
-            aria-label="Horas libres cercanas"
-            slots={near}
-            showOff={false}
-            value={values.startsAt}
-            timeZone={timeZone}
-            onChange={(next) => form.setFieldValue("startsAt", next)}
-          />
-        </div>
-      ) : null}
-      {fixedCustomer ? (
-        <p className="text-sm">
-          <span className="font-medium">Clienta: </span>
-          {initial?.customer?.name}
-          {initial?.customer?.phone ? ` · ${initial.customer.phone}` : ""}
-        </p>
-      ) : (
-        <>
-          <form.AppField name="query">
-            {(field) => (
-              <field.TextField
-                label="Buscar una clienta de la tienda"
-                autoComplete="off"
-                description="Opcional: si no la encuentras, escribe su nombre y su celular abajo."
-              />
-            )}
-          </form.AppField>
-          {search.data && search.data.customers.length > 0 ? (
-            <ul className="flex flex-col gap-1" aria-label="Clientas encontradas">
-              {search.data.customers.slice(0, 5).map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    className="flex min-h-9 w-full items-center justify-between rounded-md border px-3 text-left text-sm hover:bg-muted touch:min-h-11"
-                    aria-pressed={values.customerId === c.id}
-                    onClick={() => {
-                      form.setFieldValue("customerId", c.id)
-                      form.setFieldValue("customerName", c.name)
-                      form.setFieldValue("customerPhone", c.phones[0] ?? "")
-                    }}
-                  >
-                    <span className="font-medium">{c.name}</span>
-                    <span className="text-muted-foreground">{c.phones[0] ?? "Sin celular"}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <form.AppField
-            name="customerName"
-            listeners={{ onChange: () => form.setFieldValue("customerId", "") }}
-          >
-            {(field) => (
-              <field.TextField label="Nombre de la clienta" autoComplete="off" maxLength={120} />
-            )}
-          </form.AppField>
-          <form.AppField name="customerPhone">
-            {(field) => (
-              <field.PhoneField
-                label="Celular"
-                defaultCountry={normalizeCountry(store.country) as CountryCode | undefined}
-              />
-            )}
-          </form.AppField>
-        </>
-      )}
-      <form.AppField name="paymentMethodId">
-        {(field) => (
-          <field.SelectField
-            label="Cobro"
-            description="Sin elegir, se cobra como dice «Cuándo te pagan» en Ajustes."
-            options={[
-              { value: "", label: "Como lo dice la tienda" },
-              ...methods.map((m) => ({ value: m.id, label: m.name })),
-            ]}
-          />
-        )}
-      </form.AppField>
+        <form.AppField name="paymentMethodId">
+          {(field) => (
+            <field.SelectField
+              label="Cobro"
+              description="Sin elegir, se cobra como dice «Cuándo te pagan» en Ajustes."
+              options={[
+                { value: "", label: "Como lo dice la tienda" },
+                ...methods.map((m) => ({ value: m.id, label: m.name })),
+              ]}
+            />
+          )}
+        </form.AppField>
+      </FieldGroup>
     </FormDrawer>
   )
 }

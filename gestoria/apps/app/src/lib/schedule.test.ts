@@ -74,7 +74,7 @@ describe("el horario por día", () => {
   it("la tabla muestra el sábado corto y el domingo cerrado", () => {
     const week = weekOfLocal(local)
     expect(week).toHaveLength(7)
-    expect(rowWords(week[5]!)).toBe("9:00 a. m. – 4:00 p. m.")
+    expect(rowWords(week[5]!)).toBe("09:00–16:00")
     expect(rowWords(week[6]!)).toBe("Cerrado")
     expect(openingWords(local)).toContain("Sábado, de 9:00 a. m. a 4:00 p. m.")
   })

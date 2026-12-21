@@ -1,4 +1,4 @@
-import { toast } from "@shared/ui"
+import { FieldGroup, toast } from "@shared/ui"
 import { DatePickerButton, FormDrawer, useAppForm, useFormSurface } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
 import { useQueryClient } from "@tanstack/react-query"
@@ -104,81 +104,83 @@ export function MoveDrawer({
       submitLabel={appointmentName("move")}
       dock={false}
     >
-      <form.AppField
-        name="day"
-        listeners={{
-          onChange: ({ value }) => {
-            // Otro día: la hora de antes ya no vale; se elige entre las libres.
-            if (value !== dayOf(form.getFieldValue("startsAt"), store.timeZone))
-              form.setFieldValue("startsAt", "")
-          },
-        }}
-      >
-        {(field) => (
-          <field.Group legend="Día" id="move-day">
-            {(control) => (
-              <DatePickerButton
-                id={control.id}
-                value={field.state.value}
-                onChange={(next) => field.handleChange(next)}
-                aria-label="Día de la cita"
-                className="w-full"
-              />
-            )}
-          </field.Group>
-        )}
-      </form.AppField>
-      <form.AppField name="startsAt">
-        {(field) => (
-          <field.Group
-            legend="Hora"
-            id="move-time"
-            description={
-              free.data?.days[0]?.closed
-                ? `${free.data.days[0].closed}: no hay horas libres.`
-                : free.isPending
-                  ? "Buscando horas libres…"
-                  : slots.length === 0
-                    ? "No quedan horas libres ese día."
-                    : undefined
-            }
-          >
-            {(control) => (
-              <SlotChips
-                id={control.id}
-                aria-label="Hora de la cita"
-                aria-describedby={control.describedBy}
-                onBlur={control.onBlur}
-                slots={slots}
-                value={field.state.value}
-                timeZone={timeZone}
-                onChange={(next) => field.handleChange(next)}
-              />
-            )}
-          </field.Group>
-        )}
-      </form.AppField>
-      {slot && slot.staff.length > 1 ? (
-        <form.AppField name="staffUserId">
+      <FieldGroup>
+        <form.AppField
+          name="day"
+          listeners={{
+            onChange: ({ value }) => {
+              // Otro día: la hora de antes ya no vale; se elige entre las libres.
+              if (value !== dayOf(form.getFieldValue("startsAt"), store.timeZone))
+                form.setFieldValue("startsAt", "")
+            },
+          }}
+        >
           {(field) => (
-            <field.SelectField
-              label="Quién atiende"
-              options={slot.staff.map((p) => ({ value: p.userId, label: p.name }))}
-            />
+            <field.Group legend="Día" id="move-day">
+              {(control) => (
+                <DatePickerButton
+                  id={control.id}
+                  value={field.state.value}
+                  onChange={(next) => field.handleChange(next)}
+                  aria-label="Día de la cita"
+                  className="w-full"
+                />
+              )}
+            </field.Group>
           )}
         </form.AppField>
-      ) : null}
-      {outside && chosen ? (
+        <form.AppField name="startsAt">
+          {(field) => (
+            <field.Group
+              legend="Hora"
+              id="move-time"
+              description={
+                free.data?.days[0]?.closed
+                  ? `${free.data.days[0].closed}: no hay horas libres.`
+                  : free.isPending
+                    ? "Buscando horas libres…"
+                    : slots.length === 0
+                      ? "No quedan horas libres ese día."
+                      : undefined
+              }
+            >
+              {(control) => (
+                <SlotChips
+                  id={control.id}
+                  aria-label="Hora de la cita"
+                  aria-describedby={control.describedBy}
+                  onBlur={control.onBlur}
+                  slots={slots}
+                  value={field.state.value}
+                  timeZone={timeZone}
+                  onChange={(next) => field.handleChange(next)}
+                />
+              )}
+            </field.Group>
+          )}
+        </form.AppField>
+        {slot && slot.staff.length > 1 ? (
+          <form.AppField name="staffUserId">
+            {(field) => (
+              <field.SelectField
+                label="Quién atiende"
+                options={slot.staff.map((p) => ({ value: p.userId, label: p.name }))}
+              />
+            )}
+          </form.AppField>
+        ) : null}
+        {outside && chosen ? (
+          <p className="text-sm text-muted-foreground">
+            {clockOf(chosen, timeZone)} no figura entre las horas libres: se agenda fuera del
+            horario, a sabiendas. Si se cruza con otra cita de{" "}
+            {staffUserId === appointment.staffUserId ? "la misma persona" : "esa persona"}, gestorIA
+            lo dirá.
+          </p>
+        ) : null}
         <p className="text-sm text-muted-foreground">
-          {clockOf(chosen, timeZone)} no figura entre las horas libres: se agenda fuera del horario,
-          a sabiendas. Si se cruza con otra cita de{" "}
-          {staffUserId === appointment.staffUserId ? "la misma persona" : "esa persona"}, gestorIA
-          lo dirá.
+          El dinero registrado se queda con la venta y la asistencia vuelve a quedar por confirmar.
         </p>
-      ) : null}
-      <p className="text-sm text-muted-foreground">
-        El dinero registrado se queda con la venta y la asistencia vuelve a quedar por confirmar.
-      </p>
+      </FieldGroup>
     </FormDrawer>
   )
 }
