@@ -119,10 +119,13 @@ test("lo conectado arriba, «Agregar conexión» con lo demás, «Cambiar a esta
         await expect(
           page.getByRole("heading", { name: "Mercado Pago", exact: true, level: 1 }),
         ).toBeVisible()
-        await page
-          .getByRole("navigation", { name: "Ubicación" })
-          .getByRole("link", { name: "Integraciones", exact: true })
-          .click()
+        // En el celular, la flecha junto al título hace lo de la miga.
+        if (width < 768) await page.getByRole("button", { name: "Volver a Integraciones" }).click()
+        else
+          await page
+            .getByRole("navigation", { name: "Ubicación" })
+            .getByRole("link", { name: "Integraciones", exact: true })
+            .click()
         await expect(page).toHaveURL(new RegExp(`${BASE}/integrations$`))
       }
       // «Agregar conexión» trae las pasarelas que faltan, cada una con dónde cobra.

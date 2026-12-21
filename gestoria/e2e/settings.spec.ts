@@ -230,8 +230,8 @@ test("en el teléfono, Ajustes es un índice: una parte por pantalla", async ({ 
   await expect(page).toHaveURL(/\/settings\/details$/)
   await noSideScroll(page)
   await shot(page, "datos-de-la-tienda-telefono")
-  // «Ajustes», arriba, vuelve al índice.
-  await page.getByRole("main").getByRole("link", { name: "Ajustes", exact: true }).click()
+  // La flecha, arriba, vuelve al índice.
+  await page.getByRole("button", { name: "Volver a Ajustes" }).click()
   await expect(page).toHaveURL(/\/settings$/)
 })
 

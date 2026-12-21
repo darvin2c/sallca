@@ -36,7 +36,8 @@ import { dayName } from "./lib/orders"
  * El alto que les queda a las columnas en una ventana ancha: la pantalla menos lo de arriba (lo mide
  * `fillHeight`: a 1024 px la barra pasa a dos filas) y el margen de abajo de la página.
  */
-export const BOARD_HEIGHT = "h-[calc(100svh-var(--fill-top,11.75rem)-1.5rem)] min-h-[26rem]"
+// `--bottom-nav-h`: lo que ocupa la barra de abajo del celular (chat-style.css), para que el tablero no la pase.
+export const BOARD_HEIGHT = "h-[calc(100svh-var(--fill-top,11.75rem)-1.5rem-var(--bottom-nav-h,0px))] min-h-[26rem]"
 
 /**
  * Con el pedido abierto al lado: cada columna, un tercio de lo que se ve (`100cqw` es el ancho del

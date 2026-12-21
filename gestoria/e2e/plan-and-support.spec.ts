@@ -382,8 +382,8 @@ test("la entrada recuerda a quien entró, con su correo entero, y deja entrar co
   await noSideScroll(page)
   await shot(page, "tienda-telefono")
 
-  // En el teléfono el menú se abre desde la cabecera: el selector, las secciones y la persona.
-  await page.getByRole("button", { name: "Alternar menú lateral" }).click()
+  // En el teléfono el menú se abre con «Más», en la barra de abajo: el selector, las secciones y la persona.
+  await page.getByRole("navigation", { name: "Atajos" }).getByRole("button", { name: "Más" }).click()
   await expect(page.getByRole("button", { name: /^Calzados Rosa, Tienda, Dueño\./ })).toBeVisible()
   await shot(page, "menu-telefono")
   await page.keyboard.press("Escape")

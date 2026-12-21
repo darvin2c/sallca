@@ -261,11 +261,13 @@ span[aria-hidden].min-w-24 > span.bg-primary\/60, ul.text-xs > li > span[aria-hi
   .bottom-nav [aria-current="page"] { color:var(--primary); font-weight:500 }
   .bottom-nav [aria-current="page"] > span { background:var(--primary-soft); color:var(--primary-soft-foreground) }
   .bottom-nav i { position:absolute; top:-2px; left:34px; min-width:18px; height:18px; padding:0 5px; border-radius:99px; display:grid; place-items:center; background:#a3390b; color:#fff; font:600 11.5px/1 var(--font-sans) }
-  #contenido { padding-bottom:70px }
+  /* El aire para la barra va dentro de la página (su alto mínimo ya es la pantalla), no afuera: si no, toda pantalla corta baja 70 px de más */
+  body:has(.bottom-nav:not([data-inside])):not(:has([data-inbox="root"])) #contenido div.bg-canvas.w-full:not(.bg-canvas *) { padding-bottom:70px }
+  /* Lo que llena la pantalla (el tablero de Entregas) le resta la barra */
+  body:has(.bottom-nav:not([data-inside])) { --bottom-nav-h:70px }
   /* Al entrar a algo, la barra baja y se va; al volver, sube. Al escribir, el teclado la tapa solo (visualViewport por defecto). */
   .bottom-nav { transition:translate .24s cubic-bezier(.2,.7,.2,1), visibility 0s }
   body:has(:is(.bottom-nav[data-inside], [data-inbox="root"][data-open], [data-sale-footer], [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="drawer-popup"], [data-slot="sheet-content"]:not([data-mobile]))) .bottom-nav { translate:0 100%; visibility:hidden; transition:translate .24s cubic-bezier(.2,.7,.2,1), visibility 0s .24s }
-  body:has(.bottom-nav[data-inside]) #contenido { padding-bottom:0 }
   @media (prefers-reduced-motion:reduce) { .bottom-nav { transition:none !important } }
   /* Adentro, una sola salida: la flecha junto al título, siempre a la vista */
   body:has(.back-arrow) #contenido :is([data-back-link], [data-slot="breadcrumb"], nav[aria-label="Ubicación"]) { display:none !important }
@@ -273,10 +275,13 @@ span[aria-hidden].min-w-24 > span.bg-primary\/60, ul.text-xs > li > span[aria-hi
   @media (min-width:640px) { .inside-header { margin:-14px -20px 0; padding-right:20px } }
   /* La cabecera cuelga de toda la página, para quedarse arriba hasta el final */
   :is(.gap-1\.5, .gap-2, .flex-1):has(> .inside-header) { display:contents }
+  /* Si la página la pone en una fila (la ficha, junto a su foto), ocupa lo que queda de la fila */
+  .items-center > .flex-1:has(> .inside-header) > .inside-header { flex:1 1 auto; min-width:0 }
+  /* La foto chica junto al título sobra: la ficha muestra sus fotos justo abajo, y la flecha va primero */
+  .items-center:has(> .flex-1 > .inside-header) > :not(.flex-1) { display:none }
   .back-arrow { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:99px; color:var(--foreground) }
   .back-arrow svg { width:22px; height:22px }
   .back-arrow:focus-visible { outline:3px solid var(--ring); outline-offset:-3px }
-  body:has([data-inbox="root"]) #contenido { padding-bottom:0 }
   /* El mismo dibujo que «Más»: es el mismo menú */
   #contenido [data-slot="sidebar-trigger"] svg { display:none !important }
   #contenido [data-slot="sidebar-trigger"]::before { content:""; width:20px; height:14px; background:linear-gradient(currentColor 0 0) 0 0/100% 2px no-repeat, linear-gradient(currentColor 0 0) 0 50%/100% 2px no-repeat, linear-gradient(currentColor 0 0) 0 100%/100% 2px no-repeat }

@@ -502,17 +502,25 @@ const PARENTS: Record<string, string> = {
 function BackArrow() {
   const router = useRouter()
   const { pathname } = useLocation()
-  const parent = PARENTS[pathname.split("/")[3] ?? ""]
-  // Lo que la página ya tiene para volver: su enlace de vuelta o el último paso de sus migas (que en el
-  // celular se esconden). Sin ninguno, atrás; y si se entró directo, sin historial, a la lista de arriba.
+  const [, , , section = "", sub] = pathname.split("/")
+  // Las conexiones (WhatsApp, Mercado Pago…) cuelgan de Integraciones, no de Ajustes.
+  const parent =
+    section === "settings" && sub === "integrations" && pathname.split("/").length > 5
+      ? "Integraciones"
+      : PARENTS[section]
+  // Lo que la página ya tiene para volver (en el celular se esconde): el último paso de sus migas, que
+  // es el más cercano (Integraciones, no Ajustes), o su enlace de vuelta. Sin ninguno, atrás; y si se
+  // entró directo, sin historial, a la lista de arriba.
   const back = () => {
     const link =
-      [...document.querySelectorAll<HTMLElement>("#contenido [data-back-link]")].pop() ??
       [
-        ...document.querySelectorAll<HTMLElement>(
-          '#contenido :is([data-slot="breadcrumb"], nav[aria-label="Ubicación"]) a[href]:not([aria-current])',
+        ...document.querySelectorAll<HTMLAnchorElement>(
+          '#contenido :is([data-slot="breadcrumb"], nav[aria-label="Ubicación"]) a[href]',
         ),
-      ].pop()
+      ]
+        // El router marca la miga de arriba como activa (`aria-current`): se mira la dirección.
+        .filter((a) => new URL(a.href).pathname !== window.location.pathname)
+        .pop() ?? [...document.querySelectorAll<HTMLElement>("#contenido [data-back-link]")].pop()
     if (link) link.click()
     else if (router.history.canGoBack()) router.history.back()
     else router.history.push(pathname.split("/").slice(0, 4).join("/"))
