@@ -1224,7 +1224,7 @@ async function createLoadIn(
 }
 
 /** Cierra una carga abierta: con lo que creó (`created`) o descartada; sus fotos se borran. */
-export async function closeLoadIn(
+async function closeLoadIn(
   tx: Db,
   person: Person,
   storeId: string,
@@ -1242,6 +1242,23 @@ export async function closeLoadIn(
       createdProducts: created,
     })
     .where(eq(bulkLoad.id, loadId))
+}
+
+/** Cierra el borrador del que salió un servicio; una carga de varios o de una hoja no es un borrador. */
+export async function closeDraftIn(tx: Db, person: Person, storeId: string, loadId: string) {
+  const items = await tx
+    .select({ sheetRow: bulkLoadItem.sheetRow })
+    .from(bulkLoadItem)
+    .where(
+      and(
+        eq(bulkLoadItem.storeId, storeId),
+        eq(bulkLoadItem.loadId, loadId),
+        ne(bulkLoadItem.state, "removed"),
+      ),
+    )
+  if (items.length !== 1 || items[0]!.sheetRow !== null)
+    throw new StoreError(409, "NOT_DRAFT", "Ese borrador ya no está: empieza el servicio de nuevo.")
+  await closeLoadIn(tx, person, storeId, loadId, 1)
 }
 
 /** «Descartar»: la carga se cierra sin pasar nada al catálogo; sus fotos se borran. */

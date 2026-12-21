@@ -621,6 +621,10 @@ describe("lo que corrigió la revisión", () => {
       if (place === "home") {
         expect(written.status, JSON.stringify(written.json)).toBe(200)
         expect(written.json.appointment.address).toBe("Av. Larco 345, Miraflores")
+        // Quien no es de la tienda no la cambia.
+        expect(
+          (await call("ajena", "POST", path, { address: "Otra 1" })).status,
+        ).toBeGreaterThanOrEqual(403)
         await call("lucia", "POST", `${base}/appointments/${row!.id}/cancel`, {
           reason: "Ya no puede",
           by: "customer",

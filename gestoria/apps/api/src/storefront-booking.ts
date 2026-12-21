@@ -444,7 +444,7 @@ export async function bookFromCart(
  */
 export async function publicAppointmentIn(
   tx: Db,
-  order: { id: string; storeId: string; state: string; address: string },
+  order: { id: string; storeId: string; state: string },
   balance: { paid: boolean; pendingCents: number },
   timeZone: string,
 ) {
@@ -485,9 +485,8 @@ export async function publicAppointmentIn(
     endsAt: row.endsAt.toISOString(),
     timeZone,
     place: row.place,
-    /** Del local: lo que dice su punto de recojo; a domicilio, la dirección que se dio. */
-    where:
-      row.place === "home" ? order.address : row.place === "local" ? (pickup?.details ?? "") : "",
+    /** Del local: lo que dice su punto de recojo. La casa de la clienta no: el enlace es público. */
+    where: row.place === "local" ? (pickup?.details ?? "") : "",
     cancelled: row.state === "cancelled",
     step: steps.label,
     payTiming: config?.payTiming ?? "at_store",

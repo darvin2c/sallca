@@ -97,7 +97,8 @@ export function NewServicePage() {
   const { draft: draftId } = useSearch({ strict: false }) as { draft?: string }
   const [saved, setSaved] = useState<"idle" | "saved" | "failed">("idle")
   const [opening, setOpening] = useState(Boolean(draftId))
-  const [openError, setOpenError] = useState<string | null>(null)
+  const [openFailed, setOpenFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const handle = useRef<Promise<Handle> | null>(null)
   const saving = useRef<Promise<unknown>>(Promise.resolve())
   const [photos, setPhotos] = useState<Queued[]>([])
@@ -135,6 +136,7 @@ export function NewServicePage() {
           ...(opened ? { draftId: opened.loadId } : {}),
         },
       })
+      lastSaved.current = JSON.stringify(value)
       let failed = 0
       for (const photo of photos) {
         try {
@@ -175,7 +177,7 @@ export function NewServicePage() {
         if (left) return
         const item = items[0]
         if (load.state !== "open" || !item || items.length !== 1)
-          throw new Error("Este borrador ya no está abierto.")
+          throw new Error("El borrador ya no está abierto")
         const service = item.draft?.service
         handle.current = Promise.resolve({ loadId: draftId, itemId: item.id })
         const values: Draft = {
@@ -190,56 +192,57 @@ export function NewServicePage() {
         form.reset(values)
         setOpening(false)
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (left) return
-        setOpenError(error instanceof Error ? error.message : "No se pudo abrir el borrador.")
+        setOpenFailed(true)
         setOpening(false)
       })
     return () => {
       left = true
     }
   }, [])
-  // Guardar solo: el borrador se abre con lo primero que se escribe.
+  // Guardar solo, sin espera: los cambios llegan juntos, al cerrar un cajón. El borrador se abre con
+  // lo primero que se escribe.
   const lastSaved = useRef("")
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` vuelve a guardar tras un fallo
   useEffect(() => {
-    if (opening || openError || creating) return
+    if (opening || openFailed || creating) return
     const snapshot = JSON.stringify(draft)
     if (snapshot === lastSaved.current || (empty && !handle.current)) return
-    const id = window.setTimeout(() => {
-      // De a uno y en orden: un guardado lento no pisa al siguiente.
-      saving.current = saving.current.then(async () => {
-        try {
-          handle.current ??= api<Handle>(`/api/stores/${store.id}/product-drafts`, {
-            method: "POST",
-          })
-          const { loadId, itemId } = await handle.current
-          await api(`/api/stores/${store.id}/imports/${loadId}/products/${itemId}`, {
-            method: "PATCH",
-            body: {
-              name: draft.name.trim(),
-              description: draft.description.trim(),
-              listPriceCents: readMoney(draft.price, store.currency),
-              draft: {
-                service: {
-                  durationMinutes: readMinutes(draft.duration),
-                  staff: draft.staff,
-                  places: draft.places,
-                },
+    // De a uno y en orden: un guardado lento no pisa al siguiente.
+    saving.current = saving.current.then(async () => {
+      if (snapshot === lastSaved.current) return
+      try {
+        handle.current ??= api<Handle>(`/api/stores/${store.id}/product-drafts`, {
+          method: "POST",
+        }).catch((error) => {
+          handle.current = null
+          throw error
+        })
+        const { loadId, itemId } = await handle.current
+        await api(`/api/stores/${store.id}/imports/${loadId}/products/${itemId}`, {
+          method: "PATCH",
+          body: {
+            name: draft.name.trim(),
+            description: draft.description.trim(),
+            listPriceCents: readMoney(draft.price, store.currency),
+            draft: {
+              service: {
+                durationMinutes: readMinutes(draft.duration),
+                staff: draft.staff,
+                places: draft.places,
               },
             },
-          })
-          lastSaved.current = snapshot
-          setSaved("saved")
-          void queryClient.invalidateQueries({ queryKey: DRAFTS_KEY(store.id) })
-        } catch {
-          // Si no se llegó a abrir, el próximo cambio lo vuelve a intentar.
-          if (!lastSaved.current) handle.current = null
-          setSaved("failed")
-        }
-      })
-    }, 600)
-    return () => window.clearTimeout(id)
-  }, [draft, empty, opening, openError, creating, store.id, store.currency, queryClient])
+          },
+        })
+        lastSaved.current = snapshot
+        setSaved("saved")
+        void queryClient.invalidateQueries({ queryKey: DRAFTS_KEY(store.id) })
+      } catch {
+        setSaved("failed")
+      }
+    })
+  }, [draft, empty, opening, openFailed, creating, attempt, store.id, store.currency, queryClient])
   // Las copias locales se sueltan al salir de la página, no en cada cambio (siguen a la vista).
   const live = useRef<Queued[]>([])
   live.current = photos
@@ -270,6 +273,28 @@ export function NewServicePage() {
         </PageNotice>
       </>
     )
+  if (openFailed)
+    return (
+      <>
+        {back}
+        <StoreHeader title="Nuevo servicio" />
+        <PageNotice tone="alarma" label="No se abrió el borrador">
+          Puede que ya se haya creado el servicio, que el borrador se haya borrado o que falte
+          conexión. Búscalo en el Catálogo o empieza uno nuevo.
+        </PageNotice>
+        <div className="flex flex-wrap gap-2">
+          <Button render={<Link to="/s/$id/catalog" params={{ id: store.id }} />}>
+            Ver el Catálogo
+          </Button>
+          <Button
+            variant="outline"
+            render={<Link to="/s/$id/catalog/new" params={{ id: store.id }} search={{}} />}
+          >
+            Empezar uno nuevo
+          </Button>
+        </div>
+      </>
+    )
   if (opening)
     return (
       <>
@@ -288,21 +313,28 @@ export function NewServicePage() {
               Borrador
             </span>
             {saved === "saved" ? <span>Borrador guardado</span> : null}
-            {saved === "failed" ? <span>No se pudo guardar el borrador</span> : null}
+            {saved === "failed" ? (
+              <>
+                <span>No se pudo guardar el borrador</span>
+                <Button
+                  size="sm"
+                  variant="link"
+                  className="touch:min-h-11"
+                  onClick={() => setAttempt((n) => n + 1)}
+                >
+                  Reintentar
+                </Button>
+              </>
+            ) : null}
           </span>
         }
         primary={{
           label: creating ? "Creando…" : "Crear servicio",
           icon: <Check aria-hidden />,
           onClick: () => void submitForm(form),
-          disabled: creating || opening || openError !== null,
+          disabled: creating,
         }}
       />
-      {openError ? (
-        <PageNotice tone="alarma" label="No se abrió el borrador">
-          {openError}
-        </PageNotice>
-      ) : null}
       {formError ? (
         <PageNotice tone="alarma" label="No se creó">
           {formError}

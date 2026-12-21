@@ -209,7 +209,7 @@ export function ServicesCatalogPage() {
         <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />
       ) : null}
       {drafts.data && drafts.data.length > 0 ? (
-        <DraftList drafts={drafts.data} storeId={store.id} />
+        <DraftList drafts={drafts.data} storeId={store.id} unnamed="Servicio nuevo" />
       ) : null}
       {catalog.data && services.length === 0 ? (
         <EmptyState

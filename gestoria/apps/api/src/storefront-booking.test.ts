@@ -326,6 +326,11 @@ describe("agendar desde la vitrina", () => {
       .from(saleOrder)
       .where(eq(saleOrder.id, done.json.order.id))
     expect(order!.address).toBe("Av. Larco 345, Miraflores")
+    // El enlace de la venta es público: dice «a domicilio», nunca la dirección.
+    const token = (done.json.order.url as string).split("/order/")[1]
+    const open = await call("GET", `/public/stores/salonrosa/orders/${token}`, undefined, "")
+    expect(open.status).toBe(200)
+    expect(JSON.stringify(open.json)).not.toContain("Larco")
     // Deja la hora libre para las demás pruebas.
     await db.ownerDb.delete(appointment).where(eq(appointment.orderId, order!.id))
   })

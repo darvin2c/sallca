@@ -438,6 +438,11 @@ describe("agendar, cambiar la hora y cancelar piden el sí a lo propuesto", () =
       shownProposals: new Set([proposalKey("book", service_id, at, "any")]),
     })
     expect((await tool(other, "book_appointment", book)).ok).toBe(false)
+    // Ni en otra dirección que la que confirmó.
+    const yes = { shownProposals: new Set([key]) }
+    expect(
+      (await tool(context(conv, yes), "book_appointment", { ...book, address: "Otra calle 9" })).ok,
+    ).toBe(false)
     const done = await tool(
       context(conv, { shownProposals: new Set([key]) }),
       "book_appointment",
@@ -449,6 +454,13 @@ describe("agendar, cambiar la hora y cancelar piden el sí a lo propuesto", () =
       .from(appointment)
       .where(eq(appointment.productId, service_id))
     expect(row!.place).toBe("home")
+    // La misma hora pero en el local no es «la misma cita»: no dice que quedó cambiada.
+    const moved = await tool(
+      context(conv, { shownProposals: new Set([proposalKey("book", service_id, at, "any")]) }),
+      "book_appointment",
+      { ...book, place: "local", address: undefined },
+    )
+    expect(moved).toMatchObject({ ok: false, problem: expect.stringContaining("una persona") })
     // No deja nada para las pruebas que cuentan las citas.
     await db.ownerDb.delete(appointment).where(eq(appointment.id, row!.id))
   })

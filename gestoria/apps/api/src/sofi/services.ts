@@ -176,9 +176,17 @@ export const proposalKey = (
 
 const PLACE_WORDS = { local: "en el local", home: "a domicilio", online: "en línea" } as const
 
-/** El lugar va en la llave del sí cuando no es el local: el sí a «en el local» no agenda a domicilio. */
-const placedStaff = (staff: string, place: ServicePlace) =>
-  place === "local" ? staff : `${staff}|${place}`
+const plainAddress = (address: string) =>
+  address
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+
+/** El lugar y la dirección van en la llave del sí: el sí a «en el local» no agenda en otra parte. */
+const placedStaff = (staff: string, at: { place: ServicePlace; address: string }) =>
+  at.place === "local" ? staff : `${staff}|${at.place}|${plainAddress(at.address)}`
 
 /** Dónde sería la cita: a domicilio pide la dirección; con varios lugares, que ella elija. */
 async function placeIn(
@@ -263,6 +271,8 @@ interface Cita {
   orderId: string
   orderState: string
   paymentCollection: string
+  place: ServicePlace
+  address: string
 }
 
 /** Las citas de esta conversación (las de una prueba, solo en las pruebas), de la más nueva a la más vieja. */
@@ -284,6 +294,8 @@ async function citasOf(tx: Db, ctx: Pick<SofiToolContext, "storeId" | "conversat
       orderId: saleOrder.id,
       orderState: saleOrder.state,
       paymentCollection: saleOrder.paymentCollection,
+      place: appointment.place,
+      address: saleOrder.address,
     })
     .from(appointment)
     .innerJoin(saleOrder, eq(saleOrder.id, appointment.orderId))
@@ -435,7 +447,7 @@ async function propose(
           )[0]?.name
         : null
       ctx.trace.proposals.set(
-        proposalKey("book", args.service_id, at.getTime(), placedStaff(staff, service.place)),
+        proposalKey("book", args.service_id, at.getTime(), placedStaff(staff, service)),
         at,
       )
       return {
@@ -547,7 +559,10 @@ async function book(
   const { appointmentDetailIn, bookIn, bookInput, freeSlotsIn } = await appointments()
   return withAgent(ctx.appDb, SOFI_ACTOR, ctx.storeId, async (tx) => {
     const { place, address } = await placeIn(tx, ctx, args)
-    seen(ctx, proposalKey("book", args.service_id, at.getTime(), placedStaff(staff, place)))
+    seen(
+      ctx,
+      proposalKey("book", args.service_id, at.getTime(), placedStaff(staff, { place, address })),
+    )
     // La misma cita otra vez (el modelo la volvió a pedir): sigue la que ya está.
     const mine = await citasOf(tx, ctx)
     const same = mine.find(
@@ -556,6 +571,11 @@ async function book(
         c.productId === args.service_id &&
         c.startsAt.getTime() === at.getTime(),
     )
+    if (same && (same.place !== place || plainAddress(same.address) !== plainAddress(address)))
+      throw new ToolProblem(
+        `La cita ${same.code} ya está a esa hora ${PLACE_WORDS[same.place]}${same.address ? ` (${same.address})` : ""}: cambiar el lugar o la dirección lo hace una persona del equipo. Pásalo con hand_off_to_person y no digas que quedó cambiado`,
+        "OTRO_LUGAR",
+      )
     if (same)
       return {
         ok: true,

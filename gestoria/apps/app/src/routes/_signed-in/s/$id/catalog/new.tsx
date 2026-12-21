@@ -7,7 +7,8 @@ import { useStoreContext } from "../../../../../stores"
 // Una tienda de servicios abre la misma página con lo de un servicio.
 function NewCatalogPage() {
   const { store } = useStoreContext()
-  return store.sells === "services" ? <NewServicePage /> : <NewProductPage />
+  const { draft } = Route.useSearch()
+  return store.sells === "services" ? <NewServicePage key={draft} /> : <NewProductPage />
 }
 
 export const Route = createFileRoute("/_signed-in/s/$id/catalog/new")({

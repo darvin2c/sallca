@@ -29,7 +29,7 @@ import { z } from "zod"
 import type { Person } from "./account.js"
 import { isAgent } from "./agent.js"
 import { balanceIn } from "./balance.js"
-import { closeLoadIn } from "./bulk-loads.js"
+import { closeDraftIn } from "./bulk-loads.js"
 import { freeSlug, makeSku, money, takenSkus } from "./catalog.js"
 import { customerForOrderIn } from "./customers.js"
 import { upcomingHolidaysIn } from "./delivery.js"
@@ -1819,7 +1819,7 @@ export async function createService(
   input: z.infer<typeof serviceInput>,
 ) {
   return inStore(appDb, person, storeId, "settings", async (tx) => {
-    if (input.draftId) await closeLoadIn(tx, person, storeId, input.draftId, 1)
+    if (input.draftId) await closeDraftIn(tx, person, storeId, input.draftId)
     const [row] = await tx
       .insert(product)
       .values({
