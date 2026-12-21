@@ -227,11 +227,14 @@ class Phone(private val activity: Activity, messenger: BinaryMessenger) {
             return false
         }
         val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", copy)
-        return start(
-            Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-        )
+        val opened =
+            start(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+            )
+        check(opened) { "No se abrió el instalador." }
+        return true
     }
 
     /* ------------------------------------------------------------------ fotos */

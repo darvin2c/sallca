@@ -18,6 +18,9 @@ class MainActivity : FlutterActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
+    /** «Atrás» en una pestaña deja la app al fondo: cerrarla apagaría la ubicación y la cola. */
+    override fun popSystemNavigator(): Boolean = moveTaskToBack(true)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

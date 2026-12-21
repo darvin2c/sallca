@@ -371,6 +371,7 @@ def main():
             assert not send(STORE + "/dispatch/couriers-live", token=token("rosa")), "La tienda aún ve el viaje terminado"
             print("Verificados en Android: entrada, perfil, QR, alta por tienda, salida, cobro y entrega.", flush=True)
             gallery(seed)
+            back_keeps_open()
             open_without_server()
             adb("shell", "am", "force-stop", PACKAGE)
             send(ACCOUNT + "/__como/nadie", {})
@@ -384,6 +385,18 @@ def main():
     print("Estado del pedido de ensayo:", result.get("state"), flush=True)
     print("Pantalla:", [n.get("text") or n.get("content-desc") for n in screen() if n.get("text") or n.get("content-desc")], flush=True)
     raise AssertionError("La tienda no recibió el pago y la entrega")
+
+
+def back_keeps_open():
+    """«Atrás» en «Hoy» deja la app al fondo: cerrarla apagaría la ubicación y la cola."""
+    running = adb("shell", "pidof", PACKAGE)
+    back()
+    time.sleep(2)
+    activity = adb("shell", "dumpsys", "activity", "activities")
+    assert ACTIVITY in activity, "«Atrás» cerró la app"
+    adb("shell", "am", "start", "-n", ACTIVITY)
+    wait(r"Hoy", timeout=20)
+    assert adb("shell", "pidof", PACKAGE) == running, "«Atrás» cerró la app"
 
 
 def open_without_server():
@@ -739,6 +752,7 @@ def charge_luis():
     """Dijo que paga con S/ 200: el vuelto en grande; luego el mismo cobro a 360 × 740."""
     tap_if(r".*Luis A\..*", timeout=8, scroll=True)
     tap(r"Cobrar S/.*", button=True)
+    tap("Efectivo", button=True)
     wait(r"Dale de vuelto .*")
     shot("30-cobrar-vuelto")
     back()

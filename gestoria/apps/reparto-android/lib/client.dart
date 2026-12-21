@@ -75,7 +75,7 @@ final _http = HttpClient()
   ..autoUncompress = true;
 final _pending = <void Function()>{};
 
-/// «Volver a intentar»: corta lo que sigue esperando para pedirlo de nuevo.
+/// «Volver a intentar»: corta las consultas que siguen esperando para pedirlas de nuevo.
 void cancelPending() {
   for (final abort in _pending.toList()) {
     abort();
@@ -160,7 +160,8 @@ Future<Reply> _send(Call call) async {
     open?.abort();
   }
 
-  _pending.add(abort);
+  // Lo que trae su propio límite es la cola subiendo una foto: reintentar la lista no la corta.
+  if (call.limit == null) _pending.add(abort);
   final timer = Timer(call.limit ?? (call.upload == null ? waitLimit : uploadLimit), abort);
   try {
     return await Future.any([
