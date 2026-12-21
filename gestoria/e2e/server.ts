@@ -20,7 +20,6 @@
 
 import { createECDH, randomBytes, randomUUID } from "node:crypto"
 import { createServer } from "node:http"
-import { join } from "node:path"
 import {
   accountCopy,
   agentGap,

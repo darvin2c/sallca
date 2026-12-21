@@ -18,7 +18,9 @@ describe("actualizaciones por aire de la app anterior de Reparto", () => {
   it("sirve el manifiesto firmado tal cual", async () => {
     const reply = await updateFor(source, headers)
     if (reply.status !== 200) throw new Error("sin actualización")
-    expect(reply.body).toContain(`expo-signature: ${published.signature}\r\n\r\n${published.manifest}\r\n`)
+    expect(reply.body).toContain(
+      `expo-signature: ${published.signature}\r\n\r\n${published.manifest}\r\n`,
+    )
     expect(reply.body.startsWith(`--${reply.boundary}\r\n`)).toBe(true)
   })
 
