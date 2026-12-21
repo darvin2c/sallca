@@ -413,7 +413,7 @@ export function NewServicePage() {
                 staff: draft.staff,
                 places: draft.places as ServicePlace[],
               }}
-              note="Con lo que hay escrito ahora. Aún es un borrador: no está en tu vitrina hasta que lo crees."
+              note="Con lo que hay escrito ahora. Aún es un borrador: no está en tu vitrina hasta que lo crees. Las horas salen de tu horario de atención."
             />
           </Card>
         </div>

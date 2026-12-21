@@ -2,6 +2,7 @@ import { Button } from "@shared/ui"
 import { useQuery } from "@tanstack/react-query"
 import { CalendarDays, Eye } from "lucide-react"
 import { useState } from "react"
+import { useFreeWeek } from "../agenda-slots"
 import { API_URL, api } from "../lib/api"
 import {
   type Booking,
@@ -62,6 +63,9 @@ export interface ServiceLook {
   places: ServicePlace[]
 }
 
+/** El margen de media hora de la clienta, como en `apps/api/src/appointments.ts`. */
+const CLIENT_MARGIN_MS = 30 * 60_000
+
 /** Las horas de una semana según el horario del local, sin mirar las citas ya tomadas. */
 export function openSlots(
   schedule: Pick<ScheduleSettings, "openingHours" | "holidays" | "timeZone">,
@@ -70,9 +74,9 @@ export function openSlots(
   now = new Date(),
 ): FreeDay[] {
   const week = schedule.openingHours ? weekOfLocal(schedule.openingHours) : []
-  // El mismo paso y el mismo margen de media hora que usa la vitrina (`apps/api/src/appointments.ts`).
+  // El mismo paso que usa la vitrina (`apps/api/src/appointments.ts`).
   const step = Math.min(60, Math.max(15, Math.ceil(minutes / 5) * 5))
-  const from = new Date(now.getTime() + 30 * 60_000).toISOString()
+  const from = new Date(now.getTime() + CLIENT_MARGIN_MS).toISOString()
   return days.map((day) => {
     const holiday = schedule.holidays.find((h) => h.day === day)
     const row = week.find((r) => r.day === weekdayOf(day))
@@ -115,7 +119,24 @@ function ServiceStorefront({ look, mode }: { look: ServiceLook; mode: ShopMode }
 
   const settings = schedule.data
   const minutes = look.durationMinutes ?? 60
-  const days = settings ? openSlots(settings, weekOf(weekStart), minutes) : []
+  // Guardado: sus horas libres de verdad. Un borrador no tiene agenda: las del horario del local.
+  const week = weekOf(weekStart)
+  const free = useFreeWeek(look.id ?? null, weekStart, week[6]!)
+  const byHours = settings ? openSlots(settings, week, minutes) : []
+  const soonest = new Date(Date.now() + CLIENT_MARGIN_MS).toISOString()
+  const days = look.id
+    ? (free.data?.days ?? []).map((d) => ({
+        ...d,
+        closed: d.closed ?? byHours.find((h) => h.day === d.day)?.closed ?? null,
+        slots: d.slots
+          .filter(
+            (s) =>
+              s.startsAt >= soonest && (staff === "any" || s.staff.some((m) => m.userId === staff)),
+          )
+          .map((s) => ({ ...s, staff: [] })),
+      }))
+    : byHours
+  const loading = look.id ? free.isPending : schedule.isFetching
   const day = pickedDay ?? firstFreeDay(days) ?? weekStart
   const current = days.find((d) => d.day === day)
   const next = nextFreeDay(days, day)
@@ -253,11 +274,9 @@ function ServiceStorefront({ look, mode }: { look: ServiceLook; mode: ShopMode }
             }}
           />
           <div className="bk-hours">
-            {!settings ? (
+            {!settings || (look.id && !free.data) ? (
               <p className="sh-plain">
-                {schedule.isError || !schedule.isFetching
-                  ? "Aquí salen tus horas libres."
-                  : "Buscando horas libres…"}
+                {loading ? "Buscando horas libres…" : "Aquí salen tus horas libres."}
               </p>
             ) : !settings.openingHours ? (
               <div className="bk-none">
@@ -306,14 +325,11 @@ export function ServicePreviewDrawer({
 }) {
   const { store } = useStoreContext()
   return (
-    <PreviewShell
-      description={`${note} Las horas salen de tu horario de atención; tu clienta ve solo las que siguen libres.`}
-      onClose={onClose}
-    >
+    <PreviewShell description={note} onClose={onClose}>
       {(mode) =>
         mode === "celular" ? (
           <div className="theme-light flex h-[min(720px,calc(100dvh-14rem))] py-2">
-            <PhoneFrame height={800}>
+            <PhoneFrame height={800} className="overflow-visible">
               <ServiceStorefront look={look} mode="phone" />
             </PhoneFrame>
           </div>
@@ -335,9 +351,9 @@ export function ServicePreviewCard({ look, note }: { look: ServiceLook; note: st
   return (
     <>
       <div className="flex flex-col gap-3">
-        {/* Solo se mira; se toca en «Vista previa». */}
-        <div className="theme-light flex h-[36rem]" inert>
-          <PhoneFrame height={800}>
+        {/* Se desplaza y se toca como un celular de verdad: nada de aquí agenda. */}
+        <div className="theme-light flex h-[41rem] sm:h-[44rem]">
+          <PhoneFrame height={800} className="overflow-visible">
             <ServiceStorefront look={look} mode="phone" />
           </PhoneFrame>
         </div>

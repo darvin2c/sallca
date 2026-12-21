@@ -15,7 +15,6 @@ import {
 } from "../lib/booking"
 import { money } from "../lib/store"
 import { initials } from "../lib/storefront"
-import "./shop.css"
 import "./booking.css"
 
 /**

@@ -185,6 +185,7 @@ button.bk-service[aria-pressed="true"] .bk-radio {
 .bk-hours {
   display: grid;
   gap: 14px;
+  align-content: start;
   min-height: 120px;
 }
 .bk-shift {
@@ -258,4 +259,8 @@ button.bk-service[aria-pressed="true"] .bk-radio {
 }
 .vp.sh.bk-preview {
   --dock: 50px;
+}
+/* `vw` mide la ventana del panel, no el celular dibujado. */
+.vp.sh.bk-preview.phone .bk-title h2 {
+  font-size: 22px;
 }
