@@ -1,16 +1,22 @@
 #!/usr/bin/env node
-// Instala los plugins de programación que este proyecto enciende, si faltan en esta computadora.
-// Lo corre el hook SessionStart de .claude/settings.json al abrir Claude Code, solo en una carpeta en
-// la que se confió. Claude Code registra solo los catálogos de `extraKnownMarketplaces`, pero un plugin
-// encendido únicamente en el settings del proyecto no se descarga: habría que correr
-// `claude plugin install` en cada computadora («Herramientas de contexto», en docs/development.md).
-// Se instala con alcance de proyecto desde la carpeta principal del repositorio, que vale para todas sus
-// copias de trabajo, y queda activo desde la sesión siguiente. Quien no lo quiera lo apaga en su
-// .claude/settings.local.json (`"enabledPlugins": { "<id>": false }`), y este paso lo respeta.
+// Instala los plugins de programación que este proyecto enciende, o los pone al día con el commit
+// fijado, si hace falta en esta computadora. Lo corre el hook SessionStart de .claude/settings.json al
+// abrir Claude Code, solo en una carpeta en la que se confió. Claude Code registra los catálogos de
+// `extraKnownMarketplaces`, pero no descarga un plugin encendido únicamente en el settings del
+// proyecto: habría que correr `claude plugin install` en cada computadora («Herramientas de contexto»,
+// en docs/development.md), y nadie se enteraría de que un PR subió el commit fijado.
+// Se instala con alcance de proyecto desde la carpeta principal del repositorio, que vale para todas
+// sus copias de trabajo, y queda activo desde la sesión siguiente. Un plugin ya instalado y apagado
+// (en el settings.local.json, con `claude plugin disable` o donde sea) se deja apagado.
 import { execFileSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { closeSync, openSync, readFileSync, statSync, unlinkSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+
+const SETTINGS = ".claude/settings.json"
+// Bajar un catálogo grande puede tardar: Claude Code se da 120 s para refrescarlo.
+const POR_COMANDO = 120_000
+export const EN_TOTAL = 250_000 // menos que el `timeout` del hook en .claude/settings.json
 
 /** Los plugins que el proyecto enciende y fija en un catálogo, menos los que la persona apagó. */
 export function requeridos(proyecto, local = {}) {
@@ -21,14 +27,92 @@ export function requeridos(proyecto, local = {}) {
     .map(([id]) => {
       const catalogo = id.split("@")[1]
       const { repo, url, ref } = catalogos[catalogo].source
-      return { id, catalogo, origen: ref ? `${repo ?? url}@${ref}` : (repo ?? url) }
+      const fuente = repo ?? url
+      return { id, catalogo, fuente, ref, origen: ref ? `${fuente}@${ref}` : fuente }
     })
 }
 
-/** De los requeridos, los que no están instalados y activos en esta carpeta (`claude plugin list --json`). */
-export function faltan(lista, instalados) {
-  const activos = new Set(instalados.filter((p) => p.enabled).map((p) => p.id))
-  return lista.filter((p) => !activos.has(p.id))
+/**
+ * Lo que falta hacer con cada requerido. Cuenta como instalado el que lo está para todo el usuario o
+ * para una de estas `carpetas` (la principal y la actual), esté encendido o no; el catálogo está al
+ * día si apunta a la misma fuente y al mismo commit que el proyecto.
+ */
+export function pendientes(lista, instalados, catalogos, carpetas) {
+  return lista.flatMap((p) => {
+    const cat = catalogos.find((c) => c.name === p.catalogo)
+    const alDia = Boolean(cat) && (cat.repo ?? cat.url) === p.fuente && cat.ref === p.ref
+    const instalado = instalados.some(
+      (i) => i.id === p.id && (i.scope === "user" || carpetas.includes(i.projectPath)),
+    )
+    return instalado && alDia ? [] : [{ ...p, alDia, instalado }]
+  })
+}
+
+/**
+ * Instala o pone al día lo pendiente y devuelve qué decirle a la persona ("" si nada). `correr` corre un
+ * programa y devuelve su salida; se pasa por fuera para poder probarlo sin tocar la computadora.
+ */
+export function instalar({ dir, raiz, lista, correr, fin = Date.now() + EN_TOTAL }) {
+  const json = (args) => JSON.parse(correr("claude", args, dir, POR_COMANDO))
+  const falta = pendientes(
+    lista,
+    json(["plugin", "list", "--json"]),
+    json(["plugin", "marketplace", "list", "--json"]),
+    [raiz, dir],
+  )
+  if (falta.length === 0) return ""
+
+  // Instalar también escribe el interruptor en el settings de la carpeta principal. Ese interruptor ya
+  // vive en cada rama: si la carpeta principal está en una que no lo tiene, se devuelve como estaba.
+  const estado = () => correr("git", ["status", "--porcelain", "--", SETTINGS], raiz).trim()
+  const antes = estado()
+  const hechos = []
+  const fallos = []
+  try {
+    for (const p of falta) {
+      const queda = fin - Date.now()
+      if (queda < 5_000) {
+        fallos.push(`${p.id}: no alcanzó el tiempo`)
+        continue
+      }
+      const plazo = Math.min(POR_COMANDO, queda)
+      try {
+        if (!p.alDia)
+          correr(
+            "claude",
+            ["plugin", "marketplace", "add", p.origen, "--scope", "project"],
+            raiz,
+            plazo,
+          )
+        const accion = p.instalado ? "update" : "install"
+        correr("claude", ["plugin", accion, p.id, "--scope", "project"], raiz, plazo)
+        hechos.push(p.instalado ? `puse al día ${p.id} con el commit fijado` : `instalé ${p.id}`)
+      } catch (e) {
+        fallos.push(
+          `${p.id}: ${
+            String(e.stderr || e.message)
+              .trim()
+              .split("\n")[0]
+          }`,
+        )
+      }
+    }
+  } finally {
+    const despues = antes === "" ? estado() : ""
+    if (despues.startsWith("??")) correr("git", ["clean", "-fq", "--", SETTINGS], raiz)
+    else if (despues !== "") correr("git", ["checkout", "--", SETTINGS], raiz)
+  }
+
+  const partes = []
+  if (hechos.length > 0)
+    partes.push(
+      `Plugins del proyecto: ${hechos.join(", ")}. Quedan activos desde la próxima sesión.`,
+    )
+  if (fallos.length > 0)
+    partes.push(
+      `No pude con ${fallos.join("; ")}. Los comandos a mano están en docs/development.md, «Herramientas de contexto».`,
+    )
+  return partes.join(" ")
 }
 
 function leer(archivo) {
@@ -39,82 +123,66 @@ function leer(archivo) {
   }
 }
 
-function correr(programa, args, cwd) {
+function correr(programa, args, cwd, timeout = POR_COMANDO) {
   return execFileSync(programa, args, {
     cwd,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
-    timeout: 120_000,
+    timeout,
+    // En Windows, `claude` instalado con npm es un .cmd, que solo corre a través de la consola.
+    shell: process.platform === "win32",
   })
 }
 
-function decir(mensaje) {
-  console.log(JSON.stringify({ systemMessage: mensaje }))
+/** Una sola sesión instala a la vez; si otra lo está haciendo (o lo dejó hace poco), esta no hace nada. */
+function conCandado(gitComun, hacer) {
+  const candado = join(gitComun, "claude-plugins.lock")
+  try {
+    closeSync(openSync(candado, "wx"))
+  } catch {
+    if (Date.now() - statSync(candado).mtimeMs < 10 * 60_000) return ""
+    unlinkSync(candado)
+    closeSync(openSync(candado, "wx"))
+  }
+  try {
+    return hacer()
+  } finally {
+    unlinkSync(candado)
+  }
 }
 
 function principal() {
+  const fin = Date.now() + EN_TOTAL
   const dir = process.env.CLAUDE_PROJECT_DIR || process.cwd()
   const lista = requeridos(
-    leer(join(dir, ".claude/settings.json")),
+    leer(join(dir, SETTINGS)),
     leer(join(dir, ".claude/settings.local.json")),
   )
-  if (lista.length === 0) return
-  const falta = faltan(lista, JSON.parse(correr("claude", ["plugin", "list", "--json"], dir)))
-  if (falta.length === 0) return
-
+  if (lista.length === 0) return ""
+  const gitComun = correr(
+    "git",
+    ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    dir,
+  ).trim()
   // La carpeta principal del repositorio: una instalación de proyecto hecha ahí vale en sus copias.
-  const raiz = dirname(
-    correr("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], dir).trim(),
-  )
-  // Instalar también escribe el interruptor en el settings de la carpeta principal. Ese interruptor ya
-  // vive en cada rama; si la carpeta principal está en una que no lo tiene, se devuelve como estaba.
-  const settings = ".claude/settings.json"
-  const limpio = correr("git", ["status", "--porcelain", "--", settings], raiz).trim() === ""
-  const conocidos = new Set(
-    JSON.parse(correr("claude", ["plugin", "marketplace", "list", "--json"], raiz)).map(
-      (m) => m.name,
-    ),
-  )
-  const hechos = []
-  const fallos = []
-  for (const p of falta) {
-    try {
-      if (!conocidos.has(p.catalogo)) {
-        correr("claude", ["plugin", "marketplace", "add", p.origen, "--scope", "project"], raiz)
-        conocidos.add(p.catalogo)
-      }
-      correr("claude", ["plugin", "install", p.id, "--scope", "project"], raiz)
-      hechos.push(p.id)
-    } catch (e) {
-      fallos.push(
-        `${p.id}: ${
-          String(e.stderr || e.message)
-            .trim()
-            .split("\n")[0]
-        }`,
-      )
-    }
-  }
-  if (limpio && correr("git", ["status", "--porcelain", "--", settings], raiz).trim() !== "")
-    correr("git", ["checkout", "--", settings], raiz)
+  const raiz = dirname(gitComun)
+  // Lo que no falta se mira sin candado, para que abrir una sesión no espere a otra.
+  if (pendientes(lista, ...listas(dir), [raiz, dir]).length === 0) return ""
+  return conCandado(gitComun, () => instalar({ dir, raiz, lista, correr, fin }))
+}
 
-  const partes = []
-  if (hechos.length > 0)
-    partes.push(`Instalé ${hechos.join(" y ")}: quedan activos desde la próxima sesión.`)
-  if (fallos.length > 0)
-    partes.push(
-      `No pude instalar ${fallos.join("; ")}. Los comandos a mano están en docs/development.md, «Herramientas de contexto».`,
-    )
-  decir(partes.join(" "))
+function listas(dir) {
+  const json = (args) => JSON.parse(correr("claude", args, dir))
+  return [json(["plugin", "list", "--json"]), json(["plugin", "marketplace", "list", "--json"])]
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  let mensaje = ""
   try {
-    principal()
+    mensaje = principal()
   } catch (e) {
-    // Nunca frena la sesión: sin la CLI o sin git, se dice y se sigue.
-    decir(
-      `No pude revisar los plugins del proyecto (${String(e.message).split("\n")[0]}). Los comandos a mano están en docs/development.md.`,
-    )
+    // Nunca frena la sesión: sin la CLI, sin git o fuera de un repositorio, se dice y se sigue.
+    mensaje = `No pude revisar los plugins del proyecto (${String(e.message).split("\n")[0]}). Los comandos a mano están en docs/development.md.`
   }
+  if (mensaje) console.log(JSON.stringify({ systemMessage: mensaje }))
 }
