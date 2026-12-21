@@ -185,6 +185,13 @@ describe("la cita en la Bandeja", () => {
     expect(mocks.act).toHaveBeenCalledWith("attended", expect.objectContaining({ id: "a1" }))
   })
 
+  it("atendida con saldo, «Te toca» ofrece «Anotar un pago» del cajón del pedido", async () => {
+    show(appointmentOf({ state: "attended", orderState: "delivered" }))
+    expect(await screen.findByRole("region", { name: "Te toca" })).toBeTruthy()
+    await userEvent.click(screen.getByRole("button", { name: "Anotar un pago" }))
+    expect(mocks.switchTo).toHaveBeenCalledWith("o1", "proof")
+  })
+
   it("«Cambiar la hora» está solo en el pie, también con «No vino»", async () => {
     show(appointmentOf({ state: "no_show" }))
     await screen.findByRole("region", { name: "Te toca" })

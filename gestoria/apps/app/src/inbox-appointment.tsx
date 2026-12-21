@@ -16,7 +16,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 import { useAppointmentActions } from "./agenda-actions"
 import { BookDrawer } from "./agenda-book"
 import { useChatOrder } from "./inbox-order"
-import { appointmentName } from "./lib/action-words"
+import { actionName, appointmentName } from "./lib/action-words"
 import { api } from "./lib/api"
 import {
   APPOINTMENT_KEY,
@@ -136,6 +136,14 @@ function useChatAppointment(orderId: string) {
   const now = new Date()
   const m = (cents: number) => money(cents, a?.currency ?? store.currency)
   const task = a ? serviceTaskOf(a, m, now, store.timeZone, can("payments.confirm")) : null
+  // Atendida y con saldo, sin otro paso pendiente: toca anotar el pago, el mismo del cajón del pedido.
+  const collect =
+    a && !task && a.state === "attended" && !a.balance.paid && a.balance.dueCents > 0
+      ? {
+          text: `Falta cobrar ${m(a.balance.dueCents)}. Anota el pago cuando lo reciba.`,
+          button: actionName("proof"),
+        }
+      : null
   const follow = a ? serviceFollowText(a, now, store.timeZone, m) : null
   const open = a ? a.state === "scheduled" || a.state === "no_show" : false
   // El ⋯: «Confirmar asistencia» solo antes de que llegue; «No vino», solo pasada la hora.
@@ -154,12 +162,13 @@ function useChatAppointment(orderId: string) {
     <div className="flex flex-col gap-5">
       <CitaSteps appointment={a} />
       <TurnCard
-        label={task ? "Te toca" : (follow?.label ?? "Sigue solo")}
-        person={Boolean(task)}
-        text={task ? task.text : (follow?.text ?? "")}
+        label={task || collect ? "Te toca" : (follow?.label ?? "Sigue solo")}
+        person={Boolean(task || collect)}
+        text={task ? task.text : (collect?.text ?? follow?.text ?? "")}
         // «Cambiar la hora» va solo al pie: aquí no se repite.
-        button={task && task.action !== "move" ? task.button : null}
+        button={task ? (task.action !== "move" ? task.button : null) : (collect?.button ?? null)}
         onOpen={() => {
+          if (!task && collect) return drawer.switchTo(a.orderId, "proof")
           if (!task || task.action === "move") return
           if (task.action === "confirm") drawer.switchTo(a.orderId, "confirm")
           else actions.open(task.action, a)
