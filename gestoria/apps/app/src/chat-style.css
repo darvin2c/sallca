@@ -28,10 +28,10 @@ html:root[data-brand="gestoria"] .theme-light {
 html:root.dark[data-brand="gestoria"] {
   --identity-accent: #25d366;
   --primary: #3ddc7f;
-  --primary-foreground: #fff;
+  --primary-foreground: #07261a;
   --primary-fill: #0f8546;
   --primary-fill-foreground: #fff;
-  --primary-fill-hover: #139a53;
+  --primary-fill-hover: #0c7039;
   --primary-soft-foreground: #8be8ae;
   --ring: #3ddc7f;
   --sidebar-primary: #3ddc7f;
@@ -94,16 +94,18 @@ html:root.dark[data-brand="gestoria"] {
   --chat-read: #5cc3f5;
   --chat-bubble-in: #1d262b;
 }
-/* En oscuro, el botón lleno va en el verde oscuro con letra blanca; la tienda con su color, el suyo. */
+/* En oscuro, el botón lleno va en el verde oscuro con letra blanca; la tienda con su color, el suyo.
+   Lo demás sobre el verde vivo (casillas, el día elegido) lleva la letra oscura de --primary-foreground. */
 html.dark[data-brand="gestoria"]:not(:has(style[data-store-color])) .bg-primary {
   background-color: #0f8546;
+  color: #fff;
 }
 
 /* La letra, más delgada */
 .font-semibold, strong, b { font-weight:500 }
 .font-bold { font-weight:600 }
 h1, h1.font-semibold { font-weight:600 }
-.shadow-xs, .shadow-sm { box-shadow:none }
+.shadow-xs:not(:focus-visible), .shadow-sm:not(:focus-visible) { box-shadow:none }
 
 /* Los filtros, como los de WhatsApp: pastillas sueltas */
 [data-slot="tabs-list"]:not([data-variant="line"]) { display:flex; width:fit-content; max-width:100%; height:auto !important; padding:0; gap:8px; background:transparent; border-color:transparent; justify-content:flex-start }
@@ -126,7 +128,8 @@ section.rounded-2xl.border.bg-muted\/30 { background:transparent; border-color:t
 section.rounded-2xl.border.bg-muted\/30 > div.border-b { border-color:transparent; padding-inline:6px }
 
 /* Botones de la lista: el mismo botón, en suave. El verde lleno queda para el principal. */
-table [data-slot="button"].bg-primary-fill, [data-task-card-open] ~ div [data-slot="button"].bg-primary-fill, li [data-slot="button"].bg-primary-fill { background:var(--primary-soft); color:var(--primary-soft-foreground) }
+table [data-slot="button"].bg-primary-fill, [data-task-card-open] ~ div [data-slot="button"].bg-primary-fill, li[data-task-card] [data-slot="button"].bg-primary-fill { background:var(--primary-soft); color:var(--primary-soft-foreground) }
+:is(table, [data-task-card-open] ~ div, li[data-task-card]) [data-slot="button"].bg-primary-fill:hover { background:color-mix(in oklab, var(--primary-soft) 80%, var(--primary)) }
 
 /* El menú: la pastilla va en el ícono */
 [data-slot="sidebar"][data-collapsible="icon"] [data-slot="sidebar-menu-button"][data-active] { background:transparent !important; color:var(--primary) !important; font-weight:500 }
@@ -157,12 +160,12 @@ table [data-slot="button"].bg-primary-fill, [data-task-card-open] ~ div [data-sl
 .inbox-line [data-tone="progress"] { color:var(--info) }
 .inbox-line [data-tone="new"] { color:var(--foreground); font-weight:500 }
 .unread-count { flex:none; display:grid; place-items:center; min-width:21px; height:21px; padding:0 6px; border-radius:99px; background:var(--unread-count); color:#fff; font-size:12.5px; font-weight:600; line-height:1 }
-[data-inbox="row"] time[data-new] { color:var(--chat-time); font-weight:500 }
+[data-inbox="row"] time[data-new] { color:var(--unread-time); font-weight:500 }
 
 /* ----- El chat ----- */
 .chat-wallpaper { background:var(--chat-wallpaper) }
 .is-user .chat-bubble, .chat-bubble { position:relative; overflow:visible; padding:6px 10px 7px !important; border:0 !important; border-radius:11px !important; box-shadow:0 1px .5px rgb(11 20 26 / .13) !important; font-size:15px; line-height:1.42 }
-.chat-bubble.chat-bubble-in { background:var(--chat-bubble-ella); border-top-left-radius:0 !important }
+.chat-bubble.chat-bubble-in { background:var(--chat-bubble-in); border-top-left-radius:0 !important }
 .is-user .chat-bubble.chat-bubble-out { border-top-right-radius:0 !important }
 [data-slot="message-scroller-item"] { margin-inline:-10px; padding-inline:10px; padding-bottom:2px }
 .chat-bubble::before { content:""; position:absolute; top:0; width:9px; height:13px; background:inherit }
@@ -194,7 +197,6 @@ div:has(> section[aria-label="Cómo va"]) { gap:0 !important }
 div:has(> section[aria-label="Cómo va"]) > section { border-radius:0; border-width:0; background:transparent; padding-block:16px; box-shadow:none }
 div:has(> section[aria-label="Cómo va"]) > section ~ section { border-top:1px solid var(--border) }
 div:has(> section[aria-label="Cómo va"]) > section:first-of-type { padding-top:6px }
-aside[aria-label="Clienta y pedido"] .rounded-xl.border-primary\/25 { background:transparent; border-color:transparent; padding:0 }
 :not(aside[aria-label="Clienta y pedido"] *):is(div:has(> section[aria-label="Cómo va"]) > section) { padding-inline:2px }
 
 /* Los avisos, como texto: sin caja de color; el ícono en naranja dice que falta algo */
@@ -208,7 +210,6 @@ li[data-task-card] > div.border-t[class*="-soft"] p > svg { color:var(--warning)
 [aria-label="Cómo trabaja Sofi"] div.bg-surface-muted > p.w-fit { background:var(--agent-soft); border:0; border-radius:11px; padding:7px 11px; box-shadow:0 1px .5px rgb(11 20 26 / .13) }
 nav[aria-label="Ajustes"] { border-color:transparent }
 @media (min-width:1024px) { nav[aria-label="Ajustes"] { background:transparent } }
-section[aria-label="Te toca"] > :first-child, section[aria-label="Te toca"] > :first-child * { color:var(--warning) }
 aside[aria-label="Clienta y pedido"] div:has(> section) > :not(section) { margin-inline:16px }
 aside[aria-label="Clienta y pedido"] div.mt-3.mr-3.rounded-2xl { margin:0; border:0; border-radius:0 }
 
@@ -226,7 +227,7 @@ aside[aria-label="Clienta y pedido"] div.mt-3.mr-3.rounded-2xl { margin:0; borde
 [data-inbox="root"] form div:has(> [aria-label="Dictar la respuesta"]) { order:6 }
 [data-inbox="root"] form button[type="submit"] { order:7 }
 
-[data-inbox="root"] form [data-slot="input-group"]:has(textarea):focus-within { border-color:color-mix(in oklab, var(--primary) 45%, var(--border)) !important; box-shadow:none !important; --tw-ring-shadow:0 0 #0000 }
+[data-inbox="root"] form [data-slot="input-group"]:has(textarea):focus-within { border-color:var(--ring) !important; box-shadow:none !important; --tw-ring-shadow:0 0 #0000 }
 
 /* ----- Colores con un solo sentido: verde, tocar; naranja, falta algo; azul, en qué va ----- */
 [data-slot^="sidebar"] span.size-2.rounded-full.bg-primary { background:var(--warning) }
@@ -248,7 +249,7 @@ span[aria-hidden].min-w-24 > span.bg-primary\/60, ul.text-xs > li > span[aria-hi
   [data-inbox="root"] form [data-inbox="agent"] { order:0; grid-column:1 / -1; justify-self:start; height:34px; min-height:34px; margin-bottom:2px; position:relative }
   [data-inbox="root"] form [data-inbox="agent"]::after { content:""; position:absolute; inset:-6px 0 -4px }
   [data-inbox="avatar"] { width:36px !important; height:36px !important }
-  [aria-label="Chat"] header, [data-inbox="root"][data-open] header { gap:6px }
+  [data-inbox="root"][data-open] header { gap:6px }
   [data-inbox="root"][data-open] header [data-slot="button"]:has(> .max-sm\:sr-only) > svg { display:none }
 }
 @media (max-width:639px) { .desktop-only { display:none !important } .phone-only { display:inline-flex } }
@@ -269,6 +270,7 @@ span[aria-hidden].min-w-24 > span.bg-primary\/60, ul.text-xs > li > span[aria-hi
   /* Adentro, una sola salida: la flecha junto al título, siempre a la vista */
   body:has(.back-arrow) #contenido :is([data-back-link], [data-slot="breadcrumb"], nav[aria-label="Ubicación"]) { display:none !important }
   .inside-header { display:flex; align-items:center; position:sticky; top:var(--notice-strip-h, 0px); z-index:19; background:var(--canvas); margin:-10px -14px 0; padding:6px 14px 6px 4px; gap:4px }
+  @media (min-width:640px) { .inside-header { margin:-14px -20px 0; padding-right:20px } }
   /* La cabecera cuelga de toda la página, para quedarse arriba hasta el final */
   :is(.gap-1\.5, .gap-2, .flex-1):has(> .inside-header) { display:contents }
   .back-arrow { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:99px; color:var(--foreground) }
@@ -279,7 +281,7 @@ span[aria-hidden].min-w-24 > span.bg-primary\/60, ul.text-xs > li > span[aria-hi
   #contenido [data-slot="sidebar-trigger"] svg { display:none !important }
   #contenido [data-slot="sidebar-trigger"]::before { content:""; width:20px; height:14px; background:linear-gradient(currentColor 0 0) 0 0/100% 2px no-repeat, linear-gradient(currentColor 0 0) 0 50%/100% 2px no-repeat, linear-gradient(currentColor 0 0) 0 100%/100% 2px no-repeat }
   /* El menú está en «Más»; si la venta ocupa el pie, su botón vuelve junto al título */
-  body:not(:has([data-sale-footer])) #contenido :is(header span:has(> [data-slot="sidebar-trigger"]), [data-slot="sidebar-trigger"]) { display:none }
+  body:has(.bottom-nav):not(:has([data-sale-footer])) #contenido :is(header span:has(> [data-slot="sidebar-trigger"]), [data-slot="sidebar-trigger"]) { display:none }
   [data-inbox="root"] { border:0 !important; border-radius:0 !important; min-height:0 !important }
   /* Las listas, como la de chats: filas de borde a borde con una línea, sin cajitas */
   #contenido div:has(> [data-slot="item"]) { gap:0; margin-inline:-14px }

@@ -457,7 +457,7 @@ function BottomNav({ items, pathname }: { items: AppShellNavEntry[]; pathname: s
   const { toggleSidebar, openMobile } = useSidebar()
   const four = items.filter((item): item is AppShellNavItem => "to" in item).slice(0, 4)
   return (
-    <nav aria-label="Principal" className="bottom-nav" data-inside={isInsideScreen(pathname) ? "" : undefined}>
+    <nav aria-label="Atajos" className="bottom-nav" data-inside={isInsideScreen(pathname) ? "" : undefined}>
       {four.map((item) => {
         const Icon = item.icon
         return (
@@ -503,10 +503,19 @@ function BackArrow() {
   const router = useRouter()
   const { pathname } = useLocation()
   const parent = PARENTS[pathname.split("/")[3] ?? ""]
+  // Lo que la página ya tiene para volver: su enlace de vuelta o el último paso de sus migas (que en el
+  // celular se esconden). Sin ninguno, atrás; y si se entró directo, sin historial, a la lista de arriba.
   const back = () => {
-    const link = [...document.querySelectorAll<HTMLElement>("#contenido [data-back-link]")].pop()
+    const link =
+      [...document.querySelectorAll<HTMLElement>("#contenido [data-back-link]")].pop() ??
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          '#contenido :is([data-slot="breadcrumb"], nav[aria-label="Ubicación"]) a[href]:not([aria-current])',
+        ),
+      ].pop()
     if (link) link.click()
-    else router.history.back()
+    else if (router.history.canGoBack()) router.history.back()
+    else router.history.push(pathname.split("/").slice(0, 4).join("/"))
   }
   return (
     <button type="button" className="back-arrow md:hidden" aria-label={parent ? `Volver a ${parent}` : "Volver"} onClick={back}>

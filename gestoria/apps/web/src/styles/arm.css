@@ -97,7 +97,7 @@
 }
 .boleta__total em {
   font-style: normal;
-  color: var(--naranja-vivo);
+  color: var(--naranja);
 }
 .boleta__sello {
   position: absolute;
@@ -1050,7 +1050,7 @@
   color: var(--texto);
 }
 .barra--arm .barra__cifra b {
-  color: var(--naranja-vivo);
+  color: var(--naranja);
 }
 @media (max-width: 640px) {
   .barra {

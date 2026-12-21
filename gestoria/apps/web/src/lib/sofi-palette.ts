@@ -1,38 +1,12 @@
 // Los colores de Sofi. El verde es el de gestorIA; en el seguimiento de una entrega toma el color
 // de la tienda y los demás tonos salen de él. Sin DOM ni three.js, así se prueba aparte.
 
-/** Un color para el shader, de 0 a 1 y sin pasar por la corrección de color. */
-export type Channels = [number, number, number]
+import { SOFI_GREEN, type Channels, type SofiPalette } from "@gestoria/sofi/palette"
 
-export type SofiPalette = {
-  /** El color de la tienda, tal cual: la caja de reparto. */
-  color: string
-  body: string
-  deep: string
-  light: string
-  /** El rebote de luz del piso, el halo y las líneas de velocidad. */
-  bounce: Channels
-  rim: Channels
-  caustic: Channels
-  /** La parte de abajo del estudio que el vidrio refleja. */
-  floor: Channels
-  /** La película fina del borde: cuánto se tiñe (`tintAmount`) y de qué. */
-  tint: Channels
-  tintAmount: number
-}
+export type { Channels, SofiPalette }
 
-export const ORANGE: SofiPalette = {
-  color: "#25d366",
-  body: "#26d968",
-  deep: "#129a46",
-  light: "#b4f5c8",
-  bounce: [0.15, 0.83, 0.42],
-  rim: [0.5, 0.95, 0.68],
-  caustic: [0.72, 1, 0.55],
-  floor: [0.07, 0.34, 0.17],
-  tint: [1, 1, 1],
-  tintAmount: 0,
-}
+/** El verde de gestorIA, el mismo de la entrada (`@gestoria/sofi`). */
+export const GREEN = SOFI_GREEN
 
 export function channelsOf(hex: string): Channels {
   const n = Number.parseInt(hex.slice(1), 16)
@@ -81,9 +55,9 @@ function hexOf(channels: Channels): string {
     .join("")}`
 }
 
-/** La paleta de una tienda (`#rrggbb` en minúsculas). Sin color, o con el de gestorIA, el verde (la constante conserva el nombre ORANGE porque el shader la importa). */
+/** La paleta de una tienda (`#rrggbb` en minúsculas). Sin color, o con el de gestorIA, el verde. */
 export function sofiPalette(color: string | null): SofiPalette {
-  if (!color || color === ORANGE.color) return ORANGE
+  if (!color || color === GREEN.color) return GREEN
   const [h, s, l] = hslOf(color)
   // El vidrio va entre claro y oscuro: un color muy hondo o muy pálido se acerca al medio.
   const bodyS = Math.min(1, s * 1.25)

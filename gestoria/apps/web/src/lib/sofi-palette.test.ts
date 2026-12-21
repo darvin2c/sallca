@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest"
-import { ORANGE, sofiPalette, storeInitials } from "./sofi-palette"
+import { GREEN, sofiPalette, storeInitials } from "./sofi-palette"
 
 const spread = (channels: number[]) => Math.max(...channels) - Math.min(...channels)
 
 describe("los colores de Sofi", () => {
   it("sin color de tienda, o con el de gestorIA, es el verde de la web", () => {
-    expect(sofiPalette(null)).toBe(ORANGE)
-    expect(sofiPalette("#25d366")).toBe(ORANGE)
+    expect(sofiPalette(null)).toBe(GREEN)
+    expect(sofiPalette("#25d366")).toBe(GREEN)
     // Los valores con que se ve la Sofi de la web: cambiarlos la cambia en todas sus páginas.
-    expect(ORANGE).toEqual({
+    expect(GREEN).toEqual({
       color: "#25d366",
       body: "#26d968",
       deep: "#129a46",

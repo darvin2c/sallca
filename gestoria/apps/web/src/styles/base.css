@@ -21,6 +21,8 @@
   --naranja: #12804a;
   --naranja-hover: #0e6b3d;
   --naranja-vivo: #25d366;
+  /* El verde vivo no se lee como letra sobre claro: la cifra o la palabra grande va en este (3,6:1, texto grande). */
+  --verde-letra-grande: #189a54;
   --naranja-claro: #1fc15c;
   --naranja-hondo: #12a150;
   --verde: #0e8a4f;
@@ -213,10 +215,7 @@ button {
   font-style: italic;
   font-weight: 400;
   letter-spacing: -0.01em;
-  color: var(--naranja-vivo);
-}
-.heroe .cur {
-  color: #189a54;
+  color: var(--verde-letra-grande);
 }
 .pie .cur,
 .oscuro .cur {

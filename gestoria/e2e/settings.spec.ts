@@ -399,7 +399,7 @@ test("Tu marca: se suelta o se pega el logo, sus colores se eligen con un toque 
         getComputedStyle(document.documentElement).getPropertyValue("--primary-fill").trim(),
       ),
     )
-    .not.toBe("#cc4604")
+    .not.toBe("#0f8546")
   await page.setViewportSize(PHONE)
   await noSideScroll(page)
   await shot(page, "tu-marca-telefono")
@@ -407,11 +407,11 @@ test("Tu marca: se suelta o se pega el logo, sus colores se eligen con un toque 
   await expect(page.getByRole("dialog", { name: "Así lo ve tu clienta" })).toBeVisible()
   await shot(page, "tu-marca-vista-telefono")
   await page.keyboard.press("Escape")
-  // Vuelve al naranja de gestorIA y sin logo, para los demás recorridos.
+  // Vuelve al verde de gestorIA y sin logo, para los demás recorridos.
   await page.setViewportSize(DESKTOP)
   await page.getByRole("button", { name: "Quitar" }).first().click()
   await page.getByRole("button", { name: "Otro color" }).click()
-  await page.getByRole("textbox", { name: "Otro color" }).fill("#CC4604")
+  await page.getByRole("textbox", { name: "Otro color" }).fill("#0F8546")
   await bar.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Tu marca quedó guardada").first()).toBeVisible()
 })

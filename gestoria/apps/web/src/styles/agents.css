@@ -309,7 +309,7 @@ html:not(.mueve) .ag-heroe__pista {
   font-style: italic;
   font-size: 56px;
   line-height: 0.9;
-  color: var(--naranja-vivo);
+  color: var(--verde-letra-grande);
 }
 .oficio__tarjeta h3 {
   font-size: 28px;
