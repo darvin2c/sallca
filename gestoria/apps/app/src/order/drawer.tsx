@@ -76,7 +76,7 @@ import { DoorBlock, PickupBlock } from "./door"
 import { InvoiceBlock } from "./invoice"
 import { Balance, Cart, Customer, Origin, showBalance, stamp, TestOrderBody } from "./parts"
 import { CaseBlocks, CaseFollowOf, useFollowCase } from "./return-case"
-import { ServiceComoVa, ServiceFooter, ServiceSection, useServiceOrder } from "./service"
+import { CitaSteps, ServiceFooter, ServiceSection, useServiceOrder } from "./service"
 import { TaxOrder } from "./tax"
 import { TopicPanel, useTopic } from "./topic"
 
@@ -1168,7 +1168,11 @@ export function useOrderPanel({
     body = (
       <div className="flex flex-col gap-5">
         {/* Los pasos, arriba (lienzo de la Bandeja): en qué va el pedido antes de lo que toca. */}
-        {svc.service ? <ServiceComoVa order={order} svc={svc} /> : <ComoVa order={order} />}
+        {!svc.service ? (
+          <ComoVa order={order} />
+        ) : svc.appointment ? (
+          <CitaSteps appointment={svc.appointment} />
+        ) : null}
         {/* Con su acción abierta en la caja de al lado, «Te toca» no se repite aquí. */}
         {action ? null : (
           <TeToca

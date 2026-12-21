@@ -23,6 +23,7 @@ import {
 } from "lucide-react"
 import type { ReactNode } from "react"
 import { actionName } from "../lib/action-words"
+import { whenWords } from "../lib/appointments"
 import { receiptWords } from "../lib/message-delivery"
 import { followText, taskOf } from "../lib/my-turn"
 import { STEP } from "../lib/order-steps"
@@ -943,8 +944,26 @@ const INVOICE_STEP_TEXT: Record<string, string> = {
   issued: "Facturó",
 }
 
+/** Lo que pasó con la cita de una venta de servicio, según el paso (`detail.step`). */
+const APPOINTMENT_STEP_TEXT: Record<string, string> = {
+  booked: "Agendó la cita",
+  moved: "Cambió la hora",
+  arrived: "Llegó",
+  attended: "Atendida",
+  no_show: "No vino",
+  attendance_confirmed: "Asistencia confirmada",
+}
+
+/** Lo que en una venta de servicio no se dice «pedido» ni «entregado». */
+const SERVICE_EVENT_TEXT: Partial<Record<OrderEvent["action"], string>> = {
+  created: "Anotó la venta",
+  link: "Envió la venta para pagar en línea",
+  delivered: "Cerró la venta",
+  cancelled: "Anuló la venta",
+}
+
 const EVENT_TEXT: Record<
-  Exclude<OrderEvent["action"], "notice" | "return_case" | "invoice">,
+  Exclude<OrderEvent["action"], "notice" | "return_case" | "invoice" | "appointment">,
   string
 > = {
   created: "Anotó el pedido",
@@ -987,7 +1006,11 @@ const CHECK_WORDS: Record<string, string> = {
 }
 
 /** Lo que dice una línea de la historia, con sus datos («Confirmó el pago · S/ 74 · Yape»). */
-function eventText(event: OrderEvent, currency: string): string {
+function eventText(
+  event: OrderEvent,
+  { currency, service }: Pick<OrderDetail, "currency" | "service">,
+  timeZone: string,
+): string {
   const d = event.detail as Record<string, string | number | boolean | null>
   const m = (cents: number) => money(cents, currency)
   const list = (value: unknown) => (Array.isArray(value) && value.length ? value.join(", ") : null)
@@ -1050,6 +1073,10 @@ function eventText(event: OrderEvent, currency: string): string {
           .join(", ")})`
       : null,
     typeof d.returnedStock === "number" ? "el stock volvió" : null,
+    event.action === "appointment" && typeof d.startsAt === "string"
+      ? whenWords(d.startsAt, timeZone)
+      : null,
+    event.action === "appointment" && typeof d.staff === "string" ? `con ${d.staff}` : null,
   ].filter(Boolean)
   const head =
     event.action === "notice"
@@ -1060,7 +1087,9 @@ function eventText(event: OrderEvent, currency: string): string {
           ? d.text
           : event.action === "invoice"
             ? (INVOICE_STEP_TEXT[String(d.step)] ?? "Cambió la factura")
-            : EVENT_TEXT[event.action]
+            : event.action === "appointment"
+              ? (APPOINTMENT_STEP_TEXT[String(d.step)] ?? "Cambió la cita")
+              : (service && SERVICE_EVENT_TEXT[event.action]) || EVENT_TEXT[event.action]
   return extra.length ? `${head} · ${extra.join(" · ")}` : head
 }
 
@@ -1101,7 +1130,14 @@ function EventReceipt({ order, event }: { order: OrderDetail; event: OrderEvent 
  * y cuándo; el trozo del chat; la captura, que se amplía; cada aviso a la clienta con su texto (sin
  * enviar mientras WhatsApp no esté conectado); lo que pasa ahora y lo que falta.
  */
-export function FollowUp({ order }: { order: OrderDetail }) {
+export function FollowUp({
+  order,
+  now,
+}: {
+  order: OrderDetail
+  /** Lo que pasa ahora con la cita de una venta de servicio; sin él, lo dice el pedido. */
+  now?: { label: string; text: string } | null
+}) {
   const { store } = useStoreContext()
   const cur = order.currency
   const first = order.customerName.trim().split(/\s+/)[0] ?? order.customerName
@@ -1150,9 +1186,9 @@ export function FollowUp({ order }: { order: OrderDetail }) {
                   <span className="text-xs text-muted-foreground">
                     {stamp(event.createdAt, store.timeZone)}
                   </span>
-                  {event.step ? <StepBadge step={event.step} /> : null}
+                  {event.step ? <StepBadge step={event.step} service={order.service} /> : null}
                 </span>
-                <span className="break-words">{eventText(event, cur)}</span>
+                <span className="break-words">{eventText(event, order, store.timeZone)}</span>
                 {event.quote ? (
                   <span className="mt-0.5 flex items-start gap-1.5 self-start rounded-2xl rounded-tl-sm bg-muted px-3 py-1.5 text-[13px]">
                     <MessageCircle
@@ -1187,7 +1223,7 @@ export function FollowUp({ order }: { order: OrderDetail }) {
             <span className="text-muted-foreground">
               {task
                 ? `Te toca: ${task.text}`
-                : `${followText(order).label}: ${followText(order).text}`}
+                : `${(now ?? followText(order)).label}: ${(now ?? followText(order)).text}`}
             </span>
           </span>
         </li>

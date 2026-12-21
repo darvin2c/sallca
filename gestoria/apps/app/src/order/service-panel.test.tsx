@@ -3,7 +3,7 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { OrderDetail } from "../lib/orders"
-import { Balance, Cart } from "./parts"
+import { Balance, Cart, FollowUp } from "./parts"
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined
@@ -117,6 +117,34 @@ describe("el panel de la venta de un servicio", () => {
     render(balance(order))
     expect(screen.getAllByText(/Falta/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/S\/\s?40/).length).toBeGreaterThan(0)
+  })
+
+  it("el seguimiento cuenta lo de la cita, sin empacar ni entregar", () => {
+    const event = (id: string, action: string, detail: object, step: string | null = null) => ({
+      ...{ id, action, detail, step, quote: null, name: "Lucía", actor: "person" },
+      createdAt: "2026-12-21T15:00:00Z",
+    })
+    const order = {
+      ...orderOf({ service: true }),
+      customerName: "Rosa Huamán",
+      toDo: null,
+      missing: [],
+      events: [
+        event("e1", "created", {}),
+        event("e2", "appointment", {
+          step: "booked",
+          startsAt: "2026-12-21T16:00:00Z",
+          staff: "Lucía Vega",
+        }),
+        event("e3", "delivered", {}, "delivered"),
+      ],
+    } as unknown as OrderDetail
+    render(<FollowUp order={order} now={{ label: "Te toca", text: "Rosa llegó." }} />)
+    expect(screen.getByText("Anotó la venta")).toBeTruthy()
+    expect(screen.getByText(/^Agendó la cita · .*11:00 · con Lucía Vega$/)).toBeTruthy()
+    expect(screen.getByText("Te toca: Rosa llegó.")).toBeTruthy()
+    expect(screen.getByText("Atendida")).toBeTruthy()
+    expect(screen.queryByText(/pedido|Entregado|empac/i)).toBeNull()
   })
 
   it("un pedido de productos no cambia", () => {

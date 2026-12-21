@@ -18,6 +18,7 @@ import { type ReactNode, useId, useMemo, useRef, useState } from "react"
 import { CATALOG_KEY, CatalogCrumbs, useCatalog } from "./catalog"
 import { MoneyInput } from "./fields"
 import { api } from "./lib/api"
+import { FROM_LIST } from "./lib/back-to-list"
 import { HOME_KEY } from "./lib/home"
 import {
   durationText,
@@ -228,6 +229,7 @@ export function ServicesCatalogPage() {
             void navigate({
               to: "/s/$id/catalog/$productId",
               params: { id: store.id, productId: item.id },
+              state: FROM_LIST as object,
             })
           }
         />

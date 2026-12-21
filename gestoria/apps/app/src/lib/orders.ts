@@ -382,6 +382,8 @@ export interface OrderEvent {
     | "proof_waiting"
     /** La factura de la clienta (`detail.step`: requested, changed, dropped, issued). */
     | "invoice"
+    /** Lo que pasó con la cita (`detail.step`: booked, moved, arrived, attended, no_show…). */
+    | "appointment"
   detail: Record<string, unknown>
   createdAt: string
   actorName: string | null

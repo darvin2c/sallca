@@ -1,4 +1,4 @@
-import { Badge, Button, cn } from "@shared/ui"
+import { Button } from "@shared/ui"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Banknote, CalendarClock, CalendarDays, UserRound } from "lucide-react"
@@ -10,17 +10,17 @@ import {
   APPOINTMENT_KEY,
   type AppointmentDetail,
   canNoShow,
+  citaPathOf,
   dayOf,
   isOpen,
   whenWords,
 } from "../lib/appointments"
 import { serviceFollowText, serviceTaskOf } from "../lib/my-turn"
-import { serviceSteps, stepLabel } from "../lib/order-steps"
 import type { OrderDetail } from "../lib/orders"
 import { money } from "../lib/store"
 import { StepBadge } from "../parts"
 import { useStoreContext } from "../stores"
-import { Cart } from "./parts"
+import { Cart, PathCells } from "./parts"
 
 /**
  * La venta de un servicio en el cajón y en su página: la cita en lugar de la entrega. Los pasos
@@ -81,76 +81,29 @@ export function useServiceOrder(order: OrderDetail | undefined) {
 
 export type ServiceOrder = ReturnType<typeof useServiceOrder>
 
-/** Cita · Pago · Llegada · Atención: en qué va la venta, en una barra, como «Cómo va» del pedido. */
-export function ServiceComoVa({ order, svc }: { order: OrderDetail; svc: ServiceOrder }) {
-  const cancelled = order.step === "cancelled"
-  const a = svc.appointment
-  const attended = order.step === "delivered"
-  const phases = [
-    { id: "cita", name: "Cita", done: true },
-    { id: "pago", name: "Pago", done: order.balance.paid || attended },
-    { id: "llegada", name: "Llegada", done: Boolean(a?.arrivedAt) || attended },
-    { id: "atencion", name: "Atención", done: attended },
-  ]
-  const at = cancelled ? -1 : phases.findIndex((p) => !p.done)
+/** Los pasos de la cita a lo ancho: Cita · Pago · Llegada · Atención, con lo que pasa ahora. */
+export function CitaSteps({ appointment }: { appointment: AppointmentDetail }) {
+  const { now, cells } = citaPathOf(appointment)
   return (
-    <section aria-label="Cómo va" className="flex flex-col gap-2 rounded-2xl border bg-card p-3.5">
-      <h3 className="text-sm font-semibold">
-        {cancelled
-          ? "Anulada"
-          : at === -1
-            ? `Listo: ${stepLabel(order.step, true).toLowerCase()}`
-            : `Ahora: ${stepLabel(order.step, true)}`}
-        <span className="font-normal text-muted-foreground">
-          {" "}
-          · {serviceSteps(order.step).find((s) => s.status === "current")?.label}
-        </span>
-      </h3>
-      <ol className="grid grid-cols-4 gap-1">
-        {phases.map((phase, index) => {
-          const state = cancelled
-            ? "pending"
-            : phase.done
-              ? "done"
-              : index === at
-                ? "current"
-                : "pending"
-          return (
-            <li
-              key={phase.id}
-              aria-current={state === "current" ? "step" : undefined}
-              className="flex min-w-0 flex-col gap-1.5"
-            >
-              <span
-                aria-hidden
-                className={cn(
-                  "h-1.5 rounded-full",
-                  state === "done" && "bg-primary",
-                  state === "current" && "bg-primary/50",
-                  state === "pending" && "bg-muted",
-                )}
-              />
-              <span
-                className={cn(
-                  "truncate text-xs",
-                  state === "current" ? "font-semibold text-foreground" : "text-muted-foreground",
-                )}
-              >
-                {state === "done" ? "✓ " : ""}
-                {phase.name}
-                <span className="sr-only">
-                  {state === "done" ? ": hecho" : state === "current" ? ": ahora" : ": falta"}
-                </span>
-              </span>
-            </li>
-          )
-        })}
-      </ol>
-      {cancelled ? (
-        <Badge variant="outline" className="self-start">
-          {stepLabel("cancelled", true)}
-        </Badge>
-      ) : null}
+    <section
+      aria-label="Los pasos"
+      className="elevated flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3"
+    >
+      <p className="text-sm">
+        <span className="text-muted-foreground">Ahora · </span>
+        <b className="font-semibold">{now}</b>
+      </p>
+      <PathCells
+        compact
+        label="Pasos de la cita"
+        cells={cells.map((c) => ({
+          key: c.key,
+          label: c.label,
+          status: c.status,
+          done: null,
+          next: null,
+        }))}
+      />
     </section>
   )
 }

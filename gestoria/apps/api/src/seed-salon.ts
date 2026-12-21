@@ -25,6 +25,7 @@ import { and, eq } from "drizzle-orm"
 import { bookIn, bookInput } from "./appointments.js"
 import { customerForChatIn } from "./chat-customer.js"
 import { demoPhoto } from "./demo-store/images.js"
+import { deliverInput, markDeliveredIn } from "./orders.js"
 import { seedPolicyPages } from "./policy-pages.js"
 import { DEMO_POLICIES, faultDaysCopy, policyColumns } from "./return-policy.js"
 import { addDays, dayIn } from "./time.js"
@@ -124,7 +125,7 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
     updatedBy: DEMO_SALON_OWNER,
     teamHours: { days: [1, 2, 3, 4, 5, 6, 7], from: "09:00", to: "18:00" },
   })
-  const [yape] = await tx
+  const [yape, cash] = await tx
     .insert(storePaymentMethod)
     .values([
       {
@@ -250,7 +251,7 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
     staff: string,
     customerName: string,
     phone: string,
-    minutes = 0,
+    method = yape!,
   ) => {
     day = openDay(day)
     // Lucía no atiende los domingos: ese día la atiende Camila.
@@ -273,7 +274,7 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
       text: `Hola, quiero agendar ${service.toLowerCase()}.`,
       actorUserId: "semilla",
     })
-    const startsAt = limaAt(day, hour, minutes)
+    const startsAt = limaAt(day, hour, 0)
     const id = await bookIn(
       tx,
       DEMO_SALON_OWNER,
@@ -286,7 +287,7 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
         customerPhone: phone,
         channel: "whatsapp",
         conversationId: chat!.id,
-        paymentMethodId: yape!.id,
+        paymentMethodId: method.id,
       }),
       // Las de hoy que ya pasaron se agendaron ayer.
       { now: new Date(Math.min(Date.now(), startsAt.getTime() - 86_400_000)) },
@@ -302,6 +303,7 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
     DEMO_SALON_OWNER,
     "Carla Mendoza",
     "+51 987 111 001",
+    cash,
   )
   const arrived = await book(
     today,
@@ -310,9 +312,33 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
     LUCIA,
     "Rosa Huamán",
     "+51 987 111 002",
+    cash,
   )
-  await book(today, 15, "Tinte completo", DEMO_SALON_OWNER, "Valeria Soto", "+51 987 111 003")
-  const missed = await book(today, 10, "Corte de cabello", LUCIA, "Inés Paredes", "+51 987 111 004")
+  await book(today, 15, "Tinte completo", DEMO_SALON_OWNER, "Valeria Soto", "+51 987 111 003", cash)
+  const missed = await book(
+    today,
+    10,
+    "Corte de cabello",
+    LUCIA,
+    "Inés Paredes",
+    "+51 987 111 004",
+    cash,
+  )
+  // La atendida se cobró en el local: su venta queda cerrada como lo hace «Atendida».
+  const [paid] = await tx
+    .select({ orderId: appointment.orderId })
+    .from(appointment)
+    .where(eq(appointment.id, done))
+  await markDeliveredIn(
+    tx,
+    { userId: DEMO_SALON_OWNER, email: "", name: "Camila Ríos" },
+    storeId,
+    paid!.orderId,
+    deliverInput.parse({ collectedCents: 4000, methodId: cash!.id }),
+    null,
+    null,
+    { notify: false, attending: true },
+  )
   await tx
     .update(appointment)
     .set({ state: "attended", updatedAt: new Date() })

@@ -138,7 +138,7 @@ export function NoticeText({
     return (
       <p className="ml-7 text-sm text-muted-foreground">
         {failed
-          ? "Ahora no se pudo mostrar el aviso. Si lo dejas marcado, queda escrito en el pedido, sin enviar."
+          ? "Ahora no se pudo mostrar el aviso. Si lo dejas marcado, queda escrito, sin enviar."
           : loading
             ? "Armando el aviso…"
             : "Con esto no hay aviso para la clienta."}
@@ -156,4 +156,4 @@ export function NoticeText({
 
 export const NOTICE_LABEL = "Que Sofi le avise"
 export const NOTICE_HELP =
-  "Si no lo marcas, no le llega nada. Mientras WhatsApp no esté conectado, el aviso queda escrito en el pedido, sin enviar."
+  "Si no lo marcas, no le llega nada. Mientras WhatsApp no esté conectado, el aviso queda escrito, sin enviar."

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { correctionsOf } from "../order/corrections"
 import { salesNoun } from "../orders"
-import { serviceSteps, stepLabel } from "./order-steps"
+import { stepLabel } from "./order-steps"
 import {
   appointmentParts,
   appointmentText,
@@ -66,18 +66,6 @@ describe("los pasos de una venta de servicio", () => {
     expect(stepLabel("paid", true)).toBe("Pagada")
     expect(stepLabel("delivered", true)).toBe("Atendida")
     expect(stepLabel("paid")).toBe("Pagado")
-  })
-
-  it("marcan lo hecho, lo de ahora y lo que falta, sin empacar ni entregar", () => {
-    expect(serviceSteps("to_confirm").map((s) => [s.label, s.status])).toEqual([
-      ["Por cobrar", "done"],
-      ["Pago por confirmar", "current"],
-      ["Pagada", "todo"],
-      ["Atendida", "todo"],
-    ])
-    const cancelled = serviceSteps("cancelled")
-    expect(cancelled.at(-1)).toMatchObject({ label: "Anulada", status: "current" })
-    expect(cancelled.slice(0, 4).every((s) => s.status === "skipped")).toBe(true)
   })
 })
 

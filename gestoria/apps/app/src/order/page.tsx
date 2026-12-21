@@ -16,7 +16,6 @@ import { OrderPageSkeleton } from "../components/skeletons/order"
 import { ApiError } from "../lib/api"
 import { isServices } from "../lib/appointments"
 import { followText, type OrderAction, taskOf } from "../lib/my-turn"
-import { serviceSteps } from "../lib/order-steps"
 import { CHANNELS, type OrderDetail, storeToday } from "../lib/orders"
 import { money } from "../lib/store"
 import { cameFromList, ordersListSearch } from "../orders"
@@ -38,7 +37,7 @@ import {
   TestOrderBody,
 } from "./parts"
 import { CaseBlocks, useFollowCase } from "./return-case"
-import { ServiceFacts, ServiceFooter, useServiceOrder } from "./service"
+import { CitaSteps, ServiceFacts, ServiceFooter, useServiceOrder } from "./service"
 
 /**
  * La página del pedido (lienzo de Pedidos, tablero 4; decisiones 23, 27 y 28), en
@@ -241,43 +240,24 @@ function OrderView({ order }: { order: OrderDetail }) {
           </Button>
         ) : null}
       </div>
-      {svc.service ? <ServiceSteps order={order} /> : <Steps order={order} />}
+      {!svc.service ? (
+        <Steps order={order} />
+      ) : svc.appointment ? (
+        <CitaSteps appointment={svc.appointment} />
+      ) : null}
       {svc.service ? null : <Links order={order} />}
       {svc.actions.sheet}
       {/* A la derecha, el seguimiento y lo demás, con más ancho; en el celular, después del pedido. */}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-5">
         <div className="flex min-w-0 flex-col gap-4">{left}</div>
         <div className="flex min-w-0 flex-col gap-4">
-          <FollowUp order={order} />
+          <FollowUp
+            order={order}
+            now={svcTask ? { label: "Te toca", text: svcTask.text } : followed}
+          />
           {extras}
         </div>
       </div>
     </div>
-  )
-}
-
-/** Los pasos de una venta de servicio, a lo ancho: Por cobrar · Pago por confirmar · Pagada · Atendida. */
-function ServiceSteps({ order }: { order: OrderDetail }) {
-  return (
-    <ol aria-label="Pasos de la venta" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {serviceSteps(order.step).map((item) => (
-        <li
-          key={item.step}
-          aria-current={item.status === "current" ? "step" : undefined}
-          className={cn(
-            "rounded-xl border px-3 py-2 text-sm",
-            item.status === "current" && "border-primary/40 bg-primary-soft/60 font-semibold",
-            item.status === "done" && "bg-card",
-            (item.status === "todo" || item.status === "skipped") && "text-muted-foreground",
-          )}
-        >
-          {item.status === "done" ? "✓ " : ""}
-          {item.label}
-          <span className="sr-only">
-            {item.status === "done" ? ": hecho" : item.status === "current" ? ": ahora" : ": falta"}
-          </span>
-        </li>
-      ))}
-    </ol>
   )
 }

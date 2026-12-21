@@ -31,7 +31,8 @@ import { serviceFollowText, serviceTaskOf } from "./lib/my-turn"
 import { durationText, placesText, type ServicePlace } from "./lib/services"
 import { money } from "./lib/store"
 import { useOrderDrawer } from "./order/drawer"
-import { Block, PathCells } from "./order/parts"
+import { Block } from "./order/parts"
+import { CitaSteps } from "./order/service"
 import { Photo } from "./parts"
 import { useStoreContext } from "./stores"
 
@@ -41,33 +42,6 @@ import { useStoreContext } from "./stores"
  * y el pie con «Ver en Agenda» y «Cambiar la hora» (solo ahí). Lo que se hace con la cita sale de
  * `useAppointmentActions`, el mismo de la Agenda y de Ventas; confirmar el pago, del cajón del pedido.
  */
-
-/** Los pasos de la cita a lo ancho: Cita · Pago · Llegada · Atención, con lo que pasa ahora. */
-function CitaSteps({ appointment }: { appointment: AppointmentDetail }) {
-  const { now, cells } = citaPathOf(appointment)
-  return (
-    <section
-      aria-label="Los pasos"
-      className="elevated flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3"
-    >
-      <p className="text-sm">
-        <span className="text-muted-foreground">Ahora · </span>
-        <b className="font-semibold">{now}</b>
-      </p>
-      <PathCells
-        compact
-        label="Pasos de la cita"
-        cells={cells.map((c) => ({
-          key: c.key,
-          label: c.label,
-          status: c.status,
-          done: null,
-          next: null,
-        }))}
-      />
-    </section>
-  )
-}
 
 /** «Te toca» o «Sigue solo»: lo que espera a quien mira, con su único botón y el ⋯ de la cita. */
 export function TurnCard({
