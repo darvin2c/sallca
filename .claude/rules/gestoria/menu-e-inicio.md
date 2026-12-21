@@ -8,6 +8,8 @@ paths:
   - "gestoria/apps/app/src/lib/setup-checklist.ts"
   - "gestoria/apps/app/src/setup-menu.tsx"
   - "gestoria/apps/app/src/stores.tsx"
+  - "gestoria/apps/app/src/chat-style.css"
+  - "gestoria/apps/app/src/lib/back-to-list.ts"
   - "gestoria/apps/api/src/brand*.ts"
   - "gestoria/apps/api/src/link-rules.ts"
   - "gestoria/apps/api/src/home*.ts"
@@ -31,6 +33,15 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 
 ## El menú y Configuración (ADR 0225)
 
+- gestorIA va en el verde de WhatsApp (lienzo «gestorIA en verde WhatsApp», PR #905):
+  `apps/app/src/chat-style.css` sobreescribe los colores de `shared/` sin tocarlo. Cada color dice
+  una sola cosa: verde, tocar; naranja, falta algo; azul, en qué va. La tienda que eligió su color
+  en «Tu marca» lo conserva en botones y menú; el chat (globos, fondo, números) va en verde para
+  todas. La Bandeja tiene la forma de un chat, sin el fondo con dibujos ni presentarse como WhatsApp.
+- En el celular, abajo, la barra «Atajos» (`BottomNav`): las cuatro primeras entradas del menú y
+  «Más», que abre el menú entero. Al entrar a algo (`isInsideScreen`) la barra se va y queda una sola
+  flecha junto al título (`BackArrow`), que hace lo que haría la miga o el enlace de vuelta; si se
+  vino de la lista (`lib/back-to-list.ts`), es un paso atrás y la lista queda donde estaba.
 - El menú del día: Bandeja, Vender, Pedidos, Entregas y Clientes; en «Gestión», Catálogo, Promociones, Anuncios, Caja y
   Reportes; en «Tus agentes», Sofi y Argos; al pie, Ajustes. Empieza angosto, con el nombre de cada entrada debajo de su
   icono (`iconLabels`); quien lo abre lo encuentra abierto la próxima vez, menos en la Bandeja, que entra con él angosto para dejarle el ancho al chat. La Ayuda está en la cabecera, no en el menú. Va en el menú lo que se usa cada

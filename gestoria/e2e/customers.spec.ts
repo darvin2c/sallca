@@ -291,3 +291,52 @@ test("Clientes: una persona dice que es la misma clienta, la ficha junta todo y 
   await noSideScroll(page)
   await shot(page, "clientes-anotar-sugiere-telefono")
 })
+
+test("a 390 px, al volver de una clienta la lista sigue exactamente donde estaba", async ({
+  browser,
+}) => {
+  await as("rosa")
+  const context = await browser.newContext({
+    viewport: PHONE,
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "reduce",
+  })
+  const page = await context.newPage()
+  // Una lista larga, como la de una tienda real: las clientas de siempre, repetidas antes de ellas.
+  await page.route(/\/api\/stores\/[^/]+\/customers(\?.*)?$/, async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as { customers: { id: string }[] }
+    const copies = Array.from({ length: 30 }, (_, n) => {
+      const one = body.customers[n % body.customers.length]!
+      return { ...one, id: `${one.id}-${n}` }
+    })
+    await route.fulfill({ response, json: { ...body, customers: [...copies, ...body.customers] } })
+  })
+  await page.goto(`${WEB}${BASE}/customers`)
+  const last = page.locator('[data-slot="item"]').last()
+  await expect(last).toBeVisible()
+  const now = () => page.evaluate(() => Math.round(window.scrollY))
+  // Por el nombre y por cualquier otro lugar de la fila: los dos vienen de la lista.
+  for (const by of ["nombre", "fila"]) {
+    await expect(async () => {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      expect(await now(), "la lista se desliza").toBeGreaterThan(1500)
+    }).toPass({ timeout: 10_000 })
+    const place = await now()
+    if (by === "nombre") await last.getByRole("link").first().tap()
+    else {
+      const box = await last.boundingBox()
+      await last.tap({ position: { x: (box?.width ?? 100) - 12, y: 12 } })
+    }
+    await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}$/)
+    // La flecha junto al título es un paso atrás cuando se vino de la lista; antes, desde la
+    // fila, abría la lista de nuevo y quedaba arriba, y la barra «Actualizando…» la corría 49 px.
+    await page.getByRole("button", { name: "Volver a Clientes" }).tap()
+    await expect(page).toHaveURL(/\/customers$/)
+    await expect.poll(now, { message: `vuelve a la misma altura (${by})` }).toBe(place)
+    await page.waitForTimeout(1_000)
+    expect(await now(), `y no se mueve al refrescarse (${by})`).toBe(place)
+  }
+  await context.close()
+})

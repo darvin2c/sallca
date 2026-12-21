@@ -23,12 +23,13 @@ import {
 } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { Link, useNavigate, useRouter } from "@tanstack/react-router"
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table"
 import { Download, Images, Package, Plus, Upload } from "lucide-react"
 import { useMemo, useRef, useState } from "react"
 import { CatalogTabs } from "./inventory"
 import { api } from "./lib/api"
+import { backToList, FROM_LIST } from "./lib/back-to-list"
 import { HOME_KEY } from "./lib/home"
 import type { IndustryTemplate } from "./lib/product"
 import { listWords, READINESS_LEVEL_TITLES } from "./lib/readiness"
@@ -56,11 +57,16 @@ import { StoreHeader, useStoreContext } from "./stores"
 /** «Catálogo › lo que se está viendo»: las migas que vuelven al catálogo desde un producto o su borrador. */
 export function CatalogCrumbs({ current }: { current: string }) {
   const { store } = useStoreContext()
+  const router = useRouter()
   return (
     <Breadcrumb>
       <BreadcrumbList>
         <BreadcrumbItem>
-          <BreadcrumbLink render={<Link to="/s/$id/catalog" params={{ id: store.id }} />}>
+          <BreadcrumbLink
+            render={
+              <Link to="/s/$id/catalog" params={{ id: store.id }} onClick={backToList(router)} />
+            }
+          >
             Catálogo
           </BreadcrumbLink>
         </BreadcrumbItem>
@@ -232,6 +238,7 @@ function ProductsCatalogPage() {
             <Link
               to="/s/$id/catalog/$productId"
               params={{ id: store.id, productId: row.original.id }}
+              state={FROM_LIST as object}
               className="truncate rounded-sm font-semibold outline-none hover:underline focus-visible:underline focus-visible:ring-3 focus-visible:ring-ring/40"
             >
               {row.original.name}
@@ -433,6 +440,7 @@ function ProductsCatalogPage() {
             void navigate({
               to: "/s/$id/catalog/$productId",
               params: { id: store.id, productId: item.id },
+              state: FROM_LIST as object,
             })
           }
         />

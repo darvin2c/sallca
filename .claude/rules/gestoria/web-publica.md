@@ -30,13 +30,14 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - Las páginas del plan están en `SITE_MAP` de `src/lib/site.ts`: mientras una no existe,
   la cabecera y el pie llevan a su parte del Inicio o no la muestran; al armarla pasa a `lista`.
 - El diseño es propio (web v5, versión clara del lienzo): `src/styles/base.css` (blanco, grises
-  neutros, naranja vivo #FE4F02 en superficies y #CF3C00 en botones y textos chicos; Geist fina con
+  neutros, el verde de WhatsApp #25D366 en superficies y #12804A en botones, con letra blanca, y textos chicos;
+  la palabra o la cifra grande sobre claro, #189A54, que se lee; Geist fina con
   la palabra clave en Instrument Serif cursiva), `home.css` y `pages.css`. La cabecera es transparente sobre el héroe y blanca con desenfoque al bajar. Las
   pantallas de la app son capturas reales de la tienda de ejemplo (`src/assets/screens/`), enteras
   y con `astro:assets`; nunca dibujadas ni recortadas. El chat del héroe va en código: es lo que ve
   la clienta, no la app.
-- Sofi es el objeto vivo de la web: un globo de chat de vidrio naranja con un shader propio
-  (`src/scripts/sofi-shader.ts`, el mismo de la moto del seguimiento: no se copia; la web lo mueve
+- Sofi es el objeto vivo de la web: un globo de chat de vidrio verde con un shader propio
+  (`@gestoria/sofi`, el mismo de la moto del seguimiento y del ingreso a la app: no se copia; la web lo mueve
   en `src/scripts/sofi.ts`, con three.js cargado aparte), en un solo lienzo fijo que viaja a cada
   `[data-sofi]` (su valor es el humor): flota, da saltitos, mueve la colita al hablar y da una vuelta
   al festejar. El chat del héroe se puede tocar y dice que sus respuestas son de muestra. El mar de

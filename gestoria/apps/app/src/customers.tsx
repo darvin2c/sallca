@@ -17,7 +17,7 @@ import {
   ViewTabs,
 } from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, Outlet, useNavigate, useParams, useSearch } from "@tanstack/react-router"
+import { Link, Outlet, useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router"
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table"
 import {
   ArrowLeft,
@@ -44,6 +44,7 @@ import {
 } from "./customer-sections"
 import { COMPARE, REPEAT, SELL, WRITE_WHATSAPP } from "./lib/action-words"
 import { api } from "./lib/api"
+import { backToList, FROM_LIST } from "./lib/back-to-list"
 import {
   CUSTOMER_KEY,
   CUSTOMERS_KEY,
@@ -201,6 +202,7 @@ export function CustomersIndex() {
                   to="/s/$id/customers/$customerId"
                   params={{ id: store.id, customerId: c.id }}
                   search={(previous: Record<string, unknown>) => previous}
+                  state={FROM_LIST as object}
                   className="truncate rounded-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
                 >
                   {c.name}
@@ -426,12 +428,16 @@ export function CustomersIndex() {
           <DataTable
             dense
             table={table}
-            isFetching={list.isFetching && !list.isPending}
+            // La barra «Actualizando…» solo cuando se ven los resultados de antes de una búsqueda o un
+            // filtro. Un refresco en silencio (al volver a la lista o cada minuto) no la muestra: al
+            // aparecer y desaparecer arriba corría la lista 49 px y no se volvía donde se estaba.
+            isFetching={list.isPlaceholderData}
             onRowClick={(c) =>
               void navigate({
                 to: "/s/$id/customers/$customerId",
                 params: { id: store.id, customerId: c.id },
                 search: (previous: Record<string, unknown>) => previous,
+                state: FROM_LIST as object,
               })
             }
           />
@@ -607,6 +613,7 @@ function SaveGroupSheet({
 /* ------------------------------------------------------------------------- la ficha */
 
 export function CustomerPage() {
+  const router = useRouter()
   const { store } = useStoreContext()
   const { customerId } = useParams({ strict: false }) as { customerId: string }
   const navigate = useNavigate()
@@ -624,6 +631,8 @@ export function CustomerPage() {
         to: "/s/$id/customers/$customerId",
         params: { id: store.id, customerId: shown },
         search: (previous: Record<string, unknown>) => previous,
+        // Si se vino de la lista, volver sigue siendo un paso atrás.
+        state: (previous) => previous,
         replace: true,
       })
   }, [shown, customerId, navigate, store.id])
@@ -635,6 +644,7 @@ export function CustomerPage() {
         to="/s/$id/customers"
         params={{ id: store.id }}
         search={(previous: Record<string, unknown>) => previous}
+        onClick={backToList(router)}
         data-back-link=""
         className="-mb-1 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:min-h-0"
       >

@@ -394,6 +394,14 @@ test("a 390 px con el dedo, el botón de una fila abre el cajón y no actúa sol
   await context.close()
 })
 
+/** El lugar de la lista, exacto y quieto: lo mismo un segundo después, cuando ya se refrescó. */
+async function sameplace(page: Page, place: number) {
+  const now = () => page.evaluate(() => Math.round(window.scrollY))
+  await expect.poll(now, { message: "vuelve a la misma altura" }).toBe(place)
+  await page.waitForTimeout(1_000)
+  expect(await now(), "y no se mueve al refrescarse").toBe(place)
+}
+
 test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ browser }) => {
   await as("rosa")
   const context = await browser.newContext({
@@ -429,6 +437,7 @@ test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ br
     }).toPass({ timeout: 10_000 })
   for (const back of ["Volver a Pedidos", "Atrás"]) {
     await toTheEnd()
+    const place = await page.evaluate(() => Math.round(window.scrollY))
     await last.tap()
     await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/)
     // En el celular se sale con la flecha junto al título; hace lo mismo que «Volver a Pedidos».
@@ -440,6 +449,9 @@ test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ br
     else await link.tap()
     await expect(page).toHaveURL(/\/orders\?view=all$/)
     await expect(last).toBeInViewport()
+    // Exacto, no solo a la vista: al volver la lista se refresca en silencio, y la barra
+    // «Actualizando…» que aparecía y se iba arriba la dejaba 49 px más arriba.
+    await sameplace(page, place)
   }
   // Tras un buen rato en el pedido, la lista ya no está guardada: se carga otra vez y, al
   // aparecer, queda en el mismo lugar.

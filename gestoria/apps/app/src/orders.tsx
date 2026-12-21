@@ -586,7 +586,10 @@ export function OrdersPage() {
             table={table}
             onRowClick={(o) => open(o.id)}
             isRowActive={(o) => beside && o.id === raw.order}
-            isFetching={list.isFetching && !list.isPending}
+            // La barra «Actualizando…» solo cuando se ven los resultados de antes de una búsqueda o un
+            // filtro. Un refresco en silencio (al volver a la lista o cada minuto) no la muestra: al
+            // aparecer y desaparecer arriba corría la lista 49 px y no se volvía donde se estaba.
+            isFetching={list.isPlaceholderData}
           />
         ) : null}
       </div>

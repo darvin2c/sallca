@@ -58,10 +58,10 @@ const trabajo = [
   { t: "Anota el pedido", d: "Pedido 0018 · Valeria Soto · S/ 120 · pago por confirmar." },
 ]
 const cifras = [
-  { n: 13, t: "Pedidos abiertos" },
-  { n: 5, t: "Salen hoy" },
-  { n: 2, t: "Pago por confirmar", acento: true },
-  { n: 5, t: "Por pagar" },
+  { n: 35, t: "Pedidos abiertos" },
+  { n: 22, t: "Salen hoy" },
+  { n: 3, t: "Pago por confirmar", acento: true },
+  { n: 9, t: "Por pagar" },
 ]
 
 const ejemplosRubro = [
@@ -191,7 +191,7 @@ const app = {
       <div class="cobro__escena" data-cobro>
         <figure class="cobro__pantalla cobro__pantalla--a">
           <div class="cel cel--imagen">
-            <img src={porConfirmarW.src} srcset={porConfirmarW.srcSet.attribute} sizes="(max-width: 767px) 220px, 280px" width={pedidoPorConfirmar.width} height={pedidoPorConfirmar.height} alt="El pedido 0008 de Carla Mendoza en gestorIA con el pago por Yape por confirmar: la tienda toca «Confirmar pago» o «No coincide»" loading="lazy" />
+            <img src={porConfirmarW.src} srcset={porConfirmarW.srcSet.attribute} sizes="(max-width: 767px) 220px, 280px" width={pedidoPorConfirmar.width} height={pedidoPorConfirmar.height} alt="El pedido 0008 de Carla Mendoza en gestorIA con el pago por Yape por confirmar: la tienda mira su app y toca «Confirmar el pago»" loading="lazy" />
           </div>
           <figcaption><span class="paso-chip">1</span> El pago llega <b>por confirmar</b></figcaption>
         </figure>
@@ -202,7 +202,7 @@ const app = {
         </div>
         <figure class="cobro__pantalla cobro__pantalla--b">
           <div class="hojita">
-            <img src={pagadoW.src} srcset={pagadoW.srcSet.attribute} sizes="(max-width: 767px) 260px, 340px" width={menuPedido.width} height={menuPedido.height} alt="El pedido 0004 de Luis Paredes en gestorIA: «Pagado · por salir», con su pago por Yape confirmado y listo para salir" loading="lazy" />
+            <img src={pagadoW.src} srcset={pagadoW.srcSet.attribute} sizes="(max-width: 767px) 260px, 340px" width={menuPedido.width} height={menuPedido.height} alt="El pedido 0004 de Luis Paredes en gestorIA: pagado y por salir; sigue solo, y Kevin Ramos marca «Salió»" loading="lazy" />
             <span class="hojita__onda" aria-hidden="true"></span>
           </div>
           <figcaption><span class="paso-chip">2</span> Tu equipo lo confirma y sale <b>pagado</b></figcaption>
@@ -303,7 +303,7 @@ const app = {
         <p>Sus compras, lo que debe y cómo prefiere recibir. Si dos fichas parecen la misma clienta, gestorIA te avisa y decides tú: nunca las une por el teléfono.</p>
         <figure class="ventana" data-vitrina>
           <div class="ventana__barra" aria-hidden="true"><i></i><i></i><i></i><span>app.gestoria24.com/clientes</span></div>
-          <img src={clientaW.src} srcset={clientaW.srcSet.attribute} sizes="(min-width: 1100px) 560px, 90vw" width={clienta.width} height={clienta.height} alt="La ficha de Andrea Castillo en Clientes: escribe por Instagram y WhatsApp, lleva 2 compras, una entregada y otra por pagar, y su dirección de reparto" loading="lazy" />
+          <img src={clientaW.src} srcset={clientaW.srcSet.attribute} sizes="(min-width: 1100px) 560px, 90vw" width={clienta.width} height={clienta.height} alt="La ficha de Andrea Castillo en Clientes: escribe por Instagram y WhatsApp, lleva 2 compras, una entregada y otra por pagar, lo que debe y su dirección de reparto" loading="lazy" />
         </figure>
       </article>
     </div>

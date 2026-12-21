@@ -80,6 +80,7 @@ import { accountToken, authClient, forgetToken, forgetUser } from "./lib/account
 import { ApiError, api, type Me, type MyStore, type MySupportState, ROLES } from "./lib/api"
 import { isServices } from "./lib/appointments"
 import { ARGOS_KEY, type ArgosView } from "./lib/argos"
+import { cameFromList } from "./lib/back-to-list"
 import { LINK_DOMAIN } from "./lib/brand"
 import {
   markSelectorSeen,
@@ -529,6 +530,8 @@ function BackArrow() {
   // es el más cercano (Integraciones, no Ajustes), o su enlace de vuelta. Sin ninguno, atrás; y si se
   // entró directo, sin historial, a la lista de arriba.
   const back = () => {
+    // Si se vino de la lista, un paso atrás: queda donde estaba.
+    if (cameFromList(router.state.location.state)) return router.history.back()
     const link =
       [
         ...document.querySelectorAll<HTMLAnchorElement>(
