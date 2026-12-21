@@ -16,7 +16,7 @@ runs:
         echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
         # Pesa 700 MB y a veces llega cortado: Gradle no lo vuelve a intentar.
         for attempt in 1 2 3; do
-          if yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$NDK" > /dev/null; then exit 0; fi
+          if "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$NDK" < <(yes) | tail -3; then exit 0; fi
           sleep 10
         done
         exit 1
