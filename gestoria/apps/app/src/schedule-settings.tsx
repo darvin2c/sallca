@@ -108,10 +108,12 @@ export function SchedulePage() {
   to.setUTCDate(to.getUTCDate() + 60)
   const blocks = useQuery({
     queryKey: BLOCKS_KEY(store.id),
-    queryFn: () =>
-      api<ScheduleBlock[]>(
-        `/api/stores/${store.id}/schedule/blocks?from=${today}&to=${to.toISOString().slice(0, 10)}`,
-      ),
+    queryFn: async () =>
+      (
+        await api<{ blocks: ScheduleBlock[] }>(
+          `/api/stores/${store.id}/schedule/blocks?from=${today}&to=${to.toISOString().slice(0, 10)}`,
+        )
+      ).blocks,
     enabled: seesBlocks,
   })
   const [editing, setEditing] = useState<Editing | null>(null)

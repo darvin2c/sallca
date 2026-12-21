@@ -143,7 +143,7 @@ function howMany(unit: string, capital: boolean) {
   return capital ? `${word[0]!.toUpperCase()}${word.slice(1)}` : word
 }
 
-function Card({
+export function Card({
   title,
   aside,
   children,

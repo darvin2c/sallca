@@ -383,6 +383,9 @@ function OnlineBlock({
   methods: ReturnType<typeof gatewayMethodsOf> | null
   linkMethod: LinkStatus["method"]
 }) {
+  const { store } = useStoreContext()
+  // En una tienda de servicios se cobra «en el local», no «al recibir» (eso es de la entrega).
+  const inPlace = store.sells === "services" ? "en el local" : "al recibir"
   const name = gateway ? GATEWAY_NAMES[gateway.provider] : null
   const providerPath = gateway ? gatewayIntegrationPath(gateway.provider) : null
   const state = gateway ? gatewayState(gateway) : null
@@ -421,7 +424,11 @@ function OnlineBlock({
       number={1}
       title="En línea"
       pill={<Badge variant="success">Se confirma solo</Badge>}
-      footer='La clienta ve: su pedido en tu vitrina, con el botón "Pagar ahora". En la misma vitrina ve tus productos, arma su pedido y puede pedir más.'
+      footer={
+        store.sells === "services"
+          ? 'La clienta ve: su cita en tu vitrina, con el botón "Pagar ahora".'
+          : 'La clienta ve: su pedido en tu vitrina, con el botón "Pagar ahora". En la misma vitrina ve tus productos, arma su pedido y puede pedir más.'
+      }
     >
       <div className="flex flex-col gap-4 px-5 py-4">
         {pending && !error ? (
@@ -435,7 +442,7 @@ function OnlineBlock({
               <p className="font-semibold">Elige tu pasarela</p>
               <p className="text-sm text-muted-foreground">
                 Es la empresa que cobra por ti con tarjeta o billetera, y el pago queda confirmado
-                solo. Mientras tanto, cobras con captura o al recibir.
+                solo. Mientras tanto, cobras con captura o {inPlace}.
               </p>
             </div>
             {canEdit ? choose("Elegir pasarela") : <Badge variant="outline">Apagado</Badge>}
@@ -483,14 +490,17 @@ function OnlineBlock({
               >
                 <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
                 <span>
-                  Ahora no se puede pagar en línea. Sofi cobra con captura o al recibir hasta que la
-                  reconectes. Los pedidos ya pagados no cambian.
+                  Ahora no se puede pagar en línea. Sofi cobra con captura o {inPlace} hasta que la
+                  reconectes.{" "}
+                  {store.sells === "services"
+                    ? "Las ventas ya pagadas no cambian."
+                    : "Los pedidos ya pagados no cambian."}
                 </span>
               </p>
             ) : !gatewayLive ? (
               <p className="text-sm text-muted-foreground">
                 Sofi no ofrece el pago en línea hasta que salga de prueba. Mientras tanto, cobra con
-                captura o al recibir.
+                captura o {inPlace}.
               </p>
             ) : null}
 

@@ -36,6 +36,7 @@ import {
   cancelInput,
   cancelOrderIn,
   deliverInput,
+  firstPhotosIn,
   lockOrder,
   lockOrderNumbers,
   logEvent,
@@ -960,8 +961,11 @@ export async function appointmentDetailIn(tx: Db, storeId: string, appointmentId
   if (!row) throw new StoreError(404, "NOT_FOUND", "Esa cita ya no está")
   const [one] = await dressed(tx, [row])
   const { timeZone } = await factsClockIn(tx, storeId)
+  // La foto del servicio, para la tarjeta de la cita en la Bandeja.
+  const photoId = (await firstPhotosIn(tx, storeId, [row.productId])).get(row.productId) ?? null
   return {
     ...one!,
+    photoId,
     timeZone,
     when: timeWords(timeZone, row.startsAt),
   }

@@ -1408,7 +1408,7 @@ export async function notifyCustomer(
  * confirmar («Que Sofi le avise»), de un solo lugar.
  */
 export function noticeText(
-  order: { code: string; totalCents: number; state?: OrderState },
+  order: { code: string; totalCents: number; state?: OrderState; kind?: string },
   currency: string,
   kind: Notice,
   extra: Parameters<typeof notifyCustomer>[5] = {},
@@ -1420,6 +1420,8 @@ export function noticeText(
   const rest = advance
     ? ` El resto (${formatMoney(order.totalCents - advance, currency)}) lo pagas al recibir.`
     : ""
+  // Una venta de servicio es una cita: nunca «pedido», ni «entrega», ni «cuando salga».
+  const service = order.kind === "service"
   const text: Record<Notice, string> = {
     summary: `Tu pedido ${n} quedó anotado. Total: ${total}.`,
     link: advance
@@ -1427,16 +1429,22 @@ export function noticeText(
       : `Puedes pagar tu pedido ${n} (${total}) aquí: ${extra.url ?? ""}`,
     payment_confirmed:
       extra.dueCents && extra.paidCents
-        ? `Recibimos tu pago de ${formatMoney(extra.paidCents, currency)} del pedido ${n}. Falta pagar ${formatMoney(extra.dueCents, currency)}.`
-        : order.state === "on_the_way" || order.state === "delivered"
-          ? `Recibimos tu pago del pedido ${n}. ¡Gracias!`
-          : `Recibimos tu pago del pedido ${n}. ¡Gracias! Te avisamos cuando salga.`,
+        ? `Recibimos tu pago de ${formatMoney(extra.paidCents, currency)} ${service ? `de la cita (venta ${n})` : `del pedido ${n}`}. Falta pagar ${formatMoney(extra.dueCents, currency)}.`
+        : service
+          ? `Recibimos el pago de tu cita (venta ${n}). ¡Gracias!`
+          : order.state === "on_the_way" || order.state === "delivered"
+            ? `Recibimos tu pago del pedido ${n}. ¡Gracias!`
+            : `Recibimos tu pago del pedido ${n}. ¡Gracias! Te avisamos cuando salga.`,
     payment_mismatch: `No pudimos confirmar el pago de tu pedido ${n}. ¿Puedes revisarlo y enviarnos la captura otra vez?`,
     // Al deshacer una confirmación la captura sigue ahí: no se le pide otra, solo se le dice.
     payment_review: `Estamos revisando otra vez el pago de tu pedido ${n}. Te avisamos apenas esté confirmado.`,
     on_the_way: `Tu pedido ${n} va en camino${extra.agency ? ` por ${extra.agency}` : ""}.${extra.tracking ? ` Número de envío: ${extra.tracking}.` : ""}${extra.url ? ` Sigue tu entrega: ${extra.url}` : ""}`,
     delivered: `Tu pedido ${n} fue entregado. ¡Gracias por tu compra!`,
-    cancelled: extra.text ?? `Tu pedido ${n} fue anulado. Si es un error, escríbenos.`,
+    cancelled:
+      extra.text ??
+      (service
+        ? `Tu cita (venta ${n}) fue cancelada. Si es un error, escríbenos.`
+        : `Tu pedido ${n} fue anulado. Si es un error, escríbenos.`),
     changed: extra.dueCents
       ? `Cambiamos tu pedido ${n}. Nuevo total: ${total}. Falta pagar ${formatMoney(extra.dueCents, currency)}.`
       : `Cambiamos tu pedido ${n}. Nuevo total: ${total}.`,
@@ -5400,11 +5408,12 @@ function cancelRefundText(
   plan: { keptCents: number; refundCents: number },
   refunded: { methodName: string } | null,
   currency: string,
+  service = false,
 ): string {
   const money = (cents: number) => formatMoney(cents, currency)
   const kept =
     plan.keptCents > 0
-      ? ` De tu adelanto, la tienda se queda ${money(plan.keptCents)} según sus condiciones de entrega.`
+      ? ` De tu adelanto, la tienda se queda ${money(plan.keptCents)} según sus condiciones ${service ? "de la cita" : "de entrega"}.`
       : ""
   if (plan.refundCents <= 0) return kept
   return refunded
@@ -5442,6 +5451,7 @@ export async function cancelPreview(
               plan,
               input.methodName ? { methodName: input.methodName } : null,
               currency,
+              order.kind === "service",
             )
           : base,
     }
@@ -5572,7 +5582,9 @@ export async function cancelOrderIn(
     await notifyCustomer(tx, order, actorUserId, currency, "cancelled", {
       ...(plan.paidCents > 0
         ? {
-            text: noticeText(order, currency, "cancelled") + cancelRefundText(plan, done, currency),
+            text:
+              noticeText(order, currency, "cancelled") +
+              cancelRefundText(plan, done, currency, order.kind === "service"),
           }
         : {}),
     })

@@ -11,7 +11,7 @@ import {
 import { ErrorState, LoadingState } from "@shared/ui-patterns"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { CalendarPlus, ChevronLeft, ExternalLink, MoreHorizontal } from "lucide-react"
+import { CalendarDays, CalendarPlus, ChevronLeft, ExternalLink, MoreHorizontal } from "lucide-react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { useAppointmentActions } from "./agenda-actions"
 import { BookDrawer } from "./agenda-book"
@@ -19,44 +19,52 @@ import { useChatOrder } from "./inbox-order"
 import { appointmentName } from "./lib/action-words"
 import { api } from "./lib/api"
 import {
-  type AppointmentDetail,
   APPOINTMENT_KEY,
+  type AppointmentDetail,
   canNoShow,
+  citaPathOf,
+  clockOf,
+  dateChip,
   dayOf,
-  whenWords,
 } from "./lib/appointments"
 import { serviceFollowText, serviceTaskOf } from "./lib/my-turn"
+import { placesText, type ServicePlace } from "./lib/services"
 import { money } from "./lib/store"
 import { useOrderDrawer } from "./order/drawer"
+import { Block, PathCells } from "./order/parts"
+import { Photo } from "./parts"
 import { useStoreContext } from "./stores"
-import { PathCells } from "./order/parts"
 
 /**
  * La cita del chat, en la Bandeja de una tienda de servicios: el mismo orden que el panel del pedido
  * (`inbox-order.tsx`): sus pasos, «Te toca» o «Sigue solo» con un solo botón y ⋯, la venta, el cobro
- * y el pie con «Ver en Agenda» y «Cambiar la hora». Lo que se hace con la cita sale de
+ * y el pie con «Ver en Agenda» y «Cambiar la hora» (solo ahí). Lo que se hace con la cita sale de
  * `useAppointmentActions`, el mismo de la Agenda y de Ventas; confirmar el pago, del cajón del pedido.
  */
 
-/** Los pasos de la cita a lo ancho (los dice el servidor: Por cobrar · … · Atendida). */
+/** Los pasos de la cita a lo ancho: Cita · Pago · Llegada · Atención, con lo que pasa ahora. */
 function CitaSteps({ appointment }: { appointment: AppointmentDetail }) {
+  const { now, cells } = citaPathOf(appointment)
   return (
-    <section aria-label="Los pasos" className="elevated min-w-0 rounded-xl border bg-card p-3 md:p-4">
+    <section
+      aria-label="Los pasos"
+      className="elevated flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3"
+    >
+      <p className="text-sm">
+        <span className="text-muted-foreground">Ahora · </span>
+        <b className="font-semibold">{now}</b>
+      </p>
       <PathCells
+        compact
         label="Pasos de la cita"
-        cells={appointment.path.map((p) => ({
-          key: p.key,
-          label: p.label,
-          status: p.status === "skipped" ? "not_reached" : p.status === "todo" ? "pending" : p.status,
+        cells={cells.map((c) => ({
+          key: c.key,
+          label: c.label,
+          status: c.status,
           done: null,
           next: null,
         }))}
       />
-      {appointment.state === "cancelled" ? (
-        <Badge variant="outline" className="mt-2">
-          Cita cancelada{appointment.cancelReason ? `: ${appointment.cancelReason}` : ""}
-        </Badge>
-      ) : null}
     </section>
   )
 }
@@ -115,8 +123,11 @@ function useChatAppointment(orderId: string) {
     queryKey: APPOINTMENT_KEY(store.id, appointmentId ?? ""),
     enabled: Boolean(appointmentId),
     queryFn: async () =>
-      (await api<{ appointment: AppointmentDetail }>(`/api/stores/${store.id}/appointments/${appointmentId}`))
-        .appointment,
+      (
+        await api<{ appointment: AppointmentDetail }>(
+          `/api/stores/${store.id}/appointments/${appointmentId}`,
+        )
+      ).appointment,
   })
   const actions = useAppointmentActions({ onDone: () => void detail.refetch() })
   const drawer = useOrderDrawer()
@@ -124,11 +135,16 @@ function useChatAppointment(orderId: string) {
   const a = detail.data
   const now = new Date()
   const m = (cents: number) => money(cents, a?.currency ?? store.currency)
-  const task = a
-    ? serviceTaskOf(a, m, now, store.timeZone, can("payments.confirm"))
-    : null
-  const follow = a ? serviceFollowText(a, now, store.timeZone) : null
+  const task = a ? serviceTaskOf(a, m, now, store.timeZone, can("payments.confirm")) : null
+  const follow = a ? serviceFollowText(a, now, store.timeZone, m) : null
   const open = a ? a.state === "scheduled" || a.state === "no_show" : false
+  // El ⋯: «Confirmar asistencia» solo antes de que llegue; «No vino», solo pasada la hora.
+  const menu: ("confirm_attendance" | "cancel" | "no_show")[] = []
+  if (a?.state === "scheduled") {
+    if (a.attendance !== "confirmed" && !a.arrivedAt) menu.push("confirm_attendance")
+    menu.push("cancel")
+    if (canNoShow(a, now)) menu.push("no_show")
+  }
 
   const body = detail.isError ? (
     <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
@@ -141,14 +157,15 @@ function useChatAppointment(orderId: string) {
         label={task ? "Te toca" : (follow?.label ?? "Sigue solo")}
         person={Boolean(task)}
         text={task ? task.text : (follow?.text ?? "")}
-        button={task?.button ?? null}
+        // «Cambiar la hora» va solo al pie: aquí no se repite.
+        button={task && task.action !== "move" ? task.button : null}
         onOpen={() => {
-          if (!task) return
+          if (!task || task.action === "move") return
           if (task.action === "confirm") drawer.switchTo(a.orderId, "confirm")
           else actions.open(task.action, a)
         }}
         menu={
-          a.state === "scheduled" || a.state === "no_show" ? (
+          menu.length > 0 ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -163,58 +180,85 @@ function useChatAppointment(orderId: string) {
                 <MoreHorizontal aria-hidden />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-56">
-                {a.state === "scheduled" ? (
-                  <DropdownMenuItem className="min-h-11" onClick={() => actions.open("cancel", a)}>
-                    {appointmentName("cancel")}
+                {menu.map((item) => (
+                  <DropdownMenuItem
+                    key={item}
+                    className="min-h-11"
+                    onClick={() => actions.open(item, a)}
+                  >
+                    {appointmentName(item)}
                   </DropdownMenuItem>
-                ) : null}
-                {canNoShow(a, now) ? (
-                  <DropdownMenuItem className="min-h-11" onClick={() => actions.open("no_show", a)}>
-                    {appointmentName("no_show")}
-                  </DropdownMenuItem>
-                ) : null}
+                ))}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null
         }
       />
-      <section aria-label="Venta" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="font-heading text-base font-semibold">Cita {a.number}</h3>
-          <Badge variant="outline">{a.label}</Badge>
-        </div>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-          <dt className="text-muted-foreground">Servicio</dt>
-          <dd>{a.serviceName}</dd>
-          <dt className="text-muted-foreground">Cuándo</dt>
-          <dd>{whenWords(a.startsAt, store.timeZone, now)}</dd>
-          <dt className="text-muted-foreground">Atiende</dt>
-          <dd>{a.staffName}</dd>
-          <dt className="text-muted-foreground">Asistencia</dt>
-          <dd>{a.attendanceLabel}</dd>
-        </dl>
-        <div className="flex flex-col gap-1 border-t pt-3 text-sm">
-          <div className="flex justify-between gap-2">
-            <span className="text-muted-foreground">Venta</span>
+      <Block
+        title={`Venta ${a.number}`}
+        actions={<Badge variant="outline">{citaPathOf(a).now}</Badge>}
+      >
+        <div className="flex flex-col gap-3 text-sm">
+          <div className="flex items-center gap-3">
+            <Photo
+              storeId={store.id}
+              photoId={a.photoId ?? null}
+              alt=""
+              className="size-12 shrink-0 rounded-xl"
+            />
+            <div className="min-w-0 flex-1">
+              <b className="block truncate">{a.serviceName}</b>
+              <span className="text-xs text-muted-foreground">
+                {a.durationMinutes ? `${a.durationMinutes} min · ` : ""}
+                {placesText([a.place as ServicePlace])}
+              </span>
+            </div>
             <b className="tabular-nums">{m(a.totalCents)}</b>
           </div>
-          <div className="flex justify-between gap-2">
-            <span className="text-muted-foreground">Cobro{a.paymentName ? ` · ${a.paymentName}` : ""}</span>
-            <span className="tabular-nums">
-              {a.state === "cancelled"
-                ? "—"
-                : a.balance.paid
-                  ? "Pagado"
-                  : `Falta ${m(a.balance.dueCents)}`}
+          <div className="flex flex-col gap-1 rounded-xl bg-muted/50 p-3">
+            <b className="flex items-center gap-2">
+              <CalendarDays className="size-4 shrink-0" aria-hidden />
+              {dateChip(a.startsAt, a.endsAt, store.timeZone)}
+            </b>
+            <span className="text-muted-foreground">
+              {a.staffName}
+              {a.arrivedAt ? ` · Llegó ${clockOf(a.arrivedAt, store.timeZone)}` : ""}
             </span>
           </div>
-          {a.balance.pendingCents > 0 ? (
-            <p className="text-xs text-muted-foreground">
-              {m(a.balance.pendingCents)} por confirmar
+          {a.state === "cancelled" ? (
+            <p className="text-muted-foreground">
+              Cita cancelada{a.cancelReason ? `: ${a.cancelReason}` : ""}
             </p>
-          ) : null}
+          ) : (
+            <div className="flex flex-col gap-1 border-t pt-3">
+              <div className="flex justify-between gap-2">
+                <b>{a.paymentName ?? "Pago en el local"}</b>
+                {a.advanceCents > 0 && a.totalCents > 0 ? (
+                  <span className="text-muted-foreground">
+                    Adelanto del {Math.round((a.advanceCents / a.totalCents) * 100)} %
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Cobrado</span>
+                <span className="tabular-nums">{m(a.balance.confirmedCents)}</span>
+              </div>
+              {a.balance.pendingCents > 0 ? (
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Por confirmar</span>
+                  <span className="tabular-nums">{m(a.balance.pendingCents)}</span>
+                </div>
+              ) : null}
+              {a.balance.dueCents > 0 ? (
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Falta cobrar</span>
+                  <b className="tabular-nums">{m(a.balance.dueCents)}</b>
+                </div>
+              ) : null}
+            </div>
+          )}
         </div>
-      </section>
+      </Block>
     </div>
   )
 
@@ -234,13 +278,24 @@ function useChatAppointment(orderId: string) {
         Ver en Agenda
       </Button>
       {open ? (
-        <Button variant="outline" className="min-h-11 flex-1" onClick={() => actions.open("move", a)}>
+        <Button
+          variant="outline"
+          className="min-h-11 flex-1"
+          onClick={() => actions.open("move", a)}
+        >
           {appointmentName("move")}
         </Button>
       ) : null}
     </div>
   ) : null
-  return { body, footer, sheet: orderPanel.sheet, actionsSheet: actions.sheet, appointment: a, order: orderPanel.order }
+  return {
+    body,
+    footer,
+    sheet: orderPanel.sheet,
+    actionsSheet: actions.sheet,
+    appointment: a,
+    order: orderPanel.order,
+  }
 }
 
 /** Al lado del chat (escritorio): el cuerpo se desplaza y el pie queda abajo. */
@@ -287,7 +342,11 @@ export function AppointmentSheet({
       className="fixed inset-0 z-50 flex flex-col bg-background outline-none sm:left-auto sm:w-[28rem] sm:border-l sm:shadow-xl"
     >
       <header className="grid min-h-14 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b px-2">
-        <Button variant="ghost" className="min-h-11 justify-self-start text-primary" onClick={onBack}>
+        <Button
+          variant="ghost"
+          className="min-h-11 justify-self-start text-primary"
+          onClick={onBack}
+        >
           <ChevronLeft aria-hidden />
           Volver
         </Button>
@@ -307,7 +366,10 @@ export function AppointmentSheet({
               className="size-11"
               aria-label="Ver la venta"
               render={
-                <Link to="/s/$id/orders/$orderId" params={{ id: store.id, orderId: panel.order.id }} />
+                <Link
+                  to="/s/$id/orders/$orderId"
+                  params={{ id: store.id, orderId: panel.order.id }}
+                />
               }
             >
               <ExternalLink aria-hidden />
@@ -339,7 +401,9 @@ export function BookCard({
   return (
     <section aria-label="Cita" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
       <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">Cita</h3>
-      <p className="text-sm">{first ? `${first} todavía no tiene una cita.` : "Todavía no tiene una cita."}</p>
+      <p className="text-sm">
+        {first ? `${first} todavía no tiene una cita.` : "Todavía no tiene una cita."}
+      </p>
       <Button className="min-h-11 w-full" onClick={() => setOpen(true)}>
         <CalendarPlus aria-hidden />
         {appointmentName("book")}

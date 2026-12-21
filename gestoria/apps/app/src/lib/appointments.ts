@@ -64,6 +64,8 @@ export interface Appointment {
 export interface AppointmentDetail extends Appointment {
   timeZone: string
   when: string
+  /** La foto del servicio (la primera de su catálogo), si la tiene. */
+  photoId?: string | null
 }
 
 export interface AgendaStaff {
@@ -134,8 +136,10 @@ export const spanWords = (a: Appointment | OrderAppointment, timeZone: string) =
 export const isOpen = (a: Pick<Appointment, "state">) => a.state === "scheduled"
 
 /** «No vino» solo se marca pasada la hora de la cita y si no llegó. */
-export const canNoShow = (a: Pick<Appointment, "state" | "startsAt" | "arrivedAt">, now = new Date()) =>
-  a.state === "scheduled" && !a.arrivedAt && now.getTime() >= Date.parse(a.startsAt)
+export const canNoShow = (
+  a: Pick<Appointment, "state" | "startsAt" | "arrivedAt">,
+  now = new Date(),
+) => a.state === "scheduled" && !a.arrivedAt && now.getTime() >= Date.parse(a.startsAt)
 
 /** Los minutos desde las 00:00 de la tienda (lo que usan `opens` y `closes`). */
 export function minutesOf(iso: string, timeZone: string): number {
@@ -145,4 +149,87 @@ export function minutesOf(iso: string, timeZone: string): number {
 
 /** Las consultas de la cita y de la Agenda: quien cambia una cita las invalida todas. */
 export const AGENDA_KEY = (storeId: string) => ["agenda", storeId] as const
-export const APPOINTMENT_KEY = (storeId: string, id: string) => ["appointment", storeId, id] as const
+export const APPOINTMENT_KEY = (storeId: string, id: string) =>
+  ["appointment", storeId, id] as const
+
+/** «lun 21 dic · 15:00–16:00»: el chip de la hora de la cita, con la zona de la tienda. */
+export function dateChip(startsAt: string, endsAt: string, timeZone: string): string {
+  const day = new Intl.DateTimeFormat("es-PE", {
+    timeZone,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  })
+    .format(new Date(startsAt))
+    .replace(/[.,]/g, "")
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)} · ${clockOf(startsAt, timeZone)}–${clockOf(endsAt, timeZone)}`
+}
+
+export interface CitaCell {
+  key: "cita" | "pago" | "llegada" | "atencion"
+  label: string
+  status: "done" | "current" | "pending" | "not_reached"
+}
+
+/**
+ * Los pasos de una cita: «Cita · Pago · Llegada · Atención», y lo que pasa ahora en una palabra.
+ * Siguen a la cita, no solo al cobro: una cita atendida no vuelve al paso 1 ni dice «Por cobrar».
+ * «Pago» se cumple al confirmarse lo cobrado (el adelanto o todo); en el local, al atender.
+ */
+export function citaPathOf(
+  a: Pick<
+    Appointment,
+    "state" | "arrivedAt" | "orderState" | "balance" | "advanceCents" | "attendanceLabel"
+  >,
+): { now: string; cells: CitaCell[] } {
+  const keys = [
+    ["cita", "Cita"],
+    ["pago", "Pago"],
+    ["llegada", "Llegada"],
+    ["atencion", "Atención"],
+  ] as const
+  if (a.state === "cancelled" || a.orderState === "cancelled")
+    return {
+      now: "Cita cancelada",
+      cells: keys.map(([key, label]) => ({ key, label, status: "not_reached" as const })),
+    }
+  const attended = a.state === "attended"
+  const noShow = a.state === "no_show"
+  const { balance } = a
+  const advanceDue = a.advanceCents > 0 && balance.confirmedCents < a.advanceCents
+  const checkPayment = balance.pendingCents > 0 || (!attended && advanceDue)
+  const owes = attended && !balance.paid && balance.dueCents > 0
+  const current: CitaCell["key"] | null =
+    checkPayment || owes ? "pago" : attended || noShow ? null : a.arrivedAt ? "atencion" : "llegada"
+  const done = (key: CitaCell["key"]) =>
+    key === "cita" ||
+    (key === "pago" && balance.paid) ||
+    (key === "llegada" && Boolean(a.arrivedAt || attended)) ||
+    (key === "atencion" && attended)
+  const cells = keys.map(([key, label]) => ({
+    key,
+    label,
+    status: (key === current
+      ? "current"
+      : done(key)
+        ? "done"
+        : noShow && (key === "llegada" || key === "atencion")
+          ? "not_reached"
+          : "pending") as CitaCell["status"],
+  }))
+  const now =
+    balance.pendingCents > 0
+      ? "Pago por confirmar"
+      : owes
+        ? "Falta cobrar"
+        : !attended && advanceDue
+          ? "Adelanto pendiente"
+          : attended
+            ? "Atendida"
+            : noShow
+              ? "No vino"
+              : a.arrivedAt
+                ? "Llegó"
+                : a.attendanceLabel
+  return { now, cells }
+}

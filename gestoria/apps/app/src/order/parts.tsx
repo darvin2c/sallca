@@ -103,7 +103,16 @@ export interface PathCell {
  * Los pasos a lo ancho (decisión 29): el hecho, con quién y a qué hora; el de ahora; el que falta,
  * con quién lo moverá y cuándo. En el celular se desplazan de lado.
  */
-export function PathCells({ cells, label }: { cells: PathCell[]; label: string }) {
+export function PathCells({
+  cells,
+  label,
+  compact = false,
+}: {
+  cells: PathCell[]
+  label: string
+  /** Pasos cortos y sin detalle (la cita): caben a lo ancho en el celular, sin desplazar. */
+  compact?: boolean
+}) {
   const { store } = useStoreContext()
   return (
     // `relative`: lo que es solo para el lector de pantalla (`sr-only`) se queda dentro al desplazar.
@@ -113,7 +122,7 @@ export function PathCells({ cells, label }: { cells: PathCell[]; label: string }
         className="grid gap-1.5"
         style={{
           gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))`,
-          minWidth: `${cells.length * (cells.length > 5 ? 8.5 : 6.5)}rem`,
+          ...(compact ? {} : { minWidth: `${cells.length * (cells.length > 5 ? 8.5 : 6.5)}rem` }),
         }}
       >
         {cells.map((item, i) => {
@@ -125,11 +134,14 @@ export function PathCells({ cells, label }: { cells: PathCell[]; label: string }
               aria-current={now ? "step" : undefined}
               className={cn(
                 "flex min-w-0 flex-col gap-1.5 rounded-xl border p-2.5 text-xs",
+                compact && "gap-1 p-2",
                 now && "border-primary bg-primary-soft/40",
                 !done && !now && "border-dashed",
               )}
             >
-              <span className="flex items-center gap-1.5">
+              <span
+                className={cn("flex items-center gap-1.5", compact && "flex-col items-start gap-1")}
+              >
                 <span
                   aria-hidden
                   className={cn(
@@ -146,6 +158,7 @@ export function PathCells({ cells, label }: { cells: PathCell[]; label: string }
                 <span
                   className={cn(
                     "text-[13px] leading-tight font-semibold",
+                    compact && "text-xs",
                     !done && !now && "font-medium text-muted-foreground",
                   )}
                 >
@@ -161,7 +174,11 @@ export function PathCells({ cells, label }: { cells: PathCell[]; label: string }
                   </span>
                 </span>
               </span>
-              {item.done ? (
+              {compact ? (
+                now ? (
+                  <span className="leading-snug font-medium text-primary">Ahora</span>
+                ) : null
+              ) : item.done ? (
                 <span className="leading-snug text-muted-foreground">
                   <b className="font-medium text-foreground">{item.done.name}</b>
                   <span className="block">{stamp(item.done.at, store.timeZone)}</span>

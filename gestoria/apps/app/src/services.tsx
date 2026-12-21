@@ -71,8 +71,15 @@ export function ServicesCatalogPage() {
   const { store } = useStoreContext()
   const canEdit = store.permissions.includes("settings")
   const catalog = useCatalog(store.id)
-  const [creating, setCreating] = useState(false)
+  const rows = useServices(store.id)
+  const attendants = useAttendants(store.id, store.permissions.includes("team.view"))
   const navigate = useNavigate()
+  // Quién atiende y dónde: lo dice `GET /services`; el catálogo común no lo trae.
+  const extra = useMemo(() => new Map((rows.data ?? []).map((r) => [r.id, r])), [rows.data])
+  const names = useMemo(
+    () => new Map((attendants.data ?? []).map((m) => [m.userId, m.name])),
+    [attendants.data],
+  )
   const services = useMemo(
     () => (catalog.data?.products ?? []).filter((p) => p.kind === "service"),
     [catalog.data],
@@ -135,6 +142,32 @@ export function ServicesCatalogPage() {
           ),
       },
       {
+        id: "staff",
+        header: "Quién atiende",
+        meta: { view: { primary: true } },
+        cell: ({ row }) => {
+          const chosen = extra.get(row.original.id)?.staff
+          if (!chosen) return <span className="text-muted-foreground">—</span>
+          // Sin permiso para ver al equipo no hay nombres: no se inventan.
+          if (chosen.length > 0 && names.size === 0)
+            return <span className="text-muted-foreground">—</span>
+          return <span className="text-sm">{staffText(chosen, names)}</span>
+        },
+      },
+      {
+        id: "places",
+        header: "Dónde se atiende",
+        meta: { view: { tableOnly: true } },
+        cell: ({ row }) => {
+          const found = extra.get(row.original.id)
+          return found ? (
+            <span className="text-sm">{placesText(found.places)}</span>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )
+        },
+      },
+      {
         id: "state",
         header: "Estado",
         meta: { view: { tableOnly: true } },
@@ -142,14 +175,14 @@ export function ServicesCatalogPage() {
           row.original.state === "discontinued" ? (
             <Badge variant="outline">Ya no se vende</Badge>
           ) : (
-            <span className="text-muted-foreground">Se agenda</span>
+            <Badge variant="success">● Disponible</Badge>
           ),
       },
     ],
-    [store.id, store.currency],
+    [store.id, store.currency, extra, names],
   )
   const table = useReactTable({ data: services, columns, getCoreRowModel: getCoreRowModel() })
-  const onNew = () => setCreating(true)
+  const onNew = () => void navigate({ to: "/s/$id/catalog/new", params: { id: store.id } })
 
   return (
     <>
@@ -167,7 +200,7 @@ export function ServicesCatalogPage() {
         }
       />
       {catalog.isPending ? (
-        <DataTableSkeleton dense columnCount={5} rowCount={4} label="Cargando el catálogo" />
+        <DataTableSkeleton dense columnCount={7} rowCount={4} label="Cargando el catálogo" />
       ) : null}
       {catalog.isError ? (
         <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />
@@ -198,7 +231,6 @@ export function ServicesCatalogPage() {
           }
         />
       ) : null}
-      {creating ? <NewServiceDrawer onClose={() => setCreating(false)} /> : null}
     </>
   )
 }
@@ -221,111 +253,15 @@ export function newServiceProblems(
   return problems
 }
 
-function NewServiceDrawer({ onClose }: { onClose: () => void }) {
-  const { store } = useStoreContext()
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
-  const id = useId()
-  const form = useAppForm({
-    defaultValues: { name: "", price: "", duration: "" },
-    onSubmit: async ({ value }) => {
-      const created = await api<{ id: string }>(`/api/stores/${store.id}/services`, {
-        method: "POST",
-        body: {
-          name: value.name.trim(),
-          listPriceCents: readMoney(value.price, store.currency),
-          durationMinutes: readMinutes(value.duration),
-        },
-      })
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: CATALOG_KEY(store.id) }),
-        queryClient.invalidateQueries({ queryKey: SERVICES_KEY(store.id) }),
-        queryClient.invalidateQueries({ queryKey: HOME_KEY(store.id) }),
-      ])
-      toast.success("Servicio creado. Suma sus fotos y di quién lo atiende en su ficha.")
-      onClose()
-      void navigate({
-        to: "/s/$id/catalog/$productId",
-        params: { id: store.id, productId: created.id },
-      })
-    },
-  })
-  const surface = useFormSurface(form, {
-    fieldMap: { listPriceCents: "price", durationMinutes: "duration" },
-  })
-  const check = (key: "name" | "price" | "duration") => ({
-    onChange: ({ fieldApi }: { fieldApi: { form: { state: { values: never } } } }) =>
-      newServiceProblems(fieldApi.form.state.values, store.currency)[key],
-  })
-  return (
-    <FormDrawer
-      {...surface}
-      open
-      title="Nuevo servicio"
-      description="Con su nombre, su precio y lo que dura. Quién lo atiende y dónde se atiende los eliges después, en su ficha."
-      submitLabel="Crear servicio"
-      onClose={onClose}
-    >
-      <div className="flex flex-col gap-5 max-sm:[&_input]:h-11">
-        <form.AppField name="name" validators={check("name") as never}>
-          {(field) => (
-            <field.TextField
-              label="Nombre del servicio"
-              id={`${id}-name`}
-              maxLength={120}
-              autoFocus
-              description="Como lo ve tu clienta: «Corte y brushing»."
-            />
-          )}
-        </form.AppField>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <form.AppField name="price" validators={check("price") as never}>
-            {(field) => (
-              <field.Control label="Precio" id={`${id}-price`}>
-                {(control) => (
-                  <MoneyInput
-                    control={control}
-                    currency={store.currency}
-                    value={field.state.value}
-                    onChange={field.handleChange}
-                  />
-                )}
-              </field.Control>
-            )}
-          </form.AppField>
-          <form.AppField name="duration" validators={check("duration") as never}>
-            {(field) => (
-              <field.TextField
-                label="Duración"
-                id={`${id}-duration`}
-                inputMode="text"
-                placeholder="45 min"
-                description="De 5 en 5 minutos: 45, 1 h 30."
-              />
-            )}
-          </form.AppField>
-        </div>
-      </div>
-    </FormDrawer>
-  )
-}
-
 /* ---------------------------------------------------------------------- la ficha */
 
-type Section = "about" | "price" | "duration" | "photos" | "staff" | "places"
+type Section = "service" | "photos" | "staff" | "places"
 
 const SECTION_TITLES: Record<Section, { title: string; description: string }> = {
-  about: {
-    title: "Cambiar el nombre y la descripción",
-    description: "Es lo que ve tu clienta al elegir el servicio.",
-  },
-  price: {
-    title: "Cambiar el precio",
-    description: "El precio nuevo vale para las citas que se agenden desde ahora.",
-  },
-  duration: {
-    title: "Cambiar la duración",
-    description: "Con ella se calculan las horas libres. Las citas ya agendadas no cambian.",
+  service: {
+    title: "Cambiar el servicio",
+    description:
+      "Nombre, precio, duración y descripción. El precio y la duración nuevos valen para las citas que se agenden desde ahora.",
   },
   photos: {
     title: "Fotos del servicio",
@@ -445,41 +381,56 @@ export function ServicePage() {
           igual.
         </PageNotice>
       ) : null}
-      <div className="@container grid gap-4 @2xl:grid-cols-2">
-        <Card title="Precio" onChange={canEdit ? () => setOpen("price") : undefined}>
-          <p className="text-lg font-semibold tabular-nums">
-            {money(service.listPriceCents, store.currency)}
-          </p>
-        </Card>
-        <Card title="Duración" onChange={canEdit ? () => setOpen("duration") : undefined}>
-          <p className="text-lg font-semibold tabular-nums">
-            {durationText(service.durationMinutes)}
-          </p>
-        </Card>
-        <Card title="Fotos" onChange={canEdit ? () => setOpen("photos") : undefined}>
-          {photos.length === 0 ? (
-            <p className="text-muted-foreground">Sin fotos todavía.</p>
-          ) : (
-            <ul className="flex flex-wrap gap-2" aria-label="Fotos del servicio">
-              {photos.slice(0, 6).map((photo) => (
-                <li key={photo.id}>
-                  <Photo storeId={store.id} photoId={photo.id} alt="" className="size-16" />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card title="Quién atiende" onChange={canEdit ? () => setOpen("staff") : undefined}>
-          <p className="font-medium">{staffText(service.staff, names)}</p>
-        </Card>
-        <Card title="Dónde se atiende" onChange={canEdit ? () => setOpen("places") : undefined}>
-          <p className="font-medium">{placesText(service.places)}</p>
-        </Card>
-        <Card title="Nombre y descripción" onChange={canEdit ? () => setOpen("about") : undefined}>
-          <p className="whitespace-pre-line break-words">
-            {service.description || <span className="text-muted-foreground">Sin descripción.</span>}
-          </p>
-        </Card>
+      <div className="@container">
+        <div className="grid gap-4 @2xl:grid-cols-2">
+          <Card title="Servicio" onChange={canEdit ? () => setOpen("service") : undefined}>
+            <dl className="flex flex-col gap-1.5">
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">Nombre</dt>
+                <dd className="font-semibold">{service.name}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">Precio</dt>
+                <dd className="font-semibold tabular-nums">
+                  {money(service.listPriceCents, store.currency)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">Duración</dt>
+                <dd className="font-semibold tabular-nums">
+                  {durationText(service.durationMinutes)}
+                </dd>
+              </div>
+              <div className="flex flex-col gap-0.5 pt-1">
+                <dt className="text-muted-foreground">Descripción</dt>
+                <dd className="whitespace-pre-line break-words">
+                  {service.description || (
+                    <span className="text-muted-foreground">Sin descripción.</span>
+                  )}
+                </dd>
+              </div>
+            </dl>
+          </Card>
+          <Card title="Fotos" onChange={canEdit ? () => setOpen("photos") : undefined}>
+            {photos.length === 0 ? (
+              <p className="text-muted-foreground">Sin fotos todavía.</p>
+            ) : (
+              <ul className="flex flex-wrap gap-2" aria-label="Fotos del servicio">
+                {photos.slice(0, 6).map((photo) => (
+                  <li key={photo.id}>
+                    <Photo storeId={store.id} photoId={photo.id} alt="" className="size-16" />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card title="Quién atiende" onChange={canEdit ? () => setOpen("staff") : undefined}>
+            <p className="font-medium">{staffText(service.staff, names)}</p>
+          </Card>
+          <Card title="Dónde se atiende" onChange={canEdit ? () => setOpen("places") : undefined}>
+            <p className="font-medium">{placesText(service.places)}</p>
+          </Card>
+        </div>
       </div>
       {open && open !== "photos" ? (
         <ServiceDrawer
@@ -530,15 +481,16 @@ function ServiceDrawer({
     },
     onSubmit: async ({ value }) => {
       const body =
-        section === "about"
-          ? { name: value.name.trim(), description: value.description.trim() }
-          : section === "price"
-            ? { listPriceCents: readMoney(value.price, store.currency) }
-            : section === "duration"
-              ? { durationMinutes: readMinutes(value.duration) }
-              : section === "staff"
-                ? { staff: value.staff }
-                : { places: value.places }
+        section === "service"
+          ? {
+              name: value.name.trim(),
+              description: value.description.trim(),
+              listPriceCents: readMoney(value.price, store.currency),
+              durationMinutes: readMinutes(value.duration),
+            }
+          : section === "staff"
+            ? { staff: value.staff }
+            : { places: value.places }
       await api(`/api/stores/${store.id}/services/${service.id}`, { method: "PATCH", body })
       await refreshService(queryClient, store.id)
       toast.success("Guardado")
@@ -572,7 +524,7 @@ function ServiceDrawer({
       onClose={onClose}
     >
       <div className="flex flex-col gap-5 max-sm:[&_input]:h-11">
-        {section === "about" ? (
+        {section === "service" ? (
           <>
             <form.AppField name="name" validators={problems("name")}>
               {(field) => (
@@ -592,7 +544,7 @@ function ServiceDrawer({
             </form.AppField>
           </>
         ) : null}
-        {section === "price" ? (
+        {section === "service" ? (
           <form.AppField name="price" validators={problems("price")}>
             {(field) => (
               <field.Control label="Precio" id={`${id}-price`}>
@@ -608,7 +560,7 @@ function ServiceDrawer({
             )}
           </form.AppField>
         ) : null}
-        {section === "duration" ? (
+        {section === "service" ? (
           <form.AppField name="duration" validators={problems("duration")}>
             {(field) => (
               <field.TextField

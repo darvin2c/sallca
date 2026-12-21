@@ -1,7 +1,7 @@
 import { ANSWER, actionName, appointmentName } from "./action-words"
+import { type Appointment, clockOf, dayOf, whenWords } from "./appointments"
 import { type CardToDo, firstName } from "./home"
 import { dayName, type OrderDetail } from "./orders"
-import { type Appointment, clockOf, dayOf, whenWords } from "./appointments"
 import type { ReturnCase } from "./return-cases"
 
 /**
@@ -244,10 +244,10 @@ export interface ServiceTask {
 }
 
 /**
- * Lo que toca hacer con una cita, en una frase y con su botón, o null si no toca nada (entonces
+ * Lo que toca hacer con una cita, en una frase y con un solo botón, o null si no toca nada (entonces
  * `serviceFollowText` dice qué sigue). En una tienda de servicios no hay nada que empacar ni
- * entregar: solo confirmar el pago, «Llegó» (cuando la cita es de hoy y ya llegó su hora) y
- * «Atendida». El sistema avisa; la persona decide.
+ * entregar: confirmar un pago por confirmar; el día de la cita, antes de llegar, «Llegó»; ya en el
+ * local, «Atendida». «Cambiar la hora» (un «No vino») la ofrece el pie de cada pantalla, no esta tarjeta. El sistema avisa; la persona decide.
  */
 export function serviceTaskOf(
   appointment: Pick<
@@ -275,19 +275,23 @@ export function serviceTaskOf(
       button: actionName("confirm"),
       action: "confirm",
     }
-  const start = Date.parse(appointment.startsAt)
   if (appointment.arrivedAt)
     return {
       text: `${who} llegó a las ${clockOf(appointment.arrivedAt, timeZone)}. Cuando termine, anótala como atendida.`,
       button: APPOINTMENT_ATTENDED,
       action: "attended",
     }
-  if (now.getTime() >= start && dayOf(appointment.startsAt, timeZone) === dayOf(now.toISOString(), timeZone))
+  if (dayOf(appointment.startsAt, timeZone) === dayOf(now.toISOString(), timeZone)) {
+    const start = clockOf(appointment.startsAt, timeZone)
     return {
-      text: `La cita de ${who} era a las ${clockOf(appointment.startsAt, timeZone)} con ${first(appointment.staffName)}. Anota cuando llegue.`,
+      text:
+        now.getTime() >= Date.parse(appointment.startsAt)
+          ? `La cita de ${who} era a las ${start} con ${first(appointment.staffName)}. Anota cuando llegue.`
+          : `La cita de ${who} es hoy a las ${start} con ${first(appointment.staffName)}. Anota cuando llegue.`,
       button: APPOINTMENT_ARRIVED,
       action: "arrived",
     }
+  }
   return null
 }
 
@@ -299,20 +303,36 @@ export function serviceFollowText(
   >,
   now: Date,
   timeZone: string,
+  /** Con el dinero a la mano, una cita atendida dice si falta cobrar. */
+  money?: (cents: number) => string,
 ): { label: string; text: string } {
   if (appointment.state === "cancelled")
     return {
       label: "Sigue solo",
-      text: appointment.cancelReason ? `Cita cancelada: ${appointment.cancelReason}` : "Cita cancelada.",
+      text: appointment.cancelReason
+        ? `Cita cancelada: ${appointment.cancelReason}`
+        : "Cita cancelada.",
     }
-  if (appointment.state === "attended") return { label: "Sigue solo", text: "Cita atendida." }
+  if (appointment.state === "attended") {
+    const owes = !appointment.balance.paid && appointment.balance.dueCents > 0
+    return {
+      label: "Sigue solo",
+      text:
+        owes && money
+          ? `Cita atendida. Falta cobrar ${money(appointment.balance.dueCents)}.`
+          : "Cita atendida.",
+    }
+  }
   const when = whenWords(appointment.startsAt, timeZone, now)
   const who = first(appointment.staffName)
   const attendance =
     appointment.attendance === "confirmed"
       ? "Su asistencia está confirmada."
       : "Su asistencia se confirma con el recordatorio."
-  return { label: "Sigue solo", text: `${first(appointment.customerName)} tiene cita ${when} con ${who}. ${attendance}` }
+  return {
+    label: "Sigue solo",
+    text: `${first(appointment.customerName)} tiene cita ${when} con ${who}. ${attendance}`,
+  }
 }
 
 /**

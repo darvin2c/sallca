@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   api: vi.fn(),
   navigate: vi.fn(),
   search: {} as Record<string, unknown>,
+  permissions: ["sales.handle", "payments.confirm", "settings"],
 }))
 
 vi.mock("./lib/api", async (original) => ({
@@ -28,7 +29,7 @@ vi.mock("./stores", () => ({
       currency: "PEN",
       timeZone: "America/Lima",
       sells: "services",
-      permissions: ["sales.handle", "payments.confirm", "settings"],
+      permissions: mocks.permissions,
     },
   }),
   StoreHeader: ({
@@ -43,7 +44,7 @@ vi.mock("./stores", () => ({
     <header>
       <h1>{title}</h1>
       <button type="button">{primary?.label}</button>
-      <button type="button">{secondary?.label}</button>
+      {secondary ? <button type="button">{secondary.label}</button> : null}
     </header>
   ),
 }))
@@ -122,6 +123,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] })
   vi.setSystemTime(new Date("2026-12-21T15:30:00.000Z"))
   mocks.search = { day: "2026-12-21" }
+  mocks.permissions = ["sales.handle", "payments.confirm", "settings"]
   mocks.api.mockImplementation(async (path: string) => {
     if (path.includes("/agenda?")) return agenda
     throw new Error(`sin ruta: ${path}`)
@@ -187,6 +189,107 @@ describe("la Agenda de una tienda de servicios", () => {
     await waitFor(() => expect(screen.getByText("Diego Flores")).toBeTruthy())
     expect(screen.getByText("Carla Mendoza")).toBeTruthy()
     // Pasó la hora de la cita de Diego (10:00, ahora 10:30): le toca anotar su llegada.
-    expect(screen.getByRole("button", { name: /^Llegó/ })).toBeTruthy()
+    expect(screen.getAllByRole("button", { name: /^Llegó/ }).length).toBeGreaterThan(0)
+  })
+
+  it("sin el permiso de Ajustes no hay «Horarios» ni «Bloquear»", async () => {
+    mocks.permissions = ["sales.handle"]
+    renderAgenda()
+    await waitFor(() => expect(screen.getByRole("button", { name: /Diego Flores/ })).toBeTruthy())
+    expect(screen.queryByRole("button", { name: "Horarios" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Bloquear" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Agendar cita" })).toBeTruthy()
+  })
+
+  it("los bloqueos («Almuerzo») salen como bloques en la grilla", async () => {
+    mocks.api.mockImplementation(async (path: string) => {
+      if (path.includes("/agenda?"))
+        return {
+          ...agenda,
+          blocks: [
+            {
+              id: "b1",
+              staffUserId: null,
+              startsAt: "2026-12-21T18:00:00.000Z",
+              endsAt: "2026-12-21T19:00:00.000Z",
+              reason: "Almuerzo",
+            },
+          ],
+        }
+      throw new Error(`sin ruta: ${path}`)
+    })
+    renderAgenda()
+    await waitFor(() => expect(document.querySelectorAll("[data-blocked]").length).toBe(2))
+    expect(screen.getAllByText("Almuerzo").length).toBe(2)
+  })
+
+  it("la Lista no dice «En la clínica» ni «Semana del»", async () => {
+    mocks.search = { day: "2026-12-21", view: "list" }
+    renderAgenda()
+    await waitFor(() => expect(screen.getByText("Diego Flores")).toBeTruthy())
+    expect(screen.queryByText(/En la clínica/)).toBeNull()
+    expect(screen.queryByText(/Semana del/)).toBeNull()
+    expect(screen.getAllByText("21 – 27 de diciembre").length).toBeGreaterThan(0)
+  })
+
+  it("«Hoy» y «Bloquear» están a la vista con el permiso de Ajustes", async () => {
+    renderAgenda()
+    await waitFor(() => expect(screen.getByRole("button", { name: /Diego Flores/ })).toBeTruthy())
+    expect(screen.getByRole("button", { name: "Hoy" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Bloquear" })).toBeTruthy()
+  })
+
+  it("pone un «+» en cada hora libre de verdad, no cada 15 minutos", async () => {
+    mocks.api.mockImplementation(async (path: string) => {
+      if (path.includes("/agenda?")) return agenda
+      if (path.endsWith("/services"))
+        return {
+          services: [
+            {
+              id: "p1",
+              name: "Corte",
+              status: "active",
+              durationMinutes: 60,
+              listPriceCents: 4000,
+              staff: ["u1"],
+            },
+          ],
+        }
+      if (path.includes("/availability"))
+        return {
+          timeZone: "America/Lima",
+          stepMinutes: 60,
+          missing: null,
+          days: [
+            {
+              day: "2026-12-21",
+              closed: null,
+              slots: [
+                // Hoy son las 10:30 en Lima: la de 09:00 ya pasó y no lleva «+».
+                {
+                  startsAt: "2026-12-21T14:00:00.000Z",
+                  endsAt: "2026-12-21T15:00:00.000Z",
+                  staff: [{ userId: "u1", name: "Camila Ríos" }],
+                },
+                {
+                  startsAt: "2026-12-21T19:00:00.000Z",
+                  endsAt: "2026-12-21T20:00:00.000Z",
+                  staff: [{ userId: "u1", name: "Camila Ríos" }],
+                },
+                {
+                  startsAt: "2026-12-21T16:00:00.000Z",
+                  endsAt: "2026-12-21T17:00:00.000Z",
+                  staff: [{ userId: "u1", name: "Camila Ríos" }],
+                },
+              ],
+            },
+          ],
+        }
+      throw new Error(`sin ruta: ${path}`)
+    })
+    renderAgenda()
+    await waitFor(() => expect(document.querySelectorAll("[data-free-mark]").length).toBe(2))
+    const marks = [...document.querySelectorAll("[data-free-mark]")].map((m) => m.textContent)
+    expect(marks.sort()).toEqual(["11:00", "14:00"])
   })
 })

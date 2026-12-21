@@ -78,7 +78,7 @@ function appointmentOf(over: Partial<AppointmentDetail> = {}): AppointmentDetail
     number: "CR-0031",
     state: "scheduled",
     attendance: "pending",
-    place: "store",
+    place: "local",
     startsAt: iso(-60_000),
     endsAt: iso(44 * 60_000),
     arrivedAt: null,
@@ -164,10 +164,47 @@ describe("la cita en la Bandeja", () => {
     expect(screen.queryByRole("menuitem", { name: "No vino" })).toBeNull()
   })
 
-  it("una cita futura sigue sola: sin botón de acción", async () => {
-    show(appointmentOf({ startsAt: iso(3 * 3_600_000), endsAt: iso(4 * 3_600_000) }))
+  it("una cita de otro día sigue sola: sin botón de acción", async () => {
+    show(appointmentOf({ startsAt: iso(30 * 3_600_000), endsAt: iso(31 * 3_600_000) }))
     expect(await screen.findByRole("region", { name: "Sigue solo" })).toBeTruthy()
     expect(screen.queryByRole("button", { name: "Llegó" })).toBeNull()
+  })
+
+  it("los pasos son Cita · Pago · Llegada · Atención y ya llegó pasa a «Atendida»", async () => {
+    show(appointmentOf({ arrivedAt: iso(-30_000) }))
+    const steps = await screen.findByRole("list", { name: "Pasos de la cita" })
+    expect(
+      Array.from(steps.querySelectorAll("li")).map((li) =>
+        li.textContent?.replace(/\W*(hecho|ahora|falta|no llegó)\W*$/i, ""),
+      ),
+    ).toHaveLength(4)
+    expect(steps.textContent).toMatch(/Cita.*Pago.*Llegada.*Atención/)
+    expect(screen.getByText("Ahora ·", { exact: false })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Llegó" })).toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: "Atendida" }))
+    expect(mocks.act).toHaveBeenCalledWith("attended", expect.objectContaining({ id: "a1" }))
+  })
+
+  it("«Cambiar la hora» está solo en el pie, también con «No vino»", async () => {
+    show(appointmentOf({ state: "no_show" }))
+    await screen.findByRole("region", { name: "Te toca" })
+    expect(screen.getAllByRole("button", { name: "Cambiar la hora" })).toHaveLength(1)
+  })
+
+  it("«Confirmar asistencia» está en el ⋯ solo antes de que llegue, y nunca dice «Falta S/ 0»", async () => {
+    const view = show(
+      appointmentOf({
+        balance: { paid: false, pendingCents: 0, dueCents: 0, confirmedCents: 8000 },
+      }),
+    )
+    await userEvent.click(await screen.findByRole("button", { name: /Más: la cita/ }))
+    expect(await screen.findByRole("menuitem", { name: "Confirmar asistencia" })).toBeTruthy()
+    expect(screen.queryByText(/Falta S\/ 0/)).toBeNull()
+    expect(screen.queryByText("Falta cobrar")).toBeNull()
+    view.unmount()
+    show(appointmentOf({ arrivedAt: iso(-30_000) }))
+    await userEvent.click(await screen.findByRole("button", { name: /Más: la cita/ }))
+    expect(screen.queryByRole("menuitem", { name: "Confirmar asistencia" })).toBeNull()
   })
 })
 

@@ -29,8 +29,8 @@ import {
 import { useEffect, useId, useMemo, useState } from "react"
 import { BookDrawer } from "./agenda-book"
 import { APPOINTMENT_WORDS, SELL } from "./lib/action-words"
-import { isServices } from "./lib/appointments"
 import { api } from "./lib/api"
+import { isServices } from "./lib/appointments"
 import { CUSTOMERS_KEY, type CustomerList, channelsText, purchasesText } from "./lib/customers"
 import type { CardToDo, OrderToDo, TopicToDo } from "./lib/home"
 import { type OrderAction, taskOf } from "./lib/my-turn"
@@ -161,7 +161,7 @@ function Charge({ order, stacked }: { order: OrderRow; stacked?: boolean }) {
     order.charge === "paid"
       ? ["pagado", "text-success"]
       : order.charge === "on_delivery" && order.balance.confirmedCents === 0
-        ? ["al recibir", "text-muted-foreground"]
+        ? [isServices(store) ? "en el local" : "al recibir", "text-muted-foreground"]
         : order.balance.dueCents > 0
           ? [`falta ${m(order.balance.dueCents)}`, "text-warning"]
           : [`por confirmar ${m(order.balance.pendingCents)}`, "text-warning"]
@@ -382,7 +382,7 @@ export function OrdersPage() {
       },
       {
         id: "pedido",
-        header: "Pedido",
+        header: services ? "Venta" : "Pedido",
         meta: { view: { role: "title" } },
         cell: ({ row }) => {
           const o = row.original

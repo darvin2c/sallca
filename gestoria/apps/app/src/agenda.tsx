@@ -1,13 +1,17 @@
 import { Button } from "@shared/ui"
 import {
   addDays,
+  clipRanges,
   DatePickerButton,
+  dayRangeOf,
   ErrorState,
   formatDateLong,
   hourLabel,
   LoadingState,
+  type MinuteRange,
   minutesToInstant,
   PageNotice,
+  SCHEDULE_DEFAULT_WINDOW,
   SCHEDULE_SMALL_QUERY,
   type ScheduleAgendaItem,
   ScheduleAgendaList,
@@ -23,6 +27,7 @@ import {
   scheduleToneAt,
   useMediaQuery,
   useScheduleNow,
+  windowCovering,
   zonedDateOf,
 } from "@shared/ui-patterns"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
@@ -33,14 +38,18 @@ import { useAppointmentActions } from "./agenda-actions"
 import { BlockDrawer } from "./agenda-block"
 import { BookDrawer } from "./agenda-book"
 import { AppointmentDrawer, appointmentMenu, useRunServiceTask } from "./agenda-detail"
+import { FreeMarks } from "./agenda-marks"
+import { upcoming, useBookableServices, useFreeWeek } from "./agenda-slots"
 import { APPOINTMENT_WORDS } from "./lib/action-words"
 import {
   type AgendaSearch,
   type AgendaView,
   closedReason,
   countsByDay,
+  dayShortWords,
   entryOf,
   weekOf,
+  weekRangeText,
   workRangesOn,
 } from "./lib/agenda"
 import { api } from "./lib/api"
@@ -60,13 +69,6 @@ const VIEWS = [
 const BOARD =
   "flex min-h-[26rem] min-w-0 flex-col h-[calc(100svh-var(--fill-top,11.75rem)-1.5rem-var(--bottom-nav-h,0px))]"
 
-/** «21 – 27 de diciembre» o «28 dic – 3 ene»: la semana, para la barra. */
-function weekRangeLabel(dates: string[]): string {
-  const first = dates[0] ?? ""
-  const last = dates.at(-1) ?? first
-  return `Semana del ${formatDateLong(first)} al ${formatDateLong(last)}`
-}
-
 /**
  * La Agenda de una tienda de servicios: las citas de cada persona que atiende, en Día, Semana y Lista
  * (`@shared/ui-patterns/schedule`). Arrastrar una cita nunca la mueve: abre «Cambiar la hora» ya
@@ -85,7 +87,8 @@ export function AgendaPage() {
   const now = useMemo(() => new Date(nowIso), [nowIso])
   const week = useMemo(() => weekOf(day), [day])
   const monday = week[0] ?? day
-  const canBlock = store.permissions.includes("settings")
+  // Horarios y bloqueos cambian lo que la tienda atiende: solo con el permiso de Ajustes.
+  const canSettings = store.permissions.includes("settings")
 
   const setSearch = (patch: Partial<AgendaSearch>) =>
     void navigate({
@@ -108,7 +111,9 @@ export function AgendaPage() {
   const [booking, setBooking] = useState<{
     startsAt?: string
     staffUserId?: string
+    productId?: string
   } | null>(null)
+  const [gridRoot, setGridRoot] = useState<HTMLElement | null>(null)
   const [blocking, setBlocking] = useState(false)
   const actions = useAppointmentActions()
   const runTask = useRunServiceTask(actions)
@@ -124,22 +129,22 @@ export function AgendaPage() {
     [data],
   )
   // La semana se mira de a una persona (la elegida o la primera); Día y Lista, de todas o de una.
+  // El celular muestra una persona a la vez (sus fichas la nombran): sin columnas cortadas.
+  const singleGrid = view === "week" || (view === "day" && small)
   const chosen = search.staff && people.some((p) => p.id === search.staff) ? search.staff : null
   const weekPerson = chosen ?? people[0]?.id ?? null
-  const shown =
-    view === "week"
-      ? people.filter((p) => p.id === weekPerson)
-      : chosen
-        ? people.filter((p) => p.id === chosen)
-        : people
+  const shown = singleGrid
+    ? people.filter((p) => p.id === weekPerson)
+    : chosen
+      ? people.filter((p) => p.id === chosen)
+      : people
 
   const appointments = useMemo(
     () =>
       (data?.appointments ?? []).filter(
-        (a) =>
-          !chosen || a.staffUserId === chosen || (view === "week" && a.staffUserId === weekPerson),
+        (a) => !chosen || a.staffUserId === chosen || (singleGrid && a.staffUserId === weekPerson),
       ),
-    [data, chosen, view, weekPerson],
+    [data, chosen, singleGrid, weekPerson],
   )
   const byId = useMemo(() => new Map(appointments.map((a) => [a.id, a])), [appointments])
   const counts = useMemo(() => countsByDay(appointments, timeZone), [appointments, timeZone])
@@ -234,6 +239,43 @@ export function AgendaPage() {
     [appointments, timeZone],
   )
 
+  // Las horas libres de verdad (`GET availability`, a su paso) para el «+» de cada una.
+  const bookable = useBookableServices()
+  const marksService = bookable.data?.[0]?.id ?? null
+  const free = useFreeWeek(marksService, week[0] ?? day, week.at(-1) ?? day)
+  const freeSlots = useMemo(
+    () =>
+      upcoming(
+        (free.data?.days ?? []).flatMap((d) => d.slots),
+        now.getTime(),
+      ),
+    [free.data, now],
+  )
+  const stepMinutes = free.data?.stepMinutes ?? 30
+  // El toque libre cae en el paso de las horas libres (15, 20, 30 o 60); otro paso, de 15 en 15.
+  const snap = 60 % stepMinutes === 0 ? stepMinutes : 15
+  const hourHeight = small ? 88 : view === "week" ? 96 : 72
+  // La jornada que dibuja la grilla (horas completas que cubren atención y citas), para ubicar los «+».
+  const window = useMemo(() => {
+    const ranges: MinuteRange[] = []
+    for (const lane of lanes) {
+      for (const a of availability)
+        if (a.columnId === lane.columnId) {
+          const r = dayRangeOf(a.start, a.end, lane.date, timeZone)
+          if (r) ranges.push(r)
+        }
+      for (const e of entries)
+        if (e.columnId === lane.columnId) {
+          const r = dayRangeOf(e.start, e.end, lane.date, timeZone)
+          if (r) ranges.push(r)
+        }
+    }
+    return windowCovering(
+      clipRanges(ranges, { startMinutes: 0, endMinutes: 1440 }),
+      SCHEDULE_DEFAULT_WINDOW,
+    )
+  }, [lanes, availability, entries, timeZone])
+
   const openAppointment = (id: string | undefined) => setSearch({ appointment: id })
   const moveFromDrag = (id: string, startsAt: string, staffUserId: string) => {
     const appointment = byId.get(id)
@@ -248,7 +290,12 @@ export function AgendaPage() {
   const dayAppointments = appointments.filter(
     (a) => zonedDateOf(a.startsAt, timeZone) === day && a.state !== "cancelled",
   )
-  const rangeLabel = view === "week" || view === "list" ? weekRangeLabel(week) : formatDateLong(day)
+  const rangeLabel =
+    view === "week" || view === "list"
+      ? weekRangeText(week)
+      : small
+        ? dayShortWords(day)
+        : formatDateLong(day)
   const step = view === "day" ? 1 : 7
   const closedToday = data && view === "day" ? closedReason(day, data) : null
 
@@ -297,7 +344,8 @@ export function AgendaPage() {
                   <ScheduleAgendaList
                     items={d.items}
                     timeZone={timeZone}
-                    now={d.date === today ? nowIso : undefined}
+                    // Sin «ahora» la lista se lee completa y no aparece el grupo «En la clínica», que
+                    // es de las clínicas (la lista común no deja cambiarle el texto).
                     onOpen={(entry) => openAppointment(entry.id)}
                     primaryAction={({ entry }) => {
                       const a = byId.get(entry.id)
@@ -334,24 +382,44 @@ export function AgendaPage() {
         </div>
       )
     return (
-      <ScheduleGrid
-        className="min-h-0 flex-1"
-        label={view === "week" ? weekRangeLabel(week) : `Agenda del ${formatDateLong(day)}`}
-        lanes={lanes}
-        timeZone={timeZone}
-        entries={entries}
-        availability={availability}
-        blocked={blocked}
-        hourHeight={small ? 88 : view === "week" ? 96 : 72}
-        minLaneWidth={view === "week" ? 132 : 168}
-        now={nowIso}
-        selectedEntryId={search.appointment}
-        onEntryClick={(entry) => openAppointment(entry.id)}
-        onEntryMove={(entry, move) => moveFromDrag(entry.id, move.start, move.columnId)}
-        onCreate={(t) => setBooking({ startsAt: t.start, staffUserId: t.columnId })}
-        onCreateException={(t) => setBooking({ startsAt: t.start, staffUserId: t.columnId })}
-        emptyLabel="Nadie atiende este día."
-      />
+      <div ref={setGridRoot} className="flex min-h-0 flex-1 flex-col">
+        <ScheduleGrid
+          className="min-h-0 flex-1"
+          label={
+            view === "week"
+              ? `Agenda de la semana ${weekRangeText(week)}`
+              : `Agenda del ${formatDateLong(day)}`
+          }
+          hideHeader={small && view === "day"}
+          window={window}
+          snapMinutes={snap}
+          createMinutes={stepMinutes}
+          lanes={lanes}
+          timeZone={timeZone}
+          entries={entries}
+          availability={availability}
+          blocked={blocked}
+          hourHeight={hourHeight}
+          minLaneWidth={view === "week" ? 132 : 168}
+          now={nowIso}
+          selectedEntryId={search.appointment}
+          onEntryClick={(entry) => openAppointment(entry.id)}
+          onEntryMove={(entry, move) => moveFromDrag(entry.id, move.start, move.columnId)}
+          onCreate={(t) => setBooking({ startsAt: t.start, staffUserId: t.columnId })}
+          onCreateException={(t) => setBooking({ startsAt: t.start, staffUserId: t.columnId })}
+          emptyLabel="Nadie atiende este día."
+        />
+        <FreeMarks
+          root={gridRoot}
+          lanes={lanes}
+          slots={freeSlots}
+          timeZone={timeZone}
+          windowStart={window.startMinutes}
+          hourHeight={hourHeight}
+          stepMinutes={stepMinutes}
+          onPick={(t) => setBooking({ ...t, ...(marksService ? { productId: marksService } : {}) })}
+        />
+      </div>
     )
   })()
 
@@ -365,17 +433,22 @@ export function AgendaPage() {
           icon: book,
           onClick: () => setBooking({}),
         }}
-        secondary={{
-          label: "Horarios",
-          icon: <CalendarClock aria-hidden />,
-          onClick: () =>
-            void navigate({
-              to: "/s/$id/settings/schedule",
-              params: { id: store.id },
-            } as unknown as Parameters<typeof navigate>[0]),
-        }}
+        secondary={
+          canSettings
+            ? {
+                label: "Horarios",
+                icon: <CalendarClock aria-hidden />,
+                onClick: () =>
+                  void navigate({
+                    to: "/s/$id/settings/schedule",
+                    params: { id: store.id },
+                  } as unknown as Parameters<typeof navigate>[0]),
+              }
+            : undefined
+        }
+        // En el celular «Bloquear» pasa al menú (a la vista, junto a las vistas, en la computadora).
         menu={
-          canBlock
+          canSettings && small
             ? [
                 {
                   label: APPOINTMENT_WORDS.block.name,
@@ -400,15 +473,23 @@ export function AgendaPage() {
             <ChevronDown aria-hidden className="shrink-0" />
           </DatePickerButton>
         }
+        filters={
+          canSettings && !small ? (
+            <Button variant="outline" onClick={() => setBlocking(true)}>
+              <Lock aria-hidden />
+              {APPOINTMENT_WORDS.block.name}
+            </Button>
+          ) : undefined
+        }
         summary={
-          view === "day"
+          view === "day" && !small
             ? `${dayAppointments.length} ${dayAppointments.length === 1 ? "cita" : "citas"}`
             : undefined
         }
         refreshing={query.isFetching && !query.isPending}
         onPrevious={() => goTo(addDays(day, -step))}
         onNext={() => goTo(addDays(day, step))}
-        onToday={day === today ? undefined : () => goTo(today)}
+        onToday={() => goTo(today)}
         previousLabel={view === "day" ? "Día anterior" : "Semana anterior"}
         nextLabel={view === "day" ? "Día siguiente" : "Semana siguiente"}
         views={VIEWS.map((v) => ({ id: v.id, label: v.label }))}
@@ -417,35 +498,37 @@ export function AgendaPage() {
           setSearch({ view: next === "day" ? undefined : (next as AgendaView) })
         }
       />
-      <ScheduleDayStrip
-        // Los días que la tienda atiende (más el que se está mirando y los feriados, que se marcan).
-        dates={week.filter(
-          (date) =>
-            !data ||
-            date === day ||
-            data.holidays.some((h) => h.day === date) ||
-            closedReason(date, data) !== "Cerrado",
-        )}
-        value={day}
-        today={today}
-        loadDisplay="count"
-        onChange={goTo}
-        onPrevious={() => goTo(addDays(day, -7))}
-        onNext={() => goTo(addDays(day, 7))}
-        load={(date) => ({
-          count: counts.get(date) ?? 0,
-          ...(data?.holidays.find((h) => h.day === date)
-            ? { holiday: data.holidays.find((h) => h.day === date)?.name }
-            : {}),
-        })}
-      />
+      {small ? null : (
+        <ScheduleDayStrip
+          // Los días que la tienda atiende (más el que se está mirando y los feriados, que se marcan).
+          dates={week.filter(
+            (date) =>
+              !data ||
+              date === day ||
+              data.holidays.some((h) => h.day === date) ||
+              closedReason(date, data) !== "Cerrado",
+          )}
+          value={day}
+          today={today}
+          loadDisplay="count"
+          onChange={goTo}
+          onPrevious={() => goTo(addDays(day, -7))}
+          onNext={() => goTo(addDays(day, 7))}
+          load={(date) => ({
+            count: counts.get(date) ?? 0,
+            ...(data?.holidays.find((h) => h.day === date)
+              ? { holiday: data.holidays.find((h) => h.day === date)?.name }
+              : {}),
+          })}
+        />
+      )}
       {people.length > 1 ? (
         <ScheduleResourceChips
           aria-label="Quién atiende"
           resources={people}
           formatLabel={(p) => p.label.split(" ")[0] ?? p.label}
-          allLabel={view === "week" ? undefined : "Todos"}
-          value={view === "week" ? weekPerson : chosen}
+          allLabel={singleGrid ? undefined : "Todos"}
+          value={singleGrid ? weekPerson : chosen}
           onChange={(id) => setSearch({ staff: id ?? undefined })}
         />
       ) : null}

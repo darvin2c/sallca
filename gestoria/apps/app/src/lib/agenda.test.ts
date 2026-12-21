@@ -3,11 +3,15 @@ import {
   agendaSearch,
   closedReason,
   countsByDay,
+  dayShortWords,
+  dayWords,
   entryOf,
   intersect,
+  momentWords,
   rangesOn,
   weekdayOf,
   weekOf,
+  weekRangeText,
   workRangesOn,
 } from "./agenda"
 import type { Appointment } from "./appointments"
@@ -117,5 +121,21 @@ describe("la cita en la agenda", () => {
     )
     expect(counts.get("2026-12-21")).toBe(2)
     expect(counts.get("2026-12-22")).toBe(1)
+  })
+})
+
+describe("las fechas en palabras", () => {
+  it("dice el momento con el día en palabras, nunca en formato ISO", () => {
+    expect(dayWords("2026-12-22")).toBe("martes 22 de diciembre")
+    expect(momentWords("2026-12-22T18:00:00.000Z", lima)).toBe("martes 22 de diciembre, 13:00")
+  })
+
+  it("dice la semana sin «Semana del…», dentro de un mes o entre dos", () => {
+    expect(weekRangeText(weekOf("2026-12-21"))).toBe("21 – 27 de diciembre")
+    expect(weekRangeText(weekOf("2026-12-28"))).toBe("28 dic – 3 ene")
+  })
+
+  it("dice la fecha corta del celular", () => {
+    expect(dayShortWords("2026-12-22")).toBe("mar 22 dic")
   })
 })

@@ -11,24 +11,23 @@ import { useStore } from "@tanstack/react-form"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRef } from "react"
 import { refreshAppointments } from "./agenda-move"
-import { isOutside, SlotChips, useFreeDay } from "./agenda-slots"
+import {
+  isOutside,
+  nearestSlots,
+  SlotChips,
+  upcoming,
+  useBookableServices,
+  useFreeDay,
+} from "./agenda-slots"
 import { useDeliveryOptions } from "./deliveries"
 import { appointmentDone, appointmentName } from "./lib/action-words"
+import { momentWords } from "./lib/agenda"
 import { api } from "./lib/api"
 import { type AppointmentDetail, clockOf, dayOf } from "./lib/appointments"
 import type { CustomerList } from "./lib/customers"
 import { storeToday } from "./lib/orders"
 import { money } from "./lib/store"
 import { useStoreContext } from "./stores"
-
-interface ServiceRow {
-  id: string
-  name: string
-  status: string | null
-  listPriceCents: number
-  durationMinutes: number
-  staff: string[]
-}
 
 /**
  * «Agendar cita» (`APPOINTMENT_WORDS.book`): el cajón con servicio, quién atiende, día y horas libres
@@ -57,14 +56,7 @@ export function BookDrawer({
   const { store } = useStoreContext()
   const queryClient = useQueryClient()
   const clientKey = useRef(crypto.randomUUID())
-  const services = useQuery({
-    queryKey: ["agenda", store.id, "services"],
-    enabled: open,
-    queryFn: async () =>
-      (await api<{ services: ServiceRow[] }>(`/api/stores/${store.id}/services`)).services.filter(
-        (s) => s.status !== "discontinued",
-      ),
-  })
+  const services = useBookableServices(open)
   const { payments } = useDeliveryOptions()
   const methods = payments.filter((m) => m.isActive)
   const form = useAppForm({
@@ -125,7 +117,8 @@ export function BookDrawer({
   const service = list.find((s) => s.id === productId)
   const free = useFreeDay(productId || null, values.day, values.staffUserId || null)
   const day = free.data?.days[0]
-  const slots = day?.slots ?? []
+  // Hoy no se ofrece lo que ya pasó.
+  const slots = upcoming(day?.slots ?? [], Date.now())
   const timeZone = free.data?.timeZone ?? store.timeZone
   // Quiénes atienden ese servicio ese día (con «Cualquiera», todos los que salen en alguna hora).
   const anyDay = useFreeDay(productId || null, values.day, null)
@@ -134,6 +127,7 @@ export function BookDrawer({
     for (const p of slot.staff) people.set(p.userId, p.name)
   const outside =
     Boolean(free.data) && Boolean(values.startsAt) && isOutside(slots, values.startsAt)
+  const near = outside ? nearestSlots(slots, values.startsAt) : []
   const search = useQuery({
     queryKey: ["agenda", store.id, "customers", values.query],
     enabled: open && values.query.trim().length >= 2,
@@ -149,11 +143,7 @@ export function BookDrawer({
       open={open}
       onClose={onClose}
       title={appointmentName("book")}
-      description={
-        initial?.startsAt
-          ? `${clockOf(initial.startsAt, store.timeZone)} del ${dayOf(initial.startsAt, store.timeZone)}`
-          : undefined
-      }
+      description={initial?.startsAt ? momentWords(initial.startsAt, store.timeZone) : undefined}
       isLoading={services.isPending}
       submitLabel={appointmentName("book")}
       dock={false}
@@ -252,6 +242,19 @@ export function BookDrawer({
           {clockOf(values.startsAt, timeZone)} no figura entre las horas libres: se agenda fuera del
           horario, a sabiendas. Si se cruza con otra cita de esa persona, gestorIA lo dirá.
         </p>
+      ) : null}
+      {outside && near.length > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm font-medium">Las horas libres más cercanas</p>
+          <SlotChips
+            aria-label="Horas libres cercanas"
+            slots={near}
+            showOff={false}
+            value={values.startsAt}
+            timeZone={timeZone}
+            onChange={(next) => form.setFieldValue("startsAt", next)}
+          />
+        </div>
       ) : null}
       {fixedCustomer ? (
         <p className="text-sm">

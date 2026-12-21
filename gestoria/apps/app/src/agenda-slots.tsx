@@ -33,6 +33,56 @@ export function useFreeDay(productId: string | null, day: string, staff?: string
   })
 }
 
+/** Un servicio que se puede agendar, como lo dice `GET services`. */
+export interface ServiceRow {
+  id: string
+  name: string
+  status: string | null
+  listPriceCents: number
+  durationMinutes: number
+  staff: string[]
+}
+
+/** Los servicios que se pueden agendar (los que no se dejaron de vender), en el orden del Catálogo. */
+export function useBookableServices(enabled = true) {
+  const { store } = useStoreContext()
+  return useQuery({
+    queryKey: ["agenda", store.id, "services"],
+    enabled,
+    queryFn: async () =>
+      (await api<{ services: ServiceRow[] }>(`/api/stores/${store.id}/services`)).services.filter(
+        (s) => s.status !== "discontinued",
+      ),
+  })
+}
+
+/** Las horas libres de un servicio en la semana que empieza en `from` (para los «+» de la Agenda). */
+export function useFreeWeek(productId: string | null, from: string, to: string) {
+  const { store } = useStoreContext()
+  return useQuery({
+    queryKey: ["agenda", store.id, "free-week", productId, from],
+    enabled: Boolean(productId),
+    refetchInterval: 60_000,
+    queryFn: () =>
+      api<FreeDayView>(
+        `/api/stores/${store.id}/availability?productId=${productId}&from=${from}&to=${to}`,
+      ),
+  })
+}
+
+/** Las horas que todavía no pasaron: hoy no se ofrece lo que ya fue. */
+export const upcoming = (slots: FreeSlot[], now: number) =>
+  slots.filter((slot) => Date.parse(slot.startsAt) > now)
+
+/** Las `count` horas libres más cercanas a la elegida, en orden de reloj. */
+export function nearestSlots(slots: FreeSlot[], startsAt: string, count = 3): FreeSlot[] {
+  const at = Date.parse(startsAt)
+  return [...slots]
+    .sort((a, b) => Math.abs(Date.parse(a.startsAt) - at) - Math.abs(Date.parse(b.startsAt) - at))
+    .slice(0, count)
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
+}
+
 /**
  * Las horas libres en fichas: una sola elegida (`aria-pressed`). Lo elegido que ya no figura libre
  * (una hora fuera de horario, la que se soltó en la Agenda) se muestra aparte, dicho como lo que es.
@@ -46,7 +96,10 @@ export function SlotChips({
   "aria-label": ariaLabel,
   "aria-describedby": describedBy,
   onBlur,
+  showOff = true,
 }: {
+  /** Sin la hora elegida que no figura libre (para repetir solo las cercanas). */
+  showOff?: boolean
   slots: FreeSlot[]
   value: string
   onChange: (startsAt: string) => void
@@ -58,7 +111,7 @@ export function SlotChips({
 }) {
   const known = slots.some((slot) => Date.parse(slot.startsAt) === Date.parse(value))
   const options = [
-    ...(value && !known ? [{ startsAt: value, off: true }] : []),
+    ...(showOff && value && !known ? [{ startsAt: value, off: true }] : []),
     ...slots.map((slot) => ({ startsAt: slot.startsAt, off: false })),
   ].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
   return (

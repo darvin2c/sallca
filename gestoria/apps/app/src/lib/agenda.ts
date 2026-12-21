@@ -1,4 +1,11 @@
-import { type ScheduleEntry, type ScheduleStatus, weekDates } from "@shared/ui-patterns"
+import {
+  dayMinutesIn,
+  formatDateLong,
+  type ScheduleEntry,
+  type ScheduleStatus,
+  weekDates,
+  zonedDateOf,
+} from "@shared/ui-patterns"
 import type { Agenda, Appointment } from "./appointments"
 import { clockOf } from "./appointments"
 
@@ -168,3 +175,41 @@ export function countsByDay(
   }
   return out
 }
+
+/** «lunes 22 de diciembre»: el día en palabras, en minúscula para ir dentro de una frase. */
+export function dayWords(date: string): string {
+  const said = formatDateLong(date)
+  return said.charAt(0).toLowerCase() + said.slice(1)
+}
+
+/** «lunes 22 de diciembre, 13:00»: lo que se dice de una hora de la tienda (nunca «2026-12-22»). */
+export function momentWords(iso: string, timeZone: string): string {
+  return `${dayWords(zonedDateOf(iso, timeZone))}, ${clockOf(iso, timeZone)}`
+}
+
+/** «21 – 27 de diciembre» o «28 dic – 3 ene»: la semana, para la barra (sin «Semana del…»). */
+export function weekRangeText(dates: string[]): string {
+  const first = dates[0] ?? ""
+  const last = dates.at(-1) ?? first
+  const part = (date: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("es-PE", { timeZone: "UTC", ...options }).format(
+      new Date(`${date}T12:00:00Z`),
+    )
+  const sameMonth = first.slice(0, 7) === last.slice(0, 7)
+  if (sameMonth)
+    return `${part(first, { day: "numeric" })} – ${part(last, { day: "numeric", month: "long" })}`
+  const short = (date: string) => part(date, { day: "numeric", month: "short" }).replace(".", "")
+  return `${short(first)} – ${short(last)}`
+}
+
+/** «lun 21 dic»: la fecha corta del celular, que no se corta. */
+export function dayShortWords(date: string): string {
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("es-PE", { timeZone: "UTC", ...options })
+      .format(new Date(`${date}T12:00:00Z`))
+      .replace(".", "")
+  return `${part({ weekday: "short" })} ${part({ day: "numeric" })} ${part({ month: "short" })}`.toLowerCase()
+}
+
+/** El minuto del día de la tienda de un instante. */
+export const minuteOf = (iso: string, timeZone: string) => dayMinutesIn(iso, timeZone)
