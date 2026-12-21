@@ -330,6 +330,13 @@ test("a 390 px, al volver de una clienta la lista sigue exactamente donde estaba
       await last.tap({ position: { x: (box?.width ?? 100) - 12, y: 12 } })
     }
     await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}$/)
+    // Quién es va al borde, bajo la flecha, no metido bajo el nombre.
+    const arrow = page.getByRole("button", { name: "Volver a Clientes" })
+    const who = page.locator(".under-arrow")
+    await expect(who).toBeVisible()
+    const [a, w] = [await arrow.boundingBox(), await who.boundingBox()]
+    expect(Math.round(w?.x ?? 0), "al borde de la página").toBe(14)
+    expect(w?.y ?? 0, "sin tapar la flecha").toBeGreaterThanOrEqual((a?.y ?? 0) + (a?.height ?? 0))
     // La flecha junto al título es un paso atrás cuando se vino de la lista; antes, desde la
     // fila, abría la lista de nuevo y quedaba arriba, y la barra «Actualizando…» la corría 49 px.
     await page.getByRole("button", { name: "Volver a Clientes" }).tap()
