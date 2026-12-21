@@ -25,6 +25,8 @@ import { join } from "node:path"
 import {
   accountCopy,
   agentGap,
+  contractOutbox,
+  contractState,
   conversation,
   conversationMessage,
   conversationTopic,
@@ -96,15 +98,28 @@ const attachments = buckets.attachments
 const pair = await generateKeyPair("EdDSA", { crv: "Ed25519" })
 const jwk: JWK = { ...(await exportJWK(pair.publicKey)), alg: "EdDSA", kid: "e2e" }
 
+/**
+ * El plan de otras tiendas, como lo diría la administración (`POST /__plan/<tienda>/<estado>`):
+ * el recorrido de «Cancelar el plan» usa una tienda propia, para no detener a Sofi en las demás.
+ */
+const planOf = new Map<string, "active" | "canceled">()
+
 /** El estado que respondería la administración: un cobro por pagar y cómo pagarlo. */
 function stateOf(account: string): AccountState {
   const at = new Date().toISOString()
   const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString()
+  const status = planOf.get(account) ?? "active"
   return {
     account,
-    found: account === STORE_ID || (ANDROID && account === HOJA_ID),
+    found: account === STORE_ID || (ANDROID && account === HOJA_ID) || planOf.has(account),
     at,
-    access: { allowed: true, status: "active", reason: null, readOnlyAt: null, trialEndsAt: null },
+    access: {
+      allowed: status !== "canceled",
+      status,
+      reason: status === "canceled" ? "cancelada" : null,
+      readOnlyAt: null,
+      trialEndsAt: null,
+    },
     agents: { trialExhausted: false, capReached: false },
     budget: {
       currency: "USD",
@@ -699,6 +714,18 @@ const account = createServer(async (request, response) => {
     const body = (await readBody(request)) as { storeId?: string }
     await ask({ type: "demo.delete", timestamp: now(), data: { account: String(body.storeId) } })
     return json(200, { borrada: true })
+  }
+  const planned = /^\/__plan\/([0-9a-f-]{36})\/(active|canceled)$/.exec(url.pathname)
+  if (request.method === "POST" && planned) {
+    const [, storeId, status] = planned as unknown as [string, string, "active" | "canceled"]
+    planOf.set(storeId, status)
+    // Lo que pasa cuando la administración recibe el aviso: salió y la tienda vuelve a preguntar.
+    await db.ownerDb
+      .update(contractOutbox)
+      .set({ sentAt: new Date() })
+      .where(sql`${contractOutbox.storeId} = ${storeId} and ${contractOutbox.sentAt} is null`)
+    await db.ownerDb.delete(contractState).where(eq(contractState.storeId, storeId))
+    return json(200, { plan: status })
   }
   const code = /^\/__codigo\/(si|no)$/.exec(url.pathname)?.[1]
   if (request.method === "POST" && code) {

@@ -57,7 +57,7 @@ export interface Proposal {
   createdAt: string
 }
 
-export type CapReason = "sin_ia" | "tope" | "saldo" | "sin_acceso"
+export type CapReason = "sin_ia" | "tope" | "saldo" | "sin_acceso" | "canceled"
 
 /** Si la IA puede mirar ahora y, si no, qué decirle a la persona (sigue a mano). */
 export interface Cap {

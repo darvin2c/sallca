@@ -6,7 +6,7 @@ import type { AccountState } from "@shared/contract"
  * gestorIA: la administración manda estados, no frases.
  */
 
-export type AgentStop = "sin_acceso" | "saldo_prueba" | "tope"
+export type AgentStop = "sin_acceso" | "saldo_prueba" | "tope" | "canceled"
 
 export interface PlanView {
   /** gestorIA está conectada a la administración (hay secreto). */
@@ -17,6 +17,8 @@ export interface PlanView {
   /** La última pregunta no tuvo respuesta: lo que se ve es lo último que se supo. */
   stale: boolean
   agentStop: AgentStop | null
+  /** «Cancelar el plan» pedido que la administración todavía no confirmó en su estado. */
+  cancelPending: { at: string } | null
   /** Las preguntas que aún no están entre los casos: por enviar, o enviadas y sin respuesta todavía. */
   pendingSupport: { question: string; createdAt: string; sent: boolean }[]
   /** Los comprobantes que subió el Dueño y la administración todavía no muestra entre sus pagos. */
@@ -56,6 +58,8 @@ export const AGENT_STOP_WORDS: Record<AgentStop, string> = {
   saldo_prueba:
     "Sofi no está atendiendo: se acabó el saldo de tu prueba. Tus conversaciones esperan a una persona del equipo.",
   tope: "Sofi no está atendiendo: llegó al tope de gasto de este mes. Tus conversaciones esperan a una persona del equipo.",
+  canceled:
+    "Sofi no está atendiendo: cancelaste tu plan. Tus conversaciones esperan a una persona del equipo.",
 }
 
 type Level = "aviso" | "alarma" | "limite"

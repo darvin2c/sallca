@@ -99,6 +99,7 @@ import {
   helpScreen,
   planReceiptInput,
   planView,
+  cancelPlan,
   sendHelpFeedback,
   sendReceipt,
   supportInput,
@@ -4113,6 +4114,11 @@ export function createApp(deps: AppDeps) {
   app.post("/api/stores/:id/plan/help", async (c) => {
     const input = await bodyOf(c, supportInput)
     await askSupport(deps.appDb, contract, c.get("person"), c.req.param("id"), input)
+    return c.body(null, 204)
+  })
+  // «Cancelar el plan»: sale a la administración; la tienda sigue abierta, sin Sofi.
+  app.post("/api/stores/:id/plan/cancel", async (c) => {
+    await cancelPlan(deps.appDb, contract, c.get("person"), c.req.param("id"))
     return c.body(null, 204)
   })
   app.post("/api/stores/:id/plan/receipt", async (c) => {

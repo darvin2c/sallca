@@ -8,16 +8,18 @@ import {
   toast,
 } from "@shared/ui"
 import {
+  ConfirmDialog,
   EmptyState,
   ErrorState,
   FormDrawer,
   LoadingState,
   openSupportRequest,
   PageNotice,
+  submitErrorMessage,
   useAppForm,
   useFormSurface,
 } from "@shared/ui-patterns"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, CreditCard, ReceiptText, Upload } from "lucide-react"
 import { type ReactNode, useRef, useState } from "react"
 import { z } from "zod"
@@ -90,7 +92,12 @@ function PlanBody({ view }: { view: PlanView }) {
           ). Tu tienda y Sofi siguen funcionando.
         </PageNotice>
       ) : null}
-      {view.agentStop ? (
+      {view.cancelPending ? (
+        <PageNotice tone="aviso" label="Cancelación pedida">
+          Pediste cancelar tu plan ({when(view.cancelPending.at)}). Falta que gestorIA lo confirme:
+          lo verás aquí. Desde ya, Sofi y Argos no atienden; tu tienda sigue abierta.
+        </PageNotice>
+      ) : view.agentStop ? (
         <PageNotice tone="limite" label="Sofi en pausa">
           {AGENT_STOP_WORDS[view.agentStop]}
         </PageNotice>
@@ -113,6 +120,7 @@ function PlanBody({ view }: { view: PlanView }) {
           <Movements />
           <Charges state={state} />
           <Payments state={state} view={view} />
+          <CancelPlan state={state} view={view} />
         </>
       ) : (
         <EmptyState
@@ -145,10 +153,14 @@ function Balance({ state, receiptHere }: { state: Known; receiptHere: boolean })
   // para que la persona lo lea, lo complete y lo envíe ella. Soporte no escribe.
   const canAsk = store.permissions.includes("help.request")
   const { plan, access, budget } = state
+  const canceled = access?.status === "canceled"
   // Lo que pasa del saldo lo dice la administración (`spentCents`); gestorIA no lo suma ni le
   // pone impuestos: cada cobro, con su total, sale en «Por pagar».
   const over = budget?.currency ? budget.spentCents : null
-  const sentence = !plan
+  const sentence =
+    access?.status === "canceled"
+      ? "Cancelaste tu plan: no habrá más cobros. Tu tienda sigue abierta con todos sus datos; Sofi y Argos no atienden."
+      : !plan
     ? "Te asignamos uno cuando tu cuenta esté lista. Mientras, tu tienda funciona igual."
     : over === null
       ? null
@@ -177,8 +189,17 @@ function Balance({ state, receiptHere }: { state: Known; receiptHere: boolean })
           ) : null}
         </div>
         {sentence ? <p className="text-sm text-muted-foreground">{sentence}</p> : null}
+        {canceled && canAsk ? (
+          <Button
+            variant="outline"
+            className="mt-2 self-start"
+            onClick={() => openSupportRequest("Quiero volver a usar mi plan de gestorIA.")}
+          >
+            Volver a mi plan
+          </Button>
+        ) : null}
       </div>
-      {credit ? (
+      {credit && !canceled ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm">
             Usaste {money(used, currency)} de tu saldo de {money(credit.creditCents, currency)} ·{" "}
@@ -201,7 +222,7 @@ function Balance({ state, receiptHere }: { state: Known; receiptHere: boolean })
         </div>
       ) : null}
       <dl className="grid gap-4 border-t pt-4 text-sm sm:grid-cols-3">
-        {budget?.currency ? (
+        {budget?.currency && !canceled ? (
           <Fact
             term="Tu tope del mes"
             value={budget.capCents !== null ? money(budget.capCents, budget.currency) : "Sin tope"}
@@ -240,7 +261,7 @@ function Balance({ state, receiptHere }: { state: Known; receiptHere: boolean })
           />
         ) : access?.trialEndsAt ? (
           <Fact term="Tu prueba" value={`Hasta el ${day(access.trialEndsAt)}`} />
-        ) : budget ? (
+        ) : budget && !canceled ? (
           <Fact term="Tu mes cierra" value={day(budget.periodEnd)} note="Ese día sale tu cobro." />
         ) : null}
         {methods.length > 0 ? (
@@ -591,6 +612,66 @@ function ReceiptSheet({
         )}
       </form.AppField>
     </FormDrawer>
+  )
+}
+
+/**
+ * «Cancelar el plan» (decisión del dueño, 20 dic 2026), al final, como en las clínicas: la misma
+ * regla de cobro (solo lo usado sobre el saldo hasta hoy; en prueba, nada) y la tienda sigue
+ * abierta, sin Sofi ni Argos. Lo que se cobra lo decide la administración: aquí solo se dice.
+ * Cancelada, «Volver a mi plan» (en la tarjeta del plan) abre la Ayuda con el mensaje ya escrito.
+ */
+function CancelPlan({ state, view }: { state: Known; view: PlanView }) {
+  const { store } = useStoreContext()
+  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const status = state.access?.status
+  const cancel = useMutation({
+    mutationFn: () => api(`/api/stores/${store.id}/plan/cancel`, { method: "POST" }),
+    onSuccess: async () => {
+      setOpen(false)
+      toast.success("Pediste cancelar el plan. Sofi y Argos ya no atienden; tu tienda sigue abierta.")
+      await queryClient.invalidateQueries({ queryKey: PLAN_KEY(store.id) })
+    },
+  })
+  if (!view.connected || status === "canceled" || view.cancelPending || !status || status === "no_subscription")
+    return null
+  const trial = status === "trial"
+  const owes = state.charges.some((charge) => owedOf(charge) > 0)
+  return (
+    <section aria-labelledby="plan-cancelar" className="flex flex-col gap-2 rounded-xl border p-4">
+      <h2 id="plan-cancelar" className="text-base font-semibold">
+        Cancelar el plan
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        {trial
+          ? "Si cancelas durante la prueba no se cobra nada."
+          : "Se cobra solo lo que Sofi ya usó por encima de tu saldo de este mes. No hay más cuotas."}{" "}
+        Tu tienda sigue abierta con todos sus datos; Sofi y Argos dejan de atender.
+      </p>
+      <Button variant="outline" className="self-start" onClick={() => setOpen(true)}>
+        Cancelar el plan
+      </Button>
+      <ConfirmDialog
+        open={open}
+        title="¿Cancelar el plan?"
+        description={`${
+          trial
+            ? "Tu prueba termina hoy y no se cobra nada."
+            : "Se cobra solo lo que Sofi ya usó este mes por encima de tu saldo, si pasó de él. No se cobra la cuota de este mes ni ninguna otra."
+        }${owes ? " Lo que ya debes sigue pendiente." : ""} Tu tienda sigue abierta: terminas los pedidos pendientes y ves todos tus datos. Sofi y Argos dejan de atender y tus chats esperan a una persona. Para volver, escríbenos desde la Ayuda.`}
+        confirmLabel="Cancelar el plan"
+        cancelLabel="Seguir con el plan"
+        variant="destructive"
+        pending={cancel.isPending}
+        error={cancel.error ? submitErrorMessage(cancel.error) : null}
+        onConfirm={() => cancel.mutate()}
+        onClose={() => {
+          setOpen(false)
+          cancel.reset()
+        }}
+      />
+    </section>
   )
 }
 

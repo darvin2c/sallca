@@ -406,6 +406,8 @@ export const storeInvitation = pgTable(
 /** Lo que se anota de cada tienda: quién hizo qué en su equipo (crear, invitar, cambiar un rol). */
 export const STORE_EVENT_ACTIONS = [
   "store.created",
+  // El Dueño canceló el plan de la tienda en «Plan y pagos».
+  "plan.canceled",
   "invitation.created",
   "invitation.canceled",
   "invitation.accepted",
@@ -4706,6 +4708,8 @@ export const CONTRACT_EVENT_TYPES = [
   "payment.receipt",
   "team.changed",
   "demo.progress",
+  // «Cancelar el plan» del Dueño (decisión del dueño, 20 dic 2026).
+  "account.canceled",
 ] as const
 export type ContractEventType = (typeof CONTRACT_EVENT_TYPES)[number]
 
