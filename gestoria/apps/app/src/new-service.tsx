@@ -406,14 +406,12 @@ export function NewServicePage() {
             <ServicePreviewCard
               look={{
                 name: draft.name,
-                price: cents != null ? money(cents, store.currency) : "",
-                duration: minutes != null ? durationText(minutes) : "",
+                priceCents: cents,
+                durationMinutes: minutes,
                 description: draft.description,
-                photo: photos[0] ? (
-                  // biome-ignore lint/performance/noImgElement: copia local de la foto elegida
-                  <img src={photos[0].url} alt="" className="size-full object-cover" />
-                ) : null,
-                storeName: store.name,
+                photo: photos[0]?.url ?? null,
+                staff: draft.staff,
+                places: draft.places as ServicePlace[],
               }}
               note="Con lo que hay escrito ahora. Aún es un borrador: no está en tu vitrina hasta que lo crees."
             />

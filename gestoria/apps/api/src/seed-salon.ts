@@ -140,7 +140,7 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
       },
       {
         storeId,
-        name: "Efectivo en el local",
+        name: "Efectivo",
         kind: "cash",
         typeCode: "10",
         collection: "on_delivery",

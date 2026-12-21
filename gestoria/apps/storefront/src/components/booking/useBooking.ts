@@ -1,6 +1,6 @@
+import type { Availability } from "@gestoria/app/booking"
 import { useCallback, useEffect, useState } from "react"
 import { leaveArrival, onArrival, openArrival } from "../../lib/arrival"
-import type { Availability } from "../../lib/booking"
 import { EVENTS, type PersonDetail } from "../../lib/events"
 
 export interface Person {

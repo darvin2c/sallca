@@ -1,25 +1,12 @@
-import { money } from "@gestoria/app/money"
-import type { Showcase } from "@gestoria/app/storefront/lib"
-import { VpSheet } from "@gestoria/app/storefront/product"
-import { ShopAsks, ShopFrame } from "@gestoria/app/storefront/shop"
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock } from "lucide-react"
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
-import { localPhone } from "../../lib/arrival"
 import {
   type Availability,
   type Booking,
   type BookingService,
   bookingAsks,
-  dayParts,
   dayWords,
-  durationText,
   type FreeDay,
   firstFreeDay,
-  hourText,
-  monthYear,
   nextFreeDay,
-  placeText,
-  shiftsOf,
   shiftWeek,
   staffOfSlot,
   termsOf,
@@ -27,66 +14,30 @@ import {
   WORDS,
   weekOf,
   whenWords,
-} from "../../lib/booking"
+} from "@gestoria/app/booking"
+import { money } from "@gestoria/app/money"
+import {
+  BookingBar,
+  BookingChips,
+  BookingServiceRow,
+  BookingShifts,
+  BookingWeek,
+} from "@gestoria/app/storefront/booking"
+import type { Showcase } from "@gestoria/app/storefront/lib"
+import { VpSheet } from "@gestoria/app/storefront/product"
+import { ShopAsks, ShopFrame } from "@gestoria/app/storefront/shop"
+import { CalendarDays } from "lucide-react"
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
+import { localPhone } from "../../lib/arrival"
 import { request } from "../../lib/events"
 import { newId } from "../../lib/new-id"
 import { whatsapp } from "../useStorefront"
-import "./booking.css"
 import { ask, isProblem, loadAvailability, type Problem, usePerson } from "./useBooking"
 
 type Store = Showcase["store"]
 
 /** «Cualquiera»: la tienda elige quién atiende de los que pueden a esa hora. */
 const ANY = "any"
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .map((w) => w[0] ?? "")
-    .join("")
-    .slice(0, 2)
-    .toUpperCase()
-
-function ServiceRow({
-  service,
-  currency,
-  selected,
-  onPick,
-}: {
-  service: BookingService
-  currency: string
-  selected: boolean
-  onPick?: () => void
-}) {
-  const place = placeText(service.places)
-  const inside = (
-    <>
-      <span className="bk-pic" aria-hidden>
-        {service.photo ? <img src={service.photo.thumbnail} alt="" /> : initials(service.name)}
-      </span>
-      <span className="bk-name">
-        <b>{service.name}</b>
-        <small>
-          {durationText(service.durationMinutes)}
-          {place ? ` · ${place}` : ""}
-        </small>
-      </span>
-      <strong>{money(service.priceCents, currency)}</strong>
-      {onPick ? (
-        <span className="bk-radio" aria-hidden>
-          {selected ? <Check size={15} /> : null}
-        </span>
-      ) : null}
-    </>
-  )
-  return onPick ? (
-    <button type="button" className="bk-service" aria-pressed={selected} onClick={onPick}>
-      {inside}
-    </button>
-  ) : (
-    <div className="bk-service">{inside}</div>
-  )
-}
 
 export function BookingView({
   store,
@@ -244,9 +195,14 @@ export function BookingView({
         ? "local"
         : service.places[0]!
   const needsAddress = place === "home"
-  const weekDays = weekOf(weekStart)
   const canBack = weekStart > today
   const canNext = weekStart < shiftWeek(weekStart, today, 1)
+
+  const goWeek = (direction: -1 | 1) => {
+    setWeekStart(shiftWeek(weekStart, today, direction))
+    setDay(null)
+    setSlot(null)
+  }
 
   const goDay = (next: string) => {
     setDay(next)
@@ -318,19 +274,17 @@ export function BookingView({
 
   const ready = chosen !== null
   const barOf = (where: "phone" | "wide") => (
-    <div className="bk-bar" data-where={where}>
-      <div className="bk-sum">
-        {chosen ? (
-          <b>
-            {whenWords(chosen.startsAt, zone, today)} · {fmt(service.priceCents)}
-          </b>
-        ) : null}
-        <small>{termsOf(booking, service, fmt, place)}</small>
-      </div>
+    <BookingBar
+      where={where}
+      chosen={
+        chosen ? `${whenWords(chosen.startsAt, zone, today)} · ${fmt(service.priceCents)}` : null
+      }
+      terms={termsOf(booking, service, fmt, place)}
+    >
       <button type="button" className="sh-main" disabled={!ready || busy} onClick={proceed}>
         {needsName || needsPhone || needsAddress ? "Continuar" : "Agendar cita"}
       </button>
-    </div>
+    </BookingBar>
   )
 
   const pick: ReactNode = (
@@ -352,7 +306,7 @@ export function BookingView({
           </div>
         ) : null}
         {booking.services.map((s) => (
-          <ServiceRow
+          <BookingServiceRow
             key={s.id}
             service={s}
             currency={store.currency}
@@ -370,119 +324,44 @@ export function BookingView({
         ))}
       </section>
       {showStaff ? (
-        <section className="bk-block" aria-label="¿Con quién?">
-          <b>¿Con quién?</b>
-          <div className="bk-staff">
-            {[{ id: ANY, name: "Cualquiera" }, ...staffChoices].map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className="sh-chip"
-                data-on={staffId === s.id || undefined}
-                aria-pressed={staffId === s.id}
-                onClick={() => choose(() => setStaffId(s.id))}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
-        </section>
+        <BookingChips
+          title="¿Con quién?"
+          options={[{ id: ANY, name: "Cualquiera" }, ...staffChoices]}
+          value={staffId}
+          onPick={(id) => choose(() => setStaffId(id))}
+        />
       ) : single ? (
         <p className="sh-plain">Te atiende {single.name}</p>
       ) : null}
       {service.places.length > 1 ? (
-        <section className="bk-block" aria-label="¿Dónde?">
-          <b>¿Dónde?</b>
-          <div className="bk-staff">
-            {service.places.map((p) => (
-              <button
-                key={p}
-                type="button"
-                className="sh-chip"
-                data-on={place === p || undefined}
-                aria-pressed={place === p}
-                onClick={() => {
-                  setPlaceId(p)
-                  setProblem(null)
-                  clientKey.current = newId()
-                }}
-              >
-                {WORDS[p]}
-              </button>
-            ))}
-          </div>
-        </section>
+        <BookingChips
+          title="¿Dónde?"
+          options={service.places.map((p) => ({ id: p, name: WORDS[p] }))}
+          value={place}
+          onPick={(p) => {
+            setPlaceId(p)
+            setProblem(null)
+            clientKey.current = newId()
+          }}
+        />
       ) : null}
       {service.description ? <p className="sh-plain bk-about">{service.description}</p> : null}
     </div>
   )
 
-  const shifts = current ? shiftsOf(current, zone) : []
   const next = current && data ? nextFreeDay(days, current.day) : null
   const lead = (
     <section className="bk-when" aria-label="Elige una hora">
-      <div className="bk-title">
-        <h2>Elige una hora</h2>
-        <small>
-          <Clock size={15} aria-hidden /> {zone.split("/").pop()?.replace(/_/g, " ")}
-        </small>
-      </div>
-      <div className="bk-band">
-        <div className="bk-month">
-          <b>{monthYear(day ?? weekStart)}</b>
-          <div className="bk-arrows">
-            <button
-              type="button"
-              className="bk-arrow"
-              aria-label="Semana anterior"
-              disabled={!canBack}
-              onClick={() => {
-                setWeekStart(shiftWeek(weekStart, today, -1))
-                setDay(null)
-                setSlot(null)
-              }}
-            >
-              <ChevronLeft size={18} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="bk-arrow"
-              aria-label="Semana siguiente"
-              disabled={!canNext}
-              onClick={() => {
-                setWeekStart(shiftWeek(weekStart, today, 1))
-                setDay(null)
-                setSlot(null)
-              }}
-            >
-              <ChevronRight size={18} aria-hidden />
-            </button>
-          </div>
-        </div>
-        <div className="bk-days" role="group" aria-label="Día">
-          {weekDays.map((d) => {
-            const info = days.find((x) => x.day === d)
-            const parts = dayParts(d)
-            const closed = Boolean(info?.closed)
-            return (
-              <button
-                key={d}
-                type="button"
-                className="bk-day"
-                data-closed={closed || undefined}
-                data-past={d < today || undefined}
-                disabled={d < today}
-                aria-pressed={d === day}
-                aria-label={`${dayWords(d, today)} ${parts.number} de ${parts.month}${info?.closed ? `, ${info.closed}` : ""}`}
-                onClick={() => goDay(d)}
-              >
-                <span>{parts.weekday}</span>
-                <b>{parts.number}</b>
-              </button>
-            )
-          })}
-        </div>
-      </div>
+      <BookingWeek
+        zone={zone}
+        today={today}
+        weekStart={weekStart}
+        day={day}
+        days={days}
+        onBack={canBack ? () => goWeek(-1) : undefined}
+        onNext={canNext ? () => goWeek(1) : undefined}
+        onDay={goDay}
+      />
       <div className="bk-hours" ref={hours} aria-live="polite" aria-busy={!data && !loadProblem}>
         {loadProblem ? (
           <div className="bk-none" role="alert">
@@ -501,35 +380,20 @@ export function BookingView({
             <b>La tienda todavía no abrió su agenda.</b>
             <span>Pregúntale a Sofi o escríbele a {store.name}.</span>
           </div>
-        ) : shifts.length ? (
-          shifts.map((shift) => (
-            <section key={shift.key} className="bk-shift">
-              <h3>{shift.label}</h3>
-              <div className="bk-slots">
-                {shift.slots.map((s) => (
-                  <button
-                    key={s.startsAt}
-                    type="button"
-                    className="sh-chip"
-                    data-on={s.startsAt === slot || undefined}
-                    aria-pressed={s.startsAt === slot}
-                    title={
-                      booking.staffChoice === "client" && staffId === ANY
-                        ? staffOfSlot(s)
-                        : undefined
-                    }
-                    onClick={() => {
-                      setSlot(s.startsAt)
-                      setProblem(null)
-                      clientKey.current = newId()
-                    }}
-                  >
-                    {hourText(s.startsAt, zone)}
-                  </button>
-                ))}
-              </div>
-            </section>
-          ))
+        ) : current?.slots.length ? (
+          <BookingShifts
+            day={current}
+            zone={zone}
+            slot={slot}
+            titleOf={(s) =>
+              booking.staffChoice === "client" && staffId === ANY ? staffOfSlot(s) : undefined
+            }
+            onPick={(startsAt) => {
+              setSlot(startsAt)
+              setProblem(null)
+              clientKey.current = newId()
+            }}
+          />
         ) : (
           <div className="bk-none">
             <CalendarDays size={24} aria-hidden />

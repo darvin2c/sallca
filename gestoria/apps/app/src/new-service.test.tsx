@@ -12,7 +12,15 @@ vi.mock("./lib/api", async (original) => ({
 }))
 vi.mock("./stores", () => ({
   useStoreContext: () => ({
-    store: { id: "s1", name: "Aura", currency: "PEN", permissions: ["settings"] },
+    store: {
+      id: "s1",
+      name: "Aura",
+      currency: "PEN",
+      timeZone: "America/Lima",
+      link: null,
+      brandColor: null,
+      permissions: ["settings"],
+    },
   }),
   StoreHeader: ({ subtitle, primary }: Record<string, any>) => (
     <header>

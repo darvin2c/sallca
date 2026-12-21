@@ -1,10 +1,10 @@
+import { appointmentWords, type PublicAppointment } from "@gestoria/app/booking"
 import { money } from "@gestoria/app/money"
 import type { CustomerPolicy, Showcase } from "@gestoria/app/storefront/lib"
 import { CustomerReturns } from "@gestoria/app/storefront/returns"
 import { ShopFrame, unitsText } from "@gestoria/app/storefront/shop"
 import { CalendarDays, Check, House, Package, ReceiptText, Store } from "lucide-react"
 import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from "react"
-import { appointmentWords, type PublicAppointment } from "../lib/booking"
 import { publicZone, together } from "../lib/cart"
 import { InvoiceSheet } from "./cart/CartSheets"
 import { ItemRow } from "./cart/OrderSteps"
@@ -703,8 +703,8 @@ export function OrderPageView({
           </>
         ) : null}
       </div>
-      {/* Cambios y devoluciones va con lo que pidió, completa y a la vista. */}
-      {summary.returns ? (
+      {/* Cambios y devoluciones va con lo que pidió, completa y a la vista; una cita no se devuelve. */}
+      {summary.returns && !appointment ? (
         <div className="sh-policy">
           <CustomerReturns
             policy={summary.returns}

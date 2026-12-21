@@ -30,7 +30,7 @@ import {
   staffText,
 } from "./lib/services"
 import { type CatalogItem, money, moneyInput, readMoney } from "./lib/store"
-import { Photo } from "./parts"
+import { Photo, usePhotoUrl } from "./parts"
 import { ServicePreviewCard } from "./product/service-preview"
 import { StoreHeader, useStoreContext } from "./stores"
 
@@ -332,6 +332,7 @@ export function ServicePage() {
   const services = useServices(store.id)
   const attendants = useAttendants(store.id, store.permissions.includes("team.view"))
   const media = useServiceMedia(store.id, productId)
+  const photoUrl = usePhotoUrl(store.id, media.data?.[0]?.id ?? null)
   const [open, setOpen] = useState<Section | null>(null)
   const service = services.data?.find((s) => s.id === productId)
   const names = useMemo(
@@ -444,19 +445,14 @@ export function ServicePage() {
           <Card title="Así lo ve tu clienta">
             <ServicePreviewCard
               look={{
+                id: service.id,
                 name: service.name,
-                price: money(service.listPriceCents, store.currency),
-                duration: durationText(service.durationMinutes),
+                priceCents: service.listPriceCents,
+                durationMinutes: service.durationMinutes,
                 description: service.description,
-                photo: photos[0] ? (
-                  <Photo
-                    storeId={store.id}
-                    photoId={photos[0].id}
-                    alt=""
-                    className="size-full object-cover"
-                  />
-                ) : null,
-                storeName: store.name,
+                photo: photoUrl,
+                staff: service.staff,
+                places: service.places,
               }}
               note="Así se ve en tu vitrina, con lo guardado."
             />
