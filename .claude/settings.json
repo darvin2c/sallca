@@ -32,9 +32,7 @@
     }
   },
   "permissions": {
-    "allow": [
-      "Skill(odentia-entrega)"
-    ],
+    "allow": ["Skill(odentia-entrega)"],
     "ask": [
       "Bash(*pr merge*)",
       "Bash(gh api *merge*)",
@@ -61,5 +59,19 @@
     "anthropic-skills:morning": "off",
     "anthropic-skills:import-memory": "off",
     "anthropic-skills:google-workspace": "off"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/plugins.mjs\"",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
   }
 }
