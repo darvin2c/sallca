@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'ask.dart';
 import 'client.dart';
+import 'day.dart';
 import 'location.dart';
 import 'models.dart';
 import 'phone.dart';
@@ -209,7 +210,8 @@ class Trip extends ChangeNotifier {
   bool _alive = true;
 
   /// Las tiendas que lo ven ahora («Calzados Rosa y Hoja Viva»); vacío sin pedidos en la calle.
-  String names = '';
+  List<String> stores = const [];
+  String get names => stores.join(' y ');
   String _today = '';
   TripMode _mode = TripMode.ask;
   bool _loaded = false;
@@ -247,9 +249,9 @@ class Trip extends ChangeNotifier {
 
   /// La lista cambió: puede haber pedidos nuevos en la calle, o ninguno.
   void update(List<Day> days) {
-    final next = routeStores(days).join(' y '), today = days.firstOrNull?.today ?? '';
-    final moved = next != names;
-    names = next;
+    final next = routeStores(days), today = days.firstOrNull?.today ?? '';
+    final moved = next.join('\n') != stores.join('\n');
+    stores = next;
     if (today.isNotEmpty && today != _today) {
       _today = today;
       unawaited(_load(today));
@@ -348,7 +350,7 @@ class Trip extends ChangeNotifier {
         case TripStep.auto:
           if (!mayRetryTrip(_refusedAt, DateTime.now())) return;
           // La primera vez, antes de que Android pregunte, se dice quién la ve.
-          final wants = await hasLocation() || await asks.ask(AskKind.location, names);
+          final wants = await hasLocation() || await asks.ask(AskKind.location, whoCan(stores));
           final granted = wants && await locationPermission();
           if (_closed || turn != _tripTurn) return;
           granted ? await _start('start', turn) : await _save(TripMode.off);

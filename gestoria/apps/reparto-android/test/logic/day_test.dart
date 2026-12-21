@@ -176,12 +176,16 @@ void main() {
       expect(idleBandText(3, saved: true), 'Tu ubicación se revisa cuando llegue la lista.');
     });
 
-    test('compartiendo: nunca «0 paradas», y con la batería baja dice cada cuánto va el punto', () {
-      String text(int stops, {bool low = false}) => sharingText(stops, 'Calzados Rosa', lowBattery: low);
-      expect(text(3), '3 paradas · Calzados Rosa te ve.');
-      expect(text(1), '1 parada · Calzados Rosa te ve.');
-      expect(text(0), 'Sin paradas por hacer · Calzados Rosa te ve.');
-      expect(text(3, low: true), 'Batería baja: mandamos tu punto cada 2 minutos.');
+    test('compartiendo: quién lo ve, y con la batería baja cada cuánto va el punto', () {
+      expect(sharingText(['Calzados Rosa'], lowBattery: false), 'Calzados Rosa te ve');
+      expect(
+        sharingText(['Calzados Rosa', 'Hoja Viva'], lowBattery: false),
+        'Calzados Rosa y Hoja Viva te ven',
+      );
+      expect(
+        sharingText(['Calzados Rosa'], lowBattery: true),
+        'Batería baja: mandamos tu punto cada 2 minutos.',
+      );
     });
 
     test('en pausa dice desde qué hora, si se sabe', () {

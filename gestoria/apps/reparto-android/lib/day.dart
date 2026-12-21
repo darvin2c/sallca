@@ -181,12 +181,13 @@ String idleBandText(int toLeave, {bool saved = false}) {
   return '$toLeave por salir. Tu ubicación empieza con «Salí».';
 }
 
-/// La franja mientras comparte: cuántas paradas le quedan y quién lo ve.
-String sharingText(int stops, String names, {required bool lowBattery}) {
-  if (lowBattery) return 'Batería baja: mandamos tu punto cada 2 minutos.';
-  if (stops <= 0) return 'Sin paradas por hacer · $names te ve.';
-  return '${stops == 1 ? '1 parada' : '$stops paradas'} · $names te ve.';
-}
+/// «Calzados Rosa puede», «Calzados Rosa y Hoja Viva pueden» (ver su ubicación).
+String whoCan(List<String> stores) => '${stores.join(' y ')} ${stores.length > 1 ? 'pueden' : 'puede'}';
+
+/// La franja mientras comparte: quién lo ve.
+String sharingText(List<String> stores, {required bool lowBattery}) => lowBattery
+    ? 'Batería baja: mandamos tu punto cada 2 minutos.'
+    : '${stores.join(' y ')} ${stores.length > 1 ? 'te ven' : 'te ve'}';
 
 /// «Tu ubicación está en pausa desde las 3:20 p. m.»; sin la hora, solo que está en pausa.
 String pausedText(String? since) {

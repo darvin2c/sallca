@@ -1,6 +1,7 @@
 # 0250 · gestorIA Reparto se actualiza por aire desde GitHub, con firma propia
 
-Fecha: 2026-11-29 · Estado: aceptada · Decisión del dueño (complementa a
+Fecha: 2026-11-29 · Estado: sustituida por
+[0262](0262-gestoria-reparto-en-flutter.md) · Decisión del dueño (complementaba a
 [0249](0249-gestoria-reparto-es-una-app-android.md))
 
 ## Problema

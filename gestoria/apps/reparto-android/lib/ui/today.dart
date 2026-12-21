@@ -201,13 +201,7 @@ class _TodayTabState extends State<TodayTab> {
 
     final plan = todayPlan(days, _chosen);
     final toLeave = plan.sections.fold(0, (sum, s) => sum + s.toLeave.length);
-    final band = _TripBand(
-      home,
-      stops: plan.stops,
-      toLeave: toLeave,
-      onPause: _pause,
-      onInstall: widget.onInstall,
-    );
+    final band = _TripBand(home, toLeave: toLeave, onPause: _pause, onInstall: widget.onInstall);
     final rejected = home.rejected;
     if (plan.total == 0 && rejected.isEmpty) {
       return RefreshIndicator(
@@ -560,15 +554,9 @@ class _Progress extends StatelessWidget {
 
 /// Quién lo ve ahora y «Pausar», o lo que toque.
 class _TripBand extends StatefulWidget {
-  const _TripBand(
-    this.home, {
-    required this.stops,
-    required this.toLeave,
-    required this.onPause,
-    required this.onInstall,
-  });
+  const _TripBand(this.home, {required this.toLeave, required this.onPause, required this.onInstall});
   final Home home;
-  final int stops, toLeave;
+  final int toLeave;
   final VoidCallback onPause;
   final Future<void> Function() onInstall;
   @override
@@ -609,7 +597,7 @@ class _TripBandState extends State<_TripBand> {
       // Sin señal no se ve si llega: sin botón.
       TripMode.on when trip.offline => ('Sin señal. La tienda ve tu último punto.', null, p.muted),
       TripMode.on => (
-        trip.lowBattery ? sharingText(widget.stops, names, lowBattery: true) : '$names te ve',
+        sharingText(trip.stores, lowBattery: trip.lowBattery),
         ('Pausar', widget.onPause),
         p.muted,
       ),
@@ -621,7 +609,7 @@ class _TripBandState extends State<_TripBand> {
         p.muted,
       ),
       _ => (
-        'Mientras llevas sus pedidos, $names puede ver tu ubicación.',
+        'Mientras llevas sus pedidos, ${whoCan(trip.stores)} ver tu ubicación.',
         ('Activar', trip.activate),
         p.muted,
       ),

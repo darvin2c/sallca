@@ -148,7 +148,7 @@ void main() {
           day([orderJson('1')]),
         ]);
         await pumpEventQueue();
-        expect(asks.current, (kind: AskKind.location, detail: 'Calzados Rosa'));
+        expect(asks.current, (kind: AskKind.location, detail: 'Calzados Rosa puede'));
         asks.answer(false);
         await pumpEventQueue();
         expect((trip.mode, radio.starts), (TripMode.off, 0));

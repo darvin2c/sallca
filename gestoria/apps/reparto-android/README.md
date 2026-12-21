@@ -1,4 +1,20 @@
-# Publicar gestorIA Reparto en Android
+# gestorIA Reparto en Android
+
+La app del repartidor, en Flutter (ADR 0262).
+
+## Trabajar en ella
+
+Hace falta Flutter 3.50.3 (la versión del flujo de GitHub), el SDK de Android y Java 21. No es un paquete de pnpm: desde esta carpeta, `flutter pub get`, `flutter analyze` y `flutter test`. `SHOTS=<carpeta> flutter test test/ui` guarda cada pantalla, de día y de noche.
+
+Hay tres versiones (`--flavor`): `web`, el APK de `gestoria24.com/android`; `play`, la de Google Play; y `preview`, **Reparto de prueba**, que se instala al lado y nunca habla con producción:
+
+```sh
+flutter build apk --release --flavor preview --dart-define=PREVIEW_ACCOUNT=https://… --dart-define=PREVIEW_API=https://…
+```
+
+`gestoria/e2e/android/journey.py` recorre esa versión en un emulador contra el servidor de `gestoria/e2e` (los pasos, en `.github/workflows/courier-android.yml`).
+
+# Publicarla
 
 ## La prueba en GitHub
 
@@ -12,7 +28,7 @@ Estos pasos los hace el dueño con **soporte@gestoria24.com**.
 2. En GitHub abre Settings → Environments y crea `android-distribution`, restringido a `main` y con aprobación del dueño. Guarda como secretos `ANDROID_KEYSTORE_BASE64` (el archivo en base64), `ANDROID_STORE_PASSWORD` y `ANDROID_KEY_PASSWORD`. Como variables guarda `ANDROID_KEY_ALIAS` y `ANDROID_CERT_SHA256`. La huella se consulta con `keytool -list -v -keystore reparto.p12 -alias reparto`; cópiala en minúsculas y sin los dos puntos.
 3. Los avisos son opcionales. Para un ensayo con avisos, el paquete es `com.gestoria24.reparto.preview` y el secreto de esa app es `ANDROID_TEST_GOOGLE_SERVICES_BASE64`. Para activarlos en distribución registra el paquete en Firebase, guarda el archivo de configuración codificado en base64 como secreto `ANDROID_GOOGLE_SERVICES_BASE64` del entorno, habilita FCM v1 y guarda las credenciales de envío en `GESTORIA_FCM_SERVICE_ACCOUNT` del servidor. [Guía de Firebase](https://firebase.google.com/docs/cloud-messaging/send/v1-api)
 4. En Actions abre **APK de prueba de Reparto**, elige `main`, marca **Preparar el APK firmado con autorización del dueño** e introduce un número de versión mayor al anterior. Al pasar el recorrido en el emulador, aprueba la firma. Para tu celular deja marcada **Conectar el APK al entorno de ensayo**. En ese entorno configura `ANDROID_TEST_ACCOUNT_ORIGIN` (dirección HTTPS del servicio de cuentas de ensayo) y `ANDROID_TEST_API_ORIGIN` (dirección HTTPS del servidor de pedidos de ensayo). Ambas deben ser accesibles desde tu celular. Usa una tienda y pedidos de ensayo. Descarga el APK del resultado con tu cuenta de GitHub y pásalo a tu celular. Para publicar, desmarca esa opción en una compilación nueva y aprobada. Solo el APK de distribución se ofrece a los repartidores. El enlace público se habilita en el paso 6.
-5. Antes de ofrecer la descarga, usa el APK un día en Samsung, Xiaomi y Motorola. Prueba correo y contraseña, la cámara y la galería, una pausa, dos tiendas, pantalla apagada, última entrega, falta de señal, batería baja, reinicio y un aviso FCM con la app cerrada. Prueba una actualización firmada sobre la versión anterior. Anota versión de Android, batería y datos usados. La exportación de JavaScript en CI no prueba estos pasos.
+5. Antes de ofrecer la descarga, usa el APK un día en Samsung, Xiaomi y Motorola. Prueba correo y contraseña, la cámara y la galería, una pausa, dos tiendas, pantalla apagada, última entrega, falta de señal, batería baja, reinicio y un aviso FCM con la app cerrada. Prueba una actualización firmada sobre la versión anterior, con la sesión abierta y algo marcado sin señal. Anota versión de Android, batería y datos usados. El emulador no prueba estos pasos.
 6. Calcula la huella del APK con `Get-FileHash -Algorithm SHA256 -LiteralPath reparto-1.apk`. En el bucket privado de gestorIA, sube primero el APK a `releases/android/reparto-1.apk`. Después sube `releases/android/current.json` con los datos reales. Por ejemplo, para la primera versión:
    ```json
    {"latest":1,"minimum":1,"sha256":"<huella real de 64 caracteres en minúsculas>","notes":"Primera versión para Android."}
@@ -20,37 +36,17 @@ Estos pasos los hace el dueño con **soporte@gestoria24.com**.
    Abre `https://gestoria24.com/android`, pública y sin cuenta. La página ofrece descargar solo cuando el servidor encuentra el manifiesto y el archivo; hasta entonces dice que aún no está disponible. En versiones futuras, sube `minimum` solo si el servidor deja de entender la ubicación de versiones anteriores.
 7. En Android se entra por correo y contraseña. Quien creó la cuenta con Google puede usar «¿Olvidaste tu contraseña?», abrir su correo, elegir una contraseña y volver a Reparto. La entrada con Google dentro de Android queda pendiente.
 
-## La interfaz «Tinta» y el correo que abre la app
+## Cada versión nueva
 
-- Esta versión suma módulos nativos (`expo-font`, `expo-image`, `expo-linking`, `expo-haptics`), el modo noche (`userInterfaceStyle`), el ícono nuevo (`icon.png` e `icon-foreground.png`, la R entre corchetes) y el App Link de `gestoria24.com/courier/email`: cambia la huella nativa, así que llega con un **APK nuevo** y «Actualizar», no por aire.
-- El App Link se verifica con `gestoria24.com/.well-known/assetlinks.json`: publica primero la web, luego la cuenta y al final el APK (ADR 0252). La versión de prueba (`.preview`) no reclama `gestoria24.com`; para probar el correo en ella, configura `EXPO_PUBLIC_PREVIEW_SITE` con el sitio de ensayo que sirva esa página y su `assetlinks.json`.
+Todo cambio llega con un APK nuevo: el repartidor ve «Hay una versión nueva» y toca «Actualizar». Antes de publicarlo se sube el número en `pubspec.yaml` (mayor.menor.fix); el número entero que pide el flujo es el que compara la app.
+
+La versión 2 (la de React Native) recibía cambios por aire. Ya no se publica ninguno: quien siga en ella los recibe al actualizar a la 3, que conserva su sesión y lo que tenía marcado. El secreto `REPARTO_UPDATES_PRIVATE_KEY` ya no se usa; la publicación `reparto-updates` se deja hasta que nadie tenga la 2.
+
+## El correo que abre la app
+
+- El App Link se verifica con `gestoria24.com/.well-known/assetlinks.json` (ADR 0252), que lleva la huella de la llave del APK. La versión de prueba no reclama `gestoria24.com`; para probar el correo en ella, compila con `--dart-define=PREVIEW_SITE=` y el sitio de ensayo que sirva esa página y su `assetlinks.json`.
 - Al probar en celulares reales: tocar el botón del correo en Gmail y en el correo de Samsung o Xiaomi, con la app cerrada y abierta; un enlace de otra cuenta con la sesión abierta (debe preguntar); y la letra grande del sistema en «Cobrar» a 360 de ancho con el teclado abierto.
-- Las letras (Geist, Geist Mono e Instrument Serif, licencia OFL) van dentro del APK. Las imágenes de Sofi están en `assets/` (`sofi-moto.webp` y `sofi-triste.webp` animadas, quietas si el celular reduce el movimiento).
-
-## Actualizaciones por aire
-
-Lo que es solo JavaScript (pantallas, textos, lógica) llega solo: la app lo baja al abrirse y lo usa la próxima vez que se abre, nunca a media entrega. El repartidor no toca nada. Lo nativo (permisos, módulos, plugins) sigue con un APK nuevo y «Actualizar».
-
-Cómo funciona: cada actualización va firmada con tu llave y se guarda en la publicación **reparto-updates** del repositorio en GitHub. Cuando el repartidor abre la app, la API le dice si hay algo nuevo y el celular lo baja de GitHub. El APK trae `updates-certificate.pem` y rechaza lo que no esté firmado con tu llave. Solo recibe JavaScript hecho para su misma base nativa (la huella de lo nativo, `runtimeVersion`, sin el número de versión). Si una actualización no arranca, la app vuelve sola a la anterior. Si GitHub no responde, abre con lo que tiene.
-
-### Preparar una vez
-
-1. La llave ya está creada: la privada es el secreto `REPARTO_UPDATES_PRIVATE_KEY` del entorno `android-distribution`, y la copia está en `Documents\gestoria-llaves-actualizaciones\` del equipo del dueño. Guárdala en tu copia cifrada junto a la del APK y borra ese archivo suelto. Si se pierde, se hace otra con openssl (abajo) y se publica un APK nuevo con el certificado nuevo: los celulares con el anterior ya no aceptarán actualizaciones hasta instalarlo.
-   ```sh
-   openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 10950 -keyout updates-private-key.pem -out updates-certificate.pem -subj "/CN=gestorIA Reparto actualizaciones/O=SALLCA GROUP E.I.R.L." -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=critical,codeSigning" -addext "basicConstraints=critical,CA:FALSE"
-   ```
-2. Los APK desde la versión 2 traen las actualizaciones por aire. La versión 1 no: se pasa a la 2 una vez con «Actualizar».
-
-No hay que guardar nada más: GitHub sube a su propio repositorio.
-
-### Publicar una actualización
-
-1. Une el cambio a `main` y espera su despliegue.
-2. En Actions abre **APK de prueba de Reparto**, elige `main` y marca **Publicar por aire el JavaScript de main**. Corre el recorrido del emulador y, al aprobar el entorno, exporta, firma y sube a **reparto-updates**. Esa publicación no se toca a mano.
-3. Si la huella nativa de `main` no es la del APK que hoy se ofrece en `/android`, se detiene sin subir nada y dice que hace falta un APK nuevo. Publica primero ese APK (pasos de arriba) y después la actualización.
-4. La pantalla de entrada y «Yo» dicen «Versión 2.1.0 · 30 nov.»: así se sabe qué corre cada celular. «Yo» dice además cuál es la última publicada, la baja y ofrece «Reiniciar».
-
-Antes de cada publicación sube el número en `app-version.json` (mayor.menor.fix): el menor para mejoras y el fix para correcciones; el mayor cambia solo con un APK nuevo y coincide con su número. Sin un número mayor que el publicado, la publicación se detiene.
+- Las letras (Geist, Geist Mono e Instrument Serif, licencia OFL) y las imágenes de Sofi van dentro del APK.
 
 ## Google Play
 
@@ -58,13 +54,12 @@ La cuenta es **personal**, a nombre del dueño («Grupo Sallca», `darvin.2c@gma
 
 ### Qué cambia en la versión de Play
 
-La arma el mismo código con `EXPO_PUBLIC_DISTRIBUTION=play` (`app.config.ts`; lo prueba `app-config.test.ts`):
+La arma el mismo código con `--flavor play` (`android/app/build.gradle.kts`):
 
 - **Sin ubicación «todo el tiempo»** (`ACCESS_BACKGROUND_LOCATION`). Compartir sigue con la pantalla apagada por el servicio en primer plano, que se enciende con la app abierta al tocar «Salí» y muestra su aviso fijo. La hoja «Para seguir con el celular en el bolsillo» no aparece. Si Android corta el servicio, el aviso de «Ubicación en tu celular» sigue ayudando.
-- **Sin instalar APK ni actualizaciones por aire**: se actualiza solo desde Play. «Yo» no ofrece «Actualizar».
-- **Sin micrófono ni dibujar sobre otras apps**, que Play pide justificar.
+- **Sin instalar APK**: se actualiza solo desde Play. «Yo» no ofrece «Actualizar».
 
-El APK de `gestoria24.com/android` no cambia: los mismos permisos, la misma huella nativa y sus actualizaciones por aire.
+El APK de `gestoria24.com/android` sí lleva esos dos permisos.
 
 ### Armar el AAB
 

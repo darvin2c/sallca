@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -159,9 +160,10 @@ class Phone(private val activity: Activity, messenger: BinaryMessenger) {
         }
 
     private fun battery(): Double {
-        val level =
-            activity.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        return if (level in 0..100) level / 100.0 else -1.0
+        val now = activity.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = now?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = now?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        return if (level >= 0 && scale > 0) level / scale.toDouble() else -1.0
     }
 
     /* ---------------------------------------------------------------- avisos */

@@ -96,8 +96,10 @@ class _AskHostState extends State<AskHost> {
 
 /// Antes de que Android pregunte por la ubicación: quién la ve y cuándo.
 class _Location extends StatelessWidget {
-  const _Location(this.names);
-  final String names;
+  const _Location(this.whoCan);
+
+  /// «Calzados Rosa puede» (`day.dart`).
+  final String whoCan;
   @override
   Widget build(BuildContext context) {
     final muted = Palette.of(context).muted;
@@ -109,7 +111,7 @@ class _Location extends StatelessWidget {
         const Align(alignment: Alignment.centerLeft, child: SofiFace(Sofi.attentive, width: 68, height: 68)),
         const BrandTitle('Tu ubicación, solo ', 'durante el reparto'),
         T(
-          'Mientras llevas sus pedidos, ${names.isEmpty ? 'la tienda' : names} puede ver tu ubicación. Así no te llama para preguntar por dónde vas.',
+          'Mientras llevas sus pedidos, ${whoCan.isEmpty ? 'la tienda puede' : whoCan} ver tu ubicación. Así no te llama para preguntar por dónde vas.',
           color: muted,
         ),
         const Note('Solo desde «Salí» hasta tu última entrega.', icon: Glyph.ok),

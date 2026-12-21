@@ -13,6 +13,12 @@ import 'phone.dart';
 class Gps {
   StreamSubscription<Position>? _points;
 
+  /// Sin los servicios de Google: solo lo que da Android.
+  bool _plain = false;
+
+  /// Cambia al empezar o parar: un reintento que venía en camino ya no enciende nada.
+  int _round = 0;
+
   bool get running => _points != null;
 
   Future<LocationPermission> permission() => Geolocator.checkPermission();
@@ -20,8 +26,12 @@ class Gps {
   /// La primera vez pide la ubicación con la app en uso; si ya la tiene, «todo el tiempo».
   Future<LocationPermission> ask() => Geolocator.requestPermission();
 
+  /// Sin Google, para que su pregunta de «Precisión de la ubicación» salga una sola vez ([start]).
   Future<Position> current({required bool low}) => Geolocator.getCurrentPosition(
-    locationSettings: LocationSettings(accuracy: low ? LocationAccuracy.medium : LocationAccuracy.high),
+    locationSettings: AndroidSettings(
+      accuracy: low ? LocationAccuracy.medium : LocationAccuracy.high,
+      forceLocationManager: true,
+    ),
   );
 
   Future<void> start({
@@ -30,15 +40,23 @@ class Gps {
     required void Function(Position) onPoint,
   }) async {
     await stop();
+    final round = _round;
     late final StreamSubscription<Position> mine;
-    void ended() {
-      if (_points == mine) _points = null;
+    Future<void> ended() async {
+      if (_points != mine) return;
+      _points = null;
+      // Dijo que no a la «Precisión de la ubicación» de Google: con el GPS basta para compartir.
+      if (_plain || !await Geolocator.isLocationServiceEnabled() || !_granted(await permission())) return;
+      if (round != _round) return;
+      _plain = true;
+      await start(low: low, names: names, onPoint: onPoint);
     }
 
     mine = Geolocator.getPositionStream(
       locationSettings: AndroidSettings(
         accuracy: low ? LocationAccuracy.medium : LocationAccuracy.high,
         distanceFilter: 50,
+        forceLocationManager: _plain,
         intervalDuration: Duration(seconds: low ? 120 : 30),
         foregroundNotificationConfig: ForegroundNotificationConfig(
           notificationTitle: 'Compartes tu ubicación con $names',
@@ -54,6 +72,7 @@ class Gps {
   }
 
   Future<void> stop() async {
+    _round++;
     final old = _points;
     _points = null;
     await old?.cancel();

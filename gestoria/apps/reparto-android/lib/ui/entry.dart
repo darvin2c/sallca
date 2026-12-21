@@ -353,7 +353,14 @@ class _EntryState extends State<Entry> {
           ],
         );
       default:
-        return _form(p, toLogin);
+        // Desde registrarse o recuperar, «Atrás» vuelve a la entrada en vez de cerrar la app.
+        return PopScope(
+          canPop: _mode == _Mode.login,
+          onPopInvokedWithResult: (left, _) {
+            if (!left) _go(_Mode.login);
+          },
+          child: _form(p, toLogin),
+        );
     }
   }
 
