@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import {
   accountCopy,
   appointment,
@@ -9,8 +10,9 @@ import {
   storeAgent,
   storeDeliveryMethod,
   storefrontCartOrder,
+  storeMember,
 } from "@gestoria/db"
-import { and, desc, eq, gt, sql } from "drizzle-orm"
+import { and, desc, eq, gt, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import { STOREFRONT_ACTOR } from "./agent.js"
 import {
@@ -53,6 +55,34 @@ export async function openWeekdaysIn(db: Db, storeId: string): Promise<number[]>
     .from(storeAgent)
     .where(eq(storeAgent.storeId, storeId))
   return agent?.teamHours?.days ?? []
+}
+
+/** Citas futuras sin atender que una misma clienta (celular, chat o carrito) puede tener por la vitrina. */
+export const MAX_OPEN_CLIENT_BOOKINGS = 2
+/** Citas que la vitrina crea por tienda en la ventana corta; aparte del tope de los pedidos. */
+export const MAX_STORE_BOOKINGS = 30
+export const STORE_BOOKINGS_WINDOW_MS = 10 * 60_000
+
+/**
+ * El id que la vitrina ve de una persona del equipo: opaco y propio de cada tienda, nunca el de su
+ * cuenta. Es un hash con la tienda como sal; la ruta de agendar lo traduce (`staffOfOpaque`).
+ */
+export const opaqueStaffId = (storeId: string, userId: string) =>
+  createHash("sha256").update(`vitrina-equipo:${storeId}:${userId}`).digest("hex").slice(0, 24)
+
+/** El id de cuenta de quien la vitrina eligió; nulo si no es del equipo («Cualquiera»). */
+async function staffOfOpaque(tx: Db, storeId: string, opaque: string | null | undefined) {
+  if (!opaque || opaque === "any") return null
+  const members = await tx
+    .select({ userId: storeMember.userId })
+    .from(storeMember)
+    .where(eq(storeMember.storeId, storeId))
+  const found = members.find((m) => opaqueStaffId(storeId, m.userId) === opaque)
+  if (!found)
+    throw new StoreError(409, "STAFF", "Esa persona ya no atiende ese servicio. Elige otra.", {
+      staffUserId: "Elige a quien atiende",
+    })
+  return found.userId
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? ""
@@ -124,7 +154,10 @@ export async function bookingIn(db: Db, storeId: string, photos: Map<string, unk
         // Si la tienda asigna, la clienta no elige y no se le dice quiénes son.
         staff:
           staffChoice === "client"
-            ? (byService.get(row.id) ?? []).map((m) => ({ id: m.userId, name: firstName(m.name) }))
+            ? (byService.get(row.id) ?? []).map((m) => ({
+                id: opaqueStaffId(storeId, m.userId),
+                name: firstName(m.name),
+              }))
             : [],
       },
     ]
@@ -171,7 +204,13 @@ export async function publicAvailability(
 ) {
   const storeId = await storeOfLink(ownerDb, link)
   await webService(ownerDb, storeId, query.productId)
-  const free = await freeSlotsIn(ownerDb, storeId, query, { audience: "client", now })
+  const staff = await staffOfOpaque(ownerDb, storeId, query.staff)
+  const free = await freeSlotsIn(
+    ownerDb,
+    storeId,
+    { ...query, staff: staff ?? undefined },
+    { audience: "client", now },
+  )
   const open = await openWeekdaysIn(ownerDb, storeId)
   const shown = free.staffChoice === "client"
   return {
@@ -188,7 +227,12 @@ export async function publicAvailability(
       slots: day.slots.map((slot) => ({
         startsAt: slot.startsAt,
         endsAt: slot.endsAt,
-        staff: shown ? slot.staff.map((m) => ({ id: m.userId, name: firstName(m.name) })) : [],
+        staff: shown
+          ? slot.staff.map((m) => ({
+              id: opaqueStaffId(storeId, m.userId),
+              name: firstName(m.name),
+            }))
+          : [],
       })),
     })),
   }
@@ -242,17 +286,70 @@ export async function bookFromCart(
         })
     }
     // Repetir el envío (doble toque) devuelve la misma cita; esa clave nunca abre la de otra clienta.
-    const [again] = await tx
-      .select({ orderId: saleOrder.id, own: storefrontCartOrder.orderId })
+    const [found] = await tx
+      .select({
+        orderId: saleOrder.id,
+        own: storefrontCartOrder.orderId,
+        state: saleOrder.state,
+      })
       .from(saleOrder)
       .leftJoin(
         storefrontCartOrder,
         and(eq(storefrontCartOrder.orderId, saleOrder.id), eq(storefrontCartOrder.cartId, cart.id)),
       )
       .where(and(eq(saleOrder.storeId, storeId), eq(saleOrder.clientKey, input.clientKey)))
-    if (again && !again.own)
+    if (found && !found.own)
       throw new StoreError(409, "CART_CHANGED", "Vuelve a elegir la hora para agendar.")
+    // Una cita anulada cuenta como inexistente: se agenda otra (`bookIn` le da su propia clave).
+    const again = found?.state === "cancelled" ? undefined : found
     if (!again) {
+      const digits = phoneNumber.replace(/\D/g, "")
+      // Las citas futuras sin atender de esta clienta (su carrito, su chat o su celular).
+      const [mine] = await tx
+        .select({ n: sql<number>`count(distinct ${saleOrder.id})::int` })
+        .from(saleOrder)
+        .innerJoin(appointment, eq(appointment.orderId, saleOrder.id))
+        .leftJoin(storefrontCartOrder, eq(storefrontCartOrder.orderId, saleOrder.id))
+        .where(
+          and(
+            eq(saleOrder.storeId, storeId),
+            eq(saleOrder.createdBy, STOREFRONT_ACTOR),
+            eq(saleOrder.kind, "service"),
+            eq(appointment.state, "scheduled"),
+            gt(appointment.startsAt, now),
+            or(
+              eq(storefrontCartOrder.cartId, cart.id),
+              cart.conversationId ? eq(saleOrder.conversationId, cart.conversationId) : undefined,
+              digits.length >= 6
+                ? sql`regexp_replace(${saleOrder.customerPhone}, '[^0-9]', '', 'g') = ${digits}`
+                : undefined,
+            ),
+          ),
+        )
+      if (mine!.n >= MAX_OPEN_CLIENT_BOOKINGS)
+        throw new StoreError(
+          429,
+          "TOO_MANY_BOOKINGS",
+          `Ya tienes ${MAX_OPEN_CLIENT_BOOKINGS} citas por atender en esta tienda. Escríbele para cambiar una, o agenda otra cuando pase alguna.`,
+        )
+      // La tienda entera: lo que la vitrina agendó hace poco, aparte del tope de los pedidos.
+      const [recent] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(saleOrder)
+        .where(
+          and(
+            eq(saleOrder.storeId, storeId),
+            eq(saleOrder.createdBy, STOREFRONT_ACTOR),
+            eq(saleOrder.kind, "service"),
+            gt(saleOrder.createdAt, new Date(now.getTime() - STORE_BOOKINGS_WINDOW_MS)),
+          ),
+        )
+      if (recent!.n >= MAX_STORE_BOOKINGS)
+        throw new StoreError(
+          429,
+          "TOO_MANY",
+          "La tienda recibió muchas citas en pocos minutos. Prueba en un rato o escríbele para reservar.",
+        )
       // Cada cita por pagar separa una hora: con demasiadas a la vez, se frena.
       const [open] = await tx
         .select({ n: sql<number>`count(*)::int` })
@@ -288,7 +385,7 @@ export async function bookFromCart(
         bookInput.parse({
           productId: input.productId,
           startsAt: input.startsAt,
-          staffUserId: input.staffUserId,
+          staffUserId: await staffOfOpaque(tx, storeId, input.staffUserId),
           customerName: name,
           customerPhone: phoneNumber || null,
           channel: "other",

@@ -12,6 +12,7 @@ import {
   appointment,
   type Db,
   enterStore,
+  orderPayment,
   product,
   productVariant,
   saleOrder,
@@ -353,6 +354,82 @@ describe("la base de los servicios", () => {
         }),
       ),
     ).rejects.toThrow()
+  })
+
+  it("Sofi no devuelve a «por pagar» una venta de servicio por salir ni una con pago confirmado", async () => {
+    const asSofi = <T>(fn: (tx: Db) => Promise<T>) =>
+      withPerson(db.appDb, { userId: "agente:sofi", email: "sofi@agent.test", storeId: salon }, fn)
+    const sale = async (extra: Record<string, unknown>) => {
+      const [row] = await db.ownerDb
+        .insert(saleOrder)
+        .values({ ...aServiceSale(salon, "agente:sofi"), ...extra })
+        .returning({ id: saleOrder.id })
+      return row!.id
+    }
+    const toPay = (id: string) =>
+      asSofi((tx) => tx.update(saleOrder).set({ state: "to_pay" }).where(eq(saleOrder.id, id)))
+    // Se cobra en el local, sin adelanto: nace «por salir» y nada se debe.
+    const atStore = await sale({})
+    await expect(toPay(atStore)).rejects.toThrow()
+    // Con adelanto ya pagado (por salir): tampoco vuelve a «por pagar».
+    const paid = await sale({ advanceCents: 2000 })
+    await db.ownerDb.insert(orderPayment).values({
+      storeId: salon,
+      orderId: paid,
+      kind: "proof",
+      status: "confirmed",
+      amountCents: 2000,
+      methodName: "Yape",
+      methodType: "68",
+      createdBy: ana.userId,
+      reviewedBy: ana.userId,
+      reviewedAt: new Date(),
+    })
+    await expect(toPay(paid)).rejects.toThrow()
+    // Anularla sí puede.
+    const cancelled = await asSofi((tx) =>
+      tx
+        .update(saleOrder)
+        .set({ state: "cancelled", cancelReason: "La clienta avisó" })
+        .where(eq(saleOrder.id, paid))
+        .returning({ id: saleOrder.id }),
+    )
+    expect(cancelled).toHaveLength(1)
+    // Un adelanto sin pagar sigue por pagar.
+    const waiting = await sale({ state: "to_pay", advanceCents: 2000 })
+    const held = await asSofi((tx) =>
+      tx
+        .update(saleOrder)
+        .set({ state: "to_pay", updatedAt: new Date() })
+        .where(eq(saleOrder.id, waiting))
+        .returning({ id: saleOrder.id }),
+    )
+    expect(held).toHaveLength(1)
+  })
+
+  it("al adelantar una cita por pagar, Sofi acorta su reserva pero nunca la alarga", async () => {
+    const asSofi = <T>(fn: (tx: Db) => Promise<T>) =>
+      withPerson(db.appDb, { userId: "agente:sofi", email: "sofi@agent.test", storeId: salon }, fn)
+    const until = new Date(Date.now() + 6 * 3_600_000)
+    const [row] = await db.ownerDb
+      .insert(saleOrder)
+      .values({
+        ...aServiceSale(salon, "agente:sofi"),
+        state: "to_pay",
+        advanceCents: 2000,
+        heldUntil: until,
+      })
+      .returning({ id: saleOrder.id })
+    const hold = (at: Date) =>
+      asSofi((tx) =>
+        tx
+          .update(saleOrder)
+          .set({ heldUntil: at })
+          .where(eq(saleOrder.id, row!.id))
+          .returning({ id: saleOrder.id }),
+      )
+    expect(await hold(new Date(until.getTime() - 3_600_000))).toHaveLength(1)
+    await expect(hold(new Date(until.getTime() + 3_600_000))).rejects.toThrow()
   })
 
   it("quien tiene citas por atender no sale del equipo, hasta pasarlas a otra persona", async () => {

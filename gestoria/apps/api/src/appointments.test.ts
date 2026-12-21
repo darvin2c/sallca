@@ -20,6 +20,7 @@ import { eq } from "drizzle-orm"
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from "jose"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { createApp } from "./app.js"
+import { translated } from "./appointments.js"
 import { cancelExpiredIn, prepareDueIn } from "./automations.js"
 import { memoryBuckets } from "./files.js"
 import { addDays, dayIn } from "./time.js"
@@ -503,5 +504,139 @@ describe("el catálogo de una tienda de servicios", () => {
       staff: ["u-mario"],
       places: ["local", "online"],
     })
+  })
+})
+
+describe("lo que corrigió la revisión", () => {
+  const productsStore = randomUUID()
+  const bookAt = async (date: string, index: number, extra: Json = {}) => {
+    const slots = await slotsOf(date, "u-mario")
+    const booked = await call("lucia", "POST", `${base}/appointments`, {
+      productId: ids.corte,
+      startsAt: slots[index]!.startsAt,
+      staffUserId: "u-mario",
+      customerName: "Clienta de prueba",
+      customerPhone: "+51 987 111 222",
+      channel: "whatsapp",
+      paymentMethodId: ids.efectivo,
+      ...extra,
+    })
+    expect(booked.status, JSON.stringify(booked.json)).toBe(201)
+    return booked.json.appointment as Json
+  }
+
+  beforeAll(async () => {
+    await call("rosa", "PATCH", `${base}/schedule`, { payTiming: "at_store" })
+  })
+
+  it("«Entregado» no cierra una venta de servicio: solo «Atendida»", async () => {
+    const a = await bookAt(addDays(day, 3), 0)
+    expect(a.orderState).toBe("to_ship")
+    const delivered = await call("lucia", "POST", `${base}/orders/${a.orderId}/delivered`, {})
+    expect(delivered.status).toBe(409)
+    expect(delivered.json.error.code).toBe("SERVICE_ORDER")
+    for (const route of ["shipped", "packed"]) {
+      const response = await call("lucia", "POST", `${base}/orders/${a.orderId}/${route}`, {})
+      expect(response.status, route).toBe(409)
+    }
+    const [order] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, a.orderId))
+    expect(order!.state).toBe("to_ship")
+  })
+
+  it("«Atendida» no se marca antes de la hora, salvo que la persona ya haya llegado", async () => {
+    const a = await bookAt(addDays(day, 3), 1)
+    const early = await call("lucia", "POST", `${base}/appointments/${a.id}/attended`, {})
+    expect(early.status).toBe(409)
+    expect(early.json.error.code).toBe("TOO_EARLY")
+    expect(early.json.error.message).toContain("Todavía no es la hora")
+    await call("lucia", "POST", `${base}/appointments/${a.id}/arrived`)
+    const done = await call("lucia", "POST", `${base}/appointments/${a.id}/attended`, {
+      collectedCents: 4000,
+      payments: [{ methodId: ids.efectivo, amountCents: 4000 }],
+    })
+    expect(done.status, JSON.stringify(done.json)).toBe(200)
+    expect(done.json.appointment.state).toBe("attended")
+  })
+
+  it("un servicio a domicilio se agenda sin dirección, y sin lugar va al local si lo tiene", async () => {
+    const made = async (name: string, places: string[]) => {
+      const response = await call("rosa", "POST", `${base}/services`, {
+        name,
+        listPriceCents: 5000,
+        durationMinutes: 60,
+        places,
+      })
+      expect(response.status, JSON.stringify(response.json)).toBe(201)
+      return response.json.id as string
+    }
+    const homeOnly = await made("Masaje a domicilio", ["home"])
+    const both = await made("Manicure", ["home", "local"])
+    for (const [productId, place, index] of [
+      [homeOnly, "home", 2],
+      [both, "local", 3],
+    ] as const) {
+      const slots = await slotsOf(addDays(day, 3), "u-mario")
+      const booked = await call("lucia", "POST", `${base}/appointments`, {
+        productId,
+        startsAt: slots[index]!.startsAt,
+        staffUserId: "u-mario",
+        customerName: "Clienta de prueba",
+        customerPhone: "+51 987 111 222",
+        channel: "whatsapp",
+        paymentMethodId: ids.efectivo,
+      })
+      expect(booked.status, JSON.stringify(booked.json)).toBe(201)
+      const [row] = await db.ownerDb
+        .select()
+        .from(appointment)
+        .where(eq(appointment.id, booked.json.appointment.id))
+      expect(row!.place).toBe(place)
+    }
+  })
+
+  it("«Cuándo te pagan» es de las tiendas de servicios: una de productos lo rechaza", async () => {
+    await db.ownerDb
+      .insert(store)
+      .values({ id: productsStore, name: "Calzados", currency: "PEN", createdBy: "u-rosa" })
+    await db.ownerDb
+      .insert(storeMember)
+      .values({ storeId: productsStore, userId: "u-rosa", role: "owner" })
+    const response = await call("rosa", "PATCH", `/api/stores/${productsStore}/schedule`, {
+      payTiming: "upfront",
+    })
+    expect(response.status).toBe(409)
+    expect(response.json.error.code).toBe("NOT_SERVICES")
+    const [after] = await db.ownerDb.select().from(store).where(eq(store.id, productsStore))
+    expect(after!.payTiming).toBe("at_store")
+  })
+
+  it("un deadlock (40P01) se dice como «otra persona cambió esta cita», no como un cruce", () => {
+    let said: { message?: string; code?: string } = {}
+    try {
+      translated({ cause: { code: "40P01" } })
+    } catch (error) {
+      said = error as typeof said
+    }
+    expect(said.code).toBe("APPOINTMENT_BUSY")
+    expect(said.message).toBe("Otra persona cambió esta cita al mismo tiempo; vuelve a intentarlo.")
+    expect(said.message).not.toContain("ya tiene una cita")
+  })
+
+  it("cambiar la hora y anular a la vez no se traban: siempre la venta primero", async () => {
+    for (let i = 0; i < 4; i++) {
+      const a = await bookAt(addDays(day, 4), i)
+      const slots = await slotsOf(addDays(day, 5), "u-mario")
+      const [moved, cancelled] = await Promise.all([
+        call("lucia", "POST", `${base}/appointments/${a.id}/move`, {
+          startsAt: slots[i]!.startsAt,
+        }),
+        call("lucia", "POST", `${base}/appointments/${a.id}/cancel`, { reason: "Prueba" }),
+      ])
+      for (const r of [moved, cancelled]) {
+        expect([200, 409]).toContain(r.status)
+        expect(JSON.stringify(r.json)).not.toContain("ya tiene una cita")
+      }
+      expect(cancelled.status === 200 || moved.status === 200).toBe(true)
+    }
   })
 })

@@ -23,6 +23,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { createApp } from "./app.js"
 import { memoryBuckets } from "./files.js"
 import { defaultLinkAdapters } from "./payment-link.js"
+import {
+  MAX_OPEN_CLIENT_BOOKINGS,
+  MAX_STORE_BOOKINGS,
+  opaqueStaffId,
+} from "./storefront-booking.js"
 import { storeChatUrl } from "./storefront-chat.js"
 import { addDays, dayIn } from "./time.js"
 
@@ -176,7 +181,7 @@ describe("lo que publica la tienda de servicios", () => {
       priceCents: 4000,
       places: ["local"],
       advanceCents: 0,
-      staff: [{ id: "u-rosa", name: "Rosa" }],
+      staff: [{ id: opaqueStaffId(storeId, "u-rosa"), name: "Rosa" }],
     })
     expect(JSON.stringify(booking)).not.toContain("startsAt")
   })
@@ -194,7 +199,7 @@ describe("las horas libres de la clienta", () => {
     expect(response.status).toBe(200)
     const [today] = response.json.days as Json[]
     expect(today.slots).toHaveLength(9)
-    expect(today.slots[0].staff).toEqual([{ id: "u-rosa", name: "Rosa" }])
+    expect(today.slots[0].staff).toEqual([{ id: opaqueStaffId(storeId, "u-rosa"), name: "Rosa" }])
     const raw = await app.request(
       `${SERVER}/public/stores/salonrosa/availability?productId=${ids.corte}&from=${day}`,
     )
@@ -433,5 +438,108 @@ describe("quien llega desde su chat de WhatsApp", () => {
       "x".repeat(43),
     )
     expect(wrong.status).toBe(401)
+  })
+})
+
+describe("la vitrina no expone cuentas ni deja llenar la agenda", () => {
+  const slotsOn = async (date: string) => (await free(date)).json.days[0].slots as Json[]
+  const as = (phone: string, startsAt: string, extra: Json = {}) => ({
+    productId: ids.corte,
+    startsAt,
+    customerName: "Clienta de prueba",
+    customerPhone: phone,
+    clientKey: randomUUID(),
+    ...extra,
+  })
+
+  it("la vitrina y las horas libres traen un id opaco, nunca el de la cuenta, y agendar lo traduce", async () => {
+    const page = (await call("GET", "/storefront/salonrosa", undefined, "")).json
+    const slots = (await free()).json
+    for (const text of [JSON.stringify(page.booking), JSON.stringify(slots)]) {
+      expect(text).not.toContain("u-rosa")
+      expect(text).toContain(opaqueStaffId(storeId, "u-rosa"))
+    }
+    const opaque = opaqueStaffId(storeId, "u-rosa")
+    // Pedir las horas de esa persona con su id opaco funciona; con el de la cuenta, no.
+    expect((await free(day, ids.corte, opaque)).status).toBe(200)
+    expect((await free(day, ids.corte, "u-rosa")).status).toBe(409)
+    const open = (await slotsOn(addDays(day, 2))).at(-1)!
+    const cart = await newCart()
+    const raw = await book(cart, as("955000001", open.startsAt, { staffUserId: "u-rosa" }))
+    expect(raw.status).toBe(409)
+    const booked = await book(cart, as("955000001", open.startsAt, { staffUserId: opaque }))
+    expect(booked.status, JSON.stringify(booked.json)).toBe(201)
+    const [cita] = await db.ownerDb
+      .select()
+      .from(appointment)
+      .where(eq(appointment.id, booked.json.appointmentId))
+    expect(cita!.staffUserId).toBe("u-rosa")
+  })
+
+  it("una cita anulada cuenta como inexistente: repetir el envío agenda otra", async () => {
+    const [slot] = (await slotsOn(addDays(day, 3))).slice(-2)
+    const cart = await newCart()
+    const body = as("955000002", slot!.startsAt)
+    const first = await book(cart, body)
+    expect(first.status, JSON.stringify(first.json)).toBe(201)
+    const cancelled = await call(
+      "POST",
+      `${base}/appointments/${first.json.appointmentId}/cancel`,
+      {
+        reason: "La clienta avisó",
+        by: "customer",
+      },
+    )
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200)
+    const again = await book(cart, body)
+    expect(again.status, JSON.stringify(again.json)).toBe(201)
+    expect(again.json.appointmentId).not.toBe(first.json.appointmentId)
+    expect(again.json.created).toBe(true)
+  })
+
+  it("una clienta no suma más de dos citas por atender, aunque cambie de carrito", async () => {
+    const slots = await slotsOn(addDays(day, 4))
+    for (const i of [0, 1])
+      expect((await book(await newCart(), as("955000003", slots[i]!.startsAt))).status).toBe(201)
+    expect(MAX_OPEN_CLIENT_BOOKINGS).toBe(2)
+    const third = await book(await newCart(), as("955000003", slots[2]!.startsAt))
+    expect(third.status).toBe(429)
+    expect(third.json.error.code).toBe("TOO_MANY_BOOKINGS")
+    expect(third.json.error.message).toContain("Ya tienes 2 citas por atender")
+    // Otra clienta sí puede.
+    expect((await book(await newCart(), as("955000004", slots[2]!.startsAt))).status).toBe(201)
+    // Y quien ya fue atendida (o anulada) libera su lugar.
+    const mine = await db.ownerDb
+      .select({ id: appointment.id, orderId: appointment.orderId })
+      .from(appointment)
+      .innerJoin(saleOrder, eq(saleOrder.id, appointment.orderId))
+      .where(eq(saleOrder.customerPhone, "955000003"))
+    await call("POST", `${base}/appointments/${mine[0]!.id}/cancel`, { reason: "No puede" })
+    expect((await book(await newCart(), as("955000003", slots[3]!.startsAt))).status).toBe(201)
+  })
+
+  it("la tienda tiene su tope de citas de la vitrina en poco tiempo, aparte del de los pedidos", async () => {
+    const already = (
+      await db.ownerDb
+        .select({ id: saleOrder.id })
+        .from(saleOrder)
+        .where(eq(saleOrder.createdBy, "agente:vitrina"))
+    ).length
+    let made = already
+    let blocked: Json | null = null
+    for (let d = 5; d < 14 && !blocked; d++) {
+      for (const slot of await slotsOn(addDays(day, d))) {
+        const phone = `95510${String(made).padStart(4, "0")}`
+        const result = await book(await newCart(), as(phone, slot.startsAt))
+        if (result.status === 429) {
+          blocked = result.json
+          break
+        }
+        expect(result.status, JSON.stringify(result.json)).toBe(201)
+        made++
+      }
+    }
+    expect(blocked?.error.message).toContain("muchas citas en pocos minutos")
+    expect(made).toBe(MAX_STORE_BOOKINGS)
   })
 })

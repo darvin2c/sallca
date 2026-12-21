@@ -1093,6 +1093,13 @@
       "when": 1797876181632,
       "tag": "0171_recordatorios_y_otra_hora",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1797962581632,
+      "tag": "0172_sofi_no_reabre_una_cita_pagada",
+      "breakpoints": true
     }
   ]
 }

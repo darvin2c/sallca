@@ -46,6 +46,8 @@ export function registerStorefrontCartRoutes<E extends Env>(
   // Cada pedido separa stock: pedir tiene su propio tope.
   const ordersByCart = createRateLimit({ max: 10, windowMs: 10 * MINUTE })
   const ordersByStore = createRateLimit({ max: 120, windowMs: 10 * MINUTE })
+  // Las citas llevan el suyo: llenar la agenda no deja sin comprar a quien pide productos.
+  const bookingsByStore = createRateLimit({ max: 60, windowMs: 10 * MINUTE })
 
   const hold = (...allowed: boolean[]) => {
     if (allowed.includes(false))
@@ -137,7 +139,7 @@ export function registerStorefrontCartRoutes<E extends Env>(
     const chat = cartId === CHAT_CART
     if (!LINK.test(link) || !(chat || UUID.test(cartId)))
       throw new StoreError(404, "NOT_FOUND", "No encontramos esa cita.")
-    hold(ordersByCart.hit(chat ? hashOf(key) : cartId), ordersByStore.hit(link))
+    hold(ordersByCart.hit(chat ? hashOf(key) : cartId), bookingsByStore.hit(link))
     const result = await bookFromCart(deps, link, cartId, key, input)
     return c.json(result, result.created ? 201 : 200)
   })

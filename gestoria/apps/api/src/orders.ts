@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto"
 import {
-  accountCopy,
   type AppointmentCanceller,
+  accountCopy,
   appointment,
   argosBrief,
   conversation,
@@ -4070,11 +4070,19 @@ export async function markDeliveredIn(
   input: Omit<z.infer<typeof deliverInput>, "notify"> & { notify?: boolean },
   voucher: { photo: Uint8Array; type: PhotoType } | null,
   files: Storage | null,
-  { notify = true }: { notify?: boolean } = {},
+  {
+    notify = true,
+    attending = false,
+  }: {
+    notify?: boolean
+    /** Solo «Atendida» (`markAttended`) cierra la venta de un servicio; ninguna entrega lo hace. */
+    attending?: boolean
+  } = {},
 ) {
   {
     const order = await lockOrder(tx, storeId, orderId)
     notForTest(order)
+    if (!attending) notForService(order)
     if (order.state !== "to_ship" && order.state !== "on_the_way") throw stateError(order)
     const { dueCents, pendingCents } = await balanceIn(tx, order)
     const { currency } = await storeRow(tx, storeId)
@@ -5298,6 +5306,7 @@ export async function packOrder(appDb: Db, person: Person, storeId: string, orde
 export async function unpackOrder(appDb: Db, person: Person, storeId: string, orderId: string) {
   return inStore(appDb, person, storeId, "deliveries", async (tx) => {
     const order = await lockOrder(tx, storeId, orderId)
+    notForService(order)
     if (order.state !== "to_ship") throw stateError(order)
     if (!order.packedAt)
       throw new StoreError(

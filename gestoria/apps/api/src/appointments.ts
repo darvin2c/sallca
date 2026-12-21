@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import {
   type AppointmentCanceller,
   type AppointmentState,
@@ -503,13 +504,19 @@ const overlapError = () =>
   )
 
 /** Lo que la base rechaza al agendar, en claro: el cruce (también un empate de dos a la vez). */
-function translated(error: unknown): never {
+export function translated(error: unknown): never {
   const known = constraintError(error)
   if (known) throw known
   const code =
     (error as { code?: string }).code ?? (error as { cause?: { code?: string } }).cause?.code
   // 23P01: la exclusión de cruces. 40P01: dos cambios se esperaron entre sí y la base cortó uno.
-  if (code === "23P01" || code === "40P01") throw overlapError()
+  if (code === "23P01") throw overlapError()
+  if (code === "40P01")
+    throw new StoreError(
+      409,
+      "APPOINTMENT_BUSY",
+      "Otra persona cambió esta cita al mismo tiempo; vuelve a intentarlo.",
+    )
   throw error
 }
 
@@ -562,11 +569,14 @@ export async function bookIn(
     )
   if (input.clientKey) {
     const [again] = await tx
-      .select({ id: appointment.id })
+      .select({ id: appointment.id, orderId: saleOrder.id, state: saleOrder.state })
       .from(appointment)
       .innerJoin(saleOrder, eq(saleOrder.id, appointment.orderId))
       .where(and(eq(saleOrder.storeId, storeId), eq(saleOrder.clientKey, input.clientKey)))
-    if (again) return again.id
+    // Una cita anulada cuenta como inexistente: se agenda de nuevo, con otra clave (la suya queda
+    // en la anulada).
+    if (again && again.state !== "cancelled") return again.id
+    if (again) input = { ...input, clientKey: randomUUID() }
   }
   const shop = await storeRow(tx, storeId)
   const [config] = await tx
@@ -581,14 +591,12 @@ export async function bookIn(
   if (config?.sells !== "services")
     throw new StoreError(409, "NOT_SERVICES", "Esta tienda vende productos: no agenda citas")
   const service = await serviceIn(tx, storeId, input.productId)
-  const place = input.place ?? service.places[0]!
+  // «A domicilio» queda fuera por ahora: «Dónde se atiende» es solo un dato y nunca frena una cita.
+  // Sin lugar, el local si el servicio lo tiene; si no, el primero de su lista.
+  const place = input.place ?? (service.places.includes("local") ? "local" : service.places[0]!)
   if (!service.places.includes(place))
     throw new StoreError(409, "PLACE", "Ese servicio no se atiende en ese lugar", {
       place: "Elige uno de los lugares del servicio",
-    })
-  if (place === "home" && !input.address)
-    throw new StoreError(400, "VALIDATION_ERROR", "Escribe la dirección", {
-      address: "Escribe la dirección",
     })
   const start = new Date(input.startsAt)
   const end = new Date(start.getTime() + service.durationMinutes * MINUTE)
@@ -1040,6 +1048,18 @@ async function lockAppointment(tx: Db, storeId: string, appointmentId: string) {
   return row
 }
 
+/** Lee la cita sin bloquearla: para tomar primero la venta (el orden de bloqueo es venta, luego cita). */
+async function peekAppointment(tx: Db, storeId: string, appointmentId: string) {
+  if (!z.uuid().safeParse(appointmentId).success)
+    throw new StoreError(404, "NOT_FOUND", "Esa cita ya no está")
+  const [row] = await tx
+    .select()
+    .from(appointment)
+    .where(and(eq(appointment.id, appointmentId), eq(appointment.storeId, storeId)))
+  if (!row) throw new StoreError(404, "NOT_FOUND", "Esa cita ya no está")
+  return row
+}
+
 const stateWords: Record<AppointmentState, string> = {
   scheduled: "está por atender",
   attended: "ya fue atendida",
@@ -1095,12 +1115,13 @@ export async function moveIn(
       "OUTSIDE_HOURS",
       "Solo una persona del equipo agenda fuera de horario",
     )
-  const peek = await lockAppointment(tx, storeId, appointmentId)
+  // Siempre primero la venta, luego la cita (como anular): el mismo orden en todos los caminos.
+  const peek = await peekAppointment(tx, storeId, appointmentId)
+  const order = await lockOrder(tx, storeId, peek.orderId)
   const staffId = input.staffUserId ?? peek.staffUserId
   if (byAgent && staffId !== peek.staffUserId)
     throw new StoreError(409, "STAFF", "Pasarla a otra persona lo decide el equipo")
   await lockStaff(tx, storeId, [peek.staffUserId, staffId])
-  const order = await lockOrder(tx, storeId, peek.orderId)
   const row = await lockAppointment(tx, storeId, appointmentId)
   stale(row, input.version)
   mustBe(row, ["scheduled", "no_show"])
@@ -1188,6 +1209,8 @@ export async function cancelAppointmentIn(
   input: z.infer<typeof cancelAppointmentInput>,
   role: Parameters<typeof can>[0],
 ) {
+  const peek = await peekAppointment(tx, storeId, appointmentId)
+  await lockOrder(tx, storeId, peek.orderId)
   const row = await lockAppointment(tx, storeId, appointmentId)
   if (row.state === "cancelled")
     throw new StoreError(409, "APPOINTMENT_STATE", "La cita ya está anulada. Recarga para verla.")
@@ -1323,9 +1346,21 @@ export async function markAttended(
 ) {
   const parsed = attendInput.parse(input)
   return inStore(appDb, person, storeId, "sales.handle", async (tx) => {
+    const peek = await peekAppointment(tx, storeId, appointmentId)
+    await lockOrder(tx, storeId, peek.orderId)
     const row = await lockAppointment(tx, storeId, appointmentId)
     mustBe(row, ["scheduled"])
-    await markDeliveredIn(tx, person, storeId, row.orderId, parsed, null, null, { notify: false })
+    // Una cita que todavía no empieza no se atiende; si la persona llegó antes, sí.
+    if (now < row.startsAt && !row.arrivedAt)
+      throw new StoreError(
+        409,
+        "TOO_EARLY",
+        "Todavía no es la hora de la cita: «Atendida» se marca desde que empieza, o cuando la persona llega.",
+      )
+    await markDeliveredIn(tx, person, storeId, row.orderId, parsed, null, null, {
+      notify: false,
+      attending: true,
+    })
     await tx
       .update(appointment)
       .set({
@@ -1421,6 +1456,7 @@ export async function setScheduleSettings(
   return inStore(appDb, person, storeId, "settings", async (tx) => {
     const [before] = await tx
       .select({
+        sells: store.sells,
         payTiming: store.payTiming,
         advancePercent: store.advancePercent,
         staffChoice: store.staffChoice,
@@ -1428,6 +1464,12 @@ export async function setScheduleSettings(
       .from(store)
       .where(eq(store.id, storeId))
       .for("update")
+    if (before!.sells !== "services" && (input.payTiming || input.advancePercent !== undefined))
+      throw new StoreError(
+        409,
+        "NOT_SERVICES",
+        "«Cuándo te pagan» es de las tiendas de servicios: esta tienda vende productos.",
+      )
     const payTiming = input.payTiming ?? before!.payTiming
     const advancePercent =
       payTiming === "advance"
