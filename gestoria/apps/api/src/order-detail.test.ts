@@ -1273,6 +1273,10 @@ describe("la página del pedido y su cajón", () => {
     expect(wrong.json.text).toContain("No pudimos confirmar el pago")
     const move = await preview({ type: "reschedule", deliverOn: addDays(today, 3) })
     expect(move.json.text).toContain("ahora sale el")
+    // «Salió» en reparto propio: la pantalla manda la agencia y el número vacíos como null.
+    const out = await preview({ type: "shipped", agency: null, tracking: null })
+    expect(out.status).toBe(200)
+    expect(typeof out.json.text).toBe("string")
     // La vista previa no guarda nada.
     expect(pendingPayment(await detail(id)).id).toBe(payment.id)
   })
