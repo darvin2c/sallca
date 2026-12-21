@@ -32,6 +32,7 @@ import {
   saasBillingUrl,
   saasChargeIssuedEmail,
   saasOverdueEmail,
+  saasPlanCancelledEmail,
   saasPlanStartedEmail,
   saasRestrictedEmail,
   saasRestrictionSoonEmail,
@@ -109,6 +110,7 @@ const MAILS: Record<string, MailTemplate> = {
   ),
   "12-tu-prueba-termino": saasTrialEndedEmail(clinic, billing),
   "13-tu-plan-empezo-hoy": saasPlanStartedEmail(clinic, billing),
+  "13b-cancelaste-tu-plan": saasPlanCancelledEmail(clinic, billing, undefined, { lastCharge: true, owes: false }),
   "14-tienes-un-cargo-vencido": saasOverdueEmail({ clinic, lastDay: "sábado, 25 de octubre de 2026", amounts: ["US$ 49.00"], url: billing }),
   "15-tu-acceso-quedo-restringido": saasRestrictedEmail(clinic, billing),
   "16-tu-liquidacion": saasSettlementEmail({

@@ -2839,8 +2839,17 @@ const BASE_TOPICS: readonly HelpTopic[] = [
       "cuánto estamos pagando",
       "pagando por este programa",
       "este programa",
+      "cancelar el plan",
+      "cancelar la suscripción",
+      "dar de baja el plan",
+      "dejar de pagar",
     ],
     faqs: [
+      {
+        id: "cancelar-plan",
+        q: "¿Cómo cancelo el plan?",
+        a: "Quien es propietario o administrador abre Configuración › Plan y pagos y, al final, toca «Cancelar el plan» y lo confirma. Si estás en la prueba, no se cobra nada. Con el plan en curso, se cobra solo lo que tus agentes ya usaron este mes por encima del crédito, en un último cargo; no hay más cuotas. Lo que ya debías sigue pendiente. La clínica queda en solo lectura, sin perder ningún dato, y te llega la confirmación por correo. Para volver, eliges un plan en Plan y pagos.",
+      },
       {
         id: "pago-suscripcion",
         q: "¿Dónde pago la suscripción de odentIA?",

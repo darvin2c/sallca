@@ -324,6 +324,13 @@ describe("lo nuevo del acuerdo (ADR 0213)", () => {
     ).toBe("team.remove")
   })
 
+  it("cancelar el plan dice la cuenta y quién lo canceló", () => {
+    const canceled = (data: unknown) => ({ type: "account.canceled", timestamp: at, data })
+    expect(appEvent.safeParse(canceled({ account: "tienda-1", userId: "u-1" })).success).toBe(true)
+    expect(appEvent.safeParse(canceled({ account: "tienda-1" })).success).toBe(false)
+    expect(appEvent.safeParse(canceled({ account: " ", userId: "u-1" })).success).toBe(false)
+  })
+
   it("el equipo de una cuenta va entero, cada persona una vez y con un rol del acuerdo", () => {
     const team = (members: unknown, name: unknown = "Calzados Rosa") => ({
       type: "team.changed",
