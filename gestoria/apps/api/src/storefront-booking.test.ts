@@ -9,6 +9,8 @@ import { randomBytes, randomUUID } from "node:crypto"
 import {
   appointment,
   conversation,
+  product,
+  productVariant,
   saleOrder,
   store,
   storeAgent,
@@ -286,6 +288,46 @@ describe("agendar desde la vitrina", () => {
     // Esa hora ya no se ofrece.
     const after = (await free()).json.days[0].slots as Json[]
     expect(after.map((s) => s.startsAt)).not.toContain(startsAt)
+  })
+
+  it("a domicilio pide la dirección y la guarda; un lugar que el servicio no tiene se rechaza", async () => {
+    const [made] = await db.ownerDb
+      .insert(product)
+      .values({
+        storeId,
+        kind: "service",
+        name: "Manicure en casa",
+        listPriceCents: 6000,
+        durationMinutes: 60,
+        places: ["local", "home"],
+        webSlug: "manicure-en-casa",
+      })
+      .returning({ id: product.id })
+    await db.ownerDb
+      .insert(productVariant)
+      .values({ storeId, productId: made!.id, optionValues: [], sku: "MAN-1" })
+    const cart = await newCart()
+    const slots = (await free()).json.days[0].slots as Json[]
+    const body = {
+      productId: made!.id,
+      startsAt: slots.at(-1)!.startsAt,
+      customerName: "Paola Medina",
+      customerPhone: "987111008",
+      clientKey: randomUUID(),
+    }
+    const missing = await book(cart, { ...body, place: "home" })
+    expect(missing.status).toBe(400)
+    expect(missing.json.error.fields.address).toBeTruthy()
+    expect((await book(cart, { ...body, place: "online" })).status).toBe(409)
+    const done = await book(cart, { ...body, place: "home", address: "Av. Larco 345, Miraflores" })
+    expect(done.status, JSON.stringify(done.json)).toBe(201)
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.id, done.json.order.id))
+    expect(order!.address).toBe("Av. Larco 345, Miraflores")
+    // Deja la hora libre para las demás pruebas.
+    await db.ownerDb.delete(appointment).where(eq(appointment.orderId, order!.id))
   })
 
   it("la clave de otra clienta no abre su cita", async () => {

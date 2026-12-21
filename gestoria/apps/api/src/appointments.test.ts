@@ -582,7 +582,7 @@ describe("lo que corrigió la revisión", () => {
     expect(done.json.appointment.balance).toMatchObject({ dueCents: 0, paid: true })
   })
 
-  it("un servicio a domicilio se agenda sin dirección, y sin lugar va al local si lo tiene", async () => {
+  it("a domicilio, el equipo agenda sin dirección y la escribe después; sin lugar va al local si lo tiene", async () => {
     const made = async (name: string, places: string[]) => {
       const response = await call("rosa", "POST", `${base}/services`, {
         name,
@@ -615,6 +615,18 @@ describe("lo que corrigió la revisión", () => {
         .from(appointment)
         .where(eq(appointment.id, booked.json.appointment.id))
       expect(row!.place).toBe(place)
+      const path = `${base}/appointments/${row!.id}/address`
+      expect((await call("lucia", "POST", path, { address: "  " })).status).toBe(400)
+      const written = await call("lucia", "POST", path, { address: "Av. Larco 345, Miraflores" })
+      if (place === "home") {
+        expect(written.status, JSON.stringify(written.json)).toBe(200)
+        expect(written.json.appointment.address).toBe("Av. Larco 345, Miraflores")
+        await call("lucia", "POST", `${base}/appointments/${row!.id}/cancel`, {
+          reason: "Ya no puede",
+          by: "customer",
+        })
+        expect((await call("lucia", "POST", path, { address: "Otra 1" })).status).toBe(409)
+      } else expect(written.status).toBe(409)
     }
   })
 

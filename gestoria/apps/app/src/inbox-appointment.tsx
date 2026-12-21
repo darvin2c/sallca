@@ -28,12 +28,12 @@ import {
   dayOf,
 } from "./lib/appointments"
 import { serviceFollowText, serviceTaskOf } from "./lib/my-turn"
-import { durationText, placesText, type ServicePlace } from "./lib/services"
+import { durationText } from "./lib/services"
 import { money } from "./lib/store"
 import { useOrderDrawer } from "./order/drawer"
 import { Block } from "./order/parts"
 import { CitaSteps } from "./order/service"
-import { Photo } from "./parts"
+import { AppointmentPlace, Photo } from "./parts"
 import { useStoreContext } from "./stores"
 
 /**
@@ -121,7 +121,8 @@ function useChatAppointment(orderId: string) {
   const follow = a ? serviceFollowText(a, now, store.timeZone, m) : null
   const open = a ? a.state === "scheduled" || a.state === "no_show" : false
   // El ⋯: «Confirmar asistencia» solo antes de que llegue; «No vino», solo pasada la hora.
-  const menu: ("confirm_attendance" | "cancel" | "no_show")[] = []
+  const menu: ("confirm_attendance" | "address" | "cancel" | "no_show")[] = []
+  if (open && a?.place === "home") menu.push("address")
   if (a?.state === "scheduled") {
     if (a.attendance !== "confirmed" && !a.arrivedAt) menu.push("confirm_attendance")
     menu.push("cancel")
@@ -193,7 +194,7 @@ function useChatAppointment(orderId: string) {
               <b className="block truncate">{a.serviceName}</b>
               <span className="text-xs text-muted-foreground">
                 {a.durationMinutes ? `${durationText(a.durationMinutes)} · ` : ""}
-                {placesText([a.place as ServicePlace])}
+                <AppointmentPlace appointment={a} />
               </span>
             </div>
             <b className="tabular-nums">{m(a.totalCents)}</b>

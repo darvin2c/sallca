@@ -119,10 +119,10 @@ interface DraftRow {
   photoUrl: string | null
 }
 
-const DRAFTS_KEY = (storeId: string) => ["borradores", storeId]
+export const DRAFTS_KEY = (storeId: string) => ["borradores", storeId]
 
 /** Los borradores de «Nuevo producto» (D3): cargas de un producto a medias, para «Seguir». */
-function useDrafts(storeId: string, enabled: boolean) {
+export function useDrafts(storeId: string, enabled: boolean) {
   return useQuery({
     queryKey: DRAFTS_KEY(storeId),
     queryFn: () =>
@@ -140,7 +140,7 @@ function draftWhen(touchedAt: string, now = new Date()) {
   return days <= 0 ? "de hoy" : days === 1 ? "de ayer" : `de hace ${days} días`
 }
 
-function DraftList({ drafts, storeId }: { drafts: DraftRow[]; storeId: string }) {
+export function DraftList({ drafts, storeId }: { drafts: DraftRow[]; storeId: string }) {
   const navigate = useNavigate()
   return (
     // De dos en dos: un borrador es una línea, y los productos empiezan antes.
@@ -160,7 +160,7 @@ function DraftList({ drafts, storeId }: { drafts: DraftRow[]; storeId: string })
             <span aria-hidden className="size-9 shrink-0 rounded-lg border bg-muted" />
           )}
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate font-semibold">{d.name || "Producto nuevo"}</span>
+            <span className="truncate font-semibold">{d.name || "Sin nombre"}</span>
             <span
               className="truncate text-xs text-muted-foreground"
               title={`Se borra solo el ${new Date(d.discardsAt).toLocaleDateString("es-PE", { day: "numeric", month: "long" })}`}

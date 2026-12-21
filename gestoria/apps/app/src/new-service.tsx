@@ -1,6 +1,7 @@
 import { Button, toast } from "@shared/ui"
 import {
   FormDrawer,
+  LoadingState,
   PageNotice,
   submitForm,
   useAppForm,
@@ -9,10 +10,10 @@ import {
 } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import { Check, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { CATALOG_KEY, CatalogCrumbs } from "./catalog"
+import { CATALOG_KEY, CatalogCrumbs, DRAFTS_KEY } from "./catalog"
 import { api } from "./lib/api"
 import { HOME_KEY } from "./lib/home"
 import { isImageFile, MAX_PHOTOS, preparePhoto } from "./lib/media"
@@ -24,7 +25,7 @@ import {
   type ServicePlace,
   staffText,
 } from "./lib/services"
-import { money, readMoney } from "./lib/store"
+import { money, moneyInput, readMoney } from "./lib/store"
 import { AddTile, PhotoFrame, PhotoGrid } from "./product/photo-parts"
 import { ServicePreviewCard } from "./product/service-preview"
 import {
@@ -43,9 +44,8 @@ import { StoreHeader, useStoreContext } from "./stores"
  * de la ficha, `ServiceDrawer`), y «Así lo ve tu clienta» con lo escrito hasta ahora. Nunca hay un
  * formulario abierto en la página. «Crear servicio» lo crea de una vez y sube las fotos.
  *
- * El borrador del producto vive en el servidor (una carga de un solo producto, `bulk-loads.ts`) y
- * no sabe de duración ni de quién atiende; el de un servicio se guarda en este navegador (el texto,
- * no las fotos) hasta que se cree.
+ * El borrador vive en el servidor, como el de un producto (una carga de uno solo, `bulk-loads.ts`):
+ * se sigue desde el Catálogo en cualquier equipo. Guarda el texto; las fotos se suben al crearlo.
  */
 
 interface Draft {
@@ -65,15 +65,22 @@ const EMPTY: Draft = {
   staff: [],
   places: ["local"],
 }
-const draftKey = (storeId: string) => `servicio-borrador:${storeId}`
 
-function readDraft(storeId: string): Draft {
-  try {
-    const raw = window.localStorage.getItem(draftKey(storeId))
-    return raw ? { ...EMPTY, ...(JSON.parse(raw) as Partial<Draft>) } : EMPTY
-  } catch {
-    return EMPTY
-  }
+interface Handle {
+  loadId: string
+  itemId: string
+}
+
+/** Lo que llega de un borrador guardado (`GET …/imports/:loadId`). */
+interface SavedDraft {
+  load: { state: string }
+  items: {
+    id: string
+    name: string
+    description: string
+    listPriceCents: number | null
+    draft?: { service?: { durationMinutes: number | null; staff: string[]; places: string[] } }
+  }[]
 }
 
 interface Queued {
@@ -87,7 +94,12 @@ export function NewServicePage() {
   const canCreate = store.permissions.includes("settings")
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const [saved, setSaved] = useState(false)
+  const { draft: draftId } = useSearch({ strict: false }) as { draft?: string }
+  const [saved, setSaved] = useState<"idle" | "saved" | "failed">("idle")
+  const [opening, setOpening] = useState(Boolean(draftId))
+  const [openError, setOpenError] = useState<string | null>(null)
+  const handle = useRef<Promise<Handle> | null>(null)
+  const saving = useRef<Promise<unknown>>(Promise.resolve())
   const [photos, setPhotos] = useState<Queued[]>([])
   const [open, setOpen] = useState<Section | null>(null)
   const team = useQuery({
@@ -100,7 +112,7 @@ export function NewServicePage() {
       ).then((r) => r.members.filter((m) => m.attends)),
   })
   const form = useAppForm({
-    defaultValues: readDraft(store.id),
+    defaultValues: EMPTY,
     onSubmit: async ({ value }) => {
       const problems = newServiceProblems(value, store.currency)
       const first = Object.values(problems)[0]
@@ -108,6 +120,9 @@ export function NewServicePage() {
         setOpen("service")
         throw new Error(`Falta completar el servicio: ${first.toLowerCase()}.`)
       }
+      // Lo que se esté guardando termina antes: el borrador se cierra con lo creado.
+      await saving.current
+      const opened = await handle.current?.catch(() => null)
       const created = await api<{ id: string }>(`/api/stores/${store.id}/services`, {
         method: "POST",
         body: {
@@ -117,6 +132,7 @@ export function NewServicePage() {
           durationMinutes: readMinutes(value.duration),
           staff: value.staff,
           places: value.places,
+          ...(opened ? { draftId: opened.loadId } : {}),
         },
       })
       let failed = 0
@@ -131,8 +147,8 @@ export function NewServicePage() {
           failed += 1
         }
       }
-      window.localStorage.removeItem(draftKey(store.id))
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: DRAFTS_KEY(store.id) }),
         queryClient.invalidateQueries({ queryKey: CATALOG_KEY(store.id) }),
         queryClient.invalidateQueries({ queryKey: SERVICES_KEY(store.id) }),
         queryClient.invalidateQueries({ queryKey: HOME_KEY(store.id) }),
@@ -149,18 +165,81 @@ export function NewServicePage() {
   const creating = useStore(form.store, (state) => state.isSubmitting)
   const draft = useStore(form.store, (state) => state.values)
   const empty = !draft.name && !draft.price && !draft.duration && !draft.description
+  // Seguir un borrador: se lee una vez, al abrir.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: solo al abrir con un borrador
   useEffect(() => {
+    if (!draftId) return
+    let left = false
+    api<SavedDraft>(`/api/stores/${store.id}/imports/${draftId}`)
+      .then(({ load, items }) => {
+        if (left) return
+        const item = items[0]
+        if (load.state !== "open" || !item || items.length !== 1)
+          throw new Error("Este borrador ya no está abierto.")
+        const service = item.draft?.service
+        handle.current = Promise.resolve({ loadId: draftId, itemId: item.id })
+        const values: Draft = {
+          name: item.name,
+          price: moneyInput(item.listPriceCents, store.currency),
+          duration: service?.durationMinutes ? String(service.durationMinutes) : "",
+          description: item.description,
+          staff: service?.staff ?? [],
+          places: service?.places.length ? service.places : EMPTY.places,
+        }
+        lastSaved.current = JSON.stringify(values)
+        form.reset(values)
+        setOpening(false)
+      })
+      .catch((error: unknown) => {
+        if (left) return
+        setOpenError(error instanceof Error ? error.message : "No se pudo abrir el borrador.")
+        setOpening(false)
+      })
+    return () => {
+      left = true
+    }
+  }, [])
+  // Guardar solo: el borrador se abre con lo primero que se escribe.
+  const lastSaved = useRef("")
+  useEffect(() => {
+    if (opening || openError || creating) return
+    const snapshot = JSON.stringify(draft)
+    if (snapshot === lastSaved.current || (empty && !handle.current)) return
     const id = window.setTimeout(() => {
-      try {
-        if (empty && draft.staff.length === 0) window.localStorage.removeItem(draftKey(store.id))
-        else window.localStorage.setItem(draftKey(store.id), JSON.stringify(draft))
-        setSaved(!empty)
-      } catch {
-        setSaved(false)
-      }
+      // De a uno y en orden: un guardado lento no pisa al siguiente.
+      saving.current = saving.current.then(async () => {
+        try {
+          handle.current ??= api<Handle>(`/api/stores/${store.id}/product-drafts`, {
+            method: "POST",
+          })
+          const { loadId, itemId } = await handle.current
+          await api(`/api/stores/${store.id}/imports/${loadId}/products/${itemId}`, {
+            method: "PATCH",
+            body: {
+              name: draft.name.trim(),
+              description: draft.description.trim(),
+              listPriceCents: readMoney(draft.price, store.currency),
+              draft: {
+                service: {
+                  durationMinutes: readMinutes(draft.duration),
+                  staff: draft.staff,
+                  places: draft.places,
+                },
+              },
+            },
+          })
+          lastSaved.current = snapshot
+          setSaved("saved")
+          void queryClient.invalidateQueries({ queryKey: DRAFTS_KEY(store.id) })
+        } catch {
+          // Si no se llegó a abrir, el próximo cambio lo vuelve a intentar.
+          if (!lastSaved.current) handle.current = null
+          setSaved("failed")
+        }
+      })
     }, 600)
     return () => window.clearTimeout(id)
-  }, [draft, empty, store.id])
+  }, [draft, empty, opening, openError, creating, store.id, store.currency, queryClient])
   // Las copias locales se sueltan al salir de la página, no en cada cambio (siguen a la vista).
   const live = useRef<Queued[]>([])
   live.current = photos
@@ -191,6 +270,13 @@ export function NewServicePage() {
         </PageNotice>
       </>
     )
+  if (opening)
+    return (
+      <>
+        {back}
+        <LoadingState message="Abriendo el borrador" />
+      </>
+    )
   return (
     <>
       {back}
@@ -201,16 +287,22 @@ export function NewServicePage() {
             <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
               Borrador
             </span>
-            {saved ? <span>Borrador guardado</span> : null}
+            {saved === "saved" ? <span>Borrador guardado</span> : null}
+            {saved === "failed" ? <span>No se pudo guardar el borrador</span> : null}
           </span>
         }
         primary={{
           label: creating ? "Creando…" : "Crear servicio",
           icon: <Check aria-hidden />,
           onClick: () => void submitForm(form),
-          disabled: creating,
+          disabled: creating || opening || openError !== null,
         }}
       />
+      {openError ? (
+        <PageNotice tone="alarma" label="No se abrió el borrador">
+          {openError}
+        </PageNotice>
+      ) : null}
       {formError ? (
         <PageNotice tone="alarma" label="No se creó">
           {formError}
@@ -300,7 +392,8 @@ export function NewServicePage() {
         <Link to="/s/$id/catalog" params={{ id: store.id }} className="underline">
           Volver al Catálogo
         </Link>{" "}
-        deja el borrador guardado en este navegador.
+        deja el borrador guardado ahí, para seguirlo desde cualquier equipo.
+        {photos.length > 0 ? " Las fotos se suben al crear el servicio." : null}
       </p>
       {open && open !== "photos" ? (
         <ServiceDrawer

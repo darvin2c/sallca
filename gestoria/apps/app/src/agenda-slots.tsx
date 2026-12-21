@@ -2,6 +2,7 @@ import { cn } from "@shared/ui"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "./lib/api"
 import { clockOf } from "./lib/appointments"
+import type { ServiceRow } from "./lib/services"
 import { useStoreContext } from "./stores"
 
 /** Una hora libre, como la dice `GET availability`: quiénes pueden atender a esa hora. */
@@ -31,16 +32,6 @@ export function useFreeDay(productId: string | null, day: string, staff?: string
         }`,
       ),
   })
-}
-
-/** Un servicio que se puede agendar, como lo dice `GET services`. */
-export interface ServiceRow {
-  id: string
-  name: string
-  status: string | null
-  listPriceCents: number
-  durationMinutes: number
-  staff: string[]
 }
 
 /** Los servicios que se pueden agendar (los que no se dejaron de vender), en el orden del Catálogo. */

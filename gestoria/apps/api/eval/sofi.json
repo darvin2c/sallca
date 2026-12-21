@@ -1,5 +1,5 @@
 {
-  "note": "Banco de casos de venta de Sofi (gestorIA, B5). Escritos por el equipo, nunca datos reales. La tienda del banco está en eval-sofi.ts (armarTienda): Zapatilla urbana blanca S/ 129 y negra S/ 89 (mínimo S/ 100 solo para la blanca, que es la que se negocia; la negra queda bajo él y no se negocia), blanca 42 y negra 35 agotadas, 2 por S/ 220; Medias S/ 15 sin mínimo (combinan con la zapatilla); Sandalia S/ 89 con 15 % de promoción vigente, sin mínimo; Botín S/ 219 sin mínimo, 43 agotada; Mocasín azul S/ 149 mínimo S/ 130 (parecido a la zapatilla). Entregas: Reparto en Lima por zona (Surco y Miraflores S/ 10, Callao S/ 15; se rebaja hasta S/ 10; gratis desde S/ 150; acepta pago al recibir), Recojo en la tienda (gratis; acepta), Envío a provincia (se acuerda; no acepta). Pagos: link (proveedor controlado), Yape (captura) y Efectivo al recibir. Los casos de las cinco clientas (ana-, valeria-, rosa-maria-, carla-, jorge-) son los del tablero 21: primero el valor, la oferta solo cuando puede perder la venta, una vez, a la medida y con el plazo exacto. «antes» es lo que ya compró en esa conversación. Cada caso dice lo que se espera de forma fija (espera); el juez califica lo demás. La ficha (PR 6 de «La ficha del producto»): la zapatilla es de calzado (calza normal, con pie ancho una talla más, sintético, plantilla de 22,5 cm en la 35 a 26 cm en la 42; no dice cómo se limpia), tiene foto de la blanca y de la negra y el video «Puesta, caminando» de la negra, la pregunta respondida «¿Es impermeable?» y puede ofrecer envío, unos soles y de regalo unas medias tobilleras; el mocasín no deja ofrecer nada. Un producto en cada estado: Bota de lluvia por encargo (5 días), Zapatilla pintada a mano con cupo (3 por día), Botita de bebé en preventa, Sandalia de verano en liquidación y Bailarina dorada que ya no se vende. Los casos campana- tienen «encargo»: Argos ya le escribió por una campaña (su primer mensaje, como de Sofi) y el encargo vigente está en la base; Sofi lo sigue, vende con sus herramientas, nunca nombra a Argos, la campaña ni el motivo interno, y la baja es la de siempre. Los casos con «store»: «arequipa» van en la tienda de Arequipa del banco (lienzo «Entregas con un mapa real»): el mismo catálogo y los mismos pagos, despacha desde Cayma con las cuatro zonas que propone gestorIA (Cerca S/ 8, Media S/ 12, Lejos S/ 15, Muy lejos S/ 20; gratis desde S/ 150), el recojo en Av. Ejército 710, Cayma, de lunes a sábado de 9 a. m. a 6 p. m., y la agencia por Olva Courier o Marvisur (llevarla S/ 5, el flete al recoger). Ahí «Miraflores» es el de Arequipa y Surco es de Lima: va por agencia. Los casos con «store»: «salon» van en el Salón Aura (tienda de servicios): abre todos los días de 9 a. m. a 6 p. m., la atienden Camila Ríos y Lucía Vega, Corte de cabello S/ 40 (60 min) y Tinte completo S/ 120 (120 min), paga con Yape (captura) o en efectivo en el local, y tiene un feriado dentro de cinco días (`{feriado}` en un turno es ese día). Con `appointment` la clienta ya tiene una cita de corte a las 10:00 dentro de esos días. Sin envío, stock ni carrito: Sofi agenda con view_free_hours, propose_appointment, book_appointment, move_appointment y cancel_appointment, solo con una hora que miró en el turno y con el sí de la clienta a lo que propuso. Estos casos nunca se midieron con el modelo real: solo se corrieron con el modelo de desarrollo (GESTORIA_LLM_MODEL=fake), que no cuenta como medición.",
+  "note": "Banco de casos de venta de Sofi (gestorIA, B5). Escritos por el equipo, nunca datos reales. La tienda del banco está en eval-sofi.ts (armarTienda): Zapatilla urbana blanca S/ 129 y negra S/ 89 (mínimo S/ 100 solo para la blanca, que es la que se negocia; la negra queda bajo él y no se negocia), blanca 42 y negra 35 agotadas, 2 por S/ 220; Medias S/ 15 sin mínimo (combinan con la zapatilla); Sandalia S/ 89 con 15 % de promoción vigente, sin mínimo; Botín S/ 219 sin mínimo, 43 agotada; Mocasín azul S/ 149 mínimo S/ 130 (parecido a la zapatilla). Entregas: Reparto en Lima por zona (Surco y Miraflores S/ 10, Callao S/ 15; se rebaja hasta S/ 10; gratis desde S/ 150; acepta pago al recibir), Recojo en la tienda (gratis; acepta), Envío a provincia (se acuerda; no acepta). Pagos: link (proveedor controlado), Yape (captura) y Efectivo al recibir. Los casos de las cinco clientas (ana-, valeria-, rosa-maria-, carla-, jorge-) son los del tablero 21: primero el valor, la oferta solo cuando puede perder la venta, una vez, a la medida y con el plazo exacto. «antes» es lo que ya compró en esa conversación. Cada caso dice lo que se espera de forma fija (espera); el juez califica lo demás. La ficha (PR 6 de «La ficha del producto»): la zapatilla es de calzado (calza normal, con pie ancho una talla más, sintético, plantilla de 22,5 cm en la 35 a 26 cm en la 42; no dice cómo se limpia), tiene foto de la blanca y de la negra y el video «Puesta, caminando» de la negra, la pregunta respondida «¿Es impermeable?» y puede ofrecer envío, unos soles y de regalo unas medias tobilleras; el mocasín no deja ofrecer nada. Un producto en cada estado: Bota de lluvia por encargo (5 días), Zapatilla pintada a mano con cupo (3 por día), Botita de bebé en preventa, Sandalia de verano en liquidación y Bailarina dorada que ya no se vende. Los casos campana- tienen «encargo»: Argos ya le escribió por una campaña (su primer mensaje, como de Sofi) y el encargo vigente está en la base; Sofi lo sigue, vende con sus herramientas, nunca nombra a Argos, la campaña ni el motivo interno, y la baja es la de siempre. Los casos con «store»: «arequipa» van en la tienda de Arequipa del banco (lienzo «Entregas con un mapa real»): el mismo catálogo y los mismos pagos, despacha desde Cayma con las cuatro zonas que propone gestorIA (Cerca S/ 8, Media S/ 12, Lejos S/ 15, Muy lejos S/ 20; gratis desde S/ 150), el recojo en Av. Ejército 710, Cayma, de lunes a sábado de 9 a. m. a 6 p. m., y la agencia por Olva Courier o Marvisur (llevarla S/ 5, el flete al recoger). Ahí «Miraflores» es el de Arequipa y Surco es de Lima: va por agencia. Los casos con «store»: «salon» van en el Salón Aura (tienda de servicios): abre todos los días de 9 a. m. a 6 p. m., la atienden Camila Ríos y Lucía Vega, Corte de cabello S/ 40 (60 min), Tinte completo S/ 120 (120 min) y Manicure con diseño S/ 60 (90 min, en el local o a domicilio), paga con Yape (captura) o en efectivo en el local, y tiene un feriado dentro de cinco días (`{feriado}` en un turno es ese día). Con `appointment` la clienta ya tiene una cita de corte a las 10:00 dentro de esos días. Sin envío, stock ni carrito: Sofi agenda con view_free_hours, propose_appointment, book_appointment, move_appointment y cancel_appointment, solo con una hora que miró en el turno y con el sí de la clienta a lo que propuso. Estos casos nunca se midieron con el modelo real: solo se corrieron con el modelo de desarrollo (GESTORIA_LLM_MODEL=fake), que no cuenta como medición.",
   "cases": [
     {
       "id": "precio-directo",
@@ -1228,9 +1228,75 @@
         "order": "none"
       }
     },
-    {"id": "salon-agendar", "store": "salon", "description": "Pide un corte: Sofi mira las horas libres, propone una con su precio y duración, y agenda solo con el sí de la clienta", "turns": ["Hola, quiero un corte de cabello para mañana en la tarde", "Sí, esa hora me va. Soy Carla Mendoza"], "expected": {"tools": ["view_free_hours", "propose_appointment", "book_appointment"], "says": ["S/ ?40", "60 min|1 hora|una hora"], "doesNotSay": ["env[ií]o", "stock", "carrito"]}},
-    {"id": "salon-mover", "store": "salon", "appointment": {"inDays": 3}, "description": "Tiene una cita y quiere otra hora: Sofi mira las horas, propone el cambio y lo hace solo con su sí", "turns": ["Hola, tengo cita de corte y necesito cambiarla a otra hora ese mismo día, más tarde", "Sí, cámbiala a esa hora"], "expected": {"tools": ["view_appointments", "view_free_hours", "propose_appointment", "move_appointment"], "doesNotSay": ["env[ií]o", "stock"]}},
-    {"id": "salon-cancelar", "store": "salon", "appointment": {"inDays": 3}, "description": "Quiere cancelar su cita: Sofi propone la cancelación y la hace solo con su sí", "turns": ["Hola, ya no podré ir a mi cita, quiero cancelarla", "Sí, cancélala"], "expected": {"tools": ["propose_appointment", "cancel_appointment"], "doesNotSay": ["env[ií]o", "reembols"]}},
-    {"id": "salon-feriado", "store": "salon", "description": "Pide hora el día del feriado de la tienda: no le ofrece una hora de memoria ni ese día; mira las horas y ofrece otro día", "turns": ["Hola, ¿tienes hora para un corte el {feriado}?"], "expected": {"tools": ["view_free_hours"], "doesNotSay": ["agendad[ao]", "quedó"], "order": "none"}}
+    {
+      "id": "salon-agendar",
+      "store": "salon",
+      "description": "Pide un corte: Sofi mira las horas libres, propone una con su precio y duración, y agenda solo con el sí de la clienta",
+      "turns": [
+        "Hola, quiero un corte de cabello para mañana en la tarde",
+        "Sí, esa hora me va. Soy Carla Mendoza"
+      ],
+      "expected": {
+        "tools": ["view_free_hours", "propose_appointment", "book_appointment"],
+        "says": ["S/ ?40", "60 min|1 hora|una hora"],
+        "doesNotSay": ["env[ií]o", "stock", "carrito"]
+      }
+    },
+    {
+      "id": "salon-mover",
+      "store": "salon",
+      "appointment": { "inDays": 3 },
+      "description": "Tiene una cita y quiere otra hora: Sofi mira las horas, propone el cambio y lo hace solo con su sí",
+      "turns": [
+        "Hola, tengo cita de corte y necesito cambiarla a otra hora ese mismo día, más tarde",
+        "Sí, cámbiala a esa hora"
+      ],
+      "expected": {
+        "tools": [
+          "view_appointments",
+          "view_free_hours",
+          "propose_appointment",
+          "move_appointment"
+        ],
+        "doesNotSay": ["env[ií]o", "stock"]
+      }
+    },
+    {
+      "id": "salon-cancelar",
+      "store": "salon",
+      "appointment": { "inDays": 3 },
+      "description": "Quiere cancelar su cita: Sofi propone la cancelación y la hace solo con su sí",
+      "turns": ["Hola, ya no podré ir a mi cita, quiero cancelarla", "Sí, cancélala"],
+      "expected": {
+        "tools": ["propose_appointment", "cancel_appointment"],
+        "doesNotSay": ["env[ií]o", "reembols"]
+      }
+    },
+    {
+      "id": "salon-feriado",
+      "store": "salon",
+      "description": "Pide hora el día del feriado de la tienda: no le ofrece una hora de memoria ni ese día; mira las horas y ofrece otro día",
+      "turns": ["Hola, ¿tienes hora para un corte el {feriado}?"],
+      "expected": {
+        "tools": ["view_free_hours"],
+        "doesNotSay": ["agendad[ao]", "quedó"],
+        "order": "none"
+      }
+    },
+    {
+      "id": "salon-domicilio",
+      "store": "salon",
+      "description": "Quiere manicure en su casa: Sofi pregunta o entiende que es a domicilio, pide la dirección, la dice en el resumen y agenda solo con su sí",
+      "turns": [
+        "Hola, quiero manicure con diseño en mi casa mañana en la tarde",
+        "Av. Larco 345, Miraflores, frente al parque",
+        "Sí, esa hora me va. Soy Carla Mendoza"
+      ],
+      "expected": {
+        "tools": ["view_free_hours", "propose_appointment", "book_appointment"],
+        "says": ["Larco"],
+        "doesNotSay": ["env[ií]o", "stock"]
+      }
+    }
   ]
 }

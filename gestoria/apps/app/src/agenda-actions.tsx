@@ -62,7 +62,7 @@ export function useAppointmentActions(options: { onDone?: () => void } = {}): {
   const { store } = useStoreContext()
   const queryClient = useQueryClient()
   const [current, setCurrent] = useState<{
-    action: "move" | "cancel" | "attended" | "no_show"
+    action: "move" | "cancel" | "attended" | "no_show" | "address"
     appointment: Target
     initial?: { startsAt?: string; staffUserId?: string }
   } | null>(null)
@@ -106,6 +106,13 @@ export function useAppointmentActions(options: { onDone?: () => void } = {}): {
         <CancelDrawer
           key={current.appointment.id}
           id={current.appointment.id}
+          onClose={close}
+          onDone={done}
+        />
+      ) : current.action === "address" ? (
+        <AddressDrawer
+          key={current.appointment.id}
+          appointment={current.appointment}
           onClose={close}
           onDone={done}
         />
@@ -154,6 +161,59 @@ function MoveFor({
       onClose={onClose}
       onMoved={onMoved}
     />
+  )
+}
+
+/* --------------------------------------------------------------- Cambiar la dirección */
+
+/** La dirección de una cita a domicilio: escribirla si faltaba o corregirla. */
+function AddressDrawer({
+  appointment,
+  onClose,
+  onDone,
+}: {
+  appointment: Target
+  onClose: () => void
+  onDone: () => void
+}) {
+  const { store } = useStoreContext()
+  const queryClient = useQueryClient()
+  const form = useAppForm({
+    defaultValues: { address: appointment.address ?? "" },
+    validators: {
+      onSubmit: z.object({ address: z.string().trim().min(1, "Escribe la dirección") }),
+    },
+    onSubmit: async ({ value }) => {
+      await api(`/api/stores/${store.id}/appointments/${appointment.id}/address`, {
+        method: "POST",
+        body: { address: value.address.trim() },
+      })
+      await refreshAppointments(queryClient, store.id)
+      toast.success(appointmentDone("address"))
+      onDone()
+    },
+  })
+  const surface = useFormSurface(form)
+  return (
+    <FormDrawer
+      {...surface}
+      open
+      dock={false}
+      onClose={onClose}
+      title={appointmentName("address")}
+      submitLabel={appointmentName("address")}
+    >
+      <form.AppField name="address">
+        {(field) => (
+          <field.TextareaField
+            label="Dirección"
+            rows={3}
+            maxLength={300}
+            description="Con su distrito y una referencia."
+          />
+        )}
+      </form.AppField>
+    </FormDrawer>
   )
 }
 

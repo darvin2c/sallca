@@ -432,7 +432,13 @@ export function OrderPageView({
             : "Por pagar"
 
   const pickup = summary.delivery.type === "OnSitePickup"
-  const later = appointment ? "En el local" : pickup ? "Al recoger" : "Al recibir"
+  const later = appointment
+    ? appointment.place === "local"
+      ? "En el local"
+      : "Al atenderte"
+    : pickup
+      ? "Al recoger"
+      : "Al recibir"
   const place = summary.delivery.place ?? publicZone(summary.delivery.zone)
   // A dónde ir a recogerlo, como lo escribió la tienda.
   const spot = pickup

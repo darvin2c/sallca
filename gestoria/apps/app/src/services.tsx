@@ -15,7 +15,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router"
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table"
 import { Ban, Camera, Plus, Scissors, X } from "lucide-react"
 import { type ReactNode, useId, useMemo, useRef, useState } from "react"
-import { CATALOG_KEY, CatalogCrumbs, useCatalog } from "./catalog"
+import { CATALOG_KEY, CatalogCrumbs, DraftList, useCatalog, useDrafts } from "./catalog"
 import { MoneyInput } from "./fields"
 import { api } from "./lib/api"
 import { FROM_LIST } from "./lib/back-to-list"
@@ -76,6 +76,7 @@ export function ServicesCatalogPage() {
   const rows = useServices(store.id)
   const attendants = useAttendants(store.id, store.permissions.includes("team.view"))
   const navigate = useNavigate()
+  const drafts = useDrafts(store.id, canEdit)
   // Quién atiende y dónde: lo dice `GET /services`; el catálogo común no lo trae.
   const extra = useMemo(() => new Map((rows.data ?? []).map((r) => [r.id, r])), [rows.data])
   const names = useMemo(
@@ -206,6 +207,9 @@ export function ServicesCatalogPage() {
       ) : null}
       {catalog.isError ? (
         <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />
+      ) : null}
+      {drafts.data && drafts.data.length > 0 ? (
+        <DraftList drafts={drafts.data} storeId={store.id} />
       ) : null}
       {catalog.data && services.length === 0 ? (
         <EmptyState

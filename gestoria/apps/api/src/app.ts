@@ -28,21 +28,12 @@ import {
 import { androidRelease } from "./android-release.js"
 import { type UpdateSource, updateFor } from "./android-updates.js"
 import {
-  approveBrief,
-  argosRulesInput,
-  argosView,
-  campaignModeInput,
-  removeFromBrief,
-  setCampaignMode,
-  updateArgosRules,
-} from "./argos-view.js"
-import { collectPendingRests } from "./automations.js"
-import {
   addBlock,
   agenda,
   agendaQuery,
-  attendInput,
+  appointmentAddressInput,
   appointmentDetail,
+  attendInput,
   availability,
   availabilityQuery,
   blockInput,
@@ -68,9 +59,20 @@ import {
   scheduleSettings,
   serviceInput,
   servicePatch,
+  setAppointmentAddress,
   setMemberSchedule,
   setScheduleSettings,
 } from "./appointments.js"
+import {
+  approveBrief,
+  argosRulesInput,
+  argosView,
+  campaignModeInput,
+  removeFromBrief,
+  setCampaignMode,
+  updateArgosRules,
+} from "./argos-view.js"
+import { collectPendingRests } from "./automations.js"
 import {
   brandInput,
   checkAvailableLinkName,
@@ -126,6 +128,7 @@ import {
   askForHelp,
   askSupport,
   type ContractConfig,
+  cancelPlan,
   helpAskInput,
   helpCases,
   helpFeedbackInput,
@@ -133,7 +136,6 @@ import {
   helpScreen,
   planReceiptInput,
   planView,
-  cancelPlan,
   sendHelpFeedback,
   sendReceipt,
   supportInput,
@@ -3500,6 +3502,19 @@ export function createApp(deps: AppDeps) {
   app.post("/api/stores/:id/appointments/:appointmentId/no-show", async (c) => {
     const { id, appointmentId } = c.req.param()
     return c.json({ appointment: await markNoShow(deps.appDb, c.get("person"), id, appointmentId) })
+  })
+  app.post("/api/stores/:id/appointments/:appointmentId/address", async (c) => {
+    const input = await bodyOf(c, appointmentAddressInput)
+    const { id, appointmentId } = c.req.param()
+    return c.json({
+      appointment: await setAppointmentAddress(
+        deps.appDb,
+        c.get("person"),
+        id,
+        appointmentId,
+        input,
+      ),
+    })
   })
   app.post("/api/stores/:id/appointments/:appointmentId/confirm", async (c) => {
     const { id, appointmentId } = c.req.param()

@@ -952,6 +952,7 @@ const APPOINTMENT_STEP_TEXT: Record<string, string> = {
   attended: "Atendida",
   no_show: "No vino",
   attendance_confirmed: "Asistencia confirmada",
+  address: "Cambió la dirección",
 }
 
 /** Lo que en una venta de servicio no se dice «pedido» ni «entregado». */

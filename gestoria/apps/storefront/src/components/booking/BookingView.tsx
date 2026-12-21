@@ -24,6 +24,7 @@ import {
   staffOfSlot,
   termsOf,
   todayIn,
+  WORDS,
   weekOf,
   whenWords,
 } from "../../lib/booking"
@@ -115,6 +116,8 @@ export function BookingView({
   const [contact, setContact] = useState(false)
   const [name, setName] = useState("")
   const [phone, setPhone] = useState("")
+  const [placeId, setPlaceId] = useState<BookingService["places"][number] | null>(null)
+  const [address, setAddress] = useState("")
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [notice, setNotice] = useState("")
@@ -133,6 +136,7 @@ export function BookingView({
       if (saved && typeof saved === "object") {
         setName(String(saved.name ?? "").slice(0, 120))
         setPhone(String(saved.phone ?? "").slice(0, 30))
+        setAddress(String(saved.address ?? "").slice(0, 300))
       }
     } catch {
       // sin borrador
@@ -142,12 +146,12 @@ export function BookingView({
   // Lo escrito se conserva en esta pestaña hasta que se agenda.
   useEffect(() => {
     try {
-      if (name || phone)
-        sessionStorage.setItem(`gestoria:booking:${link}`, JSON.stringify({ name, phone }))
+      if (name || phone || address)
+        sessionStorage.setItem(`gestoria:booking:${link}`, JSON.stringify({ name, phone, address }))
     } catch {
       // sin borrador
     }
-  }, [name, phone, link])
+  }, [name, phone, address, link])
 
   const staffKey = staffId === ANY ? null : staffId
   const key = `${service?.id}|${staffKey}|${weekStart}`
@@ -232,6 +236,14 @@ export function BookingView({
   const fmt = (cents: number) => money(cents, store.currency)
   const needsName = !person?.name
   const needsPhone = !person
+  // Con varios lugares, de entrada el local (o el primero), a la vista; ella puede cambiarlo.
+  const place =
+    placeId && service.places.includes(placeId)
+      ? placeId
+      : service.places.includes("local")
+        ? "local"
+        : service.places[0]!
+  const needsAddress = place === "home"
   const weekDays = weekOf(weekStart)
   const canBack = weekStart > today
   const canNext = weekStart < shiftWeek(weekStart, today, 1)
@@ -252,6 +264,8 @@ export function BookingView({
         productId: service.id,
         startsAt: chosen.startsAt,
         staffUserId: staffKey,
+        place,
+        ...(needsAddress ? { address: address.trim() } : {}),
         ...(needsName ? { customerName: name.trim() } : {}),
         ...(needsPhone ? { customerPhone: phone.trim() } : {}),
         clientKey: clientKey.current,
@@ -292,7 +306,7 @@ export function BookingView({
   }
 
   const proceed = () => {
-    if (needsName || needsPhone) setContact(true)
+    if (needsName || needsPhone || needsAddress) setContact(true)
     else void submit()
   }
 
@@ -311,10 +325,10 @@ export function BookingView({
             {whenWords(chosen.startsAt, zone, today)} · {fmt(service.priceCents)}
           </b>
         ) : null}
-        <small>{termsOf(booking, service, fmt)}</small>
+        <small>{termsOf(booking, service, fmt, place)}</small>
       </div>
       <button type="button" className="sh-main" disabled={!ready || busy} onClick={proceed}>
-        {person ? "Agendar cita" : "Continuar"}
+        {needsName || needsPhone || needsAddress ? "Continuar" : "Agendar cita"}
       </button>
     </div>
   )
@@ -375,6 +389,29 @@ export function BookingView({
         </section>
       ) : single ? (
         <p className="sh-plain">Te atiende {single.name}</p>
+      ) : null}
+      {service.places.length > 1 ? (
+        <section className="bk-block" aria-label="¿Dónde?">
+          <b>¿Dónde?</b>
+          <div className="bk-staff">
+            {service.places.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className="sh-chip"
+                data-on={place === p || undefined}
+                aria-pressed={place === p}
+                onClick={() => {
+                  setPlaceId(p)
+                  setProblem(null)
+                  clientKey.current = newId()
+                }}
+              >
+                {WORDS[p]}
+              </button>
+            ))}
+          </div>
+        </section>
       ) : null}
       {service.description ? <p className="sh-plain bk-about">{service.description}</p> : null}
     </div>
@@ -569,7 +606,29 @@ export function BookingView({
             ) : null}
           </label>
         ) : null}
-        {problem && !problem.fields.customerName && !problem.fields.customerPhone ? (
+        {needsAddress ? (
+          <label className="vp-field" htmlFor="bk-address">
+            Tu dirección
+            <input
+              id="bk-address"
+              autoComplete="street-address"
+              maxLength={300}
+              placeholder="Calle, número, distrito y referencia"
+              value={address}
+              aria-invalid={problem?.fields.address ? true : undefined}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+            {problem?.fields.address ? (
+              <span className="mal" role="alert">
+                {problem.fields.address}
+              </span>
+            ) : null}
+          </label>
+        ) : null}
+        {problem &&
+        !problem.fields.customerName &&
+        !problem.fields.customerPhone &&
+        !problem.fields.address ? (
           <p className="sh-told warn" role="alert">
             {problem.message}
           </p>

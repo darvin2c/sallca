@@ -409,6 +409,50 @@ describe("agendar, cambiar la hora y cancelar piden el sí a lo propuesto", () =
     expect(gone).toMatchObject({ state: "cancelled", cancelledBy: "customer" })
   })
 
+  it("a domicilio: pregunta dónde, pide la dirección y el sí a «en el local» no agenda en su casa", async () => {
+    const made = await call("POST", `${base}/services`, {
+      name: "Manicure",
+      listPriceCents: 6000,
+      durationMinutes: 60,
+      places: ["local", "home"],
+    })
+    const service_id = made.json.id as string
+    const conv = await chat()
+    const ctx = context(conv)
+    const free = await tool(ctx, "view_free_hours", { service_id, day })
+    const { starts_at } = free.days[0].hours.at(-1) as { starts_at: string }
+    const at = new Date(starts_at).getTime()
+    const ask = { action: "book", service_id, starts_at }
+    expect((await tool(ctx, "propose_appointment", ask)).problem).toContain(
+      "en el local o a domicilio",
+    )
+    expect((await tool(ctx, "propose_appointment", { ...ask, place: "home" })).problem).toContain(
+      "dirección",
+    )
+    const address = "Av. Larco 345, Miraflores"
+    const proposed = await tool(ctx, "propose_appointment", { ...ask, place: "home", address })
+    expect(proposed.propuesta).toMatchObject({ donde: "a domicilio", direccion: address })
+    const key = [...ctx.trace.proposals.keys()][0]!
+    const book = { service_id, starts_at, name: "Paola Medina", place: "home", address }
+    const other = context(conv, {
+      shownProposals: new Set([proposalKey("book", service_id, at, "any")]),
+    })
+    expect((await tool(other, "book_appointment", book)).ok).toBe(false)
+    const done = await tool(
+      context(conv, { shownProposals: new Set([key]) }),
+      "book_appointment",
+      book,
+    )
+    expect(done, JSON.stringify(done)).toMatchObject({ ok: true, direccion: address })
+    const [row] = await db.ownerDb
+      .select()
+      .from(appointment)
+      .where(eq(appointment.productId, service_id))
+    expect(row!.place).toBe("home")
+    // No deja nada para las pruebas que cuentan las citas.
+    await db.ownerDb.delete(appointment).where(eq(appointment.id, row!.id))
+  })
+
   it("nunca sobre otra cita: la hora ocupada no se agenda aunque la clienta la haya visto", async () => {
     const conv = await chat()
     const probe = context(conv)
