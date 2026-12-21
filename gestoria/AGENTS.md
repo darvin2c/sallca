@@ -166,6 +166,7 @@ Lo que vale solo para un tema está en `.claude/rules/gestoria/`. Claude Code ca
 | `.claude/rules/gestoria/pago-contra-entrega.md`: El pago contra entrega | Al tocar el cobro en la puerta, el efectivo contra entrega o lo que el repartidor cobra |
 | `.claude/rules/gestoria/pagos.md`: Reglas de dinero de los pagos | Al tocar pasarelas de pago, medios de pago, pagos en partes, facturas o cualquier regla de dinero |
 | `.claude/rules/gestoria/clientas.md`: Las clientas y su perfil | Al tocar la lista de clientas, sus grupos, su perfil o sus métricas |
+| `.claude/rules/gestoria/servicios-y-agenda.md`: Servicios y agenda | Al tocar los servicios, la agenda, las citas, sus recordatorios o lo que Sofi y Argos hacen en una tienda de servicios |
 | `.claude/rules/gestoria/sofi-y-argos.md`: Sofi y Argos | Al tocar a Sofi (la vendedora por IA), sus herramientas, su memoria, su modelo o sus pruebas de calidad |
 | `.claude/rules/gestoria/argos-marketing.md`: Argos hace el marketing solo | Al tocar las campañas, anuncios de Meta, promociones o el balance de Argos |
 | `.claude/rules/gestoria/whatsapp.md`: WhatsApp conectado | Al tocar la conexión de WhatsApp, sus avisos, la conversación del canal o la Bandeja |
