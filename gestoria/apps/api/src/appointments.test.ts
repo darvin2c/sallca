@@ -215,6 +215,14 @@ describe("vender un servicio de punta a punta", () => {
     expect(detail.json.appointment).toMatchObject({ step: "paid", orderState: "to_ship" })
     const [row] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, orderId))
     expect(row).toMatchObject({ kind: "service", deliveryCents: 0, courierId: null })
+    // Sin `service`, la app abre la venta como un pedido con su empaque y su entrega.
+    const sale = await call("lucia", "GET", `${base}/orders/${orderId}`)
+    expect(sale.json.order).toMatchObject({
+      service: true,
+      appointmentId,
+      step: "paid",
+      missing: [],
+    })
   })
 
   it("cambiar la hora es la misma cita y la misma venta; la asistencia vuelve a pendiente", async () => {
@@ -557,6 +565,21 @@ describe("lo que corrigió la revisión", () => {
     })
     expect(done.status, JSON.stringify(done.json)).toBe(200)
     expect(done.json.appointment.state).toBe("attended")
+  })
+
+  it("quien iba a pagar por Yape y paga en el local: al llegar ya no vence, y «Atendida» lo cobra", async () => {
+    const a = await bookAt(addDays(day, 4), 1, { paymentMethodId: ids.yape })
+    expect(a.orderState).toBe("to_pay")
+    const attend = (body: Json) =>
+      call("lucia", "POST", `${base}/appointments/${a.id}/attended`, body)
+    await call("lucia", "POST", `${base}/appointments/${a.id}/arrived`)
+    await cancelExpiredIn(db.ownerDb, storeId, new Date(Date.parse(a.startsAt) + 3_600_000))
+    const unpaid = await attend({})
+    expect(unpaid.status).toBe(400)
+    const done = await attend({ collectedCents: 4000, methodId: ids.efectivo })
+    expect(done.status, JSON.stringify(done.json)).toBe(200)
+    expect(done.json.appointment).toMatchObject({ state: "attended", orderState: "delivered" })
+    expect(done.json.appointment.balance).toMatchObject({ dueCents: 0, paid: true })
   })
 
   it("un servicio a domicilio se agenda sin dirección, y sin lugar va al local si lo tiene", async () => {

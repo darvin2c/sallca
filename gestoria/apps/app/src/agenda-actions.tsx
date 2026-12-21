@@ -425,6 +425,14 @@ function AttendedDrawer({
   const methods = payments.filter((m) => m.isActive && m.collection === "on_delivery")
   const form = useAppForm({
     defaultValues: { methodId: "" },
+    validators: {
+      // Con varios medios se elige: cobrar con el primero sin decirlo descuadra la caja.
+      onSubmit: z.object({
+        methodId: z
+          .string()
+          .refine((v) => v || toCollect === 0 || methods.length < 2, "Elige con qué te pagó"),
+      }),
+    },
     onSubmit: async ({ value }) => {
       await api(`/api/stores/${store.id}/appointments/${id}/attended`, {
         method: "POST",
@@ -463,9 +471,10 @@ function AttendedDrawer({
           <p className="text-sm">
             Falta cobrar {money(toCollect, appointment.currency)}
             {appointment.paymentName ? ` (${appointment.paymentName})` : ""}. Al anotarla como
-            atendida queda cobrado con el medio que elijas.
+            atendida queda cobrado con{" "}
+            {methods.length === 1 ? methods[0]?.name : "el medio que elijas"}.
           </p>
-          {methods.length > 0 ? (
+          {methods.length === 1 ? null : methods.length > 1 ? (
             <form.AppField name="methodId">
               {(field) => (
                 <field.SelectField

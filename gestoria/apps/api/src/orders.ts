@@ -2738,7 +2738,7 @@ export async function orderDetailIn(
     /** Los pasos del camino, a lo ancho: el hecho con quién y cuándo, el que falta con quién y cuándo. */
     path: path.steps,
     /** Lo que falta, en orden: quién lo moverá y cuándo. */
-    missing: path.missing,
+    missing: order.kind === "service" ? [] : path.missing,
     /** De dónde vino: una campaña de Argos (con su motivo), Sofi o el equipo (solo información). */
     origin: originOf(
       order.createdBy,
@@ -2787,6 +2787,8 @@ export async function orderDetailIn(
     issuesInvoices: await issuesInvoicesIn(tx, storeId),
     /** Sus cambios y devoluciones con la política (o el caso del que salió este pedido). */
     cases: cases.map(({ exchange: _, ...c }) => c),
+    /** Es la venta de un servicio: la app muestra la cita en lugar de la entrega. */
+    service: order.kind === "service",
     /** La cita de una venta de servicio (su detalle: `GET appointments/:id`); null en productos. */
     appointmentId:
       order.kind === "service"
@@ -4091,7 +4093,10 @@ export async function markDeliveredIn(
     const order = await lockOrder(tx, storeId, orderId)
     notForTest(order)
     if (!attending) notForService(order)
-    if (order.state !== "to_ship" && order.state !== "on_the_way") throw stateError(order)
+    // Quien iba a pagar antes (Yape, un adelanto) puede pagar en el local: abajo se exige el total.
+    const payingNow = attending && (order.state === "to_pay" || order.state === "to_confirm")
+    if (order.state !== "to_ship" && order.state !== "on_the_way" && !payingNow)
+      throw stateError(order)
     const { dueCents, pendingCents } = await balanceIn(tx, order)
     const { currency } = await storeRow(tx, storeId)
     if (pendingCents > 0)

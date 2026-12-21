@@ -1263,9 +1263,13 @@ export async function markArrived(
   now = new Date(),
 ) {
   return inStore(appDb, person, storeId, "sales.handle", async (tx) => {
+    const { orderId } = await peekAppointment(tx, storeId, appointmentId)
+    await lockOrder(tx, storeId, orderId)
     const row = await lockAppointment(tx, storeId, appointmentId)
     mustBe(row, ["scheduled"])
     if (!row.arrivedAt) {
+      // Ya está en el local: una venta por pagar deja de vencer, o se anularía mientras la atienden.
+      await tx.update(saleOrder).set({ heldUntil: null }).where(eq(saleOrder.id, orderId))
       await tx
         .update(appointment)
         .set({ arrivedAt: now, version: sql`${appointment.version} + 1`, updatedAt: now })
