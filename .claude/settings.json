@@ -21,7 +21,8 @@
     }
   },
   "permissions": {
-    "allow": ["Skill(odentia-entrega)"]
+    "allow": ["Skill(odentia-entrega)"],
+    "ask": ["Bash(gh pr merge *)", "Bash(gh api *merge*)"]
   },
   "env": {
     "PONYTAIL_SUBAGENT_MATCHER": "^(?!voz-)"
