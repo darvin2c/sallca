@@ -62,12 +62,13 @@ const NIGHT: Record<BrandId, CSSProperties> = {
     ["--identity-accent" as string]: "#4ade80",
     ["--auth-soft" as string]: "#c6e9d3",
   },
+  // El verde de WhatsApp de gestorIA (PR #905); la app lo repite en su `chat-style.css`.
   gestoria: {
-    background: "radial-gradient(90% 75% at 50% 0%, #4a1a06 0%, #2c0f04 50%, #170802 100%)",
-    color: "#fff7ed",
-    ["--identity-ink" as string]: "#fff7ed",
-    ["--identity-accent" as string]: "#ea580c",
-    ["--auth-soft" as string]: "#fed7aa",
+    background: "radial-gradient(90% 75% at 50% 0%, #0c4a2b 0%, #073019 50%, #03190d 100%)",
+    color: "#f0fdf5",
+    ["--identity-ink" as string]: "#f0fdf5",
+    ["--identity-accent" as string]: "#25d366",
+    ["--auth-soft" as string]: "#bbf0cf",
   },
 }
 

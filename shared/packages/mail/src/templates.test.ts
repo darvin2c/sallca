@@ -314,13 +314,13 @@ describe("adjuntos", () => {
     }
   })
 
-  it("gestorIA: su naranja, su remitente, su web y la firma del Grupo Sallca", () => {
+  it("gestorIA: su verde, su remitente, su web y la firma del Grupo Sallca", () => {
     configureMailLinks("https://app.odentia32.com", { gestoria: "gestoria24.com" })
     try {
       const mail = verifyEmailTemplate({ url: URL, brand: "gestoria" })
       expect(mail.brand).toBe("gestoria")
       expect(mail.html).toContain("Gracias por registrarte en gestorIA.")
-      expect(mail.html).toContain("#cc4604")
+      expect(mail.html).toContain("#12804a")
       expect(mail.html).toContain(`cid:${LOGO_CIDS.gestoriaLogotipoClaro}`)
       expect(mail.text).toContain("gestorIA · gestoria24.com · Una marca del Grupo Sallca")
       expect(mail.text).toContain("https://gestoria24.com/terminos")
