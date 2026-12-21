@@ -698,7 +698,7 @@ function CustomerCard({ customer }: { customer: CustomerDetail }) {
           inline
           title={customer.name}
           subtitle={
-            <span className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="under-arrow flex min-w-0 flex-wrap items-center gap-2">
               {computed ? <SegBadge segment={computed.segment} /> : null}
               <span className="min-w-0 break-words text-foreground">
                 {customer.whoLine || contact}

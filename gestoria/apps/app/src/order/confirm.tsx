@@ -171,7 +171,12 @@ function Evidence({
             )}
           </dl>
           {onCorrect && payment.kind === "proof" ? (
-            <Button variant="ghost" size="sm" className="self-start" onClick={onCorrect}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-3 h-auto shrink self-start text-left whitespace-normal"
+              onClick={onCorrect}
+            >
               <PencilLine aria-hidden />
               Corregir lo anotado
             </Button>
