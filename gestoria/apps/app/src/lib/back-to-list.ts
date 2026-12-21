@@ -3,7 +3,7 @@ import type { MouseEvent } from "react"
 
 /**
  * Lo que una lista (Clientes, Catálogo) deja al abrir algo suyo: volver es un paso atrás, y la lista
- * queda donde la dejaste (el router guarda el desplazamiento de cada paso). Pedidos usa la suya
+ * queda donde la dejaste (`useKeepPlace`, en `order/drawer.tsx`, repone el lugar de cada paso). Pedidos usa la suya
  * (`fromOrdersList`), que también cuenta.
  */
 export const FROM_LIST = { fromList: true }

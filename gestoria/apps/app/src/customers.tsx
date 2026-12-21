@@ -416,6 +416,7 @@ export function CustomersIndex() {
                 to: "/s/$id/customers/$customerId",
                 params: { id: store.id, customerId: c.id },
                 search: (previous: Record<string, unknown>) => previous,
+                state: FROM_LIST as object,
               })
             }
           />
@@ -609,6 +610,8 @@ export function CustomerPage() {
         to: "/s/$id/customers/$customerId",
         params: { id: store.id, customerId: shown },
         search: (previous: Record<string, unknown>) => previous,
+        // Si se vino de la lista, volver sigue siendo un paso atrás.
+        state: (previous) => previous,
         replace: true,
       })
   }, [shown, customerId, navigate, store.id])

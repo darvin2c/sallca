@@ -18,8 +18,6 @@ export function getRouter(): AnyRouter {
     defaultPendingComponent: PagePending,
     defaultPendingMs: 150,
     defaultPendingMinMs: 150,
-    // Al volver un paso, cada pantalla queda donde estaba (las listas largas sobre todo).
-    scrollRestoration: true,
   })
 }
 
