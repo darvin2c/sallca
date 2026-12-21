@@ -316,6 +316,8 @@ async function sendNotices(
   for (const notice of notices) {
     try {
       if (notice.route.by === "correo" && !deps.mailer) continue
+      // El primer mensaje a un celular que nunca escribió sale por WhatsApp.
+      if (notice.route.by === "nuevo_chat" && !chatSenderOf(deps.channels, "whatsapp")) continue
       if (notice.route.by === "chat") {
         const chatId = notice.route.chatId
         const [chat] = await ownerDb

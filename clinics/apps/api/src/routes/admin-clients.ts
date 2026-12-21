@@ -38,7 +38,6 @@ import {
   assignInboundEmail,
   CLIENT_STAGES,
   CLIENT_VIEW_INPUTS,
-  ClientDuplicateError,
   cancelClientTask,
   clearDueCargaNow,
   clearStepNotApplicable,
@@ -911,18 +910,10 @@ export function createAdminClientsRoute(deps: AdminClientsDeps) {
   /** Con un parecido y sin `confirmNew`: 409 `CLIENT_MAYBE_DUPLICATE` con la lista, para preguntar «¿es la misma?». */
   app.post("/", async (c) => {
     const raw = await bodyOf(c)
-    try {
-      const actor = staffOf(c)
+    return staffRun(c, 201, (actor) => {
       parse(clientCreateSchema, raw)
-      const created = await owner((tx) => createClient(tx, actor, raw))
-      return c.json({ data: created }, 201)
-    } catch (e) {
-      if (e instanceof ClientDuplicateError) {
-        const body = errorBody(c, e.code, e.message, e.fields)
-        return c.json({ error: { ...body.error, duplicates: e.duplicates } }, 409)
-      }
-      return serviceErrorResponse(c, e) ?? Promise.reject(e)
-    }
+      return owner((tx) => createClient(tx, actor, raw))
+    })
   })
 
   app.get(`/${ID}`, (c) =>

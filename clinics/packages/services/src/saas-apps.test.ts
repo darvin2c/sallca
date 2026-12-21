@@ -65,7 +65,9 @@ describe("las apps de Sallca", () => {
         origin: "referido",
       }),
     ).rejects.toMatchObject({ status: 400 })
-    await expect(inviteClient(ownerDb, admin, id, { email: "rosa@negocio.test" })).rejects.toMatchObject({ status: 409 })
+    await expect(
+      inviteClient(ownerDb, admin, id, { email: "rosa@negocio.test" }),
+    ).rejects.toMatchObject({ status: 409 })
   })
 
   it("una cuenta que se abre sola es del cliente al que se le vendía, y si no, uno nuevo", async () => {

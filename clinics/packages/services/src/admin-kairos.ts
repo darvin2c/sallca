@@ -2677,14 +2677,21 @@ async function ruleDuplicates(pass: Pass): Promise<void> {
 }
 
 /**
- * Kairós creó una clínica desde un chat y su nombre (o su celular) se parece al
- * de otra: no las une ni liga la conversación a la otra. Deja en Hoy el mismo
+ * Kairós creó una clínica desde un chat, o un partner registró a su cliente, y su nombre (o su
+ * celular) se parece al de otra: no las une ni liga la conversación a la otra. Deja en Hoy el mismo
  * «¿Es la misma que…?» de los duplicados («Revisar las dos»); fusionar lo decide
  * una persona. Una vez por pareja.
  */
 export async function raiseKairosDuplicate(
   tx: Db,
-  pair: { keepId: string; keepName: string; dropId: string; why: string },
+  pair: {
+    keepId: string
+    keepName: string
+    dropId: string
+    why: string
+    /** De dónde salió la nueva, en palabras. */
+    from?: string
+  },
   now = new Date(),
 ): Promise<string | null> {
   const pass = new Pass(tx, now)
@@ -2694,7 +2701,7 @@ export async function raiseKairosDuplicate(
     fact: pair.keepId,
     kind: "duplicado",
     title: `¿Es la misma que ${pair.keepName}?`,
-    reason: `Kairós la creó desde un chat con el nombre que le dieron. ${pair.why}.`,
+    reason: `${pair.from ?? "Kairós la creó desde un chat con el nombre que le dieron"}. ${pair.why}.`,
     adminOnly: true,
     payload: { keepId: pair.keepId, dropId: pair.dropId, email: null, why: pair.why },
   })

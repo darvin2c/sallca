@@ -47,7 +47,7 @@ import {
 } from "./availability.js"
 import { invalidField, notFound, ServiceError } from "./errors.js"
 import { limaDate } from "./peru-business-days.js"
-import { presenterOf, requireOwnClient } from "./presenters.js"
+import { partnerOfClient, presenterOf, requireOwnClient } from "./presenters.js"
 
 const LIMA = "America/Lima"
 const MINUTE = 60_000
@@ -822,18 +822,7 @@ export async function bookPresentation(
       .update(saasTask)
       .set({ channelChatId: input.chatId, notifyClient: true, updatedAt: now })
       .where(eq(saasTask.id, task.id))
-  const owned = await tx
-    .update(saasClient)
-    .set({ ownerUserId: member.userId, updatedAt: now })
-    .where(and(eq(saasClient.id, input.clientId), sql`${saasClient.ownerUserId} is null`))
-    .returning({ id: saasClient.id, organizationId: saasClient.organizationId })
-  if (owned[0])
-    await writeAdminAudit(tx, actor, {
-      action: actor ? "arm.client_owner_set" : "kairos.client_owner_set",
-      organizationId: owned[0].organizationId,
-      entityId: input.clientId,
-      metadata: { ownerUserId: member.userId, why: "presentacion" },
-    })
+  await ownerFromPresenter(tx, actor, input.clientId, member, now)
   if (actor?.userId !== member.userId)
     await tellPresenter(
       tx,
@@ -843,6 +832,29 @@ export async function bookPresentation(
       now,
     )
   return getClientTask(tx, task.id, now)
+}
+
+/** Un cliente sin responsable queda con quien le presenta, salvo que sea de un partner: es suyo. */
+export async function ownerFromPresenter(
+  tx: Db,
+  actor: AdminActor | null,
+  clientId: string,
+  presenter: { userId: string; sellerId?: string | null },
+  now: Date,
+): Promise<void> {
+  if (presenter.sellerId || (await partnerOfClient(tx, clientId))) return
+  const [owned] = await tx
+    .update(saasClient)
+    .set({ ownerUserId: presenter.userId, updatedAt: now })
+    .where(and(eq(saasClient.id, clientId), sql`${saasClient.ownerUserId} is null`))
+    .returning({ organizationId: saasClient.organizationId })
+  if (owned)
+    await writeAdminAudit(tx, actor, {
+      action: actor ? "arm.client_owner_set" : "kairos.client_owner_set",
+      organizationId: owned.organizationId,
+      entityId: clientId,
+      metadata: { ownerUserId: presenter.userId, why: "presentacion" },
+    })
 }
 
 /** La presentación abierta con hora, bloqueada. */
@@ -918,7 +930,7 @@ export async function cancelPresentation(
   tx: Db,
   actor: AdminActor | null,
   taskId: string,
-  input: { reason?: string | null } = {},
+  input: { reason?: string | null; /** Avisarle al cliente que se canceló. */ notify?: boolean } = {},
   now = new Date(),
 ): Promise<TaskRow> {
   if (actor && actor.role !== "partner") requireStaffActor(actor)
@@ -938,7 +950,7 @@ export async function cancelPresentation(
   await writeAdminAudit(tx, actor, {
     action: actor ? "arm.presentation_cancelled" : "kairos.presentation_cancelled",
     entityId: task.clientId,
-    metadata: { taskId: task.id },
+    metadata: { taskId: task.id, notify: Boolean(input.notify) },
   })
   await tellPresenter(
     tx,

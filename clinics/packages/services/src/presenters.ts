@@ -77,12 +77,16 @@ export async function partnerOfClient(tx: Db, clientId: string): Promise<string 
   return row?.seller_id ?? null
 }
 
+/** ¿Puede saber de quién es? El equipo, siempre; un partner, solo de sus clientes. */
+export async function ownsClient(tx: Db, actor: AdminActor, clientId: string): Promise<boolean> {
+  if (actor.role !== "partner") return true
+  return Boolean(actor.partner) && (await partnerOfClient(tx, clientId)) === actor.partner?.sellerId
+}
+
 /**
  * Un partner solo toca lo de sus clientes. Lo demás, para él, no existe: la misma respuesta que
  * un cliente que no hay, sin decir de quién es.
  */
 export async function requireOwnClient(tx: Db, actor: AdminActor, clientId: string): Promise<void> {
-  if (actor.role !== "partner") return
-  if (!actor.partner || (await partnerOfClient(tx, clientId)) !== actor.partner.sellerId)
-    throw notFound("Cliente")
+  if (!(await ownsClient(tx, actor, clientId))) throw notFound("Cliente")
 }

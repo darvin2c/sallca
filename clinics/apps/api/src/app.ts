@@ -84,6 +84,7 @@ import { ACCOUNT_REVIEW_PATH, type AccountReviewDeps, answerAccountReview } from
 import { type AppContractDeps, answerAppContract, isContractPath } from "./routes/app-contract.js"
 import { createAccountSupportRoute } from "./routes/account-support.js"
 import { type AddressProviders, createAddressRoute } from "./routes/address.js"
+import { createAdminAgendaRoute, createSaasAppsRoute } from "./routes/admin-agenda.js"
 import { createAdminChatsRoute } from "./routes/admin-chats.js"
 import { createAdminClientsRoute } from "./routes/admin-clients.js"
 import { createAdminConsumerComplaintsRoute } from "./routes/admin-consumer-complaints.js"
@@ -809,6 +810,8 @@ export function createApp(deps: AppDeps) {
   app.route("/api/admin/demos", createAdminDemosRoute(deps))
   app.route("/api/admin/imports", createAdminImportsRoute({ ...deps, panelUrlOf }))
   app.route("/api/admin/partner", createPartnerRoute(deps))
+  app.route("/api/admin/agenda", createAdminAgendaRoute(deps))
+  app.route("/api/admin/apps", createSaasAppsRoute(deps))
   app.route(
     "/api/admin/support",
     createAdminSupportRoute({

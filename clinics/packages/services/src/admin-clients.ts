@@ -67,6 +67,7 @@ import {
   type KairosSignalCode,
   kairosCoolingRows,
   kairosRiskRows,
+  raiseKairosDuplicate,
 } from "./admin-kairos.js"
 import { computeOnboarding, type OnboardingOptions } from "./admin-onboarding.js"
 import { listClinicLoads } from "./clinic-progress-report.js"
@@ -78,7 +79,9 @@ import {
   ServiceError,
   validation,
 } from "./errors.js"
+import { normalizeForSearch } from "./knowledge.js"
 import { limaDate } from "./peru-business-days.js"
+import { partnerOfClient, partnerOfClientSql } from "./presenters.js"
 import { requireSaasApp } from "./saas-apps.js"
 import { moneyText } from "./saas-emails.js"
 import { type WaitlistStage, waitlistStage } from "./saas-invitations.js"
@@ -432,6 +435,7 @@ export const CLIENT_VIEWS = [
   "por_vender",
   "en_alta",
   "activos",
+  "no_entraron",
   "no_por_ahora",
   "perdidos",
   "todos",
@@ -447,6 +451,8 @@ export interface ClientListFilter {
   product?: string
   /** Un usuario, «mio» (quien consulta) o «sin» (sin responsable). */
   owner?: string
+  /** Los de un partner (`partnerOfClientSql`). */
+  sellerId?: string
   origin?: SaasClientOrigin
   stage?: ClientStage
   /** Clínica, persona, correo o teléfono. */
@@ -693,6 +699,8 @@ function viewSql(view: ClientView, stage: SQL<ClientStage>, paid: SQL<boolean>):
       return sql`(${saasClient.organizationId} is not null and not ${paid})`
     case "activos":
       return sql`(${saasClient.organizationId} is not null and ${paid})`
+    case "no_entraron":
+      return sql`(${stage} in ('no_por_ahora', 'perdido'))`
     case "no_por_ahora":
       return sql`(${stage} = 'no_por_ahora')`
     case "perdidos":
@@ -711,6 +719,7 @@ const listFilterSchema = z.strictObject({
   view: viewSchema.optional(),
   product: z.string().trim().min(1).max(40).optional(),
   owner: z.string().trim().min(1).max(120).optional(),
+  sellerId: z.uuid().optional(),
   origin: z.enum(SAAS_CLIENT_ORIGINS, "Elige cómo llegó").optional(),
   stage: z.enum(CLIENT_STAGES, "Elige una etapa").optional(),
   q: z.string().trim().max(120, "Busca con 120 caracteres como mucho").optional(),
@@ -823,6 +832,8 @@ export async function listClients(
 
   const conditions: SQL[] = [isNull(saasClient.archivedAt)]
   if (filter.product) conditions.push(eq(saasClient.product, filter.product))
+  if (filter.sellerId)
+    conditions.push(sql`${partnerOfClientSql("saas_client")} = ${filter.sellerId}`)
   if (filter.origin) conditions.push(eq(saasClient.origin, filter.origin))
   if (filter.owner === "mio") conditions.push(eq(saasClient.ownerUserId, staff.userId))
   else if (filter.owner === "sin") conditions.push(isNull(saasClient.ownerUserId))
@@ -1073,6 +1084,9 @@ export interface ClientCreated {
  * defecto, quien la crea; otro responsable solo lo pone Administración). Con
  * un parecido por correo, solicitud o nombre, y sin `confirmNew`, responde
  * 409 `CLIENT_MAYBE_DUPLICATE`; nunca fusiona sola. Abre su venta.
+ *
+ * Un partner registra a los suyos: su venta queda a su nombre y sin responsable del equipo. Si el
+ * negocio ya está en Sallca no crea otro ni se le dice de quién es (ADR 0263).
  */
 export async function createClient(
   tx: Db,
@@ -1085,8 +1099,11 @@ export async function createClient(
     const message = "Escribe el celular o el correo de la persona"
     throw validation(message, { "contact.phone": message, "contact.email": message })
   }
-  const ownerUserId = input.ownerUserId ?? staff.userId
-  if (ownerUserId !== staff.userId) {
+  const seller = staff.role === "partner" ? staff.partner : null
+  if (staff.role === "partner" && !seller)
+    throw forbidden("Se requiere personal de la administración")
+  const ownerUserId = seller ? null : (input.ownerUserId ?? staff.userId)
+  if (ownerUserId && ownerUserId !== staff.userId) {
     if (!isAdmin(staff))
       throw new ServiceError("FORBIDDEN", 403, "Solo Administración asigna el responsable", {
         ownerUserId: "Solo Administración asigna el responsable",
@@ -1116,7 +1133,21 @@ export async function createClient(
     phone,
   })
   const blocking = duplicates.filter((hint) => hint.why !== "telefono")
-  if (blocking.length && input.confirmNew !== true) {
+  // Un nombre apenas parecido no le quita la venta a un partner: se registra y lo mira Administración.
+  const same = blocking.filter(
+    (hint) => hint.why !== "nombre" || normalizeForSearch(hint.name) === normalizeForSearch(input.name),
+  )
+  if (seller && same.length) {
+    const own = await partnerOwnDuplicate(tx, same, seller.sellerId)
+    throw new ServiceError(
+      "CLIENT_ALREADY_IN_SALLCA",
+      409,
+      own
+        ? `${own} ya está entre tus clientes: búscalo por su nombre.`
+        : "Ese negocio ya lo atiende alguien de Sallca. Escribe a Administración desde Soporte.",
+    )
+  }
+  if (!seller && blocking.length && input.confirmNew !== true) {
     const fields: Record<string, string> = {}
     for (const hint of blocking) {
       if (hint.why === "nombre") fields.name ??= hint.words
@@ -1158,6 +1189,25 @@ export async function createClient(
     updatedAt: now,
   })
   await openSaleIfNone(tx, client.id, staff.userId)
+  if (seller) {
+    await tx
+      .update(saasOpportunity)
+      .set({ sellerId: seller.sellerId })
+      .where(eq(saasOpportunity.clientId, client.id))
+    for (const hint of duplicates)
+      if (hint.clientId)
+        await raiseKairosDuplicate(
+          tx,
+          {
+            keepId: hint.clientId,
+            keepName: hint.name,
+            dropId: client.id,
+            why: hint.words,
+            from: "La registró un partner",
+          },
+          now,
+        )
+  }
   await writeAdminAudit(tx, staff, {
     action: "client.created",
     entityId: client.id,
@@ -1168,7 +1218,18 @@ export async function createClient(
       similar: duplicates.length,
     },
   })
-  return { id: client.id, duplicates }
+  return { id: client.id, duplicates: seller ? [] : duplicates }
+}
+
+/** El nombre del parecido, si ya es de este partner; si es de otro, nulo. */
+async function partnerOwnDuplicate(
+  tx: Db,
+  hints: DuplicateHint[],
+  sellerId: string,
+): Promise<string | null> {
+  for (const hint of hints)
+    if (hint.clientId && (await partnerOfClient(tx, hint.clientId)) === sellerId) return hint.name
+  return null
 }
 
 /* ---------- Enganches: la solicitud y la cuenta ---------- */

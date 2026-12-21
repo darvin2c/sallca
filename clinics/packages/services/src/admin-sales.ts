@@ -122,7 +122,13 @@ import { CONSUMER_COMPLAINT_PROVIDER } from "./consumer-complaints.js"
 import { type DocumentClinic, DocumentKit, dayWords, SIZE, sheetFormat } from "./document-kit.js"
 import { invalidField, notFound, ServiceError, validation } from "./errors.js"
 import { limaDate } from "./peru-business-days.js"
-import { partnerOfClient, presenterOf, presenterRoomSql } from "./presenters.js"
+import {
+  ownsClient,
+  partnerOfClient,
+  presenterOf,
+  presenterRoomSql,
+  requireOwnClient,
+} from "./presenters.js"
 import { moneyText } from "./saas-emails.js"
 import { discardWaitlistRequest, inviteFromWaitlist } from "./saas-invitations.js"
 import {
@@ -623,12 +629,13 @@ export async function presenterClash(
  * Si choca, 409 `SLOT_TAKEN` con el porqué; con `force` (una persona que ya vio el aviso) sigue y
  * devuelve el choque, que queda como constancia en la auditoría.
  */
-async function presenterCheck(
+export async function presenterCheck(
   tx: Db,
   userId: string,
   startsAt: Date,
   force: boolean,
   exceptTaskId?: string,
+  actor?: AdminActor | null,
 ): Promise<string | null> {
   await lockPresenter(tx, userId)
   const clash = await presenterClash(
@@ -637,6 +644,7 @@ async function presenterCheck(
     startsAt,
     new Date(startsAt.getTime() + PRESENTATION_MS),
     exceptTaskId,
+    actor ? (clientId) => ownsClient(tx, actor, clientId) : undefined,
   )
   if (clash && !force) throw new ServiceError("SLOT_TAKEN", 409, `${clash}.`)
   return clash
@@ -1618,11 +1626,14 @@ export async function recordPresentation(
     body: string
     nextDueOn?: string | null
     nextDueAt?: Date | null
+    /** «Agendar igual» la hora nueva tras el aviso de choque. */
+    force?: boolean
   },
   now = new Date(),
 ): Promise<{ task: TaskRow; activity: ActivityRow }> {
   const task = await lockTask(tx, actor, taskId)
   if (task.kind !== "presentacion") throw notFound("Presentación")
+  await requireOwnClient(tx, actor, task.clientId)
   requireOpenTask(task)
   const client = await lockClient(tx, task.clientId)
   if (!(PRESENTATION_OUTCOMES as readonly string[]).includes(input.outcome))
@@ -1668,15 +1679,35 @@ export async function recordPresentation(
       now,
     )
     if (nextDueOn) {
+      if (input.nextDueAt && task.assigneeUserId)
+        await presenterCheck(
+          tx,
+          task.assigneeUserId,
+          input.nextDueAt,
+          Boolean(input.force),
+          taskId,
+          actor,
+        )
       await tx
         .update(saasTask)
         .set({
           dueOn: nextDueOn,
           dueAt: input.nextDueAt ?? null,
           endsAt: presentationEndsAt("presentacion", input.nextDueAt),
+          needsNewTimeAt: null,
           updatedAt: now,
         })
         .where(eq(saasTask.id, taskId))
+      // Es un cambio de hora como cualquier otro: al cliente le llega igual (`kairosPresentationNotices`).
+      await writeAdminAudit(tx, actor, {
+        action: "arm.presentation_moved",
+        entityId: client.id,
+        metadata: {
+          taskId,
+          from: task.dueAt?.toISOString() ?? null,
+          to: input.nextDueAt?.toISOString() ?? null,
+        },
+      })
     } else {
       await tx
         .update(saasTask)
