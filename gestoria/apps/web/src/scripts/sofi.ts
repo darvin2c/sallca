@@ -26,7 +26,7 @@ import {
   WebGLRenderer,
 } from "three"
 import { ORANGE } from "../lib/sofi-palette"
-import { glowFragment, glowVertex, sofiFragment, sofiUniforms, sofiVertex } from "./sofi-shader"
+import { glowFragment, glowVertex, sofiFragment, sofiUniforms, sofiVertex } from "@gestoria/sofi/shader"
 
 export type Mood = "atenta" | "decidida" | "feliz" | "curiosa"
 

@@ -13,7 +13,7 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 45% 60% at 72% 45%, rgba(254, 79, 2, 0.18), transparent 70%),
+    radial-gradient(ellipse 45% 60% at 72% 45%, rgba(37, 211, 102, 0.18), transparent 70%),
     radial-gradient(rgba(17, 17, 19, 0.09) 1.1px, transparent 1.3px) 0 0 / 24px 24px;
   -webkit-mask-image: radial-gradient(ellipse 80% 80% at 65% 45%, #000 20%, transparent 80%);
   mask-image: radial-gradient(ellipse 80% 80% at 65% 45%, #000 20%, transparent 80%);
@@ -41,20 +41,21 @@
   padding: 7px 14px 7px 10px;
   border-radius: 999px;
   background: var(--naranja-card);
-  color: #fff;
+  color: #07261a;
   font-size: 14px;
   font-weight: 500;
-  box-shadow: 0 10px 26px -12px rgba(254, 79, 2, 0.7);
+  box-shadow: 0 10px 26px -12px rgba(37, 211, 102, 0.7);
 }
 .ag-chip span {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #fff;
+  background: #07261a;
   animation: latido 2.4s ease-in-out infinite;
 }
 .ag-chip--oscuro {
   background: var(--tinta);
+  color: #fff;
   box-shadow: 0 10px 26px -12px rgba(17, 17, 19, 0.6);
 }
 .ag-chip--oscuro span {
@@ -105,13 +106,13 @@
   position: absolute;
   inset: 6%;
   border-radius: 50%;
-  border: 1.5px dashed rgba(254, 79, 2, 0.3);
+  border: 1.5px dashed rgba(37, 211, 102, 0.3);
   animation: gira 50s linear infinite;
 }
 .ag-heroe__anillo--b {
   inset: 20%;
   border-style: solid;
-  border-color: rgba(254, 79, 2, 0.12);
+  border-color: rgba(37, 211, 102, 0.12);
   background: radial-gradient(circle, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.3) 70%);
   animation: none;
 }
@@ -294,14 +295,14 @@ html:not(.mueve) .ag-heroe__pista {
 }
 .oficio__tarjeta:nth-child(3n + 1) {
   background: var(--naranja-card);
-  color: #fff;
+  color: #07261a;
   border-color: transparent;
 }
 .oficio__tarjeta:nth-child(3n + 1) p {
-  color: rgba(255, 255, 255, 0.9);
+  color: rgba(7, 38, 26, 0.88);
 }
 .oficio__tarjeta:nth-child(3n + 1) .oficio__n {
-  color: #fff;
+  color: #07261a;
 }
 .oficio__n {
   font-family: var(--serif);
@@ -409,7 +410,7 @@ html:not(.mueve) .ag-heroe__pista {
   height: 10px;
   margin-right: 210px;
   border-radius: 10px;
-  background: linear-gradient(90deg, #ececef, #ffd2bd);
+  background: linear-gradient(90deg, #ececef, #bdf0cd);
 }
 .regla-g__marca {
   position: absolute;
@@ -449,8 +450,8 @@ html:not(.mueve) .ag-heroe__pista {
   border-radius: 50%;
   background: var(--naranja-vivo);
   box-shadow:
-    0 0 0 8px rgba(254, 79, 2, 0.18),
-    0 6px 16px rgba(254, 79, 2, 0.5);
+    0 0 0 8px rgba(37, 211, 102, 0.18),
+    0 6px 16px rgba(37, 211, 102, 0.5);
 }
 .regla-g__sofi {
   position: absolute;
@@ -567,13 +568,13 @@ html:not(.mueve) .ag-heroe__pista {
   width: min(100%, 540px);
   justify-self: center;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(254, 79, 2, 0.1), transparent 70%);
+  background: radial-gradient(circle, rgba(37, 211, 102, 0.1), transparent 70%);
 }
 .radar-g__anillo {
   position: absolute;
   inset: 8%;
   border-radius: 50%;
-  border: 1px solid rgba(254, 79, 2, 0.28);
+  border: 1px solid rgba(37, 211, 102, 0.28);
 }
 .radar-g__anillo--b {
   inset: 22%;
@@ -587,8 +588,8 @@ html:not(.mueve) .ag-heroe__pista {
   border-radius: 50%;
   background: conic-gradient(
     from 0deg,
-    rgba(254, 79, 2, 0.45),
-    rgba(254, 79, 2, 0.06) 18%,
+    rgba(37, 211, 102, 0.45),
+    rgba(37, 211, 102, 0.06) 18%,
     transparent 30%
   );
   animation: gira 4.5s linear infinite;
@@ -601,8 +602,8 @@ html:not(.mueve) .ag-heroe__pista {
   place-items: center;
   background: var(--tinta);
   box-shadow:
-    0 0 0 8px rgba(254, 79, 2, 0.12),
-    0 20px 50px -10px rgba(254, 79, 2, 0.6);
+    0 0 0 8px rgba(37, 211, 102, 0.12),
+    0 20px 50px -10px rgba(37, 211, 102, 0.6);
 }
 .radar-g__ojo svg {
   width: 58%;
@@ -776,8 +777,8 @@ html:not(.mueve) .dia__barra {
     border-color 0.4s;
 }
 .evento.es-ahora {
-  background: rgba(254, 79, 2, 0.14);
-  border-color: rgba(254, 79, 2, 0.5);
+  background: rgba(37, 211, 102, 0.14);
+  border-color: rgba(37, 211, 102, 0.5);
 }
 .evento__hora {
   font-family: var(--mono);
@@ -876,11 +877,11 @@ html:not(.mueve) .dia__barra {
 }
 .poder--vende {
   background: var(--naranja-card);
-  color: #fff;
+  color: #07261a;
   border-color: transparent;
 }
 .poder--vende > p {
-  color: rgba(255, 255, 255, 0.92);
+  color: rgba(7, 38, 26, 0.9);
 }
 .poder__mensajes {
   display: grid;
@@ -1070,7 +1071,7 @@ html:not(.mueve) .dia__barra {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: conic-gradient(from 0deg, rgba(254, 79, 2, 0.6), transparent 35%);
+  background: conic-gradient(from 0deg, rgba(37, 211, 102, 0.6), transparent 35%);
   animation: gira 4s linear infinite;
 }
 .equipo__sofi {

@@ -148,7 +148,7 @@
   position: relative;
   padding: calc(var(--cabecera) + clamp(56px, 8vw, 110px)) 0 clamp(64px, 8vw, 110px);
   background:
-    radial-gradient(ellipse 40% 60% at 82% 30%, rgba(254, 79, 2, 0.14), transparent 70%),
+    radial-gradient(ellipse 40% 60% at 82% 30%, rgba(37, 211, 102, 0.14), transparent 70%),
     linear-gradient(180deg, #fff, var(--papel-2));
   overflow: hidden;
 }
@@ -319,12 +319,12 @@
   padding: clamp(24px, 3vw, 34px);
   border-radius: 28px;
   background: var(--naranja-card);
-  color: #fff;
-  box-shadow: 0 40px 80px -36px rgba(254, 79, 2, 0.6);
+  color: #07261a;
+  box-shadow: 0 40px 80px -36px rgba(37, 211, 102, 0.6);
 }
 .p-tarjeta-naranja .pronto {
-  color: #fff;
-  border-color: #fff;
+  color: #07261a;
+  border-color: #07261a;
 }
 .p-fila-pronto {
   display: flex;
@@ -475,8 +475,8 @@
   aspect-ratio: 1;
   margin: 0 auto;
   border-radius: 50%;
-  border: 1px solid rgba(254, 79, 2, 0.25);
-  background: radial-gradient(circle, rgba(254, 79, 2, 0.12), transparent 70%);
+  border: 1px solid rgba(37, 211, 102, 0.25);
+  background: radial-gradient(circle, rgba(37, 211, 102, 0.12), transparent 70%);
   overflow: hidden;
 }
 .p-radar::before,
@@ -484,7 +484,7 @@
   content: "";
   position: absolute;
   border-radius: 50%;
-  border: 1px solid rgba(254, 79, 2, 0.25);
+  border: 1px solid rgba(37, 211, 102, 0.25);
 }
 .p-radar::before {
   inset: 16%;
@@ -498,8 +498,8 @@
   border-radius: 50%;
   background: conic-gradient(
     from 0deg,
-    rgba(254, 79, 2, 0.35),
-    rgba(254, 79, 2, 0.05) 18%,
+    rgba(37, 211, 102, 0.35),
+    rgba(37, 211, 102, 0.05) 18%,
     transparent 30%
   );
   animation: p-gira 4.5s linear infinite;
@@ -512,7 +512,7 @@
   place-items: center;
   background: #fff;
   border: 1px solid var(--linea);
-  box-shadow: 0 10px 30px -10px rgba(254, 79, 2, 0.5);
+  box-shadow: 0 10px 30px -10px rgba(37, 211, 102, 0.5);
 }
 .p-radar__ojo svg {
   width: 60%;
@@ -737,7 +737,7 @@
   top: -20px;
   width: 140px;
   height: auto;
-  filter: drop-shadow(0 20px 30px rgba(254, 79, 2, 0.35));
+  filter: drop-shadow(0 20px 30px rgba(37, 211, 102, 0.35));
   animation: humor-flota 4.2s ease-in-out infinite;
 }
 

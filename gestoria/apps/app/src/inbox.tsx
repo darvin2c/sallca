@@ -1,4 +1,8 @@
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Avatar,
   AvatarBadge,
   AvatarFallback,
@@ -34,10 +38,12 @@ import {
   ArrowLeft,
   Banknote,
   ChevronLeft,
+  EllipsisVertical,
   FileText,
   MapPin,
   MessageCircle,
   PanelRight,
+  Pin,
   Search,
   Send,
   ShoppingCart,
@@ -121,8 +127,8 @@ export function dispatchWords(search: string, timeZone: string): string | null {
 }
 
 /** Cada columna de la Bandeja en la computadora: su tarjeta; entre ellas, el borde que se arrastra. */
-const CARD = "h-full min-h-0 overflow-hidden rounded-2xl border bg-card"
-const GAP = "mx-1.5 w-px bg-transparent"
+const CARD = "h-full min-h-0 overflow-hidden bg-card"
+const GAP = "w-px bg-border"
 
 /** La fila «Tu tienda» de la lista: no es un chat, es lo de la tienda que no es de una clienta. */
 const STORE_ROW = "tienda"
@@ -673,7 +679,12 @@ function Inbox() {
       // Los chats van sobre el fondo del costado, sin tarjetas: la conversación es la zona blanca.
       className={cn("flex h-full min-h-0 min-w-0 flex-col", opened && "max-lg:hidden")}
     >
-      <div className="flex flex-col gap-2 p-2 pb-1">
+      {desktop ? (
+        <div data-inbox="title">
+          <StoreHeader title="Bandeja" />
+        </div>
+      ) : null}
+      <div data-inbox="search" className="flex flex-col gap-2 p-2 pb-1">
         <div className="flex items-center gap-2">
           <InputGroup className="flex-1">
             <InputGroupAddon>
@@ -714,6 +725,7 @@ function Inbox() {
         {/* Lo de la tienda que no es de una clienta (el efectivo, reponer, Argos…): su propia fila. */}
         <button
           type="button"
+          data-inbox="store"
           aria-current={selected === STORE_ROW}
           onClick={() => open(STORE_ROW)}
           // En su tarjeta, como en el lienzo: no es una clienta más de la lista.
@@ -743,6 +755,7 @@ function Inbox() {
                   : "Todo al día"}
             </span>
           </span>
+          <Pin className="inbox-pinned" aria-hidden />
         </button>
       </div>
       <ScrollArea className="min-h-0 flex-1">
@@ -844,7 +857,7 @@ function Inbox() {
             ) : null}
           </Button>
         ) : null}
-        <Avatar size="lg" className="max-sm:hidden">
+        <Avatar size="lg" data-inbox="avatar">
           <AvatarFallback className="bg-primary/10 font-semibold text-primary">
             {initials(chat.name, chat.channel)}
           </AvatarFallback>
@@ -889,7 +902,7 @@ function Inbox() {
               disabled={action.isPending}
               variant="ghost"
               size="sm"
-              className="min-h-11 sm:min-h-8"
+              className="desktop-only min-h-11 sm:min-h-8"
               onClick={() => action.mutate({ chatId: chat.id, action: "close" })}
             >
               Cerrar chat
@@ -925,6 +938,20 @@ function Inbox() {
             </span>
             <span className="max-sm:sr-only">{sideTitle}</span>
           </Button>
+        )}
+        {chat.closedAt ? null : (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" size="icon" className="phone-only size-11" aria-label="Más del chat" />}
+            >
+              <EllipsisVertical className="size-5" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem className="min-h-11" disabled={action.isPending} onClick={() => action.mutate({ chatId: chat.id, action: "close" })}>
+                Cerrar chat
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </header>
       {action.error && (
@@ -1263,9 +1290,11 @@ function Inbox() {
 
   return (
     <OpenCajaContext.Provider value={openCaja}>
-      <div className={cn(opened && "max-lg:hidden")}>
-        <StoreHeader title="Bandeja" />
-      </div>
+      {desktop && !caja ? null : (
+        <div data-inbox="title" className={cn(opened && "max-lg:hidden")}>
+          <StoreHeader title="Bandeja" />
+        </div>
+      )}
       {list.data?.whatsappLostAt ? (
         <div
           role="alert"
@@ -1288,6 +1317,8 @@ function Inbox() {
         </div>
       ) : null}
       <div
+        data-inbox="root"
+        data-open={opened ? "" : undefined}
         ref={fillHeight}
         className={cn(
           // En la computadora, tres tarjetas sobre el fondo (lienzo de la Bandeja), separadas por
@@ -1418,6 +1449,7 @@ function ChatRow({
   return (
     <button
       type="button"
+      data-inbox="row"
       aria-current={current}
       onClick={onOpen}
       className="flex w-full items-start gap-3 rounded-xl border border-transparent px-2.5 py-2 text-left outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring aria-current:border-primary/25 aria-current:bg-primary-soft/60"
@@ -1437,33 +1469,43 @@ function ChatRow({
           </strong>
           {/* El canal se ve en su icono; para el lector de pantalla va detrás del nombre. */}
           <span className="sr-only">{channels[chat.channel]}</span>
-          <time dateTime={chat.updatedAt} className="shrink-0 text-xs text-muted-foreground">
+          <time dateTime={chat.updatedAt} data-new={marked ? "" : undefined} className="shrink-0 text-xs text-muted-foreground">
             {whenShort(chat.updatedAt)}
           </time>
         </span>
         {/* Una línea con lo que pasa (lienzo de la Bandeja): el paso del pedido y lo que te toca,
             o lo que espera de ti; si nada, lo último que se dijo. */}
+        <span className="inbox-line">
         {task && order ? (
-          <span className="truncate text-sm font-semibold text-primary">
+          <span data-tone={STEP[order.step].tone === "soft" ? "progress" : "pending"} className="truncate text-sm font-semibold text-primary">
             {STEP[order.step].label}: {task.button}
           </span>
         ) : marked || paid || (waiting && chat.reason) ? (
-          <span className="truncate text-sm font-semibold text-primary">
-            {marked
-              ? marked === 1
+          <span data-tone={marked && !paid ? "new" : "pending"} className="truncate text-sm font-semibold text-primary">
+            {marked && !paid
+              ? chat.preview || (marked === 1
                 ? "1 mensaje para ti"
-                : `${marked} mensajes para ti`
+                : `${marked} mensajes para ti`)
               : paid
                 ? `Pago por confirmar · ${money(paid, currency)}`
                 : chat.reason}
           </span>
+        ) : quiet && !draft ? (
+          <span className="truncate text-sm text-muted-foreground">{quiet}</span>
         ) : null}
+        {marked ? (
+          <span className="unread-count">
+            {marked}
+            <span className="sr-only">{marked === 1 ? " mensaje para ti" : " mensajes para ti"}</span>
+          </span>
+        ) : null}
+        </span>
         {draft ? (
           <span className="truncate text-xs text-muted-foreground">
             <span className="font-medium text-primary">Borrador · </span>
             {draft}
           </span>
-        ) : quiet ? (
+        ) : quiet && yours ? (
           <span className={cn("truncate text-muted-foreground", yours ? "text-xs" : "text-sm")}>
             {quiet}
           </span>

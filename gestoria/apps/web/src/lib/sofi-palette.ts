@@ -1,4 +1,4 @@
-// Los colores de Sofi. El naranja es el de gestorIA; en el seguimiento de una entrega toma el color
+// Los colores de Sofi. El verde es el de gestorIA; en el seguimiento de una entrega toma el color
 // de la tienda y los demás tonos salen de él. Sin DOM ni three.js, así se prueba aparte.
 
 /** Un color para el shader, de 0 a 1 y sin pasar por la corrección de color. */
@@ -22,14 +22,14 @@ export type SofiPalette = {
 }
 
 export const ORANGE: SofiPalette = {
-  color: "#fe4f02",
-  body: "#ff5a12",
-  deep: "#c23a05",
-  light: "#ffc795",
-  bounce: [1.0, 0.42, 0.1],
-  rim: [1.0, 0.62, 0.42],
-  caustic: [1.0, 0.78, 0.45],
-  floor: [0.38, 0.17, 0.08],
+  color: "#25d366",
+  body: "#26d968",
+  deep: "#129a46",
+  light: "#b4f5c8",
+  bounce: [0.15, 0.83, 0.42],
+  rim: [0.5, 0.95, 0.68],
+  caustic: [0.72, 1, 0.55],
+  floor: [0.07, 0.34, 0.17],
   tint: [1, 1, 1],
   tintAmount: 0,
 }
@@ -81,7 +81,7 @@ function hexOf(channels: Channels): string {
     .join("")}`
 }
 
-/** La paleta de una tienda (`#rrggbb` en minúsculas). Sin color, o con el de gestorIA, el naranja. */
+/** La paleta de una tienda (`#rrggbb` en minúsculas). Sin color, o con el de gestorIA, el verde (la constante conserva el nombre ORANGE porque el shader la importa). */
 export function sofiPalette(color: string | null): SofiPalette {
   if (!color || color === ORANGE.color) return ORANGE
   const [h, s, l] = hslOf(color)

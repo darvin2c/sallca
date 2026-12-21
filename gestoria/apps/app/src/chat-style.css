@@ -1,0 +1,294 @@
+/*
+ * gestorIA en verde WhatsApp (lienzo «gestorIA en verde WhatsApp», aprobado el 21 dic 2026).
+ * Solo en gestorIA, sin tocar `@shared/ui` ni las clínicas, como los avisos en naranja de `styles.css`.
+ *
+ * Cada color, un solo sentido: verde, tocar (con letra blanca, en el verde oscuro, porque sobre el
+ * verde vivo no se lee); naranja, lo que falta (`--warning`); azul, en qué va (`--info`).
+ *
+ * Los selectores pesan a propósito: el verde le gana a la paleta común (`:root[data-brand]`,
+ * `:root.dark[data-brand]`) y pierde ante el color que eligió la tienda en «Tu marca»
+ * (`brandColorCss`, `:root:root:root`), que conserva sus botones y su menú. Lo del chat (globos,
+ * fondo, números) va en verde para todas: pesa más que `brandColorCss`.
+ */
+html[data-brand="gestoria"]:not(.dark),
+html:root[data-brand="gestoria"] .theme-light {
+  --identity-accent: #1daa61;
+  --primary: #0f7a41;
+  --primary-foreground: #fff;
+  --primary-fill: #0f8546;
+  --primary-fill-foreground: #fff;
+  --primary-fill-hover: #0c7039;
+  --primary-soft: #def5e5;
+  --primary-soft-foreground: #0f6b3a;
+  --ring: #0f7a41;
+  --sidebar-primary: #0f7a41;
+  --sidebar-primary-foreground: #fff;
+  --sidebar-ring: #0f7a41;
+}
+html:root.dark[data-brand="gestoria"] {
+  --identity-accent: #25d366;
+  --primary: #3ddc7f;
+  --primary-foreground: #fff;
+  --primary-fill: #0f8546;
+  --primary-fill-foreground: #fff;
+  --primary-fill-hover: #139a53;
+  --primary-soft-foreground: #8be8ae;
+  --ring: #3ddc7f;
+  --sidebar-primary: #3ddc7f;
+  --sidebar-primary-foreground: #fff;
+  --sidebar-ring: #3ddc7f;
+}
+/* Los grises, como los de WhatsApp: fondo blanco y líneas suaves. */
+html[data-brand="gestoria"]:not(.dark) {
+  --canvas: #fff;
+  --background: #fff;
+  --card: #fff;
+  --popover: #fff;
+  --foreground: #111b21;
+  --card-foreground: #111b21;
+  --popover-foreground: #111b21;
+  --muted: #f1f4f3;
+  --accent: #f1f4f3;
+  --secondary: #f1f4f3;
+  --secondary-foreground: #111b21;
+  --muted-foreground: #59666e;
+  --border: #e5eae8;
+  --sidebar: #f6f8f7;
+  --sidebar-border: #e5eae8;
+  --sidebar-foreground: #3b4a54;
+}
+html:root.dark[data-brand="gestoria"] {
+  --canvas: #0f1519;
+  --background: #0f1519;
+  --card: #0f1519;
+  --popover: #1a2226;
+  --foreground: #e9edef;
+  --card-foreground: #e9edef;
+  --popover-foreground: #e9edef;
+  --muted: #1d262b;
+  --accent: #1d262b;
+  --secondary: #1d262b;
+  --secondary-foreground: #e9edef;
+  --muted-foreground: #9aa8b0;
+  --border: #222d33;
+  --sidebar: #0b1014;
+  --sidebar-border: #1c262b;
+  --sidebar-foreground: #c3ccd1;
+}
+/* Lo del chat, en verde para todas las tiendas. */
+:root:root:root:root[data-brand="gestoria"]:not(.dark) {
+  --agent-soft: #d9fdd3;
+  --agent-border: #b5e6c4;
+  --chat-wallpaper: #edf3ee;
+  --unread-count: #0f8546;
+  --unread-time: #0f7a41;
+  --chat-read: #0b76b8;
+  --chat-bubble-in: #fff;
+}
+:root:root:root:root[data-brand="gestoria"].dark {
+  --agent-soft: #134d37;
+  --agent-border: #1f5d42;
+  --chat-wallpaper: #0a0f12;
+  --unread-count: #0f8546;
+  --unread-time: #3ddc7f;
+  --chat-read: #5cc3f5;
+  --chat-bubble-in: #1d262b;
+}
+/* En oscuro, el botón lleno va en el verde oscuro con letra blanca; la tienda con su color, el suyo. */
+html.dark[data-brand="gestoria"]:not(:has(style[data-store-color])) .bg-primary {
+  background-color: #0f8546;
+}
+
+/* La letra, más delgada */
+.font-semibold, strong, b { font-weight:500 }
+.font-bold { font-weight:600 }
+h1, h1.font-semibold { font-weight:600 }
+.shadow-xs, .shadow-sm { box-shadow:none }
+
+/* Los filtros, como los de WhatsApp: pastillas sueltas */
+[data-slot="tabs-list"]:not([data-variant="line"]) { display:flex; width:fit-content; max-width:100%; height:auto !important; padding:0; gap:8px; background:transparent; border-color:transparent; justify-content:flex-start }
+[data-slot="tabs-list"]:not([data-variant="line"]) > [data-slot="tabs-trigger"] { flex:none; height:34px; padding:0 14px; background:var(--muted); color:var(--muted-foreground); box-shadow:none; border-color:transparent !important }
+[data-slot="tabs-list"]:not([data-variant="line"]) > [data-slot="tabs-trigger"][data-active] { background:var(--primary-soft); color:var(--primary-soft-foreground); font-weight:500 }
+.dark [data-slot="tabs-list"]:not([data-variant="line"]) { background:transparent !important; border-color:transparent !important }
+.dark [data-slot="tabs-list"]:not([data-variant="line"]) > [data-slot="tabs-trigger"][data-active] { background:var(--primary-soft) !important; color:var(--primary-soft-foreground) !important }
+@media (max-width:767px) { [data-slot="tabs-list"]:not([data-variant="line"]) > [data-slot="tabs-trigger"] { height:44px } }
+
+/* Buscar: blanco con borde suave, como los demás campos (pedido del dueño, 16 dic 2026); solo la forma de pastilla es de WhatsApp */
+[data-slot="input-group"]:has(input:is([type="search"], [placeholder^="Busca"])):not(:focus-within) { background:var(--background); border-color:var(--border) !important }
+
+/* Los otros interruptores, igual */
+[aria-label="Dónde se entrega"] { padding:0; gap:8px; background:transparent }
+[aria-label="Dónde se entrega"] > button { background:var(--muted); color:var(--muted-foreground); font-weight:400; box-shadow:none }
+[aria-label="Dónde se entrega"] > button.text-primary { background:var(--primary-soft); color:var(--primary-soft-foreground); font-weight:500 }
+
+/* Una caja no va dentro de otra: las columnas de Entregas quedan sin fondo ni borde, solo sus pedidos */
+section.rounded-2xl.border.bg-muted\/30 { background:transparent; border-color:transparent }
+section.rounded-2xl.border.bg-muted\/30 > div.border-b { border-color:transparent; padding-inline:6px }
+
+/* Botones de la lista: el mismo botón, en suave. El verde lleno queda para el principal. */
+table [data-slot="button"].bg-primary-fill, [data-task-card-open] ~ div [data-slot="button"].bg-primary-fill, li [data-slot="button"].bg-primary-fill { background:var(--primary-soft); color:var(--primary-soft-foreground) }
+
+/* El menú: la pastilla va en el ícono */
+[data-slot="sidebar"][data-collapsible="icon"] [data-slot="sidebar-menu-button"][data-active] { background:transparent !important; color:var(--primary) !important; font-weight:500 }
+[data-slot="sidebar"][data-collapsible="icon"] [data-slot="sidebar-menu-button"][data-active] svg { box-sizing:content-box; padding:4px 15px; margin:-4px 0; border-radius:99px; background:var(--primary-soft); color:var(--primary-soft-foreground) }
+
+/* ----- La Bandeja: de borde a borde ----- */
+#contenido div:has(> [data-inbox="root"]) { padding:0 !important; gap:0 !important; max-width:none }
+#contenido div:has(> [data-inbox="root"]) > [role="alert"] { border-radius:0; border-width:0 0 1px }
+@media (min-width:1024px) { [data-inbox="root"] { height:calc(100dvh - var(--fill-top, 0px)) !important } }
+[data-inbox="title"] { padding:14px 14px 2px 18px }
+#contenido div:has(> [data-inbox="root"]) > [data-inbox="title"] { padding:10px 14px 4px }
+[data-inbox="title"] h1 { font-size:23px; letter-spacing:-.02em }
+[data-inbox="search"] { padding:8px 12px 4px !important; gap:10px !important }
+[data-inbox="row"], [data-inbox="store"] { align-items:center !important; gap:13px !important; padding:10px !important; border:0 !important; border-radius:12px !important; background:transparent }
+[data-inbox="row"]:hover, [data-inbox="store"]:hover { background:color-mix(in oklab, var(--muted) 70%, transparent) }
+[data-inbox="row"][aria-current="true"], [data-inbox="store"][aria-current="true"] { background:var(--muted) !important }
+[data-inbox="row"] > span:first-child { width:48px; height:48px; margin:0 }
+[data-inbox="row"] [data-slot="avatar-fallback"] { background:color-mix(in oklab, var(--primary-soft) 62%, var(--muted)); color:var(--primary-soft-foreground); font-size:15px; font-weight:500 }
+[data-inbox="store"] { margin-inline:-4px }
+[data-inbox="store"] > span:first-child { width:48px; height:48px; border-radius:99px }
+[data-inbox="row"] strong, [data-inbox="store"] strong { font-size:16px; font-weight:500 }
+[data-inbox="store"] .text-primary:not(svg) { color:var(--warning); font-weight:400 }
+.inbox-pinned { width:16px; height:16px; flex:none; color:var(--muted-foreground); transform:rotate(45deg) }
+.inbox-line { display:flex; align-items:center; gap:8px; min-width:0 }
+.inbox-line > span:first-child { flex:1; min-width:0 }
+.inbox-line [data-tone] { font-weight:400 }
+.inbox-line [data-tone="pending"] { color:var(--warning) }
+.inbox-line [data-tone="progress"] { color:var(--info) }
+.inbox-line [data-tone="new"] { color:var(--foreground); font-weight:500 }
+.unread-count { flex:none; display:grid; place-items:center; min-width:21px; height:21px; padding:0 6px; border-radius:99px; background:var(--unread-count); color:#fff; font-size:12.5px; font-weight:600; line-height:1 }
+[data-inbox="row"] time[data-new] { color:var(--chat-time); font-weight:500 }
+
+/* ----- El chat ----- */
+.chat-wallpaper { background:var(--chat-wallpaper) }
+.is-user .chat-bubble, .chat-bubble { position:relative; overflow:visible; padding:6px 10px 7px !important; border:0 !important; border-radius:11px !important; box-shadow:0 1px .5px rgb(11 20 26 / .13) !important; font-size:15px; line-height:1.42 }
+.chat-bubble.chat-bubble-in { background:var(--chat-bubble-ella); border-top-left-radius:0 !important }
+.is-user .chat-bubble.chat-bubble-out { border-top-right-radius:0 !important }
+[data-slot="message-scroller-item"] { margin-inline:-10px; padding-inline:10px; padding-bottom:2px }
+.chat-bubble::before { content:""; position:absolute; top:0; width:9px; height:13px; background:inherit }
+.chat-bubble-in::before { left:-8px; clip-path:polygon(0 0, 100% 0, 100% 100%) }
+.chat-bubble-out::before { right:-8px; clip-path:polygon(0 0, 100% 0, 0 100%) }
+.chat-time { margin:-2px 0 -2px; font-size:11.5px; gap:3px !important }
+.chat-bubble > p:has(+ .chat-time)::after { content:""; display:inline-block; width:66px; height:1px }
+.is-user .chat-bubble > p:has(+ .chat-time)::after { width:84px }
+.chat-bubble > p + .chat-time { margin-top:-21px; pointer-events:none }
+.chat-bubble > p + .chat-time:has(> span:not(.sr-only)) { margin-top:0 }
+.chat-bubble > p:has(+ .chat-time > span:not(.sr-only))::after { display:none }
+.dark [class*="bg-agent-soft"] { --muted-foreground:#b4cabf }
+.chat-read { color:var(--chat-read) }
+.pending-dot { background:var(--warning) }
+.chat-bubble [data-inbox="payment"] { border-top:1px solid color-mix(in oklab, var(--foreground) 10%, transparent); padding:8px 0 4px; margin-top:4px }
+.chat-bubble [data-inbox="payment"] [data-slot="button"] { width:100% }
+.chat-bubble button:has(> img) { width:100%; border-radius:8px; background:var(--muted); overflow:hidden }
+.chat-bubble button > img { margin-inline:auto; border-radius:0 }
+
+/* ----- La ficha de al lado: secciones, no tarjetas ----- */
+aside[aria-label="Clienta y pedido"] > [data-slot="tabs"] { padding:10px 16px 10px }
+aside[aria-label="Clienta y pedido"] > div:has([data-slot="scroll-area"]) > div:last-child { padding:10px 16px 12px; border-top:1px solid var(--border) }
+aside[aria-label="Clienta y pedido"] [data-slot="scroll-area"] div:has(> section) { gap:0 !important; padding:0 }
+aside[aria-label="Clienta y pedido"] [data-slot="scroll-area"] .pt-3.pr-3 { padding:0 }
+aside[aria-label="Clienta y pedido"] section, [role="dialog"][aria-label^="Pedido"] section { border-radius:0; border-width:0; border-color:var(--border); background:transparent; padding:16px }
+aside[aria-label="Clienta y pedido"] section ~ section, [role="dialog"][aria-label^="Pedido"] section ~ section { border-top-width:1px }
+/* La misma ficha, donde sea que se abra (Pedidos, Entregas, el celular) */
+div:has(> section[aria-label="Cómo va"]) { gap:0 !important }
+div:has(> section[aria-label="Cómo va"]) > section { border-radius:0; border-width:0; background:transparent; padding-block:16px; box-shadow:none }
+div:has(> section[aria-label="Cómo va"]) > section ~ section { border-top:1px solid var(--border) }
+div:has(> section[aria-label="Cómo va"]) > section:first-of-type { padding-top:6px }
+aside[aria-label="Clienta y pedido"] .rounded-xl.border-primary\/25 { background:transparent; border-color:transparent; padding:0 }
+:not(aside[aria-label="Clienta y pedido"] *):is(div:has(> section[aria-label="Cómo va"]) > section) { padding-inline:2px }
+
+/* Los avisos, como texto: sin caja de color; el ícono en naranja dice que falta algo */
+[role="status"].bg-warning-soft:has([data-slot="button"]) { background:transparent; border-block:1px solid var(--border); border-radius:0; padding-inline:2px }
+[role="status"].bg-warning-soft:has([data-slot="button"]) svg:first-of-type { color:var(--warning) }
+li[data-task-card] > div.border-t[class*="-soft"] { background:transparent; border-color:var(--border) }
+li[data-task-card] > div.border-t[class*="-soft"] p > svg { color:var(--warning) }
+
+/* Cómo habla Sofi: su ejemplo se ve como lo verá la clienta */
+[aria-label="Cómo trabaja Sofi"] div.bg-surface-muted:has(> p.w-fit) { background:var(--chat-wallpaper); border:0; border-radius:14px; padding:14px 18px }
+[aria-label="Cómo trabaja Sofi"] div.bg-surface-muted > p.w-fit { background:var(--agent-soft); border:0; border-radius:11px; padding:7px 11px; box-shadow:0 1px .5px rgb(11 20 26 / .13) }
+nav[aria-label="Ajustes"] { border-color:transparent }
+@media (min-width:1024px) { nav[aria-label="Ajustes"] { background:transparent } }
+section[aria-label="Te toca"] > :first-child, section[aria-label="Te toca"] > :first-child * { color:var(--warning) }
+aside[aria-label="Clienta y pedido"] div:has(> section) > :not(section) { margin-inline:16px }
+aside[aria-label="Clienta y pedido"] div.mt-3.mr-3.rounded-2xl { margin:0; border:0; border-radius:0 }
+
+/* ----- Escribir: una sola barra ----- */
+[data-inbox="root"] form [data-slot="input-group"]:has(textarea) { display:flex; flex-flow:row wrap; align-items:end; gap:2px; height:auto; padding:5px 6px; border-radius:26px; border-color:var(--border) !important; box-shadow:none }
+[data-inbox="root"] form [data-slot="input-group"]:has(textarea) > [data-slot="input-group-addon"]:has(button[type="submit"]),
+[data-inbox="root"] form [data-slot="input-group"]:has(textarea) > [data-slot="input-group-addon"]:has(button[type="submit"]) > div { display:contents }
+[data-inbox="root"] form textarea { order:3; flex:1 1 0; width:0; min-width:0; min-height:40px !important; padding:9px 8px !important; font-size:15px }
+[data-inbox="root"] form [data-inbox="agent"] { align-self:end; height:34px; margin:0 2px 3px 0 }
+[data-inbox="root"] form :is([aria-label="Más acciones"], [aria-label="Adjuntar archivo"], [aria-label="Dictar la respuesta"], [type="submit"]) { height:40px; min-width:40px }
+[data-inbox="root"] form [aria-label="Más acciones"] { order:2; border:0 }
+[data-inbox="root"] form [data-inbox="agent"] { order:4 }
+[data-inbox="root"] form [aria-label="Adjuntar archivo"] { order:5 }
+[data-inbox="root"] form [data-slot="input-group"] [aria-label="Dictar la respuesta"] { order:6 }
+[data-inbox="root"] form div:has(> [aria-label="Dictar la respuesta"]) { order:6 }
+[data-inbox="root"] form button[type="submit"] { order:7 }
+
+[data-inbox="root"] form [data-slot="input-group"]:has(textarea):focus-within { border-color:color-mix(in oklab, var(--primary) 45%, var(--border)) !important; box-shadow:none !important; --tw-ring-shadow:0 0 #0000 }
+
+/* ----- Colores con un solo sentido: verde, tocar; naranja, falta algo; azul, en qué va ----- */
+[data-slot^="sidebar"] span.size-2.rounded-full.bg-primary { background:var(--warning) }
+span[aria-hidden].min-w-24 > span.bg-primary, ul.text-xs > li > span[aria-hidden].bg-primary { background:var(--info) }
+span[aria-hidden].min-w-24 > span.bg-primary\/60, ul.text-xs > li > span[aria-hidden].bg-primary\/60 { background:color-mix(in oklab, var(--info) 55%, transparent) }
+
+/* ----- La tableta: también de borde a borde ----- */
+@media (min-width:768px) and (max-width:1023px) {
+  [data-inbox="root"] { border:0 !important; border-radius:0 !important; box-shadow:none !important; height:calc(100dvh - var(--fill-top, 0px)) !important; min-height:0 !important; max-height:none }
+  [data-inbox="root"][data-open] { height:calc(100dvh - var(--notice-strip-h, 0px)) !important }
+}
+
+/* ----- El celular ----- */
+.phone-only, .bottom-nav { display:none }
+@media (max-width:639px) {
+  [data-inbox="root"] form [data-slot="input-group"]:has(textarea) { display:grid; grid-template-columns:auto 1fr auto auto auto; gap:0; padding:6px; border-radius:24px }
+  [data-inbox="root"] form textarea { width:100%; min-height:44px !important; padding-block:10px !important }
+  [data-inbox="root"] form :is([aria-label="Más acciones"], [aria-label="Adjuntar archivo"], [aria-label="Dictar la respuesta"], [type="submit"]) { height:44px; min-width:44px }
+  [data-inbox="root"] form [data-inbox="agent"] { order:0; grid-column:1 / -1; justify-self:start; height:34px; min-height:34px; margin-bottom:2px; position:relative }
+  [data-inbox="root"] form [data-inbox="agent"]::after { content:""; position:absolute; inset:-6px 0 -4px }
+  [data-inbox="avatar"] { width:36px !important; height:36px !important }
+  [aria-label="Chat"] header, [data-inbox="root"][data-open] header { gap:6px }
+  [data-inbox="root"][data-open] header [data-slot="button"]:has(> .max-sm\:sr-only) > svg { display:none }
+}
+@media (max-width:639px) { .desktop-only { display:none !important } .phone-only { display:inline-flex } }
+@media (max-width:767px) {
+  .bottom-nav { position:fixed; inset:auto 0 0; z-index:30; display:grid; grid-template-columns:repeat(5,1fr); padding:7px 6px calc(7px + env(safe-area-inset-bottom)); background:var(--card); border-top:1px solid var(--border) }
+  .bottom-nav > * { display:flex; flex-direction:column; align-items:center; gap:3px; min-height:52px; font-size:12.5px; font-weight:400; color:var(--muted-foreground); border-radius:12px; outline-offset:-2px }
+  .bottom-nav > * > span { position:relative; display:grid; place-items:center; width:60px; height:30px; border-radius:99px }
+  .bottom-nav svg { width:22px; height:22px }
+  .bottom-nav [aria-current="page"] { color:var(--primary); font-weight:500 }
+  .bottom-nav [aria-current="page"] > span { background:var(--primary-soft); color:var(--primary-soft-foreground) }
+  .bottom-nav i { position:absolute; top:-2px; left:34px; min-width:18px; height:18px; padding:0 5px; border-radius:99px; display:grid; place-items:center; background:#a3390b; color:#fff; font:600 11.5px/1 var(--font-sans) }
+  #contenido { padding-bottom:70px }
+  /* Al entrar a algo, la barra baja y se va; al volver, sube. Al escribir, el teclado la tapa solo (visualViewport por defecto). */
+  .bottom-nav { transition:translate .24s cubic-bezier(.2,.7,.2,1), visibility 0s }
+  body:has(:is(.bottom-nav[data-inside], [data-inbox="root"][data-open], [data-sale-footer], [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="drawer-popup"], [data-slot="sheet-content"]:not([data-mobile]))) .bottom-nav { translate:0 100%; visibility:hidden; transition:translate .24s cubic-bezier(.2,.7,.2,1), visibility 0s .24s }
+  body:has(.bottom-nav[data-inside]) #contenido { padding-bottom:0 }
+  @media (prefers-reduced-motion:reduce) { .bottom-nav { transition:none !important } }
+  /* Adentro, una sola salida: la flecha junto al título, siempre a la vista */
+  body:has(.back-arrow) #contenido :is([data-back-link], [data-slot="breadcrumb"], nav[aria-label="Ubicación"]) { display:none !important }
+  .inside-header { display:flex; align-items:center; position:sticky; top:var(--notice-strip-h, 0px); z-index:19; background:var(--canvas); margin:-10px -14px 0; padding:6px 14px 6px 4px; gap:4px }
+  /* La cabecera cuelga de toda la página, para quedarse arriba hasta el final */
+  :is(.gap-1\.5, .gap-2, .flex-1):has(> .inside-header) { display:contents }
+  .back-arrow { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:99px; color:var(--foreground) }
+  .back-arrow svg { width:22px; height:22px }
+  .back-arrow:focus-visible { outline:3px solid var(--ring); outline-offset:-3px }
+  body:has([data-inbox="root"]) #contenido { padding-bottom:0 }
+  /* El mismo dibujo que «Más»: es el mismo menú */
+  #contenido [data-slot="sidebar-trigger"] svg { display:none !important }
+  #contenido [data-slot="sidebar-trigger"]::before { content:""; width:20px; height:14px; background:linear-gradient(currentColor 0 0) 0 0/100% 2px no-repeat, linear-gradient(currentColor 0 0) 0 50%/100% 2px no-repeat, linear-gradient(currentColor 0 0) 0 100%/100% 2px no-repeat }
+  /* El menú está en «Más»; si la venta ocupa el pie, su botón vuelve junto al título */
+  body:not(:has([data-sale-footer])) #contenido :is(header span:has(> [data-slot="sidebar-trigger"]), [data-slot="sidebar-trigger"]) { display:none }
+  [data-inbox="root"] { border:0 !important; border-radius:0 !important; min-height:0 !important }
+  /* Las listas, como la de chats: filas de borde a borde con una línea, sin cajitas */
+  #contenido div:has(> [data-slot="item"]) { gap:0; margin-inline:-14px }
+  #contenido [data-slot="item"] { border-width:0 0 1px; border-color:var(--border); border-radius:0; padding:13px 16px; background:transparent }
+  #contenido [data-slot="item"]:has(> [data-slot="item-media"]) > [data-slot="item-content"] { flex-basis:0 }
+  #contenido .divide-y.rounded-xl.border.bg-card { border-width:0; border-radius:0; margin-inline:-14px; background:transparent }
+  [data-inbox="root"]:not([data-open]) { height:calc(100dvh - var(--fill-top, 0px) - 67px) !important; max-height:none }
+  [data-inbox="root"][data-open] { height:calc(100dvh - var(--notice-strip-h, 0px)) !important; max-height:none }
+}
+
+/* El buscador de Vender, blanco como los demás */
+#contenido .bg-surface-muted:has(> [aria-label="Buscar o escanear un producto"]) { background:var(--card) }

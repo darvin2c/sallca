@@ -1,7 +1,9 @@
 @import "@shared/ui/globals.css";
 @source "../../../../shared/packages/ui/src";
 @source "../../../../shared/packages/ui-patterns/src";
+@source "../../../packages/sign-in/src";
 @source "./";
+@import "./chat-style.css";
 
 /*
  * La marca de gestorIA (colores, logo y la pantalla de entrada) viene de lo común: los colores
@@ -321,8 +323,7 @@ html[data-brand="gestoria"].dark {
  * pone cada tienda (`brandColorCss`). */
 :root:root:root:root[data-brand="gestoria"].dark {
   --primary-soft: color-mix(in oklab, var(--primary) 13%, #1e1e1e);
-  --agent-soft: color-mix(in oklab, var(--primary) 6%, #1a1a1a);
-  --agent-border: color-mix(in oklab, var(--primary) 26%, #303030);
+  /* El fondo de los mensajes de Sofi va en verde para todas las tiendas: `chat-style.css`. */
 }
 .dark [data-slot="tabs-list"]:not([data-variant="line"]) {
   background-color: #1c1c1c;

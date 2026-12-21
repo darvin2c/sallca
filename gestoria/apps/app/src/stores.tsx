@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback, AvatarImage, Button, Input, toast } from "@shared/ui"
+import { Avatar, AvatarFallback, AvatarImage, Button, Input, toast, useSidebar } from "@shared/ui"
 import { brandColorCss } from "@shared/ui/lib/brand-color"
 import {
   AlsoHave,
@@ -33,6 +33,7 @@ import {
   useLocation,
   useNavigate,
   useParams,
+  useRouter,
   useSearch,
 } from "@tanstack/react-router"
 import {
@@ -47,6 +48,7 @@ import {
   LogOut,
   MailOpen,
   Megaphone,
+  Menu,
   MessageCircle,
   Package,
   Plus,
@@ -434,11 +436,82 @@ export function Shell({
           </div>
           {/* El cajón «pedido + lo que toca», uno para toda la tienda: se abre con la dirección. */}
           {store ? <OrderDrawerHost /> : null}
+          {store ? <BottomNav items={items} pathname={pathname} /> : null}
           {/* «Kevin no viene hoy»: desde «Por repartidor» o desde el cajón de una de sus entregas. */}
           {store?.permissions.includes("deliveries") ? <NoShowHost /> : null}
         </HeaderUtilitiesProvider>
       </SideDockProvider>
     </AppShell>
+  )
+}
+
+/**
+ * Lo que se abre desde una pantalla del menú (un pedido, una clienta, un ajuste, una carga) está
+ * «dentro»: en el celular ocupa toda la pantalla, sin la barra de abajo, y se sale con la flecha
+ * junto al título (lienzo «gestorIA en verde WhatsApp», 19 dic 2026).
+ */
+export const isInsideScreen = (pathname: string) => !/^\/s\/[^/]+\/([a-z-]+|catalog\/inventory)\/?$/.test(pathname)
+
+/** En el celular, abajo: lo de todos los días a un toque; «Más» abre el menú entero de siempre. */
+function BottomNav({ items, pathname }: { items: AppShellNavEntry[]; pathname: string }) {
+  const { toggleSidebar, openMobile } = useSidebar()
+  const four = items.filter((item): item is AppShellNavItem => "to" in item).slice(0, 4)
+  return (
+    <nav aria-label="Principal" className="bottom-nav" data-inside={isInsideScreen(pathname) ? "" : undefined}>
+      {four.map((item) => {
+        const Icon = item.icon
+        return (
+          <Link key={item.to} to={item.to} aria-current={pathname.startsWith(item.to) ? "page" : undefined}>
+            <span>
+              <Icon aria-hidden />
+              {item.badge ? (
+                <i>
+                  {item.badge}
+                  <span className="sr-only"> {item.badgeLabel}</span>
+                </i>
+              ) : null}
+            </span>
+            {item.label}
+          </Link>
+        )
+      })}
+      <button type="button" aria-expanded={openMobile} onClick={toggleSidebar}>
+        <span>
+          <Menu aria-hidden />
+        </span>
+        Más
+      </button>
+    </nav>
+  )
+}
+
+/**
+ * Dentro de algo, en el celular, una sola salida: la flecha junto al título. Hace lo mismo que el
+ * enlace «volver» de cada pantalla (`data-back-link`, que en el celular se esconde): así cada una
+ * conserva su manera de volver (a la lista como estaba, con sus filtros).
+ */
+const PARENTS: Record<string, string> = {
+  orders: "Pedidos",
+  customers: "Clientes",
+  catalog: "Catálogo",
+  ads: "Anuncios",
+  promotions: "Promociones",
+  settings: "Ajustes",
+}
+
+function BackArrow() {
+  const router = useRouter()
+  const { pathname } = useLocation()
+  const parent = PARENTS[pathname.split("/")[3] ?? ""]
+  const back = () => {
+    const link = [...document.querySelectorAll<HTMLElement>("#contenido [data-back-link]")].pop()
+    if (link) link.click()
+    else router.history.back()
+  }
+  return (
+    <button type="button" className="back-arrow md:hidden" aria-label={parent ? `Volver a ${parent}` : "Volver"} onClick={back}>
+      <ArrowLeft aria-hidden />
+    </button>
   )
 }
 
@@ -998,7 +1071,7 @@ export function StoreLayout() {
   const brandCss = brandColorCss(store.brandColor)
   return (
     <StoreContext.Provider value={{ store, meId: me.data.person.userId }}>
-      {brandCss ? <style>{brandCss}</style> : null}
+      {brandCss ? <style data-store-color="">{brandCss}</style> : null}
       <Shell me={me.data} store={store}>
         <Outlet />
       </Shell>
@@ -1106,8 +1179,9 @@ function NotYours({ me, id }: { me: Me; id: string }) {
  */
 export function StoreHeader(props: PageHeaderProps) {
   const { store, meId } = useStoreContext()
-  const { search } = useLocation()
+  const { search, pathname } = useLocation()
   const query = search as Record<string, unknown>
+  const inside = isInsideScreen(pathname)
   // Abierto desde los primeros pasos de Inicio (`?from=home`; el de antes, `?desde=inicio`, lo cambia `lib/legacy-paths.ts`): un toque para volver a la lista.
   const fromHome = readUrl("from", query.from) === "home"
   const setupStep = typeof query.setup === "string" ? query.setup : null
@@ -1124,7 +1198,16 @@ export function StoreHeader(props: PageHeaderProps) {
           Volver a Tu tienda
         </Link>
       ) : null}
-      <PageHeader inline {...props} />
+      {inside ? (
+        <div className="inside-header">
+          <BackArrow />
+          <div className="min-w-0 flex-1">
+            <PageHeader inline {...props} />
+          </div>
+        </div>
+      ) : (
+        <PageHeader inline {...props} />
+      )}
       {setupStep ? <SetupStepHint store={store} userId={meId} stepId={setupStep} /> : null}
     </>
   )

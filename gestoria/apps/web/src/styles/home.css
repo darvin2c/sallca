@@ -26,7 +26,7 @@
   right: -200px;
   top: -200px;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(254, 79, 2, 0.16), transparent);
+  background: radial-gradient(closest-side, rgba(37, 211, 102, 0.16), transparent);
   animation: luz-a 16s ease-in-out infinite alternate;
   will-change: transform;
 }
@@ -57,12 +57,12 @@
   height: 8px;
   border-radius: 50%;
   background: var(--naranja-vivo);
-  box-shadow: 0 0 0 4px rgba(254, 79, 2, 0.16);
+  box-shadow: 0 0 0 4px rgba(37, 211, 102, 0.16);
   animation: latido 2.4s ease-in-out infinite;
 }
 @keyframes latido {
   50% {
-    box-shadow: 0 0 0 7px rgba(254, 79, 2, 0.04);
+    box-shadow: 0 0 0 7px rgba(37, 211, 102, 0.04);
   }
 }
 .heroe__h {
@@ -124,7 +124,7 @@
   inset: 54px 0 0 70px;
   border-radius: 32px;
   background: var(--naranja-card);
-  box-shadow: 0 40px 80px -36px rgba(254, 79, 2, 0.6);
+  box-shadow: 0 40px 80px -36px rgba(37, 211, 102, 0.6);
 }
 .chat__sofi {
   position: absolute;
@@ -182,7 +182,7 @@
 }
 .chat__chip.es-sugerida {
   border-color: var(--naranja-vivo);
-  box-shadow: 0 0 0 4px rgba(254, 79, 2, 0.12);
+  box-shadow: 0 0 0 4px rgba(37, 211, 102, 0.12);
 }
 .chat__otra {
   min-height: 44px;
@@ -289,8 +289,8 @@ html:not(.js) .chat__cel {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, #ffb27f, #fe4f02);
-  color: #fff;
+  background: linear-gradient(135deg, #a9f2c2, #25d366);
+  color: #07261a;
   font-size: 12px;
   font-weight: 700;
 }
@@ -329,7 +329,7 @@ html:not(.js) .chat__cel {
 }
 .msj--ella {
   align-self: flex-end;
-  background: #ffe3d6;
+  background: #d3f5df;
   border-bottom-right-radius: 4px;
 }
 .msj--sofi {
@@ -393,7 +393,7 @@ html:not(.js) .chat__cel {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: var(--naranja);
+  background: #25d366;
 }
 
 @media (max-width: 1023px) {
@@ -454,8 +454,8 @@ html:not(.js) .chat__cel {
   padding: 24px;
   border-radius: 32px;
   background: var(--naranja-card);
-  color: #fff;
-  box-shadow: 0 40px 80px -40px rgba(254, 79, 2, 0.6);
+  color: #07261a;
+  box-shadow: 0 40px 80px -40px rgba(37, 211, 102, 0.6);
 }
 .trabajo__canales {
   display: flex;
@@ -537,7 +537,7 @@ html:not(.js) .chat__cel {
 }
 .tpaso.es-pensando {
   border-color: var(--naranja-vivo);
-  box-shadow: 0 0 0 4px rgba(254, 79, 2, 0.1);
+  box-shadow: 0 0 0 4px rgba(37, 211, 102, 0.1);
 }
 .tpaso.es-pensando .tpaso__estado {
   background: #fff3d1;
@@ -594,7 +594,8 @@ html:not(.js) .chat__cel {
   font-variant-numeric: tabular-nums;
 }
 .trabajo__cifras .es-acento b {
-  color: var(--naranja);
+  /* Naranja oscuro a propósito: es «falta algo», no el verde de la marca. */
+  color: #b4410a;
 }
 .trabajo__nota {
   font-size: 13px;
@@ -814,7 +815,7 @@ html:not(.js) .chat__cel {
 }
 .dupla__caja--argos {
   background:
-    radial-gradient(ellipse 60% 60% at 90% 0%, rgba(254, 79, 2, 0.3), transparent 70%), var(--tinta);
+    radial-gradient(ellipse 60% 60% at 90% 0%, rgba(37, 211, 102, 0.3), transparent 70%), var(--tinta);
   color: #fff;
   border-color: var(--tinta);
 }
@@ -833,8 +834,8 @@ html:not(.js) .chat__cel {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(254, 79, 2, 0.3);
-  background: radial-gradient(circle, rgba(254, 79, 2, 0.18), transparent 70%);
+  border: 1px solid rgba(37, 211, 102, 0.3);
+  background: radial-gradient(circle, rgba(37, 211, 102, 0.18), transparent 70%);
   opacity: 0.8;
 }
 .dupla__ojo::before {
@@ -842,7 +843,7 @@ html:not(.js) .chat__cel {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: conic-gradient(from 0deg, rgba(254, 79, 2, 0.45), transparent 30%);
+  background: conic-gradient(from 0deg, rgba(37, 211, 102, 0.45), transparent 30%);
   animation: gira 4.5s linear infinite;
 }
 .dupla__ojo svg {
@@ -879,8 +880,8 @@ html:not(.js) .chat__cel {
   padding: clamp(26px, 3vw, 36px);
   border-radius: 32px;
   background: var(--naranja-card);
-  color: #fff;
-  box-shadow: 0 40px 80px -36px rgba(254, 79, 2, 0.6);
+  color: #07261a;
+  box-shadow: 0 40px 80px -36px rgba(37, 211, 102, 0.6);
 }
 .plan__rotulo {
   font-family: var(--mono);
@@ -978,7 +979,7 @@ html:not(.js) .chat__cel {
   padding: clamp(28px, 4vw, 56px);
   border-radius: 32px;
   background:
-    radial-gradient(circle at 50% 50%, rgba(254, 79, 2, 0.1), transparent 55%),
+    radial-gradient(circle at 50% 50%, rgba(37, 211, 102, 0.1), transparent 55%),
     radial-gradient(rgba(17, 17, 19, 0.07) 1px, transparent 1.2px) 0 0 / 22px 22px,
     var(--papel-2);
   border: 1px solid var(--linea);
@@ -1064,9 +1065,9 @@ html:not(.js) .chat__cel {
   height: 19px;
 }
 .chip.encendido {
-  border-color: rgba(254, 79, 2, 0.45);
+  border-color: rgba(37, 211, 102, 0.45);
   box-shadow:
-    0 0 0 4px rgba(254, 79, 2, 0.08),
+    0 0 0 4px rgba(37, 211, 102, 0.08),
     var(--sombra-2);
   transform: translateX(4px);
 }
@@ -1091,13 +1092,13 @@ html:not(.js) .chat__cel {
   position: absolute;
   inset: 4%;
   border-radius: 50%;
-  border: 1.5px dashed rgba(254, 79, 2, 0.28);
+  border: 1.5px dashed rgba(37, 211, 102, 0.28);
   animation: gira 40s linear infinite;
 }
 .mapa__anillo--b {
   inset: 16%;
   border-style: solid;
-  border-color: rgba(254, 79, 2, 0.12);
+  border-color: rgba(37, 211, 102, 0.12);
   background: radial-gradient(circle, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.2) 70%);
   animation: none;
 }
@@ -1320,7 +1321,7 @@ html:not(.mueve) .estado__b {
   margin: 46px 6px 0;
   height: 6px;
   border-radius: 6px;
-  background: linear-gradient(90deg, #ececef, #ffd2bd);
+  background: linear-gradient(90deg, #ececef, #bdf0cd);
 }
 .regla__piso {
   position: absolute;
@@ -1382,8 +1383,8 @@ html:not(.mueve) .estado__b {
   border-radius: 50%;
   background: var(--naranja);
   box-shadow:
-    0 0 0 5px rgba(254, 79, 2, 0.2),
-    0 4px 10px rgba(254, 79, 2, 0.5);
+    0 0 0 5px rgba(37, 211, 102, 0.2),
+    0 4px 10px rgba(37, 211, 102, 0.5);
 }
 .ruta {
   width: 100%;

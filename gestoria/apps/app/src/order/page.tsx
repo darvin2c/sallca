@@ -19,7 +19,7 @@ import { CHANNELS, type OrderDetail, storeToday } from "../lib/orders"
 import { money } from "../lib/store"
 import { cameFromList, ordersListSearch } from "../orders"
 import { StepBadge } from "../parts"
-import { useStoreContext } from "../stores"
+import { StoreHeader, useStoreContext } from "../stores"
 import { correctionsOf, useOrder, useOrderDrawer } from "./drawer"
 import { InvoiceBlock } from "./invoice"
 import {
@@ -96,7 +96,8 @@ function BackToList() {
         event.preventDefault()
         router.history.back()
       }}
-      className="inline-flex min-h-11 w-fit items-center gap-1.5 self-start rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:min-h-0"
+      data-back-link=""
+        className="inline-flex min-h-11 w-fit items-center gap-1.5 self-start rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:min-h-0"
     >
       <ArrowLeft aria-hidden className="size-4" />
       Volver a Pedidos
@@ -151,7 +152,7 @@ function OrderView({ order }: { order: OrderDetail }) {
     <div className="flex min-w-0 flex-col gap-4">
       <BackToList />
       <div className="flex min-w-0 flex-col gap-1.5">
-        <PageHeader
+        <StoreHeader
           inline
           title={`Pedido ${order.number} · ${order.customerName}`}
           menu={corrections.map((c) => {

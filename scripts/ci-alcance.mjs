@@ -95,6 +95,7 @@ const SIN_BASE_DE_DATOS = [
   "@gestoria/web",
   "@gestoria/storefront",
   "@gestoria/sign-in",
+  "@gestoria/sofi",
 ]
 // Apps que se publican en Cloudflare Workers (deploy-web).
 const CLOUDFLARE = [

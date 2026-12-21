@@ -192,7 +192,7 @@ function duel() {
       { scale: 1 },
       {
         scale: 1.04,
-        boxShadow: "0 30px 70px -20px rgba(254, 79, 2, 0.7)",
+        boxShadow: "0 30px 70px -20px rgba(37, 211, 102, 0.7)",
         duration: 0.35,
         yoyo: true,
         repeat: 1,

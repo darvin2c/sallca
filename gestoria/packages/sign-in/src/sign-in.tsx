@@ -26,6 +26,7 @@ import {
   TERMS_VERSION,
 } from "./account"
 import { ApiError } from "./api"
+import { sofiAside } from "./sofi-viva"
 
 /**
  * La entrada de gestorIA con la cuenta única (lienzo B, tablero 9): entrar, crear la cuenta,
@@ -214,6 +215,7 @@ export function LoginPage() {
 
   return (
     <AuthSplit
+      {...sofiAside}
       title={words.login}
       footer={
         known ? null : (
@@ -377,6 +379,7 @@ export function RegisterPage() {
 
   return (
     <AuthSplit
+      {...sofiAside}
       title="Crea tu cuenta"
       description={words.register}
       footer={
@@ -506,6 +509,7 @@ export function VerifyEmailSentPage() {
   const [problem, setProblem] = useState<string | null>(null)
   return (
     <AuthSplit
+      {...sofiAside}
       title={
         <span className="flex flex-col gap-3">
           <MailCheck className="size-10 rounded-xl bg-primary-soft p-2 text-primary" aria-hidden />
@@ -574,6 +578,7 @@ export function ForgotPasswordPage() {
   if (sentTo)
     return (
       <AuthSplit
+        {...sofiAside}
         title={
           <span className="flex flex-col gap-3">
             <MailCheck
@@ -601,6 +606,7 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthSplit
+      {...sofiAside}
       title="Recupera tu acceso"
       description="Te enviamos un enlace que te deja dentro; ahí eliges tu nueva contraseña."
       footer={
@@ -670,6 +676,7 @@ export function TwoFactorPage() {
 
   return (
     <AuthSplit
+      {...sofiAside}
       title="Un paso más"
       description={
         backup

@@ -16,7 +16,7 @@ import { ACCOUNT, API_PORT, actionSheet, STORE_ID, surface, WEB, type Who } from
  * - A 390 px, con el dedo: tocar el botón de una fila abre el cajón y nunca actúa solo.
  * - Al terminar una acción se vuelve a donde se estaba: al pedido, si ya estaba abierto; a la
  *   lista, si la acción se abrió desde su fila.
- * - A 390 px, «Volver a Pedidos» y «Atrás» dejan la lista donde estaba, no al principio.
+ * - A 390 px, la flecha «Volver a Pedidos» y «Atrás» dejan la lista donde estaba, no al principio.
  */
 
 const SHOTS = resolve("capturas")
@@ -431,7 +431,8 @@ test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ br
     await toTheEnd()
     await last.tap()
     await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/)
-    const link = page.getByRole("link", { name: "Volver a Pedidos" })
+    // En el celular se sale con la flecha junto al título; hace lo mismo que «Volver a Pedidos».
+    const link = page.getByRole("button", { name: "Volver a Pedidos" })
     await expect(link).toBeVisible()
     // Su página empieza arriba: solo se repone el lugar al volver.
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
@@ -445,7 +446,7 @@ test("a 390 px, al volver de un pedido la lista sigue donde estaba", async ({ br
   await page.clock.install()
   await toTheEnd()
   await last.tap()
-  const link = page.getByRole("link", { name: "Volver a Pedidos" })
+  const link = page.getByRole("button", { name: "Volver a Pedidos" })
   await expect(link).toBeVisible()
   await page.clock.fastForward("10:00")
   slow = 400
