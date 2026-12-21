@@ -7,6 +7,7 @@ import {
   type Db,
   type OrderChannel,
   store,
+  storeEvent,
   storeMember,
 } from "@gestoria/db"
 import {
@@ -1097,14 +1098,16 @@ export async function refreshStates(
 /* ---------- Lo que se sabe ---------- */
 
 /** Por qué Sofi no atiende, según lo último que dijo la administración. */
-export type AgentStop = "sin_acceso" | "saldo_prueba" | "tope"
+export type AgentStop = "sin_acceso" | "saldo_prueba" | "tope" | "canceled"
 
 /**
  * Si Sofi debe detenerse: solo si la administración lo dijo. Sin respuesta nunca, o una cuenta
  * que la administración aún no conoce, Sofi sigue: la app no se detiene por la administración.
+ * Una tienda que canceló su plan sigue abierta, sin Sofi (decisión del dueño, 20 dic 2026).
  */
 export function agentStopOf(state: AccountState | null): AgentStop | null {
   if (!state?.found) return null
+  if (state.access?.status === "canceled") return "canceled"
   if (state.access && !state.access.allowed) return "sin_acceso"
   if (state.agents?.trialExhausted) return "saldo_prueba"
   if (state.agents?.capReached) return "tope"
@@ -1118,9 +1121,73 @@ async function knownStateIn(tx: Db, storeId: string) {
   return { row: row ?? null, state: parsed.success ? parsed.data : null }
 }
 
-/** Si Sofi (y Argos, que escribe como ella) debe detenerse en esta tienda. */
+/**
+ * La cancelación que el Dueño pidió y la administración todavía no confirmó en su estado: la que
+ * no salió, o salió después de la última respuesta. Una rechazada no cuenta.
+ */
+async function cancelPendingIn(tx: Db, storeId: string, stateAt: Date | null) {
+  const [row] = await tx
+    .select({ createdAt: contractOutbox.createdAt })
+    .from(contractOutbox)
+    .where(
+      and(
+        eq(contractOutbox.storeId, storeId),
+        eq(contractOutbox.type, "account.canceled"),
+        isNull(contractOutbox.rejectedAt),
+        stateAt
+          ? or(isNull(contractOutbox.sentAt), gt(contractOutbox.sentAt, stateAt))
+          : isNull(contractOutbox.sentAt),
+      ),
+    )
+    .orderBy(desc(contractOutbox.createdAt))
+    .limit(1)
+  return row ? { at: row.createdAt } : null
+}
+
+/**
+ * Si Sofi (y Argos, que escribe como ella) debe detenerse en esta tienda. Desde que el Dueño
+ * cancela el plan se detiene, aunque la administración todavía no lo haya confirmado.
+ */
 export async function agentStopIn(tx: Db, storeId: string): Promise<AgentStop | null> {
-  return agentStopOf((await knownStateIn(tx, storeId)).state)
+  const { row, state } = await knownStateIn(tx, storeId)
+  const stop = agentStopOf(state)
+  if (stop === "canceled") return stop
+  if (await cancelPendingIn(tx, storeId, row?.receivedAt ?? null)) return "canceled"
+  return stop
+}
+
+/**
+ * «Cancelar el plan» del Dueño (decisión del dueño, 20 dic 2026): sale a la administración por el
+ * acuerdo (`account.canceled`), que cobra solo lo usado sobre el crédito hasta hoy y la deja
+ * cancelada. La tienda sigue abierta: Sofi y Argos dejan de atender desde ya, y el equipo termina
+ * lo pendiente y ve sus datos. Ya pedida o ya cancelada, no se pide otra vez. Para volver, la
+ * administración le asigna un plan.
+ */
+export async function cancelPlan(
+  appDb: Db,
+  config: ContractConfig,
+  person: Person,
+  storeId: string,
+  now = new Date(),
+): Promise<void> {
+  await inStore(appDb, person, storeId, "plan", async (tx) => {
+    if (!config.secret)
+      throw new StoreError(409, "NOT_CONNECTED", "Todavía no podemos cancelar el plan desde aquí.")
+    const { row, state } = await knownStateIn(tx, storeId)
+    if (state?.access?.status === "canceled") return
+    if (await cancelPendingIn(tx, storeId, row?.receivedAt ?? null)) return
+    await enqueue(tx, storeId, {
+      type: "account.canceled",
+      timestamp: now.toISOString(),
+      data: { account: storeId, userId: person.userId },
+    })
+    await tx.insert(storeEvent).values({
+      storeId,
+      actorUserId: person.userId,
+      action: "plan.canceled",
+      detail: { from: state?.access?.status ?? null },
+    })
+  })
 }
 
 /**
@@ -1145,7 +1212,12 @@ export async function planView(
         receivedAt: row?.receivedAt ?? null,
         /** La última pregunta no tuvo respuesta: lo que se ve es lo último que se supo. */
         stale: Boolean(row?.lastError),
-        agentStop: agentStopOf(state),
+        agentStop: await agentStopIn(tx, storeId),
+        /** «Cancelar el plan» pedido que la administración todavía no confirmó en su estado. */
+        cancelPending:
+          state?.access?.status === "canceled"
+            ? null
+            : await cancelPendingIn(tx, storeId, row?.receivedAt ?? null),
         pendingSupport: await pendingSupport(tx, storeId, row?.receivedAt ?? null),
         pendingReceipts: await pendingReceipts(tx, storeId, row?.receivedAt ?? null),
         triedAt: row?.triedAt ?? null,

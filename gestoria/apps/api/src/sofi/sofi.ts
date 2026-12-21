@@ -1012,6 +1012,7 @@ const STOP_REASONS: Record<AgentStop, string> = {
   sin_acceso: "Sofi en pausa: el plan está detenido",
   saldo_prueba: "Sofi en pausa: se acabó el saldo de la prueba",
   tope: "Sofi en pausa: llegó al tope de gasto del mes",
+  canceled: "Sofi no atiende: la tienda canceló su plan",
 }
 
 /**

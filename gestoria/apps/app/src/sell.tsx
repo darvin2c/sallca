@@ -1462,7 +1462,7 @@ export function Caja({
   // En el celular: abajo, lo que lleva y el total; «Ver» abre la venta y el otro, el paso siguiente.
   const bottomBar =
     units > 0 && !sheet ? (
-      <div className="fixed inset-x-0 bottom-0 z-[55] flex gap-2 border-t bg-surface p-3 lg:hidden">
+      <div data-sale-footer="" className="fixed inset-x-0 bottom-0 z-[55] flex gap-2 border-t bg-surface p-3 lg:hidden">
         <Button
           variant="outline"
           className="h-12 rounded-full px-5 text-base"

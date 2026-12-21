@@ -151,7 +151,7 @@ export function Thread({
           role="region"
           aria-label="Mensajes"
           tabIndex={0}
-          className="bg-canvas/60 px-3 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset sm:px-5"
+          className="chat-wallpaper px-3 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset sm:px-5"
         >
           {pending ? (
             <LoadingState message="Cargando conversación" />
@@ -218,7 +218,7 @@ function Receipt({ message }: { message: ConversationMessage }) {
   if (message.delivery === "sent_externally") return <span>· Enviado desde el canal</span>
   const receipt = message.receipt
   if (receipt === "read")
-    return <CheckCheck role="img" aria-label="Leído" className="size-3.5 text-primary" />
+    return <CheckCheck role="img" aria-label="Leído" className="chat-read size-4" />
   if (receipt === "delivered")
     return <CheckCheck role="img" aria-label="Entregado" className="size-3.5" />
   if (receipt === "sent") return <Check role="img" aria-label="Enviado" className="size-3.5" />
@@ -326,13 +326,13 @@ function InboxMessage({
     >
       <MessageContent
         className={cn(
-          "gap-1 px-3.5 py-2 shadow-xs",
-          fromCustomer && "rounded-2xl rounded-bl-md border bg-card",
+          "chat-bubble gap-1",
+          fromCustomer && "chat-bubble-in bg-card",
           asked?.active && "ring-2 ring-inset ring-primary",
           bySofi &&
-            "group-[.is-user]:rounded-2xl group-[.is-user]:rounded-br-md group-[.is-user]:bg-agent-soft",
+            "chat-bubble-out group-[.is-user]:bg-agent-soft",
           m.author === "person" &&
-            "group-[.is-user]:rounded-2xl group-[.is-user]:rounded-br-md group-[.is-user]:bg-primary/10",
+            "chat-bubble-out group-[.is-user]:bg-agent-soft",
         )}
       >
         {bySofi ? (
@@ -384,8 +384,7 @@ function InboxMessage({
         ) : null}
         <div
           className={cn(
-            "flex flex-wrap items-center gap-1 text-xs text-muted-foreground",
-            !fromCustomer && "justify-end",
+            "chat-time flex flex-wrap items-center gap-1 text-xs text-muted-foreground justify-end",
           )}
         >
           {showChannel && channel ? <span>{channel} ·</span> : null}
@@ -420,9 +419,9 @@ function PaymentStrip({
   const amount = money(payment.amountCents, currency)
   if (payment.status === "to_confirm")
     return (
-      <div className="flex flex-col gap-2 rounded-xl bg-muted px-3 py-2 text-[13px] text-foreground">
+      <div data-inbox="payment" className="flex flex-col gap-2 text-[13px] text-foreground">
         <p className="flex items-start gap-2.5 text-pretty">
-          <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
+          <span aria-hidden className="pending-dot mt-1.5 size-2 shrink-0 rounded-full" />
           <span className="min-w-0 flex-1">
             Pago de <strong>{amount}</strong> para {payment.orderNumber} ·{" "}
             <strong>por confirmar</strong>

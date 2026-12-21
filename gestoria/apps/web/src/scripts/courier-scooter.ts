@@ -40,7 +40,7 @@ import {
   sofiFragment,
   sofiUniforms,
   sofiVertex,
-} from "./sofi-shader"
+} from "@gestoria/sofi/shader"
 
 /** La pintura de la moto, con la misma luz de estudio que refleja el vidrio. */
 const paintVertex = /* glsl */ `

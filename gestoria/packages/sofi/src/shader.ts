@@ -1,9 +1,9 @@
 // El vidrio de Sofi: los shaders del globo y de su halo, y sus colores como parámetros. Los usan la
-// Sofi de la web (`sofi.ts`) y la de la moto del seguimiento (`courier-scooter.ts`): una sola forma
-// y una sola luz. Con la paleta naranja (`lib/sofi-palette.ts`) se ve como la marca. Solo lo traen
+// Sofi de la web (`sofi.ts`), la de la moto del seguimiento (`courier-scooter.ts`) y la viva de la entrada de la app: una sola forma
+// y una sola luz. Con la paleta verde (`palette.ts`) se ve como la marca. Solo lo traen
 // piezas que cargan three.js aparte.
 import { Color, Vector2, Vector3 } from "three"
-import { ORANGE, type SofiPalette } from "../lib/sofi-palette"
+import { SOFI_GREEN, type SofiPalette } from "./palette"
 
 export const sofiVertex = /* glsl */ `
 uniform float uTiempo;
@@ -213,7 +213,7 @@ void main() {
 `
 
 /** Lo que pide el globo, en reposo y con los colores de la paleta. */
-export function sofiUniforms(quieta: boolean, palette: SofiPalette = ORANGE) {
+export function sofiUniforms(quieta: boolean, palette: SofiPalette = SOFI_GREEN) {
   const uniforms = {
     uTiempo: { value: 0 },
     uOnda: { value: quieta ? 0 : 1 },

@@ -456,13 +456,16 @@ function StatusCard({ overview }: { overview: SofiOverview }) {
       <div className="flex min-w-0 flex-1 basis-56 flex-col">
         <p className="flex flex-wrap items-center gap-2 font-semibold">
           {name}
-          <Badge variant={settings.enabled ? "success" : "outline"}>
-            {settings.enabled ? "Encendida" : "Apagada"}
+          <Badge variant={settings.enabled && !overview.agentStop ? "success" : "outline"}>
+            {!settings.enabled ? "Apagada" : overview.agentStop ? "Detenida" : "Encendida"}
           </Badge>
         </p>
         <p className="text-sm text-muted-foreground">
           {!settings.enabled ? (
             "Tus chats esperan a una persona. La prueba funciona igual."
+          ) : overview.agentStop ? (
+            // El plan la detuvo (el aviso de arriba dice por qué): no se dice que atiende.
+            "Por ahora no atiende: tus chats esperan a una persona. La prueba funciona igual."
           ) : overview.whatsapp ? (
             "Atiende tus chats de WhatsApp. Pruébala cuando quieras."
           ) : (

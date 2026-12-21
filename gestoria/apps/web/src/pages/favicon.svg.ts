@@ -4,6 +4,6 @@ import type { APIRoute } from "astro"
 import isotipo from "../assets/isotype.svg?raw"
 
 export const GET: APIRoute = () =>
-  new Response(isotipo.replace("var(--identity-accent)", "#ea580c"), {
+  new Response(isotipo.replace("var(--identity-accent)", "#25d366"), {
     headers: { "Content-Type": "image/svg+xml" },
   })

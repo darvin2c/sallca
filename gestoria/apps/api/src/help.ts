@@ -765,7 +765,17 @@ export const HELP_SCREENS = {
     path: "/settings/plan",
     opens: "plan",
     purpose: "El plan de la tienda, lo que se le cobró, sus pagos y los comprobantes.",
-    terms: ["plan", "cobro", "pagar el plan", "comprobante", "suscripción", "factura"],
+    terms: [
+      "plan",
+      "cobro",
+      "pagar el plan",
+      "comprobante",
+      "suscripción",
+      "factura",
+      "cancelar el plan",
+      "cancelar la suscripción",
+      "dar de baja",
+    ],
   },
 } as const satisfies Record<
   string,
@@ -887,6 +897,17 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
           "La tienda abre en la Bandeja. En «Te toca» está cada clienta que necesita a una persona, en su fila, con el paso de su pedido y lo que toca: «Confirmar el pago» un Yape o Plin, «Empacar» lo que sale, «Elegir repartidor» si gestorIA no encontró un repartidor libre, «Cambiar el día» lo que no se entregó o anotar el número de envío de la agencia. También sale ahí quien te dejó un mensaje. Al abrir la fila ves su chat y, al lado, su pedido con lo que toca y su botón; ahí se confirma.",
           "Arriba de la lista, «Tu tienda» junta lo que no es de una sola clienta: dos fichas que quizá son la misma clienta («Ver si es la misma»), lo que Sofi no supo de un producto («Responder»), lo que se acabó y alguien pidió («Reponer»), el efectivo cobrado en la puerta que nadie recibió todavía («Ir a Caja») y lo que Argos espera. Lo que gestorIA o Sofi hacen solas no aparece en «Te toca»: lo ves en el seguimiento de cada pedido.",
           "En «Todos» están todos los chats, también los que Sofi atiende sola y los cerrados. Las cifras de hoy están en «Tu tienda», arriba de la lista, para quien puede ver Caja o Reportes; el detalle está en esas dos pantallas, en el menú.",
+        ],
+        needs: "sales.handle",
+        screen: "inicio",
+      },
+      {
+        id: "celular-menu",
+        q: "En el celular, ¿dónde está el menú y cómo vuelvo atrás?",
+        a: [
+          "Abajo está la barra con lo de todos los días: Bandeja, Vender, Pedidos y Entregas, a un toque. «Más» abre el menú entero, con todas sus entradas.",
+          "Al entrar a ver o hacer algo (un chat, un pedido, una clienta, un producto, un ajuste o una venta), la barra se va y la pantalla queda entera para eso. Para salir está la flecha arriba a la izquierda, junto al nombre: te deja en la lista donde estabas. En una venta a medias no hay flecha: el menú sigue junto a «Vender» y la venta se guarda si te vas.",
+          "En un chat abierto, «Cerrar chat» está en el botón ⋮ de arriba.",
         ],
         needs: "sales.handle",
         screen: "inicio",
@@ -1821,7 +1842,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué es un mensaje marcado en la Bandeja y cómo lo respondo?",
         a: [
           "Sofi nunca se calla. Lo que no puede responder ella (la clienta pide hablar con una persona, un reclamo, algo que no sabe o lo que elegiste en «Cuándo te deja un mensaje») queda marcado en ese mensaje de la clienta, y Sofi le dice que eso se lo responde una persona del equipo y sigue contestando lo demás. Un mismo chat puede tener varios mensajes marcados.",
-          "El chat pasa a «Te toca» y en la lista dice «1 mensaje para ti». Al abrirlo, cada mensaje marcado trae su «Responder»: tócalo y escribe. Tu respuesta sale citando ese mensaje (en WhatsApp, Instagram y Messenger la clienta la ve como respuesta a lo que escribió) y el mensaje se desmarca. Si lo marcado es algo que Sofi no supo, y puedes configurar la tienda, la caja trae la casilla «Que Sofi lo sepa para todas» (marcada): además de enviar, tu respuesta queda en Sofi › «Lo que sabe» con la pregunta de la clienta, y ahí la cambias o la quitas; si no la quieres, desmárcala. Responder lo marcado no le quita el chat a Sofi; para atender tú todo el chat está «Atender yo». Un reclamo lleva «Ver el reclamo», el mismo botón de su «Te toca»: ahí se resuelve y se cierra. «Cerrar chat» desmarca todo lo del chat.",
+          "El chat pasa a «Te toca» y en la lista sale su último mensaje con un número en un círculo verde: cuántos mensajes son para ti. Al abrirlo, cada mensaje marcado trae su «Responder»: tócalo y escribe. Tu respuesta sale citando ese mensaje (en WhatsApp, Instagram y Messenger la clienta la ve como respuesta a lo que escribió) y el mensaje se desmarca. Si lo marcado es algo que Sofi no supo, y puedes configurar la tienda, la caja trae la casilla «Que Sofi lo sepa para todas» (marcada): además de enviar, tu respuesta queda en Sofi › «Lo que sabe» con la pregunta de la clienta, y ahí la cambias o la quitas; si no la quieres, desmárcala. Responder lo marcado no le quita el chat a Sofi; para atender tú todo el chat está «Atender yo». Un reclamo lleva «Ver el reclamo», el mismo botón de su «Te toca»: ahí se resuelve y se cierra. «Cerrar chat» desmarca todo lo del chat.",
           "Lo que Sofi no sabe de un producto se marca igual y se responde igual, en la caja del chat: arriba dice que queda en la ficha del producto. Lo respondes una vez y Sofi se lo dice a cada clienta que lo preguntó, citando su mensaje.",
         ],
         needs: "sales.handle",
@@ -2535,6 +2556,17 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "En Ajustes, en «Plan y pagos» (también se abre desde el nombre de la tienda, arriba en el menú): primero, lo que tienes por pagar y cuándo vence, o «Nada por pagar». Si tienes algo por pagar, ahí mismo está «Subir comprobante»; si no aparece, avísanos que pagaste escribiendo a soporte desde la «Ayuda», arriba. Debajo, tu plan, cuánto usaste de tu saldo y cuánto te queda, tu tope y cuándo cierra tu mes. Más abajo, lo que se te cobró y pagaste antes.",
           "Para cambiar tu tope, «Pedir otro tope» (o «Pedir un tope», si no tienes): se abre la Ayuda con tu mensaje a soporte de gestorIA ya escrito, lo completas y lo envías. Para preguntar por un cobro, escribe a soporte desde la «Ayuda», arriba en cualquier pantalla. En «Plan y pagos» ves las respuestas de toda la tienda.",
+        ],
+        needs: "plan",
+        screen: "plan",
+      },
+      {
+        id: "cancelar-plan",
+        q: "¿Cómo cancelo mi plan?",
+        a: [
+          "En «Plan y pagos», al final, toca «Cancelar el plan» y confírmalo. Si estás en la prueba, no se cobra nada. Con el plan en curso, se cobra solo lo que Sofi ya usó este mes por encima de tu saldo, en un último cobro; no se cobra la cuota de este mes ni ninguna otra. Lo que ya debías sigue pendiente.",
+          "Tu tienda sigue abierta: terminas los pedidos pendientes, cobras y entregas, y ves todos tus datos. Desde que lo confirmas, Sofi y Argos dejan de atender y tus chats esperan a una persona del equipo. Hasta que gestorIA lo confirma, «Plan y pagos» dice «Cancelación pedida».",
+          "Para volver, «Volver a mi plan» en «Plan y pagos»: se abre la Ayuda con tu mensaje a soporte ya escrito.",
         ],
         needs: "plan",
         screen: "plan",

@@ -116,7 +116,7 @@ Los textos que ve la gente no nombran ADR, issues ni «decisión N».
 
 ### 5. Probar
 
-- Un error se reproduce primero con una prueba que falla sin el arreglo.
+- Un error se reproduce primero con una prueba que falla sin el arreglo. El CI frena un PR cuyo título empieza con `fix` y cambia código de `clinics/`, `gestoria/`, `shared/` o `admin/` sin una prueba nueva o cambiada (`scripts/ci-prueba-del-arreglo.mjs`). Si de verdad no se puede probar (un texto, un estilo), la descripción lo dice en una línea propia, «Sin prueba: » y el motivo, y se vuelve a correr el CI.
 - `pnpm --filter @<sistema>/<paquete> typecheck|test` de los paquetes tocados; si cambió una pantalla de las clínicas, también `pnpm --filter @shared/ui-patterns test`.
 - Los recorridos afectados: `pnpm e2e <specs> --workers=2`. La batería completa la corre el CI; antes de una larga aquí, se mira cuántos contenedores quedan y que `pnpm dev` esté apagado.
 

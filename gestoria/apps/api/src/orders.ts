@@ -394,11 +394,12 @@ export const reviewInput = z.discriminatedUnion("decision", [
   z.object({ decision: z.literal("mismatch"), reason, notify }),
 ])
 
+// Vacío se manda como "" o como null (la vista previa de «Salió» manda null): los dos son «sin».
 const tracking = z
   .string()
   .trim()
   .max(80, "Máximo 80 caracteres")
-  .default("")
+  .nullish()
   .transform((value) => value || null)
 
 /** Con qué agencia va (tablero 17): una de las de siempre u otra escrita. Vacío: ninguna. */
@@ -406,8 +407,8 @@ const agency = z
   .string()
   .trim()
   .max(60, "Máximo 60 caracteres")
-  .default("")
-  .transform((value) => value.replace(/\s+/g, " ") || null)
+  .nullish()
+  .transform((value) => value?.replace(/\s+/g, " ") || null)
 
 /** «Salió»: por agencia, con cuál y su número de envío, que también se puede anotar después. */
 /** «Salió»: el envío por agencia y si se le avisa a la clienta (viene marcado; se ve antes). */

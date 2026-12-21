@@ -162,6 +162,7 @@ it("la clínica que la pide no deja operar a quien no la tiene; la otra clínica
     ["GET", `/account/billing/subscription?orgId=${ORG}`, undefined],
     ["GET", `/account/billing/alerts?orgId=${ORG}`, undefined],
     ["POST", "/account/billing/plan", { orgId: ORG, planCode: "esencial" }],
+    ["POST", "/account/billing/cancel", { orgId: ORG }],
   ] as const) {
     const gated = await request("ownerGoogle", method, path, body)
     expect(gated.status, path).toBe(403)
@@ -179,4 +180,8 @@ it("la clínica que la pide no deja operar a quien no la tiene; la otra clínica
 
   expect((await request("owner", "PUT", "/team/two-factor", { required: false })).status).toBe(200)
   expect((await request("reception", "GET", "/org-profile")).status).toBe(200)
+  // Cancelar el plan es solo de quien administra el plan.
+  const cancel = await request("reception", "POST", "/account/billing/cancel", { orgId: ORG })
+  expect(cancel.status).toBe(403)
+  expect(await code(cancel)).toBe("FORBIDDEN")
 })

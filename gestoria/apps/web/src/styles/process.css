@@ -28,7 +28,7 @@
   padding: 4px 12px;
   border-radius: 999px;
   background: var(--degradado);
-  color: #fff;
+  color: #07261a;
   font-weight: 500;
 }
 .proceso__tabla {
@@ -74,7 +74,7 @@
   height: 22px;
   border-radius: 50%;
   background: var(--degradado);
-  color: #fff;
+  color: #07261a;
   font-size: 12px;
   font-style: normal;
 }
@@ -147,7 +147,7 @@
   border-radius: 14px 14px 14px 4px;
   background: var(--papel);
   border: 1px solid var(--durazno-2);
-  box-shadow: 0 10px 24px -12px rgba(254, 79, 2, 0.6);
+  box-shadow: 0 10px 24px -12px rgba(37, 211, 102, 0.6);
   font-size: 13px;
   font-weight: 500;
   color: var(--texto);
@@ -175,7 +175,7 @@
   margin: -4px;
   border-radius: 50%;
   background: var(--naranja-vivo);
-  box-shadow: 0 0 10px rgba(254, 79, 2, 0.8);
+  box-shadow: 0 0 10px rgba(37, 211, 102, 0.8);
 }
 .proceso__sofi img {
   position: absolute;
@@ -216,7 +216,7 @@
 }
 .proceso--vivo .proceso__estado[data-col].es-ahora {
   border-color: var(--naranja-vivo);
-  box-shadow: 0 10px 30px -14px rgba(254, 79, 2, 0.7);
+  box-shadow: 0 10px 30px -14px rgba(37, 211, 102, 0.7);
   transform: translateY(-3px);
 }
 .proceso--vivo .proceso__celda.es-ahora .tarea--tu {

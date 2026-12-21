@@ -193,7 +193,11 @@ describe("la pantalla donde está", () => {
     expect(helpAnswerFor("sales", STORE, "faq:simulador")?.restriction).toBeNull()
     expect(helpScreenView("sales", "/")).toEqual({
       title: "Tu tienda",
-      suggestions: ["¿Qué me toca hacer hoy?", "¿Cómo cambio de tienda o creo otra tienda?"],
+      suggestions: [
+        "¿Qué me toca hacer hoy?",
+        "En el celular, ¿dónde está el menú y cómo vuelvo atrás?",
+        "¿Cómo cambio de tienda o creo otra tienda?",
+      ],
     })
     // Soporte solo mira: nada de pedidos que hacer.
     expect(helpScreenView("support", "/orders").suggestions).toEqual([])

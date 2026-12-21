@@ -22,6 +22,7 @@ jobs:
     permissions:
       contents: read
       statuses: read
+      pull-requests: read
     outputs:
       solo_docs: ${{ steps.calcular.outputs.solo_docs }}
       afectados: ${{ steps.calcular.outputs.afectados }}
@@ -61,6 +62,20 @@ jobs:
       # Antes que todo: ninguna pantalla se publica antes que su servidor ni sin él.
       - name: El orden de publicación
         run: node --test scripts/ci-orden.test.mjs
+      # Un arreglo trae la prueba que reproduce el error, o dice por qué no (scripts/ci-prueba-del-arreglo.mjs).
+      # El título y la descripción se leen al correr, no del evento: tras sumar «Sin prueba: …», volver a
+      # correr basta. Van por variables, nunca pegados en el comando.
+      - name: El arreglo trae su prueba
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.sha }}
+        run: |
+          node --test scripts/ci-prueba-del-arreglo.test.mjs
+          TITULO="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .title)" \
+          CUERPO="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""')" \
+            node scripts/ci-prueba-del-arreglo.mjs
       - name: Calcular qué corre
         id: calcular
         env:

@@ -38,7 +38,7 @@ export function drawMap(): SVGPathElement[] {
     const radio = c.width * 0.33
     const apilado = getComputedStyle(map).gridTemplateColumns.split(" ").length < 3
     let html =
-      '<defs><linearGradient id="mapa-degradado" x1="0" x2="1"><stop offset="0" stop-color="#ffb27a"/><stop offset="1" stop-color="#cc4604"/></linearGradient></defs>'
+      '<defs><linearGradient id="mapa-degradado" x1="0" x2="1"><stop offset="0" stop-color="#8ceeb0"/><stop offset="1" stop-color="#12a150"/></linearGradient></defs>'
     const linea = (d: string, i: string) =>
       `<path class="base" d="${d}"/><path class="trazo" data-linea="${i}" d="${d}"/>`
     for (const chip of $$("[data-fuente]", map)) {

@@ -123,6 +123,12 @@ export function SubscriptionStatusCard({ summary }: { summary: BillingSummary })
           para reanudarla.
         </p>
       ) : null}
+      {summary.status === "cancelada" ? (
+        <p className="mt-3 text-sm">
+          Cancelaste el plan: no habrá más cobros y la clínica queda en solo lectura, sin perder ningún dato. Para
+          volver, elige un plan.
+        </p>
+      ) : null}
       {/* Solo cuando la prórroga de un comprobante es el día que manda: lo dice como la franja, sin
           «pendiente» (el comprobante pudo rechazarse y la prórroga dada se queda). Vencida, no se dice. */}
       {extendedReadOnlyAt(summary) ? (

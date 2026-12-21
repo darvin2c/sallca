@@ -1,0 +1,38 @@
+/*
+ * La entrada de gestorIA en verde (WhatsApp), con Sofi viva. `AuthSplit` (en `@shared/ui-patterns`)
+ * pinta el lado de la marca con un estilo en línea en naranja y el cambio no puede ir en `shared/`
+ * (va en su propio PR); por eso se sobrescribe desde gestorIA con `!important`, que es lo único que
+ * gana a un estilo en línea. Solo toca el lado que lleva a Sofi (`:has(.sofi-saludo)` en la
+ * computadora, `:has(.sofi-hueco)` en el celular).
+ */
+aside:has(.sofi-saludo),
+header:has(.sofi-hueco) {
+  background: radial-gradient(90% 75% at 50% 0%, #0d4a2a 0%, #072c18 50%, #03170c 100%) !important;
+  color: #f0fff5 !important;
+  --identity-ink: #f0fff5 !important;
+  --identity-accent: #25d366 !important;
+  --auth-soft: #b6f2cb !important;
+}
+
+/* El lienzo de Sofi llena el lado de la marca por detrás del logo y del saludo. */
+aside > .sofi-viva {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sofi-hueco {
+  position: relative;
+  height: 112px;
+  margin-bottom: 6px;
+}
+
+.sofi-hueco > .sofi-viva {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

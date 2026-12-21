@@ -7,7 +7,6 @@ import {
   FilterBar,
   type FilterDef,
   FormDrawer,
-  PageHeader,
   PageNotice,
   PersonAvatar,
   SkeletonRegion,
@@ -618,6 +617,7 @@ export function CustomerPage() {
         to="/s/$id/customers"
         params={{ id: store.id }}
         search={(previous: Record<string, unknown>) => previous}
+        data-back-link=""
         className="-mb-1 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:min-h-0"
       >
         <ArrowLeft className="size-4" aria-hidden />
@@ -684,7 +684,7 @@ function CustomerCard({ customer }: { customer: CustomerDetail }) {
   return (
     <article aria-label={`Ficha de ${customer.name}`} className="flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-col gap-2">
-        <PageHeader
+        <StoreHeader
           inline
           title={customer.name}
           subtitle={
