@@ -13,7 +13,7 @@ El recorrido de un cambio desde que se decide hasta que está en producción. Aq
 Vale siempre: con plugins o sin ellos, en Claude o en Codex, y aunque la conversación se haya resumido.
 
 1. **Un solo PR** con todo lo pedido. Termina cuando está unido y su despliegue comprobado, no cuando se abre. No se divide en fases ni se deja la mitad para otra sesión.
-2. **Unir es desplegar a producción, y pide el sí del usuario.** Pedir esta skill autoriza la rama, los commits, subirla y abrir el PR; no autoriza unir. «Únelo al terminar», dicho al pedir el trabajo, es ese sí, salvo con algo en rojo o una medición que falta o no mejoró.
+2. **Unir es desplegar a producción, y pide el sí del usuario.** Pedir esta skill autoriza la rama, los commits, subirla y abrir el PR; no autoriza unir. «Únelo al terminar», dicho al pedir el trabajo, es ese sí, salvo con algo en rojo o una medición que falta o no mejoró. Aun así, Claude Code pregunta antes de `gh pr merge`: ese clic es del usuario y no se esquiva con otro comando.
 3. **Sin lienzo aprobado no se programa** una pantalla o un recorrido que admite más de una forma razonable.
 4. **Nadie revisa lo suyo:** un revisor nuevo lee el diff.
 5. **No se pide el sí sin haber mirado cada pantalla que cambió**, a 1440 y a 390, en sus capturas.
