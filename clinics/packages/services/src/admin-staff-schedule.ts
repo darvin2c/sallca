@@ -28,6 +28,7 @@ import {
 } from "@clinics/db/schema/admin-arm"
 import { adminStaff, adminStaffAbsence, adminStaffHours } from "@clinics/db/schema/admin-core"
 import { user } from "@clinics/db/schema/auth"
+import { saasSeller } from "@clinics/db/schema/saas-billing"
 import { and, asc, eq, gt, inArray, isNotNull, lt, ne, sql } from "drizzle-orm"
 import { type AdminActor, isAdminRole, writeAdminAudit } from "./admin-core.js"
 import {
@@ -46,6 +47,7 @@ import {
 } from "./availability.js"
 import { invalidField, notFound, ServiceError } from "./errors.js"
 import { limaDate } from "./peru-business-days.js"
+import { presenterOf, requireOwnClient } from "./presenters.js"
 
 const LIMA = "America/Lima"
 const MINUTE = 60_000
@@ -75,9 +77,15 @@ function requireStaffActor(actor: AdminActor): void {
   if (!actor || !isAdminRole(actor.role)) throw forbidden("Solo el equipo de Sallca")
 }
 
+/** El equipo ve el horario de todos; un partner, solo el suyo (ADR 0263). */
+function requireViewer(actor: AdminActor, userId: string): void {
+  if (actor.role === "partner" && actor.userId === userId) return
+  requireStaffActor(actor)
+}
+
 /** Lo suyo lo cambia cada persona; lo de otra, solo Administración. */
 function requireEditor(actor: AdminActor, userId: string): void {
-  requireStaffActor(actor)
+  requireViewer(actor, userId)
   if (actor.role !== "admin" && actor.userId !== userId)
     throw forbidden("Solo Administración cambia el horario de otra persona")
 }
@@ -88,6 +96,8 @@ interface StaffMember {
   role: string
   active: boolean
   meetingUrl: string | null
+  /** Un partner, no alguien del equipo: su sala está en su fila de partner. */
+  sellerId?: string | null
 }
 
 async function staffMember(tx: Db, userId: string): Promise<StaffMember> {
@@ -103,8 +113,10 @@ async function staffMember(tx: Db, userId: string): Promise<StaffMember> {
     .innerJoin(user, eq(user.id, adminStaff.userId))
     .where(eq(adminStaff.userId, userId))
     .limit(1)
-  if (!row) throw notFound("Persona del equipo")
-  return row
+  if (row) return row
+  const partner = await presenterOf(tx, userId)
+  if (!partner?.sellerId) throw notFound("Persona del equipo")
+  return { ...partner, active: true }
 }
 
 function requireDate(field: string, value: Date | null | undefined, what: string): Date {
@@ -173,7 +185,7 @@ export async function getStaffSchedule(
   userId: string,
   now = new Date(),
 ): Promise<StaffSchedule> {
-  requireStaffActor(actor)
+  requireViewer(actor, userId)
   const member = await staffMember(tx, userId)
   return {
     userId: member.userId,
@@ -250,7 +262,7 @@ export async function setStaffMeetingUrl(
   url: string | null,
 ): Promise<string | null> {
   requireEditor(actor, userId)
-  await staffMember(tx, userId)
+  const member = await staffMember(tx, userId)
   const text = (url ?? "").trim()
   let value: string | null = null
   if (text) {
@@ -266,7 +278,9 @@ export async function setStaffMeetingUrl(
       throw invalidField("meetingUrl", words)
     value = text
   }
-  await tx.update(adminStaff).set({ meetingUrl: value }).where(eq(adminStaff.userId, userId))
+  if (member.sellerId)
+    await tx.update(saasSeller).set({ meetingUrl: value }).where(eq(saasSeller.id, member.sellerId))
+  else await tx.update(adminStaff).set({ meetingUrl: value }).where(eq(adminStaff.userId, userId))
   await writeAdminAudit(tx, actor, {
     action: "arm.staff_meeting_url_set",
     entityId: userId,
@@ -284,7 +298,7 @@ export async function listStaffAbsences(
   userId: string,
   now = new Date(),
 ): Promise<StaffAbsenceRow[]> {
-  requireStaffActor(actor)
+  requireViewer(actor, userId)
   const rows = await tx
     .select()
     .from(adminStaffAbsence)
@@ -380,7 +394,6 @@ export async function removeStaffAbsence(
   actor: AdminActor,
   absenceId: string,
 ): Promise<void> {
-  requireStaffActor(actor)
   if (!UUID.test(absenceId)) throw notFound("Ausencia")
   const [row] = await tx
     .select()
@@ -388,7 +401,7 @@ export async function removeStaffAbsence(
     .where(eq(adminStaffAbsence.id, absenceId))
     .limit(1)
     .for("update")
-  if (!row) throw notFound("Ausencia")
+  if (!row || (actor.role === "partner" && row.userId !== actor.userId)) throw notFound("Ausencia")
   requireEditor(actor, row.userId)
   await tx.delete(adminStaffAbsence).where(eq(adminStaffAbsence.id, absenceId))
   await writeAdminAudit(tx, actor, {
@@ -516,6 +529,25 @@ function fits(spans: Span[], start: number, end: number): boolean {
   return spans.some(([a, b]) => a <= start && end <= b)
 }
 
+/**
+ * Las horas libres de cada persona para una presentación de 45 min, a las :00 y las :30, desde 2 h
+ * después de `now` (`staffSlots` sin elegir a nadie): lo que pinta la Agenda.
+ */
+export async function freeSlotsOf(
+  tx: Db,
+  userIds: string[],
+  query: { from: Date; to: Date; now: Date; exceptTaskId?: string },
+): Promise<Map<string, Date[]>> {
+  const from = new Date(Math.max(query.from.getTime(), query.now.getTime() + PRESENTATION_LEAD_MS))
+  const spans = await freeSpans(tx, userIds, from, query.to, query.exceptTaskId)
+  return new Map(
+    userIds.map((userId) => [
+      userId,
+      slotStarts(spans.get(userId) ?? []).map((start) => new Date(start)),
+    ]),
+  )
+}
+
 export interface StaffSlot {
   startsAt: Date
   endsAt: Date
@@ -630,7 +662,7 @@ export async function staffSlots(tx: Db, query: StaffSlotsQuery): Promise<StaffS
 }
 
 /** La hora vale para agendar: a las :00 o :30 de Lima, con 2 h de aviso y dentro de 14 días. */
-function requireBookable(field: string, startsAt: Date, now: Date): void {
+export function requireBookable(field: string, startsAt: Date, now: Date): void {
   requireDate(field, startsAt, "Elige la hora")
   if (startsAt.getTime() % PRESENTATION_STEP_MS !== 0)
     throw invalidField(field, "La presentación empieza a la hora en punto o a la media")
@@ -643,12 +675,12 @@ function requireBookable(field: string, startsAt: Date, now: Date): void {
     )
 }
 
-function slotTaken(): ServiceError {
+export function slotTaken(): ServiceError {
   return new ServiceError("SLOT_TAKEN", 409, "Esa hora ya no está libre: elige otra")
 }
 
 /** ¿Está libre la persona en `[start, start + 45 min)`? Con su horario, sin ausencias ni otra presentación. */
-async function isFree(
+export async function isFree(
   tx: Db,
   userId: string,
   startsAt: Date,
@@ -703,7 +735,7 @@ export function presentationWhenWords(at: Date): string {
  * Le deja a quien presenta una tarea en Hoy con lo que cambió en su
  * presentación, si no lo hizo esa misma persona.
  */
-async function tellPresenter(
+export async function tellPresenter(
   tx: Db,
   actor: AdminActor | null,
   task: { clientId: string; assigneeUserId: string | null },
@@ -711,6 +743,8 @@ async function tellPresenter(
   now: Date,
 ): Promise<void> {
   if (!task.assigneeUserId || actor?.userId === task.assigneeUserId) return
+  // Un partner no tiene Hoy: sus presentaciones las ve en su Agenda.
+  if ((await presenterOf(tx, task.assigneeUserId))?.sellerId) return
   const [row] = await tx
     .insert(saasTask)
     .values({
@@ -786,7 +820,7 @@ export async function bookPresentation(
   if (input.chatId)
     await tx
       .update(saasTask)
-      .set({ channelChatId: input.chatId, updatedAt: now })
+      .set({ channelChatId: input.chatId, notifyClient: true, updatedAt: now })
       .where(eq(saasTask.id, task.id))
   const owned = await tx
     .update(saasClient)
@@ -812,7 +846,7 @@ export async function bookPresentation(
 }
 
 /** La presentación abierta con hora, bloqueada. */
-async function lockPresentation(tx: Db, taskId: string) {
+export async function lockPresentation(tx: Db, taskId: string) {
   if (!UUID.test(taskId)) throw notFound("Presentación")
   const [task] = await tx
     .select()
@@ -887,8 +921,9 @@ export async function cancelPresentation(
   input: { reason?: string | null } = {},
   now = new Date(),
 ): Promise<TaskRow> {
-  if (actor) requireStaffActor(actor)
+  if (actor && actor.role !== "partner") requireStaffActor(actor)
   const { task, clientName } = await lockPresentation(tx, taskId)
+  if (actor) await requireOwnClient(tx, actor, task.clientId)
   const reason = (input.reason ?? "").trim().slice(0, 2000) || "Se canceló la presentación"
   await tx
     .update(saasTask)

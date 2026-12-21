@@ -77,12 +77,13 @@ import {
 import { invalidField, notFound, ServiceError } from "./errors.js"
 import { kairosHandlesSql } from "./kairos-sells.js"
 import { limaDate } from "./peru-business-days.js"
+import { presenterRoomSql } from "./presenters.js"
 import { businessDaysWords } from "./saas-commercial-terms.js"
 import {
   type ExpiringTermRow,
   listExpiringTerms,
-  type WaitlistHomeRow,
   WAITLIST_ANSWER_DAYS,
+  type WaitlistHomeRow,
   waitlistHomeRows,
 } from "./saas-invitations.js"
 import { SAAS_TRIAL_WARN_DAYS } from "./saas-terms.js"
@@ -276,7 +277,8 @@ export interface KairosSignal {
 export interface KairosClientRef {
   clientId: string
   name: string
-  product: ClinicalProduct
+  /** Su app (`saas_app`). */
+  product: string
   owner: { userId: string; name: string } | null
 }
 
@@ -419,7 +421,7 @@ export async function kairosCoolingRows(
     out.push({
       clientId: row.id,
       name: row.name,
-      product: productOf(row.product),
+      product: row.product,
       owner: ownerOf(row.owner_id, row.owner_name),
       opportunityId: row.opportunity_id,
       lastContactAt: lastAt,
@@ -548,7 +550,7 @@ export async function kairosRiskRows(
     out.push({
       clientId: row.id,
       name: row.name,
-      product: productOf(row.product),
+      product: row.product,
       organizationId: row.organization_id,
       owner: ownerOf(row.owner_id, row.owner_name),
       signals: shown,
@@ -785,7 +787,8 @@ export interface KairosItemView {
   id: string
   clientId: string | null
   clientName: string | null
-  product: ClinicalProduct | null
+  /** La app de su cliente (`saas_app`). */
+  product: string | null
   kind: KairosItemKind
   title: string
   /** Por qué lo preparó, con qué datos. */
@@ -848,7 +851,7 @@ function toItemView(
     id: item.id,
     clientId: item.clientId,
     clientName: row.clientName,
-    product: row.product && isClinicalProduct(row.product) ? row.product : null,
+    product: row.product ?? null,
     kind: item.kind as KairosItemKind,
     title: item.title,
     reason: current.reason,
@@ -4634,7 +4637,7 @@ export interface TodayTaskRow {
   id: string
   clientId: string
   clientName: string
-  product: ClinicalProduct
+  product: string
   kind: SaasTaskKind
   title: string
   dueOn: string
@@ -4741,9 +4744,7 @@ export async function todayForStaff(
       organizationId: saasClient.organizationId,
       assigneeName: assignee.name,
       assigneeAbsent,
-      assigneeRoom: sql<
-        string | null
-      >`(select s.meeting_url from admin_staff s where s.user_id = ${saasTask.assigneeUserId})`,
+      assigneeRoom: presenterRoomSql(saasTask.assigneeUserId),
     })
     .from(saasTask)
     .innerJoin(saasClient, eq(saasClient.id, saasTask.clientId))
@@ -4800,7 +4801,7 @@ export async function todayForStaff(
         id: task.id,
         clientId: task.clientId,
         clientName,
-        product: productOf(product),
+        product,
         kind: task.kind as SaasTaskKind,
         title: task.title,
         dueOn: task.dueOn,

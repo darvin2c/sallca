@@ -30,7 +30,7 @@
  * figura «enviado» es parte del ejemplo.
  */
 import { AGREEMENT_VERSION } from "@clinics/auth/legal"
-import { type ClinicalProduct, productWords } from "@clinics/clinical"
+import { type ClinicalProduct, isClinicalProduct, productWords } from "@clinics/clinical"
 import type { Db } from "@clinics/db"
 import {
   kairosChatTurn,
@@ -401,6 +401,9 @@ const GOAL_WORDS: Record<string, string> = {
     "queda un paso de tu lado para terminar de poner en marcha tu cuenta. ¿Te ayudo?",
 }
 
+/** La demo solo tiene ventas de clínicas con guion: otra app cae en la dental. */
+const clinical = (product: string) => (isClinicalProduct(product) ? product : undefined)
+
 /**
  * El doble determinista del escritor de Kairós: redacta con plantillas y lo
  * dice (`drafter: "plantilla"`), como cuando el modelo no está configurado.
@@ -410,7 +413,7 @@ const TEMPLATE_WRITER: KairosDraftWriter & KairosWeeklyWriter = {
   async draftMessage({ client, contact, channel, goal, senderName }) {
     const first = contact?.name.split(" ")[0] ?? ""
     const opening = GOAL_WORDS[goal] ?? "te escribo para seguir conversando."
-    const brand = productWords(client.product).name
+    const brand = productWords(clinical(client.product)).name
     // «El equipo de odentIA» ya dice la marca: no repetirla.
     const signature = senderName.includes(brand) ? senderName : `${senderName}, ${brand}`
     const body = `Hola${first ? `, ${first}` : ""}: ${opening}\n\n${signature}`
@@ -419,7 +422,7 @@ const TEMPLATE_WRITER: KairosDraftWriter & KairosWeeklyWriter = {
       : { body }
   },
   async presentationScript({ client, facts, demo }) {
-    const brand = productWords(client.product).name
+    const brand = productWords(clinical(client.product)).name
     const lines = [
       `1. Abrir con lo que nos contó ${client.name}.`,
       `2. Mostrar ${demo ? `la demo ${demo.name}` : `${brand} con datos de ejemplo`}: agenda, mensajes y cobros.`,

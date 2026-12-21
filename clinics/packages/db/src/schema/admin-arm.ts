@@ -15,9 +15,9 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
-import { SAAS_ACCOUNT_EXTERNAL_APPS } from "./admin-accounts.js"
+import { SAAS_ACCOUNT_EXTERNAL_APPS, saasAccount } from "./admin-accounts.js"
 import { saasDemo } from "./admin-demos.js"
-import { organization, user } from "./auth.js"
+import { user } from "./auth.js"
 import { saasPlan, saasSeller } from "./saas-billing.js"
 import { adminSchema } from "./schemas.js"
 
@@ -46,6 +46,11 @@ function oneOf(column: AnyPgColumn | SQL, values: readonly string[]): SQL {
   return sql`${column} IN (${sql.raw(values.map((value) => `'${value}'`).join(","))})`
 }
 
+/**
+ * Las apps de clínicas, las que viven en este repositorio con su producto. No es la lista de lo
+ * que Sallca vende: esa es `saas_app`, y un cliente, una conversación o un anuncio pueden ser de
+ * cualquiera de sus apps (ADR 0263).
+ */
 export const SAAS_CLIENT_PRODUCTS = ["dental", "medical", "optical"] as const
 export const SAAS_CLIENT_ORIGINS = [
   "web",
@@ -329,6 +334,28 @@ const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull(
 const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
 
 /**
+ * Las apps de Sallca (ADR 0263): la app es un dato, no una lista del código. Las de clínicas y
+ * gestorIA nacen con la migración; una nueva, esté o no en este repositorio, se agrega desde la
+ * administración y desde ese momento tiene clientes, presentaciones y conversaciones. Lo que una
+ * app hace por su cuenta (su alta, su marca de correo, su cobro) sigue en el código.
+ */
+export const saasApp = adminSchema.table(
+  "saas_app",
+  {
+    /** `dental`, `medical`, `optical`, `gestoria`…: la clave que guardan las demás tablas. */
+    key: text("key").primaryKey(),
+    name: text("name").notNull(),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("saas_app_name_uidx").on(sql`lower(${table.name})`),
+    check("saas_app_key_check", sql`${table.key} ~ '^[a-z][a-z0-9-]{1,39}$'`),
+    check("saas_app_name_check", sql`length(trim(${table.name})) BETWEEN 1 AND 60`),
+  ],
+)
+
+/**
  * La clínica con la que Sallca tiene una relación, desde el primer contacto
  * (una solicitud de la web, una llamada, un referido) y para siempre: si
  * abre su cuenta, `organization_id` la liga (una organización, un cliente).
@@ -340,7 +367,10 @@ export const saasClient = adminSchema.table(
   {
     id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
     name: text("name").notNull(),
-    product: text("product").notNull(),
+    /** La app de Sallca que se le vende o que ya usa. */
+    product: text("product")
+      .notNull()
+      .references(() => saasApp.key),
     /** ISO 3166-1 alfa-2. */
     countryCode: char("country_code", { length: 2 }).notNull().default("PE"),
     city: text("city"),
@@ -353,7 +383,11 @@ export const saasClient = adminSchema.table(
     }),
     /** Responsable. */
     ownerUserId: text("owner_user_id").references(() => user.id, { onDelete: "set null" }),
-    organizationId: text("organization_id").references(() => organization.id, {
+    /**
+     * Su cuenta (`saas_account`, ADR 0210): la de una clínica es su organización, con el mismo id;
+     * la de una app que es otro sistema no tiene organización. Nula mientras se le vende.
+     */
+    organizationId: text("organization_id").references(() => saasAccount.id, {
       onDelete: "set null",
     }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -372,7 +406,6 @@ export const saasClient = adminSchema.table(
     index("saas_client_owner_idx").on(table.ownerUserId),
     index("saas_client_name_idx").on(sql`lower(${table.name})`),
     check("saas_client_name_check", sql`length(trim(${table.name})) BETWEEN 1 AND 160`),
-    check("saas_client_product_check", oneOf(table.product, SAAS_CLIENT_PRODUCTS)),
     check("saas_client_country_check", sql`${table.countryCode} ~ '^[A-Z]{2}$'`),
     check("saas_client_city_check", sql`${table.city} IS NULL OR length(${table.city}) <= 120`),
     check(
@@ -545,6 +578,11 @@ export const saasTask = adminSchema.table(
       onDelete: "set null",
     }),
     needsNewTimeAt: timestamp("needs_new_time_at", { withTimezone: true }),
+    /**
+     * Una presentación que se le avisa al cliente (confirmación, cambio, recordatorio y
+     * cancelación). Sale marcado al agendar y quien agenda lo puede quitar (ADR 0263).
+     */
+    notifyClient: boolean("notify_client").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1085,7 +1123,7 @@ export const saasAd = adminSchema.table(
     headline: text("headline"),
     body: text("body"),
     sourceUrl: text("source_url"),
-    product: text("product"),
+    product: text("product").references(() => saasApp.key),
     decidedBy: text("decided_by").references(() => user.id, { onDelete: "set null" }),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     createdAt: createdAt(),
@@ -1093,10 +1131,6 @@ export const saasAd = adminSchema.table(
   },
   (table) => [
     uniqueIndex("saas_ad_source_uidx").on(table.sourceId),
-    check(
-      "saas_ad_product_check",
-      sql`${table.product} IS NULL OR ${oneOf(table.product, SAAS_CLIENT_PRODUCTS)}`,
-    ),
     check(
       "saas_ad_text_check",
       sql`length(${table.sourceId}) BETWEEN 1 AND 128
@@ -1147,10 +1181,10 @@ export const saasChat = adminSchema.table(
     kairosPausedAt: timestamp("kairos_paused_at", { withTimezone: true }),
     kairosPausedBy: text("kairos_paused_by").references(() => user.id, { onDelete: "set null" }),
     /**
-     * De qué app le hablan (`dental`, `medical` u `optical`) y cómo se supo (`product_source`).
+     * De qué app le hablan (la clave de `saas_app`) y cómo se supo (`product_source`).
      * Nulo: todavía no se sabe y Kairós pregunta. Con cliente manda la app de su ficha.
      */
-    product: text("product"),
+    product: text("product").references(() => saasApp.key),
     productSource: text("product_source"),
     /** El anuncio de Meta que la abrió, si llegó por uno. */
     adId: uuid("ad_id").references(() => saasAd.id, { onDelete: "set null" }),
@@ -1162,8 +1196,7 @@ export const saasChat = adminSchema.table(
     index("saas_chat_ad_idx").on(table.adId),
     check(
       "saas_chat_product_check",
-      sql`(${table.product} IS NULL OR ${oneOf(table.product, SAAS_CLIENT_PRODUCTS)})
-        AND (${table.productSource} IS NULL OR ${oneOf(table.productSource, SAAS_CHAT_PRODUCT_SOURCES)})
+      sql`(${table.productSource} IS NULL OR ${oneOf(table.productSource, SAAS_CHAT_PRODUCT_SOURCES)})
         AND ((${table.product} IS NULL) = (${table.productSource} IS NULL))`,
     ),
     index("saas_chat_client_idx").on(table.clientId),

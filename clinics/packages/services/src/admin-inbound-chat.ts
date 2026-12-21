@@ -77,7 +77,7 @@ import { type AdminActor, writeAdminAudit } from "./admin-core.js"
 import { chatConversationState, type InboxState } from "./admin-inbox.js"
 import { sendableProposal } from "./admin-sales.js"
 import { invalidField, issueFields, notFound, ServiceError, validation } from "./errors.js"
-import { getKairosSells } from "./kairos-sells.js"
+import { getKairosSells, kairosKnowsApp } from "./kairos-sells.js"
 import { limaDate } from "./peru-business-days.js"
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -1254,7 +1254,10 @@ export async function getChat(
   ].sort((a, b) => a.at.getTime() - b.at.getTime())
   // Lo mismo que `kairosHandlesChat`, sin la pausa: la pantalla ofrece «Devolver a Kairós».
   const kairosAvailable =
-    !chat.notClinicAt && !client?.organizationId && (await getKairosSells(tx)).enabled
+    !chat.notClinicAt &&
+    !client?.organizationId &&
+    kairosKnowsApp(client?.product ?? chat.product) &&
+    (await getKairosSells(tx)).enabled
   // Pausada sin persona: la pasó Kairós (su último turno que pasó o falló dice por qué).
   const [handed] =
     chat.kairosPausedAt && !chat.kairosPausedBy

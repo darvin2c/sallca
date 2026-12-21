@@ -1,5 +1,5 @@
 import { ORG_ROLES, type OrgRole, roleLabel } from "@clinics/auth/permissions"
-import { CLINICAL_PRODUCTS, type ClinicalProduct, isClinicalProduct } from "@clinics/clinical"
+import { type ClinicalProduct, isClinicalProduct } from "@clinics/clinical"
 import type { Db } from "@clinics/db"
 import {
   kairosAiUsage,
@@ -79,6 +79,7 @@ import {
   validation,
 } from "./errors.js"
 import { limaDate } from "./peru-business-days.js"
+import { requireSaasApp } from "./saas-apps.js"
 import { moneyText } from "./saas-emails.js"
 import { type WaitlistStage, waitlistStage } from "./saas-invitations.js"
 import { listSaasPlanChanges } from "./saas-terms.js"
@@ -442,7 +443,8 @@ export type ClientViewInput = (typeof CLIENT_VIEW_INPUTS)[number]
 
 export interface ClientListFilter {
   view?: ClientViewInput
-  product?: ClinicalProduct
+  /** La app (`saas_app`). */
+  product?: string
   /** Un usuario, «mio» (quien consulta) o «sin» (sin responsable). */
   owner?: string
   origin?: SaasClientOrigin
@@ -456,7 +458,8 @@ export interface ClientListFilter {
 export interface ClientListItem {
   id: string
   name: string
-  product: ClinicalProduct
+  /** Su app (`saas_app`). */
+  product: string
   stage: ClientStage
   /** La fase (`clientPhaseOf`): con cuenta, «En alta» o «Activo»; sin ella, la de la venta. */
   phase: ClientPhase
@@ -706,7 +709,7 @@ const viewSchema = z
 
 const listFilterSchema = z.strictObject({
   view: viewSchema.optional(),
-  product: z.enum(CLINICAL_PRODUCTS, "Elige un producto").optional(),
+  product: z.string().trim().min(1).max(40).optional(),
   owner: z.string().trim().min(1).max(120).optional(),
   origin: z.enum(SAAS_CLIENT_ORIGINS, "Elige cómo llegó").optional(),
   stage: z.enum(CLIENT_STAGES, "Elige una etapa").optional(),
@@ -879,7 +882,7 @@ export async function listClients(
     return {
       id: row.id,
       name: row.name,
-      product: row.product as ClinicalProduct,
+      product: row.product,
       stage: row.stage,
       phase: clientPhaseOf({
         stage: row.stage,
@@ -901,8 +904,8 @@ export async function listClients(
 /* ---------- Crear (con duplicados) ---------- */
 
 export const clientCreateSchema = z.strictObject({
-  name: textField(160, "el nombre de la clínica"),
-  product: z.enum(CLINICAL_PRODUCTS, "Elige el producto"),
+  name: textField(160, "el nombre del negocio"),
+  product: z.string("Elige la app").trim().min(1, "Elige la app").max(40),
   contact: z.strictObject({
     name: textField(160, "el nombre de la persona"),
     phone: phoneSchema.optional(),
@@ -961,7 +964,7 @@ const NAME_SIMILARITY = 0.6
  */
 export async function findClientDuplicates(
   tx: Db,
-  input: { name: string; product: ClinicalProduct; email?: string | null; phone?: string | null },
+  input: { name: string; product: string; email?: string | null; phone?: string | null },
   exceptClientId?: string,
 ): Promise<DuplicateHint[]> {
   const hints: DuplicateHint[] = []
@@ -1098,6 +1101,7 @@ export async function createClient(
       .limit(1)
     if (!ref) throw invalidField("referredByClientId", "Ese cliente ya no existe")
   }
+  await requireSaasApp(tx, input.product)
   const email = input.contact.email ?? null
   const phone = input.contact.phone ?? null
   // Dos personas creando la misma clínica a la vez: la segunda ve el parecido.
@@ -1289,7 +1293,11 @@ export async function clientForWaitlistRequest(
       })
       .where(eq(saasClient.id, reused))
     const [known] = await tx
-      .select({ id: saasClientContact.id, name: saasClientContact.name, phone: saasClientContact.phone })
+      .select({
+        id: saasClientContact.id,
+        name: saasClientContact.name,
+        phone: saasClientContact.phone,
+      })
       .from(saasClientContact)
       .where(and(eq(saasClientContact.clientId, reused), eq(saasClientContact.email, email)))
       .limit(1)
@@ -1478,6 +1486,89 @@ export async function clientForOrganization(
 }
 
 /**
+ * El cliente de una cuenta de una app que es otro sistema (`account.opened`, ADR 0263): el que ya
+ * la tiene; si no, al que se le estaba vendiendo esa app con el correo del dueño, si es uno solo; y
+ * si no, uno nuevo con lo que dijo la app y su dueño de contacto. Su venta queda como «entró».
+ */
+export async function clientForAppAccount(
+  tx: Db,
+  account: {
+    id: string
+    app: string
+    name: string
+    country: string | null
+    ownerUserId: string | null
+  },
+  now = new Date(),
+): Promise<string> {
+  const [existing] = await tx
+    .select({ id: saasClient.id })
+    .from(saasClient)
+    .where(eq(saasClient.organizationId, account.id))
+    .limit(1)
+  if (existing) return existing.id
+  const [owner] = account.ownerUserId
+    ? await tx
+        .select({ name: user.name, email: user.email })
+        .from(user)
+        .where(eq(user.id, account.ownerUserId))
+        .limit(1)
+    : []
+  const email = owner?.email.toLowerCase() ?? null
+  const selling = email
+    ? await tx
+        .selectDistinct({ id: saasClient.id })
+        .from(saasClient)
+        .innerJoin(saasClientContact, eq(saasClientContact.clientId, saasClient.id))
+        .where(
+          and(
+            eq(saasClientContact.email, email),
+            eq(saasClient.product, account.app),
+            isNull(saasClient.organizationId),
+            isNull(saasClient.archivedAt),
+          ),
+        )
+        .limit(2)
+    : []
+  let clientId = selling.length === 1 ? selling[0]?.id : undefined
+  if (clientId) {
+    await tx
+      .update(saasClient)
+      .set({ organizationId: account.id, updatedAt: now })
+      .where(eq(saasClient.id, clientId))
+  } else {
+    const [client] = await tx
+      .insert(saasClient)
+      .values({
+        name: account.name.trim().slice(0, 160),
+        product: account.app,
+        countryCode: account.country ?? "PE",
+        origin: "otro",
+        organizationId: account.id,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning({ id: saasClient.id })
+    if (!client)
+      throw new ServiceError("INTERNAL", 500, "No se pudo guardar el cliente de la cuenta")
+    clientId = client.id
+    if (owner && email)
+      await tx.insert(saasClientContact).values({
+        clientId,
+        name: (owner.name.trim() || email).slice(0, 160),
+        email,
+        roles: [],
+        rolesConfirmed: false,
+        isPrimary: true,
+        createdAt: now,
+        updatedAt: now,
+      })
+  }
+  await closeClientSaleAsEntered(tx, clientId, null, now)
+  return clientId
+}
+
+/**
  * La cuenta nació (con la invitación o con el alta asistida): se liga a su
  * cliente y su venta se cierra como «entró», en la misma transacción. Sin
  * cliente, nace uno con los datos de la cuenta. Si la cuenta ya tenía otro
@@ -1567,7 +1658,9 @@ export async function clientReadyForAccount(
     const message = "Ese cliente ya tiene cuenta"
     throw new ServiceError("CLIENT_HAS_ACCOUNT", 409, message, { clientId: message })
   }
-  const own = isClinicalProduct(client.product) ? client.product : "dental"
+  const own = client.product
+  if (!isClinicalProduct(own))
+    throw invalidField("clientId", "Ese cliente es de una app que abre sus cuentas por su lado")
   if (product && product !== own)
     throw invalidField("product", "El producto de la cuenta es el del cliente")
   return own
@@ -1642,7 +1735,8 @@ export interface ClientSummarySentence extends SaasClientSummarySource {
 export interface ClientDetail {
   id: string
   name: string
-  product: ClinicalProduct
+  /** Su app (`saas_app`). */
+  product: string
   stage: ClientStage
   /** La fase (ADR 0196): por vender, en alta, activo, no por ahora o perdido. */
   phase: ClientPhase
@@ -1963,7 +2057,7 @@ export async function getClient(
   // En alta, la misma cuenta de la pestaña Alta; en las demás fases no se calcula (la página no
   // la usa y una clínica activa tiene mucho que leer).
   const onboarding =
-    phase === "en_alta" && client.organizationId
+    phase === "en_alta" && client.organizationId && isClinicalProduct(client.product)
       ? await computeOnboarding(
           tx,
           { id: client.id, organizationId: client.organizationId },
@@ -1975,7 +2069,7 @@ export async function getClient(
   return {
     id: client.id,
     name: client.name,
-    product: client.product as ClinicalProduct,
+    product: client.product,
     stage,
     phase,
     alta: onboarding
@@ -2099,7 +2193,7 @@ export async function clientRiskSignals(
 export const clientPatchSchema = z.strictObject({
   name: textField(160, "el nombre de la clínica").optional(),
   /** Solo sin cuenta: el producto de una cuenta no cambia. */
-  product: z.enum(CLINICAL_PRODUCTS, "Elige el producto").optional(),
+  product: z.string().trim().min(1).max(40).optional(),
   city: optionalText(120).nullable().optional(),
   countryCode: z
     .string()
@@ -2140,8 +2234,9 @@ export async function updateClient(
     if (patch.ownerUserId) await assertActiveStaff(tx, patch.ownerUserId, "ownerUserId")
   }
   if (patch.product && patch.product !== client.product && client.organizationId) {
-    throw invalidField("product", "El producto de una clínica con cuenta no cambia")
+    throw invalidField("product", "La app de un cliente con cuenta no cambia")
   }
+  if (patch.product) await requireSaasApp(tx, patch.product)
   if (patch.referredByClientId) {
     if (patch.referredByClientId === id)
       throw invalidField("referredByClientId", "Una clínica no se refiere a sí misma")
@@ -2401,7 +2496,10 @@ export async function mergeClients(
       .returning({ id: saasWaitlistRequest.id }),
   )
   // El correo que dejó en una guía sigue en el historial del que queda (ADR 0216).
-  await tx.update(saasWebContact).set({ clientId: keepId }).where(eq(saasWebContact.clientId, dropId))
+  await tx
+    .update(saasWebContact)
+    .set({ clientId: keepId })
+    .where(eq(saasWebContact.clientId, dropId))
   await tx
     .update(saasClient)
     .set({ referredByClientId: keepId })
@@ -3241,7 +3339,9 @@ export async function clientTimeline(
         title: "Dejó su correo en una guía de la web",
         detail: [
           `Desde ${contact.sourcePage}`,
-          contact.sentAt ? "le enviamos las plantillas" : "sin confirmar que salió el correo con las plantillas",
+          contact.sentAt
+            ? "le enviamos las plantillas"
+            : "sin confirmar que salió el correo con las plantillas",
         ].join(" · "),
         adminOnly: false,
         link: tab("resumen"),

@@ -26,7 +26,6 @@ import { saasDemo } from "@clinics/db/schema/admin-demos"
 import { invitation, user } from "@clinics/db/schema/auth"
 import { orgProfile } from "@clinics/db/schema/org"
 import { saasPlan, saasWaitlistRequest } from "@clinics/db/schema/saas-billing"
-import { invitationTemplate, type Mailer } from "@shared/mail"
 import {
   type AdminActor,
   acceptedProposalOfOpenSale,
@@ -48,8 +47,9 @@ import {
   clientFileKey,
   clientFilePreviewUrl,
   clientFileUrl,
-  clientReportContent,
+  clientMailApp,
   clientPatchSchema,
+  clientReportContent,
   clientTimeline,
   completeClientTask,
   contactInputSchema,
@@ -62,8 +62,6 @@ import {
   decideSaasProposal,
   deleteClientFile,
   filenameForType,
-  salesInvitationEmail,
-  salesInvitationOffer,
   getClient,
   getInboundEmail,
   getSaasProposal,
@@ -102,6 +100,8 @@ import {
   rfc5987,
   ServiceError,
   type Storage,
+  salesInvitationEmail,
+  salesInvitationOffer,
   schedulePresentation,
   setOpportunity,
   setPrimaryClientContact,
@@ -111,6 +111,7 @@ import {
   updateClientContact,
   writeAdminAudit,
 } from "@clinics/services"
+import { invitationTemplate, type Mailer } from "@shared/mail"
 import { and, desc, eq, isNotNull } from "drizzle-orm"
 import type { Context } from "hono"
 import { Hono } from "hono"
@@ -181,7 +182,7 @@ const optionalText = (max: number) =>
 const listQuery = z.strictObject({
   // «con_cuenta» llega de una pantalla de antes o de un enlace guardado: el servicio abre «En alta».
   view: z.enum(CLIENT_VIEW_INPUTS, "Elige una vista").optional(),
-  product: z.enum(CLINICAL_PRODUCTS, "Elige un producto").optional(),
+  product: z.string().trim().min(1).max(40).optional(),
   owner: z.string().trim().min(1).max(120, "Elige un responsable").optional(),
   origin: z.enum(SAAS_CLIENT_ORIGINS, "Elige cómo llegó").optional(),
   stage: z.enum(CLIENT_STAGES, "Elige una etapa").optional(),
@@ -731,11 +732,7 @@ export function createAdminClientsRoute(deps: AdminClientsDeps) {
           .from(saasClient)
           .where(eq(saasClient.id, proposal.clientId))
           .limit(1)
-        const sender = await outreachSender(
-          tx,
-          actor,
-          isClinicalProduct(client?.product) ? client.product : "dental",
-        )
+        const sender = await outreachSender(tx, actor, clientMailApp(client?.product ?? "dental"))
         return proposalPdf(tx, c.req.param("pid"), sender.address)
       })
       return c.body(pdf.bytes.slice(), 200, {

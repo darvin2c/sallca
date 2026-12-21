@@ -1,12 +1,4 @@
 import {
-  type AIMessage,
-  type BaseMessage,
-  HumanMessage,
-  SystemMessage,
-  ToolMessage,
-} from "@langchain/core/messages"
-import { tool } from "@langchain/core/tools"
-import {
   SAAS_ACTIVITY_KINDS,
   SAAS_CLIENT_PROFESSIONALS,
   SAAS_CLIENT_TOOLS,
@@ -24,6 +16,14 @@ import {
   type KairosReplyAsk,
   ServiceError,
 } from "@clinics/services"
+import {
+  type AIMessage,
+  type BaseMessage,
+  HumanMessage,
+  SystemMessage,
+  ToolMessage,
+} from "@langchain/core/messages"
+import { tool } from "@langchain/core/tools"
 import { z } from "zod"
 import { reportReplyUse, withAiMeter } from "./ai-usage.js"
 import {
@@ -51,7 +51,8 @@ import { clockMinutesIn, webAddressesIn } from "./verify.js"
 /** Lo que Kairós sabe de un cliente para escribir: nada de pacientes ni de cobros. */
 export interface KairosClientFacts {
   name: string
-  product: "dental" | "medical" | "optical"
+  /** La app del cliente (`saas_app`): una que no está en `PRODUCT_LINE` va a nombre del Grupo Sallca. */
+  product: string
   city?: string | null
   /** Los valores de la solicitud: «1», «2-3», «4-9», «10+». */
   professionals?: string | null
@@ -164,11 +165,14 @@ export interface KairosWriterDeps {
  * `productWords(...).name` de `@clinics/clinical`, del que este paquete no
  * depende: si cambia el nombre de un producto, se cambia en los dos.
  */
-const PRODUCT_LINE: Record<KairosClientFacts["product"], { name: string; forWhom: string }> = {
+const PRODUCT_LINE: Record<string, { name: string; forWhom: string }> = {
   dental: { name: "odentIA", forWhom: "clínicas dentales" },
   medical: { name: "latidIA", forWhom: "consultorios médicos" },
   optical: { name: "vistIA", forWhom: "ópticas" },
+  gestoria: { name: "gestorIA", forWhom: "tiendas que venden por WhatsApp" },
 }
+const lineOf = (product: string) =>
+  PRODUCT_LINE[product] ?? { name: "Grupo Sallca", forWhom: "negocios" }
 
 const PROFESSIONALS_WORDS: Record<string, string> = {
   "1": "1 profesional",
@@ -200,17 +204,17 @@ export const KAIROS_GOALS: Record<
   primera_respuesta: {
     instruction:
       "Primera respuesta a quien dejó su solicitud en la web: agradece, confirma que la recibimos y propón una conversación corta para conocer cómo trabaja y mostrarle el producto.",
-    subject: (c) => `Tu solicitud de ${PRODUCT_LINE[c.product].name}`,
+    subject: (c) => `Tu solicitud de ${lineOf(c.product).name}`,
     line: (c) =>
-      `Gracias por dejar tu solicitud para conocer ${PRODUCT_LINE[c.product].name}. La recibimos y nos gustaría saber cómo trabaja ${c.name} para mostrarte lo que te sirve.`,
+      `Gracias por dejar tu solicitud para conocer ${lineOf(c.product).name}. La recibimos y nos gustaría saber cómo trabaja ${c.name} para mostrarte lo que te sirve.`,
     close: "¿Qué día te acomoda para conversar unos minutos?",
   },
   recordar_invitacion: {
     instruction:
       "Recuerda que tiene una invitación para abrir su cuenta que vence pronto o ya venció, y ofrece ayuda para entrar.",
-    subject: (c) => `Tu invitación a ${PRODUCT_LINE[c.product].name}`,
+    subject: (c) => `Tu invitación a ${lineOf(c.product).name}`,
     line: (c) =>
-      `Te escribo porque tu invitación para abrir la cuenta de ${c.name} en ${PRODUCT_LINE[c.product].name} vence pronto.`,
+      `Te escribo porque tu invitación para abrir la cuenta de ${c.name} en ${lineOf(c.product).name} vence pronto.`,
     close: "Si algo no te funciona al entrar, dime y lo vemos juntos.",
   },
   recordar_propuesta: {
@@ -234,23 +238,23 @@ export const KAIROS_GOALS: Record<
       "Recuerda que esperamos sus archivos para cargar sus datos y ofrece ayuda. No pidas datos de pacientes en este mensaje: solo recuerda el envío por el medio que ya le indicamos.",
     subject: () => "Los archivos para tu carga",
     line: (c) =>
-      `Te escribo para recordarte que esperamos los archivos para cargar los datos de ${c.name} en ${PRODUCT_LINE[c.product].name}.`,
+      `Te escribo para recordarte que esperamos los archivos para cargar los datos de ${c.name} en ${lineOf(c.product).name}.`,
     close: "Si tienes dudas sobre qué enviar, dime y te ayudo.",
   },
   recordar_equipo: {
     instruction:
       "Recuerda que parte de su equipo aún no acepta su invitación a la cuenta y ofrece ayuda.",
-    subject: (c) => `Las invitaciones de tu equipo en ${PRODUCT_LINE[c.product].name}`,
+    subject: (c) => `Las invitaciones de tu equipo en ${lineOf(c.product).name}`,
     line: (c) =>
-      `Te escribo porque parte de tu equipo aún no acepta su invitación a ${PRODUCT_LINE[c.product].name}.`,
+      `Te escribo porque parte de tu equipo aún no acepta su invitación a ${lineOf(c.product).name}.`,
     close: "Si alguien no encuentra el correo, dime y lo vemos.",
   },
   recordar_propietaria: {
     instruction:
       "Recuerda a la propietaria que su invitación para entrar a su cuenta está esperando y ofrece ayuda para entrar. No hables de precios.",
-    subject: (c) => `Tu invitación a ${PRODUCT_LINE[c.product].name}`,
+    subject: (c) => `Tu invitación a ${lineOf(c.product).name}`,
     line: (c) =>
-      `Te escribo porque tu invitación para entrar a la cuenta de ${c.name} en ${PRODUCT_LINE[c.product].name} sigue esperando.`,
+      `Te escribo porque tu invitación para entrar a la cuenta de ${c.name} en ${lineOf(c.product).name} sigue esperando.`,
     close: "Si el correo no te llegó o algo no funciona al entrar, dime y lo vemos juntos.",
   },
   pedir_archivos_otra_vez: {
@@ -264,15 +268,15 @@ export const KAIROS_GOALS: Record<
   alta_sin_avanzar: {
     instruction:
       "El alta de su cuenta no avanza hace días: recuerda con amabilidad el paso que le toca a la clínica (está en los datos) y ofrece ayuda. Sin presionar y sin hablar de precios.",
-    subject: (c) => `Tu cuenta de ${PRODUCT_LINE[c.product].name}`,
+    subject: (c) => `Tu cuenta de ${lineOf(c.product).name}`,
     line: (c) =>
-      `Te escribo para ver cómo va la puesta en marcha de ${c.name} en ${PRODUCT_LINE[c.product].name}: queda un paso de tu lado.`,
+      `Te escribo para ver cómo va la puesta en marcha de ${c.name} en ${lineOf(c.product).name}: queda un paso de tu lado.`,
     close: "Si algo te frena, dime y lo vemos juntos.",
   },
 }
 
 function clientLines(client: KairosClientFacts): string[] {
-  const line = PRODUCT_LINE[client.product]
+  const line = lineOf(client.product)
   return [
     `Clínica: ${client.name}`,
     `Producto: ${line.name} (para ${line.forWhom})`,
@@ -292,7 +296,7 @@ function clientLines(client: KairosClientFacts): string[] {
  */
 function kairosSignature(senderName: string, product: KairosClientFacts["product"]): string {
   const name = senderName.trim()
-  const brand = PRODUCT_LINE[product].name
+  const brand = lineOf(product).name
   return name.includes(brand) ? name : `${name}, ${brand}`
 }
 
@@ -307,7 +311,7 @@ function signed(body: string, senderName: string, product: KairosClientFacts["pr
   const last = lines.at(-1)?.trim() ?? ""
   // Ya firmó con el nombre y la marca, en una línea o en dos.
   const tail = lines.slice(-2).join(" ")
-  if (tail.includes(name) && tail.includes(PRODUCT_LINE[product].name)) return body.trimEnd()
+  if (tail.includes(name) && tail.includes(lineOf(product).name)) return body.trimEnd()
   if (last === name) return [...lines.slice(0, -1), signature].join("\n")
   return `${body.trimEnd()}\n\n${signature}`
 }
@@ -1567,7 +1571,7 @@ export const fakeKairosWriter: KairosWriter = {
   },
   async draftMessage(input) {
     const goal = KAIROS_GOALS[input.goal]
-    const product = PRODUCT_LINE[input.client.product].name
+    const product = lineOf(input.client.product).name
     const hello = input.contact
       ? `Hola, ${firstName(input.contact.name)}:`
       : `Hola, equipo de ${input.client.name}:`
@@ -1613,7 +1617,7 @@ export const fakeKairosWriter: KairosWriter = {
   },
 
   async presentationScript(input) {
-    const product = PRODUCT_LINE[input.client.product].name
+    const product = lineOf(input.client.product).name
     const known = input.facts.slice(0, 5).map((fact) => `- ${fact}`)
     const questions = missingOf(input.client).map((item) => `- ${item}`)
     const script = [

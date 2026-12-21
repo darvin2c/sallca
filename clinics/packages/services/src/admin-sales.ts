@@ -105,6 +105,7 @@ import { type AdminActor, writeAdminAudit } from "./admin-core.js"
 import { emailThreadKeySql, outreachThreadKeySql } from "./admin-email-thread.js"
 import {
   brandMailbox,
+  clientMailApp,
   type MailApp,
   type MailSender,
   mailAppBrand,
@@ -121,6 +122,7 @@ import { CONSUMER_COMPLAINT_PROVIDER } from "./consumer-complaints.js"
 import { type DocumentClinic, DocumentKit, dayWords, SIZE, sheetFormat } from "./document-kit.js"
 import { invalidField, notFound, ServiceError, validation } from "./errors.js"
 import { limaDate } from "./peru-business-days.js"
+import { partnerOfClient, presenterOf, presenterRoomSql } from "./presenters.js"
 import { moneyText } from "./saas-emails.js"
 import { discardWaitlistRequest, inviteFromWaitlist } from "./saas-invitations.js"
 import {
@@ -162,8 +164,17 @@ function requireAdmin(actor: AdminActor): AdminActor {
   return actor
 }
 
-function productOf(value: string): ClinicalProduct {
-  return isClinicalProduct(value) ? value : "dental"
+/**
+ * El producto de una clínica, para lo que solo existe en las clínicas (invitar y proponer). Un
+ * cliente de otra app no toma el nombre de odentIA: se dice y no sale nada (ADR 0263).
+ */
+function clinicProductOf(value: string): ClinicalProduct {
+  if (isClinicalProduct(value)) return value
+  throw new ServiceError(
+    "APP_OPENS_ITS_ACCOUNTS",
+    409,
+    "Las invitaciones y las propuestas son de odentIA, latidIA y vistIA: la cuenta de esta app se abre en su app",
+  )
 }
 
 type ClientRecord = typeof saasClient.$inferSelect
@@ -307,6 +318,14 @@ async function requireActiveStaff(
       "Esta tarea es solo de Administración: asígnala a alguien de Administración",
     )
   return row.userId
+}
+
+/** Un partner presenta a sus propios clientes, aunque no sea del equipo (ADR 0263). */
+async function presentsAsPartner(tx: Db, clientId: string, userId: string): Promise<boolean> {
+  const presenter = await presenterOf(tx, userId)
+  return Boolean(
+    presenter?.sellerId && presenter.sellerId === (await partnerOfClient(tx, clientId)),
+  )
 }
 
 /**
@@ -504,7 +523,8 @@ export interface TaskRow {
   id: string
   clientId: string
   clientName: string
-  product: ClinicalProduct
+  /** La app del cliente (`saas_app`). */
+  product: string
   kind: SaasTaskKind
   title: string
   dueOn: string
@@ -558,11 +578,13 @@ export async function presenterClash(
   startsAt: Date,
   endsAt: Date,
   exceptTaskId?: string,
+  /** Si quien mira puede saber de quién es la otra: un partner solo ve a sus clientes. */
+  mayName: (clientId: string) => boolean | Promise<boolean> = () => true,
 ): Promise<string | null> {
   const [person] = await tx.select({ name: user.name }).from(user).where(eq(user.id, userId))
   const name = person?.name ?? "Quien presenta"
   const [busy] = await tx
-    .select({ dueAt: saasTask.dueAt, clientName: saasClient.name })
+    .select({ dueAt: saasTask.dueAt, clientId: saasClient.id, clientName: saasClient.name })
     .from(saasTask)
     .innerJoin(saasClient, eq(saasClient.id, saasTask.clientId))
     .where(
@@ -579,7 +601,9 @@ export async function presenterClash(
     .orderBy(asc(saasTask.dueAt))
     .limit(1)
   if (busy?.dueAt)
-    return `${name} ya tiene a esa hora la presentación de ${busy.clientName} (${LIMA_CLOCK.format(busy.dueAt)})`
+    return (await mayName(busy.clientId))
+      ? `${name} ya tiene a esa hora la presentación de ${busy.clientName} (${LIMA_CLOCK.format(busy.dueAt)})`
+      : `${name} ya tiene a esa hora otra presentación`
   const [absent] = await tx
     .select({ id: adminStaffAbsence.id })
     .from(adminStaffAbsence)
@@ -644,7 +668,10 @@ async function insertTask(
   // Soporte, tendría una tarea que no ve.
   const adminOnly = input.kind === "cobro"
   const assignee = input.assigneeUserId
-    ? await requireActiveStaff(tx, input.assigneeUserId, "assigneeUserId", { adminOnly })
+    ? input.kind === "presentacion" &&
+      (await presentsAsPartner(tx, client.id, input.assigneeUserId))
+      ? input.assigneeUserId
+      : await requireActiveStaff(tx, input.assigneeUserId, "assigneeUserId", { adminOnly })
     : actor
       ? await defaultAssignee(tx, client.ownerUserId, actor, adminOnly)
       : client.ownerUserId
@@ -719,9 +746,7 @@ const assigneeUser = sql<
   string | null
 >`(select u.name from "user" u where u.id = ${saasTask.assigneeUserId})`
 
-const assigneeRoom = sql<
-  string | null
->`(select s.meeting_url from admin_staff s where s.user_id = ${saasTask.assigneeUserId})`
+const assigneeRoom = presenterRoomSql(saasTask.assigneeUserId)
 
 function taskFields() {
   return {
@@ -748,7 +773,7 @@ function taskRowOf(
     id: task.id,
     clientId: task.clientId,
     clientName: row.clientName,
-    product: productOf(row.product),
+    product: row.product,
     kind: task.kind as SaasTaskKind,
     title: task.title,
     dueOn: task.dueOn,
@@ -1254,6 +1279,7 @@ export async function inviteClient(
   const client = await lockClient(tx, clientId)
   if (client.organizationId)
     throw new ServiceError("CLIENT_HAS_ACCOUNT", 409, "Ese cliente ya tiene su cuenta")
+  clinicProductOf(client.product)
   const email = (input.email ?? "").trim().toLowerCase()
   if (!EMAIL.test(email) || email.length > 254)
     throw invalidField("email", "Escribe un correo válido, como nombre@clinica.com")
@@ -1328,7 +1354,7 @@ export async function inviteClient(
       missing.phone = "Escribe su celular con el código del país, como +51987654321"
     if (!city || city.length > 80) missing.city = "Escribe la ciudad"
     if (!professionals || !(SAAS_CLIENT_PROFESSIONALS as readonly string[]).includes(professionals))
-      missing.professionals = `Elige cuántos ${productWords(productOf(client.product)).clinician.many} atienden`
+      missing.professionals = `Elige cuántos ${productWords(clinicProductOf(client.product)).clinician.many} atienden`
     if (!currentTool || !(SAAS_CLIENT_TOOLS as readonly string[]).includes(currentTool))
       missing.currentTool = "Elige qué usan hoy"
     const first = Object.values(missing)[0]
@@ -1912,7 +1938,7 @@ export async function createSaasProposal(
   if (!input.planId || !UUID.test(input.planId)) throw invalidField("planId", "Elige el plan")
   const [plan] = await tx.select().from(saasPlan).where(eq(saasPlan.id, input.planId)).limit(1)
   if (!plan?.isActive) throw invalidField("planId", "Ese plan no está activo")
-  const product = productOf(client.product)
+  const product = clinicProductOf(client.product)
   if (plan.product !== product)
     throw invalidField(
       "planId",
@@ -2161,7 +2187,7 @@ export async function proposalPdf(
     .limit(1)
   if (!row) throw notFound("Propuesta")
   const { proposal: p, plan } = row
-  const product = productOf(row.product)
+  const product = clinicProductOf(row.product)
   const brand = PRODUCT_BRAND[product]
   const paper = brandPaper(brand)
   const domain = productMailDomain(product)
@@ -2420,7 +2446,7 @@ export async function prepareOutreach(
     if (!EMAIL.test(to) || to.length > 254)
       throw invalidField(input.to ? "to" : "contactId", "Hace falta un correo válido")
     subject = trimmed("subject", input.subject, 200, "el asunto")
-    sender = await outreachSender(tx, actor, productOf(client.product))
+    sender = await outreachSender(tx, actor, clientMailApp(client.product))
   }
   const proposalId = input.proposalId
     ? await sendableProposal(tx, actor, client.id, input.proposalId, now)
@@ -2450,7 +2476,7 @@ export async function prepareOutreach(
       proposalId,
       kairosItemId,
       fromAddress: sender?.address ?? null,
-      messageId: sender ? newMessageId(productOf(client.product)) : null,
+      messageId: sender ? newMessageId(clientMailApp(client.product)) : null,
       createdBy: actor.userId,
       createdAt: now,
       updatedAt: now,
@@ -2992,7 +3018,7 @@ export async function prepareKairosMail(
       subject,
       body,
       fromAddress: null,
-      messageId: newMessageId(productOf(client.product)),
+      messageId: newMessageId(clientMailApp(client.product)),
       adminOnly: !client.organizationId,
       byKairos: true,
       // Los correos de Kairós son sus avisos de la presentación: no responden nada.
@@ -3213,7 +3239,7 @@ export async function outreachEmail(
   // La respuesta a un correo, con la app de la respuesta (`replyAppOf`); lo demás, la del cliente.
   const app: MailApp = email
     ? replyAppOf(email.product, row.clientProduct)
-    : productOf(row.clientProduct ?? "dental")
+    : clientMailApp(row.clientProduct ?? "dental")
   const brand = mailAppBrand(app)
   const sender = outreach.fromAddress
     ? await senderOfAddress(tx, app, outreach.fromAddress)
@@ -3304,7 +3330,8 @@ export type PipelineSignal = ClientSignal
 export interface PipelineCard {
   clientId: string
   name: string
-  product: ClinicalProduct
+  /** Su app (`saas_app`). */
+  product: string
   nextStep: { kind: SaasTaskKind; title: string; dueOn: string } | null
   daysInStage: number
   owner: { userId: string; name: string } | null
@@ -3314,7 +3341,7 @@ export interface PipelineCard {
 }
 
 export interface PipelineFilter {
-  product?: ClinicalProduct
+  product?: string
   /** Una persona, «mio» (quien mira) o «sin» (sin responsable). */
   owner?: string | "mio" | "sin"
   origin?: (typeof SAAS_CLIENT_ORIGINS)[number]
@@ -3442,7 +3469,7 @@ export async function pipeline(
     columns.get(column)?.push({
       clientId: raw.client_id,
       name: raw.name,
-      product: productOf(raw.product),
+      product: raw.product,
       nextStep: step ? { kind: step.kind, title: step.title, dueOn: step.dueOn } : null,
       daysInStage: Math.max(0, Math.floor((now.getTime() - since.getTime()) / DAY)),
       owner: raw.owner_user_id ? { userId: raw.owner_user_id, name: raw.owner_name ?? "" } : null,

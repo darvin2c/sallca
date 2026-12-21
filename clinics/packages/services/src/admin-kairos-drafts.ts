@@ -1,4 +1,4 @@
-import { type ClinicalProduct, isClinicalProduct, productWords } from "@clinics/clinical"
+import { type ClinicalProduct, isClinicalProduct } from "@clinics/clinical"
 import type { Db } from "@clinics/db"
 import {
   type KairosWeeklyFigure,
@@ -33,6 +33,7 @@ import { forecastReport, funnelReport, revenueReport } from "./admin-reports.js"
 import { dayWords } from "./document-kit.js"
 import { ServiceError } from "./errors.js"
 import { limaDate } from "./peru-business-days.js"
+import { saasAppName } from "./saas-apps.js"
 
 const ZONE = { locale: "es-PE", timezone: "America/Lima" }
 
@@ -54,7 +55,8 @@ const ZONE = { locale: "es-PE", timezone: "America/Lima" }
 /** Los datos de la clínica que ve el modelo (`KairosClientFacts` del escritor de Kairós). */
 export interface KairosDraftClientFacts {
   name: string
-  product: ClinicalProduct
+  /** Su app (`saas_app`). */
+  product: string
   city?: string | null
   professionals?: string | null
   currentTool?: string | null
@@ -277,7 +279,7 @@ function clientFactsOf(
     professionals: string | null
     currentTool: string | null
   },
-  product: ClinicalProduct,
+  product: string,
   where: { stage: unknown; hasAccount: boolean; paid: boolean },
 ): KairosDraftClientFacts {
   return {
@@ -327,7 +329,11 @@ async function recentClientFacts(tx: Db, clientId: string, adminOnly: boolean): 
     .map((entry) => entry.happenedAt)
   const sent = sentAt.length
     ? await tx
-        .select({ channel: saasOutreach.channel, sentAt: saasOutreach.sentAt, subject: saasOutreach.subject })
+        .select({
+          channel: saasOutreach.channel,
+          sentAt: saasOutreach.sentAt,
+          subject: saasOutreach.subject,
+        })
         .from(saasOutreach)
         .where(and(eq(saasOutreach.clientId, clientId), inArray(saasOutreach.sentAt, sentAt)))
     : []
@@ -346,7 +352,10 @@ async function recentClientFacts(tx: Db, clientId: string, adminOnly: boolean): 
       facts.push(`${label} de la clínica el ${day}`)
       continue
     }
-    const ours = entry.direction === "salio" && MESSAGE_KINDS.has(entry.kind) && (entry.chatId || sentOf(entry))
+    const ours =
+      entry.direction === "salio" &&
+      MESSAGE_KINDS.has(entry.kind) &&
+      (entry.chatId || sentOf(entry))
     if (ours) {
       const raw = sentOf(entry)?.subject?.trim()
       const subject = raw ? told(raw) : null
@@ -409,7 +418,7 @@ export async function pendingKairosDraftJobs(
     const clientId = item.clientId
     if (!clientId) continue
     const payload = item.payload
-    const product: ClinicalProduct = isClinicalProduct(client.product) ? client.product : "dental"
+    const product = client.product
     const contactId = str(payload.contactId)
     const [contact] =
       contactId && UUID.test(contactId)
@@ -464,7 +473,7 @@ export async function pendingKairosDraftJobs(
         paid: Boolean(paid),
       }),
       contact: contact ? { name: contact.name, title: contact.title } : null,
-      senderName: sender?.name?.trim() || `El equipo de ${productWords(product).name}`,
+      senderName: sender?.name?.trim() || `El equipo de ${await saasAppName(tx, product)}`,
       demo: demo ? { name: demo.name } : null,
       facts,
       adminOnly: item.adminOnly,
@@ -541,9 +550,8 @@ export async function pendingKairosReplyJobs(
           .where(eq(saasClient.id, email.clientId))
           .limit(1)
       : []
-    const product: ClinicalProduct = isClinicalProduct(client?.product ?? email.product)
-      ? ((client?.product ?? email.product) as ClinicalProduct)
-      : "dental"
+    const app = isClinicalProduct(client?.product) ? client.product : email.product
+    const product: ClinicalProduct = isClinicalProduct(app) ? app : "dental"
     const text = kairosAllowedEmailText(email.text, { adminOnly: item.adminOnly })
     const told = (value: string) => kairosAllowedFact(value, { adminOnly: item.adminOnly })
     const subject = email.subject ? told(email.subject) : null

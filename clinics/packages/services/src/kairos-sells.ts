@@ -20,7 +20,7 @@
  *   hora, un cambio hecho por una persona) salen una sola vez por su clave en
  *   la auditoría, escrita en la misma transacción que reserva el envío.
  */
-import { isClinicalProduct } from "@clinics/clinical"
+import { CLINICAL_PRODUCTS, isClinicalProduct } from "@clinics/clinical"
 import type { Db } from "@clinics/db"
 import {
   type KairosTurnOutcome,
@@ -149,6 +149,16 @@ export async function setKairosSells(
   return getKairosSells(tx)
 }
 
+/**
+ * Kairós vende las apps de clínicas, las que conoce. Una conversación de otra app de Sallca
+ * (gestorIA o una nueva, ADR 0263) la atiende el equipo; una que todavía no tiene app, él pregunta.
+ */
+export const kairosKnowsApp = (product: string | null | undefined): boolean =>
+  !product || isClinicalProduct(product)
+const kairosKnowsAppSql = sql.raw(
+  `coalesce(cl.product, c.product, 'dental') in (${CLINICAL_PRODUCTS.map((product) => `'${product}'`).join(",")})`,
+)
+
 /** El interruptor, en SQL: con la fila apagada o sin fila, falso. */
 const sellsEnabledSql = sql`coalesce((select s.sells_enabled from admin.kairos_setting s where s.id), false)`
 
@@ -158,10 +168,11 @@ const sellsEnabledSql = sql`coalesce((select s.sells_enabled from admin.kairos_s
  */
 export async function kairosHandlesChat(
   tx: Db,
-  chat: { kairosPausedAt: Date | null; notClinicAt: Date | null },
-  client: { organizationId: string | null } | null,
+  chat: { kairosPausedAt: Date | null; notClinicAt: Date | null; product: string | null },
+  client: { organizationId: string | null; product: string } | null,
 ): Promise<boolean> {
   if (chat.kairosPausedAt || chat.notClinicAt || client?.organizationId) return false
+  if (!kairosKnowsApp(client?.product ?? chat.product)) return false
   return (await getKairosSells(tx)).enabled
 }
 
@@ -174,7 +185,7 @@ export async function kairosHandlesChat(
 export function kairosHandlesSql(now: Date) {
   const at = sql`${now.toISOString()}::timestamptz`
   return sql`(${sellsEnabledSql} and c.kairos_paused_at is null and c.not_clinic_at is null
-    and cl.organization_id is null
+    and cl.organization_id is null and ${kairosKnowsAppSql}
     and m.received_at > ${at} - interval '24 hours'
     and not exists (select 1 from admin.kairos_chat_turn t where t.message_id = m.id
       and (t.outcome = 'omitido' or (t.outcome = 'en_curso'
@@ -201,6 +212,7 @@ function answerableSql(now: Date) {
   return sql`${sellsEnabledSql}
     and c.kairos_paused_at is null and c.not_clinic_at is null
     and (cl.id is null or (cl.organization_id is null and cl.archived_at is null))
+    and ${kairosKnowsAppSql}
     and m.received_at > ${at} - interval '24 hours'
     and m.received_at <= ${at} - make_interval(secs => ${KAIROS_SELL_QUIET_MS / 1000})
     and not exists (select 1 from admin.saas_outreach o where o.chat_id = c.id and o.purpose = 'respuesta'
@@ -351,15 +363,22 @@ export async function kairosChatBlocked(
   if (!(await getKairosSells(tx)).enabled) return "Kairós se apagó"
   if (chat.kairosPausedAt) return "La conversación se pausó"
   if (chat.notClinicAt) return "La conversación es «No es una clínica»"
+  let app = chat.product
   if (chat.clientId) {
     const [client] = await tx
-      .select({ organizationId: saasClient.organizationId, archivedAt: saasClient.archivedAt })
+      .select({
+        organizationId: saasClient.organizationId,
+        archivedAt: saasClient.archivedAt,
+        product: saasClient.product,
+      })
       .from(saasClient)
       .where(eq(saasClient.id, chat.clientId))
       .limit(1)
     if (client?.organizationId) return "La clínica ya tiene su app"
     if (client?.archivedAt) return "El cliente está archivado"
+    app = client?.product ?? app
   }
+  if (!kairosKnowsApp(app)) return "Es de una app que atiende el equipo"
   if (!chatFreeWindow(chat.lastInboundAt, now).canReplyFreely) return "Pasaron las 24 horas de Meta"
   return null
 }

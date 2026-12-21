@@ -758,7 +758,7 @@ describe("clientes y contactos", () => {
       values (${clientId}::uuid, 'Rosa', '{decide,paga}', '+51987654321', 'rosa@example.test')`)
   })
 
-  it("una organización es de un solo cliente, y el producto es uno de los tres", async () => {
+  it("una organización es de un solo cliente, y su app es una de las de Sallca", async () => {
     await expect(
       ownerDb.execute(
         sql`insert into "saas_client" ("name", "product", "organization_id") values ('Otra vez Andes', 'dental', ${ORG_ENTERED})`,
@@ -768,6 +768,15 @@ describe("clientes y contactos", () => {
       ownerDb.execute(
         sql`insert into "saas_client" ("name", "product") values ('Veterinaria', 'veterinary')`,
       ),
-    ).rejects.toMatchObject(violates("saas_client_product_check"))
+    ).rejects.toMatchObject({
+      cause: { code: "23503", constraint_name: "saas_client_product_saas_app_key_fk" },
+    })
+    // Una app nueva es un dato: con su fila, ya puede tener clientes (ADR 0263).
+    await ownerDb.execute(
+      sql`insert into admin.saas_app ("key", "name") values ('veterinary', 'patitasIA')`,
+    )
+    await ownerDb.execute(
+      sql`insert into "saas_client" ("name", "product") values ('Veterinaria', 'veterinary')`,
+    )
   })
 })
