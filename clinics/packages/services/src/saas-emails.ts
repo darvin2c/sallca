@@ -83,6 +83,32 @@ export function saasPlanStartedEmail(clinic: string, url: string | null, brand?:
   })
 }
 
+/** La confirmación de cancelar el plan: qué se cobra todavía y qué ya no. */
+export function saasPlanCancelledEmail(
+  clinic: string,
+  url: string | null,
+  brand: MailBrand | undefined,
+  input: { lastCharge: boolean; owes: boolean },
+): MailTemplate {
+  return renderEmail({
+    brand,
+    subject: "Cancelaste tu plan",
+    preview: "No habrá más cobros. Tus datos quedan guardados.",
+    title: "Cancelaste tu plan",
+    band: { tone: "vencido", text: "Plan cancelado desde hoy" },
+    paragraphs: [
+      `Cancelaste el plan de ${clinic}. Desde hoy no hay más cuotas ni cobros por lo que hagan tus agentes.`,
+      ...(input.lastCharge
+        ? ["Lo que tus agentes ya usaron este mes por encima del crédito va en un último cargo, que ves en Plan y pagos."]
+        : []),
+      ...(input.owes ? ["Lo que ya debías sigue pendiente: lo pagas con tu comprobante en Plan y pagos."] : []),
+      "La clínica queda en solo lectura y no se pierde ningún dato. Si quieres volver, eliges un plan en Plan y pagos.",
+    ],
+    ...action("Ver Plan y pagos", url),
+    reason: reason(clinic, brand),
+  })
+}
+
 export function saasRestrictedEmail(clinic: string, url: string | null, brand?: MailBrand): MailTemplate {
   return renderEmail({
     brand,

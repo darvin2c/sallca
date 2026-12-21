@@ -51,6 +51,7 @@ import {
   saasChargeIssuedEmail,
   saasRestrictionSoonEmail,
   saasOverdueEmail,
+  saasPlanCancelledEmail,
   saasPlanStartedEmail,
   saasRestrictedEmail,
   saasSettlementEmail,
@@ -58,7 +59,7 @@ import {
 } from "./saas-emails.js"
 import { clearExpiredDiscounts, endPlanGuarantees } from "./saas-invitations.js"
 import { recordStorageUsage, storageDayOf } from "./saas-included.js"
-import { addMonth, closeSaasPeriods, overdueChargeOrgs } from "./saas-invoicing.js"
+import { addMonth, closeSaasPeriods, issueCancellationCharge, overdueChargeOrgs } from "./saas-invoicing.js"
 
 /** Lo que se guarda en el aviso: el buzón de respuesta no aplica a Plan y pagos. */
 const mailParts = (mail: MailTemplate) => ({ subject: mail.subject, text: mail.text, html: mail.html })
@@ -1187,13 +1188,17 @@ export async function chooseSaasPlan(
   // Fuera de la prueba, elegir el primer plan lo activa: el mes empieza hoy.
   // En prueba, empieza cuando termina la prueba (ADR 0031). Si estaba en
   // solo lectura solo por no tener plan, vuelve a operar.
-  const starts = current.status !== "prueba" && !current.activatedAt
+  // Después de cancelar, elegir un plan es volver: un mes nuevo empieza hoy.
+  const returning = current.status === "cancelada"
+  const starts = returning || (current.status !== "prueba" && !current.activatedAt)
   const [row] = await tx
     .update(saasSubscription)
     .set({
       planId: plan.id,
       ...(starts ? { activatedAt: now, currentPeriodStart: now, currentPeriodEnd: addMonth(now) } : {}),
-      ...(current.status === "restringida" && current.restrictReason === "sin_plan" ? { status: "activa", restrictReason: null } : {}),
+      ...((current.status === "restringida" && current.restrictReason === "sin_plan") || returning
+        ? { status: "activa", restrictReason: null }
+        : {}),
       // Cambiar de plan en restricción por deuda no reactiva por sí solo: el
       // tick o la confirmación de pago mueven el estado.
       updatedAt: now,
@@ -1237,6 +1242,83 @@ export async function pauseSaasSubscription(
   const updated = await getSaasSubscription(tx, orgId)
   if (!updated) throw new ServiceError("INTERNAL", 409, "No se pudo leer la suscripción")
   return updated
+}
+
+/**
+ * La clínica cancela su plan desde Plan y pagos. Se cobra solo lo ya usado:
+ * lo que los agentes pasaron del crédito este mes, hasta hoy, en un último
+ * cargo; sin cuota ni mes siguiente (decisión del dueño, 16 dic 2026). En
+ * prueba no hay nada que cobrar. Queda en solo lectura con sus datos, lo que
+ * ya debía sigue pendiente y vuelve eligiendo un plan. Repetirla no cobra dos
+ * veces. Con owner: el último cargo escribe sus líneas y marca las acciones.
+ */
+export async function cancelSaasSubscription(
+  tx: Db,
+  orgId: string,
+  actorUserId: string,
+  options: { now?: Date; panelUrl?: string } = {},
+): Promise<{ subscription: SaasSubscriptionRow; lastChargeId: string | null }> {
+  const now = options.now ?? new Date()
+  const [current] = await tx
+    .select()
+    .from(saasSubscription)
+    .where(eq(saasSubscription.organizationId, orgId))
+    .for("update")
+    .limit(1)
+  if (!current) throw notFound("Suscripción")
+  if (current.isDemo) throw conflict("SAAS_DEMO", "La demo no tiene plan que cancelar")
+  if (current.status === "cancelada") {
+    const same = await getSaasSubscription(tx, orgId)
+    if (!same) throw notFound("Suscripción")
+    return { subscription: same, lastChargeId: null }
+  }
+  const lastChargeId = await issueCancellationCharge(tx, current, now)
+  await tx
+    .update(saasSubscription)
+    .set({ status: "cancelada", restrictReason: null, pauseReason: null, graceEndsAt: null, proofExtensionUntil: null, updatedAt: now })
+    .where(eq(saasSubscription.organizationId, orgId))
+  await audit(tx, orgId, actorUserId, "saas_subscription", orgId, "saas.cancelled", {
+    from: current.status,
+    lastChargeId,
+  })
+  await notifyOrg(tx, orgId, "saas.subscription.updated")
+  // La confirmación por correo a quien administra el plan; la envía el reloj del worker.
+  const owners = await tx
+    .select({ email: user.email })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(and(eq(member.organizationId, orgId), inArray(member.role, ["owner", "admin"])))
+    .limit(5)
+  const to = owners.map((owner) => owner.email).join(", ")
+  if (to) {
+    const [org] = await tx
+      .select({ name: organization.name, product: orgProfile.product })
+      .from(organization)
+      .leftJoin(orgProfile, eq(orgProfile.organizationId, organization.id))
+      .where(eq(organization.id, orgId))
+      .limit(1)
+    const product = isClinicalProduct(org?.product) ? org.product : BASE_PRODUCT
+    const panel = panelOrigin(product) ?? options.panelUrl
+    const owes = (await outstandingByCurrency(tx, orgId)).some((entry) => entry.cents > 0)
+    const mail = saasPlanCancelledEmail(org?.name ?? "tu clínica", saasBillingUrl(panel ?? undefined, orgId), productWords(product).brand, {
+      lastCharge: lastChargeId !== null,
+      owes,
+    })
+    await tx
+      .insert(saasNotice)
+      .values({
+        organizationId: orgId,
+        kind: "plan_cancelado",
+        dedupeKey: `plan-cancelado:${now.toISOString()}`,
+        sentAt: now,
+        emailTo: to,
+        metadata: JSON.stringify({ to, ...mailParts(mail) }),
+      })
+      .onConflictDoNothing({ target: [saasNotice.organizationId, saasNotice.dedupeKey] })
+  }
+  const updated = await getSaasSubscription(tx, orgId)
+  if (!updated) throw new ServiceError("INTERNAL", 409, "No se pudo leer la suscripción")
+  return { subscription: updated, lastChargeId }
 }
 
 /** Reanuda una pausa comercial (no toca bloqueos de seguridad: no existen aquí). */

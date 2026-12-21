@@ -180,7 +180,7 @@ export async function getClinicNotices(tx: Db, orgId: string, viewer: NoticeView
         topic: "cobro",
         tone: "limite",
         message: billing
-          ? "La suscripción está cancelada: la clínica queda en solo lectura. Tus cargos y comprobantes siguen en Plan y pagos."
+          ? `Plan cancelado: no habrá más cobros y la clínica queda en solo lectura, sin perder ningún dato.${next ? ` Falta pagar ${owed}.` : ""} Para volver, elige un plan en Plan y pagos.`
           : "La clínica está cancelada: puedes ver todo, pero no guardar.",
         short: "Suscripción cancelada",
         action: billing ? SEE_PLAN : null,
