@@ -79,7 +79,7 @@ siempre primero: antes que cualquier función, opción o botón.
   tienda y su dirección nacen en la misma transacción (`POST /api/stores`). Si la cuenta no trae
   nombre (p. ej. entró con Google), pide nombre y apellidos en el paso 1. Lo escrito se guarda como
   borrador por cuenta en el navegador.
-- Roles (decisión 7): Dueño, con todo y el plan; Administrador, todo menos el plan; Ventas atiende,
+- Roles: Dueño, con todo y el plan; Administrador, todo menos el plan; Ventas atiende,
   confirma pagos y entrega, sin tocar la configuración ni el equipo. La matriz única es
   `apps/api/src/permissions.ts`; el servidor la aplica en cada pedido. Solo un Dueño da, quita o toca
   el rol de Dueño, y una tienda nunca se queda sin Dueño. El repartidor no es del equipo: entra a

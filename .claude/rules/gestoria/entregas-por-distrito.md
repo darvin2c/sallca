@@ -19,7 +19,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## Entregas por distrito, con el mapa (lienzos «gestorIA · Configuración, de nuevo», tablero 7, y «Entregas con un mapa real»; ADR 0233 y 0243)
+## Entregas por distrito, con el mapa (ADR 0233 y 0243)
 
 - Los distritos son códigos UBIGEO del INEI, nunca texto: los de todo el Perú, con sus formas de
   OpenStreetMap por provincia en `apps/api/geo/peru/` (las bajan y arman `src/geo/download-peru.ts` y

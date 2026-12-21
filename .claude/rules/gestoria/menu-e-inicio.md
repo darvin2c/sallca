@@ -21,7 +21,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## El menú y Configuración (entrega 3 del lienzo «gestorIA como odentIA»; ADR 0225)
+## El menú y Configuración (ADR 0225)
 
 - El menú del día: Bandeja, Vender, Pedidos, Entregas y Clientes; en «Gestión», Catálogo, Promociones, Anuncios, Caja y
   Reportes; en «Tus agentes», Sofi y Argos; al pie, Ajustes. Empieza angosto, con el nombre de cada entrada debajo de su
@@ -79,7 +79,7 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   SVG (el servidor mira el contenido). La vista previa de la clienta dice que el catálogo con link
   aún no se publica.
 
-## Inicio y los primeros pasos (entregas 3 y 6 del lienzo «gestorIA como odentIA»; ADR 0227)
+## Inicio y los primeros pasos (ADR 0227)
 
 - gestorIA abre en Inicio, primero en el menú, para quien atiende (`sales.handle`); soporte entra
   por el catálogo. Sus cifras salen de las mismas funciones que Reportes (`collectedSinceIn`,

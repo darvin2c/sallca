@@ -103,11 +103,11 @@ Igual que en odentIA (`odontologia.md`, «Cómo recorrerlo en una ronda»): una 
 **Huecos conocidos:** sin antecedentes perinatales ni del desarrollo; el método anticonceptivo «otro» no tiene detalle.
 **Fuentes:** HL7 FHIR AllergyIntolerance y FamilyMemberHistory; ATC (OMS); ADR 0072 y 0163.
 
-**Revisión final de «salud y familia» (25 nov 2026):**
+**Revisión final de «salud y familia»:**
 - [ ] En la primera consulta de un paciente sin antecedentes, «Lo revisé con…» con familia y otro dato guarda todo; nunca «otra sesión guardó…» sin otra sesión. Caso: C9 de la revisión del 25 nov.
 - [ ] «Es mi segundo embarazo» propone «Embarazos: 2» en gineco-obstétricos, además del relato.
 
-**QA de «lo que quedó fuera» de salud y familia (26 nov 2026):**
+**QA de «lo que quedó fuera» de salud y familia:**
 - [ ] La dosis del anticoagulante dicha («apixabán de cinco miligramos cada doce horas») llega a su fila con dosis y frecuencia, igual por el grupo «Anticoagulante» que por «Medicación». Caso: un adulto con apixabán y losartán.
 - [ ] Ninguna dosis lleva una unidad que no se dijo («losartán cincuenta» no es «50 mg»), venga del modelo o de la regla. La dosis dicha con su unidad queda en sus campos (número, unidad y frecuencia), no solo como «Escrita antes».
 - [ ] Lo que dice la madre o el padre de su propia salud («yo soy diabética») se ofrece como antecedente familiar del hijo («Madre: diabetes»), no solo como «No lo usé». Fuente: NTS 139-MINSA/2018/DGAIN, anamnesis.
@@ -188,10 +188,10 @@ Igual que en odentIA (`odontologia.md`, «Cómo recorrerlo en una ronda»): una 
 **Huecos conocidos:** indicaciones solo en texto; sin controles por edad ni recordatorio de vacunas.
 **Fuentes:** AIEPI (OPS/OMS) para los signos de alarma en niños; control de crecimiento y desarrollo (CRED) del MINSA.
 
-**Revisión final de «salud y familia» (25 nov 2026):**
+**Revisión final de «salud y familia»:**
 - [ ] «Control si hay fiebre» es una indicación condicional, no un control con fecha para reservar. Caso: Valentina, 25 nov.
 
-**QA de «lo que quedó fuera» de salud y familia (26 nov 2026):**
+**QA de «lo que quedó fuera» de salud y familia:**
 - [ ] «Próximo control a los dos años» en un niño es a esa **edad** (24 meses), no dentro de dos años. Caso: un niño de 18 meses → control a los 24 meses, no dentro de dos años. Fuente: norma técnica CRED del MINSA.
 - [ ] La vacuna que falta, dicha en un control del niño sano, queda donde se ven las vacunas (o en «No lo usé»), además de en Indicaciones.
 - [ ] Volver solo si pasa algo («control si hay fiebre», «si no mejora en tres días que regrese») queda en las indicaciones, no como control con fecha.
@@ -311,13 +311,13 @@ Nebulización, inyectable, sutura o curación, con sus insumos (ADR 0106).
 
 **Fuentes:** ADR 0012, 0099 y 0100.
 
-**Sumado por la mesa de Clío y la conversación (21 nov 2026):**
+**Sumado por la mesa de Clío y la conversación:**
 - [ ] `salud` lleva también los gineco-obstétricos y las vacunas que pide su entrevista, o los deja en «No lo usé» con su frase.
 - [ ] El peso dicho no entra como signo vital: hoy lo pide solo el prompt; medirlo con `eval:dictado-medico`.
 
-**Ya falló:** (21 nov 2026) la salud dicha sin tildes ni puntuación se perdía en «Una parte que no supe citar»; se corrigió en la rama `fix/clio-lee-la-conversacion`. El peso dicho sin lugar sigue pendiente.
+**Ya falló:** la salud dicha sin tildes ni puntuación se perdía en «Una parte que no supe citar»; se corrigió en la rama `fix/clio-lee-la-conversacion`. El peso dicho sin lugar sigue pendiente.
 
-**Revisión final de «salud y familia» (25 nov 2026):**
+**Revisión final de «salud y familia»:**
 - [ ] El relato no se duplica al sumar dos pausas sobre lo mismo.
 
 ## P-MED-20 Señales de alarma en los mensajes
@@ -416,6 +416,6 @@ Cada caso va de punta a punta, con datos coherentes, y dice qué procesos recorr
 
 ## P-MED-26 (de la revisión del 25 nov)
 
-**Revisión final de «salud y familia» (25 nov 2026):**
+**Revisión final de «salud y familia»:**
 - [ ] Con la FUR, la fecha probable de parto (Naegele: FUR + 280 días; 10 jun 2026 → 17 mar 2027) se ve junto a las semanas.
 - [ ] La cefalea en una gestante de 20 semanas o más sugiere tomar la presión (señal de alarma de preeclampsia). Fuente: guía de preeclampsia del MINSA o ACOG (verificar).

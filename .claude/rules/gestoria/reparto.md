@@ -19,7 +19,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## gestorIA Reparto (tablero 23 del lienzo principal; lienzo de Pedidos, tablero 08; ADR 0247 y 0249)
+## gestorIA Reparto (ADR 0247 y 0249)
 
 - Es la app del repartidor y es nativa de Android: `apps/reparto-android`
   (`@gestoria/reparto-android`, React Native con Expo), sin WebView ni pantallas web. Una sola app
@@ -69,7 +69,7 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   N.º de envío con `markShipped` o `setShipping`, y la foto del comprobante en el bucket,
   `order_photo`). La app no repite reglas: recibe del servidor el paso, lo que falta cobrar y las
   formas de cobro de la puerta (`courier-view.ts`, que la app importa).
-- La interfaz es «Tinta» (lienzo «Reparto: la interfaz nueva»): cabecera de tinta, naranja solo
+- La interfaz es «Tinta»: cabecera de tinta, naranja solo
   para la acción principal, toques de 56 o más, texto desde 15, Geist (la cursiva solo al entrar y
   en la bienvenida) y noche según el celular; tres pestañas: Hoy, Mi plata y Yo. «Hoy» va por
   tienda, nunca mezclada por hora (eso necesita servidor); la parada de ahora va fija abajo y

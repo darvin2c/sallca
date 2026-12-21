@@ -20,7 +20,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## Datos de la tienda (lienzo «Datos de la tienda»; ADR 0244)
+## Datos de la tienda (ADR 0244)
 
 - La pantalla muestra cómo está hoy, en tarjetas, y «Cambiar» abre solo los campos de esa tarjeta en
   el `FormDrawer` (`SectionDrawer`), como Sofi: un dato nuevo entra en su tarjeta y en su cajón, nunca
@@ -51,11 +51,11 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   clienta y ella sigue; la persona lo responde citándolo. No se vuelve a pasar el chat entero salvo
   apagada, en pausa o fuera del horario si la tienda eligió que espere.
 
-## La configuración de la tienda (B3)
+## La configuración de la tienda
 
 - Medios de pago con los tipos de UN/CEFACT 4461 y cómo se confirma el pago, en el orden en que
   cobrará Sofi: en línea (la pasarela), con captura (lo confirma una persona) y al recibir. Cada
-  forma va por su tipo, sin atarse a un país (lienzo «Cobros sin país»; ADR 0232,
+  forma va por su tipo, sin atarse a un país (ADR 0232,
   `apps/api/src/payment-methods.ts`): la billetera (`wallet`) con el nombre que escribe la tienda,
   su celular en E.164 de cualquier país o su alias, su titular y su QR; la transferencia con su
   banco escrito, su cuenta y su código interbancario, que se revisa con sus dígitos de control
@@ -76,7 +76,7 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   costo, solo con `costs.view` (ADR 0207).
 - El stock no lo escribe la aplicación: solo cambia con un movimiento del kardex, que la base pone
   al día (ADR 0206). Un ajuste a mano pide motivo escrito. Nunca `on conflict do nothing` al
-  agregar un movimiento. Las ventas de B4 usan `recordSale` y `cancelSale` (`apps/api/src/stock.ts`).
+  agregar un movimiento. Los pedidos usan `recordSale` y `cancelSale` (`apps/api/src/stock.ts`).
 - El costo, igual que el stock, sale solo del kardex (lienzo del kardex): costo promedio ponderado
   por variante (`product_variant.cost_cents`), que pone el trigger `stock_movement_apply`. Cada
   movimiento guarda su costo y el promedio de ese momento y no se toca. Una entrada sin costo entra

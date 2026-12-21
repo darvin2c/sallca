@@ -21,7 +21,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## Despachos y Caja (entrega 3 del lienzo «gestorIA como odentIA»; ADR 0228)
+## Despachos y Caja (ADR 0228)
 
 - Despachos (`apps/api/src/dispatch.ts`) es una vista: cada botón abre el cajón del pedido con su
   acción, la misma operación de `orders.ts` que usa Pedidos (los formularios de `deliveries.tsx`).
@@ -46,7 +46,7 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   para quien ve Caja.
 - «Avisar» abre el WhatsApp del celular con el texto y queda «enviado por usted»: nunca entregado.
 
-## Despachos táctil (lienzo de Despachos, decisiones 1–3 y 7–21; ADR 0245; prototipo aprobado, ADR 0259)
+## Despachos táctil (ADR 0245 y 0259)
 
 - Arriba, una sola fila: el día con sus flechas, «Día | Semana», el buscador, «Filtros» (una capa,
   nunca una tira) y, en el día, «Mapa · Etapas · Repartidores» (`?show=map|stages|couriers`). La

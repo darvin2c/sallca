@@ -21,7 +21,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## Las reglas de dinero de los pagos (lienzo de pasarelas, tableros 14 a 16)
+## Las reglas de dinero de los pagos
 
 - Reglas fijas: un pago manual (captura, transferencia) solo lo confirma una persona; nada se
   entrega sin el total pagado; toda regla comercial es un ajuste de la tienda con su valor por

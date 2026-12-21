@@ -16,7 +16,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## Sofi y Argos (B5)
+## Sofi y Argos
 
 - Sofi usa las operaciones de `orders.ts` (`quoteOrderIn`, `createOrderIn`, `addReceiptIn`,
   `createPaymentLinkWith`, `cancelOrderIn`); sus herramientas (`apps/api/src/sofi/tools.ts`)
@@ -35,7 +35,7 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   build_order. «Lo que sabe» llega por `read_knowledge` (las preguntas, como JSON en los datos);
   «Lo que aprendió» lo anota solo Sofi, en chats de verdad, y lo cierra solo una persona: nada se
   agrega solo. «Por qué» en la prueba sale solo de lo anotado en su respuesta (`whyOf`).
-- Lo que no es de Sofi no se cambia en Sofi (lienzo «gestorIA · Sofi, solo lo suyo»): los mensajes
+- Lo que no es de Sofi no se cambia en Sofi: los mensajes
   de después de la venta son «Qué le encarga a Sofi» en Argos › Reglas (`PATCH …/sofi/tasks`,
   `saveSofiTasks`, `settings`). Agradecer y avisar lo que volvió son ajustes; recordar el pago e
   invitar a volver SON campañas («Carrito sin pagar»; «Recuperar en riesgo» y «Despertar a las

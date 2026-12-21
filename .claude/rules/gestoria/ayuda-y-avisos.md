@@ -14,7 +14,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## La Ayuda (entrega 7 del lienzo «gestorIA como odentIA»; ADR 0227)
+## La Ayuda (ADR 0227)
 
 - Es la misma de las clínicas: el botón «Ayuda» de la cabecera abre el panel común (`HelpButton`
   de `@shared/ui-patterns`, en `apps/app/src/help.tsx`) con Ariadna; en el teléfono, o si la
@@ -42,7 +42,7 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   ADR 0221); «Plan y pagos» del Dueño, las de toda la tienda, y lo del cobro sigue siendo solo de
   `plan`. La administración no dice qué respuestas se leyeron: el botón no lleva número.
 
-## Los avisos al celular (entrega 5 del lienzo «gestorIA como odentIA»; ADR 0229)
+## Los avisos al celular (ADR 0229)
 
 - gestorIA se instala desde el navegador (`public/manifest.webmanifest`, íconos en `public/pwa/`)
   y avisa por push web con la app cerrada. Lo del navegador es lo común (`device-push` de

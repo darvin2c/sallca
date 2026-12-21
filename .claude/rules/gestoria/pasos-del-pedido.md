@@ -11,7 +11,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## El pedido por dentro (lienzo de Pedidos, tableros 5, 6 y 14; ADR 0241)
+## El pedido por dentro (ADR 0241)
 
 - El paso que ve la tienda sale de una sola función del servidor (`apps/api/src/order-steps.ts`): una
   expresión SQL para listas, filtros y conteos (`stepSql`) y su gemela para un pedido (`stepOf`),

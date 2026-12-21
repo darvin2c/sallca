@@ -7,7 +7,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## La web pública (B8)
+## La web pública
 
 - `gestoria24.com` es `apps/web`: Astro armado una vez al publicar, solo archivos en el Worker
   `gestoria-sitio`, aparte de la app (`gestoria-web`) y de las webs de las clínicas. No usa nada

@@ -14,7 +14,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## El pago contra entrega (lienzo de Pedidos, tablero 12; ADR 0248)
+## El pago contra entrega (ADR 0248)
 
 - La política de pago al recibir es de cada tienda (`store_on_delivery_policy`, Configuración ›
   Cobros, `configuracion`): el monto máximo, lo que pide adelantar con el link (nada, el

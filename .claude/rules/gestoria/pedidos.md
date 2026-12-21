@@ -26,7 +26,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## Los pedidos (B4)
+## Los pedidos
 
 - Una sola operación arma un pedido para el equipo y para Sofi: `createOrderIn` (`apps/api/src/orders.ts`),
   con el precio de `pricing.ts`. Ningún precio negociado baja del mínimo; lo cedido (descuento, envío que pone
@@ -86,9 +86,9 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   tienda: ningún pedido se cobra por link, Sofi no lo ofrece (`chargesOrders`) y un pago de prueba
   nunca paga un pedido. El aviso `mp-connect` se comprueba con el proveedor antes de creerlo.
 - Los avisos al cliente quedan en la historia del pedido (`order_event`, `notice`) sin enviarse
-  hasta B2. Ninguna pantalla dice que se enviaron.
+  mientras no salgan por el WhatsApp de la tienda. Ninguna pantalla dice que se enviaron.
 
-## Vender en la tienda (lienzo «Caja: anotar una venta en pocos toques»)
+## Vender en la tienda
 
 - «Vender» (`apps/app/src/sell.tsx`, `apps/api/src/counter.ts`) es la caja de una tienda pequeña:
   gana la velocidad, no la complejidad. Fotos, la talla como botón, el buscador lee el código de
@@ -113,9 +113,9 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   de otro día va por Cambios y devoluciones; un pedido entregado de otro canal sigue sin anularse.
 - «Para enviar» es el pedido de siempre (`POST …/orders`) con lo mínimo: clienta, por dónde llegó,
   cómo se envía y su zona, dirección y cómo paga. Sin dirección se guarda y el pedido dice «Falta la
-  dirección». «Anotar un pedido» ya no ofrece el canal `counter`.
+  dirección». «Anotar un pedido» no ofrece el canal `counter`.
 
-## La página del pedido y su cajón (lienzo de Pedidos, tableros 4 y 6; decisiones 12–14, 23, 27–31)
+## La página del pedido y su cajón
 
 - Cada pedido tiene su página (`/s/$id/orders/$orderId`, `apps/app/src/order/page.tsx`):
   qué pasa ahora («Te toca» con su único botón solo si le toca a quien mira; si no, «Sigue

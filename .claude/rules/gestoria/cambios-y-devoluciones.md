@@ -21,7 +21,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## Cambios y devoluciones (entrega 8; ADR 0230)
+## Cambios y devoluciones (ADR 0230)
 
 - El entregado no se toca: el cambio es otro pedido (`exchange_of_id`, `createExchangeIn` de
   `apps/api/src/exchanges.ts`), con lo que se lleva en sus líneas y lo que vuelve en
@@ -34,7 +34,7 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   lo resta de lo pagado: lo que sobra es lo que falta devolver. Reportes resta lo devuelto, y el cobro
   del 1 % también lo descuenta. `agentReturnsIn` solo mide lo que volvió de lo que vendió Sofi.
 
-## Cambios y devoluciones con la política de la tienda (lienzo de Pedidos, tableros 10 y 11; ADR 0243)
+## Cambios y devoluciones con la política de la tienda (ADR 0243)
 
 - La política es de cada tienda (`store_return_policy`, Configuración › Vender › «Cambios y
   devoluciones», `configuracion`): dos tarjetas con su sí o no y «Qué pasa» (ADR 0256): el Cambio (se
@@ -95,8 +95,8 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - «Te toca» (`toDoIn`, Inicio y Pedidos) trae los casos (`returnToDoIn`, `kind: "vuelta"`: aprobar,
   decidir, «Ya llegó», revisar, devolver) y los reclamos (`topicsToDoIn` de `apps/api/src/topics.ts`,
   `kind: "tema"`); su botón abre el cajón del pedido (`caso=`, `tema=`). Pedir se ve antes de guardar
-  (`…/orders/:id/returns/preview`). Ya no hay un cambio a mano sin caso (`…/exchange` salió): todo cambio
-  sigue la política. La lista trae el caso de cada fila (`returnCase`), y la vista «Cambios y
+  (`…/orders/:id/returns/preview`). Todo cambio nace de un caso y
+  sigue la política: no hay un cambio a mano sin caso. La lista trae el caso de cada fila (`returnCase`), y la vista «Cambios y
   devoluciones» también el entregado con un caso por aprobar.
 - Un reclamo (`conversation_topic`) se ve con su conversación y su pedido (`GET …/topics/:id`) y lo
   cierra una persona con lo que se resolvió, escrito (`POST …/topics/:id/close`, `ventas.atender`;

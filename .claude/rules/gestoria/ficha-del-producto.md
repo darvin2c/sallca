@@ -19,7 +19,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## La ficha del producto (lienzo «La ficha del producto»)
+## La ficha del producto
 
 - Las plantillas de los rubros son fijas en `apps/api/src/industries.ts`; la tienda guarda solo lo que
   ajusta (`store_template_field`). Los datos del rubro se validan contra esa plantilla, con «No

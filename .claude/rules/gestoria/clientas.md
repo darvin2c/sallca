@@ -17,7 +17,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## Las clientas (entrega 4)
+## Las clientas
 
 - La clienta es la persona (ADR 0223): una ficha (`customer`) por clienta, y cada pedido lleva la
   suya desde `createOrderIn` (`customerForOrderIn` de `apps/api/src/customers.ts`): la elegida al

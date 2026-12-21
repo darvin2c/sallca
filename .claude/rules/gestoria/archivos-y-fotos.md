@@ -84,7 +84,7 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - «Probar a Sofi» y «Probar como clienta» son de Dueño y Administrador (`configuracion`): Ventas
   recibe 403 en la conversación de prueba, su carrito y su pago.
 
-## La IA de fotos (lienzo «La ficha del producto», decisiones 3, 7, 9 y 10)
+## La IA de fotos
 
 - Mira y propone; nunca guarda sola. Cada vez que mira es un `ai_look` (cuenta para el tope y
   anota lo que costó) y sus propuestas, `ai_proposal` (campo, valor, por qué, estado propuesta /

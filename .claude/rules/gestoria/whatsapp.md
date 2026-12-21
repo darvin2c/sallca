@@ -20,7 +20,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## WhatsApp conectado (lienzo «WhatsApp: lo que nos falta»)
+## WhatsApp conectado
 
 - Se conecta con «Conectar con Facebook» (registro insertado, `connectWhatsAppWithFacebook`) en el
   modo que conserva la app WhatsApp Business del celular; pegar los datos (`connectWhatsApp`) queda

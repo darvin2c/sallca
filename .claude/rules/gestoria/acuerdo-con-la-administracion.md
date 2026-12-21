@@ -16,7 +16,7 @@ paths:
 
 Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una carpeta raíz parten de `gestoria/`.
 
-## El acuerdo con la administración (B7)
+## El acuerdo con la administración
 
 - gestorIA le habla a la administración solo con `@shared/contract` (ADR 0211 y 0212), firmado
   con `GESTORIA_CONTRACT_SECRET`, en la misma entrada de la cuenta. Sin secreto no envía ni pregunta.
@@ -37,7 +37,7 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   precio del plan no es «pagas X al mes»: esa cifra la manda la administración o no se dice.
   gestorIA no suma, no calcula impuestos ni precios; el total de cada cobro es el suyo. «Subir
   comprobante» se nombra solo donde está el botón (`receiptHere`). Los movimientos por venta llegan cuando el
-  acuerdo los mande (tablero 18): hasta entonces, un `EmptyState` que dice qué se verá, sin filas
+  acuerdo los mande: hasta entonces, un `EmptyState` que dice qué se verá, sin filas
   inventadas. El 1 % sale del total, con el envío, de cada venta completada (pagada y
   entregada, o despachada por agencia con su número), venga de donde venga; lo devuelto se
   descuenta. Ningún texto dice que algo cuenta para el 1 % por su origen: el origen es para medir. Se pregunta desde la Ayuda de la cabecera, escribiendo a soporte, no con un
