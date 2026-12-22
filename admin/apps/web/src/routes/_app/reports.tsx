@@ -1,5 +1,5 @@
 /**
- * Reportes (solo Administración, ADR 0263): cuatro preguntas, una por pestaña, y cada cifra una vez.
+ * Reportes (solo Administración, ADR 0264): cuatro preguntas, una por pestaña, y cada cifra una vez.
  * Las cifras y cómo se calculan vienen del servidor (`/api/admin/reports`).
  */
 import {

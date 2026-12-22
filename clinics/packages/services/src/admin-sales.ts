@@ -172,7 +172,7 @@ function requireAdmin(actor: AdminActor): AdminActor {
 
 /**
  * El producto de una clínica, para lo que solo existe en las clínicas (invitar y proponer). Un
- * cliente de otra app no toma el nombre de odentIA: se dice y no sale nada (ADR 0263).
+ * cliente de otra app no toma el nombre de odentIA: se dice y no sale nada (ADR 0264).
  */
 function clinicProductOf(value: string): ClinicalProduct {
   if (isClinicalProduct(value)) return value
@@ -326,7 +326,7 @@ async function requireActiveStaff(
   return row.userId
 }
 
-/** Un partner presenta a sus propios clientes, aunque no sea del equipo (ADR 0263). */
+/** Un partner presenta a sus propios clientes, aunque no sea del equipo (ADR 0264). */
 async function presentsAsPartner(tx: Db, clientId: string, userId: string): Promise<boolean> {
   const presenter = await presenterOf(tx, userId)
   return Boolean(

@@ -1,5 +1,5 @@
 /**
- * Soporte › Usuarios (ADR 0263): encontrar a alguien que no puede entrar y ayudarle. Bloquear o
+ * Soporte › Usuarios (ADR 0264): encontrar a alguien que no puede entrar y ayudarle. Bloquear o
  * cerrar una cuenta es solo de Administración. Los roles y las salidas de una cuenta se ven en la
  * ficha del cliente.
  */

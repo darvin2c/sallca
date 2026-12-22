@@ -834,7 +834,7 @@ export type WithHelpModels = <T>(
 ) => Promise<T>
 
 /**
- * La respuesta que Ariadna deja lista en un caso de Soporte (ADR 0263): la de la guía, para que una
+ * La respuesta que Ariadna deja lista en un caso de Soporte (ADR 0264): la de la guía, para que una
  * persona la lea, la cambie y la envíe. Nula si no está segura, si ya le respondimos, si no es una
  * pregunta o si la app trae su guía aparte (gestorIA la manda con cada pregunta).
  */

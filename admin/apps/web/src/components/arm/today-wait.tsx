@@ -1,5 +1,5 @@
 /**
- * Una fila de «Te esperan» y todo lo de ese cliente al lado (ADR 0263). La fila resuelve lo primero
+ * Una fila de «Te esperan» y todo lo de ese cliente al lado (ADR 0264). La fila resuelve lo primero
  * con su botón; al lado está lo demás, cada cosa con lo que se puede hacer.
  */
 import { Button, buttonVariants, cn, toast } from "@shared/ui"

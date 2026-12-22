@@ -1,5 +1,5 @@
 /**
- * Lo que dice el servidor de los casos de Soporte (ADR 0263): la lista por grupos, un caso y su
+ * Lo que dice el servidor de los casos de Soporte (ADR 0264): la lista por grupos, un caso y su
  * diagnóstico.
  */
 import { useQueryClient } from "@tanstack/react-query"

@@ -133,3 +133,11 @@ describe("los formularios de la administración son useAppForm", () => {
     expect(stale).toEqual([])
   })
 })
+
+/** `Detail` de `ui-patterns` se dibuja al final de la página: aquí un detalle abre al lado de su lista. */
+it("un detalle de la administración abre al lado, con DetailDrawer", () => {
+  const inline = tsxFiles(SRC)
+    .filter((file) => /<Detail(?=[\s>])/.test(code(file)))
+    .map((file) => relative(SRC, file))
+  expect(inline, "Usa `DetailDrawer` en vez de `Detail` (ADR 0264)").toEqual([])
+})

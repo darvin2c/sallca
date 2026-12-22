@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vitest"
 import type { Db } from "./client.js"
 import { databaseBefore } from "./migration-test-kit.js"
 
-// La migración de la Agenda (ADR 0263) sobre lo que ya había en producción: las tiendas de
+// La migración de la Agenda (ADR 0264) sobre lo que ya había en producción: las tiendas de
 // gestorIA pasan a ser clientes, sin tocar las clínicas ni las demos.
 
 let base: Awaited<ReturnType<typeof databaseBefore>>

@@ -44,7 +44,7 @@ const SHOWN = 7
 const AHEAD_DAYS = 14
 
 /**
- * Hoy (ADR 0263): las presentaciones de hoy y de mañana, con lo que falta resolver de las demás, y
+ * Hoy (ADR 0264): las presentaciones de hoy y de mañana, con lo que falta resolver de las demás, y
  * «Te esperan», una fila por cliente con todo lo suyo. Los importes (costo y margen) viven en
  * Reportes, y lo que solo cuenta, en el menú.
  */

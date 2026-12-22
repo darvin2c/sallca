@@ -28,7 +28,7 @@ test("condiciones comerciales: se leen en frases, se cambian por grupo y quedan 
   const [before] = await fixtureDb.select().from(saasCommercialTerms).orderBy(desc(saasCommercialTerms.effectiveFrom)).limit(1)
 
   try {
-    await gotoHydrated(page, hostUrl("admin", "/billing"))
+    await gotoHydrated(page, hostUrl("admin", "/billing?ver=planes"))
     const section = page.getByRole("region", { name: "Condiciones comerciales" })
     await expect(section.getByRole("heading", { name: "Pagos" })).toBeVisible()
     await expect(section).toContainText(`Una conversación por persona cada ${before!.conversationWindowHours} horas`)
@@ -77,7 +77,7 @@ test("condiciones comerciales: se leen en frases, se cambian por grupo y quedan 
 
     // En el teléfono, los grupos van uno debajo del otro y nada se sale de la pantalla.
     await page.setViewportSize({ width: 390, height: 844 })
-    await gotoHydrated(page, hostUrl("admin", "/billing"))
+    await gotoHydrated(page, hostUrl("admin", "/billing?ver=planes"))
     await page.getByRole("region", { name: "Condiciones comerciales" }).scrollIntoViewIfNeeded()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await shot("telefono")

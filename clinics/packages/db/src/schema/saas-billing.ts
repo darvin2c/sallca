@@ -219,7 +219,7 @@ export const saasSeller = adminSchema.table(
     inviteCode: text("invite_code"),
     /** Entró por un enlace y espera que la administración lo active; nulo, ya activado o creado por la administración. */
     pendingSince: timestamp("pending_since", { withTimezone: true }),
-    /** Su sala fija de videollamada: con ella presenta a sus clientes (ADR 0263). */
+    /** Su sala fija de videollamada: con ella presenta a sus clientes (ADR 0264). */
     meetingUrl: text("meeting_url"),
     ...timestamps,
   },

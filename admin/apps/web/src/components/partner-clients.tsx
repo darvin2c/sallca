@@ -1,5 +1,5 @@
 /**
- * Los clientes de un partner (ADR 0263): los que vende, los que están entrando y los que ya pagan,
+ * Los clientes de un partner (ADR 0264): los que vende, los que están entrando y los que ya pagan,
  * con lo que gana por cada uno. Lo que anota el equipo no llega aquí: lo quita el servidor.
  */
 import { Button, buttonVariants } from "@shared/ui"

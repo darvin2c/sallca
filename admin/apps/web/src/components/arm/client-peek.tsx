@@ -1,5 +1,5 @@
 /**
- * Un cliente al lado de la lista o del tablero (ADR 0263): lo que sigue, con quién se habla y lo que
+ * Un cliente al lado de la lista o del tablero (ADR 0264): lo que sigue, con quién se habla y lo que
  * marca Kairós. Lo demás está en su ficha.
  */
 import { Button, buttonVariants, toast } from "@shared/ui"

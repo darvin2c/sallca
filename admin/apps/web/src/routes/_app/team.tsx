@@ -1,5 +1,5 @@
 /**
- * Equipo (ADR 0263): cada persona con su rol y cuándo presenta; al lado, su horario, su sala, su
+ * Equipo (ADR 0264): cada persona con su rol y cuándo presenta; al lado, su horario, su sala, su
  * correo y su acceso. Lo que le quita o le cambia el acceso a alguien se confirma y queda auditado.
  */
 import { Button, FieldGroup, toast } from "@shared/ui"

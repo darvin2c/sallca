@@ -27,7 +27,7 @@ const oneOf = <T extends string>(values: readonly T[], value: unknown): T | unde
   typeof value === "string" && (values as readonly string[]).includes(value)
     ? (value as T)
     : undefined
-/** Una app de Sallca por su clave: cualquiera, esté o no en este repositorio (ADR 0263). */
+/** Una app de Sallca por su clave: cualquiera, esté o no en este repositorio (ADR 0264). */
 export const appKeyOf = (value: unknown): string | undefined =>
   typeof value === "string" && /^[a-z][a-z0-9-]{0,39}$/.test(value) ? value : undefined
 const text = (value: unknown): string | undefined =>

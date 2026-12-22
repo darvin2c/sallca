@@ -1,5 +1,5 @@
 /**
- * Cobros y planes (ADR 0263): lo que espera confirmación y todas las cuentas en una sola lista, las
+ * Cobros y planes (ADR 0264): lo que espera confirmación y todas las cuentas en una sola lista, las
  * de las clínicas y las de las apps que son otro sistema; los planes de cada app (ADR 0093 y 0211) y
  * los medios de pago. Cada cosa se abre al lado.
  */

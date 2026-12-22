@@ -1,5 +1,5 @@
 /**
- * La lista de la administración (ADR 0263): una fila por cosa, con su nombre, su app y una línea. Se
+ * La lista de la administración (ADR 0264): una fila por cosa, con su nombre, su app y una línea. Se
  * toca y se abre al lado. La misma en Cobros, Comisiones, Equipo, Reclamos y Usuarios.
  */
 import { cn } from "@shared/ui"

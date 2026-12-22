@@ -1,5 +1,5 @@
 /**
- * «Nuevo cliente» (ADR 0185 y 0263): el que llegó sin llenar la web. Cuatro datos, los mismos que al
+ * «Nuevo cliente» (ADR 0185 y 0264): el que llegó sin llenar la web. Cuatro datos, los mismos que al
  * agendar con alguien nuevo; lo demás se completa en su ficha. Si el servidor encuentra uno que
  * puede ser el mismo, pregunta y la persona decide: nada se une solo.
  *

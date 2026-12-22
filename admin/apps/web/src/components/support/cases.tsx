@@ -1,5 +1,5 @@
 /**
- * Soporte › Casos (ADR 0263): lo que te toca responder, lo que espera al cliente y lo resuelto, con
+ * Soporte › Casos (ADR 0264): lo que te toca responder, lo que espera al cliente y lo resuelto, con
  * el caso al lado. Administración responde a varios a la vez con el mismo texto; un partner ve solo
  * los de sus clientes.
  */

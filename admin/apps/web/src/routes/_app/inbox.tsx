@@ -27,7 +27,7 @@ import { appKeyOf } from "../../lib/list-search"
 import { useIsAdmin } from "../../lib/session"
 
 /*
- * La Bandeja (ADR 0196 y 0263): lo que nos escriben desde fuera de la app, una conversación por
+ * La Bandeja (ADR 0196 y 0264): lo que nos escriben desde fuera de la app, una conversación por
  * persona y canal. Lo que te toca, lo que atiende Kairós y lo respondido; la conversación se abre al
  * lado (`?c=chat:<id>` o `?c=correo:<id>`), la misma de Hoy y de la ficha. Solo Administración:
  * Soporte sigue en su cola.

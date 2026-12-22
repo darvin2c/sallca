@@ -771,7 +771,7 @@ describe("clientes y contactos", () => {
     ).rejects.toMatchObject({
       cause: { code: "23503", constraint_name: "saas_client_product_saas_app_key_fk" },
     })
-    // Una app nueva es un dato: con su fila, ya puede tener clientes (ADR 0263).
+    // Una app nueva es un dato: con su fila, ya puede tener clientes (ADR 0264).
     await ownerDb.execute(
       sql`insert into admin.saas_app ("key", "name") values ('veterinary', 'patitasIA')`,
     )

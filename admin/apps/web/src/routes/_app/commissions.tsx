@@ -1,5 +1,5 @@
 /**
- * Comisiones (ADR 0263): los partners primero, con lo que hay por liquidar; al lado, sus meses, sus
+ * Comisiones (ADR 0264): los partners primero, con lo que hay por liquidar; al lado, sus meses, sus
  * liquidaciones y sus datos. El plan y los premios, en su pestaña.
  */
 import { formatMoney } from "@clinics/clinical"

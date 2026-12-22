@@ -1,5 +1,5 @@
 /**
- * Clientes (ADR 0185 y 0263): todos los negocios de cualquier app de Sallca, desde el primer
+ * Clientes (ADR 0185 y 0264): todos los negocios de cualquier app de Sallca, desde el primer
  * contacto hasta los que pagan, en una lista o en un tablero por etapa (antes, «Embudo»). La etapa
  * la calcula el servidor; nadie la mueve a mano. Una fila abre lo que sigue al lado, y de ahí su
  * ficha. Un partner ve los suyos (`PartnerClients`). Las demos no son clientes: están en Agenda.

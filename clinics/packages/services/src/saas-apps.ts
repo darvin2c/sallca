@@ -1,5 +1,5 @@
 /**
- * Las apps de Sallca (`saas_app`, ADR 0263): un cliente, una presentación o una conversación
+ * Las apps de Sallca (`saas_app`, ADR 0264): un cliente, una presentación o una conversación
  * pueden ser de cualquiera, esté o no en este repositorio. Administración agrega una con su
  * nombre y no hace falta tocar el código. Lo que solo saben hacer las clínicas (invitar, proponer,
  * el alta) pregunta antes por su producto (`isClinicalProduct`), nunca lo supone.

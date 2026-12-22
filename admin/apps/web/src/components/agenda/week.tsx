@@ -1,5 +1,5 @@
 /**
- * La semana de la Agenda (ADR 0263): en computadora, un calendario con lo agendado y, en blanco, las
+ * La semana de la Agenda (ADR 0264): en computadora, un calendario con lo agendado y, en blanco, las
  * horas libres de quien presenta (se toca una y se agenda); en el celular, la tira de días, la lista
  * del día y sus horas libres. Las horas son las de Lima y las calcula el servidor.
  */

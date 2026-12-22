@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { clientsSearchOf } from "../../lib/list-search"
 
-/** El Embudo es el tablero de Clientes (ADR 0263): los enlaces de antes llevan ahí. */
+/** El Embudo es el tablero de Clientes (ADR 0264): los enlaces de antes llevan ahí. */
 export const Route = createFileRoute("/_app/pipeline")({
   validateSearch: (search: Record<string, unknown>) => ({
     ...clientsSearchOf({

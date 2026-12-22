@@ -9,7 +9,7 @@ import { inviteClient } from "./admin-sales.js"
 import { addSaasApp, listSaasApps, saasAppName } from "./saas-apps.js"
 import { ownerDb, setupTestDb } from "./test-setup.js"
 
-/** Las apps de Sallca son datos: se agregan y se venden sin tocar el código (ADR 0263). */
+/** Las apps de Sallca son datos: se agregan y se venden sin tocar el código (ADR 0264). */
 setupTestDb()
 const admin: AdminActor = { userId: "apps-admin", role: "admin" }
 const support: AdminActor = { userId: "apps-support", role: "support" }

@@ -1,5 +1,5 @@
 /**
- * La Agenda de presentaciones (ADR 0263) leída de la API. El equipo y un partner usan las mismas
+ * La Agenda de presentaciones (ADR 0264) leída de la API. El equipo y un partner usan las mismas
  * rutas, cada uno por su lado: lo que ve cada quien lo decide el servidor.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query"

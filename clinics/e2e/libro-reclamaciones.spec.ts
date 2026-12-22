@@ -88,16 +88,16 @@ test("libro de reclamaciones: el personal lista, abre, responde y reenvía", asy
   // Lista: lo pendiente primero, con su plazo; la vencida dice que venció.
   await gotoHydrated(page, hostUrl("admin", "/complaints"))
   await expect(page.getByRole("heading", { name: "Libro de Reclamaciones", level: 1 })).toBeVisible()
-  const rosaRow = page.getByRole("row").filter({ hasText: `Rosa Huamán ${tag}` })
+  const rosaRow = page.getByRole("listitem").filter({ hasText: `Rosa Huamán ${tag}` })
   await expect(rosaRow.getByText("Venció", { exact: false })).toBeVisible()
-  const luciaRow = page.getByRole("row").filter({ hasText: `Lucía Ramos ${tag}` })
+  const luciaRow = page.getByRole("listitem").filter({ hasText: `Lucía Ramos ${tag}` })
   await expect(luciaRow.getByText(/Quedan 1[45] días hábiles/)).toBeVisible()
-  await expect(page.getByRole("row").filter({ hasText: `Jorge Mendoza ${tag}` })).toHaveCount(0)
+  await expect(page.getByRole("listitem").filter({ hasText: `Jorge Mendoza ${tag}` })).toHaveCount(0)
   await expect(page.getByRole("link", { name: /Libro de Reclamaciones/ })).toBeVisible()
   await shot("lista")
 
   // La hoja se abre al lado y se responde con confirmación.
-  await luciaRow.click()
+  await luciaRow.getByRole("button").click()
   const panel = page.getByRole("region", { name: `Hoja N.º ${fresh!.number}` })
   await expect(panel).toBeVisible()
   await expect(panel.getByText("DNI 45871236")).toBeVisible()
@@ -132,9 +132,9 @@ test("libro de reclamaciones: el personal lista, abre, responde y reenvía", asy
 
   // Respondidas: la de Jorge tiene el correo sin enviar y se reenvía a mano.
   await gotoHydrated(page, hostUrl("admin", "/complaints?estado=respondido"))
-  const jorgeRow = page.getByRole("row").filter({ hasText: `Jorge Mendoza ${tag}` })
+  const jorgeRow = page.getByRole("listitem").filter({ hasText: `Jorge Mendoza ${tag}` })
   await expect(jorgeRow.getByText("Correo sin enviar")).toBeVisible()
-  await jorgeRow.click()
+  await jorgeRow.getByRole("button").click()
   const notice = page.getByText("La respuesta quedó guardada, pero el correo a Jorge no salió", { exact: false })
   await notice.scrollIntoViewIfNeeded()
   await expect(notice).toBeVisible()
@@ -144,9 +144,9 @@ test("libro de reclamaciones: el personal lista, abre, responde y reenvía", asy
   await shot("correo-reenviado")
   await mailTo(jorge, "Respuesta a tu Hoja de Reclamación")
 
-  // Inicio lo trae como pendiente.
+  // El menú dice cuántas esperan: la de Rosa sigue sin responder.
   await gotoHydrated(page, hostUrl("admin", "/"))
-  await expect(page.getByRole("link", { name: /Libro de Reclamaciones por responder/ })).toBeVisible()
+  await expect(page.getByRole("link", { name: /Reclam.*\d/ })).toBeVisible()
   await shot("inicio")
 
   // En el teléfono: la lista en filas y la hoja en cajón.

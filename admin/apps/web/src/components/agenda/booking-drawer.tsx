@@ -1,5 +1,5 @@
 /**
- * Agendar o cambiar una presentación (ADR 0263), igual desde la Agenda, un cliente, una conversación
+ * Agendar o cambiar una presentación (ADR 0264), igual desde la Agenda, un cliente, una conversación
  * o la ficha: con quién, quién presenta, un día y una hora libre de esa persona. El aviso al cliente
  * viene marcado y se lee antes de guardar: es el mismo texto que sale después.
  */

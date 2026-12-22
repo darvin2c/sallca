@@ -1,5 +1,5 @@
 /**
- * Lo escrito sin enviar en cada conversación (ADR 0263): pasar a otra no lo pierde ni pregunta, y al
+ * Lo escrito sin enviar en cada conversación (ADR 0264): pasar a otra no lo pierde ni pregunta, y al
  * volver sigue ahí. Vive en la memoria de la pestaña: al salir de la administración no queda nada.
  */
 import { useEffect } from "react"

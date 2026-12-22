@@ -1,5 +1,5 @@
 /**
- * Agenda (ADR 0263): las presentaciones con futuros clientes de cualquier app de Sallca. Se ve la
+ * Agenda (ADR 0264): las presentaciones con futuros clientes de cualquier app de Sallca. Se ve la
  * semana con las horas libres de quien presenta, se agenda tocando una y el cliente recibe el aviso.
  * Un partner ve las de sus clientes y su propio horario. Las demos para presentar son su otra vista.
  */

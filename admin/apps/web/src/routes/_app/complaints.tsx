@@ -1,5 +1,5 @@
 /**
- * Libro de Reclamaciones: lo que falta responder, con su plazo, y lo respondido (ADR 0263). La hoja
+ * Libro de Reclamaciones: lo que falta responder, con su plazo, y lo respondido (ADR 0264). La hoja
  * se abre al lado; antes de enviar se confirma, porque ya no se puede cambiar.
  */
 import { Badge, Button, toast } from "@shared/ui"

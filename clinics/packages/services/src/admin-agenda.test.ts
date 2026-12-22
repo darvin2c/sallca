@@ -30,7 +30,7 @@ import { addStaffAbsence, setStaffHours, setStaffMeetingUrl } from "./admin-staf
 import { kairosPresentationNotices, reserveKairosNotice } from "./kairos-sells.js"
 import { ownerDb, setupTestDb } from "./test-setup.js"
 
-/** La Agenda (ADR 0263): el equipo ve todo; un partner, lo de sus clientes y horas libres. */
+/** La Agenda (ADR 0264): el equipo ve todo; un partner, lo de sus clientes y horas libres. */
 setupTestDb()
 
 const ada: AdminActor = { userId: "ag-ada", role: "admin" }

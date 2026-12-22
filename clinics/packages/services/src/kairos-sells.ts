@@ -154,7 +154,7 @@ export async function setKairosSells(
 
 /**
  * Kairós vende las apps de clínicas, las que conoce. Una conversación de otra app de Sallca
- * (gestorIA o una nueva, ADR 0263) la atiende el equipo; una que todavía no tiene app, él pregunta.
+ * (gestorIA o una nueva, ADR 0264) la atiende el equipo; una que todavía no tiene app, él pregunta.
  */
 export const kairosKnowsApp = (product: string | null | undefined): boolean =>
   !product || isClinicalProduct(product)

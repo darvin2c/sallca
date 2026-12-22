@@ -83,7 +83,7 @@ function whatsapp(messages: unknown[], contacts: unknown[]) {
 
 const CAPTURAS = process.env.E2E_CAPTURAS_DIR
 
-test("Canales: un WhatsApp sin cliente llega a la Bandeja, se liga y se responde ahí; Instagram «No es una clínica» con Deshacer; Soporte sin la Bandeja", async ({
+test("Canales: un WhatsApp sin cliente llega a la Bandeja, se liga y se responde ahí; Instagram «No es un cliente» con Deshacer; Soporte sin la Bandeja", async ({
   owner,
   createOwner,
   fixtureDb,
@@ -197,36 +197,33 @@ test("Canales: un WhatsApp sin cliente llega a la Bandeja, se liga y se responde
   expect(igChat?.displayName).toBe("@dra.melissa.ortodoncia")
   const igChatId = igChat?.id ?? ""
 
-  // --- Hoy: «Te toca responder» arriba, y de ahí a la Bandeja --------------------------------
+  // --- Hoy: quien todavía no es cliente se dice aparte, y de ahí a la Bandeja -----------------
   await page.goto(`${ADMIN}/`)
   await expect(page.getByRole("heading", { level: 1, name: "Hoy" })).toBeVisible()
-  const teToca = page.getByRole("region", { name: "Te toca responder" })
-  await expect(teToca).toBeVisible()
+  await expect(page.getByText(/Escribi(ó|eron) \d+ personas? que todavía no (es cliente|son clientes)/)).toBeVisible()
   await expect(page.getByRole("link", { name: /^Bandeja/ })).toBeVisible()
   await shot(page, "hoy-1366")
-  await teToca.getByRole("link", { name: "Ver la Bandeja" }).click()
+  await page.getByText("Ver en la Bandeja", { exact: true }).click()
   await expect(page).toHaveURL(/\/inbox$/)
   await expect(page.getByRole("heading", { level: 1, name: "Bandeja" })).toBeVisible()
 
   // --- La Bandeja: las tres esperan, sin cliente; la de Rosa se abre con el teclado ---------
-  const list = page.getByRole("region", { name: "Conversaciones" })
-  const rosaRow = list.getByRole("listitem").filter({ hasText: hello })
-  await expect(rosaRow).toContainText("Te toca")
-  await expect(rosaRow).toContainText("WhatsApp")
-  await expect(rosaRow).toContainText("Sin cliente: elegir")
-  // Nombró odentIA: la fila dice la app y cómo se supo (A1, un solo número para todas las apps).
-  await expect(rosaRow).toContainText(/odentIA\s*· lo dijo/)
-  const igRow = list.getByRole("listitem").filter({ hasText: igText })
-  await expect(igRow).toContainText("Instagram")
-  await expect(igRow).toContainText("Sin cliente: elegir")
-  await expect(list.getByRole("listitem").filter({ hasText: strangerText })).toBeVisible()
+  const rowOf = (text: string) => page.getByRole("listitem").filter({ hasText: text })
+  const rosaRow = rowOf(hello)
+  await expect(rosaRow).toContainText("WhatsApp · Todavía no es cliente")
+  // Nombró odentIA: la fila dice la app (un solo número para todas).
+  await expect(rosaRow).toContainText("odentIA")
+  const igRow = rowOf(igText)
+  await expect(igRow).toContainText("Instagram · Todavía no es cliente")
+  await expect(rowOf(strangerText)).toBeVisible()
   await shot(page, "bandeja-1366")
   await rosaRow.getByRole("button").focus()
   await page.keyboard.press("Enter")
   await expect(page).toHaveURL(new RegExp(`[?&]c=chat(:|%3A)${rosaChatId}`))
-  const pane = page.getByRole("region", { name: "Conversación abierta" })
+  const pane = surface(page, /^(WhatsApp|Instagram) con /)
   await expect(pane).toContainText(hello)
   await expect(pane).toContainText("sin cliente todavía")
+  await expect(pane).toContainText(/odentIA\s*· lo dijo/)
   await shot(page, "bandeja-conversacion-1366")
 
   // --- «¿De quién es?»: el contacto con ese celular, y «Es de Rosa Quispe» -------------------
@@ -234,8 +231,7 @@ test("Canales: un WhatsApp sin cliente llega a la Bandeja, se liga y se responde
   const whose = surface(page, "¿De quién es este WhatsApp?")
   await expect(whose).toBeVisible()
   await expect(whose).toContainText(`Ese celular es de un contacto: Rosa Quispe, de ${clinicName}.`)
-  await expect(whose.getByRole("button", { name: /Es una clínica nueva/ })).toBeVisible()
-  await expect(whose).toContainText("Mientras nadie decide, se puede responder igual.")
+  await expect(whose.getByRole("button", { name: /Es un cliente nuevo/ })).toBeVisible()
   await shot(page, "de-quien-es-1366")
   await whose.getByRole("button", { name: /^Es de Rosa Quispe/ }).click()
   await expect(page.getByText("Listo: sus mensajes quedan en esa ficha")).toBeVisible()
@@ -245,9 +241,10 @@ test("Canales: un WhatsApp sin cliente llega a la Bandeja, se liga y se responde
     .from(saasChat)
     .where(eq(saasChat.id, rosaChatId))
   expect(linked?.clientId).toBe(clientId)
-  // La fila dice ahora su cliente y su fase, sin que nadie la marque.
-  await expect(rosaRow).toContainText(`${clinicName} · Por vender`)
-  await expect(pane.getByRole("link", { name: `Ver la ficha de ${clinicName}` })).toBeVisible()
+  // La fila dice ahora su cliente, y la conversación su fase, sin que nadie la marque.
+  await expect(rosaRow).toContainText(`WhatsApp · ${clinicName}`)
+  await expect(pane.getByRole("link", { name: clinicName })).toBeVisible()
+  await expect(pane).toContainText("· Por vender")
   const file = pane
     .getByRole("region", { name: "Archivos" })
     .getByRole("listitem")
@@ -280,10 +277,10 @@ test("Canales: un WhatsApp sin cliente llega a la Bandeja, se liga y se responde
   // Respondida: sale de «Te toca» y está en «Respondidas».
   await expect(rosaRow).toHaveCount(0)
   await page.getByRole("tab", { name: /^Respondidas/ }).click()
-  await expect(list.getByRole("listitem").filter({ hasText: hello })).toContainText("Respondida")
+  await expect(rowOf(clinicName)).toBeVisible()
   await shot(page, "bandeja-respondida-1366")
 
-  // --- Instagram: «No es una clínica», sale de «Te toca», y «Deshacer» -----------------------
+  // --- Instagram: «No es un cliente», sale de «Te toca», y «Deshacer» -----------------------
   await page.getByRole("tab", { name: /^Te toca/ }).click()
   await igRow.getByRole("button").click()
   await expect(pane).toContainText(igText)
@@ -291,8 +288,8 @@ test("Canales: un WhatsApp sin cliente llega a la Bandeja, se liga y se responde
   const igOwner = surface(page, "¿De quién es este Instagram?")
   await expect(igOwner).toBeVisible()
   await expect(igOwner).not.toContainText("Ese celular es de un contacto")
-  await igOwner.getByRole("button", { name: /^No es una clínica/ }).click()
-  await expect(page.getByText("Listo: no es una clínica.", { exact: false })).toBeVisible()
+  await igOwner.getByRole("button", { name: /^No es un cliente/ }).click()
+  await expect(page.getByText("Listo: no es un cliente.", { exact: false })).toBeVisible()
   await expect(igRow).toHaveCount(0)
   const marked = await api<{ data: { notClinicAt: string | null } }>(
     page,
@@ -310,7 +307,7 @@ test("Canales: un WhatsApp sin cliente llega a la Bandeja, se liga y se responde
     undefined,
   )
   expect(undone.body.data.notClinicAt).toBeNull()
-  await expect(igRow).toContainText("Te toca")
+  await expect(igRow).toBeVisible()
 
   // --- Soporte: sin Bandeja ni conversaciones (el servidor responde 403) ---------------------
   const support = await createOwner("soporte")
@@ -328,7 +325,7 @@ test("Canales: un WhatsApp sin cliente llega a la Bandeja, se liga y se responde
   }
   await support.page.goto(`${ADMIN}/`)
   await expect(support.page.getByRole("heading", { level: 1, name: "Hoy" })).toBeVisible()
-  await expect(support.page.getByRole("region", { name: "Te toca responder" })).toHaveCount(0)
+  await expect(support.page.getByText("Ver en la Bandeja", { exact: true })).toHaveCount(0)
   await expect(support.page.getByRole("link", { name: /^Bandeja/ })).toHaveCount(0)
   await expect(support.page.getByText(strangerText)).toHaveCount(0)
   await support.page.goto(`${ADMIN}/inbox`)
@@ -340,14 +337,12 @@ test("Canales: un WhatsApp sin cliente llega a la Bandeja, se liga y se responde
   await page.bringToFront()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`${ADMIN}/inbox`)
-  const small = list.getByRole("listitem").filter({ hasText: strangerText })
+  const small = rowOf(strangerText)
   await expect(small).toBeVisible()
   await expectNoSideScroll(page, "Bandeja")
   await shot(page, "bandeja-390")
   await small.getByRole("button").click()
   await expect(pane).toContainText(strangerText)
-  // A 390 px la conversación ocupa la pantalla: la lista vuelve al cerrarla.
-  await expect(list).toBeHidden()
   await expectNoSideScroll(page, "Conversación en la Bandeja")
   await shot(page, "bandeja-conversacion-390")
   await pane.getByRole("button", { name: "¿De quién es?" }).click()
@@ -355,10 +350,13 @@ test("Canales: un WhatsApp sin cliente llega a la Bandeja, se liga y se responde
   await expect(smallOwner).toBeVisible()
   await expectNoSideScroll(page, "¿De quién es?")
   await shot(page, "de-quien-es-390")
+  // Al cerrarlo se vuelve a la conversación, y de ahí a la lista.
   await page.keyboard.press("Escape")
   await expect(smallOwner).toHaveCount(0)
+  await expect(pane).toBeVisible()
   await page.keyboard.press("Escape")
-  await expect(list).toBeVisible()
+  await expect(pane).toHaveCount(0)
+  await expect(small).toBeVisible()
   await page.goto(`${ADMIN}/clients/${clientId}?tab=historial`)
   const history = page.getByRole("list", { name: "Historial del cliente" })
   await expect(

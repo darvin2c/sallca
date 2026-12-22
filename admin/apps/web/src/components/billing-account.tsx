@@ -1,5 +1,5 @@
 /**
- * Una cuenta de Cobros, al lado de la lista (ADR 0263): lo que debe, su plan, sus pagos y lo que se
+ * Una cuenta de Cobros, al lado de la lista (ADR 0264): lo que debe, su plan, sus pagos y lo que se
  * hace con ella. Vale igual para una clínica y para la cuenta de una app que es otro sistema; lo
  * que es solo de cada una sigue en su ficha.
  */

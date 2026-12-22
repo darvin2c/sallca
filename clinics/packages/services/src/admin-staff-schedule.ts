@@ -77,7 +77,7 @@ function requireStaffActor(actor: AdminActor): void {
   if (!actor || !isAdminRole(actor.role)) throw forbidden("Solo el equipo de Sallca")
 }
 
-/** El equipo ve el horario de todos; un partner, solo el suyo (ADR 0263). */
+/** El equipo ve el horario de todos; un partner, solo el suyo (ADR 0264). */
 function requireViewer(actor: AdminActor, userId: string): void {
   if (actor.role === "partner" && actor.userId === userId) return
   requireStaffActor(actor)

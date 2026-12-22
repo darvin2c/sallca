@@ -89,7 +89,7 @@ export function isMailApp(value: unknown): value is MailApp {
 
 /**
  * La app con que sale un correo a un cliente: la de su ficha. Una app sin marca de correo propia
- * no sale a nombre de otra (ADR 0263).
+ * no sale a nombre de otra (ADR 0264).
  */
 export function clientMailApp(product: string): MailApp {
   if (isMailApp(product)) return product

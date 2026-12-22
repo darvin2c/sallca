@@ -48,6 +48,18 @@ export function surface(page: Page, name: string | RegExp): Locator {
 }
 
 /**
+ * «Te esperan» de Hoy muestra las primeras filas, una por cliente: las abre todas y devuelve la del
+ * que se busca. La base es de todos los recorridos, así que lo de esta prueba puede venir después.
+ */
+export async function waitingRow(page: Page, client: string): Promise<Locator> {
+  const waiting = page.getByRole("region", { name: /^Te esperan/ })
+  await expect(waiting.getByRole("listitem").first()).toBeVisible()
+  const more = waiting.getByRole("button", { name: /^Ver \d+ más$/ })
+  if (await more.isVisible()) await more.click()
+  return waiting.getByRole("listitem").filter({ hasText: client })
+}
+
+/**
  * El cliente de una cuenta de prueba, como lo deja Kairós con la regla
  * «cuenta sin cliente» (`clientForOrganization`): su nombre, su producto y la
  * cuenta ligada. Aquí no se espera a su pasada (cada 5 minutos) ni se corre

@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_app/kairos")({
 })
 
 /**
- * Kairós (ADR 0263), nuestro vendedor: si está prendido, las presentaciones que consiguió y lo que
+ * Kairós (ADR 0264), nuestro vendedor: si está prendido, las presentaciones que consiguió y lo que
  * hizo solo, con Deshacer cuando se puede. Lo que espera un sí se decide en Hoy, y sus
  * conversaciones están en la Bandeja.
  */

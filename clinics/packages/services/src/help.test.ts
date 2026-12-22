@@ -1057,7 +1057,7 @@ describe("la respuesta de cada rol, y «Llévame» dentro de una persona", () =>
   })
 })
 
-describe("la respuesta que Ariadna deja lista en un caso de Soporte (ADR 0263)", () => {
+describe("la respuesta que Ariadna deja lista en un caso de Soporte (ADR 0264)", () => {
   const STAFF: AdminActor = { userId: OTHER_USER, role: "support" }
   const topics = helpTopicsFor("dental")
   const faq = topics.flatMap((topic) => topic.faqs ?? []).find((one) => !one.notFor)

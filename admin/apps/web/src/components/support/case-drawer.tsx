@@ -1,5 +1,5 @@
 /**
- * Un caso de Soporte (ADR 0263): la conversación y, abajo, responder o anotar. Ariadna deja lista la
+ * Un caso de Soporte (ADR 0264): la conversación y, abajo, responder o anotar. Ariadna deja lista la
  * respuesta cuando está en la guía; la envía una persona. «Datos y acceso» tiene lo que hace falta a
  * veces: la pantalla, la versión y pedir permiso para mirar su cuenta.
  */

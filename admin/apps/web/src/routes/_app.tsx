@@ -147,7 +147,7 @@ function AdminFrame({
   const bandeja: AppShellNavItem = { label: "Bandeja", to: "/inbox", icon: Inbox, badge: inbox || undefined, badgeLabel: "te toca responder" }
   const clientes: AppShellNavItem = { label: "Clientes", to: "/clients", icon: Building2 }
   const soporte: AppShellNavItem = { label: "Soporte", to: "/support", icon: CircleHelp, badge: support || undefined, badgeLabel: "te toca responder" }
-  // Los cuatro grupos (ADR 0263). El tablero de ventas es una vista de Clientes; las demos, de
+  // Los cuatro grupos (ADR 0264). El tablero de ventas es una vista de Clientes; las demos, de
   // Agenda; y los usuarios, de Soporte.
   const items: AppShellNavEntry[] = partner
     ? [{ label: full ? "Mis ganancias" : "Ganancias", to: "/earnings", icon: TrendingUp }, agenda, clientes, soporte]

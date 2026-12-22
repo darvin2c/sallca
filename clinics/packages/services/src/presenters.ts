@@ -1,5 +1,5 @@
 /**
- * Quién puede presentar una app de Sallca (ADR 0263): alguien del equipo (`admin_staff`) o un
+ * Quién puede presentar una app de Sallca (ADR 0264): alguien del equipo (`admin_staff`) o un
  * partner (`saas_seller`), que no es del equipo y solo presenta a sus propios clientes. Los dos
  * tienen horario y ausencias en las mismas tablas; la sala, cada uno en su fila.
  */

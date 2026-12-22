@@ -1,5 +1,5 @@
 /**
- * Mis ganancias (partner, ADR 0263): lo que gana este mes, su enlace y su gente, los premios con lo
+ * Mis ganancias (partner, ADR 0264): lo que gana este mes, su enlace y su gente, los premios con lo
  * que le falta para el próximo, y una cuenta de ejemplo. Solo la ve un partner; la API además se lo
  * cierra a los demás.
  */

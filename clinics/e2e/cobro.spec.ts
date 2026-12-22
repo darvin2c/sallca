@@ -5,7 +5,7 @@ import { session } from "@clinics/db/schema/auth"
 import { reportQuestion } from "@clinics/db/schema/reports"
 import { saasAction, saasPlan, saasSubscription, storageUsageDay } from "@clinics/db/schema/saas-billing"
 import { desc, eq } from "drizzle-orm"
-import { accountClient } from "./admin"
+import { accountClient, waitingRow } from "./admin"
 import { hostUrl, tenant } from "./env"
 import { expect, test } from "./fixtures"
 import { gotoHydrated } from "./hydration"
@@ -201,12 +201,12 @@ test("cobro por acción: la clínica ve sus acciones y su aviso; la administraci
   await fixtureDb.insert(twoFactor).values({ id: factorId, userId: user.id, secret: "e2e", backupCodes: "[]", verified: true })
   await fixtureDb.insert(adminSessionVerification).values({ userId: user.id, sessionId: current!.id, factorId, method: "totp", expiresAt: new Date(now + day) })
 
-  await gotoHydrated(page, hostUrl("admin", "/billing"))
-  await expect(page.getByRole("heading", { name: "Planes", exact: true })).toBeVisible()
-  await page.getByText(plan!.name).first().scrollIntoViewIfNeeded()
+  await gotoHydrated(page, hostUrl("admin", "/billing?ver=planes"))
+  const planRow = page.getByRole("list", { name: "Planes" }).getByRole("listitem").filter({ hasText: plan!.name })
+  await planRow.scrollIntoViewIfNeeded()
   await shot("admin-facturacion")
-  const planRow = page.getByRole("listitem").filter({ hasText: plan!.code })
-  await planRow.getByRole("button", { name: "Editar" }).click()
+  await planRow.getByRole("button").click()
+  await page.getByRole("button", { name: "Editar", exact: true }).click()
   // Exacto: la nota de las condiciones comerciales también nombra esta comprobación (tablero O1).
   await expect(page.getByText("Comprobación antes de guardar", { exact: true })).toBeVisible()
   const checks = page.getByRole("region", { name: "Comprobación antes de guardar" })
@@ -241,12 +241,14 @@ test("cobro por acción: la clínica ve sus acciones y su aviso; la administraci
   await expect(byType).toContainText("Informa por bloques de 25 mensajes, en sombra: ninguna de las 30 conversaciones Informa pasó el tope. No se cobra")
   await shot("admin-ficha-gastos")
 
-  // Hoy: las pruebas por vencer y el costo y margen de todas las clínicas (tablero O3).
+  // Hoy: la prueba por vencer es una fila de su cliente, con lo que hizo hasta ahora.
+  await accountClient(fixtureDb, { org: trial.org, product: "dental" })
   await gotoHydrated(page, hostUrl("admin", "/"))
-  await expect(page.getByRole("heading", { name: "Pruebas por vencer o sin saldo" })).toBeVisible()
-  await expect(page.getByRole("listitem").filter({ hasText: trial.org.name })).toBeVisible()
-  const overview = page.getByRole("region", { name: "Costo y margen" })
-  await expect(overview).toBeVisible()
-  await expect(overview.getByRole("row").filter({ hasText: org.name })).toBeVisible()
+  await expect(await waitingRow(page, trial.org.name)).toContainText("En su prueba:")
   await shot("admin-hoy")
+
+  // El costo y el margen de todas las cuentas, en Reportes › Ingresos (tablero O3).
+  await gotoHydrated(page, hostUrl("admin", "/reports?pestana=ingresos"))
+  await expect(page.getByText(org.name).first()).toBeVisible()
+  await shot("admin-ingresos")
 })

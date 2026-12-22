@@ -95,7 +95,7 @@ function parse<T extends z.ZodType>(schema: T, raw: unknown): z.output<T> {
 }
 
 /**
- * La Agenda de presentaciones (ADR 0263). Las mismas rutas para el equipo
+ * La Agenda de presentaciones (ADR 0264). Las mismas rutas para el equipo
  * (`/api/admin/agenda`) y para un partner (`/api/admin/partner/agenda`): lo que ve y toca cada uno
  * lo decide el servicio con quien pasó el guard.
  */

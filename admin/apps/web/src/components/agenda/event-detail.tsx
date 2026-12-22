@@ -1,5 +1,5 @@
 /**
- * Una presentación, al lado de la lista (ADR 0263): cuándo, quién presenta, con quién, la sala, lo
+ * Una presentación, al lado de la lista (ADR 0264): cuándo, quién presenta, con quién, la sala, lo
  * que ya sabe el cliente y el guion de Kairós. Desde aquí se cambia, se pasa a otra persona, se pide
  * otra hora, se cancela o se anota cómo fue.
  */

@@ -1,5 +1,5 @@
 /**
- * La app de cada cliente en la administración (ADR 0263): cualquiera de las de Sallca, esté o no en
+ * La app de cada cliente en la administración (ADR 0264): cualquiera de las de Sallca, esté o no en
  * este repositorio. La administración es neutra y el color solo dice de qué app se habla: odentIA en
  * celeste, latidIA en lila y vistIA en verde; las demás, con un aro negro. Va como un punto con su
  * nombre, nunca como pastilla, para no confundirse con los estados.

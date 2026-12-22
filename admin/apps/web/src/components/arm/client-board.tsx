@@ -1,5 +1,5 @@
 /**
- * El Tablero de Clientes (ADR 0263, antes «Embudo»): las ventas abiertas y las altas, una tarjeta
+ * El Tablero de Clientes (ADR 0264, antes «Embudo»): las ventas abiertas y las altas, una tarjeta
  * por cliente en la columna de su etapa. Ninguna se arrastra ni se mueve a mano: la columna la pone
  * el hecho y la calcula el servidor. Lo ya decidido o pagado en 30 días va en su cajón.
  */

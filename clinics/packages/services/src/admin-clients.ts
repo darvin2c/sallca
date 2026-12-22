@@ -1090,7 +1090,7 @@ export interface ClientCreated {
  * 409 `CLIENT_MAYBE_DUPLICATE`; nunca fusiona sola. Abre su venta.
  *
  * Un partner registra a los suyos: su venta queda a su nombre y sin responsable del equipo. Si el
- * negocio ya está en Sallca no crea otro ni se le dice de quién es (ADR 0263).
+ * negocio ya está en Sallca no crea otro ni se le dice de quién es (ADR 0264).
  */
 export async function createClient(
   tx: Db,
@@ -1551,7 +1551,7 @@ export async function clientForOrganization(
 }
 
 /**
- * El cliente de una cuenta de una app que es otro sistema (`account.opened`, ADR 0263): el que ya
+ * El cliente de una cuenta de una app que es otro sistema (`account.opened`, ADR 0264): el que ya
  * la tiene; si no, al que se le estaba vendiendo esa app con el correo del dueño, si es uno solo; y
  * si no, uno nuevo con lo que dijo la app y su dueño de contacto. Su venta queda como «entró».
  */

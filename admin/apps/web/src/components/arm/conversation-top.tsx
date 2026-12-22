@@ -1,5 +1,5 @@
 /**
- * Lo primero de una conversación de la Bandeja (ADR 0263): de qué app hablan, de quién es y su
+ * Lo primero de una conversación de la Bandeja (ADR 0264): de qué app hablan, de quién es y su
  * presentación, o el botón para agendarla. Vale igual para un chat y para un correo.
  */
 import { Button } from "@shared/ui"

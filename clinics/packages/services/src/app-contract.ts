@@ -253,7 +253,7 @@ async function applyAccountOpened(
     .values({ id, app, externalRef: ref, name, country, ownerUserId, syncedAt: at })
   const plan = await defaultAppPlan(tx, app)
   if (plan) await startAppTrial(tx, id, plan, now)
-  // También es un cliente: el que se le vendía, o uno nuevo (ADR 0263).
+  // También es un cliente: el que se le vendía, o uno nuevo (ADR 0264).
   await clientForAppAccount(tx, { id, app, name, country, ownerUserId }, now)
   return id
 }

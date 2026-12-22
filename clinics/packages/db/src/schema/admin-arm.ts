@@ -49,7 +49,7 @@ function oneOf(column: AnyPgColumn | SQL, values: readonly string[]): SQL {
 /**
  * Las apps de clínicas, las que viven en este repositorio con su producto. No es la lista de lo
  * que Sallca vende: esa es `saas_app`, y un cliente, una conversación o un anuncio pueden ser de
- * cualquiera de sus apps (ADR 0263).
+ * cualquiera de sus apps (ADR 0264).
  */
 export const SAAS_CLIENT_PRODUCTS = ["dental", "medical", "optical"] as const
 export const SAAS_CLIENT_ORIGINS = [
@@ -334,7 +334,7 @@ const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull(
 const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
 
 /**
- * Las apps de Sallca (ADR 0263): la app es un dato, no una lista del código. Las de clínicas y
+ * Las apps de Sallca (ADR 0264): la app es un dato, no una lista del código. Las de clínicas y
  * gestorIA nacen con la migración; una nueva, esté o no en este repositorio, se agrega desde la
  * administración y desde ese momento tiene clientes, presentaciones y conversaciones. Lo que una
  * app hace por su cuenta (su alta, su marca de correo, su cobro) sigue en el código.
@@ -580,7 +580,7 @@ export const saasTask = adminSchema.table(
     needsNewTimeAt: timestamp("needs_new_time_at", { withTimezone: true }),
     /**
      * Una presentación que se le avisa al cliente (confirmación, cambio, recordatorio y
-     * cancelación). Sale marcado al agendar y quien agenda lo puede quitar (ADR 0263).
+     * cancelación). Sale marcado al agendar y quien agenda lo puede quitar (ADR 0264).
      */
     notifyClient: boolean("notify_client").notNull().default(false),
     createdAt: createdAt(),

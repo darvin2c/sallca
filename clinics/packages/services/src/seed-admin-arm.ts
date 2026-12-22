@@ -201,7 +201,7 @@ async function seedGuideContact(tx: Db, clock: Clock): Promise<boolean> {
 
 interface ProspectSpec {
   name: string
-  /** La app: cualquiera de Sallca (ADR 0263). */
+  /** La app: cualquiera de Sallca (ADR 0264). */
   product: string
   origin: SaasClientOrigin
   originDetail?: string
@@ -402,7 +402,7 @@ const GOAL_WORDS: Record<string, string> = {
     "queda un paso de tu lado para terminar de poner en marcha tu cuenta. ¿Te ayudo?",
 }
 
-/** Una app de Sallca que no vive en este repositorio, para la demo (ADR 0263). */
+/** Una app de Sallca que no vive en este repositorio, para la demo (ADR 0264). */
 const OTHER_APP = { key: "vetia", name: "vetIA" }
 
 /** El nombre de cada app en los borradores de la demo. */
@@ -1362,7 +1362,7 @@ async function seedStaffSchedules(tx: Db, clock: Clock, sonrisa: Seeded): Promis
 }
 
 /**
- * La Agenda (ADR 0263): Ada presenta una app de fuera de este repositorio, con el aviso al cliente
+ * La Agenda (ADR 0264): Ada presenta una app de fuera de este repositorio, con el aviso al cliente
  * puesto; y Paola, la partner, tiene su horario y su sala y agendó a una tienda suya. Una sola vez:
  * se reconocen por el correo de su persona. Devuelve cuántos clientes nuevos dejó.
  */

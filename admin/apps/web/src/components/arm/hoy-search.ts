@@ -30,13 +30,13 @@ export function todaySearchOf(search: Record<string, unknown>): TodaySearch {
   }
 }
 
-/** Cuántos meses mira el embudo; 6 es el de siempre (`FUNNEL_DEFAULT_MONTHS`). */
+/** Cuántos meses mira Ventas; 6 es el de siempre (`FUNNEL_DEFAULT_MONTHS`). */
 export const REPORT_MONTHS = [3, 6, 12, 24] as const
 export type ReportMonths = (typeof REPORT_MONTHS)[number]
 export const DEFAULT_REPORT_MONTHS: ReportMonths = 6
 
 export interface ReportsSearch {
-  /** Sin valor: «Embudo». */
+  /** Sin valor: «Ventas». */
   pestana?: "alta" | "ingresos" | "prevision" | undefined
   /** Sin valor: 6 meses. */
   meses?: Exclude<ReportMonths, 6> | undefined

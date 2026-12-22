@@ -142,7 +142,7 @@ const POSSIBLE_CARGA_REMIND_DAYS = 7
 const POSSIBLE_CARGA_URGENT_DAYS = 25
 /** Una posible carga vence a los 30 días de llegar; la que ya los pasó, en estos días. */
 const POSSIBLE_CARGA_LATE_DAYS = 7
-/** Lo que espera un sí se decide en Hoy, una fila por cliente (ADR 0263): salen todos. */
+/** Lo que espera un sí se decide en Hoy, una fila por cliente (ADR 0264): salen todos. */
 const READY_ON_TODAY = 100
 /**
  * Con quién lee Kairós las filas de prospectos de Inicio (`waitlistHomeRows`):

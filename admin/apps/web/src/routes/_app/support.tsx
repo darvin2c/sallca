@@ -1,5 +1,5 @@
 /**
- * Soporte (ADR 0263): los casos de los clientes, cómo le va a Ariadna y los usuarios que no pueden
+ * Soporte (ADR 0264): los casos de los clientes, cómo le va a Ariadna y los usuarios que no pueden
  * entrar. Un partner ve solo los casos de los suyos.
  */
 import { PageHeader, PageShell, ViewTabs } from "@shared/ui-patterns"

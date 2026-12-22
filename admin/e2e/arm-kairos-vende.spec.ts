@@ -26,10 +26,11 @@ import {
   saasTask,
 } from "@clinics/db/schema/admin-arm"
 import { adminStaff } from "@clinics/db/schema/admin-core"
+import { user as authUser } from "@clinics/db/schema/auth"
 import { saasPlan } from "@clinics/db/schema/saas-billing"
 import type { Page } from "@playwright/test"
 import { and, asc, eq } from "drizzle-orm"
-import { ADMIN, enterAdmin, surface } from "../../clinics/e2e/admin"
+import { ADMIN, enterAdmin, surface, waitingRow } from "../../clinics/e2e/admin"
 import { API } from "../../clinics/e2e/env"
 import { api, expect, test } from "../../clinics/e2e/fixtures"
 
@@ -157,9 +158,22 @@ test("Kairós vende: horario y sala en Equipo, el interruptor, responde y agenda
     // --- Equipo: su horario para presentaciones (todos los días, 9 a 13) y su sala ---------
     await page.goto(`${ADMIN}/team`)
     await expect(page.getByRole("heading", { level: 1, name: "Equipo" })).toBeVisible()
-    const me = page.getByRole("listitem").filter({ hasText: user.email })
-    await expect(me).toContainText("Sin horario para presentaciones: Kairós no le agenda")
-    await me.getByRole("button", { name: "Horario y sala" }).click()
+    // La base es de todos los recorridos: la fila propia se reconoce por su correo, al abrirla.
+    const [mineRow] = await fixtureDb
+      .update(authUser)
+      .set({ name: `Ana Vende ${tag}` })
+      .where(eq(authUser.id, user.id))
+      .returning({ name: authUser.name })
+    const myName = mineRow?.name ?? ""
+    await page.reload()
+    const me = page.getByRole("listitem").filter({ hasText: myName })
+    const openSchedule = async () => {
+      await me.getByRole("button").click()
+      await expect(surface(page, myName)).toContainText(user.email)
+      await surface(page, myName).getByRole("button", { name: "Horario, sala y ausencias" }).click()
+    }
+    await expect(me).toContainText("Sin horario para presentaciones")
+    await openSchedule()
     const panel = surface(page, "Tu horario y tu sala")
     await expect(panel).toBeVisible()
     for (const day of ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"])
@@ -167,7 +181,7 @@ test("Kairós vende: horario y sala en Equipo, el interruptor, responde y agenda
     await panel.getByLabel("Enlace de la sala (opcional)").fill(room)
     await shot(page, "equipo-horario-1366")
     await panel.getByRole("button", { name: "Guardar horario y sala" }).click()
-    await expect(page.getByText("Guardado: Kairós ofrece presentaciones")).toBeVisible()
+    await expect(page.getByText("Guardado: la Agenda ya usa este horario")).toBeVisible()
     await expect(me).toContainText("Presenta: Lun a dom, 9:00 a 13:00")
     await expect(me).toContainText("Con su sala de videollamada")
     const saved = await api<{ data: { meetingUrl: string | null; hours: unknown[] } }>(
@@ -179,12 +193,12 @@ test("Kairós vende: horario y sala en Equipo, el interruptor, responde y agenda
     expect(saved.body.data.meetingUrl).toBe(room)
     expect(saved.body.data.hours).toHaveLength(7)
 
-    // --- Kairós: «Kairós responde solo en los chats», solo Administración ------------------
+    // --- Kairós, nuestro vendedor: su interruptor, solo Administración ----------------------
     await page.goto(`${ADMIN}/kairos`)
-    const sells = page.getByRole("switch", { name: "Kairós responde solo en los chats" })
+    const sells = page.getByRole("switch", { name: /^Nuestro vendedor/ })
     await expect(sells).not.toBeChecked()
     await expect(
-      page.getByText("Nunca ofrece descuentos. Se prende después de medirlo."),
+      page.getByText("espera a una persona. Se prende después de medirlo.", { exact: false }),
     ).toBeVisible()
     await sells.click()
     await expect(page.getByText("Kairós responde solo en los chats de quien")).toBeVisible()
@@ -280,17 +294,15 @@ Turnos de Kairós: ${JSON.stringify(turns)}`)
       .click()
     const chat = surface(page, /^WhatsApp con /)
     await expect(chat).toBeVisible()
-    await expect(chat).toContainText("Kairós atiende esta conversación")
+    await expect(chat).toContainText("La atiende Kairós.")
     const kairosRow = chat.getByRole("listitem").filter({ hasText: "Hola, soy Kairós" })
     await expect(kairosRow).toContainText(/Kairós · \d\d:\d\d · Salió/)
     await expect(chat.getByRole("listitem").filter({ hasText: room })).toBeVisible()
-    // Se puede escribir a mano igual: al enviar, quien escribe la atiende y Kairós se pausa.
-    await expect(chat).toContainText("Si envías tú, lo atiendes tú y Kairós deja de responder")
-    await expect(chat.getByRole("textbox", { name: "Respuesta", exact: true })).toBeVisible()
+    // Mientras la atiende no se escribe encima: primero se le pide.
+    await expect(chat.getByRole("textbox", { name: "Respuesta", exact: true })).toHaveCount(0)
     await shot(page, "conversacion-kairos-1366")
     await chat.getByRole("button", { name: "Lo atiendo yo" }).click()
     await expect(page.getByText("Lo atiendes tú: Kairós no responde solo")).toBeVisible()
-    await expect(chat).toContainText("Kairós está en pausa aquí")
     await expect(chat.getByRole("button", { name: "Devolver a Kairós" })).toBeVisible()
     await expect(chat.getByRole("textbox", { name: "Respuesta", exact: true })).toBeVisible()
     await shot(page, "conversacion-lo-atiendo-yo-1366")
@@ -298,6 +310,12 @@ Turnos de Kairós: ${JSON.stringify(turns)}`)
     // La pasada de Kairós corre cada 15 s tras 20 s de calma: un minuto basta para ver que no respondió.
     await page.waitForTimeout(60_000)
     expect(await kairosSaid(), "con «Lo atiendo yo», Kairós no responde").toHaveLength(4)
+
+    // --- La Agenda: la que agendó Kairós está a la vista, y se abre con quién presenta -------
+    await page.goto(`${ADMIN}/kairos`)
+    await page.getByRole("listitem").filter({ hasText: clinic }).getByRole("button").first().click()
+    await expect(surface(page, clinic)).toContainText("Kairós")
+    await shot(page, "kairos-consiguio-1366")
 
     // --- La presentación en la Venta: con quién, a qué hora y la sala -----------------------
     await page.goto(`${ADMIN}/clients/${clientId}?tab=venta`)
@@ -311,7 +329,7 @@ Turnos de Kairós: ${JSON.stringify(turns)}`)
     await enterAdmin(support.page, support.user.password)
     await support.page.goto(`${ADMIN}/kairos`)
     await expect(support.page.getByRole("heading", { level: 1 })).toBeVisible()
-    await expect(support.page.getByRole("switch", { name: /Kairós responde solo/ })).toHaveCount(0)
+    await expect(support.page.getByRole("switch", { name: /^Nuestro vendedor/ })).toHaveCount(0)
     const denied = await api(support.page, "PUT", "/api/admin/kairos/sells", undefined, {
       enabled: false,
     })
@@ -326,17 +344,16 @@ Turnos de Kairós: ${JSON.stringify(turns)}`)
     expect(notTheirs.status).toBe(403)
     // Lo suyo sí, desde Equipo: su horario a las mismas horas, para poder tomar la presentación.
     await support.page.goto(`${ADMIN}/team`)
-    await expect(support.page.getByText("Tus presentaciones")).toBeVisible()
-    await support.page.getByRole("button", { name: "Horario y sala" }).click()
+    await support.page.getByRole("listitem").filter({ hasText: "horario" }).getByRole("button").click()
     const mine = surface(support.page, "Tu horario y tu sala")
     for (const day of ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"])
       await mine.getByRole("button", { name: `Agregar una franja el ${day}` }).click()
     await mine.getByRole("button", { name: "Guardar horario y sala" }).click()
-    await expect(support.page.getByText("Guardado: Kairós ofrece presentaciones")).toBeVisible()
+    await expect(support.page.getByText("Guardado: la Agenda ya usa este horario")).toBeVisible()
 
     // --- Ausencias: una de días completos desde la pantalla (mañana, lo que viene puesto) ---
     await page.goto(`${ADMIN}/team`)
-    await me.getByRole("button", { name: "Horario y sala" }).click()
+    await openSchedule()
     await expect(panel).toBeVisible()
     await panel.getByRole("button", { name: "Agregar ausencia" }).click()
     const add = surface(page, "Agregar ausencia")
@@ -365,12 +382,18 @@ Turnos de Kairós: ${JSON.stringify(turns)}`)
     expect(absence.status).toBe(201)
     expect(absence.body.data.conflicts).toHaveLength(1)
 
-    await page.goto(`${ADMIN}/`)
+    // La Agenda la marca, y en Hoy espera el sí de una persona: se lee antes de decidir.
     const clash = page
       .getByRole("listitem")
       .filter({ hasText: /presentaci(ón|ones) de .+ ca(e|en) en su ausencia/ })
-      .filter({ hasText: clinic })
-    await expect(clash).toBeVisible()
+      .filter({ has: page.getByRole("button", { name: "Pedir otra hora" }) })
+    const openClash = async () => {
+      await page.goto(`${ADMIN}/?ver=kairos`)
+      await (await waitingRow(page, "en su ausencia")).getByRole("button", { name: "Revisar" }).first().click()
+      await expect(clash).toBeVisible()
+      await expect(clash).toContainText(clinic)
+    }
+    await openClash()
     const passTo = clash.getByRole("button", { name: /^Pasar a / })
     await expect(passTo).toBeVisible()
     await expect(clash.getByRole("button", { name: "Pedir otra hora" })).toBeVisible()
@@ -384,7 +407,7 @@ Turnos de Kairós: ${JSON.stringify(turns)}`)
     await shot(page, "hoy-ausencia-390")
     await page.goto(`${ADMIN}/team`)
     await expectNoSideScroll(page, "Equipo")
-    await me.getByRole("button", { name: "Horario y sala" }).click()
+    await openSchedule()
     await expect(panel).toBeVisible()
     await expectNoSideScroll(page, "Horario y sala")
     await shot(page, "equipo-horario-390")
@@ -403,7 +426,7 @@ Turnos de Kairós: ${JSON.stringify(turns)}`)
 
     // «Pasar a…» la cambia de persona: deja de chocar y sale de Hoy.
     await page.setViewportSize({ width: 1366, height: 900 })
-    await page.goto(`${ADMIN}/`)
+    await openClash()
     await clash.getByRole("button", { name: /^Pasar a / }).click()
     await expect(page.getByText(/^Pasó a /)).toBeVisible()
     const [moved] = await fixtureDb

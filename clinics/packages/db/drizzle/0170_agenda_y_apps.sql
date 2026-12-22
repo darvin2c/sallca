@@ -20,7 +20,7 @@ ALTER TABLE "admin"."saas_task" ADD COLUMN "notify_client" boolean DEFAULT false
 ALTER TABLE "admin"."saas_seller" ADD COLUMN "meeting_url" text;--> statement-breakpoint
 ALTER TABLE "admin"."saas_app" ADD CONSTRAINT "saas_app_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "auth"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "saas_app_name_uidx" ON "admin"."saas_app" USING btree (lower("name"));--> statement-breakpoint
--- Las apps que ya se venden, antes de las claves foráneas que las piden (ADR 0263).
+-- Las apps que ya se venden, antes de las claves foráneas que las piden (ADR 0264).
 INSERT INTO "admin"."saas_app" ("key", "name") VALUES
 	('dental', 'odentIA'), ('medical', 'latidIA'), ('optical', 'vistIA'), ('gestoria', 'gestorIA');--> statement-breakpoint
 ALTER TABLE "admin"."saas_ad" ADD CONSTRAINT "saas_ad_product_saas_app_key_fk" FOREIGN KEY ("product") REFERENCES "admin"."saas_app"("key") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
