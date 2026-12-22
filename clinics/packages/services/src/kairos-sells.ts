@@ -1133,7 +1133,23 @@ export function dayBeforeNine(at: Date): Date {
   return new Date(`${limaDate(before)}T09:00:00-05:00`)
 }
 
-const firstWord = (name: string | null | undefined) => (name ?? "").trim().split(/\s+/)[0] || ""
+/** El nombre para saludar. Solo si es una palabra: lo que se escribió ahí viaja en un mensaje nuestro. */
+const firstWord = (name: string | null | undefined) =>
+  /^[\p{L}\p{M}'’-]{1,40}\.?(?=\s|$)/u.exec((name ?? "").trim())?.[0] ?? ""
+/** Un negocio que se llama como un enlace no viaja en la plantilla. */
+const withoutLink = (name: string) => (/[\p{L}\d]\.\p{L}{2,}|:\/\/|[[\]]/u.test(name) ? "equipo" : name)
+
+/** Lo que lleva la plantilla `recordatorio_presentacion`: a quién, cuándo y por dónde entra. */
+export const presentationTemplateParams = (facts: {
+  contactName: string | null
+  clientName: string
+  startsAt: Date
+  presenter: { name: string; meetingUrl: string | null }
+}): string[] => [
+  firstWord(facts.contactName) || withoutLink(facts.clientName),
+  `${presentationWhenWords(facts.startsAt)} (hora de Lima)`,
+  facts.presenter.meetingUrl ?? `la sala que te comparte ${facts.presenter.name}`,
+]
 
 type NoticeTask = {
   id: string
@@ -1261,8 +1277,12 @@ export async function kairosPresentationNotices(tx: Db, now = new Date()): Promi
         startsAt: dueAt,
         presenter,
       })
-    const room = presenter.meetingUrl ?? `la sala que te comparte ${presenter.name}`
-    const params = [firstWord(contact?.name) || task.client_name, `${when} (hora de Lima)`, room]
+    const params = presentationTemplateParams({
+      contactName: contact?.name ?? null,
+      clientName: task.client_name,
+      startsAt: dueAt,
+      presenter,
+    })
     const add = async (
       kind: KairosNoticeKind,
       key: string,

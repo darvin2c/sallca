@@ -51,8 +51,10 @@ import { clockMinutesIn, webAddressesIn } from "./verify.js"
 /** Lo que Kairós sabe de un cliente para escribir: nada de pacientes ni de cobros. */
 export interface KairosClientFacts {
   name: string
-  /** La app del cliente (`saas_app`): una que no está en `PRODUCT_LINE` va a nombre del Grupo Sallca. */
+  /** La app del cliente (`saas_app`). */
   product: string
+  /** Su nombre («vetIA»), para la que no está en `PRODUCT_LINE`. */
+  appName?: string | null
   city?: string | null
   /** Los valores de la solicitud: «1», «2-3», «4-9», «10+». */
   professionals?: string | null
@@ -170,8 +172,9 @@ const PRODUCT_LINE: Record<string, { name: string; forWhom: string }> = {
   optical: { name: "vistIA", forWhom: "ópticas" },
   gestoria: { name: "gestorIA", forWhom: "tiendas que venden por WhatsApp" },
 }
-const lineOf = (product: string) =>
-  PRODUCT_LINE[product] ?? { name: "Grupo Sallca", forWhom: "negocios" }
+type ClientApp = Pick<KairosClientFacts, "product" | "appName">
+const lineOf = (app: ClientApp) =>
+  PRODUCT_LINE[app.product] ?? { name: app.appName || "Grupo Sallca", forWhom: "negocios" }
 /** Una tienda de gestorIA o un cliente de otra app no es una clínica: el modelo repite la palabra. */
 const kindOf = (product: string) =>
   ["dental", "medical", "optical"].includes(product) ? "Clínica" : "Negocio"
@@ -206,17 +209,17 @@ export const KAIROS_GOALS: Record<
   primera_respuesta: {
     instruction:
       "Primera respuesta a quien dejó su solicitud en la web: agradece, confirma que la recibimos y propón una conversación corta para conocer cómo trabaja y mostrarle el producto.",
-    subject: (c) => `Tu solicitud de ${lineOf(c.product).name}`,
+    subject: (c) => `Tu solicitud de ${lineOf(c).name}`,
     line: (c) =>
-      `Gracias por dejar tu solicitud para conocer ${lineOf(c.product).name}. La recibimos y nos gustaría saber cómo trabaja ${c.name} para mostrarte lo que te sirve.`,
+      `Gracias por dejar tu solicitud para conocer ${lineOf(c).name}. La recibimos y nos gustaría saber cómo trabaja ${c.name} para mostrarte lo que te sirve.`,
     close: "¿Qué día te acomoda para conversar unos minutos?",
   },
   recordar_invitacion: {
     instruction:
       "Recuerda que tiene una invitación para abrir su cuenta que vence pronto o ya venció, y ofrece ayuda para entrar.",
-    subject: (c) => `Tu invitación a ${lineOf(c.product).name}`,
+    subject: (c) => `Tu invitación a ${lineOf(c).name}`,
     line: (c) =>
-      `Te escribo porque tu invitación para abrir la cuenta de ${c.name} en ${lineOf(c.product).name} vence pronto.`,
+      `Te escribo porque tu invitación para abrir la cuenta de ${c.name} en ${lineOf(c).name} vence pronto.`,
     close: "Si algo no te funciona al entrar, dime y lo vemos juntos.",
   },
   recordar_propuesta: {
@@ -240,23 +243,23 @@ export const KAIROS_GOALS: Record<
       "Recuerda que esperamos sus archivos para cargar sus datos y ofrece ayuda. No pidas datos de pacientes en este mensaje: solo recuerda el envío por el medio que ya le indicamos.",
     subject: () => "Los archivos para tu carga",
     line: (c) =>
-      `Te escribo para recordarte que esperamos los archivos para cargar los datos de ${c.name} en ${lineOf(c.product).name}.`,
+      `Te escribo para recordarte que esperamos los archivos para cargar los datos de ${c.name} en ${lineOf(c).name}.`,
     close: "Si tienes dudas sobre qué enviar, dime y te ayudo.",
   },
   recordar_equipo: {
     instruction:
       "Recuerda que parte de su equipo aún no acepta su invitación a la cuenta y ofrece ayuda.",
-    subject: (c) => `Las invitaciones de tu equipo en ${lineOf(c.product).name}`,
+    subject: (c) => `Las invitaciones de tu equipo en ${lineOf(c).name}`,
     line: (c) =>
-      `Te escribo porque parte de tu equipo aún no acepta su invitación a ${lineOf(c.product).name}.`,
+      `Te escribo porque parte de tu equipo aún no acepta su invitación a ${lineOf(c).name}.`,
     close: "Si alguien no encuentra el correo, dime y lo vemos.",
   },
   recordar_propietaria: {
     instruction:
       "Recuerda a la propietaria que su invitación para entrar a su cuenta está esperando y ofrece ayuda para entrar. No hables de precios.",
-    subject: (c) => `Tu invitación a ${lineOf(c.product).name}`,
+    subject: (c) => `Tu invitación a ${lineOf(c).name}`,
     line: (c) =>
-      `Te escribo porque tu invitación para entrar a la cuenta de ${c.name} en ${lineOf(c.product).name} sigue esperando.`,
+      `Te escribo porque tu invitación para entrar a la cuenta de ${c.name} en ${lineOf(c).name} sigue esperando.`,
     close: "Si el correo no te llegó o algo no funciona al entrar, dime y lo vemos juntos.",
   },
   pedir_archivos_otra_vez: {
@@ -270,15 +273,15 @@ export const KAIROS_GOALS: Record<
   alta_sin_avanzar: {
     instruction:
       "El alta de su cuenta no avanza hace días: recuerda con amabilidad el paso que le toca a la clínica (está en los datos) y ofrece ayuda. Sin presionar y sin hablar de precios.",
-    subject: (c) => `Tu cuenta de ${lineOf(c.product).name}`,
+    subject: (c) => `Tu cuenta de ${lineOf(c).name}`,
     line: (c) =>
-      `Te escribo para ver cómo va la puesta en marcha de ${c.name} en ${lineOf(c.product).name}: queda un paso de tu lado.`,
+      `Te escribo para ver cómo va la puesta en marcha de ${c.name} en ${lineOf(c).name}: queda un paso de tu lado.`,
     close: "Si algo te frena, dime y lo vemos juntos.",
   },
 }
 
 function clientLines(client: KairosClientFacts): string[] {
-  const line = lineOf(client.product)
+  const line = lineOf(client)
   return [
     `${kindOf(client.product)}: ${client.name}`,
     `Producto: ${line.name} (para ${line.forWhom})`,
@@ -296,9 +299,9 @@ function clientLines(client: KairosClientFacts): string[] {
  * («Ada Torres, odentIA»), como la plantilla de la semilla. Sin la marca, la
  * clínica recibía solo un nombre (medición del 12 nov, 12 de 12 borradores).
  */
-function kairosSignature(senderName: string, product: KairosClientFacts["product"]): string {
+function kairosSignature(senderName: string, app: ClientApp): string {
   const name = senderName.trim()
-  const brand = lineOf(product).name
+  const brand = lineOf(app).name
   return name.includes(brand) ? name : `${name}, ${brand}`
 }
 
@@ -306,14 +309,14 @@ function kairosSignature(senderName: string, product: KairosClientFacts["product
  * El cuerpo termina con la firma: si el modelo puso solo el nombre en la
  * última línea, se completa; si no firmó, se agrega.
  */
-function signed(body: string, senderName: string, product: KairosClientFacts["product"]): string {
-  const signature = kairosSignature(senderName, product)
+function signed(body: string, senderName: string, app: ClientApp): string {
+  const signature = kairosSignature(senderName, app)
   const name = senderName.trim()
   const lines = body.trimEnd().split("\n")
   const last = lines.at(-1)?.trim() ?? ""
   // Ya firmó con el nombre y la marca, en una línea o en dos.
   const tail = lines.slice(-2).join(" ")
-  if (tail.includes(name) && tail.includes(lineOf(product).name)) return body.trimEnd()
+  if (tail.includes(name) && tail.includes(lineOf(app).name)) return body.trimEnd()
   if (last === name) return [...lines.slice(0, -1), signature].join("\n")
   return `${body.trimEnd()}\n\n${signature}`
 }
@@ -1054,7 +1057,7 @@ export function createKairosWriter(deps: KairosWriterDeps): KairosWriter {
     drafter: "modelo",
     async draftMessage(input) {
       const goal = KAIROS_GOALS[input.goal]?.instruction ?? input.goal
-      const signature = kairosSignature(input.senderName, input.client.product)
+      const signature = kairosSignature(input.senderName, input.client)
       const human = [
         `Canal: ${input.channel === "correo" ? "correo" : "WhatsApp"}`,
         `Para qué: ${goal}`,
@@ -1066,17 +1069,17 @@ export function createKairosWriter(deps: KairosWriterDeps): KairosWriter {
         `Hechos:\n${factLines(input.facts)}`,
       ].join("\n")
       const draft = readDraft(await write("borrador", DRAFT_SYSTEM, human), input.channel)
-      return { ...draft, body: signed(draft.body, input.senderName, input.client.product) }
+      return { ...draft, body: signed(draft.body, input.senderName, input.client) }
     },
 
     async draftReply(input) {
-      const line = PRODUCT_LINE[input.product]
+      const line = lineOf(input)
       const human = [
         ...(input.client
           ? clientLines(input.client)
           : [
               `Producto: ${line.name} (para ${line.forWhom})`,
-              "Aún no sabemos de qué clínica es: no lo supongas.",
+              `Aún no sabemos de qué ${kindOf(input.product).toLowerCase()} es: no lo supongas.`,
             ]),
         `Le escribió a: ${input.mailbox}`,
         `Quien escribe: ${input.from.name ? `${input.from.name} <${input.from.address}>` : input.from.address}`,
@@ -1538,7 +1541,7 @@ export const fakeKairosWriter: KairosWriter = {
   },
   async draftMessage(input) {
     const goal = KAIROS_GOALS[input.goal]
-    const product = lineOf(input.client.product).name
+    const product = lineOf(input.client).name
     const hello = input.contact
       ? `Hola, ${firstName(input.contact.name)}:`
       : `Hola, equipo de ${input.client.name}:`
@@ -1546,7 +1549,7 @@ export const fakeKairosWriter: KairosWriter = {
       ? goal.line(input.client)
       : `Te escribo sobre ${product} para ${input.client.name}.`
     const close = goal?.close ?? "¿Lo conversamos?"
-    const body = [hello, line, close, kairosSignature(input.senderName, input.client.product)].join(
+    const body = [hello, line, close, kairosSignature(input.senderName, input.client)].join(
       input.channel === "correo" ? "\n\n" : "\n",
     )
     if (input.channel === "whatsapp") return { body }
@@ -1584,7 +1587,7 @@ export const fakeKairosWriter: KairosWriter = {
   },
 
   async presentationScript(input) {
-    const product = lineOf(input.client.product).name
+    const product = lineOf(input.client).name
     const known = input.facts.slice(0, 5).map((fact) => `- ${fact}`)
     const questions = missingOf(input.client).map((item) => `- ${item}`)
     const script = [

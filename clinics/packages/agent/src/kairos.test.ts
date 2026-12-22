@@ -1022,6 +1022,13 @@ describe("Lo que hay que saber: de quién es cada hecho", () => {
     )
   })
 
+  it("una app de fuera del repositorio va con su nombre, y su cliente no es una clínica", async () => {
+    const outside = { ...client, name: "Huellas (ficticia)", product: "vetia", appName: "vetIA" }
+    const { script } = await fakeKairosWriter.presentationScript({ client: outside, facts: [] })
+    expect(script).toContain("Presentación de vetIA para Huellas (ficticia)")
+    expect(summaryHuman({ client: outside, facts: [] })).toContain("Negocio: Huellas (ficticia)\nProducto: vetIA")
+  })
+
   it("el prompt del resumen dice las tres clases y el turno lleva los hechos numerados", () => {
     expect(SUMMARY_SYSTEM).toContain(SUMMARY_FACT_KINDS)
     expect(SUMMARY_FACT_KINDS).toContain("nunca lo cuentes como un hecho de ella")

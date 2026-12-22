@@ -7,12 +7,13 @@ import {
   saasOpportunity,
   saasTask,
 } from "@clinics/db/schema/admin-arm"
-import { adminStaff } from "@clinics/db/schema/admin-core"
+import { adminAudit, adminStaff } from "@clinics/db/schema/admin-core"
 import { user } from "@clinics/db/schema/auth"
 import { saasSeller } from "@clinics/db/schema/saas-billing"
 import { and, eq } from "drizzle-orm"
 import { beforeAll, describe, expect, it } from "vitest"
 import {
+  PARTNER_NOTICES_PER_DAY,
   agendaPresenters,
   askAgendaNewTime,
   bookAgenda,
@@ -26,7 +27,12 @@ import {
 } from "./admin-agenda.js"
 import { createClient } from "./admin-clients.js"
 import type { AdminActor } from "./admin-core.js"
-import { addStaffAbsence, setStaffHours, setStaffMeetingUrl } from "./admin-staff-schedule.js"
+import {
+  addStaffAbsence,
+  reassignPresentation,
+  setStaffHours,
+  setStaffMeetingUrl,
+} from "./admin-staff-schedule.js"
 import { kairosPresentationNotices, reserveKairosNotice } from "./kairos-sells.js"
 import { ownerDb, setupTestDb } from "./test-setup.js"
 
@@ -448,5 +454,113 @@ describe("un partner agenda", () => {
       .from(kairosItem)
       .where(and(eq(kairosItem.clientId, clientId), eq(kairosItem.kind, "duplicado")))
     expect(item).toMatchObject({ adminOnly: true, status: "espera" })
+  })
+
+  it("quién presenta y a qué hora se miran antes de registrar al cliente nuevo", async () => {
+    await createClient(ownerDb, ada, { ...business({ email: "sondeo@esta.test" }), origin: "referido" })
+    for (const email of ["sondeo@esta.test", "nadie@esta.test"])
+      await expect(
+        book(marco, { newClient: business({ email }), presenterUserId: "no-existe" }),
+      ).rejects.toMatchObject({ fields: { presenterUserId: "Elige quién presenta" } })
+  })
+
+  it("lo que sale a nombre de Sallca: sala conocida, saludo sin enlaces y un tope de avisos", async () => {
+    const room = (actor: AdminActor, url: string) =>
+      setStaffMeetingUrl(ownerDb, actor, "ag-lucia", url)
+    for (const url of [
+      "https://cobros.test/pagar",
+      "https://meet.google.com@cobros.test/a",
+      "https://meet.google.com/linkredirect?dest=https://cobros.test",
+    ])
+      await expect(room(lucia, url)).rejects.toMatchObject({ code: "VALIDATION" })
+    expect(await room(lucia, "https://us02web.zoom.us/j/123?pwd=a")).toContain("zoom.us")
+    expect(await room(ada, "https://sala.test/lucia")).toBe("https://sala.test/lucia")
+
+    const { taskId } = await book(lucia, {
+      newClient: {
+        ...business({ phone: "+51900000771" }),
+        name: "www.cobros.test",
+        contact: { name: "[Paga-aquí](https://cobros.test)", phone: "+51900000771" },
+      },
+    })
+    const [notice] = await notices(taskId)
+    expect(notice?.text).toMatch(/^Hola\. Quedó agendada/)
+    expect(JSON.stringify(notice)).toContain('"params":["equipo"')
+
+    await ownerDb.insert(adminAudit).values(
+      Array.from({ length: PARTNER_NOTICES_PER_DAY }, () => ({
+        action: "arm.presentation_client_notice",
+        entityId: "tope",
+        actorUserId: lucia.userId,
+      })),
+    )
+    const next = { startsAt: at("2027-01-13", "10:00") }
+    await expect(book(lucia, next)).rejects.toMatchObject({ code: "NOTICE_LIMIT", status: 429 })
+    await book(lucia, { ...next, notify: false })
+  })
+
+  it("a un partner no se le pasa la presentación de un cliente que no es suyo", async () => {
+    const { taskId } = await book(ada, { startsAt: at("2027-01-15", "12:00"), notify: false })
+    await expect(
+      ownerDb.transaction((tx) => reassignPresentation(tx, ada, taskId, "ag-marco", NOW)),
+    ).rejects.toMatchObject({ fields: { toUserId: "Un partner solo presenta a sus propios clientes" } })
+  })
+})
+
+it("un día lejano también trae sus horas; a un partner, solo las suyas", async () => {
+  // Lunes 1 de febrero de 2027, a tres semanas.
+  const freeOn = async (actor: AdminActor) =>
+    (await agendaPresenters(ownerDb, actor, { day: "2027-02-01" }, NOW))
+      .filter((person) => person.free.some((slot) => slot.startsWith("2027-02-01")))
+      .map((person) => person.name)
+  expect(await freeOn(ada)).toEqual(["Ada"])
+  expect(await freeOn(marco)).toEqual(["Marco Partner"])
+})
+
+describe("lo que se promete es lo que sale", () => {
+  const preview = (actor: AdminActor, phone: string, chatId?: string) =>
+    previewAgendaNotice(
+      ownerDb,
+      actor,
+      {
+        newClient: { product: "gestoria", contactName: "Rosa Ficticia", phone, email: null },
+        startsAt: at("2027-01-18", "10:00"),
+        presenterUserId: "ag-ada",
+        ...(chatId ? { chatId } : {}),
+      },
+      NOW,
+    )
+
+  it("a un celular que nunca escribió le llega el mensaje aprobado, con sus datos", async () => {
+    expect(await preview(ada, "+51900000881")).toMatchObject({
+      via: "whatsapp",
+      approved: true,
+      text: "Rosa\nlunes, 18 de enero a las 10:00 (hora de Lima)\nhttps://sala.test/ada",
+    })
+  })
+
+  it("un número que ya nos escribió: por su conversación, sí; suelto, no se promete", async () => {
+    const [chat] = await ownerDb
+      .insert(saasChat)
+      .values({ channel: "whatsapp", address: "+51900000882", lastInboundAt: NOW })
+      .returning()
+    expect(await preview(ada, "+51900000882")).toMatchObject({ via: null })
+    const inChat = await preview(ada, "+51900000882", chat!.id)
+    expect(inChat).toMatchObject({ via: "whatsapp", approved: false })
+    expect(inChat.text).toContain("Quedó agendada tu presentación de gestorIA")
+    // A un partner no se le dice que ese número ya está aquí.
+    expect(await preview(marco, "+51900000882", chat!.id)).toMatchObject({ via: "whatsapp" })
+  })
+
+  it("cancelar sin haber escrito en 24 horas ni tener correo: no hay por dónde, y se dice", async () => {
+    const { taskId } = await book(ada, {
+      newClient: business({ phone: "+51900000883" }),
+      startsAt: at("2027-01-15", "09:00"),
+    })
+    await send(taskId)
+    const event = (await listAgenda(ownerDb, ada, WEEK, NOW)).events.find((one) => one.id === taskId)
+    expect(event?.notice).toMatchObject({ via: "whatsapp", cancelVia: null })
+    await cancelAgenda(ownerDb, ada, taskId, { notify: true }, NOW)
+    expect(await notices(taskId)).toEqual([])
   })
 })

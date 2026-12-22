@@ -26,7 +26,8 @@ repositorio. El menú tenía catorce entradas y varias mostraban lo mismo.
   ver el aviso.
 - **El cliente sabe con quién, cuándo y por dónde.** El aviso viene marcado y se puede desmarcar en
   cada presentación. Lo manda el worker una vez, y la pantalla dice lo que de verdad salió. Sin sala,
-  el mensaje dice que quien presenta mandará el enlace antes de empezar.
+  el mensaje dice que quien presenta mandará el enlace antes de empezar. Si WhatsApp solo deja salir
+  la plantilla aprobada, antes de agendar se ven los datos que lleva, no el texto libre.
 - **El partner agenda consigo o con alguien de Sallca**: de esa persona ve horas libres, nunca a quién
   atiende. Si el negocio ya está en Sallca no se duplica: se le dice que ya lo atienden y que escriba
   a Administración, sin ningún dato del otro. Sigue sin ser personal: sus rutas van aparte

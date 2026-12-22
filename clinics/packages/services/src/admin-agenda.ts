@@ -28,7 +28,7 @@ import {
 import { saasDemo } from "@clinics/db/schema/admin-demos"
 import { user } from "@clinics/db/schema/auth"
 import { saasSellerCommission } from "@clinics/db/schema/saas-billing"
-import { and, asc, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm"
 import {
   type ClientList,
   type ClientListFilter,
@@ -39,7 +39,7 @@ import {
   seesTask,
 } from "./admin-clients.js"
 import { type AdminActor, writeAdminAudit } from "./admin-core.js"
-import { assignChat } from "./admin-inbound-chat.js"
+import { assignChat, chatFreeWindow } from "./admin-inbound-chat.js"
 import { assignInboundEmail } from "./admin-inbound-email.js"
 import {
   lockPresenter,
@@ -62,12 +62,14 @@ import {
   slotTaken,
   tellPresenter,
 } from "./admin-staff-schedule.js"
+import { isMailApp } from "./admin-staff-mail.js"
 import { invalidField, notFound, ServiceError } from "./errors.js"
 import {
   CLIENT_NOTICE_ACTION,
   dayBeforeNine,
   noticeRoute,
   presentationNoticeText,
+  presentationTemplateParams,
 } from "./kairos-sells.js"
 import { limaDate } from "./peru-business-days.js"
 import {
@@ -130,6 +132,8 @@ export interface AgendaEvent {
     } | null
     /** Por dónde se le avisaría ahora; nulo si no hay WhatsApp ni correo. */
     via: AgendaRoute | null
+    /** Por dónde se le diría que se cancela, si ya sabía de ella. */
+    cancelVia: AgendaRoute | null
   }
 }
 
@@ -194,7 +198,12 @@ async function partnerUserOf(tx: Db, sellerId: string): Promise<string | null> {
 export async function agendaPresenters(
   tx: Db,
   actor: AdminActor,
-  query: { clientId?: string | null; exceptTaskId?: string | null } = {},
+  query: {
+    clientId?: string | null
+    exceptTaskId?: string | null
+    /** Un día más allá de los próximos catorce: sus horas también. */
+    day?: string | null
+  } = {},
   now = new Date(),
 ): Promise<AgendaPerson[]> {
   if (query.clientId) {
@@ -204,10 +213,29 @@ export async function agendaPresenters(
   const sellerId =
     actor.partner?.sellerId ?? (query.clientId ? await partnerOfClient(tx, query.clientId) : null)
   const people = await peopleFor(tx, actor, sellerId)
-  return withFree(tx, people, now, new Date(now.getTime() + PRESENTATION_HORIZON_DAYS * DAY), {
-    now,
-    exceptTaskId: query.exceptTaskId ?? undefined,
-  })
+  const options = { now, exceptTaskId: query.exceptTaskId ?? undefined }
+  const horizon = new Date(now.getTime() + PRESENTATION_HORIZON_DAYS * DAY)
+  const near = await withFree(tx, people, now, horizon, options)
+  const dayEnd = query.day ? new Date(new Date(`${query.day}T00:00:00-05:00`).getTime() + DAY) : null
+  if (!dayEnd || dayEnd <= horizon) return near
+  // Un partner solo toma horas de Sallca dentro de los catorce días; en su agenda, cualquiera.
+  const from = new Date(Math.max(horizon.getTime(), dayEnd.getTime() - DAY))
+  const far = await withFree(
+    tx,
+    people.filter((person) => person.me || actor.role !== "partner"),
+    from,
+    dayEnd,
+    options,
+  )
+  return near.map((person) => ({
+    ...person,
+    free: [
+      ...new Set([
+        ...person.free,
+        ...(far.find((other) => other.userId === person.userId)?.free ?? []),
+      ]),
+    ],
+  }))
 }
 
 async function withFree(
@@ -332,19 +360,16 @@ export async function listAgenda(
   const partner = actor.role === "partner"
   const events: AgendaEvent[] = []
   for (const row of rows) {
-    const via =
-      row.status === "abierta" && row.starts_at
-        ? await viaOf(
-            tx,
-            {
-              client_id: row.client_id,
-              product: row.product,
-              channel_chat_id: row.channel_chat_id,
-              contact_id: row.contact_id,
-            },
-            now,
-          )
-        : null
+    const told = Boolean(row.told_at || row.booked_in_chat)
+    const target = {
+      client_id: row.client_id,
+      product: row.product,
+      channel_chat_id: row.channel_chat_id,
+      contact_id: row.contact_id,
+    }
+    const open = row.status === "abierta" && row.starts_at !== null
+    const via = open ? ((await viaOf(tx, target, now))?.via ?? null) : null
+    const cancelVia = open && told ? ((await viaOf(tx, target, now, true))?.via ?? null) : null
     events.push({
       id: row.id,
       status: row.status,
@@ -393,6 +418,7 @@ export async function listAgenda(
             ? { kind: "confirmacion", by: "chat", at: row.starts_at, status: "enviado" }
             : null,
         via,
+        cancelVia,
       },
     })
   }
@@ -410,22 +436,69 @@ export async function listAgenda(
 
 type NoticeTarget = Parameters<typeof noticeRoute>[1]
 
-/** Por dónde le llegaría ahora: su conversación, su WhatsApp o su correo. */
-async function viaOf(tx: Db, target: NoticeTarget, now: Date): Promise<AgendaRoute | null> {
-  const route = await noticeRoute(tx, target, now, "recordatorio_presentacion", [], "")
+interface NoticeVia {
+  via: AgendaRoute
+  /** Fuera de las 24 horas WhatsApp solo deja enviar su plantilla, no nuestro texto. */
+  approved: boolean
+}
+
+/**
+ * Por dónde le llegaría ahora: su conversación, su WhatsApp o su correo. Una cancelación no tiene
+ * plantilla que la diga: sale dentro de las 24 horas o por correo.
+ */
+async function viaOf(
+  tx: Db,
+  target: NoticeTarget,
+  now: Date,
+  cancelling = false,
+): Promise<NoticeVia | null> {
+  const template = cancelling ? null : "recordatorio_presentacion"
+  const route = await noticeRoute(tx, target, now, template, [], "")
   if (!route) return null
-  if (route.by === "correo") return "correo"
-  if (route.by === "nuevo_chat") return "whatsapp"
+  if (route.by === "correo") return { via: "correo", approved: false }
+  if (route.by === "nuevo_chat") return { via: "whatsapp", approved: true }
   const [chat] = await tx
     .select({ channel: saasChat.channel })
     .from(saasChat)
     .where(eq(saasChat.id, route.chatId))
     .limit(1)
-  return chat?.channel === "whatsapp" ? "whatsapp" : "chat"
+  return {
+    via: chat?.channel === "whatsapp" ? "whatsapp" : "chat",
+    approved: route.template !== null,
+  }
+}
+
+/** Lo mismo con quien todavía no es cliente: al agendar, su conversación queda en su ficha. */
+async function viaOfNew(
+  tx: Db,
+  actor: AdminActor,
+  person: { product: string; phone: string | null; email: string | null },
+  chatId: string | null,
+  now: Date,
+): Promise<NoticeVia | null> {
+  // A un partner no se le dice si ese número ya nos escribió; las conversaciones son de Administración.
+  const looks = actor.role !== "partner"
+  const [chat] = actor.role === "admin" && chatId ? await tx.select().from(saasChat).where(eq(saasChat.id, chatId)) : []
+  const free = chat ? chatFreeWindow(chat.lastInboundAt, now).canReplyFreely : false
+  if (chat && (free || chat.channel === "whatsapp"))
+    return { via: chat.channel === "whatsapp" ? "whatsapp" : "chat", approved: !free }
+  if (person.phone) {
+    const [busy] = looks
+      ? await tx
+          .select({ id: saasChat.id })
+          .from(saasChat)
+          .where(and(eq(saasChat.channel, "whatsapp"), eq(saasChat.address, person.phone)))
+          .limit(1)
+      : []
+    if (!busy) return { via: "whatsapp", approved: true }
+  }
+  return person.email && isMailApp(person.product) ? { via: "correo", approved: false } : null
 }
 
 export interface AgendaNoticePreview {
+  /** El mensaje; si sale el aprobado de WhatsApp, los datos que lleva. */
   text: string
+  approved: boolean
   /** Nulo: no hay WhatsApp ni correo suyo por donde avisarle. */
   via: AgendaRoute | null
   /** El recordatorio sale desde esta hora; nulo si la presentación es antes de que toque. */
@@ -444,6 +517,9 @@ export async function previewAgendaNotice(
     startsAt: Date
     presenterUserId: string
     change?: boolean
+    /** La que se cambia, o la conversación desde donde se agenda: el aviso sale por ahí. */
+    taskId?: string | null
+    chatId?: string | null
   },
   now = new Date(),
 ): Promise<AgendaNoticePreview> {
@@ -451,7 +527,8 @@ export async function previewAgendaNotice(
   if (!presenter) throw invalidField("presenterUserId", "Elige quién presenta")
   let product: string
   let contactName: string | null
-  let via: AgendaRoute | null
+  let clientName = ""
+  let route: NoticeVia | null
   if (input.clientId) {
     if (!UUID.test(input.clientId)) throw notFound("Cliente")
     await requireOwnClient(tx, actor, input.clientId)
@@ -459,12 +536,20 @@ export async function previewAgendaNotice(
     const contact = await contactFor(tx, client.id, input.contactId)
     product = client.product
     contactName = contact?.name ?? null
-    via = await viaOf(
+    clientName = client.name
+    const [task] = input.taskId
+      ? await tx
+          .select({ chatId: saasTask.channelChatId })
+          .from(saasTask)
+          .where(and(eq(saasTask.id, input.taskId), eq(saasTask.clientId, client.id)))
+          .limit(1)
+      : []
+    route = await viaOf(
       tx,
       {
         client_id: client.id,
         product,
-        channel_chat_id: null,
+        channel_chat_id: task?.chatId ?? input.chatId ?? null,
         contact_id: contact?.id ?? null,
       },
       now,
@@ -472,19 +557,50 @@ export async function previewAgendaNotice(
   } else if (input.newClient) {
     product = input.newClient.product
     contactName = input.newClient.contactName
-    via = input.newClient.phone ? "whatsapp" : input.newClient.email ? "correo" : null
+    route = await viaOfNew(tx, actor, input.newClient, input.chatId ?? null, now)
   } else throw invalidField("clientId", "Elige el cliente")
   const reminderAt = dayBeforeNine(input.startsAt)
+  const facts = { contactName, clientName, startsAt: input.startsAt, presenter }
   return {
-    text: presentationNoticeText(input.change ? "cambio" : "confirmacion", {
-      contactName,
-      app: await saasAppName(tx, product),
-      startsAt: input.startsAt,
-      presenter: { ...presenter, partner: presenter.sellerId !== null },
-    }),
-    via,
+    text: route?.approved
+      ? presentationTemplateParams(facts).join("\n")
+      : presentationNoticeText(input.change ? "cambio" : "confirmacion", {
+          ...facts,
+          app: await saasAppName(tx, product),
+          presenter: { ...presenter, partner: presenter.sellerId !== null },
+        }),
+    via: route?.via ?? null,
+    approved: route?.approved ?? false,
     reminderAt: reminderAt > now ? reminderAt.toISOString() : null,
   }
+}
+
+/** Cuántos avisos puede pedir un partner en 24 horas: salen a nombre de Sallca. */
+export const PARTNER_NOTICES_PER_DAY = 20
+
+async function requireNoticeRoom(tx: Db, actor: AdminActor): Promise<void> {
+  if (actor.role !== "partner") return
+  const [asked] = await tx
+    .select({ total: count() })
+    .from(adminAudit)
+    .where(
+      and(
+        eq(adminAudit.actorUserId, actor.userId),
+        gt(adminAudit.createdAt, sql`now() - interval '24 hours'`),
+        inArray(adminAudit.action, [
+          CLIENT_NOTICE_ACTION,
+          "arm.presentation_moved",
+          "arm.presentation_reassigned",
+        ]),
+        sql`coalesce(${adminAudit.metadata} ->> 'notify', 'true') <> 'false'`,
+      ),
+    )
+  if ((asked?.total ?? 0) >= PARTNER_NOTICES_PER_DAY)
+    throw new ServiceError(
+      "NOTICE_LIMIT",
+      429,
+      `Ya pediste ${PARTNER_NOTICES_PER_DAY} avisos en 24 horas. Quita el aviso y escríbele tú, o hazlo mañana.`,
+    )
 }
 
 /** Deja dicho que al cliente se le avisa: el worker lo envía en su próxima vuelta. */
@@ -526,7 +642,9 @@ export async function tellAgendaClient(
     now,
   )
   if (!via) throw noRoute()
-  if (!task.notifyClient) await turnNoticeOn(tx, actor, task, now)
+  if (task.notifyClient) return
+  await requireNoticeRoom(tx, actor)
+  await turnNoticeOn(tx, actor, task, now)
 }
 
 const noRoute = () =>
@@ -567,11 +685,15 @@ async function contactFor(tx: Db, clientId: string, contactId: string | null | u
   return contact ?? null
 }
 
-/** Quien va a presentar puede hacerlo: es del equipo, o el partner de este cliente. */
-async function requirePresenter(tx: Db, clientId: string, userId: string): Promise<Presenter> {
+/** Quien va a presentar puede hacerlo: es del equipo, o el partner de este cliente (`sellerId`). */
+async function requirePresenter(
+  tx: Db,
+  sellerId: string | null,
+  userId: string,
+): Promise<Presenter> {
   const presenter = await presenterOf(tx, userId)
   if (!presenter) throw invalidField("presenterUserId", "Elige quién presenta")
-  if (presenter.sellerId && presenter.sellerId !== (await partnerOfClient(tx, clientId)))
+  if (presenter.sellerId && presenter.sellerId !== sellerId)
     throw invalidField("presenterUserId", "Un partner solo presenta a sus propios clientes")
   return presenter
 }
@@ -695,8 +817,20 @@ export async function bookAgenda(
   now = new Date(),
 ): Promise<{ taskId: string; clientId: string }> {
   let clientId = input.clientId ?? null
-  if (!clientId) {
-    if (!input.newClient) throw invalidField("clientId", "Elige el cliente")
+  if (!clientId && !input.newClient) throw invalidField("clientId", "Elige el cliente")
+  if (clientId) {
+    if (!UUID.test(clientId)) throw notFound("Cliente")
+    await requireOwnClient(tx, actor, clientId)
+  }
+  // Quién y a qué hora se miran antes de registrar a un cliente nuevo.
+  const presenter = await requirePresenter(
+    tx,
+    clientId ? await partnerOfClient(tx, clientId) : (actor.partner?.sellerId ?? null),
+    input.presenterUserId,
+  )
+  await requireSlot(tx, actor, presenter, input.startsAt, { force: input.force }, now)
+  if (input.notify) await requireNoticeRoom(tx, actor)
+  if (!clientId && input.newClient) {
     clientId = (
       await createClient(tx, actor, {
         ...input.newClient,
@@ -704,11 +838,8 @@ export async function bookAgenda(
       })
     ).id
   }
-  if (!UUID.test(clientId)) throw notFound("Cliente")
-  await requireOwnClient(tx, actor, clientId)
+  if (!clientId) throw notFound("Cliente")
   const client = await clientOf(tx, clientId)
-  const presenter = await requirePresenter(tx, clientId, input.presenterUserId)
-  await requireSlot(tx, actor, presenter, input.startsAt, { force: input.force }, now)
   const contact = await contactFor(tx, clientId, input.contactId)
   await takeConversation(tx, actor, clientId, input.clientId ? input.contactId : contact?.id, input, now)
   const task = await schedulePresentation(
@@ -764,7 +895,11 @@ export async function changeAgenda(
 ): Promise<void> {
   const task = await openFor(tx, actor, taskId)
   const client = await clientOf(tx, task.clientId)
-  const presenter = await requirePresenter(tx, task.clientId, input.presenterUserId)
+  const presenter = await requirePresenter(
+    tx,
+    await partnerOfClient(tx, task.clientId),
+    input.presenterUserId,
+  )
   const passed = presenter.userId !== task.assigneeUserId
   if (!passed && task.dueAt?.getTime() === input.startsAt.getTime()) return
   if (passed && actor.role === "support" && actor.userId !== task.assigneeUserId)
@@ -781,6 +916,7 @@ export async function changeAgenda(
     { force: input.force, exceptTaskId: task.id },
     now,
   )
+  if (input.notify) await requireNoticeRoom(tx, actor)
   await tx
     .update(saasTask)
     .set({
@@ -869,6 +1005,7 @@ export async function recordAgenda(
 ): Promise<void> {
   const task = await openFor(tx, actor, taskId)
   if (input.outcome === "reprogramar") {
+    await requireNoticeRoom(tx, actor)
     const presenter = task.assigneeUserId ? await presenterOf(tx, task.assigneeUserId) : null
     if (!input.startsAt) throw invalidField("startsAt", "Elige la hora nueva")
     if (presenter)

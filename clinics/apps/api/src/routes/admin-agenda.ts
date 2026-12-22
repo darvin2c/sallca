@@ -39,7 +39,11 @@ const newClient = clientCreateSchema.pick({
 })
 
 const rangeQuery = z.object({ from: day, to: day })
-const presentersQuery = z.object({ clientId: id.optional(), except: z.uuid().optional() })
+const presentersQuery = z.object({
+  clientId: id.optional(),
+  except: z.uuid().optional(),
+  day: day.optional(),
+})
 const noticeBody = z.strictObject({
   clientId: id.nullable().optional(),
   contactId: z.uuid().nullable().optional(),
@@ -54,6 +58,8 @@ const noticeBody = z.strictObject({
   startsAt: instant,
   presenterUserId: presenter,
   change: z.boolean().optional(),
+  taskId: z.uuid().nullable().optional(),
+  chatId: z.uuid().nullable().optional(),
 })
 const bookBody = z.strictObject({
   clientId: id.nullable().optional(),
@@ -121,10 +127,11 @@ export function createAdminAgendaRoute({ ownerDb }: { ownerDb: Db }) {
 
   app.get("/presenters", (c) =>
     run(c, 200, (tx, actor, raw) => {
-      const { clientId, except } = parse(presentersQuery, raw)
+      const { clientId, except, day } = parse(presentersQuery, raw)
       return agendaPresenters(tx, actor, {
         clientId: clientId ?? null,
         exceptTaskId: except ?? null,
+        day: day ?? null,
       })
     }),
   )

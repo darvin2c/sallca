@@ -254,6 +254,10 @@ export async function setStaffHours(
   return sorted.map(({ weekday, startMin, endMin }) => ({ weekday, startMin, endMin }))
 }
 
+/** Las salas que un partner pone solo: su enlace viaja en mensajes a nombre de Sallca. */
+const PARTNER_ROOM_HOSTS =
+  /^(meet\.google\.com|([\w-]+\.)*zoom\.us|teams\.(microsoft|live)\.com|meet\.jit\.si|([\w-]+\.)*webex\.com|([\w-]+\.)*whereby\.com)$/i
+
 /** La sala fija de videollamada de una persona: un enlace https, o nada. */
 export async function setStaffMeetingUrl(
   tx: Db,
@@ -276,6 +280,14 @@ export async function setStaffMeetingUrl(
     }
     if (parsed.protocol !== "https:" || !parsed.hostname || !text.startsWith("https://"))
       throw invalidField("meetingUrl", words)
+    if (
+      actor.role === "partner" &&
+      (!PARTNER_ROOM_HOSTS.test(parsed.hostname) || /redirect/i.test(parsed.pathname))
+    )
+      throw invalidField(
+        "meetingUrl",
+        "Usa una sala de Google Meet, Zoom, Teams, Webex, Whereby o Jitsi. Si es otra, pídesela a Administración",
+      )
     value = text
   }
   if (member.sellerId)
@@ -988,6 +1000,8 @@ export async function reassignPresentation(
     throw invalidField("toUserId", "Esa persona no es del equipo de la administración")
   if (task.adminOnly && target.role !== "admin")
     throw invalidField("toUserId", "Esta presentación es solo de Administración")
+  if (target.sellerId && target.sellerId !== (await partnerOfClient(tx, task.clientId)))
+    throw invalidField("toUserId", "Un partner solo presenta a sus propios clientes")
   await lockPresenter(tx, toUserId)
   const endsAt = task.endsAt ?? new Date(task.dueAt.getTime() + PRESENTATION_MS)
   if (!(await isFree(tx, toUserId, task.dueAt, endsAt, task.id)))

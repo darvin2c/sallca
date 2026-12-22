@@ -78,6 +78,7 @@ import { invalidField, notFound, ServiceError } from "./errors.js"
 import { kairosHandlesSql } from "./kairos-sells.js"
 import { limaDate } from "./peru-business-days.js"
 import { presenterRoomSql } from "./presenters.js"
+import { saasAppName } from "./saas-apps.js"
 import { businessDaysWords } from "./saas-commercial-terms.js"
 import {
   type ExpiringTermRow,
@@ -236,8 +237,6 @@ function requireStaff(actor: AdminActor): void {
     throw new ServiceError("FORBIDDEN", 403, "Solo el equipo de Sallca")
 }
 
-const productOf = (value: string | null | undefined): ClinicalProduct =>
-  value && isClinicalProduct(value) ? value : "dental"
 /**
  * Los correos que Kairós mira para ligar y responder: los que llegaron a una app de clínicas.
  * Lo que llegó a gestorIA (otro sistema) lo atiende una persona en la Bandeja: sus clientes no
@@ -1347,7 +1346,7 @@ async function executeItem<O extends KairosOutreachPrepared>(
         // Lo anota en cada presentación: Kairós le escribe a la clínica pidiendo otra hora.
         const marked = await tx
           .update(saasTask)
-          .set({ needsNewTimeAt: now, updatedAt: now })
+          .set({ needsNewTimeAt: now, notifyClient: true, updatedAt: now })
           .where(and(inArray(saasTask.id, taskIds), eq(saasTask.status, "abierta")))
           .returning({ id: saasTask.id, clientId: saasTask.clientId })
         await writeAdminAudit(tx, actor, {
@@ -2189,7 +2188,7 @@ async function ruleInboundEmails(pass: Pass): Promise<void> {
       fact: email.id,
       kind: "correo_sin_cliente",
       title: `Correo sin cliente: ${who}`,
-      reason: `Llegó a ${to}@ de ${productWords(productOf(email.product)).name} el ${dayText(limaDate(new Date(email.received_at)))} ${
+      reason: `Llegó a ${to}@ de ${await saasAppName(tx, email.product)} el ${dayText(limaDate(new Date(email.received_at)))} ${
         email.sender_verified
           ? "y su correo no es el de ningún cliente"
           : "de un remitente no verificado (puede no ser quien dice)"
@@ -2613,7 +2612,7 @@ async function ruleReplyEmails(pass: Pass): Promise<void> {
       fact: email.id,
       kind: "responder_correo",
       title: `Responder a ${who}`,
-      reason: `Le escribió a ${to}@ de ${productWords(productOf(email.product)).name} el ${dayText(limaDate(new Date(email.received_at)))}${
+      reason: `Le escribió a ${to}@ de ${await saasAppName(tx, email.product)} el ${dayText(limaDate(new Date(email.received_at)))}${
         subject ? `: «${subject.slice(0, 120)}»` : ", sin asunto"
       }`,
       adminOnly: true,
@@ -3208,7 +3207,7 @@ async function rulePossibleCarga(pass: Pass): Promise<void> {
       exists (select 1 from admin_audit a where a.action = 'client_file.retention_lifted' and a.entity_id = f.id::text) as lifted
     from saas_client_file f
     join saas_client c on c.id = f.client_id
-    where f.kind = 'correo' and f.deleted_at is null and c.archived_at is null
+    where f.kind = 'correo' and f.deleted_at is null and c.archived_at is null and ${clinicEmailSql("c")}
       and ((${likelyCargaSql("f")} and f.received_at > ${pass.ago(CLIENT_FILE_WINDOW_DAYS)})
         or exists (select 1 from admin_audit a where a.action = 'client_file.retention_lifted' and a.entity_id = f.id::text))
       and not exists (select 1 from kairos_item k where k.kind = 'posible_carga' and k.payload ->> 'fileId' = f.id::text)

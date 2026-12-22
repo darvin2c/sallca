@@ -1,4 +1,3 @@
-import { type ClinicalProduct, isClinicalProduct } from "@clinics/clinical"
 import type { Db } from "@clinics/db"
 import {
   kairosItem,
@@ -49,8 +48,9 @@ const ZONE = { locale: "es-PE", timezone: "America/Lima" }
 /** Los datos de la clínica que ve el modelo (`KairosClientFacts` del escritor de Kairós). */
 export interface KairosDraftClientFacts {
   name: string
-  /** Su app (`saas_app`). */
+  /** Su app (`saas_app`) y cómo se llama. */
   product: string
+  appName?: string | null
   city?: string | null
   professionals?: string | null
   currentTool?: string | null
@@ -92,7 +92,9 @@ export interface KairosDraftWriter {
  * así que nada solo de Administración (notas, importes) ni la bitácora.
  */
 export interface KairosReplyAsk {
-  product: ClinicalProduct
+  /** La app del cliente o del buzón (`saas_app`) y cómo se llama. */
+  product: string
+  appName?: string | null
   /** La clínica (su nombre, el producto y la etapa en palabras), si el correo ya es de un cliente. */
   client: KairosDraftClientFacts | null
   from: { name: string | null; address: string }
@@ -448,6 +450,7 @@ export async function pendingKairosDraftJobs(
       .filter((fact, index, all) => all.indexOf(fact) === index)
     facts.push(...(await recentClientFacts(tx, clientId, item.adminOnly)))
     const channel = str(payload.channel)
+    const appName = await saasAppName(tx, product)
     jobs.push({
       itemId: item.id,
       kind: item.kind === "guion" ? "guion" : "mensaje",
@@ -456,13 +459,16 @@ export async function pendingKairosDraftJobs(
         channel && (SAAS_WRITE_CHANNELS as readonly string[]).includes(channel)
           ? (channel as SaasOutreachChannel)
           : null,
-      client: clientFactsOf(client, product, {
-        stage,
-        hasAccount: Boolean(hasAccount),
-        paid: Boolean(paid),
-      }),
+      client: {
+        ...clientFactsOf(client, product, {
+          stage,
+          hasAccount: Boolean(hasAccount),
+          paid: Boolean(paid),
+        }),
+        appName,
+      },
       contact: contact ? { name: contact.name, title: contact.title } : null,
-      senderName: sender?.name?.trim() || `El equipo de ${await saasAppName(tx, product)}`,
+      senderName: sender?.name?.trim() || `El equipo de ${appName}`,
       demo: demo ? { name: demo.name } : null,
       facts,
       adminOnly: item.adminOnly,
@@ -539,8 +545,8 @@ export async function pendingKairosReplyJobs(
           .where(eq(saasClient.id, email.clientId))
           .limit(1)
       : []
-    const app = isClinicalProduct(client?.product) ? client.product : email.product
-    const product: ClinicalProduct = isClinicalProduct(app) ? app : "dental"
+    const product = client?.product ?? email.product
+    const appName = await saasAppName(tx, product)
     const text = kairosAllowedEmailText(email.text, { adminOnly: item.adminOnly })
     const told = (value: string) => kairosAllowedFact(value, { adminOnly: item.adminOnly })
     const subject = email.subject ? told(email.subject) : null
@@ -548,16 +554,20 @@ export async function pendingKairosReplyJobs(
       itemId: item.id,
       ask: {
         product,
+        appName,
         client: client
-          ? clientFactsOf(
-              { name: client.name, city: null, professionals: null, currentTool: null },
-              product,
-              {
-                stage: client.stage,
-                hasAccount: Boolean(client.hasAccount),
-                paid: Boolean(client.paid),
-              },
-            )
+          ? {
+              ...clientFactsOf(
+                { name: client.name, city: null, professionals: null, currentTool: null },
+                product,
+                {
+                  stage: client.stage,
+                  hasAccount: Boolean(client.hasAccount),
+                  paid: Boolean(client.paid),
+                },
+              ),
+              appName,
+            }
           : null,
         from: {
           name: email.fromName ? told(email.fromName) : null,

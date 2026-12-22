@@ -32,9 +32,12 @@ ALTER TABLE "admin"."admin_staff_hours" ADD CONSTRAINT "admin_staff_hours_user_i
 ALTER TABLE "admin"."saas_chat" ADD CONSTRAINT "saas_chat_product_check" CHECK (("admin"."saas_chat"."product_source" IS NULL OR "admin"."saas_chat"."product_source" IN ('anuncio','enlace','lo_dijo','persona'))
         AND (("admin"."saas_chat"."product" IS NULL) = ("admin"."saas_chat"."product_source" IS NULL)));--> statement-breakpoint
 ALTER TABLE "admin"."saas_seller" ADD CONSTRAINT "saas_seller_meeting_url_check" CHECK ("admin"."saas_seller"."meeting_url" IS NULL OR ("admin"."saas_seller"."meeting_url" ~ '^https://[^\s]+$' AND length("admin"."saas_seller"."meeting_url") <= 500));--> statement-breakpoint
--- Las que se agendaron en una conversación ya se le avisan al cliente: siguen igual.
-UPDATE "admin"."saas_task" SET "notify_client" = true
-	WHERE "kind" = 'presentacion' AND "channel_chat_id" IS NOT NULL;--> statement-breakpoint
+-- Las que se agendaron en una conversación ya se le avisan al cliente: siguen igual. A quien ya
+-- tiene su cuenta no se le avisaba.
+UPDATE "admin"."saas_task" t SET "notify_client" = true
+	FROM "admin"."saas_client" c
+	WHERE c."id" = t."client_id" AND c."organization_id" IS NULL
+		AND t."kind" = 'presentacion' AND t."channel_chat_id" IS NOT NULL;--> statement-breakpoint
 -- Cada cuenta de una app que es otro sistema ya es un cliente (como la clínica que abrió su cuenta
 -- sola): nace su ficha con lo que la app dijo y su dueño de contacto. Una demo no es cliente. Su
 -- venta no se inventa: sin ella, la etapa sale de su cuenta y los reportes de ventas no cambian.

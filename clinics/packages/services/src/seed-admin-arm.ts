@@ -30,7 +30,7 @@
  * figura «enviado» es parte del ejemplo.
  */
 import { AGREEMENT_VERSION } from "@clinics/auth/legal"
-import { type ClinicalProduct, isClinicalProduct, productWords } from "@clinics/clinical"
+import type { ClinicalProduct } from "@clinics/clinical"
 import type { Db } from "@clinics/db"
 import {
   kairosChatTurn,
@@ -405,14 +405,6 @@ const GOAL_WORDS: Record<string, string> = {
 /** Una app de Sallca que no vive en este repositorio, para la demo (ADR 0264). */
 const OTHER_APP = { key: "vetia", name: "vetIA" }
 
-/** El nombre de cada app en los borradores de la demo. */
-const brandOf = (product: string) =>
-  isClinicalProduct(product)
-    ? productWords(product).name
-    : product === OTHER_APP.key
-      ? OTHER_APP.name
-      : "gestorIA"
-
 /**
  * El doble determinista del escritor de Kairós: redacta con plantillas y lo
  * dice (`drafter: "plantilla"`), como cuando el modelo no está configurado.
@@ -422,7 +414,7 @@ const TEMPLATE_WRITER: KairosDraftWriter = {
   async draftMessage({ client, contact, channel, goal, senderName }) {
     const first = contact?.name.split(" ")[0] ?? ""
     const opening = GOAL_WORDS[goal] ?? "te escribo para seguir conversando."
-    const brand = brandOf(client.product)
+    const brand = client.appName ?? client.product
     // «El equipo de odentIA» ya dice la marca: no repetirla.
     const signature = senderName.includes(brand) ? senderName : `${senderName}, ${brand}`
     const body = `Hola${first ? `, ${first}` : ""}: ${opening}\n\n${signature}`
@@ -431,7 +423,7 @@ const TEMPLATE_WRITER: KairosDraftWriter = {
       : { body }
   },
   async presentationScript({ client, facts, demo }) {
-    const brand = brandOf(client.product)
+    const brand = client.appName ?? client.product
     const lines = [
       `1. Abrir con lo que nos contó ${client.name}.`,
       `2. Mostrar ${demo ? `la demo ${demo.name}` : `${brand} con datos de ejemplo`}: agenda, mensajes y cobros.`,
@@ -1426,7 +1418,7 @@ async function seedAgenda(tx: Db, clock: Clock): Promise<number> {
       clock.now,
     )
   if (!schedule.meetingUrl)
-    await setStaffMeetingUrl(tx, partner, partner.userId, "https://meet.example.test/paola")
+    await setStaffMeetingUrl(tx, ADA, partner.userId, "https://meet.example.test/paola")
   const email = "lucho.zapateria@example.test"
   const [known] = await tx
     .select({ id: saasClientContact.id })

@@ -169,9 +169,9 @@ it("un partner cambia solo su horario y no presenta a clientes del equipo", asyn
   expect((await call("marco", "GET", `${PARTNER}/me/schedule`)).body.data.hours).toHaveLength(1)
   expect((await call("lucia", "GET", `${PARTNER}/me/schedule`)).body.data.hours).toEqual([])
   const room = await call("marco", "PUT", `${PARTNER}/me/meeting-url`, {
-    url: "https://sala.test/marco",
+    url: "https://meet.google.com/abc-marc-oxy",
   })
-  expect(room.body.data).toEqual({ meetingUrl: "https://sala.test/marco" })
+  expect(room.body.data).toEqual({ meetingUrl: "https://meet.google.com/abc-marc-oxy" })
 
   const booked = await call("ada", "POST", TEAM, {
     newClient: bodega("Tienda del Equipo"),
@@ -193,7 +193,11 @@ it("los errores dicen el campo, y un parecido trae la lista para preguntar", asy
   expect(
     (await call("ada", "POST", TEAM, { ...input, newClient: bodega("Bazar Sol") })).status,
   ).toBe(201)
-  const again = await call("ada", "POST", TEAM, { ...input, newClient: bodega("Bazar Sol") })
+  const again = await call("ada", "POST", TEAM, {
+    ...input,
+    startsAt: slot("17:00", 2),
+    newClient: bodega("Bazar Sol"),
+  })
   expect(again.status).toBe(409)
   expect(again.body.error).toMatchObject({
     code: "CLIENT_MAYBE_DUPLICATE",
