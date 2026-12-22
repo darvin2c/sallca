@@ -13,7 +13,7 @@ import {
   toast,
 } from "@shared/ui"
 import {
-  Detail,
+  DetailDrawer,
   DetailField,
   DetailList,
   EmptyState,
@@ -635,7 +635,7 @@ function Plans({
           onSaved={onChanged}
         />
       ) : plan ? (
-        <Detail
+        <DetailDrawer
           open
           onClose={() => setOpen(null)}
           title={plan.name}
@@ -663,7 +663,7 @@ function Plans({
               <DetailField label="Código">{plan.code}</DetailField>
             </DetailList>
           </div>
-        </Detail>
+        </DetailDrawer>
       ) : null}
     </div>
   )

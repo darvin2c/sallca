@@ -6,7 +6,7 @@ import { formatMoney } from "@clinics/clinical"
 import { Button, toast } from "@shared/ui"
 import {
   ConfirmDialog,
-  Detail,
+  DetailDrawer,
   DetailField,
   DetailList,
   EmptyState,
@@ -449,7 +449,7 @@ function PartnerDetail({
     )
   const off = seller.pending || !seller.isActive
   return (
-    <Detail
+    <DetailDrawer
       open
       onClose={onClose}
       title={seller.displayName}
@@ -597,7 +597,7 @@ function PartnerDetail({
         }}
         onClose={() => setVoiding(null)}
       />
-    </Detail>
+    </DetailDrawer>
   )
 }
 

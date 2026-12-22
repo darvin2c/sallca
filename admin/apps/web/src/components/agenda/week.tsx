@@ -207,7 +207,7 @@ function DayList({ monday, day, onDay, people, events, onOpen, onSlot, action }:
               onClick={() => onDay(each)}
               className="flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-xs text-muted-foreground aria-pressed:bg-foreground aria-pressed:text-background"
             >
-              {"DLMXJVS"[weekdayOf(each)]}
+              {"DLMMJVS"[weekdayOf(each)]}
               <span className="text-base font-medium">{Number(each.slice(-2))}</span>
               <span
                 aria-hidden

@@ -105,10 +105,13 @@ function AdminHome() {
     <PageShell className="flex flex-col gap-7">
       <PageHeader
         title="Hoy"
-        subtitle={cap(longDay(day))}
+        subtitle={
+          <>
+            <span className="min-w-0 flex-1">{cap(longDay(day))}</span>
+            <AppFilter value={search.app} onChange={(app) => setSearch({ app })} />
+          </>
+        }
         inline
-        views={<AppFilter value={search.app} onChange={(app) => setSearch({ app })} />}
-        viewsAt="actions"
       />
 
       <section aria-labelledby="hoy-presentaciones" className="flex flex-col gap-2.5">

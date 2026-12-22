@@ -7,7 +7,7 @@ import { Badge, Button, buttonVariants, toast } from "@shared/ui"
 import {
   ConfirmDialog,
   common,
-  Detail,
+  DetailDrawer,
   DetailField,
   DetailList,
   EmptyState,
@@ -218,7 +218,7 @@ function EventView({
   )
 
   return (
-    <Detail
+    <DetailDrawer
       open
       onClose={onClose}
       title={event.client.name}
@@ -325,7 +325,7 @@ function EventView({
           </div>
         )}
       </div>
-    </Detail>
+    </DetailDrawer>
   )
 }
 
@@ -374,7 +374,11 @@ function ClientKnows({ event }: { event: AgendaEvent }) {
       {told ? (
         <ul className="flex flex-col gap-1.5 text-sm">
           <li className="flex items-start gap-2">
-            <Check aria-hidden className="mt-0.5 size-4 shrink-0" />
+            {last?.status === "enviado" ? (
+              <Check aria-hidden className="mt-0.5 size-4 shrink-0" />
+            ) : (
+              <Clock aria-hidden className="mt-0.5 size-4 shrink-0" />
+            )}
             {last
               ? `${NOTICE_WORDS[last.kind] ?? "Aviso"} por ${viaWords(last.by)}: ${STATUS_WORDS[last.status]}`
               : via
@@ -584,7 +588,7 @@ export function PresentationDetail({
   const event = agenda.data?.events.find((each) => each.id === taskId) ?? null
   if (event) return <EventDetail event={event} onClose={onClose} />
   return (
-    <Detail open onClose={onClose} title="Presentación" isLoading={agenda.isPending}>
+    <DetailDrawer open onClose={onClose} title="Presentación" isLoading={agenda.isPending}>
       {agenda.isPending ? (
         <LoadingState message="Cargando la presentación…" />
       ) : agenda.isError ? (
@@ -595,6 +599,6 @@ export function PresentationDetail({
           description="Se canceló, se cambió de día o ya se anotó."
         />
       )}
-    </Detail>
+    </DetailDrawer>
   )
 }

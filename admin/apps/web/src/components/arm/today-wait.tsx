@@ -3,7 +3,7 @@
  * con su botón; al lado está lo demás, cada cosa con lo que se puede hacer.
  */
 import { Button, buttonVariants, cn, toast } from "@shared/ui"
-import { DatePickerButton, Detail, submitErrorMessage } from "@shared/ui-patterns"
+import { DatePickerButton, DetailDrawer, submitErrorMessage } from "@shared/ui-patterns"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Bot, CircleHelp, Eye, ListTodo, type LucideIcon, MessageSquare } from "lucide-react"
@@ -256,7 +256,7 @@ export function WaitDetail({
     )
   }
   return (
-    <Detail
+    <DetailDrawer
       open
       onClose={onClose}
       title={row.name}
@@ -274,6 +274,6 @@ export function WaitDetail({
       }
     >
       <div className="flex flex-col gap-6">{row.items.map(block)}</div>
-    </Detail>
+    </DetailDrawer>
   )
 }

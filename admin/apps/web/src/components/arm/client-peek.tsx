@@ -4,7 +4,7 @@
  */
 import { Button, buttonVariants, toast } from "@shared/ui"
 import {
-  Detail,
+  DetailDrawer,
   DetailField,
   DetailList,
   ErrorState,
@@ -61,7 +61,7 @@ export function ClientPeek({
   const client = detail.data
   if (!client)
     return (
-      <Detail open onClose={onClose} title="Cliente" isLoading={detail.isPending}>
+      <DetailDrawer open onClose={onClose} title="Cliente" isLoading={detail.isPending}>
         {detail.isPending ? (
           <LoadingState message="Cargando el cliente…" />
         ) : (
@@ -71,7 +71,7 @@ export function ClientPeek({
             onRetry={() => void detail.refetch()}
           />
         )}
-      </Detail>
+      </DetailDrawer>
     )
 
   const step = client.nextStep
@@ -86,7 +86,7 @@ export function ClientPeek({
   const words = step ? nextStepWords(step) : null
   return (
     <>
-      <Detail
+      <DetailDrawer
         open
         onClose={onClose}
         title={client.name}
@@ -208,7 +208,7 @@ export function ClientPeek({
             </Link>
           ) : null}
         </div>
-      </Detail>
+      </DetailDrawer>
       <TaskDrawer
         clientId={clientId}
         open={open !== null}

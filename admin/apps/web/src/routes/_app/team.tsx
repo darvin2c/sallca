@@ -5,7 +5,7 @@
 import { Button, FieldGroup, toast } from "@shared/ui"
 import {
   ConfirmDialog,
-  Detail,
+  DetailDrawer,
   DetailField,
   DetailList,
   ErrorState,
@@ -364,7 +364,7 @@ function PersonDetail({
   onClose: () => void
 }) {
   return (
-    <Detail
+    <DetailDrawer
       open
       onClose={onClose}
       title={row.name || row.email}
@@ -418,7 +418,7 @@ function PersonDetail({
           </div>
         )}
       </div>
-    </Detail>
+    </DetailDrawer>
   )
 }
 

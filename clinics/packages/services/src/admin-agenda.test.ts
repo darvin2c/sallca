@@ -425,7 +425,7 @@ describe("un partner agenda", () => {
     await expect(again).rejects.toMatchObject({
       code: "CLIENT_ALREADY_IN_SALLCA",
       message:
-        "Ese negocio ya lo atiende alguien de Sallca. Escribe a Administración desde Soporte.",
+        "Ese negocio ya lo atiende Sallca. Si es tuyo, escríbele a Administración para que lo pase a tu nombre.",
     })
     const people = await ownerDb
       .select()

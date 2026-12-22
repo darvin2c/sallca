@@ -65,7 +65,7 @@ type DoneMember = z.infer<typeof doneMemberSchema>
 const DONE_PAGE = 50
 
 /** Hasta cuándo se miran las presentaciones que consiguió. */
-const AHEAD_DAYS = 60
+const AHEAD_DAYS = 45
 
 function KairosPage() {
   const isAdmin = useIsAdmin()

@@ -1148,7 +1148,7 @@ export async function createClient(
       409,
       own
         ? `${own} ya está entre tus clientes: búscalo por su nombre.`
-        : "Ese negocio ya lo atiende alguien de Sallca. Escribe a Administración desde Soporte.",
+        : "Ese negocio ya lo atiende Sallca. Si es tuyo, escríbele a Administración para que lo pase a tu nombre.",
     )
   }
   if (!seller && blocking.length && input.confirmNew !== true) {

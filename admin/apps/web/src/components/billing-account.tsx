@@ -5,7 +5,7 @@
  */
 import { Button, buttonVariants, cn, toast } from "@shared/ui"
 import {
-  Detail,
+  DetailDrawer,
   DetailField,
   DetailList,
   submitErrorMessage,
@@ -156,10 +156,11 @@ export function BillingAccountDetail({
   const noPlan = account.status === "sin_suscripcion"
   const fullLink = cn(buttonVariants({ variant: "outline", size: "sm" }), "max-md:h-11")
   return (
-    <Detail
+    <DetailDrawer
       open
       onClose={onClose}
       title={account.name}
+      headerContent={account.app ? <ProductMark product={account.app} /> : undefined}
       actions={
         noPlan ? undefined : (
           <>
@@ -172,12 +173,9 @@ export function BillingAccountDetail({
       }
     >
       <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-1">
-          {account.app ? <ProductMark product={account.app} /> : null}
-          <p className={cn("text-lg font-semibold", account.owes.length && "text-destructive")}>
-            {account.owes.length ? `Debe ${owesWords(account)}` : "Al día"}
-          </p>
-        </div>
+        <p className={cn("text-lg font-semibold", account.owes.length && "text-destructive")}>
+          {account.owes.length ? `Debe ${owesWords(account)}` : "Al día"}
+        </p>
         <DetailList>
           <DetailField label="Estado">{ACCOUNT_STATUS[account.status] ?? account.status}</DetailField>
           <DetailField label="Plan">{account.planName ?? "Sin plan"}</DetailField>
@@ -261,7 +259,7 @@ export function BillingAccountDetail({
         onDone={onChanged}
         onClose={back}
       />
-    </Detail>
+    </DetailDrawer>
   )
 }
 

@@ -462,16 +462,12 @@ function DecisionCard({ item, isAdmin, now }: { item: KairosItem; isAdmin: boole
         <AgentMark size="sm" />
         <div className="min-w-0 flex-1 basis-48">
           <p className="font-medium [overflow-wrap:anywhere]">{item.title}</p>
-          <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            {item.clientId && item.clientName ? (
-              <ClientName clientId={item.clientId} tab={kairosItemTab(item.kind)}>
-                {item.clientName}
-              </ClientName>
-            ) : (
-              <span>Sin cliente todavía</span>
-            )}
-            {item.product ? <ProductMark product={item.product} /> : null}
-          </p>
+          {item.clientId ? null : (
+            <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+              Sin cliente todavía
+              {item.product ? <ProductMark product={item.product} /> : null}
+            </p>
+          )}
         </div>
         <Badge variant={urgent ? "destructive" : "outline"}>{due.text}</Badge>
       </div>

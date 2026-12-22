@@ -14,7 +14,7 @@ import { api } from "../../lib/api"
 import type { SupportSearch } from "../../lib/list-search"
 import { useAdminUserId, useIsAdmin, useRole } from "../../lib/session"
 import { caseLine, minutesWords } from "../../lib/support-words"
-import { AppFilter, PickFilter } from "../product"
+import { AppFilter, FilterRow, PickFilter } from "../product"
 import { ListRow, RowList } from "../row-list"
 import { HomeSkeleton } from "../skeletons/home"
 import { CaseDrawer } from "./case-drawer"
@@ -109,34 +109,36 @@ export function SupportCases({
           onValueChange={(next) => filter({ estado: next === "te_toca" ? undefined : next })}
           options={VIEWS.map((one) => ({ ...one, ...(counts ? { count: counts[one.value] } : {}) }))}
         />
-        <AppFilter value={search.app} onChange={(app) => filter({ app })} />
-        <PickFilter
-          label="Quién"
-          all="De cualquiera"
-          value={search.quien}
-          onChange={(quien) => filter({ quien: quien as SupportSearch["quien"] })}
-          options={[
-            { value: "mios", label: "Míos" },
-            { value: "sin", label: "Sin responsable" },
-          ]}
-        />
-        {search.clinica ? (
-          <Button
-            type="button"
-            variant="secondary"
-            className="max-w-full max-md:h-11"
-            aria-label={`Quitar el filtro de ${clientFromRows ?? client.data ?? "este cliente"}`}
-            onClick={() => filter({ clinica: undefined })}
-          >
-            <span className="truncate">{clientFromRows ?? client.data ?? "Un cliente"}</span>
-            <X aria-hidden />
-          </Button>
-        ) : null}
-        {isAdmin && picked === null && items.length > 1 ? (
-          <Button type="button" variant="ghost" className="max-md:h-11" onClick={() => setPicked([])}>
-            Responder a varios
-          </Button>
-        ) : null}
+        <FilterRow>
+          <AppFilter value={search.app} onChange={(app) => filter({ app })} />
+          <PickFilter
+            label="Quién"
+            all="De cualquiera"
+            value={search.quien}
+            onChange={(quien) => filter({ quien: quien as SupportSearch["quien"] })}
+            options={[
+              { value: "mios", label: "Míos" },
+              { value: "sin", label: "Sin responsable" },
+            ]}
+          />
+          {search.clinica ? (
+            <Button
+              type="button"
+              variant="secondary"
+              className="max-w-full max-md:h-11"
+              aria-label={`Quitar el filtro de ${clientFromRows ?? client.data ?? "este cliente"}`}
+              onClick={() => filter({ clinica: undefined })}
+            >
+              <span className="truncate">{clientFromRows ?? client.data ?? "Un cliente"}</span>
+              <X aria-hidden />
+            </Button>
+          ) : null}
+          {isAdmin && picked === null && items.length > 1 ? (
+            <Button type="button" variant="ghost" className="max-md:h-11" onClick={() => setPicked([])}>
+              Responder a varios
+            </Button>
+          ) : null}
+        </FilterRow>
       </div>
 
       {picked ? (

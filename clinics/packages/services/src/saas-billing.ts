@@ -2596,7 +2596,7 @@ export async function listSaasSellers(tx: Db, includeInactive = false): Promise<
         order by l.min_billing_cents desc limit 1
       )`,
       clients: sql<number>`(
-        select count(*)::int from admin.saas_subscription s
+        select count(*)::int from ${saasSubscription} s
         where s.seller_id = ${saasSeller.id} and not s.is_demo and s.status <> 'cancelada'
       )`,
     })

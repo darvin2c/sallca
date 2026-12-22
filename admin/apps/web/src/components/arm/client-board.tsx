@@ -4,7 +4,7 @@
  * el hecho y la calcula el servidor. Lo ya decidido o pagado en 30 días va en su cajón.
  */
 import { cn } from "@shared/ui"
-import { AgentMark, Detail, EmptyState, ErrorState, ViewTabs } from "@shared/ui-patterns"
+import { AgentMark, DetailDrawer, EmptyState, ErrorState, ViewTabs } from "@shared/ui-patterns"
 import { useIsMobile } from "@shared/ui/hooks/use-mobile"
 import { useQuery } from "@tanstack/react-query"
 import * as React from "react"
@@ -273,7 +273,7 @@ function Board({
           ))}
         </section>
       )}
-      <Detail
+      <DetailDrawer
         open={ended}
         onClose={() => onEnded(false)}
         title={endedTitle}
@@ -311,7 +311,7 @@ function Board({
             })}
           </div>
         )}
-      </Detail>
+      </DetailDrawer>
     </>
   )
 }

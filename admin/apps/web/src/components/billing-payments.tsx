@@ -9,7 +9,6 @@ import { formatMoney } from "@clinics/clinical"
 import { Button, Input } from "@shared/ui"
 import {
   DatePickerButton,
-  EmptyState,
   ErrorState,
   FormDrawer,
   SkeletonRegion,
@@ -321,7 +320,7 @@ export function PaymentHistoryList({
       />
     )
   if (payments.data.length === 0)
-    return <EmptyState title="Sin pagos" description={`Esta ${noun} aún no registra pagos.`} />
+    return <p className="text-sm text-muted-foreground">Todavía no hay pagos.</p>
   return (
     <ul className="flex flex-col gap-2">
       {payments.data.map((payment) => (

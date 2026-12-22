@@ -7,6 +7,7 @@
 import { type ClinicalProduct, isClinicalProduct, productWords } from "@clinics/clinical"
 import { cn, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@shared/ui"
 import { useQuery } from "@tanstack/react-query"
+import type { ReactNode } from "react"
 import { z } from "zod"
 import { api } from "../lib/api"
 import { useRole } from "../lib/session"
@@ -148,6 +149,15 @@ export function PickFilter({
         ))}
       </SelectContent>
     </Select>
+  )
+}
+
+/** Los filtros de una lista, en una fila; en el celular se corre con el dedo. */
+export function FilterRow({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2 max-md:-mx-4 max-md:basis-[calc(100%+2rem)] max-md:overflow-x-auto max-md:px-4 max-md:py-0.5 max-md:[scrollbar-width:none] md:flex-1 md:flex-wrap [&>*]:shrink-0">
+      {children}
+    </div>
   )
 }
 

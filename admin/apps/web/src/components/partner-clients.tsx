@@ -5,12 +5,12 @@
 import { Button, buttonVariants } from "@shared/ui"
 import {
   DataTable,
-  Detail,
+  DetailDrawer,
   DetailField,
   DetailList,
   EmptyState,
   ErrorState,
-  FilterBar,
+  SearchInput,
   PageHeader,
   PageShell,
   ViewTabs,
@@ -30,6 +30,7 @@ import { type Booking, BookingDrawer } from "./agenda/booking-drawer"
 import { PresentationDetail } from "./agenda/event-detail"
 import { dayWords, stageWords, VIEW_WORDS } from "./arm/client-model"
 import { AppFilter, ProductMark } from "./product"
+import { NameCell } from "./row-list"
 import { ClientsTableSkeleton } from "./skeletons/clients"
 
 const rowSchema = z.object({
@@ -98,7 +99,14 @@ export function PartnerClients({
   })
   const rows = React.useMemo(() => list.data?.items ?? [], [list.data])
   const opened = rows.find((row) => row.id === search.cliente) ?? null
-  const columns = React.useMemo(() => columnsOf(view, setBooking), [view])
+  const open = React.useCallback(
+    (clientId: string) => {
+      setBooking(null)
+      setSearch({ cliente: clientId })
+    },
+    [setSearch],
+  )
+  const columns = React.useMemo(() => columnsOf(view, open, setBooking), [view, open])
   const table = useReactTable({ data: rows, columns, getCoreRowModel: getCoreRowModel() })
   const counts = list.data?.counts
   const total = list.data?.total ?? 0
@@ -130,15 +138,13 @@ export function PartnerClients({
             })
           }
         />
-        <FilterBar
-          filters={[]}
-          sortOptions={[]}
-          searchPlaceholder="Buscar por negocio o persona"
-          searchLabel="Buscar en tus clientes"
-          searchPending={list.isFetching && !list.isPending}
-          resetKeys={["q", "pagina"]}
-        />
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchInput
+            label="Buscar en tus clientes"
+            placeholder="Negocio o persona"
+            isFetching={list.isFetching && !list.isPending}
+            className="w-full md:w-72"
+          />
           <AppFilter
             value={search.producto}
             onChange={(producto) => setSearch({ producto, pagina: undefined })}
@@ -176,10 +182,7 @@ export function PartnerClients({
             wrap
             isFetching={list.isFetching}
             isRowActive={(row) => row.id === opened?.id}
-            onRowClick={(row) => {
-              setBooking(null)
-              setSearch({ cliente: row.id })
-            }}
+            onRowClick={(row) => open(row.id)}
           />
         )}
         {total > PAGE_SIZE ? (
@@ -242,7 +245,7 @@ function ClientView({
   const selling = row.phase === "por_vender"
   const event = row.presentation
   return (
-    <Detail
+    <DetailDrawer
       open
       onClose={onClose}
       title={row.name}
@@ -308,17 +311,25 @@ function ClientView({
           </div>
         ) : null}
       </div>
-    </Detail>
+    </DetailDrawer>
   )
 }
 
-function columnsOf(view: ClientListView, onBook: (booking: Booking) => void): ColumnDef<Row>[] {
+function columnsOf(
+  view: ClientListView,
+  onOpen: (clientId: string) => void,
+  onBook: (booking: Booking) => void,
+): ColumnDef<Row>[] {
   const base: ColumnDef<Row>[] = [
     {
       id: "client",
       header: "Cliente",
       cell: ({ row }) => (
-        <span className="font-semibold [overflow-wrap:anywhere]">{row.original.name}</span>
+        <NameCell
+          name={row.original.name}
+          product={row.original.product}
+          onOpen={() => onOpen(row.original.id)}
+        />
       ),
       meta: { view: { role: "title" } },
     },
@@ -326,7 +337,7 @@ function columnsOf(view: ClientListView, onBook: (booking: Booking) => void): Co
       id: "product",
       header: "App",
       cell: ({ row }) => <ProductMark product={row.original.product} />,
-      meta: { view: { primary: true } },
+      meta: { view: { tableOnly: true } },
     },
   ]
   if (view === "activos")

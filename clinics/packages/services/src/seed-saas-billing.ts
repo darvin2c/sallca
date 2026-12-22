@@ -969,7 +969,7 @@ export async function seedClinicNoticesDemo(db: Db, input: { ownerUserId: string
   )
 }
 
-const DEMO_PARTNER_USER = "seed-partner-paola"
+export const DEMO_PARTNER_USER = "seed-partner-paola"
 const DEMO_INVITED_USER = "seed-partner-invitado"
 
 /** Una cuenta de la demo que entra con contraseña (solo semilla: nunca en producción). */

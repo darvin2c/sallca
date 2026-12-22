@@ -16,6 +16,14 @@ h1, h1.font-semibold { font-weight:600 }
 [data-slot="tabs-list"]:not([data-variant="line"]) > [data-slot="tabs-trigger"][data-active] { background:var(--foreground); color:var(--background); font-weight:500 }
 @media (max-width:767px) { [data-slot="tabs-list"]:not([data-variant="line"]) > [data-slot="tabs-trigger"] { height:44px } }
 
+/* El título mide lo mismo en todas las pantallas */
+@media (min-width:768px) { header[class*="@container/page-header"] > h1 { font-size:1.5rem; line-height:2rem } }
+
+/* Los campos, blancos y con borde suave, como en gestorIA: cada uno lleva su etiqueta y al enfocarlo vuelve el borde. Las casillas conservan el borde común */
+.bg-input\/50, [data-slot="checkbox"]:not([data-checked]), [data-slot="radio-group-item"]:not([data-checked]) { background-color:var(--background) }
+:is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], [data-slot="input-group"], [data-slot="combobox-chips"], .bg-input\/50):not(:focus-visible, :focus-within, [aria-invalid="true"], :has([aria-invalid="true"]), [data-slot="checkbox"], [data-slot="radio-group-item"]) { border-color:color-mix(in oklab, var(--foreground) 22%, transparent) }
+[data-slot="input-group"]:has(textarea), [data-slot="textarea"] { border-radius:1rem }
+
 /* El menú: la pastilla va en el ícono */
 [data-slot="sidebar"][data-collapsible="icon"] [data-slot="sidebar-menu-button"][data-active] { background:transparent !important; color:var(--foreground) !important; font-weight:500 }
 [data-slot="sidebar"][data-collapsible="icon"] [data-slot="sidebar-menu-button"][data-active] svg { box-sizing:content-box; padding:4px 15px; margin:-4px 0; border-radius:99px; background:var(--secondary); color:var(--foreground) }

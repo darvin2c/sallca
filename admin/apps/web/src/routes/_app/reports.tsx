@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@shared/ui"
 import {
-  Detail,
+  DetailDrawer,
   EmptyState,
   ErrorState,
   PageHeader,
@@ -244,7 +244,7 @@ function Report<T>({
           Cómo se calcula
         </Button>
       </p>
-      <Detail open={explaining} onClose={() => setExplaining(false)} title="Cómo se calcula">
+      <DetailDrawer open={explaining} onClose={() => setExplaining(false)} title="Cómo se calcula">
         <dl className="flex flex-col gap-4">
           {how(report.data).map((item) => (
             <div key={item.label}>
@@ -253,7 +253,7 @@ function Report<T>({
             </div>
           ))}
         </dl>
-      </Detail>
+      </DetailDrawer>
     </div>
   )
 }

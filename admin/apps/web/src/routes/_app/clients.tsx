@@ -9,7 +9,7 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
-  FilterBar,
+  SearchInput,
   PageHeader,
   PageShell,
   ViewTabs,
@@ -41,7 +41,8 @@ import { ClientPeek } from "../../components/arm/client-peek"
 import { NewClientDrawer, useStaff } from "../../components/arm/new-client-drawer"
 import { limaDay } from "../../components/arm/sale-words"
 import { PartnerClients } from "../../components/partner-clients"
-import { AppFilter, PickFilter, ProductMark } from "../../components/product"
+import { AppFilter, FilterRow, PickFilter, ProductMark } from "../../components/product"
+import { NameCell } from "../../components/row-list"
 import { ClientsPageSkeleton, ClientsTableSkeleton } from "../../components/skeletons/clients"
 import { api } from "../../lib/api"
 import {
@@ -65,8 +66,11 @@ const PAGE_SIZE = 50
 function ClientsPage() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const setSearch = (next: Partial<ClientsSearch>) =>
-    void navigate({ search: (prev) => ({ ...prev, ...next }), replace: true })
+  const setSearch = React.useCallback(
+    (next: Partial<ClientsSearch>) =>
+      void navigate({ search: (prev) => ({ ...prev, ...next }), replace: true }),
+    [navigate],
+  )
   return useRole() === "partner" ? (
     <PartnerClients search={search} onSearch={setSearch} />
   ) : (
@@ -128,18 +132,24 @@ function TeamClients({
   )
   const staff = useStaff()
   const rows = React.useMemo(() => list.data?.items ?? [], [list.data?.items])
-  const columns = React.useMemo(() => columnsOf(view, altas, setBooking), [view, altas])
+  const open = React.useCallback(
+    (clientId: string) => {
+      setBooking(null)
+      setEnded(false)
+      setSearch({ cliente: clientId })
+    },
+    [setSearch],
+  )
+  const columns = React.useMemo(
+    () => columnsOf(view, altas, open, setBooking),
+    [view, altas, open],
+  )
   const table = useReactTable({ data: rows, columns, getCoreRowModel: getCoreRowModel() })
 
   const counts = list.data?.counts
   const filtered = Boolean(search.producto || owner || search.q)
   const total = list.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const open = (clientId: string) => {
-    setBooking(null)
-    setEnded(false)
-    setSearch({ cliente: clientId })
-  }
   const boardProps = {
     product: search.producto,
     query: search.q ?? "",
@@ -180,42 +190,15 @@ function TeamClients({
             })
           }}
         />
-        <FilterBar
-          filters={[]}
-          sortOptions={[]}
-          searchPlaceholder="Buscar por negocio, persona, correo o teléfono"
-          searchLabel="Buscar en clientes"
-          searchPending={list.isFetching && !list.isPending}
-          resetKeys={["q", "pagina"]}
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          <AppFilter
-            value={search.producto}
-            onChange={(producto) => setSearch({ producto, pagina: undefined })}
+        <div className="flex flex-wrap items-start gap-2">
+          <SearchInput
+            label="Buscar en clientes"
+            placeholder="Negocio, persona, correo o teléfono"
+            isFetching={list.isFetching && !list.isPending}
+            className="w-auto flex-1 md:w-72 md:flex-none"
           />
-          {view === "por_vender" ? (
-            <PickFilter
-              label="Responsable"
-              all="Todos los responsables"
-              value={search.responsable}
-              onChange={(responsable) => setSearch({ responsable, pagina: undefined })}
-              options={[
-                { value: "mio", label: "Los míos" },
-                { value: "sin", label: "Sin responsable" },
-                ...(staff.data ?? []).map((row) => ({
-                  value: row.userId,
-                  label: row.name || row.email,
-                })),
-              ]}
-            />
-          ) : null}
           {boards ? (
-            <span className="flex flex-wrap items-center gap-2 md:ml-auto">
-              {board ? (
-                <Button variant="outline" onClick={() => boardProps.onEnded(true)}>
-                  {view === "en_alta" ? "Pagaron en 30 días" : "Decidieron en 30 días"}
-                </Button>
-              ) : null}
+            <div className="shrink-0 md:order-last">
               <ViewTabs
                 label="Cómo verlos"
                 value={board ? "tablero" : "lista"}
@@ -227,8 +210,35 @@ function TeamClients({
                   setSearch({ ver: next === "tablero" ? "tablero" : undefined })
                 }
               />
-            </span>
+            </div>
           ) : null}
+          <FilterRow>
+            <AppFilter
+              value={search.producto}
+              onChange={(producto) => setSearch({ producto, pagina: undefined })}
+            />
+            {view === "por_vender" ? (
+              <PickFilter
+                label="Responsable"
+                all="Todos los responsables"
+                value={search.responsable}
+                onChange={(responsable) => setSearch({ responsable, pagina: undefined })}
+                options={[
+                  { value: "mio", label: "Los míos" },
+                  { value: "sin", label: "Sin responsable" },
+                  ...(staff.data ?? []).map((row) => ({
+                    value: row.userId,
+                    label: row.name || row.email,
+                  })),
+                ]}
+              />
+            ) : null}
+            {board ? (
+              <Button variant="outline" onClick={() => boardProps.onEnded(true)}>
+                {view === "en_alta" ? "Pagaron en 30 días" : "Decidieron en 30 días"}
+              </Button>
+            ) : null}
+          </FilterRow>
         </div>
 
         {board ? (
@@ -322,6 +332,7 @@ function TeamClients({
 function columnsOf(
   view: ClientListView,
   altas: Map<string, AltaCard>,
+  onOpen: (clientId: string) => void,
   onBook: (booking: Booking) => void,
 ): ColumnDef<ClientListItem>[] {
   const name: ColumnDef<ClientListItem> = {
@@ -329,7 +340,11 @@ function columnsOf(
     header: "Cliente",
     cell: ({ row }) => (
       <span className="flex min-w-0 flex-col gap-1">
-        <span className="font-semibold [overflow-wrap:anywhere]">{row.original.name}</span>
+        <NameCell
+          name={row.original.name}
+          product={row.original.product}
+          onOpen={() => onOpen(row.original.id)}
+        />
         {view === "por_vender" && row.original.signals[0] ? (
           <KairosSays words={row.original.signals[0].words} />
         ) : null}
@@ -341,7 +356,7 @@ function columnsOf(
     id: "product",
     header: "App",
     cell: ({ row }) => <ProductMark product={row.original.product} />,
-    meta: { view: { primary: true } },
+    meta: { view: { tableOnly: true } },
   }
   if (view === "activos")
     return [
@@ -404,7 +419,7 @@ function columnsOf(
       id: "book",
       header: () => <span className="sr-only">Agendar presentación</span>,
       cell: ({ row }) =>
-        row.original.nextStep?.kind === "presentacion" ? null : (
+        row.original.stage === "presentacion_agendada" ? null : (
           <Button
             size="sm"
             variant="secondary"

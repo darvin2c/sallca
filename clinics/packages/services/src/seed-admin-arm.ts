@@ -6,8 +6,8 @@
  * con errores, una carga por borrarse y un «No aplica»), lo que llega por
  * WhatsApp e Instagram (con y sin cliente), las conversaciones de la Bandeja (un hilo de correo,
  * un WhatsApp sin cliente, un Instagram que respondió Kairós y un Messenger que no necesitaba
- * respuesta) y lo que prepara Kairós, para recorrer Hoy, la Bandeja, Clientes, Embudo (Venta y
- * Alta), Kairós y Reportes en local.
+ * respuesta) y lo que prepara Kairós, la Agenda (una app de fuera de este repositorio y lo
+ * de una partner), para recorrer Hoy, la Agenda, la Bandeja, Clientes, Kairós y Reportes en local.
  *
  * Solo manual (seed-dev la llama al final, cuando ya existen las cuentas de la
  * semilla y las demos para presentar); NUNCA en CI ni importada por tests.
@@ -51,11 +51,12 @@ import {
 import { adminAudit, adminStaff } from "@clinics/db/schema/admin-core"
 import { saasDemo } from "@clinics/db/schema/admin-demos"
 import { member, organization, user } from "@clinics/db/schema/auth"
-import { saasFollowUp, saasPlan, saasSubscription } from "@clinics/db/schema/saas-billing"
+import { saasFollowUp, saasPlan, saasSeller, saasSubscription } from "@clinics/db/schema/saas-billing"
 import { processingAgreementAcceptance } from "@clinics/db/schema/workspace"
 import { and, asc, desc, eq, inArray, isNotNull, isNull, like, ne, sql } from "drizzle-orm"
 import { strToU8, zipSync } from "fflate"
 import { PDFDocument, StandardFonts } from "pdf-lib"
+import { bookAgenda } from "./admin-agenda.js"
 import { salesWhatsAppText } from "./admin-chat-app.js"
 import {
   clientFileKey,
@@ -126,9 +127,10 @@ import {
 import { getKairosSells, setKairosSells } from "./kairos-sells.js"
 import { limaDate } from "./peru-business-days.js"
 import { addDays as addCivilDays, dayStart } from "./report-periods.js"
+import { addSaasApp, listSaasApps } from "./saas-apps.js"
 import { markDemoOpened } from "./saas-demos.js"
 import { SEED_STAFF_ADMIN_ID, SEED_STAFF_SUPPORT_ID } from "./seed-admin-core.js"
-import { ensureFinishedSignupOrg } from "./seed-saas-billing.js"
+import { DEMO_PARTNER_USER, ensureFinishedSignupOrg } from "./seed-saas-billing.js"
 import type { Storage } from "./storage.js"
 import { markWebContactSent, submitWebContact, webContactInputSchema } from "./web-contacts.js"
 
@@ -199,7 +201,8 @@ async function seedGuideContact(tx: Db, clock: Clock): Promise<boolean> {
 
 interface ProspectSpec {
   name: string
-  product: ClinicalProduct
+  /** La app: cualquiera de Sallca (ADR 0263). */
+  product: string
   origin: SaasClientOrigin
   originDetail?: string
   city: string
@@ -399,8 +402,16 @@ const GOAL_WORDS: Record<string, string> = {
     "queda un paso de tu lado para terminar de poner en marcha tu cuenta. ¿Te ayudo?",
 }
 
-/** La demo solo tiene ventas de clínicas con guion: otra app cae en la dental. */
-const clinical = (product: string) => (isClinicalProduct(product) ? product : undefined)
+/** Una app de Sallca que no vive en este repositorio, para la demo (ADR 0263). */
+const OTHER_APP = { key: "vetia", name: "vetIA" }
+
+/** El nombre de cada app en los borradores de la demo. */
+const brandOf = (product: string) =>
+  isClinicalProduct(product)
+    ? productWords(product).name
+    : product === OTHER_APP.key
+      ? OTHER_APP.name
+      : "gestorIA"
 
 /**
  * El doble determinista del escritor de Kairós: redacta con plantillas y lo
@@ -411,7 +422,7 @@ const TEMPLATE_WRITER: KairosDraftWriter = {
   async draftMessage({ client, contact, channel, goal, senderName }) {
     const first = contact?.name.split(" ")[0] ?? ""
     const opening = GOAL_WORDS[goal] ?? "te escribo para seguir conversando."
-    const brand = productWords(clinical(client.product)).name
+    const brand = brandOf(client.product)
     // «El equipo de odentIA» ya dice la marca: no repetirla.
     const signature = senderName.includes(brand) ? senderName : `${senderName}, ${brand}`
     const body = `Hola${first ? `, ${first}` : ""}: ${opening}\n\n${signature}`
@@ -420,7 +431,7 @@ const TEMPLATE_WRITER: KairosDraftWriter = {
       : { body }
   },
   async presentationScript({ client, facts, demo }) {
-    const brand = productWords(clinical(client.product)).name
+    const brand = brandOf(client.product)
     const lines = [
       `1. Abrir con lo que nos contó ${client.name}.`,
       `2. Mostrar ${demo ? `la demo ${demo.name}` : `${brand} con datos de ejemplo`}: agenda, mensajes y cobros.`,
@@ -574,7 +585,7 @@ export async function seedAdminArm(
   }
   await keepTask(tx, clock, sonrisa, ADA, {
     kind: "llamar",
-    title: "Llamar para agendar la presentación",
+    title: "Llamar para saber si irá su socia",
     dueIn: 0,
     assignee: SOFIA,
     contactId: sonrisa.contactId,
@@ -1220,6 +1231,7 @@ export async function seedAdminArm(
 
   /* --- Horarios, sala y una ausencia del equipo (Kairós agenda presentaciones con ellos) --- */
   await seedStaffSchedules(tx, clock, sonrisa)
+  clients += await seedAgenda(tx, clock)
 
   /* --- Quien solo dejó su correo en una guía de la web: sin venta, con su guía de origen --- */
   if (await seedGuideContact(tx, clock)) clients += 1
@@ -1347,6 +1359,97 @@ async function seedStaffSchedules(tx: Db, clock: Clock, sonrisa: Seeded): Promis
     )
 
   if ((await getKairosSells(tx)).enabled) await setKairosSells(tx, ADA, false, clock.now)
+}
+
+/**
+ * La Agenda (ADR 0263): Ada presenta una app de fuera de este repositorio, con el aviso al cliente
+ * puesto; y Paola, la partner, tiene su horario y su sala y agendó a una tienda suya. Una sola vez:
+ * se reconocen por el correo de su persona. Devuelve cuántos clientes nuevos dejó.
+ */
+async function seedAgenda(tx: Db, clock: Clock): Promise<number> {
+  if (!(await listSaasApps(tx)).some((app) => app.key === OTHER_APP.key))
+    await addSaasApp(tx, ADA, { name: OTHER_APP.name })
+  /** El siguiente día de lunes a viernes, desde mañana, y el que le sigue. */
+  const workday = (skip: number, hour: number): Date => {
+    for (let offset = 1, seen = 0; ; offset += 1) {
+      const weekday = new Date(`${clock.day(offset)}T12:00:00Z`).getUTCDay()
+      if (weekday === 0 || weekday === 6) continue
+      if (seen === skip) return clock.at(offset, hour)
+      seen += 1
+    }
+  }
+  let created = 0
+  const pets = await ensureProspect(tx, clock, {
+    name: "Veterinaria Huellas (ficticia)",
+    product: OTHER_APP.key,
+    origin: "web",
+    city: "Lima",
+    owner: ADA,
+    sinceDays: 2,
+    contact: { name: "Carla Soto (ficticia)", email: "carla.huellas@example.test", phone: "+51987100041" },
+  })
+  if (pets.created) {
+    created += 1
+    await bookAgenda(
+      tx,
+      ADA,
+      {
+        clientId: pets.id,
+        contactId: pets.contactId,
+        startsAt: workday(0, 16),
+        presenterUserId: ADA.userId,
+        notify: true,
+        force: true,
+      },
+      clock.now,
+    )
+  }
+
+  const [paola] = await tx
+    .select({ id: saasSeller.id })
+    .from(saasSeller)
+    .where(eq(saasSeller.userId, DEMO_PARTNER_USER))
+    .limit(1)
+  if (!paola) return created
+  const partner: AdminActor = {
+    userId: DEMO_PARTNER_USER,
+    role: "partner",
+    partner: { sellerId: paola.id, organizationIds: [] },
+  }
+  const schedule = await getStaffSchedule(tx, partner, partner.userId, clock.now)
+  if (schedule.hours.length === 0)
+    await setStaffHours(
+      tx,
+      partner,
+      partner.userId,
+      [1, 2, 3, 4, 5].map((weekday) => ({ weekday, startMin: 9 * 60, endMin: 14 * 60 })),
+      clock.now,
+    )
+  if (!schedule.meetingUrl)
+    await setStaffMeetingUrl(tx, partner, partner.userId, "https://meet.example.test/paola")
+  const email = "lucho.zapateria@example.test"
+  const [known] = await tx
+    .select({ id: saasClientContact.id })
+    .from(saasClientContact)
+    .where(eq(saasClientContact.email, email))
+    .limit(1)
+  if (known) return created
+  await bookAgenda(
+    tx,
+    partner,
+    {
+      newClient: {
+        name: "Zapatería Don Lucho (ficticia)",
+        product: "gestoria",
+        contact: { name: "Luis Rojas (ficticio)", email, phone: "+51987100042" },
+      },
+      startsAt: workday(1, 10),
+      presenterUserId: partner.userId,
+      notify: true,
+    },
+    clock.now,
+  )
+  return created + 1
 }
 
 /**
