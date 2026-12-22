@@ -330,6 +330,13 @@ test("a 390 px, al volver de una clienta la lista sigue exactamente donde estaba
       await last.tap({ position: { x: (box?.width ?? 100) - 12, y: 12 } })
     }
     await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}$/)
+    // Quién es va al borde, bajo la flecha, no metido bajo el nombre.
+    const arrow = page.getByRole("button", { name: "Volver a Clientes" })
+    const who = page.locator(".under-arrow")
+    await expect(who).toBeVisible()
+    const [a, w] = [await arrow.boundingBox(), await who.boundingBox()]
+    expect(Math.round(w?.x ?? 0), "al borde de la página").toBe(14)
+    expect(w?.y ?? 0, "sin tapar la flecha").toBeGreaterThanOrEqual((a?.y ?? 0) + (a?.height ?? 0))
     // La flecha junto al título es un paso atrás cuando se vino de la lista; antes, desde la
     // fila, abría la lista de nuevo y quedaba arriba, y la barra «Actualizando…» la corría 49 px.
     await page.getByRole("button", { name: "Volver a Clientes" }).tap()
@@ -338,5 +345,16 @@ test("a 390 px, al volver de una clienta la lista sigue exactamente donde estaba
     await page.waitForTimeout(1_000)
     expect(await now(), `y no se mueve al refrescarse (${by})`).toBe(place)
   }
+  // En una tableta la línea va a la derecha del nombre: no retrocede encima de él.
+  await last.getByRole("link").first().tap()
+  await page.setViewportSize({ width: 760, height: 900 })
+  const name = page.getByRole("heading", { level: 1 })
+  await expect(name).toBeVisible()
+  await expect(async () => {
+    const [n, w] = [await name.boundingBox(), await page.locator(".under-arrow").boundingBox()]
+    const beside = (w?.x ?? 0) >= (n?.x ?? 0) + (n?.width ?? 0)
+    const below = (w?.y ?? 0) >= (n?.y ?? 0) + (n?.height ?? 0)
+    expect(beside || below, "la línea no tapa el nombre").toBe(true)
+  }).toPass({ timeout: 5_000 })
   await context.close()
 })
