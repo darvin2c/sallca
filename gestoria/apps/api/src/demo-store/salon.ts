@@ -43,6 +43,8 @@ import { demoPhoto, receiptJpeg } from "./images.js"
  * rango de ficción y ningún canal conectado.
  */
 const ZONE = "America/Lima"
+/** A nombre de quién está el Yape: la captura de ejemplo dice lo mismo. */
+const YAPE_HOLDER = "Camila Ríos"
 
 const SERVICES = [
   { name: "Corte de cabello", cents: 4000, minutes: 60, photo: "salon-corte", category: "Cabello" },
@@ -104,7 +106,7 @@ export async function fillSalonIn(
         name: "Yape",
         kind: "wallet",
         phone: fictionPhone(811).replace(/\s/g, ""),
-        holder: "Camila Ríos",
+        holder: YAPE_HOLDER,
         typeCode: "68",
         collection: "proof",
         details: "Yape de ejemplo: no se paga.",
@@ -283,7 +285,7 @@ export async function fillSalonIn(
     ])
     const id = await bookIn(
       tx,
-      camila,
+      SOFI_ACTOR,
       storeId,
       bookInput.parse({
         productId: ids[service]!,
@@ -413,7 +415,7 @@ export async function fillSalonIn(
     files
       ? {
           files: files.attachments,
-          bytes: await receiptJpeg(`S/ ${amountCents / 100}`, "Tienda de demo", operation),
+          bytes: await receiptJpeg(`S/ ${amountCents / 100}`, YAPE_HOLDER, operation),
           type: "image/jpeg",
         }
       : null,
