@@ -408,7 +408,7 @@ interface TurnState {
   /** Ya se le pidió una vez reescribir lo que no pasó la comprobación. */
   retried: boolean
   /** Lo que podía salir pero volvía a preguntar algo que ya sabemos (`askedAgain`): sale si no lo reescribe bien. */
-  asking: string | null
+  asking: { text: string; proposed: TurnState["proposed"] } | null
   /** Se corta al acabarse el tiempo: desde ahí no corre ninguna herramienta. */
   signal: AbortSignal
   /** Lo que consultó en el turno, en el orden en que lo hizo (`KAIROS_BASIS`). */
@@ -1028,14 +1028,16 @@ function actedOf(input: KairosSellInput, state: TurnState): KairosSellResult | n
 
 /**
  * El aviso fijo, salvo que ya haya hecho algo en este turno (su confirmación) o que lo que escribió
- * solo tuviera una pregunta de más (`asking`). Esa pregunta no sale si después propuso una hora: un
- * «sí» agendaría una que la persona no vio.
+ * solo tuviera una pregunta de más (`asking`). Esa respuesta no sale si después propuso otra hora:
+ * un «sí» agendaría una que la persona no vio.
  */
 function failedTurn(input: KairosSellInput, state: TurnState, why: string): KairosSellResult {
   const acted = actedOf(input, state)
   if (acted) return acted
-  if (state.asking && !state.proposed)
-    return { kind: "respondio", text: state.asking, booked: null, basis: basisOf(state, state.asking) }
+  if (state.asking && state.asking.proposed === state.proposed) {
+    const { text } = state.asking
+    return { kind: "respondio", text, booked: null, basis: basisOf(state, text) }
+  }
   return { kind: "fallo", text: KAIROS_SELL_FALLBACK, why }
 }
 
@@ -1108,7 +1110,7 @@ async function runTurn(
         const again = askedAgain(out, input)
         if (again.length === 0 || state.asking || step === KAIROS_SELL_MAX_STEPS - 1)
           return { kind: "respondio", text: out, booked: state.booked, basis: basisOf(state, out) }
-        state.asking = out
+        state.asking = { text: out, proposed: state.proposed }
         messages.push(
           new HumanMessage({
             content: `Eso ya lo sabemos: ${knownWords(input, again)}. Escribe de nuevo la respuesta sin volver a preguntarlo, con el paso siguiente.`,

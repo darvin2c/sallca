@@ -230,6 +230,18 @@ describe("Kairós vende: la comprobación antes de enviar", () => {
     expect(result.kind).toBe("fallo")
   })
 
+  it("si la hora ya iba en la respuesta que repreguntaba, esa respuesta sí sale", async () => {
+    const both = "Te propongo el lunes 16 de noviembre a las 10:00. ¿La confirmas? ¿Cómo se llama tu clínica?"
+    const { model } = scripted([
+      { tool: "ver_horarios", args: { desde: null, hasta: null } },
+      { tool: "proponer_hora", args: { referencia: "h1" } },
+      { text: both },
+      { text: "" },
+    ])
+    const result = await seller(model).seller.answer(input(), tools().tools)
+    expect(result).toMatchObject({ kind: "respondio", text: both })
+  })
+
   it("askedAgain: solo lo que ya está guardado", () => {
     const rosa = { name: "Rosa", hasPhone: true, hasEmail: false }
     const known = { client: { name: "Sonríe" }, contact: rosa }
