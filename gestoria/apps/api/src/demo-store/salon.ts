@@ -119,17 +119,19 @@ export async function fillSalonIn(
     .returning({ id: storePaymentMethod.id })
 
   const today = dayIn(ZONE, new Date())
+  const christmas = `${today.slice(0, 4)}-12-25`
+  // Si a diez días cae Navidad, el aniversario va al día siguiente: un día tiene un solo feriado.
+  const anniversary = addDays(today, addDays(today, 10) === christmas ? 11 : 10)
   // Un feriado de la tienda, a diez días: no se ofrecen horas ese día.
   await tx.insert(storeHoliday).values({
     storeId,
-    day: addDays(today, 10),
+    day: anniversary,
     name: "Aniversario del salón",
     createdBy: camila,
   })
 
   // Navidad, como la ve la clienta en la vitrina: el día tachado y sin horas (si hoy es Navidad, no:
   // la demo necesita citas de hoy).
-  const christmas = `${today.slice(0, 4)}-12-25`
   if (christmas !== today)
     await tx.insert(storeHoliday).values({
       storeId,
@@ -137,7 +139,7 @@ export async function fillSalonIn(
       name: "Navidad",
       createdBy: camila,
     })
-  const holidays = new Set([addDays(today, 10), christmas !== today ? christmas : ""])
+  const holidays = new Set([anniversary, christmas !== today ? christmas : ""])
   /** Las citas de ejemplo de un feriado pasan al día siguiente que atiende. */
   const openDay = (day: string): string => (holidays.has(day) ? openDay(addDays(day, 1)) : day)
   // El almuerzo de 13:00 a 14:00 de las dos, de hoy a cinco días: se ve en la Agenda y no se ofrece.
@@ -205,13 +207,14 @@ export async function fillSalonIn(
       createdBy: camila,
     })
   }
-  // El corte y el tinte los hacen las dos; el manicure, Lucía; la barba, Camila.
+  // La barba, solo Camila; lo demás, las dos (el domingo Lucía no atiende y Camila la cubre).
   await tx.insert(serviceStaff).values([
     { storeId, productId: ids["Corte de cabello"]!, userId: camila },
     { storeId, productId: ids["Corte de cabello"]!, userId: lucia },
     { storeId, productId: ids["Tinte completo"]!, userId: camila },
     { storeId, productId: ids["Tinte completo"]!, userId: lucia },
     { storeId, productId: ids["Manicure con diseño"]!, userId: lucia },
+    { storeId, productId: ids["Manicure con diseño"]!, userId: camila },
     { storeId, productId: ids["Perfilado de barba"]!, userId: camila },
   ])
 
@@ -224,7 +227,8 @@ export async function fillSalonIn(
     staff: string,
     customerName: string,
     phone: string,
-    method = yape!,
+    // Se paga al atender: una cita que debe pagarse antes se anula sola a las 24 horas.
+    method = cash!,
     /** Con dirección: a domicilio. */
     address = "",
   ) => {
@@ -374,6 +378,7 @@ export async function fillSalonIn(
     lucia,
     "Daniela Cruz",
     fictionPhone(827),
+    yape!,
   )
   await book(
     addDays(today, 3),
@@ -382,7 +387,7 @@ export async function fillSalonIn(
     lucia,
     "Paola Medina",
     fictionPhone(828),
-    yape!,
+    cash!,
     "Av. Larco 345, Miraflores, frente al parque",
   )
   await book(addDays(today, 4), 16, "Corte de cabello", camila, "Jorge Salas", fictionPhone(829))

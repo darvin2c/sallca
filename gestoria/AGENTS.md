@@ -135,7 +135,8 @@ siempre primero: antes que cualquier función, opción o botón.
   en pruebas ni corre en producción.
 - Las demos de producción las pide la administración por el acuerdo (`demo.build`, `demo.delete`;
   ADR 0254) y las arma `apps/api/src/demo-store/`: una receta por tipo de tienda (zapatería, ropa,
-  belleza) y un solo armado, con las operaciones de siempre. Un tipo nuevo es una receta nueva; sus
+  belleza) y un solo armado, con las operaciones de siempre; el salón, que vende servicios, tiene el
+  suyo (`salon.ts`). Un tipo nuevo de productos es una receta nueva; sus
   fotos van en `seed-photos/` con su licencia en `CREDITS.txt`. Solo se borra una tienda con su
   `demo_kind` y su armado; nada de una demo sale a una persona real (teléfonos de ficción, sin
   canales ni pasarela).

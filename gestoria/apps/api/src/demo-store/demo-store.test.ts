@@ -24,7 +24,7 @@ import { startTestDb, type TestDb } from "@gestoria/db/testing"
 import { type AdminRequest, DEMO_STORE_KINDS } from "@shared/contract"
 import { signMessage } from "@shared/contract/signing"
 import { asc, eq, sql } from "drizzle-orm"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { combinations } from "../catalog.js"
 import { receiveAdminRequest } from "../contract-orders.js"
 import { DEMO_STEPS, demoLinkName } from "./build.js"
@@ -136,6 +136,10 @@ describe("armar y borrar una tienda de demo", () => {
   })
   afterAll(async () => {
     await db?.stop()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   /** Un pedido firmado de la administración, como llega por el acuerdo. */
@@ -318,6 +322,27 @@ describe("armar y borrar una tienda de demo", () => {
     ).toMatchObject({ status: "done" })
     expect(await leftovers(account)).toEqual([])
   })
+
+  // Cualquier día se puede armar: domingo, el día en que «en 3 días» es domingo, la víspera de
+  // Navidad, Navidad y el 15 de diciembre (a diez días, Navidad).
+  it.each(["2027-01-10", "2027-01-07", "2026-12-24", "2026-12-25", "2026-12-15"])(
+    "salon: se arma el %s y ninguna cita queda por vencer",
+    async (day) => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${day}T15:00:00Z`) })
+      const account = randomUUID()
+      expect((await build(account, "salon")).body).toMatchObject({ status: "done" })
+      expect(await runDemoBuilds(db.ownerDb as unknown as Db, { files: null })).toEqual({
+        built: 1,
+        failed: 0,
+      })
+      const sales = await db.ownerDb
+        .select({ state: saleOrder.state, heldUntil: saleOrder.heldUntil })
+        .from(saleOrder)
+        .where(eq(saleOrder.storeId, account))
+      expect(sales.length).toBe(9)
+      expect(sales.filter((one) => one.state === "to_pay")).toEqual([])
+    },
+  )
 
   it("una tienda de verdad no se arma encima ni se borra", async () => {
     const account = randomUUID()

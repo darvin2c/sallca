@@ -391,13 +391,18 @@ function Summary({
           )}
         </SummaryCard>
 
-        <SummaryCard title="Pedidos" onChange={edit("orders")}>
+        <SummaryCard
+          title={profile.sells === "services" ? "Ventas" : "Pedidos"}
+          onChange={edit("orders")}
+        >
           <Fact
-            label="Tu próximo pedido"
+            label={profile.sells === "services" ? "Tu próxima venta" : "Tu próximo pedido"}
             value={orderCode(profile.orderPrefix, profile.nextNumber)}
           />
           <Fact label="Horas de separado" value={hoursLabel(profile.holdHours)}>
-            Si no paga en ese tiempo, el pedido se anula solo.
+            {profile.sells === "services"
+              ? "Si debe pagar antes y no paga en ese tiempo, la cita se cancela sola."
+              : "Si no paga en ese tiempo, el pedido se anula solo."}
           </Fact>
         </SummaryCard>
       </div>
@@ -502,6 +507,10 @@ function SectionDrawer({
     profile.hasAmounts && fractionDigits(to) !== fractionDigits(saved.currency)
   const changed = isChanged(values, saved)
   const locked = profile.sales > 0
+  const drawer =
+    section === "orders" && profile.sells === "services"
+      ? { title: "Cambiar tus ventas", description: "Vale para las ventas nuevas." }
+      : DRAWER[section]
   const decimalsProblem = otherDecimals(values.currency)
 
   return (
@@ -510,8 +519,8 @@ function SectionDrawer({
         {...surface}
         isDirty={changed}
         open
-        title={DRAWER[section].title}
-        description={DRAWER[section].description}
+        title={drawer.title}
+        description={drawer.description}
         submitLabel="Guardar"
         onClose={onClose}
       >
@@ -1026,13 +1035,21 @@ function SectionDrawer({
                 >
                   {(field) => (
                     <field.TextField
-                      label="Letras del número de pedido (opcional)"
+                      label={
+                        profile.sells === "services"
+                          ? "Letras del número de venta (opcional)"
+                          : "Letras del número de pedido (opcional)"
+                      }
                       id={`${id}-prefix`}
                       maxLength={4}
                       autoCapitalize="characters"
                       autoCorrect="off"
                       spellCheck={false}
-                      description="De 2 a 4 letras. Solo cambian los pedidos nuevos: el número sigue y los que ya tienes conservan el suyo."
+                      description={
+                        profile.sells === "services"
+                          ? "De 2 a 4 letras. Solo cambian las ventas nuevas: el número sigue y las que ya tienes conservan el suyo."
+                          : "De 2 a 4 letras. Solo cambian los pedidos nuevos: el número sigue y los que ya tienes conservan el suyo."
+                      }
                     />
                   )}
                 </form.AppField>
@@ -1049,12 +1066,14 @@ function SectionDrawer({
                 ) : null}
               </div>
               <p className="flex flex-wrap items-center gap-2 text-sm">
-                Tu próximo pedido:
+                {profile.sells === "services" ? "Tu próxima venta:" : "Tu próximo pedido:"}
                 <Badge variant="soft" className="font-mono text-sm">
                   {orderCode(values.prefix.length >= 2 ? values.prefix : null, profile.nextNumber)}
                 </Badge>
                 <span className="text-muted-foreground">
-                  en el cobro, en el despacho y en lo que ve tu clienta.
+                  {profile.sells === "services"
+                    ? "en el cobro y en lo que ve tu clienta."
+                    : "en el cobro, en el despacho y en lo que ve tu clienta."}
                 </span>
               </p>
               <form.AppField name="holdHours" validators={check("holdHours")}>
@@ -1064,7 +1083,11 @@ function SectionDrawer({
                     id={`${id}-holdHours`}
                     inputMode="numeric"
                     maxLength={2}
-                    description={`De ${MIN_HOLD_HOURS} a ${MAX_HOLD_HOURS}. Es lo que un pedido por pagar le guarda a tu clienta lo que lleva; si no paga, se anula solo. Vale para los pedidos nuevos.`}
+                    description={
+                      profile.sells === "services"
+                        ? `De ${MIN_HOLD_HOURS} a ${MAX_HOLD_HOURS}. Es lo que una cita que se paga antes le guarda la hora a tu clienta; si no paga, se cancela sola. Vale para las citas nuevas.`
+                        : `De ${MIN_HOLD_HOURS} a ${MAX_HOLD_HOURS}. Es lo que un pedido por pagar le guarda a tu clienta lo que lleva; si no paga, se anula solo. Vale para los pedidos nuevos.`
+                    }
                   />
                 )}
               </form.AppField>
