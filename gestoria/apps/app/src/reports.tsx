@@ -76,6 +76,7 @@ function ReportsView() {
   const m = (cents: number) => money(cents, store.currency)
   const saleWord = (n: number) =>
     isServices(store) ? (n === 1 ? "venta" : "ventas") : n === 1 ? "pedido" : "pedidos"
+  const services = isServices(store)
   const r = report.data
   return (
     <>
@@ -134,40 +135,36 @@ function ReportsView() {
             <Kpi
               title="Volvieron a comprar"
               value={r.returning}
-              description="Clientes con 2 o más pedidos"
+              description={`Clientes con 2 o más ${saleWord(2)}`}
             />
           </div>
           <div className={cn("grid grid-cols-1 gap-3 lg:grid-cols-2", r.tax && "xl:grid-cols-3")}>
             {r.tax ? <Taxes tax={r.tax} money={m} /> : null}
             <Table
               title="De dónde vienen las ventas"
-              head={["Canal", "Pedidos", "Vendido"]}
+              head={["Canal", services ? "Ventas" : "Pedidos", "Vendido"]}
               rows={r.channels.map((c) => [
                 CHANNELS[c.channel].replace(/ \(.*\)$/, ""),
                 String(c.orders),
                 m(c.cents),
               ])}
-              note="Los pedidos hechos en este periodo, cobrados o no, sin los anulados. Por eso no suma lo mismo que «Vendido y cobrado»."
-              empty="Sin pedidos en este periodo"
+              note={`${services ? "Las ventas hechas en este periodo, cobradas o no, sin las anuladas" : "Los pedidos hechos en este periodo, cobrados o no, sin los anulados"}. Por eso no suma lo mismo que «Vendido y cobrado».`}
+              empty={`Sin ${saleWord(2)} en este periodo`}
             />
             <Table
-              title="Lo más vendido y lo que se acaba"
-              head={["Producto", "Vendidas", "Stock"]}
+              title={services ? "Lo más atendido" : "Lo más vendido y lo que se acaba"}
+              head={services ? ["Servicio", "Atendidas"] : ["Producto", "Vendidas", "Stock"]}
               rows={r.products.map((p) => [
                 p.name,
                 String(p.sold),
-                p.stock === 0
-                  ? "0 · agotado"
-                  : p.daysLeft !== null && p.daysLeft < 60
-                    ? `${p.stock} · alcanza ~${p.daysLeft < 14 ? `${p.daysLeft} días` : `${Math.round(p.daysLeft / 7)} semanas`}`
-                    : String(p.stock),
+                ...(services ? [] : [stockWords(p)]),
               ])}
-              empty="Sin productos"
+              empty={services ? "Sin servicios" : "Sin productos"}
             />
           </div>
           <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             <PromotionsReport />
-            <Returns report={r.returns} period={period} />
+            {services ? null : <Returns report={r.returns} period={period} />}
             <section aria-labelledby="reporte-sofi" className="flex flex-col gap-3">
               <h2 id="reporte-sofi" className="flex items-center gap-2 text-lg font-bold">
                 <AgentMark size="sm" />
@@ -180,7 +177,7 @@ function ReportsView() {
                   description={`${r.agent.conversations === 1 ? "Conversación" : "Conversaciones"}; pasó ${r.agent.passedToPerson} a una persona`}
                 />
                 <Kpi
-                  title="Pedidos que armó"
+                  title={services ? "Citas que agendó" : "Pedidos que armó"}
                   value={m(r.agent.cents)}
                   description={`${r.agent.orders} ${saleWord(r.agent.orders)} sin anular${r.agent.returnedCents > 0 ? `; volvieron ${m(r.agent.returnedCents)} en cambios y devoluciones` : ""}`}
                 />
@@ -202,6 +199,13 @@ function ReportsView() {
       ) : null}
     </>
   )
+}
+
+/** Cuánto queda y para cuánto alcanza, al ritmo del periodo. */
+function stockWords({ stock, daysLeft }: StoreReport["products"][number]): string {
+  if (stock === 0) return "0 · agotado"
+  if (daysLeft === null || daysLeft >= 60) return String(stock)
+  return `${stock} · alcanza ~${daysLeft < 14 ? `${daysLeft} días` : `${Math.round(daysLeft / 7)} semanas`}`
 }
 
 /** La cifra de Reportes: la de siempre, más baja, para que las tablas empiecen antes. */
@@ -321,7 +325,7 @@ function PromotionsReport() {
                       Promoción
                     </th>
                     <th scope="col" className="px-4 py-2 text-right font-medium">
-                      Pedidos
+                      {isServices(store) ? "Ventas" : "Pedidos"}
                     </th>
                     <th scope="col" className="px-4 py-2 text-right font-medium">
                       Vendido
@@ -414,7 +418,7 @@ function PromotionsReport() {
             </div>
           )}
           <p className="border-t px-4 py-3 text-xs text-muted-foreground">
-            Solo pedidos pagados.{" "}
+            {isServices(store) ? "Solo ventas pagadas." : "Solo pedidos pagados."}{" "}
             {seesCosts
               ? "«Te quedó» es lo vendido menos lo que costaron esos productos, el anuncio y el envío que cubriste; todavía sin la comisión del cobro. «Antes, sin promo» es la semana anterior con los mismos productos a su precio de siempre. El costo y lo que quedó solo los ven el Dueño y el Administrador."
               : "El costo y lo que quedó solo los ven quienes pueden ver los costos."}

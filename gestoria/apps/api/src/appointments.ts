@@ -5,8 +5,10 @@ import {
   type Attendance,
   accountCopy,
   appointment,
+  conversation,
   type Db,
   type OpeningHours,
+  ORDER_CHANNELS,
   orderBalance,
   product,
   productVariant,
@@ -681,6 +683,18 @@ export async function bookIn(
   })
   if (why) throw new StoreError(409, "NOT_FREE", why, { startsAt: why })
 
+  // Agendada desde un chat, la venta viene por el canal de ese chat (Reportes la cuenta ahí).
+  const [chat] = input.conversationId
+    ? await tx
+        .select({ channel: conversation.channel })
+        .from(conversation)
+        .where(and(eq(conversation.storeId, storeId), eq(conversation.id, input.conversationId)))
+    : []
+  const channel =
+    input.channel === "other"
+      ? (ORDER_CHANNELS.find((one) => one === chat?.channel) ?? input.channel)
+      : input.channel
+
   // La clienta (nunca por el teléfono) y el precio de hoy, con su promoción.
   const client = await customerForOrderIn(tx, storeId, actorUserId, input, {
     conversationId: input.conversationId,
@@ -750,7 +764,7 @@ export async function bookIn(
         number,
         state,
         heldUntil,
-        channel: input.channel,
+        channel,
         conversationId: input.conversationId,
         customerId: client?.id ?? null,
         customerName: client?.name ?? input.customerName,
@@ -807,7 +821,7 @@ export async function bookIn(
       })
       .returning({ id: appointment.id })
     await logEvent(tx, storeId, order!.id, actorUserId, "created", {
-      channel: input.channel,
+      channel,
       service: service.name,
       ...(advanceCents > 0 ? { advance: advanceCents } : {}),
     })

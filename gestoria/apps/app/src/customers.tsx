@@ -326,8 +326,8 @@ export function CustomersIndex() {
         subtitle={
           facets ? (
             <FromArgos className="text-sm">
-              {plural(total, "clienta", "clientas")} · Argos las perfila solo, con sus chats y sus
-              pedidos pagados
+              {plural(total, "clienta", "clientas")} · Argos las perfila solo, con sus chats y
+              {isServices(store) ? " sus ventas pagadas" : " sus pedidos pagados"}
             </FromArgos>
           ) : (
             "Cada clienta con sus compras, llegue por donde llegue."

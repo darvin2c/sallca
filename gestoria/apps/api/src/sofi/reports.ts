@@ -176,13 +176,18 @@ export async function storeReport(
       stock: string
     }>(sql`
       select p.id as product_id, p.name,
-        coalesce((select -sum(m.quantity) from stock_movement m
+        -- Un servicio no mueve stock: se vende cuando se atiende.
+        case when p.kind = 'service' then (select count(*) from appointment a
+          join sale_order o on o.id = a.order_id
+          where a.product_id = p.id and a.state = 'attended' and o.test = false
+            and a.starts_at >= ${since})
+        else coalesce((select -sum(m.quantity) from stock_movement m
           join product_variant v2 on v2.id = m.variant_id
           where v2.product_id = p.id and m.kind = 'sale' and m.created_at >= ${since}), 0)
         - coalesce((select sum(m.quantity) from stock_movement m
           join product_variant v3 on v3.id = m.variant_id
           where v3.product_id = p.id and m.kind in ('cancellation', 'return')
-            and m.created_at >= ${since}), 0) as sold,
+            and m.created_at >= ${since}), 0) end as sold,
         coalesce(sum(v.stock) filter (where v.removed_at is null), 0) as stock
       from product p left join product_variant v on v.product_id = p.id
       where p.store_id = ${storeId}

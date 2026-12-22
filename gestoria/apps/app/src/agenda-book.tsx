@@ -255,7 +255,7 @@ export function BookDrawer({
               id="book-time"
               description={
                 day?.closed
-                  ? `${day.closed}: no hay horas libres.`
+                  ? `No hay horas libres. ${day.closed}.`
                   : free.data?.missing
                     ? "La tienda todavía no tiene horario de atención."
                     : free.isPending
