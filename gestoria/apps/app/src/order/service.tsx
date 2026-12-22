@@ -1,7 +1,7 @@
 import { Button } from "@shared/ui"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Banknote, CalendarClock, CalendarDays, UserRound } from "lucide-react"
+import { Banknote, CalendarClock, CalendarDays, MapPin, UserRound } from "lucide-react"
 import type { ReactNode } from "react"
 import { useAppointmentActions } from "../agenda-actions"
 import { APPOINTMENT_WORDS } from "../lib/action-words"
@@ -18,7 +18,7 @@ import {
 import { serviceFollowText, serviceTaskOf } from "../lib/my-turn"
 import type { OrderDetail } from "../lib/orders"
 import { money } from "../lib/store"
-import { StepBadge } from "../parts"
+import { AppointmentPlace, StepBadge } from "../parts"
 import { useStoreContext } from "../stores"
 import { Cart, PathCells } from "./parts"
 
@@ -63,6 +63,14 @@ export function useServiceOrder(order: OrderDetail | undefined) {
                 {
                   label: APPOINTMENT_WORDS.cancel.name,
                   onSelect: () => actions.open("cancel", appointment),
+                },
+              ]
+            : []),
+          ...(appointment.place === "home" && appointment.state !== "attended"
+            ? [
+                {
+                  label: APPOINTMENT_WORDS.address.name,
+                  onSelect: () => actions.open("address", appointment),
                 },
               ]
             : []),
@@ -157,6 +165,13 @@ export function ServiceFacts({
           <span className="text-muted-foreground">{appointment.attendanceLabel}</span>
         ) : null}
       </Row>
+      {appointment ? (
+        <Row icon={MapPin} label="Dónde">
+          <span className="break-words">
+            <AppointmentPlace appointment={appointment} />
+          </span>
+        </Row>
+      ) : null}
       {order.state === "cancelled" ? null : (
         <Row icon={Banknote} label="Cobro">
           <b className="font-semibold">

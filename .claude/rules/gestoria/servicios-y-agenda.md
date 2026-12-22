@@ -19,6 +19,11 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - Un servicio es un producto sin stock y la cita es la venta con hora: una venta, una cita. «Cita» es la
   hora reservada; «venta» es lo que se cobra. La base impide el cruce de dos citas de una persona
   (`appointment_no_overlap`); no se revisa a mano en el código.
+- Dónde se atiende (`placeOf`): con varios lugares se elige. A domicilio, Sofi y la vitrina exigen la
+  dirección; el equipo puede dejarla para después («Falta la dirección», «Cambiar la dirección»). El
+  lugar va en la propuesta que la clienta confirma. No hay tiempo de traslado, zonas ni recargo.
+- El borrador de «Nuevo servicio» es la misma carga de uno solo de «Nuevo producto» (`draft.service`), y
+  `createService` la cierra con `draftId`.
 - Una tienda de productos no cambia: `SOFI_TOOLS`, `SOFI_RULES` y sus campañas son los de siempre. Lo
   de servicios se elige por `store.sells` (`toolsOf`, `campaignsOf`) y una prueba lo comprueba.
 - Sofi en una tienda de servicios (`sofi/services.ts`): no tiene envío, stock ni carrito. Solo

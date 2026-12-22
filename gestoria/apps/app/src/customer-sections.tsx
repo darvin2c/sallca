@@ -525,7 +525,7 @@ export function WhatWeKnow({
       <Section title="Debe">
         <p className="text-sm">
           {customer.dueCents > 0
-            ? `${money(customer.dueCents, store.currency)}${customer.dueOnDelivery ? (isServices(store) ? " · en el local" : " · contra entrega") : ""}`
+            ? `${money(customer.dueCents, store.currency)}${customer.dueOnDelivery ? (isServices(store) ? " · al atender" : " · contra entrega") : ""}`
             : "Nada"}
         </p>
       </Section>

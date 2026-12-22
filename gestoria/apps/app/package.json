@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     "./money": "./src/lib/store.ts",
+    "./booking": "./src/lib/booking.ts",
+    "./storefront/booking": "./src/storefront/booking.tsx",
     "./storefront/flash": "./src/storefront/flash.tsx",
     "./storefront/formatted": "./src/storefront/formatted.tsx",
     "./storefront/frames": "./src/storefront/frames.tsx",

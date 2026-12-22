@@ -15,7 +15,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router"
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table"
 import { Ban, Camera, Plus, Scissors, X } from "lucide-react"
 import { type ReactNode, useId, useMemo, useRef, useState } from "react"
-import { CATALOG_KEY, CatalogCrumbs, useCatalog } from "./catalog"
+import { CATALOG_KEY, CatalogCrumbs, DraftList, useCatalog, useDrafts } from "./catalog"
 import { MoneyInput } from "./fields"
 import { api } from "./lib/api"
 import { FROM_LIST } from "./lib/back-to-list"
@@ -30,7 +30,7 @@ import {
   staffText,
 } from "./lib/services"
 import { type CatalogItem, money, moneyInput, readMoney } from "./lib/store"
-import { Photo } from "./parts"
+import { Photo, usePhotoUrl } from "./parts"
 import { ServicePreviewCard } from "./product/service-preview"
 import { StoreHeader, useStoreContext } from "./stores"
 
@@ -76,6 +76,7 @@ export function ServicesCatalogPage() {
   const rows = useServices(store.id)
   const attendants = useAttendants(store.id, store.permissions.includes("team.view"))
   const navigate = useNavigate()
+  const drafts = useDrafts(store.id, canEdit)
   // Quién atiende y dónde: lo dice `GET /services`; el catálogo común no lo trae.
   const extra = useMemo(() => new Map((rows.data ?? []).map((r) => [r.id, r])), [rows.data])
   const names = useMemo(
@@ -207,6 +208,9 @@ export function ServicesCatalogPage() {
       {catalog.isError ? (
         <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />
       ) : null}
+      {drafts.data && drafts.data.length > 0 ? (
+        <DraftList drafts={drafts.data} storeId={store.id} unnamed="Servicio nuevo" />
+      ) : null}
       {catalog.data && services.length === 0 ? (
         <EmptyState
           icon={Scissors}
@@ -276,7 +280,8 @@ export const SECTION_TITLES: Record<Section, { title: string; description: strin
   },
   places: {
     title: "Dónde se atiende",
-    description: "Por ahora se guarda como dato; las citas se hacen en el local.",
+    description:
+      "Con más de un lugar, tu clienta elige al agendar. A domicilio se le pide su dirección.",
   },
 }
 
@@ -327,6 +332,7 @@ export function ServicePage() {
   const services = useServices(store.id)
   const attendants = useAttendants(store.id, store.permissions.includes("team.view"))
   const media = useServiceMedia(store.id, productId)
+  const photoUrl = usePhotoUrl(store.id, media.data?.[0]?.id ?? null)
   const [open, setOpen] = useState<Section | null>(null)
   const service = services.data?.find((s) => s.id === productId)
   const names = useMemo(
@@ -439,19 +445,14 @@ export function ServicePage() {
           <Card title="Así lo ve tu clienta">
             <ServicePreviewCard
               look={{
+                id: service.id,
                 name: service.name,
-                price: money(service.listPriceCents, store.currency),
-                duration: durationText(service.durationMinutes),
+                priceCents: service.listPriceCents,
+                durationMinutes: service.durationMinutes,
                 description: service.description,
-                photo: photos[0] ? (
-                  <Photo
-                    storeId={store.id}
-                    photoId={photos[0].id}
-                    alt=""
-                    className="size-full object-cover"
-                  />
-                ) : null,
-                storeName: store.name,
+                photo: photoUrl,
+                staff: service.staff,
+                places: service.places,
               }}
               note="Así se ve en tu vitrina, con lo guardado."
             />
@@ -698,7 +699,8 @@ export function ServiceDrawer({
                       )
                     })}
                     <p className="text-sm text-muted-foreground">
-                      Es un dato del servicio: las citas se agendan en el local.
+                      El traslado no se suma a la cita: si lo necesitas, bloquea ese tiempo en la
+                      Agenda.
                     </p>
                   </div>
                 )}

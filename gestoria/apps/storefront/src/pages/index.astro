@@ -1,4 +1,5 @@
 ---
+import { bookingAsks } from "@gestoria/app/booking"
 import { BookingView } from "../components/booking/BookingView"
 import { CatalogView } from "../components/CatalogView"
 import { CartCheckout } from "../components/cart/CartCheckout"
@@ -6,7 +7,6 @@ import { SofiPanel } from "../components/SofiPanel"
 import Unavailable from "../components/Unavailable.astro"
 import Base from "../layouts/Base.astro"
 import { load, movedTo } from "../lib/api"
-import { bookingAsks } from "../lib/booking"
 import { type Catalog, catalogAsks, filtersOf } from "../lib/catalog"
 import { API_ORIGIN, withVisitor } from "../lib/origin"
 import { catalogDescription, catalogJsonLd } from "../lib/seo"

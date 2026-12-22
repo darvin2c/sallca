@@ -203,19 +203,20 @@ export function termsOf(
   booking: Pick<Booking, "payTiming">,
   service: Pick<BookingService, "advanceCents">,
   money: (cents: number) => string,
+  place: PublicAppointment["place"] = "local",
 ): string {
+  const later = place === "local" ? "en el local" : "al atenderte"
   if (booking.payTiming === "upfront") return "Pagas todo al reservar"
   if (booking.payTiming === "advance" && service.advanceCents > 0)
-    return `Adelanto de ${money(service.advanceCents)} · el resto en el local`
-  return "Pagas en el local"
+    return `Adelanto de ${money(service.advanceCents)} · el resto ${later}`
+  return `Pagas ${later}`
 }
 
 /** Dónde se atiende, si no es solo el local. */
 export function placeText(places: BookingService["places"]): string | null {
-  const words = { local: "En el local", home: "A domicilio", online: "En línea" } as const
   return places.length === 1 && places[0] === "local"
     ? null
-    : places.map((p) => words[p]).join(" · ")
+    : places.map((p) => WORDS[p]).join(" · ")
 }
 
 /** «60 min» o «90 min» hasta hora y media; después «2 h» o «2 h 30 min», como en la app de la tienda. */
@@ -255,7 +256,7 @@ export interface PublicAppointment {
   advancePercent: number | null
 }
 
-const WORDS = { local: "En el local", home: "A domicilio", online: "En línea" } as const
+export const WORDS = { local: "En el local", home: "A domicilio", online: "En línea" } as const
 
 /** Lo que dice la página de la venta de una cita: cuándo, con quién, dónde y cómo se cobra. */
 export function appointmentWords(a: PublicAppointment) {
@@ -265,14 +266,15 @@ export function appointmentWords(a: PublicAppointment) {
     month: "long",
     timeZone: a.timeZone,
   }).format(new Date(a.startsAt))
+  const later = a.place === "local" ? "en el local" : "al atenderte"
   const terms =
     a.payTiming === "upfront"
       ? "Se paga todo al reservar"
       : a.payTiming === "advance"
         ? a.advancePercent
-          ? `Adelanto del ${a.advancePercent}%: el resto en el local`
-          : "Adelanto ahora: el resto en el local"
-        : "Pagas en el local"
+          ? `Adelanto del ${a.advancePercent}%: el resto ${later}`
+          : `Adelanto ahora: el resto ${later}`
+        : `Pagas ${later}`
   return {
     when: `${day.charAt(0).toUpperCase()}${day.slice(1)} · ${hourText(a.startsAt, a.timeZone)} – ${hourText(a.endsAt, a.timeZone)}`,
     who: a.staff ? `Te atiende ${a.staff}` : null,

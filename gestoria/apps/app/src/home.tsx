@@ -14,9 +14,9 @@ import { type ReactNode, useId, useState } from "react"
 import { z } from "zod"
 import { SimilarQueue } from "./customer-sections"
 import { namesOf } from "./inbox-questions"
+import { countToday, TodaySection, useTodayAppointments } from "./inbox-today"
 import { ANSWER, COMPARE } from "./lib/action-words"
 import { api } from "./lib/api"
-import { countToday, TodaySection, useTodayAppointments } from "./inbox-today"
 import { isServices } from "./lib/appointments"
 import { LINK_DOMAIN } from "./lib/brand"
 import { fromWhom } from "./lib/cash"
@@ -79,7 +79,9 @@ function AppointmentsFigure() {
       <KpiCard
         title="Citas hoy"
         value={countToday(rows)}
-        description={open ? `${open} por atender` : rows.length ? "Todas atendidas" : "Nada agendado hoy"}
+        description={
+          open ? `${open} por atender` : rows.length ? "Todas atendidas" : "Nada agendado hoy"
+        }
       />
     </Link>
   )
@@ -105,11 +107,11 @@ function Figures({ figures }: { figures: StoreHome["figures"] }) {
       ) : null}
       <KpiCard
         title="Por confirmar"
-        value={toConfirm.cents !== null ? m(toConfirm.cents) : plural(waiting, "payment", "pagos")}
+        value={toConfirm.cents !== null ? m(toConfirm.cents) : plural(waiting, "pago", "pagos")}
         description={
           waiting
             ? toConfirm.cents !== null
-              ? `${plural(waiting, "payment", "pagos")}: revisa la captura`
+              ? `${plural(waiting, "pago", "pagos")}: revisa la captura`
               : "Revisa la captura"
             : "Nada por revisar"
         }
@@ -118,29 +120,35 @@ function Figures({ figures }: { figures: StoreHome["figures"] }) {
         <KpiCard
           title="Falta cobrar"
           value={m(due.cents)}
-          description={due.orders ? plural(due.orders, "pedido", "pedidos") : "Nada por cobrar"}
+          description={
+            due.orders
+              ? isServices(store)
+                ? plural(due.orders, "venta", "ventas")
+                : plural(due.orders, "pedido", "pedidos")
+              : "Nada por cobrar"
+          }
         />
       ) : null}
       {isServices(store) ? (
         <AppointmentsFigure />
       ) : (
-      <Link
-        to="/s/$id/dispatch"
-        params={{ id: store.id }}
-        className="rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 [&>div]:transition-colors [&>div]:hover:bg-surface-muted"
-      >
-        <KpiCard
-          title="Sale hoy"
-          value={leaves.orders}
-          description={
-            leaves.missed
-              ? `y ${leaves.missed} que no se ${leaves.missed === 1 ? "entregó" : "entregaron"}`
-              : leaves.orders
-                ? "Ver los de hoy"
-                : "Nada para entregar hoy"
-          }
-        />
-      </Link>
+        <Link
+          to="/s/$id/dispatch"
+          params={{ id: store.id }}
+          className="rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 [&>div]:transition-colors [&>div]:hover:bg-surface-muted"
+        >
+          <KpiCard
+            title="Sale hoy"
+            value={leaves.orders}
+            description={
+              leaves.missed
+                ? `y ${leaves.missed} que no se ${leaves.missed === 1 ? "entregó" : "entregaron"}`
+                : leaves.orders
+                  ? "Ver los de hoy"
+                  : "Nada para entregar hoy"
+            }
+          />
+        </Link>
       )}
     </section>
   )
@@ -314,7 +322,7 @@ function ToDoLine({
         <>
           <strong className="font-semibold">{fromWhom(item.courier)}</strong>:{" "}
           {item.payments > 0
-            ? `${m(item.cents)} en efectivo por recibir · ${plural(item.payments, "cobro en la puerta", "cobros en la puerta")}`
+            ? `${m(item.cents)} en efectivo por recibir · ${isServices(store) ? plural(item.payments, "cobro", "cobros") : plural(item.payments, "cobro en la puerta", "cobros en la puerta")}`
             : ""}
           {item.returns > 0
             ? `${item.payments > 0 ? " · " : ""}trae de vuelta ${plural(item.returns, "pedido", "pedidos")}`

@@ -98,6 +98,7 @@ export type AppointmentAction =
   | "attended"
   | "no_show"
   | "confirm_attendance"
+  | "address"
   | "block"
 
 export const APPOINTMENT_ACTIONS: readonly AppointmentAction[] = [
@@ -108,6 +109,7 @@ export const APPOINTMENT_ACTIONS: readonly AppointmentAction[] = [
   "attended",
   "no_show",
   "confirm_attendance",
+  "address",
   "block",
 ]
 

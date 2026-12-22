@@ -3,9 +3,10 @@
  * filtra. Todo sale de lo que la tienda guardó: una categoría, una talla o un grupo que no tiene
  * productos no se ofrece. Corre igual en el servidor (la primera carga) y en el navegador.
  */
+
+import type { Booking } from "@gestoria/app/booking"
 import type { FlashView } from "@gestoria/app/storefront/flash"
 import type { Showcase } from "@gestoria/app/storefront/lib"
-import type { Booking } from "./booking"
 
 interface CatalogPrice {
   priceCents: number

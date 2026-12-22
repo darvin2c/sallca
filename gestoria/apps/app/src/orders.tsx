@@ -161,7 +161,7 @@ function Charge({ order, stacked }: { order: OrderRow; stacked?: boolean }) {
     order.charge === "paid"
       ? ["pagado", "text-success"]
       : order.charge === "on_delivery" && order.balance.confirmedCents === 0
-        ? [isServices(store) ? "en el local" : "al recibir", "text-muted-foreground"]
+        ? [isServices(store) ? "al atender" : "al recibir", "text-muted-foreground"]
         : order.balance.dueCents > 0
           ? [`falta ${m(order.balance.dueCents)}`, "text-warning"]
           : [`por confirmar ${m(order.balance.pendingCents)}`, "text-warning"]
@@ -236,7 +236,7 @@ function TaskButton({ order, row }: { order: OrderRow; row?: boolean }) {
         "shrink-0 whitespace-nowrap touch:min-h-11",
         row ? "min-h-11" : "pointer-fine:h-[30px]",
       )}
-      aria-label={`${task.button}: ${order.customerName}, pedido ${order.number}`}
+      aria-label={`${task.button}: ${order.customerName}, ${isServices(store) ? "venta" : "pedido"} ${order.number}`}
       onClick={(event) => {
         event.stopPropagation()
         if (order.toDo) drawer.openItem(order.toDo, task.action ?? undefined)
@@ -791,7 +791,7 @@ function ToDoCard({
       details={order ? [lineSummary(order.lines), deliveryText(order, today)] : []}
       task={task.text}
       actionLabel={task.button}
-      label={`${item.customer}, pedido ${item.number}${order ? `: ${STEP[order.step].label}` : ""}`}
+      label={`${item.customer}, ${isServices(store) ? "venta" : "pedido"} ${item.number}${order ? `: ${STEP[order.step].label}` : ""}`}
       onOpen={() => onOpen(item, task.action ?? undefined)}
     />
   )
@@ -823,7 +823,7 @@ function TopicCard({
       details={[item.question ? item.reason.replace(/^Sofi no lo sabe:\s*/, "") : item.reason]}
       task={task.text}
       actionLabel={task.button}
-      label={`${kind} de ${title}${item.number ? `, pedido ${item.number}` : ""}`}
+      label={`${kind} de ${title}${item.number ? `, ${isServices(store) ? "venta" : "pedido"} ${item.number}` : ""}`}
       onOpen={() => onOpen(item, task.action ?? undefined)}
     />
   )
