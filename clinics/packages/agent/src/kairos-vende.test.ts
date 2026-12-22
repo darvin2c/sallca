@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { KairosChatModel, KairosUse } from "./kairos.js"
 import {
   appsNamedIn,
+  askedAgain,
   checkSellReply,
   createKairosSeller,
   falseClaims,
@@ -184,6 +185,42 @@ describe("Kairós vende: la comprobación antes de enviar", () => {
     const asked = seen[1]?.map((m) => String(m.content)).join("\n") ?? ""
     expect(asked).toContain("Eso no puede salir")
     expect(asked).toContain("ver_horarios")
+  })
+
+  it("lo que ya sabemos de la clínica no se vuelve a preguntar: se reescribe una vez", async () => {
+    const { model, seen } = scripted([
+      { text: "Claro, te agendo. ¿Me confirmas cómo se llama tu clínica y me compartes tu correo?" },
+      { text: "Claro, te agendo. ¿Qué día te acomoda?" },
+    ])
+    const result = await seller(model).seller.answer(input(), tools().tools)
+    expect(result.text).toBe("Claro, te agendo. ¿Qué día te acomoda?")
+    const told = String(seen[1]?.at(-1)?.content)
+    expect(told).toContain("Clínica Sonríe (ficticia)")
+    expect(told).toContain("su WhatsApp")
+  })
+
+  it("si la vuelve a preguntar, sale igual: no deja a la persona sin respuesta", async () => {
+    const again = "¿Cómo se llama tu clínica?"
+    const { model } = scripted([{ text: again }, { text: again }])
+    const result = await seller(model).seller.answer(input(), tools().tools)
+    expect(result).toMatchObject({ kind: "respondio", text: again })
+  })
+
+  it("askedAgain: solo lo que ya está guardado", () => {
+    const rosa = { name: "Rosa", hasPhone: true, hasEmail: false }
+    const known = { client: { name: "Sonríe" }, contact: rosa }
+    for (const text of [
+      "¿Me confirmas el nombre de tu clínica?",
+      "¿Cómo se llama la óptica?",
+      "¿De qué consultorio me escribes?",
+    ]) {
+      expect(askedAgain(text, known), text).toEqual(["clinica"])
+      expect(askedAgain(text, { client: null, contact: rosa }), text).toEqual([])
+    }
+    const contact = "¿Me compartes tu WhatsApp con código de país o tu correo para avisarte?"
+    expect(askedAgain(contact, known)).toEqual(["contacto"])
+    expect(askedAgain(contact, { ...known, contact: null })).toEqual([])
+    expect(askedAgain("Queda a nombre de tu clínica. Te aviso por tu WhatsApp.", known)).toEqual([])
   })
 
   it("las horas que devolvió ver_horarios sí salen", async () => {

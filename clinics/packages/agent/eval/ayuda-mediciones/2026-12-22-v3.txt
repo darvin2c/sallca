@@ -1,0 +1,26 @@
+Nota: help.v3 sin cambios desde el 10 de noviembre; la guía de hoy (559 respuestas en vistIA). Corrida en 19 partes a la vez, sumadas aquí; costó USD 0.66.
+
+  guía latidia: 31 pantallas, 568 preguntas frecuentes, 34 categorías; la mayor tiene 106 opciones
+  guía odentia: 31 pantallas, 592 preguntas frecuentes, 34 categorías; la mayor tiene 123 opciones
+  guía vistia: 32 pantallas, 559 preguntas frecuentes, 35 categorías; la mayor tiene 81 opciones
+
+  banco n seguro_bien seguro_mal redactadas duda_c/correcta duda_sin duda_calla ninguna_bien ninguna_mal datos_bien datos_mal sin_Jev
+  ciego 245 109 4 9 75 12 16 15 2 11 1 3
+  cifras 38 6 0 2 5 2 11 0 0 14 0 0
+  control 185 66 2 6 62 7 10 28 2 6 2 5
+  desarrollo 263 154 3 11 63 8 9 14 3 8 1 3
+  final 198 67 4 3 73 11 5 26 6 6 0 5
+  ronda 14 2 0 1 4 2 5 0 0 1 0 0
+
+  De lo que muestra como respuesta, corresponde: ajuste 97.0 % (287 de 296) · confirmación 96.7 % (117 de 121); mínimo 95.0 %
+
+Seguro y se equivoca, en los bancos de ajuste (9):
+  - [desarrollo · vistia] «quiere dejar la mitad ahora, una parte en efectivo y otra con yape» → seguro: FAQ «¿Cómo cobro con dos medios de pago?»; esperado: FAQ «¿Puede dejar el adelanto con dos medios de pago?»
+  - [desarrollo · odentia] «a que horas tenemos mas huecos en la agenda» → seguro en agenda: FAQ «¿Cómo veo los huecos libres de la semana?»; esperado: FAQ «¿A qué hora queda más libre la agenda?»
+  - [desarrollo · odentia] «¿Qué sabe Sofi?» → seguro: FAQ «¿Qué recuerda Sofi de una persona?»; esperado: FAQ «¿Cómo le enseño algo al agente?»
+  - [control · odentia] «que sabe el bot de mi clinica» → seguro: FAQ «¿Qué recuerda Sofi de una persona?»; esperado: FAQ «¿Cómo le enseño algo al agente?»
+  - [control · odentia] «quien me debe plata» → seguro: FAQ «¿Dónde veo quiénes deben?»; esperado: datos
+  - [final · odentia] «¿Para qué sirve el botón «Completar» al terminar un tratamiento?» → seguro en plan: FAQ «¿Cómo llevo un tratamiento de varias sesiones?»; esperado: FAQ «¿Cómo doy por terminado un tratamiento antes de las sesiones previstas?»
+  - [final · odentia] «cuales citas de mañana faltan confirmar» → seguro en agenda: FAQ «¿Cómo veo las citas que faltan confirmar?»; esperado: datos
+  - [final · odentia] «no me deja poner una cita a las 8 de la noche» → seguro en agenda: FAQ «¿Cómo doy una cita más temprano o más tarde de lo que muestra la agenda?»; esperado: FAQ «¿Puedo dar una cita fuera de horario o a una hora ocupada?»
+  - [final · odentia] «por que me rechazaron la plantilla del recordatorio» → seguro en whatsapp: FAQ «¿Cómo cambio el texto del recordatorio de WhatsApp?»; esperado: ninguna
