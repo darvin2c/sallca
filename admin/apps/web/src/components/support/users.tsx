@@ -368,7 +368,7 @@ function UserFacts({
             <span className="flex flex-wrap items-center gap-x-3">
               {sessions === 1 ? "1 abierta" : `${sessions} abiertas`}
               <Button type="button" variant="link" className="h-auto p-0 max-md:min-h-11" onClick={onEndSessions}>
-                Cerrarlas
+                {sessions === 1 ? "Cerrarla" : "Cerrarlas"}
               </Button>
             </span>
             <ul aria-label="Dónde tiene la sesión abierta" className="text-muted-foreground">
@@ -376,7 +376,8 @@ function UserFacts({
                 const { browser, os } = parseUserAgent(one.userAgent)
                 return (
                   <li key={one.id} className="[overflow-wrap:anywhere]">
-                    {browser} en {os} · {one.ipAddress ?? "dirección desconocida"}
+                    {browser} en {os}
+                    {one.ipAddress ? ` · ${one.ipAddress}` : ""}
                   </li>
                 )
               })}
