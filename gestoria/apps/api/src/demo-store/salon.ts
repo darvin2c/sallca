@@ -242,7 +242,7 @@ export async function fillSalonIn(
         lastCustomerAt: new Date(),
       })
       .returning({ id: conversation.id })
-    const startsAt = limaAt(day, hour, 0)
+    const startsAt = limaAt(day, hour)
     const [first] = customerName.split(" ")
     await tx.insert(conversationMessage).values([
       {
@@ -266,6 +266,14 @@ export async function fillSalonIn(
         author: "customer" as const,
         text: "Sí, perfecto.",
         actorUserId: "semilla",
+      },
+      {
+        storeId,
+        conversationId: chat!.id,
+        author: "sofi" as const,
+        text: `Listo, ${first}: ${service.toLowerCase()}, el ${dayWords(day)} a las ${hour}:00. Te esperamos.`,
+        delivery: "unsent" as const,
+        actorUserId: SOFI_ACTOR,
       },
     ])
     const id = await bookIn(
