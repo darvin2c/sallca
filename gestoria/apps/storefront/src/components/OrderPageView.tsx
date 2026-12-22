@@ -1,10 +1,10 @@
+import { appointmentWords, type PublicAppointment } from "@gestoria/app/booking"
 import { money } from "@gestoria/app/money"
 import type { CustomerPolicy, Showcase } from "@gestoria/app/storefront/lib"
 import { CustomerReturns } from "@gestoria/app/storefront/returns"
 import { ShopFrame, unitsText } from "@gestoria/app/storefront/shop"
 import { CalendarDays, Check, House, Package, ReceiptText, Store } from "lucide-react"
 import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from "react"
-import { appointmentWords, type PublicAppointment } from "../lib/booking"
 import { publicZone, together } from "../lib/cart"
 import { InvoiceSheet } from "./cart/CartSheets"
 import { ItemRow } from "./cart/OrderSteps"
@@ -432,7 +432,13 @@ export function OrderPageView({
             : "Por pagar"
 
   const pickup = summary.delivery.type === "OnSitePickup"
-  const later = appointment ? "En el local" : pickup ? "Al recoger" : "Al recibir"
+  const later = appointment
+    ? appointment.place === "local"
+      ? "En el local"
+      : "Al atenderte"
+    : pickup
+      ? "Al recoger"
+      : "Al recibir"
   const place = summary.delivery.place ?? publicZone(summary.delivery.zone)
   // A dónde ir a recogerlo, como lo escribió la tienda.
   const spot = pickup
@@ -697,8 +703,8 @@ export function OrderPageView({
           </>
         ) : null}
       </div>
-      {/* Cambios y devoluciones va con lo que pidió, completa y a la vista. */}
-      {summary.returns ? (
+      {/* Cambios y devoluciones va con lo que pidió, completa y a la vista; una cita no se devuelve. */}
+      {summary.returns && !appointment ? (
         <div className="sh-policy">
           <CustomerReturns
             policy={summary.returns}

@@ -31,7 +31,7 @@ const {
   weekOf,
   weekdayOf,
   whenWords,
-} = await import("../src/lib/booking.ts")
+} = await import("../../app/src/lib/booking.ts")
 const { bookAppointment, readAvailability } = await import("../src/lib/cart-proxy.ts")
 
 const LIMA = "America/Lima"

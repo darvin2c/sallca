@@ -192,16 +192,19 @@ try {
 }
 
 const expired = summary?.heldUntil && Date.parse(summary.heldUntil) <= Date.now()
+const word = summary?.kind === "service" ? "cita" : "pedido"
 const statusTitle =
   summary?.state === "cancelled"
-    ? "Pedido anulado"
+    ? word === "cita"
+      ? "Cita anulada"
+      : "Pedido anulado"
     : summary?.paid
       ? "Pago confirmado"
       : summary?.state === "to_confirm"
         ? "Pago en revisión"
         : expired && summary?.state === "to_pay"
           ? "El separado venció"
-          : "Tu pedido"
+          : `Tu ${word}`
 
 const sofiStore = summary
   ? {
@@ -737,7 +740,7 @@ const sofiStore = summary
   ) : (
     <Unavailable
       title={
-        Astro.response.status === 404 ? "No encontramos ese pedido" : "No pudimos abrir tu pedido"
+        Astro.response.status === 404 ? "No encontramos esta página" : "No pudimos abrir esta página"
       }
       text={message || "Revisa que el enlace esté completo o vuelve a intentarlo en un momento."}
       action={link ? { href: "/", label: "Ver la tienda" } : undefined}

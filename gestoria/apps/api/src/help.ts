@@ -2714,8 +2714,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "agendar-cita",
         q: "¿Cómo agendo una cita?",
         a: [
-          "En la Agenda toca el «+» de una hora libre, o «Agendar cita» desde el chat de la clienta. Elige el servicio, quién atiende (o «Cualquiera»), la clienta y cómo paga, y confirma. Solo salen las horas libres del horario de la tienda: la base no deja dos citas a la misma hora para la misma persona.",
-          "Sofi también agenda por chat: mira las horas libres, te propone una con su precio y su duración y agenda cuando la clienta dice que sí. En una conversación de prueba no anota ninguna cita.",
+          "En la Agenda toca el «+» de una hora libre, o «Agendar cita» desde el chat de la clienta. Elige el servicio, quién atiende (o «Cualquiera»), la clienta y cómo paga, y confirma. Si el servicio se atiende en más de un lugar, eliges dónde; a domicilio, escribes la dirección o la dejas para después: la cita dice «Falta la dirección» y se escribe con «Cambiar la dirección», en su menú de tres puntos. gestorIA no calcula el traslado: deja ese tiempo libre con «Bloquear». Solo salen las horas libres del horario de la tienda: la base no deja dos citas a la misma hora para la misma persona.",
+          "Sofi también agenda por chat: mira las horas libres, te propone una con su precio y su duración y agenda cuando la clienta dice que sí. A domicilio, le pide la dirección antes, y la vitrina también. En una conversación de prueba no anota ninguna cita.",
         ],
         needs: "sales.handle",
         screen: "agenda",

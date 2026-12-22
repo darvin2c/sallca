@@ -207,6 +207,32 @@ describe("el borrador de «Nuevo producto»", () => {
     await call("rosa", "DELETE", `${base}/imports/${loadId}`)
   })
 
+  it("el de un servicio guarda duración, quién y dónde, y se cierra al crear el servicio", async () => {
+    const { loadId, itemId } = (await call("rosa", "POST", `${base}/product-drafts`)).json
+    const service = { durationMinutes: 90, staff: ["u-rosa"], places: ["home"] }
+    const saved = await call("rosa", "PATCH", `${base}/imports/${loadId}/products/${itemId}`, {
+      name: "Manicure",
+      listPriceCents: 6000,
+      draft: { service },
+    })
+    expect(saved.status, JSON.stringify(saved.json)).toBe(200)
+    const opened = (await call("rosa", "GET", `${base}/imports/${loadId}`)).json.items[0]
+    expect(opened).toMatchObject({ name: "Manicure", listPriceCents: 6000, draft: { service } })
+    const body = { name: "Manicure", listPriceCents: 6000, ...service, draftId: loadId }
+    const made = await call("rosa", "POST", `${base}/services`, body)
+    expect(made.status, JSON.stringify(made.json)).toBe(201)
+    expect((await call("rosa", "GET", `${base}/product-drafts`)).json.drafts).toEqual([])
+    // El mismo borrador no crea dos servicios.
+    expect((await call("rosa", "POST", `${base}/services`, body)).status).toBe(409)
+    await db.ownerDb.delete(product).where(eq(product.id, made.json.id))
+    // Una carga de «Cargar muchos» no se cierra por esta vía.
+    const many = (await call("rosa", "POST", `${base}/imports`)).json.load.id as string
+    expect(
+      (await call("rosa", "POST", `${base}/services`, { ...body, draftId: many })).status,
+    ).toBe(409)
+    await call("rosa", "DELETE", `${base}/imports/${many}`)
+  })
+
   it("una carga de varios productos no es un borrador", async () => {
     const load = (await call("rosa", "POST", `${base}/imports`)).json.load.id as string
     for (const r of [10, 20])

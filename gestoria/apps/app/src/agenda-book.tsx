@@ -4,6 +4,7 @@ import {
   DatePickerButton,
   FormDrawer,
   normalizeCountry,
+  RadioChips,
   useAppForm,
   useFormSurface,
 } from "@shared/ui-patterns"
@@ -26,7 +27,7 @@ import { api } from "./lib/api"
 import { type AppointmentDetail, clockOf, dayOf } from "./lib/appointments"
 import type { CustomerList } from "./lib/customers"
 import { storeToday } from "./lib/orders"
-import { durationText } from "./lib/services"
+import { durationText, PLACE_WORDS, type ServicePlace } from "./lib/services"
 import { money } from "./lib/store"
 import { useStoreContext } from "./stores"
 
@@ -71,12 +72,15 @@ export function BookDrawer({
       customerName: initial?.customer?.name ?? "",
       customerPhone: initial?.customer?.phone ?? "",
       paymentMethodId: "",
+      place: "",
+      address: "",
       query: "",
     },
     validators: {
       onSubmit: ({ value }) => {
         const fields: Record<string, string> = {}
         if (!value.productId) fields.productId = "Elige el servicio"
+        if (places.length > 1 && !value.place) fields.place = "Elige dónde se atiende"
         if (!value.startsAt) fields.startsAt = "Elige la hora"
         if (!value.customerId && !value.customerName.trim())
           fields.customerName = "Escribe el nombre de la clienta"
@@ -98,6 +102,8 @@ export function BookDrawer({
             customerPhone: value.customerPhone.trim(),
             ...(initial?.conversationId ? {} : { channel: "counter" }),
             paymentMethodId: value.paymentMethodId || null,
+            ...(place ? { place } : {}),
+            address: place === "home" ? value.address.trim() : "",
             conversationId: initial?.conversationId ?? null,
             clientKey: clientKey.current,
           },
@@ -114,6 +120,9 @@ export function BookDrawer({
   const list = services.data ?? []
   const { productId } = values
   const service = list.find((s) => s.id === productId)
+  const places = service?.places ?? []
+  // Con un solo lugar no se pregunta; con varios, se elige.
+  const place = places.length === 1 ? places[0] : (values.place as ServicePlace | "")
   const free = useFreeDay(productId || null, values.day, values.staffUserId || null)
   const day = free.data?.days[0]
   // Hoy no se ofrece lo que ya pasó.
@@ -156,7 +165,10 @@ export function BookDrawer({
         <form.AppField
           name="productId"
           listeners={{
-            onChange: () => form.setFieldValue("startsAt", ""),
+            onChange: () => {
+              form.setFieldValue("startsAt", "")
+              form.setFieldValue("place", "")
+            },
           }}
         >
           {(field) => (
@@ -170,6 +182,36 @@ export function BookDrawer({
             />
           )}
         </form.AppField>
+        {places.length > 1 ? (
+          <form.AppField name="place">
+            {(field) => (
+              <field.Group legend="Dónde" id="book-place">
+                {(control) => (
+                  <RadioChips
+                    id={control.id}
+                    aria-label="Dónde se atiende"
+                    value={field.state.value}
+                    options={places.map((p) => ({ value: p, label: PLACE_WORDS[p] }))}
+                    onChange={(next) => field.handleChange(next)}
+                    onBlur={control.onBlur}
+                  />
+                )}
+              </field.Group>
+            )}
+          </form.AppField>
+        ) : null}
+        {place === "home" ? (
+          <form.AppField name="address">
+            {(field) => (
+              <field.TextareaField
+                label="Dirección"
+                rows={2}
+                maxLength={300}
+                description="Con su distrito y una referencia. Si todavía no la tienes, la escribes después."
+              />
+            )}
+          </form.AppField>
+        ) : null}
         <form.AppField
           name="day"
           listeners={{ onChange: () => form.setFieldValue("startsAt", "") }}

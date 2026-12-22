@@ -29,6 +29,7 @@ import { z } from "zod"
 import type { Person } from "./account.js"
 import { isAgent } from "./agent.js"
 import { balanceIn } from "./balance.js"
+import { closeDraftIn } from "./bulk-loads.js"
 import { freeSlug, makeSku, money, takenSkus } from "./catalog.js"
 import { customerForOrderIn } from "./customers.js"
 import { upcomingHolidaysIn } from "./delivery.js"
@@ -497,7 +498,7 @@ export const bookInput = z.object({
   customerName: orderInput.shape.customerName,
   customerPhone: orderInput.shape.customerPhone,
   channel: orderInput.shape.channel,
-  /** Con «a domicilio»: dónde. */
+  /** Con «a domicilio»: dónde. Sofi y la vitrina la piden siempre; el equipo puede escribirla después. */
   address: orderInput.shape.address,
   notes: orderInput.shape.notes,
   /** Cómo paga: un medio de la tienda; sin él, el que corresponde a «Cuándo te pagan». */
@@ -531,6 +532,16 @@ export function translated(error: unknown): never {
       "Otra persona cambió esta cita al mismo tiempo; vuelve a intentarlo.",
     )
   throw error
+}
+
+/** Dónde se atiende: el que se eligió o, sin él, el local si el servicio lo tiene; si no, el primero. */
+export function placeOf(places: readonly ServicePlace[], wanted?: ServicePlace): ServicePlace {
+  const place = wanted ?? (places.includes("local") ? "local" : places[0]!)
+  if (!places.includes(place))
+    throw new StoreError(409, "PLACE", "Ese servicio no se atiende en ese lugar", {
+      place: "Elige uno de los lugares del servicio",
+    })
+  return place
 }
 
 /** Un candado por persona: dos citas de la misma persona se escriben de a una, sin esperas cruzadas. */
@@ -604,12 +615,10 @@ export async function bookIn(
   if (config?.sells !== "services")
     throw new StoreError(409, "NOT_SERVICES", "Esta tienda vende productos: no agenda citas")
   const service = await serviceIn(tx, storeId, input.productId)
-  // «A domicilio» queda fuera por ahora: «Dónde se atiende» es solo un dato y nunca frena una cita.
-  // Sin lugar, el local si el servicio lo tiene; si no, el primero de su lista.
-  const place = input.place ?? (service.places.includes("local") ? "local" : service.places[0]!)
-  if (!service.places.includes(place))
-    throw new StoreError(409, "PLACE", "Ese servicio no se atiende en ese lugar", {
-      place: "Elige uno de los lugares del servicio",
+  const place = placeOf(service.places, input.place)
+  if (byAgent && place === "home" && !input.address)
+    throw new StoreError(400, "ADDRESS", "Escribe la dirección donde te atendemos", {
+      address: "Escribe la dirección donde te atendemos",
     })
   const start = new Date(input.startsAt)
   const end = new Date(start.getTime() + service.durationMinutes * MINUTE)
@@ -1319,6 +1328,34 @@ export async function confirmAttendance(
   })
 }
 
+export const appointmentAddressInput = z.object({
+  address: orderInput.shape.address.pipe(z.string().min(1, "Escribe la dirección")),
+})
+
+/** Escribir o corregir la dirección de una cita a domicilio que sigue abierta. */
+export async function setAppointmentAddress(
+  appDb: Db,
+  person: Person,
+  storeId: string,
+  appointmentId: string,
+  input: z.infer<typeof appointmentAddressInput>,
+) {
+  return inStore(appDb, person, storeId, "sales.handle", async (tx) => {
+    const peek = await peekAppointment(tx, storeId, appointmentId)
+    await lockOrder(tx, storeId, peek.orderId)
+    const row = await lockAppointment(tx, storeId, appointmentId)
+    mustBe(row, ["scheduled", "no_show"])
+    if (row.place !== "home")
+      throw new StoreError(409, "PLACE", "Esta cita no es a domicilio: no lleva dirección")
+    await tx
+      .update(saleOrder)
+      .set({ address: input.address, updatedAt: new Date() })
+      .where(eq(saleOrder.id, row.orderId))
+    await logEvent(tx, storeId, row.orderId, person.userId, "appointment", { step: "address" })
+    return appointmentDetailIn(tx, storeId, appointmentId)
+  })
+}
+
 /**
  * «No vino»: solo después de la hora de la cita. La venta sigue abierta: la persona decide si se
  * anula (con su dinero) o se le da otra hora (cambiar la hora la deja por atender).
@@ -1715,6 +1752,8 @@ export const serviceInput = z.object({
   category: serviceFields.category.default(null),
   places: serviceFields.places.default(["local"]),
   staff: serviceFields.staff.default([]),
+  /** El borrador de «Nuevo servicio» del que sale: se cierra al crearlo. */
+  draftId: z.uuid().optional(),
 })
 export const servicePatch = z
   .object(serviceFields)
@@ -1780,6 +1819,7 @@ export async function createService(
   input: z.infer<typeof serviceInput>,
 ) {
   return inStore(appDb, person, storeId, "settings", async (tx) => {
+    if (input.draftId) await closeDraftIn(tx, person, storeId, input.draftId)
     const [row] = await tx
       .insert(product)
       .values({

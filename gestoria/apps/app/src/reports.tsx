@@ -13,6 +13,7 @@ import { Link, useNavigate } from "@tanstack/react-router"
 import { BarChart3, ChevronDown } from "lucide-react"
 import { type ComponentProps, useState } from "react"
 import { api } from "./lib/api"
+import { isServices } from "./lib/appointments"
 import { CHANNELS, when } from "./lib/orders"
 import { type ArgosBoard, type StoreReport, usd } from "./lib/sofi"
 import { money } from "./lib/store"
@@ -73,6 +74,8 @@ function ReportsView() {
       api<StoreReport>(`/api/stores/${store.id}/reports?period=${toUrl("period", period)}`),
   })
   const m = (cents: number) => money(cents, store.currency)
+  const saleWord = (n: number) =>
+    isServices(store) ? (n === 1 ? "venta" : "ventas") : n === 1 ? "pedido" : "pedidos"
   const r = report.data
   return (
     <>
@@ -100,7 +103,7 @@ function ReportsView() {
               value={m(r.sold.cents)}
               description={[
                 r.sold.orders
-                  ? `${r.sold.orders} ${r.sold.orders === 1 ? "pedido" : "pedidos"} · ticket ${m(r.sold.ticketCents)}`
+                  ? `${r.sold.orders} ${saleWord(r.sold.orders)} · ticket ${m(r.sold.ticketCents)}`
                   : "Sin pagos confirmados",
                 r.sold.refundedCents > 0 ? `ya resta ${m(r.sold.refundedCents)} devueltos` : null,
               ]
@@ -111,7 +114,7 @@ function ReportsView() {
               title="Falta cobrar"
               value={m(r.pending.due.cents)}
               description={[
-                `${r.pending.due.orders} ${r.pending.due.orders === 1 ? "pedido" : "pedidos"}`,
+                `${r.pending.due.orders} ${saleWord(r.pending.due.orders)}`,
                 r.pending.toConfirm.cents > 0
                   ? `aparte, ${m(r.pending.toConfirm.cents)} por confirmar`
                   : null,
@@ -179,7 +182,7 @@ function ReportsView() {
                 <Kpi
                   title="Pedidos que armó"
                   value={m(r.agent.cents)}
-                  description={`${r.agent.orders} ${r.agent.orders === 1 ? "pedido" : "pedidos"} sin anular${r.agent.returnedCents > 0 ? `; volvieron ${m(r.agent.returnedCents)} en cambios y devoluciones` : ""}`}
+                  description={`${r.agent.orders} ${saleWord(r.agent.orders)} sin anular${r.agent.returnedCents > 0 ? `; volvieron ${m(r.agent.returnedCents)} en cambios y devoluciones` : ""}`}
                 />
                 <Kpi
                   title="Margen que usó"

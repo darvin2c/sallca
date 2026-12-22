@@ -93,10 +93,10 @@ describe("el panel de la venta de un servicio", () => {
     expect(screen.queryByText("El carrito")).toBeNull()
   })
 
-  it("el cobro habla de servicio: en el local, sin «entregar» ni cargos del viaje", () => {
+  it("el cobro habla de servicio: al atender, sin «entregar» ni cargos del viaje", () => {
     render(balance(orderOf({ service: true })))
     expect(screen.getByText("El cobro y los pagos")).toBeTruthy()
-    expect(screen.getByText(/En el local/)).toBeTruthy()
+    expect(screen.getByText(/Al atender/)).toBeTruthy()
     expect(screen.queryByText(/Al recibir/)).toBeNull()
     expect(screen.queryByText(/se entrega/)).toBeNull()
   })
