@@ -6,8 +6,6 @@ import {
   clientTabFromOrganization,
   rememberClientsSearch,
   rememberedClientsSearch,
-  rememberedWaitlistFilters,
-  rememberWaitlistFilters,
   supportSearchOf,
   waitlistSearchOf,
 } from "./list-search"
@@ -18,46 +16,23 @@ const merged = (
   parse: (search: Record<string, unknown>) => object,
 ) => ({ ...raw, ...parse(raw) })
 
-describe("lo que la cola de soporte lee de la dirección", () => {
+describe("lo que Soporte lee de la dirección", () => {
   it("un valor que no sirve se ignora: no llega a la API ni al selector", () => {
-    const search = merged(
-      { estado: "todos", tipo: "xyz", quien: "xyz", pestana: "xyz" },
-      supportSearchOf,
-    )
-    expect(search).toEqual({
-      caso: undefined,
-      clinica: undefined,
-      estado: undefined,
-      tipo: undefined,
-      quien: undefined,
-      pestana: undefined,
-    })
+    const search = merged({ estado: "abierto", app: "¡no!", quien: "xyz", pestana: "metricas" }, supportSearchOf)
+    expect(search).toMatchObject({ estado: undefined, app: undefined, quien: undefined, pestana: undefined })
   })
 
-  it("lo que sirve queda como estaba", () => {
-    expect(
-      supportSearchOf({
-        estado: "resuelto",
-        tipo: "problema",
-        quien: "mios",
-        pestana: "metricas",
-        caso: "c1",
-        clinica: "org",
-      }),
-    ).toEqual({
-      estado: "resuelto",
-      tipo: "problema",
-      quien: "mios",
-      pestana: "metricas",
-      caso: "c1",
-      clinica: "org",
-    })
+  it("lo que sirve queda como estaba, y «Conocimiento» lleva a Ariadna", () => {
+    const search = { estado: "resuelto", quien: "mios", pestana: "usuarios", caso: "c1", clinica: "org", app: "vetia" }
+    expect(supportSearchOf(search)).toMatchObject(search)
+    expect(supportSearchOf({ pestana: "conocimiento" }).pestana).toBe("ariadna")
+    expect(supportSearchOf({ q: 987654321 }).q).toBe("987654321")
   })
 })
 
 describe("lo que la lista de espera lee de la dirección", () => {
   it("una etapa o un producto que no existen se ignoran", () => {
-    const search = merged({ etapa: "xyz", producto: "xyz" }, waitlistSearchOf)
+    const search = merged({ etapa: "xyz", producto: "¡no!" }, waitlistSearchOf)
     expect(search).toMatchObject({ etapa: undefined, producto: undefined })
   })
 
@@ -75,37 +50,6 @@ describe("lo que la lista de espera lee de la dirección", () => {
   })
 })
 
-describe("la lista de espera recuerda su etapa y su producto en la pestaña", () => {
-  afterEach(() => vi.unstubAllGlobals())
-
-  it("«Abrir solicitud» de Inicio vuelve con lo que se miraba", () => {
-    const store = new Map<string, string>()
-    vi.stubGlobal("sessionStorage", {
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => void store.set(key, value),
-    })
-    expect(rememberedWaitlistFilters()).toEqual({})
-    rememberWaitlistFilters({ etapa: "todas", producto: "medical" })
-    expect(rememberedWaitlistFilters()).toEqual({ etapa: "todas", producto: "medical" })
-    // Lo guardado que ya no sirve no vuelve.
-    store.set("admin.waitlist.filters", JSON.stringify({ etapa: "xyz", producto: "xyz" }))
-    expect(rememberedWaitlistFilters()).toEqual({})
-  })
-
-  it("sin almacenamiento, la lista abre limpia", () => {
-    vi.stubGlobal("sessionStorage", {
-      getItem: () => {
-        throw new Error("bloqueado")
-      },
-      setItem: () => {
-        throw new Error("bloqueado")
-      },
-    })
-    expect(() => rememberWaitlistFilters({ etapa: "paga" })).not.toThrow()
-    expect(rememberedWaitlistFilters()).toEqual({})
-  })
-})
-
 describe("lo que Clientes lee de la dirección", () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -113,10 +57,10 @@ describe("lo que Clientes lee de la dirección", () => {
     const search = merged(
       {
         vista: "xyz",
-        producto: "xyz",
+        ver: "xyz",
+        producto: "¡no!",
         responsable: "a b;c",
-        origen: "xyz",
-        etapa: "xyz",
+        cliente: "a b;c",
         pagina: "-2",
       },
       clientsSearchOf,
@@ -124,9 +68,9 @@ describe("lo que Clientes lee de la dirección", () => {
     expect(search).toEqual({
       vista: undefined,
       producto: undefined,
+      ver: undefined,
       responsable: undefined,
-      origen: undefined,
-      etapa: undefined,
+      cliente: undefined,
       q: undefined,
       pagina: undefined,
     })
@@ -140,19 +84,20 @@ describe("lo que Clientes lee de la dirección", () => {
     expect(
       clientsSearchOf({
         vista: "activos",
-        producto: "optical",
+        ver: "tablero",
+        // Una app que no está en este repositorio también filtra.
+        producto: "app-ajena",
         responsable: "mio",
-        origen: "referido",
-        etapa: "propuesta",
+        cliente: "c1",
         q: 987654321,
         pagina: "3",
       }),
     ).toEqual({
       vista: "activos",
-      producto: "optical",
+      ver: "tablero",
+      producto: "app-ajena",
       responsable: "mio",
-      origen: "referido",
-      etapa: "propuesta",
+      cliente: "c1",
       q: "987654321",
       pagina: 3,
     })
@@ -197,7 +142,7 @@ describe("lo que Clientes lee de la dirección", () => {
     })
     expect(clientsSearchFromWaitlist(waitlistSearchOf({ etapa: "paga" })).vista).toBe("activos")
     expect(clientsSearchFromWaitlist(waitlistSearchOf({ etapa: "descartada" })).vista).toBe(
-      "perdidos",
+      "no_entraron",
     )
     expect(clientsSearchFromWaitlist(waitlistSearchOf({})).vista).toBeUndefined()
     expect(clientTabFromOrganization("gastos")).toBe("uso")
@@ -212,8 +157,8 @@ describe("lo que Clientes lee de la dirección", () => {
       getItem: (key: string) => store.get(key) ?? null,
       setItem: (key: string, value: string) => void store.set(key, value),
     })
-    rememberClientsSearch({ vista: "perdidos", producto: "dental" })
-    expect(rememberedClientsSearch()).toMatchObject({ vista: "perdidos", producto: "dental" })
+    rememberClientsSearch({ vista: "no_entraron", producto: "dental" })
+    expect(rememberedClientsSearch()).toMatchObject({ vista: "no_entraron", producto: "dental" })
     vi.stubGlobal("sessionStorage", {
       getItem: () => {
         throw new Error("bloqueado")
@@ -222,7 +167,7 @@ describe("lo que Clientes lee de la dirección", () => {
         throw new Error("bloqueado")
       },
     })
-    expect(() => rememberClientsSearch({ vista: "todos" })).not.toThrow()
+    expect(() => rememberClientsSearch({ vista: "activos" })).not.toThrow()
     expect(rememberedClientsSearch().vista).toBeUndefined()
   })
 })

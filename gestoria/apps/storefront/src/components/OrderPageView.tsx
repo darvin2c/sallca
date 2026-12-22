@@ -2,8 +2,9 @@ import { money } from "@gestoria/app/money"
 import type { CustomerPolicy, Showcase } from "@gestoria/app/storefront/lib"
 import { CustomerReturns } from "@gestoria/app/storefront/returns"
 import { ShopFrame, unitsText } from "@gestoria/app/storefront/shop"
-import { Check, House, Package, ReceiptText, Store } from "lucide-react"
+import { CalendarDays, Check, House, Package, ReceiptText, Store } from "lucide-react"
 import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from "react"
+import { appointmentWords, type PublicAppointment } from "../lib/booking"
 import { publicZone, together } from "../lib/cart"
 import { InvoiceSheet } from "./cart/CartSheets"
 import { ItemRow } from "./cart/OrderSteps"
@@ -69,6 +70,9 @@ export interface PublicOrderSummary {
   }
   code: string
   state: string
+  /** «service»: la venta de una cita, sin entrega; si no, un pedido. */
+  kind?: string
+  appointment?: PublicAppointment | null
   name: string
   lines: {
     name: string
@@ -390,6 +394,7 @@ export function OrderPageView({
     summary.heldUntil && summary.state === "to_pay" && Date.parse(summary.heldUntil) <= Date.now(),
   )
   const dayText = formatDay(summary.delivery.on)
+  const appointment = summary.kind === "service" ? (summary.appointment ?? null) : null
   const isAdvance = summary.payNowCents < summary.totalCents
   const manualMethods = summary.manualMethods ?? []
   const lastProof = proofs.at(-1)
@@ -421,11 +426,13 @@ export function OrderPageView({
               ? "Pagado"
               : "Confirmado"
           : expired
-            ? "El separado venció"
+            ? appointment
+              ? "La reserva venció"
+              : "El separado venció"
             : "Por pagar"
 
   const pickup = summary.delivery.type === "OnSitePickup"
-  const later = pickup ? "Al recoger" : "Al recibir"
+  const later = appointment ? "En el local" : pickup ? "Al recoger" : "Al recibir"
   const place = summary.delivery.place ?? publicZone(summary.delivery.zone)
   // A dónde ir a recogerlo, como lo escribió la tienda.
   const spot = pickup
@@ -576,14 +583,40 @@ export function OrderPageView({
   const when = [dayText, summary.delivery.slot ? `de ${together(summary.delivery.slot)}` : null]
     .filter(Boolean)
     .join(", ")
+  const appointmentRow = appointment ? (
+    <div className="sh-item sh-rule">
+      <span className="sh-ico">
+        <CalendarDays aria-hidden />
+      </span>
+      <div>
+        {(() => {
+          const words = appointmentWords(appointment)
+          return (
+            <>
+              <b>{appointment.cancelled ? "Cita anulada" : words.when}</b>
+              {appointment.cancelled ? <small>{words.when}</small> : null}
+              {words.who ? <small>{words.who}</small> : null}
+              {words.where ? <small>{words.where}</small> : null}
+              {!appointment.cancelled ? <small>{words.terms}</small> : null}
+            </>
+          )
+        })()}
+      </div>
+    </div>
+  ) : null
   const receipt = (
-    <section className="sh-order named" aria-label={`Pedido ${summary.code}`}>
+    <section
+      className="sh-order named"
+      aria-label={`${appointment ? "Cita" : "Pedido"} ${summary.code}`}
+    >
       <div className="sh-receipt">
         <div className="sh-order-top">
-          <h2>Pedido {summary.code}</h2>
+          <h2>
+            {appointment ? "Cita" : "Pedido"} {summary.code}
+          </h2>
           <b>{status}</b>
         </div>
-        {isConfirmedOrder && !isConfirmingGateway ? (
+        {isConfirmedOrder && !isConfirmingGateway && !appointment ? (
           <ol className="sh-steps" aria-label="Cómo va tu pedido">
             {steps.map((name, index) => {
               const done = index <= stepNow
@@ -611,34 +644,41 @@ export function OrderPageView({
                 : null
             }
             name={line.name}
-            detail={[line.variant, line.quantity > 1 ? unitsText(line.quantity) : null]
-              .filter(Boolean)
-              .join(" · ")}
+            detail={
+              appointment
+                ? ""
+                : [line.variant, line.quantity > 1 ? unitsText(line.quantity) : null]
+                    .filter(Boolean)
+                    .join(" · ")
+            }
             price={m(line.unitCents * line.quantity)}
           />
         ))}
-        <div className="sh-item sh-rule">
-          <span className="sh-ico">
-            {pickup ? (
-              <Store aria-hidden />
-            ) : summary.delivery.type === "ParcelService" ? (
-              <Package aria-hidden />
-            ) : (
-              <House aria-hidden />
-            )}
-          </span>
-          <div>
-            <b>{summary.delivery.name || "Entrega"}</b>
-            {summary.name || place ? (
-              <small>{[summary.name, place].filter(Boolean).join(" · ")}</small>
-            ) : null}
-            {spot ? <small>{spot}</small> : null}
-            {when && summary.state !== "cancelled" ? <small className="ok">{when}</small> : null}
+        {appointmentRow}
+        {appointment ? null : (
+          <div className="sh-item sh-rule">
+            <span className="sh-ico">
+              {pickup ? (
+                <Store aria-hidden />
+              ) : summary.delivery.type === "ParcelService" ? (
+                <Package aria-hidden />
+              ) : (
+                <House aria-hidden />
+              )}
+            </span>
+            <div>
+              <b>{summary.delivery.name || "Entrega"}</b>
+              {summary.name || place ? (
+                <small>{[summary.name, place].filter(Boolean).join(" · ")}</small>
+              ) : null}
+              {spot ? <small>{spot}</small> : null}
+              {when && summary.state !== "cancelled" ? <small className="ok">{when}</small> : null}
+            </div>
+            <div className="sh-end">
+              <b>{summary.deliveryCents ? m(summary.deliveryCents) : "Gratis"}</b>
+            </div>
           </div>
-          <div className="sh-end">
-            <b>{summary.deliveryCents ? m(summary.deliveryCents) : "Gratis"}</b>
-          </div>
-        </div>
+        )}
         {invoiceRow}
         {discount > 0 ? sum("Oferta de Sofi", discount, true) : null}
         {summary.exchangeFeeCents ? sum("Cargo por cambio", summary.exchangeFeeCents) : null}
@@ -754,12 +794,16 @@ export function OrderPageView({
       }
     : summary.state === "cancelled"
       ? {
-          turn: "Pedido anulado",
+          turn: appointment ? "Cita anulada" : "Pedido anulado",
           pick: (
             <>
-              <p>Este pedido ya no está activo. Puedes armar uno nuevo.</p>
+              <p>
+                {appointment
+                  ? "Esta cita ya no está activa. Puedes agendar otra."
+                  : "Este pedido ya no está activo. Puedes armar uno nuevo."}
+              </p>
               <a className="sh-main" href="/">
-                Ver productos
+                {appointment ? "Agendar otra cita" : "Ver productos"}
               </a>
             </>
           ),
@@ -771,8 +815,9 @@ export function OrderPageView({
               <>
                 <p>
                   {isAdvance ? `Adelanto de ${m(pendingCents || summary.payNowCents)}. ` : ""}
-                  {summary.shop.name} lo está revisando. Tu pedido sigue separado y aquí verás la
-                  respuesta.
+                  {summary.shop.name} lo está revisando.{" "}
+                  {appointment ? "Tu hora sigue reservada" : "Tu pedido sigue separado"} y aquí
+                  verás la respuesta.
                 </p>
                 {showLessWarning ? (
                   <p className="sh-told warn" role="status">
@@ -807,20 +852,29 @@ export function OrderPageView({
                           ? `Adelanto de ${m(confirmedCents)} confirmado. ${later} pagas ${m(summary.dueCents)}.`
                           : `${later} pagas ${m(summary.dueCents)}.`}
                     </p>
-                    <p className="sh-plain">Guarda esta página para seguir tu pedido.</p>
+                    <p className="sh-plain">
+                      {appointment
+                        ? "Guarda esta página para ver tu cita."
+                        : "Guarda esta página para seguir tu pedido."}
+                    </p>
                   </>
                 ),
               }
             : {
                 turn: expired
-                  ? "El separado venció"
+                  ? appointment
+                    ? "La reserva venció"
+                    : "El separado venció"
                   : summary.name
                     ? `${summary.name}, revisa y paga`
                     : "Revisa y paga",
                 pick: (
                   <>
                     {summary.heldUntilText && !expired ? (
-                      <p>Te lo separamos hasta {summary.heldUntilText}</p>
+                      <p>
+                        {appointment ? "Te reservamos la hora hasta" : "Te lo separamos hasta"}{" "}
+                        {summary.heldUntilText}
+                      </p>
                     ) : null}
                     {told}
                     {actions()}

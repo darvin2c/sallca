@@ -12,10 +12,11 @@ import {
   type Db,
   product,
   productLink,
-  promotion as storePromotion,
   promotionItem,
+  type StoreSells,
   store,
   storeAgent,
+  promotion as storePromotion,
 } from "@gestoria/db"
 import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm"
 import { ARGOS_ACTOR } from "../agent.js"
@@ -26,7 +27,6 @@ import { variantPrices } from "../orders.js"
 import { autoUnitCents, floorUnitCents } from "../pricing.js"
 import { addDays, dayIn, startOfDay, storeClockIn } from "../time.js"
 import {
-  allAutonomous,
   briefKey,
   type CampaignCustomer,
   type CampaignHistory,
@@ -34,9 +34,11 @@ import {
   type CampaignPurchase,
   type CampaignRules,
   DEFAULT_RULES,
+  defaultModes,
   type HeldBrief,
   MATCH_FROM_DAYS,
   mondayOf,
+  NO_SHOW_DAYS,
   offeredOf,
   type PlanInput,
   planCampaigns,
@@ -120,7 +122,7 @@ export async function actionModesIn(
   tx: Db,
   storeId: string,
 ): Promise<Record<ArgosAction, ArgosActionMode>> {
-  const modes = allAutonomous()
+  const modes = defaultModes()
   for (const row of await tx
     .select({ action: argosActionSetting.action, mode: argosActionSetting.mode })
     .from(argosActionSetting)
@@ -134,6 +136,7 @@ export async function actionModesIn(
 interface Shop {
   name: string
   currency: string
+  sells: StoreSells
 }
 
 async function shopIn(tx: Db, storeId: string): Promise<Shop> {
@@ -142,12 +145,14 @@ async function shopIn(tx: Db, storeId: string): Promise<Shop> {
       name: store.name,
       publicName: store.publicName,
       currency: store.currency,
+      sells: store.sells,
     })
     .from(store)
     .where(eq(store.id, storeId))
   return {
     name: row?.publicName ?? row?.name ?? "la tienda",
     currency: row?.currency ?? "PEN",
+    sells: row?.sells ?? "products",
   }
 }
 
@@ -328,6 +333,48 @@ async function freeDeliveryOkIn(tx: Db, storeId: string): Promise<Set<string>> {
   return new Set([...rows].filter((r) => r.ok).map((r) => r.root))
 }
 
+/**
+ * La última cita a la que no vino cada familia, de los últimos 7 días y sin otra hora desde
+ * entonces (`rebook`, solo en servicios). La cita es de una venta de la clienta, nunca de una prueba.
+ */
+async function noShowsByRoot(tx: Db, storeId: string, now: Date) {
+  const rows = await tx.execute<{
+    root: string
+    id: string
+    product_id: string
+    name: string
+    starts_at: Date | string
+  }>(sql`
+    select distinct on (coalesce(c.merged_into, c.id)) coalesce(c.merged_into, c.id) as root,
+      a.id, a.product_id, p.name, a.starts_at
+    from appointment a
+      join sale_order o on o.id = a.order_id
+      join customer c on c.id = o.customer_id
+      join product p on p.id = a.product_id
+    where a.store_id = ${storeId} and a.state = 'no_show' and o.test = false
+      and a.starts_at > ${new Date(now.getTime() - NO_SHOW_DAYS * DAY_MS).toISOString()}::timestamptz
+      and a.starts_at <= ${now.toISOString()}::timestamptz
+      and not exists (
+        select 1 from appointment b
+          join sale_order ob on ob.id = b.order_id
+          join customer cb on cb.id = ob.customer_id
+        where b.store_id = a.store_id and b.state in ('scheduled', 'attended')
+          and b.starts_at > a.starts_at
+          and coalesce(cb.merged_into, cb.id) = coalesce(c.merged_into, c.id))
+    order by coalesce(c.merged_into, c.id), a.starts_at desc`)
+  return new Map(
+    [...rows].map((r) => [
+      r.root,
+      {
+        appointmentId: r.id,
+        serviceId: r.product_id,
+        serviceName: r.name,
+        startsAt: new Date(r.starts_at),
+      },
+    ]),
+  )
+}
+
 /** Las familias con un pedido en camino. */
 async function onTheWayIn(tx: Db, storeId: string): Promise<Set<string>> {
   const rows = await tx.execute<{ root: string }>(sql`
@@ -369,10 +416,7 @@ async function productsIn(
         now: startOfDay(timeZone, addDays(today, 1)),
         excludeFlash: true,
       })
-    ).map((v) => [
-      v.id,
-      autoUnitCents(v.pricing, 1),
-    ]),
+    ).map((v) => [v.id, autoUnitCents(v.pricing, 1)]),
   )
   const links = await tx
     .select({ a: productLink.productA, b: productLink.productB })
@@ -584,6 +628,8 @@ export async function campaignInputIn(tx: Db, storeId: string, now: Date): Promi
   const carts = await cartsByRoot(tx, storeId, now)
   const onTheWay = await onTheWayIn(tx, storeId)
   const freeDelivery = await freeDeliveryOkIn(tx, storeId)
+  const noShows =
+    shop.sells === "services" ? await noShowsByRoot(tx, storeId, now) : new Map<string, never>()
   const customers: CampaignCustomer[] = []
   for (const head of heads) {
     const profile = profiles.get(head.id)
@@ -610,9 +656,11 @@ export async function campaignInputIn(tx: Db, storeId: string, now: Date): Promi
       birthday: birthdays.get(head.id) ?? null,
       purchases: purchases.get(head.id) ?? [],
       cart: carts.get(head.id) ?? null,
+      ...(shop.sells === "services" ? { noShow: noShows.get(head.id) ?? null } : {}),
     })
   }
   return {
+    ...(shop.sells === "services" ? { sells: shop.sells } : {}),
     now,
     timeZone: clock.timeZone,
     today: clock.today,

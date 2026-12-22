@@ -23,6 +23,7 @@ import {
 } from "lucide-react"
 import type { ReactNode } from "react"
 import { actionName } from "../lib/action-words"
+import { whenWords } from "../lib/appointments"
 import { receiptWords } from "../lib/message-delivery"
 import { followText, taskOf } from "../lib/my-turn"
 import { STEP } from "../lib/order-steps"
@@ -103,7 +104,16 @@ export interface PathCell {
  * Los pasos a lo ancho (decisión 29): el hecho, con quién y a qué hora; el de ahora; el que falta,
  * con quién lo moverá y cuándo. En el celular se desplazan de lado.
  */
-export function PathCells({ cells, label }: { cells: PathCell[]; label: string }) {
+export function PathCells({
+  cells,
+  label,
+  compact = false,
+}: {
+  cells: PathCell[]
+  label: string
+  /** Pasos cortos y sin detalle (la cita): caben a lo ancho en el celular, sin desplazar. */
+  compact?: boolean
+}) {
   const { store } = useStoreContext()
   return (
     // `relative`: lo que es solo para el lector de pantalla (`sr-only`) se queda dentro al desplazar.
@@ -113,7 +123,7 @@ export function PathCells({ cells, label }: { cells: PathCell[]; label: string }
         className="grid gap-1.5"
         style={{
           gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))`,
-          minWidth: `${cells.length * (cells.length > 5 ? 8.5 : 6.5)}rem`,
+          ...(compact ? {} : { minWidth: `${cells.length * (cells.length > 5 ? 8.5 : 6.5)}rem` }),
         }}
       >
         {cells.map((item, i) => {
@@ -125,11 +135,14 @@ export function PathCells({ cells, label }: { cells: PathCell[]; label: string }
               aria-current={now ? "step" : undefined}
               className={cn(
                 "flex min-w-0 flex-col gap-1.5 rounded-xl border p-2.5 text-xs",
+                compact && "gap-1 p-2",
                 now && "border-primary bg-primary-soft/40",
                 !done && !now && "border-dashed",
               )}
             >
-              <span className="flex items-center gap-1.5">
+              <span
+                className={cn("flex items-center gap-1.5", compact && "flex-col items-start gap-1")}
+              >
                 <span
                   aria-hidden
                   className={cn(
@@ -146,6 +159,7 @@ export function PathCells({ cells, label }: { cells: PathCell[]; label: string }
                 <span
                   className={cn(
                     "text-[13px] leading-tight font-semibold",
+                    compact && "text-xs",
                     !done && !now && "font-medium text-muted-foreground",
                   )}
                 >
@@ -161,7 +175,11 @@ export function PathCells({ cells, label }: { cells: PathCell[]; label: string }
                   </span>
                 </span>
               </span>
-              {item.done ? (
+              {compact ? (
+                now ? (
+                  <span className="leading-snug font-medium text-primary">Ahora</span>
+                ) : null
+              ) : item.done ? (
                 <span className="leading-snug text-muted-foreground">
                   <b className="font-medium text-foreground">{item.done.name}</b>
                   <span className="block">{stamp(item.done.at, store.timeZone)}</span>
@@ -285,18 +303,27 @@ export function Steps({ order, compact = false }: { order: OrderDetail; compact?
 /* -------------------------------------------------------------------------- el carrito */
 
 /** El carrito en su tarjeta, o suelto dentro de otra (la tarjeta «Pedido» de la Bandeja). */
-function CartFrame({ bare, children }: { bare: boolean; children: ReactNode }) {
+function CartFrame({
+  bare,
+  service = false,
+  children,
+}: {
+  bare: boolean
+  service?: boolean
+  children: ReactNode
+}) {
   if (bare) return <div className="flex flex-col gap-2">{children}</div>
-  return <Block title="El carrito">{children}</Block>
+  return <Block title={service ? "El servicio" : "El carrito"}>{children}</Block>
 }
 
 export function Cart({ order, bare = false }: { order: OrderDetail; bare?: boolean }) {
   const { store } = useStoreContext()
   const cur = order.currency
-  const exchange = order.exchangeOf !== null
+  const service = order.service === true
+  const exchange = !service && order.exchangeOf !== null
   const absorbed = order.deliveryListCents - order.deliveryCents
   return (
-    <CartFrame bare={bare}>
+    <CartFrame bare={bare} service={service}>
       <ul className="-my-1 flex flex-col divide-y">
         {order.lines.map((line) => (
           <li key={line.id} className="flex items-center gap-3 py-2.5 text-sm">
@@ -321,19 +348,21 @@ export function Cart({ order, bare = false }: { order: OrderDetail; bare?: boole
             Es una devolución: no se lleva nada.
           </li>
         ) : null}
-        <li className="flex items-center justify-between gap-3 py-2 text-sm">
-          <span className="text-muted-foreground">
-            Envío · {order.deliveryZone ?? order.deliveryName}
-          </span>
-          <span className="tabular-nums">
-            {order.deliveryCents === 0
-              ? exchange && order.deliveryListCents > 0
-                ? `Lo paga la tienda (${money(order.deliveryListCents, cur)})`
-                : "Gratis"
-              : money(order.deliveryCents, cur)}
-          </span>
-        </li>
-        {order.exchangeFeeCents ? (
+        {service ? null : (
+          <li className="flex items-center justify-between gap-3 py-2 text-sm">
+            <span className="text-muted-foreground">
+              Envío · {order.deliveryZone ?? order.deliveryName}
+            </span>
+            <span className="tabular-nums">
+              {order.deliveryCents === 0
+                ? exchange && order.deliveryListCents > 0
+                  ? `Lo paga la tienda (${money(order.deliveryListCents, cur)})`
+                  : "Gratis"
+                : money(order.deliveryCents, cur)}
+            </span>
+          </li>
+        )}
+        {order.exchangeFeeCents && !service ? (
           <li className="flex items-center justify-between gap-3 py-2 text-sm">
             <span className="text-muted-foreground">Cargo por cambio</span>
             <span className="tabular-nums">{money(order.exchangeFeeCents, cur)}</span>
@@ -362,8 +391,8 @@ export function Cart({ order, bare = false }: { order: OrderDetail; bare?: boole
           <span className="tabular-nums">{money(Math.abs(order.totalCents), cur)}</span>
         </li>
       </ul>
-      <Returns order={order} />
-      {!exchange && (order.marginUsedCents > 0 || order.deliveryFreeByPolicy) ? (
+      {service ? null : <Returns order={order} />}
+      {!service && !exchange && (order.marginUsedCents > 0 || order.deliveryFreeByPolicy) ? (
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
           <Sparkles aria-hidden className="mt-0.5 size-3.5 shrink-0" />
           <span>
@@ -488,12 +517,15 @@ export function Balance({
   const m = (cents: number) => money(cents, cur)
   const canConfirm = store.permissions.includes("payments.confirm")
   const { balance } = order
+  const service = order.service === true
   const onDoor = order.paymentCollection === "on_delivery"
-  const back = isBack(order)
+  const back = !service && isBack(order)
   const cancelled = order.state === "cancelled"
+  // En una venta de servicio el cobro «al recibir» es «en el local».
+  const atDoor = service ? "En el local" : "Al recibir"
   return (
     <Block
-      title="El saldo y los pagos"
+      title={service ? "El cobro y los pagos" : "El saldo y los pagos"}
       actions={
         back && balance.confirmedCents === 0 ? (
           <Badge variant="outline">No se cobró: no lo recibió</Badge>
@@ -501,7 +533,7 @@ export function Balance({
           <Badge variant="success">Pagado</Badge>
         ) : balance.dueCents > 0 ? (
           <Badge variant="warning">
-            {onDoor && balance.confirmedCents === 0 ? "Al recibir" : "Falta"} {m(balance.dueCents)}
+            {onDoor && balance.confirmedCents === 0 ? atDoor : "Falta"} {m(balance.dueCents)}
           </Badge>
         ) : balance.pendingCents > 0 ? (
           <Badge variant="warning">Por confirmar {m(balance.pendingCents)}</Badge>
@@ -533,7 +565,7 @@ export function Balance({
                 back
                   ? "Si lo quiere otro día"
                   : onDoor && balance.dueCents > 0
-                    ? "Falta · al recibir"
+                    ? `Falta · ${atDoor.toLowerCase()}`
                     : "Falta",
                 m(balance.dueCents),
               ],
@@ -546,8 +578,12 @@ export function Balance({
           ))}
         </dl>
       )}
-      <ChargeLines order={order} onWaive={onWaive} />
-      {order.change && !back && order.state !== "delivered" && order.state !== "cancelled" ? (
+      {service ? null : <ChargeLines order={order} onWaive={onWaive} />}
+      {!service &&
+      order.change &&
+      !back &&
+      order.state !== "delivered" &&
+      order.state !== "cancelled" ? (
         <p className="rounded-lg bg-warning-soft px-2.5 py-1.5 text-[13px]">
           <b>Paga con {m(order.change.paysWithCents)} en efectivo:</b>{" "}
           {order.change.changeCents
@@ -641,16 +677,22 @@ export function Balance({
       ) : null}
       {cancelled ? null : (
         <p className="text-xs text-muted-foreground">
-          {order.exchangeOf && order.totalCents <= 0
-            ? "No hay nada que cobrar."
-            : onDoor
-              ? paidBefore(order)
-                ? "Era al recibir y pagó antes en línea: ya no se cobra en la puerta."
-                : `Se paga al recibir: quien lo entrega anota lo que cobró y con qué (efectivo, o POS con la foto del voucher). El día de la entrega, Sofi le recuerda el monto${order.linkConnected ? " y le ofrece pagar ya en línea" : ""}.`
+          {service
+            ? onDoor
+              ? "Se cobra en el local: al anotar la cita como atendida se registra lo cobrado y con qué."
               : /link|en línea/i.test(order.paymentName)
                 ? "Paga en línea: la pasarela lo confirma sola."
-                : `${order.paymentName}: una persona mira la captura y confirma lo que llegó. Si falta algo, queda en el saldo y Sofi deja el aviso para cobrarlo.`}{" "}
-          Sin pago confirmado no se entrega.
+                : `${order.paymentName}: una persona mira la captura y confirma lo que llegó. Si falta algo, queda en lo que falta cobrar.`
+            : order.exchangeOf && order.totalCents <= 0
+              ? "No hay nada que cobrar."
+              : onDoor
+                ? paidBefore(order)
+                  ? "Era al recibir y pagó antes en línea: ya no se cobra en la puerta."
+                  : `Se paga al recibir: quien lo entrega anota lo que cobró y con qué (efectivo, o POS con la foto del voucher). El día de la entrega, Sofi le recuerda el monto${order.linkConnected ? " y le ofrece pagar ya en línea" : ""}.`
+                : /link|en línea/i.test(order.paymentName)
+                  ? "Paga en línea: la pasarela lo confirma sola."
+                  : `${order.paymentName}: una persona mira la captura y confirma lo que llegó. Si falta algo, queda en el saldo y Sofi deja el aviso para cobrarlo.`}
+          {service ? "" : " Sin pago confirmado no se entrega."}
         </p>
       )}
     </Block>
@@ -835,7 +877,9 @@ export function Origin({ order }: { order: OrderDetail }) {
       : origin.kind === "sofi"
         ? "Sofi la atendió y cerró la venta en el chat."
         : order.channel === "counter"
-          ? "Lo vendió en la tienda, con la caja «Vender»."
+          ? order.service
+            ? "Lo anotó en la tienda."
+            : "Lo vendió en la tienda, con la caja «Vender»."
           : `Lo anotó a mano, por ${channel}.`
   // La venta de una campaña que mide Argos (pagado dentro de los 7 días de su mensaje), si no
   // salió de su encargo.
@@ -900,8 +944,26 @@ const INVOICE_STEP_TEXT: Record<string, string> = {
   issued: "Facturó",
 }
 
+/** Lo que pasó con la cita de una venta de servicio, según el paso (`detail.step`). */
+const APPOINTMENT_STEP_TEXT: Record<string, string> = {
+  booked: "Agendó la cita",
+  moved: "Cambió la hora",
+  arrived: "Llegó",
+  attended: "Atendida",
+  no_show: "No vino",
+  attendance_confirmed: "Asistencia confirmada",
+}
+
+/** Lo que en una venta de servicio no se dice «pedido» ni «entregado». */
+const SERVICE_EVENT_TEXT: Partial<Record<OrderEvent["action"], string>> = {
+  created: "Anotó la venta",
+  link: "Envió la venta para pagar en línea",
+  delivered: "Cerró la venta",
+  cancelled: "Anuló la venta",
+}
+
 const EVENT_TEXT: Record<
-  Exclude<OrderEvent["action"], "notice" | "return_case" | "invoice">,
+  Exclude<OrderEvent["action"], "notice" | "return_case" | "invoice" | "appointment">,
   string
 > = {
   created: "Anotó el pedido",
@@ -944,7 +1006,11 @@ const CHECK_WORDS: Record<string, string> = {
 }
 
 /** Lo que dice una línea de la historia, con sus datos («Confirmó el pago · S/ 74 · Yape»). */
-function eventText(event: OrderEvent, currency: string): string {
+function eventText(
+  event: OrderEvent,
+  { currency, service }: Pick<OrderDetail, "currency" | "service">,
+  timeZone: string,
+): string {
   const d = event.detail as Record<string, string | number | boolean | null>
   const m = (cents: number) => money(cents, currency)
   const list = (value: unknown) => (Array.isArray(value) && value.length ? value.join(", ") : null)
@@ -1007,6 +1073,10 @@ function eventText(event: OrderEvent, currency: string): string {
           .join(", ")})`
       : null,
     typeof d.returnedStock === "number" ? "el stock volvió" : null,
+    event.action === "appointment" && typeof d.startsAt === "string"
+      ? whenWords(d.startsAt, timeZone)
+      : null,
+    event.action === "appointment" && typeof d.staff === "string" ? `con ${d.staff}` : null,
   ].filter(Boolean)
   const head =
     event.action === "notice"
@@ -1017,7 +1087,9 @@ function eventText(event: OrderEvent, currency: string): string {
           ? d.text
           : event.action === "invoice"
             ? (INVOICE_STEP_TEXT[String(d.step)] ?? "Cambió la factura")
-            : EVENT_TEXT[event.action]
+            : event.action === "appointment"
+              ? (APPOINTMENT_STEP_TEXT[String(d.step)] ?? "Cambió la cita")
+              : (service && SERVICE_EVENT_TEXT[event.action]) || EVENT_TEXT[event.action]
   return extra.length ? `${head} · ${extra.join(" · ")}` : head
 }
 
@@ -1058,7 +1130,14 @@ function EventReceipt({ order, event }: { order: OrderDetail; event: OrderEvent 
  * y cuándo; el trozo del chat; la captura, que se amplía; cada aviso a la clienta con su texto (sin
  * enviar mientras WhatsApp no esté conectado); lo que pasa ahora y lo que falta.
  */
-export function FollowUp({ order }: { order: OrderDetail }) {
+export function FollowUp({
+  order,
+  now,
+}: {
+  order: OrderDetail
+  /** Lo que pasa ahora con la cita de una venta de servicio; sin él, lo dice el pedido. */
+  now?: { label: string; text: string } | null
+}) {
   const { store } = useStoreContext()
   const cur = order.currency
   const first = order.customerName.trim().split(/\s+/)[0] ?? order.customerName
@@ -1107,9 +1186,9 @@ export function FollowUp({ order }: { order: OrderDetail }) {
                   <span className="text-xs text-muted-foreground">
                     {stamp(event.createdAt, store.timeZone)}
                   </span>
-                  {event.step ? <StepBadge step={event.step} /> : null}
+                  {event.step ? <StepBadge step={event.step} service={order.service} /> : null}
                 </span>
-                <span className="break-words">{eventText(event, cur)}</span>
+                <span className="break-words">{eventText(event, order, store.timeZone)}</span>
                 {event.quote ? (
                   <span className="mt-0.5 flex items-start gap-1.5 self-start rounded-2xl rounded-tl-sm bg-muted px-3 py-1.5 text-[13px]">
                     <MessageCircle
@@ -1144,7 +1223,7 @@ export function FollowUp({ order }: { order: OrderDetail }) {
             <span className="text-muted-foreground">
               {task
                 ? `Te toca: ${task.text}`
-                : `${followText(order).label}: ${followText(order).text}`}
+                : `${(now ?? followText(order)).label}: ${(now ?? followText(order)).text}`}
             </span>
           </span>
         </li>

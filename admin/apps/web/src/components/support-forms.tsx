@@ -1,159 +1,141 @@
 /**
- * Lo que se escribe en la ficha de un caso de Soporte, cada cosa su propio
- * `useAppForm`: la respuesta a la clínica y la nota interna, la respuesta común
- * a varios casos y el pedido de acceso para mirar.
- *
- * Los borradores viven en la página (uno por caso) y cada formulario nace con el
- * suyo (`initial`) y lo devuelve al escribir (`onDraft`): cambiar de ficha
- * conserva cada texto y nunca manda el de un caso en otro. Solo se limpian al
- * enviarse con éxito; si el servidor rechaza, el texto se queda y el motivo sale
- * junto al campo o junto al botón.
+ * Lo que se escribe en un caso de Soporte, cada cosa su propio `useAppForm`: la respuesta al cliente
+ * o la nota interna, y el pedido de acceso para mirar.
  */
+import { Button } from "@shared/ui"
 import {
   ConfirmDialog,
   clearSubmitErrors,
   SubmitButton,
   submitForm,
   useAppForm,
+  useDraftSaved,
   useFormSubmit,
   useFormSubmitError,
 } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
-import { useRef, useState } from "react"
+import { Paperclip } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
 import { z } from "zod"
+import { keepReply, keptReply } from "./arm/conversation-drafts"
 
 /** Lo que acepta el servidor en un mensaje de soporte. */
-const BODY_MAX = 4000
+export const MESSAGE_MAX = 4000
 
-function bodySchema(empty: string) {
-  return z.object({
+export const bodySchema = (empty: string) =>
+  z.object({
     body: z
       .string()
       .trim()
       .min(1, empty)
-      .max(BODY_MAX, `Escribe como mucho ${BODY_MAX} caracteres`),
+      .max(MESSAGE_MAX, `Escribe como mucho ${MESSAGE_MAX} caracteres`),
   })
-}
 
-/** El mensaje de error que no es de ningún campo, junto a los botones. */
-function FormError({ message }: { message: string | null }) {
-  return message ? (
-    <p role="alert" className="text-sm text-destructive">
-      {message}
-    </p>
-  ) : null
-}
-
-/** «Responder a la clínica» o «Nota interna»: un texto y un botón que lo envía. */
-export function CaseTextForm({
-  id,
-  label,
-  rows,
-  empty,
-  submitLabel,
-  variant,
-  initial,
-  onDraft,
+/**
+ * Responder o anotar en un caso. Lo escrito vive en la pestaña con la clave del caso: pasar a otro no
+ * lo pierde ni lo manda donde no es, y solo se limpia al enviarse. Lo que dejó Ariadna entra si no
+ * se escribió nada.
+ */
+export function CaseComposer({
+  draftKey,
+  note,
+  suggestion,
+  onAttach,
+  attaching,
   send,
 }: {
-  /** Id del campo de texto. */
-  id: string
-  label: string
-  rows: number
-  /** Lo que se dice si se envía sin escribir nada. */
-  empty: string
-  submitLabel: string
-  variant?: "default" | "outline"
-  /** El borrador de este caso al abrir la ficha. */
-  initial: string
-  /** Cada cambio del texto, para que la página lo guarde por caso. */
-  onDraft: (text: string) => void
+  draftKey: string
+  /** Nota interna: el cliente no la ve. */
+  note: boolean
+  suggestion: string | null
+  onAttach: (file: File) => void
+  attaching: boolean
   /** Envía el texto ya recortado; si lanza, el rechazo se dice en el formulario. */
   send: (body: string) => Promise<unknown>
 }) {
-  // Congelado: lo que escribe la persona no vuelve a ser el valor inicial del formulario.
-  const [start] = useState(initial)
+  const [start] = useState(() => keptReply(draftKey)?.body ?? "")
+  const [suggested, setSuggested] = useState<string | null>(null)
+  const file = useRef<HTMLInputElement>(null)
+  // Queda guardado en la pestaña: pasar a otro caso no pregunta «¿Salir sin guardar?».
+  const saved = useDraftSaved()
   const form = useAppForm({
     defaultValues: { body: start },
-    validators: { onSubmit: bodySchema(empty) },
+    validators: { onSubmit: bodySchema(note ? "Escribe la nota" : "Escribe la respuesta") },
     onSubmit: async ({ value, formApi }) => {
       await send(value.body.trim())
+      setSuggested(null)
+      keepReply(draftKey, { body: "", fileIds: [] })
       formApi.reset({ body: "" })
     },
   })
   const onSubmit = useFormSubmit(form)
   const error = useFormSubmitError(form)
   const pending = useStore(form.store, (state) => state.isSubmitting)
+  useEffect(() => {
+    if (!suggestion || form.getFieldValue("body").trim()) return
+    form.setFieldValue("body", suggestion)
+    setSuggested(suggestion)
+  }, [suggestion, form])
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-1.5">
-      <form.AppField name="body" listeners={{ onChange: ({ value }) => onDraft(value) }}>
-        {(field) => <field.TextareaField id={id} label={label} rows={rows} maxLength={BODY_MAX} />}
-      </form.AppField>
-      <SubmitButton
-        type="submit"
-        variant={variant}
-        className="min-h-11 self-start sm:min-h-9"
-        pending={pending}
+    <form noValidate onSubmit={onSubmit} className="flex w-full flex-col gap-2">
+      {suggested ? (
+        <p className="text-sm text-muted-foreground">
+          Ariadna dejó esta respuesta, de la guía. Cámbiala si quieres.
+        </p>
+      ) : null}
+      <form.AppField
+        name="body"
+        listeners={{
+          onChange: ({ value }) => {
+            keepReply(draftKey, { body: value, fileIds: [] }, suggestion ?? "")
+            saved(true)
+          },
+        }}
       >
-        {submitLabel}
-      </SubmitButton>
-      <FormError message={error} />
-    </form>
-  )
-}
-
-/** «Responder a N casos con el mismo texto»: un mensaje privado por caso. */
-export function ManyReplyForm({
-  recipients,
-  initial,
-  onDraft,
-  send,
-}: {
-  /** Las clínicas destinatarias, en el orden de los casos elegidos. */
-  recipients: string[]
-  initial: string
-  onDraft: (text: string) => void
-  send: (body: string) => Promise<unknown>
-}) {
-  const [start] = useState(initial)
-  const form = useAppForm({
-    defaultValues: { body: start },
-    validators: { onSubmit: bodySchema("Escribe la respuesta") },
-    onSubmit: async ({ value }) => {
-      await send(value.body.trim())
-    },
-  })
-  const onSubmit = useFormSubmit(form)
-  const error = useFormSubmitError(form)
-  const pending = useStore(form.store, (state) => state.isSubmitting)
-  return (
-    <section
-      aria-label="Responder a varios casos"
-      className="flex flex-col gap-2 rounded-xl border px-3 py-2.5"
-    >
-      <h3 className="text-sm font-bold">
-        Responder a {recipients.length} casos con el mismo texto
-      </h3>
-      <p className="text-sm text-muted-foreground">
-        Destinatarias: {recipients.join(" · ")}. Cada caso recibe su propio mensaje privado.
-      </p>
-      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-2">
-        <form.AppField name="body" listeners={{ onChange: ({ value }) => onDraft(value) }}>
-          {(field) => (
-            <field.TextareaField
-              id="soporte-varios"
-              label="Respuesta común"
-              rows={3}
-              maxLength={BODY_MAX}
-            />
-          )}
-        </form.AppField>
-        <SubmitButton type="submit" className="min-h-11 self-start sm:min-h-9" pending={pending}>
-          Confirmar y enviar a estas organizaciones
+        {(field) => (
+          <field.TextareaField
+            label={note ? "Nota interna" : "Respuesta"}
+            hideLabel
+            placeholder={note ? "Solo la ve el equipo" : "Escribe la respuesta"}
+            rows={suggested ? 6 : 3}
+            maxLength={MESSAGE_MAX}
+          />
+        )}
+      </form.AppField>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex items-center justify-between gap-2">
+        <input
+          ref={file}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          className="hidden"
+          aria-label="Adjuntar un archivo al caso"
+          onChange={(event) => {
+            const chosen = event.target.files?.[0]
+            if (chosen) onAttach(chosen)
+            event.target.value = ""
+          }}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          className="max-md:h-11"
+          title="JPG, PNG, WebP o PDF, hasta 10 MB"
+          disabled={attaching}
+          onClick={() => file.current?.click()}
+        >
+          <Paperclip aria-hidden />
+          {attaching ? "Subiendo…" : "Adjuntar"}
+        </Button>
+        <SubmitButton type="submit" className="max-md:h-11" pending={pending}>
+          {note ? "Guardar nota" : "Enviar"}
         </SubmitButton>
-        <FormError message={error} />
-      </form>
-    </section>
+      </div>
+    </form>
   )
 }
 
@@ -188,6 +170,11 @@ export function AccessRequestDialog({
   onClose: () => void
   request: (input: { viewRole: string | null; minutes: number }) => Promise<unknown>
 }) {
+  // Lo elegido aquí es de la pregunta, no un borrador del caso: al cerrarla no queda nada por guardar.
+  const saved = useDraftSaved()
+  useEffect(() => {
+    if (!open) saved(true)
+  }, [open, saved])
   // Un segundo clic antes de que se pinte «Pidiendo…» no manda otro pedido.
   const sending = useRef(false)
   const form = useAppForm({
@@ -255,8 +242,7 @@ export function AccessRequestDialog({
             .replace("30 minutos", `${asked.minutes} minutos`)}
         </blockquote>
         <p className="text-muted-foreground">
-          El caso pasa a «Esperando a la clínica». Si no lo ven en 15 minutos, les llega el correo
-          de que soporte necesita algo.
+          El caso pasa a «Espera al cliente». Si no lo ven en 15 minutos, les llega un correo.
         </p>
       </div>
     </ConfirmDialog>

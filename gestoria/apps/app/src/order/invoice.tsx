@@ -152,8 +152,8 @@ export function InvoiceBlock({
       ) : (
         <p className="text-sm text-muted-foreground">
           {order.balance.paid
-            ? "La emite quien atiende el pedido."
-            : "Se factura cuando el pedido está pagado."}
+            ? `La emite quien atiende ${order.service ? "la venta" : "el pedido"}.`
+            : `Se factura cuando ${order.service ? "la venta" : "el pedido"} está pagad${order.service ? "a" : "o"}.`}
         </p>
       )}
     </Block>

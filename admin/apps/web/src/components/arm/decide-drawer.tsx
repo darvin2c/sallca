@@ -1,4 +1,3 @@
-import { productWords } from "@clinics/clinical"
 import { Button, toast } from "@shared/ui"
 import {
   common,
@@ -16,6 +15,7 @@ import { z } from "zod"
 import { ApiError } from "../../lib/api"
 import { invitationDueWords } from "../../lib/invitation-words"
 import { useIsAdmin } from "../../lib/session"
+import { clinicWords } from "./client-model"
 import {
   type ClientSale,
   postJson,
@@ -222,7 +222,7 @@ function InviteForm({
       currentTool: client.currentTool ?? UNKNOWN,
     },
     validators: {
-      onSubmit: inviteSchemaFor(live !== null, productWords(client.product).clinician.many),
+      onSubmit: inviteSchemaFor(live !== null, clinicWords(client.product).clinician.many),
     },
     onSubmit: async ({ value }) => {
       const text = (raw: string) => raw.trim() || null
@@ -250,7 +250,7 @@ function InviteForm({
     },
   })
   const surface = useFormSurface(form)
-  const professionalsLabel = `Cuántos ${productWords(client.product).clinician.many} atienden`
+  const professionalsLabel = `Cuántos ${clinicWords(client.product).clinician.many} atienden`
 
   if (invited) return <InvitedView invited={invited} onClose={onClose} />
 
@@ -282,7 +282,7 @@ function InviteForm({
           </PageNotice>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Sin propuesta aceptada: entra con el plan de lista de {productWords(client.product).name}.
+            Sin propuesta aceptada: entra con el plan de lista de {clinicWords(client.product).name}.
           </p>
         )}
         {client.waitlistRequest?.status === "invitada" && client.waitlistRequest.inviteExpiresAt ? (
@@ -593,7 +593,7 @@ function AssistedForm({
     >
       <div className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">
-          Producto: {productWords(client.product).name}. No se cambia después: la clínica abre en el
+          Producto: {clinicWords(client.product).name}. No se cambia después: la clínica abre en el
           dominio de su producto.
         </p>
         <form.AppField name="orgName">

@@ -250,8 +250,12 @@ export type SetupStepState = "hecho" | "falta" | "saltado" | "pronto"
 /** Lo guardado con lo que se marca cada paso (`setupFactsIn` de `apps/api/src/onboarding.ts`). */
 export interface SetupFacts {
   country: string | null
-  /** Los productos que se pueden vender hoy. */
+  /** Qué vende: con servicios, el paso de entregas es el horario de atención. */
+  sells: "products" | "services"
+  /** Lo que se puede vender hoy: productos con stock o por encargo; con servicios, los servicios. */
   productsWithStock: number
+  /** Con servicios: el local tiene horario y alguien atiende con el suyo, o lo que falta. */
+  schedule: "ready" | "no_hours" | "no_staff"
   payments: string[]
   /** Con ellos se puede cobrar un pedido con entrega. */
   chargesOrders: boolean

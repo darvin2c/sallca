@@ -219,6 +219,8 @@ export const saasSeller = adminSchema.table(
     inviteCode: text("invite_code"),
     /** Entró por un enlace y espera que la administración lo active; nulo, ya activado o creado por la administración. */
     pendingSince: timestamp("pending_since", { withTimezone: true }),
+    /** Su sala fija de videollamada: con ella presenta a sus clientes (ADR 0264). */
+    meetingUrl: text("meeting_url"),
     ...timestamps,
   },
   (table) => [
@@ -227,6 +229,10 @@ export const saasSeller = adminSchema.table(
     foreignKey({ name: "saas_seller_parent_fkey", columns: [table.parentSellerId], foreignColumns: [table.id] }),
     check("saas_seller_parent_check", sql`${table.parentSellerId} IS NULL OR ${table.parentSellerId} <> ${table.id}`),
     foreignKey({ name: "saas_seller_user_id_fkey", columns: [table.userId], foreignColumns: [user.id] }),
+    check(
+      "saas_seller_meeting_url_check",
+      sql`${table.meetingUrl} IS NULL OR (${table.meetingUrl} ~ '^https://[^\\s]+$' AND length(${table.meetingUrl}) <= 500)`,
+    ),
     check("saas_seller_rate_check", sql`${table.rateBps} BETWEEN 0 AND 10000`),
     check("saas_seller_window_check", sql`${table.windowDays} BETWEEN 0 AND 730`),
   ],

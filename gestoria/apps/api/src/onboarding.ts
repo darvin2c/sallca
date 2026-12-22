@@ -62,8 +62,18 @@ export function configureChats(ready: boolean) {
 export interface SetupFacts {
   /** El país de la tienda (Datos de la tienda): con él queda hecho. */
   country: string | null
-  /** Los productos que se pueden vender hoy: con stock, o los que se venden sin él (por encargo). */
+  /** Qué vende: con servicios, el paso «Cómo entregas» es «Horario de atención» (mismo paso, `deliveries`). */
+  sells: "products" | "services"
+  /**
+   * Lo que se puede vender hoy: productos con stock, o los que se venden sin él (por encargo); con
+   * servicios, los servicios que se ofrecen (no «Ya no se vende»), que nunca llevan stock.
+   */
   productsWithStock: number
+  /**
+   * El horario de atención de una tienda de servicios: «ready» si el local tiene horario y alguien
+   * atiende con el suyo; si no, lo que falta. Con productos no se mira.
+   */
+  schedule: "ready" | "no_hours" | "no_staff"
   /**
    * Los medios de pago encendidos con los que se cobra, por su nombre. El link de pago sin una
    * pasarela que cobre de verdad no cuenta.
@@ -109,7 +119,7 @@ function isDone(step: SetupStep, facts: SetupFacts): boolean | null {
     case "payments":
       return facts.payments.length > 0 && facts.chargesOrders
     case "deliveries":
-      return facts.deliveries.length > 0
+      return facts.sells === "services" ? facts.schedule === "ready" : facts.deliveries.length > 0
     case "chats":
       return facts.chats
     case "sofi":
@@ -175,9 +185,10 @@ export async function setupFactsIn(
   seat?: StoreSeat,
 ): Promise<SetupFacts> {
   const [shop] = await tx
-    .select({ country: store.country })
+    .select({ country: store.country, sells: store.sells })
     .from(store)
     .where(eq(store.id, storeId))
+  const sells = shop?.sells ?? "products"
   const [stocked] = await tx
     .select({ n: countDistinct(productVariant.productId) })
     .from(productVariant)
@@ -190,6 +201,30 @@ export async function setupFactsIn(
           and(isNull(product.status), gt(productVariant.stock, 0)),
           inArray(product.status, [...SELLS_WITHOUT_STOCK]),
         ),
+      ),
+    )
+  const [offered] = await tx
+    .select({ n: count() })
+    .from(product)
+    .where(
+      and(
+        eq(product.storeId, storeId),
+        eq(product.kind, "service"),
+        or(isNull(product.status), ne(product.status, "discontinued")),
+      ),
+    )
+  const [hours] = await tx
+    .select({ teamHours: storeAgent.teamHours })
+    .from(storeAgent)
+    .where(eq(storeAgent.storeId, storeId))
+  const [attending] = await tx
+    .select({ n: count() })
+    .from(storeMember)
+    .where(
+      and(
+        eq(storeMember.storeId, storeId),
+        eq(storeMember.attends, true),
+        sql`jsonb_array_length(${storeMember.workHours}) > 0`,
       ),
     )
   const payments = await chargingPaymentsIn(tx, storeId, now)
@@ -251,9 +286,13 @@ export async function setupFactsIn(
   )
   return {
     country: shop?.country ?? null,
-    productsWithStock: Number(stocked?.n ?? 0),
+    sells,
+    productsWithStock: Number((sells === "services" ? offered : stocked)?.n ?? 0),
+    schedule: !hours?.teamHours ? "no_hours" : Number(attending?.n ?? 0) > 0 ? "ready" : "no_staff",
     payments: payments.map((p) => p.name),
-    chargesOrders: payments.some((p) => p.collection !== "on_delivery" || acceptsAtDoor),
+    // Con servicios, «en el local» se cobra en el local: no hace falta un lugar de entrega.
+    chargesOrders:
+      sells === "services" || payments.some((p) => p.collection !== "on_delivery" || acceptsAtDoor),
     deliveries: deliveries.map((d) => d.name),
     chats: knowsChats ? chatting : null,
     lostChats: chats.filter((chat) => chat.lostAt).map((chat) => chat.channel),

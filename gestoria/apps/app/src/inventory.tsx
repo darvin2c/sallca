@@ -58,6 +58,8 @@ export const MOVEMENTS_KEY = (storeId: string) => ["movimientos", storeId]
 export function CatalogTabs({ value }: { value: "products" | "inventory" }) {
   const { store } = useStoreContext()
   const navigate = useNavigate()
+  // Una tienda de servicios no tiene stock: sin Inventario, el catálogo no lleva pestañas.
+  if (store.sells === "services") return null
   const paths = {
     products: "/s/$id/catalog",
     inventory: "/s/$id/catalog/inventory",

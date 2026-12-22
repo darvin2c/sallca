@@ -39,13 +39,6 @@ const EXCEPTIONS: Record<string, { rule: Rule; why: string }[]> = {
       why: "El cajón de lectura del correo: «Responder» solo cambia de pantalla, no guarda nada.",
     },
   ],
-  "routes/_app/users.tsx": [
-    {
-      rule: "form",
-      why: "El buscador de la lista (correo o nombre): filtra, no guarda datos ni tiene rechazo del servidor.",
-    },
-    { rule: "onSubmit", why: "El mismo buscador: su envío fija el texto buscado." },
-  ],
 }
 
 function tsxFiles(dir: string): string[] {
@@ -139,4 +132,12 @@ describe("los formularios de la administración son useAppForm", () => {
     })
     expect(stale).toEqual([])
   })
+})
+
+/** `Detail` de `ui-patterns` se dibuja al final de la página: aquí un detalle abre al lado de su lista. */
+it("un detalle de la administración abre al lado, con DetailDrawer", () => {
+  const inline = tsxFiles(SRC)
+    .filter((file) => /<Detail(?=[\s>])/.test(code(file)))
+    .map((file) => relative(SRC, file))
+  expect(inline, "Usa `DetailDrawer` en vez de `Detail` (ADR 0264)").toEqual([])
 })

@@ -7,11 +7,14 @@
  * Administración: Invitar, Dar de alta, No por ahora o Perdido mientras la venta está abierta, o
  * reabrirla. La etapa y la fase no se mueven a mano: las dice el servidor.
  */
+import { isClinicalProduct } from "@clinics/clinical"
 import { Badge, Button, cn } from "@shared/ui"
+import { Link } from "@tanstack/react-router"
 import { Check, ChevronRight, CircleAlert, CircleDot } from "lucide-react"
 import { domainOf, platformUrl } from "../../lib/host"
 import { invitationDueWords } from "../../lib/invitation-words"
-import { ProductMark } from "../product"
+import { useIsAdmin } from "../../lib/session"
+import { ProductMark, useAppName } from "../product"
 import {
   CLIENT_PHASE_WORDS,
   type ClientDetail,
@@ -54,6 +57,7 @@ const NOTABLE_PLAN: ReadonlySet<string> = new Set(["gracia", "restringida", "pau
 
 /** Lo que sigue debajo del título: producto, fase o etapa, la línea de datos y las tres fases. */
 export function ClientHeaderFacts({ client }: { client: ClientDetail }) {
+  const isAdmin = useIsAdmin()
   const invited =
     !client.organization &&
     client.waitlistRequest?.status === "invitada" &&
@@ -95,7 +99,17 @@ export function ClientHeaderFacts({ client }: { client: ClientDetail }) {
           </Badge>
         ) : null}
         {client.archivedAt ? <Badge variant="secondary">Archivada</Badge> : null}
-        {client.organization ? (
+        {client.organization && !isClinicalProduct(client.product) ? (
+          isAdmin ? (
+            <Link
+              className="text-sm underline underline-offset-2 sm:ml-auto"
+              to="/accounts/$accountId"
+              params={{ accountId: client.organization.id }}
+            >
+              Ver su cuenta y sus pagos
+            </Link>
+          ) : null
+        ) : client.organization ? (
           <a
             className="text-sm text-foreground underline underline-offset-2 sm:ml-auto [overflow-wrap:anywhere]"
             href={platformUrl(client.organization.slug, "/home", client.product)}
@@ -219,6 +233,9 @@ export function ClientNextStep({
   const selling = !client.organization && client.opportunity !== null
   const decided = !client.organization && client.opportunity === null
   const nothing = !conversation && !altaMissing && !step
+  // Invitar y dar de alta desde aquí es de las clínicas: en las demás, la cuenta se abre en su app.
+  const clinical = isClinicalProduct(client.product)
+  const appName = useAppName()
   const row = "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5"
   return (
     // Se acomodan por el ancho que tienen, no por el de la ventana: con el
@@ -311,16 +328,19 @@ export function ClientNextStep({
                   disabled={actions.donePending}
                   onClick={() => actions.onDone(step)}
                 >
-                  {step.kind === "presentacion" ? "Cómo fue…" : "Hecho"}
+                  {step.kind === "presentacion" ? "Ver" : "Hecho"}
                 </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => actions.onMove(step)}
-                >
-                  Cambiar fecha
-                </Button>
+                {/* Una presentación se cambia desde su detalle, con las horas libres y el aviso. */}
+                {step.kind === "presentacion" ? null : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => actions.onMove(step)}
+                  >
+                    Mover
+                  </Button>
+                )}
               </>
             ) : null}
             <Button
@@ -344,22 +364,26 @@ export function ClientNextStep({
           </h2>
           {selling ? (
             <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => actions.onDecide("invitar")}
-              >
-                {client.waitlistRequest?.status === "invitada" ? "Invitar otra vez" : "Invitar"}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => actions.onDecide("alta")}
-              >
-                Dar de alta
-              </Button>
+              {clinical ? (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => actions.onDecide("invitar")}
+                  >
+                    {client.waitlistRequest?.status === "invitada" ? "Invitar otra vez" : "Invitar"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => actions.onDecide("alta")}
+                  >
+                    Dar de alta
+                  </Button>
+                </>
+              ) : null}
               <Button
                 type="button"
                 size="sm"
@@ -377,6 +401,11 @@ export function ClientNextStep({
               >
                 Perdido
               </Button>
+              {clinical ? null : (
+                <p className="basis-full text-sm text-muted-foreground">
+                  Abre su cuenta en {appName(client.product)}.
+                </p>
+              )}
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">

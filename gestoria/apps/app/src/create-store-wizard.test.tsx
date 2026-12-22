@@ -92,6 +92,44 @@ describe("Crea tu tienda", () => {
     })
   })
 
+  it("«¿Qué vendes?» parte en Productos y lo elegido viaja como `sells`", async () => {
+    show()
+    expect(screen.getByRole("radio", { name: /Productos/ }).getAttribute("aria-checked")).toBe(
+      "true",
+    )
+    expect(screen.getByText("Se entregan: tu tienda gira en torno a las Entregas.")).toBeTruthy()
+    expect(screen.getByText("Se agendan: tu tienda gira en torno a la Agenda.")).toBeTruthy()
+    await userEvent.click(screen.getByRole("radio", { name: /Servicios/ }))
+    await userEvent.type(screen.getByLabelText("Nombre de tu tienda"), "Salón Aura")
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }))
+    await onStep(2)
+    // El borrador guarda lo elegido como lo demás.
+    expect(
+      JSON.parse(window.localStorage.getItem("gestoria.crear-tienda.u1") ?? "{}"),
+    ).toMatchObject({ sells: "services" })
+    expect(screen.getByText(/vean tus servicios y agenden/)).toBeTruthy()
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }))
+    await onStep(3)
+    expect(screen.getByText(/Todos tus precios y ventas van en/)).toBeTruthy()
+    await userEvent.click(screen.getByRole("button", { name: "Crear mi tienda" }))
+    await waitFor(() => expect(navigate).toHaveBeenCalled())
+    expect(apiCalls.at(-1)?.body).toMatchObject({ name: "Salón Aura", sells: "services" })
+  })
+
+  it("con productos, la tienda se crea con `sells: products` y los textos de siempre", async () => {
+    show()
+    await userEvent.type(screen.getByLabelText("Nombre de tu tienda"), "Tortas Carmen")
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }))
+    await onStep(2)
+    expect(screen.getByText(/para que vean tus productos/)).toBeTruthy()
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }))
+    await onStep(3)
+    expect(screen.getByText(/Todos tus precios y pedidos van en/)).toBeTruthy()
+    await userEvent.click(screen.getByRole("button", { name: "Crear mi tienda" }))
+    await waitFor(() => expect(navigate).toHaveBeenCalled())
+    expect(apiCalls.at(-1)?.body).toMatchObject({ sells: "products" })
+  })
+
   it("si alguien tomó la dirección al crear, vuelve al paso 2 con el aviso", async () => {
     show()
     await userEvent.type(screen.getByLabelText("Nombre de tu tienda"), "Tortas Carmen")

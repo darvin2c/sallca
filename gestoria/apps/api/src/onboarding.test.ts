@@ -15,6 +15,8 @@ import {
 /** Una tienda recién creada: solo sus datos (el país lo elige al crearla). */
 const NEW: SetupFacts = {
   country: "PE",
+  sells: "products",
+  schedule: "no_hours",
   productsWithStock: 0,
   payments: [],
   chargesOrders: false,
@@ -64,6 +66,23 @@ describe("cómo va cada paso", () => {
       // Invitó a alguien: aunque todavía no acepta, el paso está hecho.
       team: "hecho",
     })
+  })
+
+  it("con servicios, «Cómo entregas» es el horario de atención: hecho con horario del local y alguien que atiende", () => {
+    const services: SetupFacts = { ...NEW, sells: "services", chargesOrders: true }
+    expect(stateOf(services).deliveries).toBe("falta")
+    // Una entrega encendida no cuenta: en servicios no hay entregas.
+    expect(stateOf({ ...services, deliveries: ["Recojo"] }).deliveries).toBe("falta")
+    expect(stateOf({ ...services, schedule: "no_staff" }).deliveries).toBe("falta")
+    expect(stateOf({ ...services, schedule: "ready" }).deliveries).toBe("hecho")
+    // Con productos, el horario no marca nada.
+    expect(stateOf({ ...NEW, schedule: "ready" }).deliveries).toBe("falta")
+    // La lista de servicios lleva los mismos cinco pasos.
+    expect(
+      setupSteps(services, [])
+        .filter((s) => s.sells)
+        .map((s) => s.step),
+    ).toEqual(["catalog", "payments", "deliveries", "chats", "sofi"])
   })
 
   it("el equipo queda hecho con alguien más, aunque no haya invitaciones", () => {

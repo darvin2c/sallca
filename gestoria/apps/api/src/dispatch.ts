@@ -110,7 +110,10 @@ export const mondayOf = (day: string) => addDays(day, -weekdayOf(day))
  * pagó y vuelve a la tienda no sale: se ve el día en que no se entregó, y después espera que una
  * persona lo pase a otro día (`backSql`).
  */
-export const dueOn = (day: SQL, today: string) => sql`(o.state in ('to_ship', 'on_the_way') and (
+export const dueOn = (
+  day: SQL,
+  today: string,
+) => sql`(o.kind = 'product' and o.state in ('to_ship', 'on_the_way') and (
   o.deliver_on = ${day}
   or (${day} = ${today}::date and (o.deliver_on < ${day} or o.deliver_on is null)))
   and ${backSql("o")} is null)`
@@ -128,7 +131,7 @@ const happenedOn = (action: string, day: SQL, timeZone: string) => sql`exists (
  * entrega: no sale aquí.
  */
 export const onBoardAt = (storeId: string, day: SQL, today: string, timeZone: string) => sql`(
-  o.store_id = ${storeId} and o.test = false and o.state <> 'cancelled' and (
+  o.store_id = ${storeId} and o.test = false and o.kind = 'product' and o.state <> 'cancelled' and (
     ${dueOn(day, today)}
     or (o.state in ('to_pay', 'to_confirm') and ${day} >= ${today}::date and (
       o.deliver_on = ${day} or (${day} = ${today}::date and o.deliver_on < ${today}::date)))
@@ -143,7 +146,7 @@ export const onBoardAt = (storeId: string, day: SQL, today: string, timeZone: st
 function candidatesSql(storeId: string, from: string, to: string, timeZone: string): SQL {
   return sql`cand as materialized (
     select o.* from sale_order o
-    where o.store_id = ${storeId} and o.test = false and o.state <> 'cancelled' and (
+    where o.store_id = ${storeId} and o.test = false and o.kind = 'product' and o.state <> 'cancelled' and (
       o.state in ('to_pay', 'to_confirm', 'to_ship', 'on_the_way')
       or exists (select 1 from order_event e where e.order_id = o.id
         and e.action in ('delivered', 'not_delivered')
@@ -847,7 +850,7 @@ export async function dispatchCount(appDb: Db, person: Person, storeId: string) 
   return inStore(appDb, person, storeId, "deliveries", async (tx) => {
     const [row] = (await tx.execute<{ n: string }>(sql`
       select count(*) as n from sale_order o
-      where o.store_id = ${storeId} and o.test = false and o.state = 'to_ship'
+      where o.store_id = ${storeId} and o.test = false and o.kind = 'product' and o.state = 'to_ship'
         and (select e.action from order_event e
           where e.order_id = o.id and e.action in ('shipped', 'not_delivered', 'delivered')
           order by e.seq desc limit 1) = 'not_delivered'

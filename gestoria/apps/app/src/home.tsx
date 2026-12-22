@@ -16,6 +16,8 @@ import { SimilarQueue } from "./customer-sections"
 import { namesOf } from "./inbox-questions"
 import { ANSWER, COMPARE } from "./lib/action-words"
 import { api } from "./lib/api"
+import { countToday, TodaySection, useTodayAppointments } from "./inbox-today"
+import { isServices } from "./lib/appointments"
 import { LINK_DOMAIN } from "./lib/brand"
 import { fromWhom } from "./lib/cash"
 import {
@@ -62,6 +64,27 @@ import { TaxOwnerNotice } from "./tax-settings"
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
+/** La cifra de hoy de una tienda de servicios: las citas, en lugar de lo que sale (reparto). */
+function AppointmentsFigure() {
+  const { store } = useStoreContext()
+  const today = useTodayAppointments()
+  const rows = today.data?.appointments ?? []
+  const open = rows.filter((a) => a.state === "scheduled").length
+  return (
+    <Link
+      to="/s/$id/agenda"
+      params={{ id: store.id }}
+      className="rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 [&>div]:transition-colors [&>div]:hover:bg-surface-muted"
+    >
+      <KpiCard
+        title="Citas hoy"
+        value={countToday(rows)}
+        description={open ? `${open} por atender` : rows.length ? "Todas atendidas" : "Nada agendado hoy"}
+      />
+    </Link>
+  )
+}
+
 function Figures({ figures }: { figures: StoreHome["figures"] }) {
   const { store } = useStoreContext()
   const m = (cents: number) => money(cents, store.currency)
@@ -98,6 +121,9 @@ function Figures({ figures }: { figures: StoreHome["figures"] }) {
           description={due.orders ? plural(due.orders, "pedido", "pedidos") : "Nada por cobrar"}
         />
       ) : null}
+      {isServices(store) ? (
+        <AppointmentsFigure />
+      ) : (
       <Link
         to="/s/$id/dispatch"
         params={{ id: store.id }}
@@ -115,6 +141,7 @@ function Figures({ figures }: { figures: StoreHome["figures"] }) {
           }
         />
       </Link>
+      )}
     </section>
   )
 }
@@ -581,6 +608,7 @@ export function StorePending({ created = false }: { created?: boolean }) {
       <TaxOwnerNotice />
       {home.isPending ? <LoadingState message="Cargando lo de la tienda…" /> : null}
       {home.isError ? <ErrorState error={home.error} onRetry={() => void home.refetch()} /> : null}
+      {isServices(store) ? <TodaySection /> : null}
       {data ? (
         <ToDo
           items={data.toDo}

@@ -7,7 +7,7 @@
  * ve fija con su motivo (las clínicas responden ahí). Lo valida el servidor:
  * aquí solo se muestra lo que dice, junto a su campo.
  */
-import { Button, toast } from "@shared/ui"
+import { toast } from "@shared/ui"
 import { common, FormDrawer, PageNotice, useAppForm, useFormSurface } from "@shared/ui-patterns"
 import { useQueryClient } from "@tanstack/react-query"
 import { z } from "zod"
@@ -59,15 +59,6 @@ export function StaffMailLine({ row }: { row: StaffMailRow }) {
         <p className="[overflow-wrap:anywhere]">Copia de lo que le escriben a {row.mailCopyTo}</p>
       ) : null}
     </div>
-  )
-}
-
-/** El botón de la fila (solo Administración). */
-export function StaffMailButton({ onClick }: { onClick: () => void }) {
-  return (
-    <Button variant="ghost" onClick={onClick}>
-      Su correo
-    </Button>
   )
 }
 

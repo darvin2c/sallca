@@ -6,7 +6,7 @@ import { CircleAlert, FileText, ImageOff, Maximize2, ScanSearch, TriangleAlert }
 import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { api } from "./lib/api"
 import { addressParts } from "./lib/customers"
-import { type OrderStep, STEP } from "./lib/order-steps"
+import { type OrderStep, STEP, stepLabel } from "./lib/order-steps"
 import type { CheckDifference, CheckField, OrderPayment } from "./lib/orders"
 import { type CaseState, caseTone } from "./lib/return-cases"
 import { money } from "./lib/store"
@@ -38,8 +38,8 @@ export function ChargeText({
 }
 
 /** El paso de un pedido con su nombre y su tono (`lib/order-steps.ts`): el mismo en toda la app. */
-export function StepBadge({ step }: { step: OrderStep }) {
-  return <Badge variant={STEP[step].tone}>{STEP[step].label}</Badge>
+export function StepBadge({ step, service = false }: { step: OrderStep; service?: boolean }) {
+  return <Badge variant={STEP[step].tone}>{stepLabel(step, service)}</Badge>
 }
 
 /** Cómo va un cambio o una devolución («Cambio por aprobar»), con el nombre que le da el servidor. */

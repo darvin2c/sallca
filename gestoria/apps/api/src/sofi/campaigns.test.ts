@@ -13,6 +13,9 @@ import {
   type CampaignHistory,
   type CampaignProduct,
   type CampaignRules,
+  campaignsOf,
+  defaultModeOf,
+  defaultModes,
   inStoreHours,
   type PlanInput,
   planCampaigns,
@@ -711,5 +714,92 @@ describe("lo que dice y lo que ofrece", () => {
     expect(inStoreHours(r, TZ, new Date("2026-11-28T00:00:00Z"))).toBe(false) // 19:00
     expect(inStoreHours(r, TZ, new Date("2026-11-29T17:00:00Z"))).toBe(false) // domingo
     expect(plan([dormant()], { now: new Date("2026-11-28T02:00:00Z") }).inHours).toBe(false)
+  })
+})
+
+describe("Argos en una tienda de servicios: «Ofrecer otra hora a quien no vino»", () => {
+  const corte: CampaignProduct = {
+    id: "p-corte",
+    name: "Corte de cabello",
+    category: null,
+    createdAt: ago(200 * DAY),
+    lastsDays: null,
+    measureIndex: null,
+    variants: [
+      {
+        id: "v-corte",
+        optionValues: [],
+        stock: 0,
+        listCents: 4000,
+        autoCents: 4000,
+        floorCents: 4000,
+        minPriceCents: null,
+        tomorrowCents: 4000,
+      },
+    ],
+    matches: [],
+    promotions: [],
+  }
+  const missed = (over: Partial<CampaignCustomer> = {}) =>
+    customer({
+      noShow: {
+        appointmentId: "cita-1",
+        serviceId: "p-corte",
+        serviceName: "Corte de cabello",
+        startsAt: ago(2 * DAY),
+      },
+      ...over,
+    })
+  const salon = (customers: CampaignCustomer[], over: Partial<PlanInput> = {}) =>
+    plan(customers, {
+      sells: "services",
+      products: [corte],
+      rules: rules({ modes: defaultModes() }),
+      ...over,
+    })
+
+  it("la tienda de servicios tiene solo esa campaña: sin carrito, envío ni stock", () => {
+    const p = salon([missed()])
+    expect(p.campaigns.map((c) => c.action)).toEqual(["rebook"])
+    expect(campaignsOf("services")).toEqual(["rebook"])
+    expect(campaignsOf("products")).not.toContain("rebook")
+    expect(campaignsOf("products")).toContain("cart")
+  })
+
+  it("por omisión pide permiso: espera el sí de la tienda, no sale sola", () => {
+    expect(defaultModeOf("rebook")).toBe("permission")
+    const [one] = to(salon([missed()]), "rebook")
+    expect(one).toMatchObject({ state: "waiting_permission", ref: "cita-1", action: "rebook" })
+    expect(one!.text).toContain("corte de cabello")
+    expect(one!.text).toContain("otra hora")
+    // Sin descuento ni palabras de envío o stock.
+    expect(one!.text).not.toMatch(/env[ií]o|stock|%|carrito/i)
+  })
+
+  it("en «Sale solo» sale; en pausa no", () => {
+    const auto = salon([missed()], {
+      rules: rules({ modes: { ...defaultModes(), rebook: "auto" } }),
+    })
+    expect(to(auto, "rebook")[0]!.state).toBe("send")
+    const paused = salon([missed()], {
+      rules: rules({ modes: { ...defaultModes(), rebook: "paused" } }),
+    })
+    expect(to(paused, "rebook")[0]!.state).toBe("paused")
+  })
+
+  it("solo a quien faltó; una vez por cita", () => {
+    const p = salon([missed(), customer({ id: "c-luz", name: "Luz", noShow: null })])
+    expect(to(p, "rebook").map((r) => r.customerId)).toEqual(["c-ana"])
+    const again = salon([missed()], {
+      history: history({ written: new Set([briefKey("c-ana", "rebook", "cita-1")]) }),
+    })
+    expect(to(again, "rebook")).toEqual([])
+  })
+
+  it("las tiendas de productos no cambian: las nueve campañas y todas salen solas por omisión", () => {
+    const p = plan([customer()])
+    expect(p.campaigns.map((c) => c.action)).toHaveLength(9)
+    expect(p.campaigns.map((c) => c.action)).not.toContain("rebook")
+    for (const action of campaignsOf("products")) expect(defaultModeOf(action)).toBe("auto")
   })
 })

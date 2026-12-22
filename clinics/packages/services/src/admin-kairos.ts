@@ -77,15 +77,17 @@ import {
 import { invalidField, notFound, ServiceError } from "./errors.js"
 import { kairosHandlesSql } from "./kairos-sells.js"
 import { limaDate } from "./peru-business-days.js"
+import { presenterRoomSql } from "./presenters.js"
+import { saasAppName } from "./saas-apps.js"
 import { businessDaysWords } from "./saas-commercial-terms.js"
 import {
   type ExpiringTermRow,
   listExpiringTerms,
-  type WaitlistHomeRow,
   WAITLIST_ANSWER_DAYS,
+  type WaitlistHomeRow,
   waitlistHomeRows,
 } from "./saas-invitations.js"
-import { SAAS_TRIAL_WARN_DAYS } from "./saas-terms.js"
+import { getSaasTrialWatch, SAAS_TRIAL_WARN_DAYS, type SaasTrialWatchRow } from "./saas-terms.js"
 
 /**
  * Kairós, el agente de la administración de Sallca (el ARM): registra, sigue,
@@ -141,10 +143,8 @@ const POSSIBLE_CARGA_REMIND_DAYS = 7
 const POSSIBLE_CARGA_URGENT_DAYS = 25
 /** Una posible carga vence a los 30 días de llegar; la que ya los pasó, en estos días. */
 const POSSIBLE_CARGA_LATE_DAYS = 7
-/** Cuántas posibles cargas que no son urgentes caben en Hoy; las demás esperan en Kairós. */
-const POSSIBLE_CARGA_ON_TODAY = 2
-/** Cuántos ítems en espera muestra Hoy (el resto, con su total, en la pantalla de Kairós). */
-const READY_ON_TODAY = 5
+/** Lo que espera un sí se decide en Hoy, una fila por cliente (ADR 0264): salen todos. */
+const READY_ON_TODAY = 100
 /**
  * Con quién lee Kairós las filas de prospectos de Inicio (`waitlistHomeRows`):
  * la misma regla, sin quitar nada. Solo lee; nunca escribe como este actor.
@@ -166,7 +166,6 @@ const DRAFT_KINDS = [
   "guion",
   "responder_correo",
 ] as const satisfies readonly KairosItemKind[]
-type DraftKind = (typeof DRAFT_KINDS)[number]
 
 const ITEM_KIND_WORDS: Record<KairosItemKind, string> = {
   mensaje: "un mensaje",
@@ -238,12 +237,9 @@ function requireStaff(actor: AdminActor): void {
     throw new ServiceError("FORBIDDEN", 403, "Solo el equipo de Sallca")
 }
 
-const productOf = (value: string | null | undefined): ClinicalProduct =>
-  value && isClinicalProduct(value) ? value : "dental"
 /**
  * Los correos que Kairós mira para ligar y responder: los que llegaron a una app de clínicas.
- * Lo que llegó a gestorIA (otro sistema) lo atiende una persona en la Bandeja: sus clientes no
- * están en la administración y Kairós vende las apps de clínicas.
+ * Lo que llegó a otra app lo atiende una persona en la Bandeja: Kairós vende las de clínicas.
  */
 const clinicEmailSql = (alias: string) =>
   sql.raw(`${alias}.product in (${CLINICAL_PRODUCTS.map((product) => `'${product}'`).join(",")})`)
@@ -276,7 +272,8 @@ export interface KairosSignal {
 export interface KairosClientRef {
   clientId: string
   name: string
-  product: ClinicalProduct
+  /** Su app (`saas_app`). */
+  product: string
   owner: { userId: string; name: string } | null
 }
 
@@ -419,7 +416,7 @@ export async function kairosCoolingRows(
     out.push({
       clientId: row.id,
       name: row.name,
-      product: productOf(row.product),
+      product: row.product,
       owner: ownerOf(row.owner_id, row.owner_name),
       opportunityId: row.opportunity_id,
       lastContactAt: lastAt,
@@ -548,7 +545,7 @@ export async function kairosRiskRows(
     out.push({
       clientId: row.id,
       name: row.name,
-      product: productOf(row.product),
+      product: row.product,
       organizationId: row.organization_id,
       owner: ownerOf(row.owner_id, row.owner_name),
       signals: shown,
@@ -785,7 +782,8 @@ export interface KairosItemView {
   id: string
   clientId: string | null
   clientName: string | null
-  product: ClinicalProduct | null
+  /** La app de su cliente (`saas_app`). */
+  product: string | null
   kind: KairosItemKind
   title: string
   /** Por qué lo preparó, con qué datos. */
@@ -848,7 +846,7 @@ function toItemView(
     id: item.id,
     clientId: item.clientId,
     clientName: row.clientName,
-    product: row.product && isClinicalProduct(row.product) ? row.product : null,
+    product: row.product ?? null,
     kind: item.kind as KairosItemKind,
     title: item.title,
     reason: current.reason,
@@ -891,7 +889,7 @@ export interface KairosItemFilter {
   limit?: number
   /**
    * Hoy: la posible carga de datos primero (la urgente, después la que espera
-   * `POSSIBLE_CARGA_REMIND_DAYS` o más), en el orden de la consulta, antes del tope.
+   * `POSSIBLE_CARGA_REMIND_DAYS` o más), en el orden de la consulta.
    */
   cargaFirst?: boolean
 }
@@ -923,9 +921,8 @@ export async function listKairosItems(
     filter.conversations ? undefined : notInArray(kairosItem.kind, [...KAIROS_CONVERSATION_KINDS]),
   )
   const cargaFirst = filter.status === "espera" && filter.cargaFirst === true
-  // Hoy: la posible carga urgente (a 5 días o menos de borrarse si se marca, o de una clínica
-  // en alta que todavía no tiene «Datos recibidos») toma los lugares que haga falta; de las
-  // demás, solo `POSSIBLE_CARGA_ON_TODAY` (las otras siguen en Kairós).
+  // Hoy: arriba, la posible carga urgente (a 5 días o menos de borrarse si se marca, o de una
+  // clínica en alta que todavía no tiene «Datos recibidos»).
   const receivedSql = sql`(${kairosItem.payload} ->> 'receivedAt')::timestamptz`
   const urgentSql = sql`(${kairosItem.payload} ->> 'urgent' = 'true'
     or ${receivedSql} <= ${new Date(now.getTime() - POSSIBLE_CARGA_URGENT_DAYS * DAY).toISOString()}::timestamptz
@@ -933,16 +930,12 @@ export async function listKairosItems(
       and not exists (select 1 from saas_client_milestone um where um.client_id = uc.id
         and um.step = 'archivos' and um.reached_at is not null)))`
   const remindSql = sql`${receivedSql} <= ${new Date(now.getTime() - POSSIBLE_CARGA_REMIND_DAYS * DAY).toISOString()}::timestamptz`
-  const calmSql = sql`(${kairosItem.kind} = 'posible_carga' and not ${urgentSql})`
-  const cappedSql = sql<boolean>`(${calmSql} and row_number() over (partition by ${calmSql}
-    order by ${remindSql} desc, ${kairosItem.expiresAt} asc, ${kairosItem.id} asc) > ${POSSIBLE_CARGA_ON_TODAY})`
   const found = await tx
     .select({
       item: kairosItem,
       clientName: saasClient.name,
       product: saasClient.product,
       decidedByName: decider.name,
-      ...(cargaFirst ? { capped: cappedSql } : {}),
     })
     .from(kairosItem)
     .leftJoin(saasClient, eq(saasClient.id, kairosItem.clientId))
@@ -951,8 +944,7 @@ export async function listKairosItems(
     .orderBy(
       ...(cargaFirst
         ? [
-            sql`case when ${cappedSql} then 4
-              when ${kairosItem.kind} <> 'posible_carga' then 3
+            sql`case when ${kairosItem.kind} <> 'posible_carga' then 3
               when ${urgentSql} then 0
               when ${remindSql} then 1
               else 2 end`,
@@ -967,11 +959,7 @@ export async function listKairosItems(
     )
     .limit(limit)
   const [count] = await tx.select({ n: sql<number>`count(*)::int` }).from(kairosItem).where(where)
-  // Lo que pasa del tope va al final de la consulta: si entró en el límite, ya entró todo lo demás.
-  const shown = cargaFirst
-    ? found.filter((row) => !("capped" in row && row.capped === true))
-    : found
-  return { items: shown.map((row) => toItemView(row, now)), total: count?.n ?? 0 }
+  return { items: found.map((row) => toItemView(row, now)), total: count?.n ?? 0 }
 }
 
 /* ---------- Aprobar o descartar ---------- */
@@ -1357,7 +1345,7 @@ async function executeItem<O extends KairosOutreachPrepared>(
         // Lo anota en cada presentación: Kairós le escribe a la clínica pidiendo otra hora.
         const marked = await tx
           .update(saasTask)
-          .set({ needsNewTimeAt: now, updatedAt: now })
+          .set({ needsNewTimeAt: now, notifyClient: true, updatedAt: now })
           .where(and(inArray(saasTask.id, taskIds), eq(saasTask.status, "abierta")))
           .returning({ id: saasTask.id, clientId: saasTask.clientId })
         await writeAdminAudit(tx, actor, {
@@ -2199,7 +2187,7 @@ async function ruleInboundEmails(pass: Pass): Promise<void> {
       fact: email.id,
       kind: "correo_sin_cliente",
       title: `Correo sin cliente: ${who}`,
-      reason: `Llegó a ${to}@ de ${productWords(productOf(email.product)).name} el ${dayText(limaDate(new Date(email.received_at)))} ${
+      reason: `Llegó a ${to}@ de ${await saasAppName(tx, email.product)} el ${dayText(limaDate(new Date(email.received_at)))} ${
         email.sender_verified
           ? "y su correo no es el de ningún cliente"
           : "de un remitente no verificado (puede no ser quien dice)"
@@ -2623,7 +2611,7 @@ async function ruleReplyEmails(pass: Pass): Promise<void> {
       fact: email.id,
       kind: "responder_correo",
       title: `Responder a ${who}`,
-      reason: `Le escribió a ${to}@ de ${productWords(productOf(email.product)).name} el ${dayText(limaDate(new Date(email.received_at)))}${
+      reason: `Le escribió a ${to}@ de ${await saasAppName(tx, email.product)} el ${dayText(limaDate(new Date(email.received_at)))}${
         subject ? `: «${subject.slice(0, 120)}»` : ", sin asunto"
       }`,
       adminOnly: true,
@@ -2674,14 +2662,21 @@ async function ruleDuplicates(pass: Pass): Promise<void> {
 }
 
 /**
- * Kairós creó una clínica desde un chat y su nombre (o su celular) se parece al
- * de otra: no las une ni liga la conversación a la otra. Deja en Hoy el mismo
+ * Kairós creó una clínica desde un chat, o un partner registró a su cliente, y su nombre (o su
+ * celular) se parece al de otra: no las une ni liga la conversación a la otra. Deja en Hoy el mismo
  * «¿Es la misma que…?» de los duplicados («Revisar las dos»); fusionar lo decide
  * una persona. Una vez por pareja.
  */
 export async function raiseKairosDuplicate(
   tx: Db,
-  pair: { keepId: string; keepName: string; dropId: string; why: string },
+  pair: {
+    keepId: string
+    keepName: string
+    dropId: string
+    why: string
+    /** De dónde salió la nueva, en palabras. */
+    from?: string
+  },
   now = new Date(),
 ): Promise<string | null> {
   const pass = new Pass(tx, now)
@@ -2691,7 +2686,7 @@ export async function raiseKairosDuplicate(
     fact: pair.keepId,
     kind: "duplicado",
     title: `¿Es la misma que ${pair.keepName}?`,
-    reason: `Kairós la creó desde un chat con el nombre que le dieron. ${pair.why}.`,
+    reason: `${pair.from ?? "Kairós la creó desde un chat con el nombre que le dieron"}. ${pair.why}.`,
     adminOnly: true,
     payload: { keepId: pair.keepId, dropId: pair.dropId, email: null, why: pair.why },
   })
@@ -3211,7 +3206,7 @@ async function rulePossibleCarga(pass: Pass): Promise<void> {
       exists (select 1 from admin_audit a where a.action = 'client_file.retention_lifted' and a.entity_id = f.id::text) as lifted
     from saas_client_file f
     join saas_client c on c.id = f.client_id
-    where f.kind = 'correo' and f.deleted_at is null and c.archived_at is null
+    where f.kind = 'correo' and f.deleted_at is null and c.archived_at is null and ${clinicEmailSql("c")}
       and ((${likelyCargaSql("f")} and f.received_at > ${pass.ago(CLIENT_FILE_WINDOW_DAYS)})
         or exists (select 1 from admin_audit a where a.action = 'client_file.retention_lifted' and a.entity_id = f.id::text))
       and not exists (select 1 from kairos_item k where k.kind = 'posible_carga' and k.payload ->> 'fileId' = f.id::text)
@@ -4634,7 +4629,7 @@ export interface TodayTaskRow {
   id: string
   clientId: string
   clientName: string
-  product: ClinicalProduct
+  product: string
   kind: SaasTaskKind
   title: string
   dueOn: string
@@ -4663,7 +4658,7 @@ export interface StaffToday {
   today: string
   /** «2 días hábiles»: el plazo que la web promete para responder una solicitud. */
   answerWithin: string
-  /** «Kairós dejó listo»: lo que espera un sí y ya está redactado (los primeros 5) y cuántos hay. */
+  /** Lo que Kairós dejó listo: espera un sí y ya está redactado. */
   kairosReady: { items: KairosItemView[]; total: number }
   /** Las tareas de hoy y las vencidas, mías o de todos. */
   tasks: TodayTaskRow[]
@@ -4676,7 +4671,9 @@ export interface StaffToday {
   support: WithWhy<SupportHomeRow>[]
   owners: WithWhy<OwnerPendingRow>[]
   /** Solo Administración. */
-  expiring: WithWhy<ExpiringTermRow>[]
+  expiring: WithWhy<ExpiringTermRow & { product: string | null }>[]
+  /** Pruebas por vencer o sin saldo. Solo Administración: son importes. */
+  trials: WithWhy<SaasTrialWatchRow & { product: string | null }>[]
 }
 
 function prospectWhy(row: WaitlistHomeRow, now: Date): string {
@@ -4696,6 +4693,13 @@ function prospectWhy(row: WaitlistHomeRow, now: Date): string {
       ? `Tocaba volver a contactarla el ${dayText(row.followUp.on)}`
       : "Toca volver a contactarla hoy"
   return "Espera una respuesta"
+}
+
+function trialWhy(row: SaasTrialWatchRow): string {
+  if (row.state === "en_pausa") return "Su prueba está en pausa: se le acabó el saldo"
+  if (row.state === "sin_saldo") return "A su prueba le queda poco saldo"
+  const days = Math.max(row.daysLeft ?? 0, 0)
+  return days === 0 ? "Su prueba termina hoy" : `Su prueba termina en ${days} ${days === 1 ? "día" : "días"}`
 }
 
 /**
@@ -4741,9 +4745,7 @@ export async function todayForStaff(
       organizationId: saasClient.organizationId,
       assigneeName: assignee.name,
       assigneeAbsent,
-      assigneeRoom: sql<
-        string | null
-      >`(select s.meeting_url from admin_staff s where s.user_id = ${saasTask.assigneeUserId})`,
+      assigneeRoom: presenterRoomSql(saasTask.assigneeUserId),
     })
     .from(saasTask)
     .innerJoin(saasClient, eq(saasClient.id, saasTask.clientId))
@@ -4800,7 +4802,7 @@ export async function todayForStaff(
         id: task.id,
         clientId: task.clientId,
         clientName,
-        product: productOf(product),
+        product,
         kind: task.kind as SaasTaskKind,
         title: task.title,
         dueOn: task.dueOn,
@@ -4840,6 +4842,7 @@ export async function todayForStaff(
   const support = await supportHomeRows(tx, actor, now)
   const owners = await ownersPendingRows(tx, now)
   const expiring = admin ? await listExpiringTerms(tx, now) : []
+  const trials = admin ? await getSaasTrialWatch(tx, now) : []
 
   const requestIds = prospects.map((row) => row.id)
   const requestClients = new Map(
@@ -4859,18 +4862,24 @@ export async function todayForStaff(
       ...support.map((row) => row.organizationId),
       ...owners.map((row) => row.organizationId),
       ...expiring.map((row) => row.organizationId),
+      ...trials.map((row) => row.organizationId),
     ]),
   ].filter((id): id is string => Boolean(id))
   const orgClients = new Map(
     (orgIds.length
       ? await tx
-          .select({ id: saasClient.id, organizationId: saasClient.organizationId })
+          .select({
+            id: saasClient.id,
+            product: saasClient.product,
+            organizationId: saasClient.organizationId,
+          })
           .from(saasClient)
           .where(inArray(saasClient.organizationId, orgIds))
       : []
-    ).map((row) => [row.organizationId as string, row.id]),
+    ).map((row) => [row.organizationId as string, row]),
   )
-  const clientOfOrg = (orgId: string | null) => (orgId ? (orgClients.get(orgId) ?? null) : null)
+  const clientOfOrg = (orgId: string | null) => (orgId && orgClients.get(orgId)?.id) || null
+  const productOfOrg = (orgId: string) => orgClients.get(orgId)?.product ?? null
   // La propietaria que no aceptó sale una sola vez: si su recordatorio de Kairós ya está en
   // «Kairós dejó listo», la fila de siempre no se repite.
   const ownerReminders = new Set(
@@ -4908,10 +4917,17 @@ export async function todayForStaff(
     expiring: expiring.map((row) => ({
       ...row,
       clientId: clientOfOrg(row.organizationId),
+      product: productOfOrg(row.organizationId),
       why:
         row.kind === "precio_especial"
           ? `Su precio especial termina el ${dayText(limaDate(row.endsAt))}`
           : `Sus condiciones garantizadas terminan el ${dayText(limaDate(row.endsAt))}`,
+    })),
+    trials: trials.map((row) => ({
+      ...row,
+      clientId: clientOfOrg(row.organizationId),
+      product: productOfOrg(row.organizationId),
+      why: trialWhy(row),
     })),
   }
 }

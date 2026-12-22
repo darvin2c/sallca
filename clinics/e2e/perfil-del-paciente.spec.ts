@@ -85,7 +85,7 @@ test("ficha: «Qué sigue» junta la próxima cita, el presupuesto y el control;
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toContainText("Entregado · espera respuesta")
   await expect(rows.nth(1)).toContainText("Profilaxis semestral · por reservar")
-  await expect(rows.nth(1)).toContainText(/Toca el \d{1,2} \S+ · lo indicó .+ el \d{1,2} \S+ en la atención por «/)
+  await expect(rows.nth(1)).toContainText(/Toca el \d{1,2} \S+( \d{4})? · lo indicó .+ el \d{1,2} \S+( \d{4})? en la atención por «/)
   // Ya no hay tarjetas sueltas de la cita y el control, ni un «Reservar cita» repetido.
   await expect(page.getByRole("heading", { name: "Próxima cita", exact: true })).toHaveCount(0)
   await expect(page.getByRole("heading", { name: "Próximo control", exact: true })).toHaveCount(0)

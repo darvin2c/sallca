@@ -53,6 +53,7 @@ import {
 } from "./promotion-meta.js"
 import { openAgentExchangesIn } from "./return-cases.js"
 import { openSecret } from "./secrets.js"
+import { remindAppointmentsIn } from "./sofi/reminders.js"
 import { dayIn, momentWords, storeClockIn, zoneOr } from "./time.js"
 
 /**
@@ -210,7 +211,7 @@ export async function prepareDueIn(
   // Sin día sale apenas esté: se prepara una vez (su clave es `preparing:no-day`).
   const due = (await ownerDb.execute<{ id: string }>(sql`
     select o.id from sale_order o
-    where o.store_id = ${storeId} and o.test = false and o.state = 'to_ship'
+    where o.store_id = ${storeId} and o.test = false and o.kind = 'product' and o.state = 'to_ship'
       and o.packed_at is null and (o.deliver_on is null or o.deliver_on <= ${today}::date)
       and ${backSql("o")} is null
       and not exists (select 1 from order_event e where e.order_id = o.id
@@ -222,7 +223,7 @@ export async function prepareDueIn(
     due.map((row) => row.id),
     async (tx, id) => {
       const order = await lockOrder(tx, storeId, id)
-      if (order.state !== "to_ship" || order.packedAt) return false
+      if (order.state !== "to_ship" || order.packedAt || order.kind === "service") return false
       if (order.deliverOn && order.deliverOn > today) return false
       const needs = order.deliveryType === "DeliveryModeOwnFleet" && !order.courierId
       const courier = needs ? await usualCourierIn(tx, storeId, order, now) : null
@@ -900,6 +901,8 @@ export interface OrderRound {
   payBefore: number
   /** Las capturas que esperan 30 minutos, recordadas a quien confirma pagos. */
   proofs: number
+  /** Los recordatorios de citas (24 h y 3 h antes) que se escribieron. */
+  appointments: number
 }
 
 /**
@@ -920,11 +923,14 @@ export async function runOrderRound(
     exchanges: 0,
     payBefore: 0,
     proofs: 0,
+    appointments: 0,
   }
   const stores = (await ownerDb.execute<{ id: string; time_zone: string | null }>(sql`
     select s.id, s.time_zone from store s
     where exists (select 1 from sale_order o where o.store_id = s.id and o.test = false
-      and o.state in ('to_pay', 'to_confirm', 'to_ship', 'on_the_way'))`)) as {
+      and o.state in ('to_pay', 'to_confirm', 'to_ship', 'on_the_way'))
+      or exists (select 1 from appointment a where a.store_id = s.id and a.state = 'scheduled'
+        and a.starts_at > ${now.toISOString()}::timestamptz)`)) as {
     id: string
     time_zone: string | null
   }[]
@@ -938,6 +944,7 @@ export async function runOrderRound(
       run.reminded += await remindLinksIn(ownerDb, store.id, timeZone, now)
       run.payBefore += await remindPayBeforeIn(ownerDb, link, store.id, timeZone, now)
       run.proofs += await remindProofsIn(ownerDb, store.id, now)
+      run.appointments += await remindAppointmentsIn(ownerDb, store.id, timeZone, now)
     } catch (error) {
       console.error(`gestoria-api: la vuelta de pedidos falló en la tienda ${store.id}`, error)
     }

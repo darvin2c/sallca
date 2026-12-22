@@ -5,7 +5,6 @@ import {
   FUNNEL_MAX_MONTHS,
   forecastReport,
   funnelReport,
-  latestKairosWeekly,
   revenueReport,
   ServiceError,
 } from "@clinics/services"
@@ -17,9 +16,8 @@ import { runService, validationError } from "./helpers.js"
 
 /**
  * Reportes del ARM (`/api/admin/reports`): el embudo de venta, el alta, los
- * ingresos, la previsión y el resumen de la semana que escribió Kairós. Solo el rol
- * Administración (llevan importes): el servidor lo exige aquí y en cada
- * servicio. Las cifras las pone el cálculo; Kairós solo las cita.
+ * ingresos y la previsión. Solo el rol Administración (llevan importes): el
+ * servidor lo exige aquí y en cada servicio.
  */
 export interface AdminReportsDeps {
   /** Las tablas del ARM viven en `admin`, sin GRANT a la app: solo la conexión propietaria. */
@@ -82,12 +80,6 @@ export function createAdminReportsRoute(deps: AdminReportsDeps) {
   app.get("/forecast", async (c) => {
     const actor = adminOf(c)
     return runService(c, 200, () => deps.ownerDb.transaction((tx) => forecastReport(tx, actor)))
-  })
-
-  // El texto de Kairós de la última semana escrita, con las cifras que citó; null si aún no hay.
-  app.get("/weekly", async (c) => {
-    const actor = adminOf(c)
-    return runService(c, 200, () => deps.ownerDb.transaction((tx) => latestKairosWeekly(tx, actor)))
   })
 
   return app

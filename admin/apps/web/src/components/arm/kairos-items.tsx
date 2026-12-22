@@ -1,4 +1,3 @@
-import { CLINICAL_PRODUCTS, type ClinicalProduct } from "@clinics/clinical"
 import { Badge, Button, toast } from "@shared/ui"
 import {
   AgentMark,
@@ -55,7 +54,7 @@ export const kairosItemSchema = z.object({
   id: z.string(),
   clientId: z.string().nullable(),
   clientName: z.string().nullable(),
-  product: z.enum(CLINICAL_PRODUCTS).nullable(),
+  product: z.string().nullable(),
   kind: z.string(),
   title: z.string(),
   reason: z.string(),
@@ -463,16 +462,12 @@ function DecisionCard({ item, isAdmin, now }: { item: KairosItem; isAdmin: boole
         <AgentMark size="sm" />
         <div className="min-w-0 flex-1 basis-48">
           <p className="font-medium [overflow-wrap:anywhere]">{item.title}</p>
-          <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            {item.clientId && item.clientName ? (
-              <ClientName clientId={item.clientId} tab={kairosItemTab(item.kind)}>
-                {item.clientName}
-              </ClientName>
-            ) : (
-              <span>Sin cliente todavía</span>
-            )}
-            {item.product ? <ProductMark product={item.product} /> : null}
-          </p>
+          {item.clientId ? null : (
+            <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+              Sin cliente todavía
+              {item.product ? <ProductMark product={item.product} /> : null}
+            </p>
+          )}
         </div>
         <Badge variant={urgent ? "destructive" : "outline"}>{due.text}</Badge>
       </div>
@@ -937,16 +932,13 @@ function ChatItemCard({ item, isAdmin, now }: { item: KairosItem; isAdmin: boole
 
 /** Lo que se sabe del remitente para «Nuevo cliente»: su correo, su nombre y la marca. */
 export function newClientFromEmail(item: KairosItem): Partial<NewClientValues> {
-  const product = text(item.payload.product)
   const mailbox = text(item.payload.mailbox)
   // La dirección real de la persona («ana.torres@»), si el ítem la trae.
   const personal = text(item.payload.to)?.split("@")[0]?.split("+")[0]
   return {
-    contactName: text(item.payload.fromName) ?? "",
-    email: text(item.payload.from) ?? "",
-    ...(product && (CLINICAL_PRODUCTS as readonly string[]).includes(product)
-      ? { product: product as ClinicalProduct }
-      : {}),
+    person: text(item.payload.fromName) ?? "",
+    reach: text(item.payload.from) ?? "",
+    product: text(item.payload.product) ?? "",
     origin: "otro",
     originDetail: mailbox
       ? `Nos escribió a ${mailbox === "persona" ? (personal ? `${personal}@` : "una persona del equipo") : `${mailbox}@`}`
@@ -1309,9 +1301,9 @@ export function useKairosUnconfirmed() {
   })
 }
 
-export function KairosUnconfirmed({ product }: { product?: ClinicalProduct | undefined }) {
+export function KairosUnconfirmed({ app }: { app: string | undefined }) {
   const unconfirmed = useKairosUnconfirmed()
-  const rows = (unconfirmed.data ?? []).filter((item) => !product || item.product === product)
+  const rows = (unconfirmed.data ?? []).filter((item) => !app || item.product === app)
   if (rows.length === 0) return null
   return (
     <section aria-labelledby="kairos-salio" className="space-y-3">

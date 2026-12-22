@@ -242,12 +242,12 @@ describe("la tarjeta de Hoy", () => {
     expect(chatSubjectOf(item("chat_sin_cliente", { ...base, chatId: null }))).toBeNull()
   })
 
-  it("«Es una clínica nueva» trae el celular en WhatsApp y la cuenta en Instagram", () => {
+  it("«Es un cliente nuevo» trae el celular en WhatsApp y la cuenta en Instagram", () => {
     const subject = chatSubjectOf(
       item("chat_sin_cliente", { chatId: "c1", channel: "whatsapp", address: "+51954220318" }),
     )
     expect(subject && newClientFromChat(subject)).toMatchObject({
-      phone: "+51954220318",
+      reach: "+51954220318",
       origin: "whatsapp",
     })
     const ig = chatSubjectOf(
@@ -260,11 +260,11 @@ describe("la tarjeta de Hoy", () => {
     )
     const values = ig ? newClientFromChat(ig) : {}
     expect(values).toMatchObject({
-      contactName: "dra.melissa.ortodoncia",
+      person: "dra.melissa.ortodoncia",
       origin: "redes",
       originDetail: "Nos escribió por Instagram (@dra.melissa.ortodoncia)",
     })
-    expect(values).not.toHaveProperty("phone")
+    expect(values).not.toHaveProperty("reach")
   })
 })
 

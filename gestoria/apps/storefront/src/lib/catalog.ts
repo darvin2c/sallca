@@ -5,6 +5,7 @@
  */
 import type { FlashView } from "@gestoria/app/storefront/flash"
 import type { Showcase } from "@gestoria/app/storefront/lib"
+import type { Booking } from "./booking"
 
 interface CatalogPrice {
   priceCents: number
@@ -55,6 +56,8 @@ export interface CatalogProduct extends CatalogPrice {
 export interface Catalog {
   store: Showcase["store"]
   products: CatalogProduct[]
+  /** Solo en una tienda de servicios: cómo se agenda (`lib/booking.ts`). */
+  booking?: Booking
 }
 
 /** La promoción de `GET /storefront/:link/promo/:id` (`apps/api/src/storefront.ts`). */

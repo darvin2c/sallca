@@ -1,70 +1,59 @@
-/**
- * Clientes (`routes/_app/clients.tsx`): las vistas, el filtro «Producto», la
- * fila de filtros y la tabla. Las vistas y los rótulos se pintan reales; las
- * cifras y las filas, por llegar.
- */
-import { DataTableSkeleton } from "@shared/ui-patterns"
+/** Clientes (`routes/_app/clients.tsx`): las vistas con sus nombres, los filtros y las filas por llegar. */
+import { DataTableSkeleton, SkeletonRegion } from "@shared/ui-patterns"
 import { Plus } from "lucide-react"
 import { CLIENT_LIST_VIEWS } from "../../lib/list-search"
+import { useRole } from "../../lib/session"
 import { VIEW_WORDS } from "../arm/client-model"
-import { ControlSkeleton, PageLoading, ProductFilterSkeleton } from "./page-loading"
-
-export const CLIENTS_SUBTITLE =
-  "Todas las clínicas de odentIA, latidIA y vistIA, desde el primer contacto hasta las que pagan. Las demos están en Demos."
-
-/** Las vistas como texto, sin interacción: los mismos nombres y el mismo alto que `ViewTabs`. */
-export function ClientViewsSkeleton({ active = "por_vender" }: { active?: string }) {
-  return (
-    <div
-      aria-hidden
-      className="flex min-w-0 max-w-full gap-1 overflow-hidden rounded-lg bg-muted p-[3px]"
-    >
-      {CLIENT_LIST_VIEWS.map((view) => (
-        <span
-          key={view}
-          className={
-            view === active
-              ? "inline-flex min-h-11 shrink-0 items-center rounded-md bg-background px-3 text-sm font-medium shadow-xs sm:min-h-9"
-              : "inline-flex min-h-11 shrink-0 items-center px-3 text-sm font-medium text-muted-foreground sm:min-h-9"
-          }
-        >
-          {VIEW_WORDS[view]}
-        </span>
-      ))}
-    </div>
-  )
-}
+import { ControlSkeleton, PageLoading, TextSm, TextXs } from "./page-loading"
 
 export function ClientsTableSkeleton() {
-  return <DataTableSkeleton columnCount={7} rowCount={6} label="Cargando los clientes" />
+  return <DataTableSkeleton columnCount={5} rowCount={6} label="Cargando los clientes" />
 }
 
-/** La fila de filtros: búsqueda y los tres filtros con nombre, como `FilterBar`. */
-export function ClientFiltersSkeleton() {
+/** El tablero: cuatro columnas de tarjetas; en el celular, una. */
+export function ClientBoardSkeleton() {
   return (
-    <div aria-hidden className="flex flex-col gap-2 md:flex-row md:items-center">
-      <ControlSkeleton className="w-full md:w-48" />
-      <div className="flex gap-2 overflow-hidden">
-        <ControlSkeleton className="w-36 shrink-0" />
-        <ControlSkeleton className="w-32 shrink-0" />
-        <ControlSkeleton className="w-28 shrink-0" />
-      </div>
-    </div>
+    <SkeletonRegion
+      message="Cargando el tablero…"
+      className="grid grid-cols-[repeat(auto-fit,minmax(13.5rem,1fr))] gap-4"
+    >
+      {[0, 1, 2, 3].map((column) => (
+        <div key={column} className="flex flex-col gap-2 max-md:not-first:hidden">
+          <TextSm className="w-24" />
+          {[0, 1].map((card) => (
+            <div key={card} className="flex flex-col gap-2 rounded-2xl border bg-card px-3.5 py-3">
+              <TextSm className="w-36" />
+              <TextSm className="w-28" />
+              <TextXs className="w-20" />
+            </div>
+          ))}
+        </div>
+      ))}
+    </SkeletonRegion>
   )
 }
 
 export function ClientsPageSkeleton() {
+  const partner = useRole() === "partner"
   return (
     <PageLoading
       title="Clientes"
-      subtitle={CLIENTS_SUBTITLE}
       primary={{ label: "Nuevo cliente", icon: <Plus aria-hidden />, disabled: true }}
       className="flex flex-col gap-5"
       bodyClassName="flex flex-col gap-4"
     >
-      <ClientViewsSkeleton />
-      <ProductFilterSkeleton />
-      <ClientFiltersSkeleton />
+      <div aria-hidden className="flex gap-2 overflow-hidden">
+        {CLIENT_LIST_VIEWS.filter((view) => !partner || view !== "no_entraron").map((view) => (
+          <span
+            key={view}
+            className="inline-flex h-[34px] shrink-0 items-center rounded-full bg-muted px-3.5 text-sm text-muted-foreground max-md:h-11"
+          >
+            {VIEW_WORDS[view]}
+          </span>
+        ))}
+      </div>
+      <ControlSkeleton className="w-full md:w-80" />
+      <ControlSkeleton className="w-40" />
       <ClientsTableSkeleton />
     </PageLoading>
   )

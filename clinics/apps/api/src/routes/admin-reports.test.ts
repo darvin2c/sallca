@@ -1,9 +1,7 @@
 process.env.DOCKER_HOST ??= "unix:///mnt/wsl/podman-sockets/odentia.sock"
 
 import { createOwnerDb, type Db } from "@clinics/db"
-import { kairosWeekly } from "@clinics/db/schema/admin-arm"
 import { ServiceError } from "@clinics/services"
-import { sql } from "drizzle-orm"
 import { migrate } from "drizzle-orm/postgres-js/migrator"
 import { type Context, Hono, type Next } from "hono"
 import { GenericContainer, type StartedTestContainer, Wait } from "testcontainers"
@@ -13,8 +11,7 @@ import { createAdminReportsRoute } from "./admin-reports.js"
 
 /**
  * Reportes del ARM contra Postgres real: solo Administración (llevan
- * importes), cada cifra con cómo se calcula, y el resumen de la semana que
- * escribió Kairós en su tabla, que la app de las clínicas no alcanza.
+ * importes) y cada cifra con cómo se calcula.
  */
 
 const IMAGE = "dentalagent-postgres:18.6"
@@ -76,7 +73,7 @@ afterAll(async () => {
 
 describe("reportes", () => {
   it("Soporte no ve ningún reporte", async () => {
-    for (const path of ["/funnel", "/alta", "/revenue", "/forecast", "/weekly"]) {
+    for (const path of ["/funnel", "/alta", "/revenue", "/forecast"]) {
       const res = await call(path, "support")
       expect(res.status, path).toBe(403)
       expect(await read(res)).toMatchObject({ error: { code: "FORBIDDEN" } })
@@ -115,32 +112,5 @@ describe("reportes", () => {
     })
     expect((await call("/revenue?months=0", "admin")).status).toBe(400)
     expect((await call("/alta?months=0", "admin")).status).toBe(400)
-  })
-
-  it("la semana: nada hasta que Kairós la escribe; después, la última con las cifras que citó", async () => {
-    expect(await read(await call("/weekly", "admin"))).toEqual({ data: null })
-    await ownerDb.insert(kairosWeekly).values([
-      { weekStart: "2026-11-02", text: "La semana anterior", figures: [] },
-      {
-        weekStart: "2026-11-09",
-        text: "Entraron 2 clínicas.",
-        figures: [{ label: "Clínicas que pagan", words: "2 clínicas" }],
-      },
-    ])
-    const body = await read(await call("/weekly", "admin"))
-    expect(body.data).toMatchObject({
-      weekStart: "2026-11-09",
-      text: "Entraron 2 clínicas.",
-      figures: [{ label: "Clínicas que pagan", words: "2 clínicas" }],
-    })
-  })
-
-  it("la app de las clínicas no alcanza la tabla de la semana", async () => {
-    const [row] = [
-      ...(await ownerDb.execute<{ reach: boolean }>(
-        sql`select has_table_privilege('dentalagent_app', 'admin.kairos_weekly', 'select, insert, update, delete') as reach`,
-      )),
-    ]
-    expect(row?.reach).toBe(false)
   })
 })

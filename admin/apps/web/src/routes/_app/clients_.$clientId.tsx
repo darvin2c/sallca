@@ -8,6 +8,7 @@
  * abiertos y Documentos; lo demás que aplica, en «Más». `?tab=contactos` abre el
  * Resumen con sus personas al lado. Cada pestaña pide sus propios datos.
  */
+import { isClinicalProduct } from "@clinics/clinical"
 import {
   Button,
   DropdownMenu,
@@ -31,6 +32,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { ChevronDown, ListPlus, MessageSquareText, NotebookPen } from "lucide-react"
 import * as React from "react"
+import { PresentationDetail } from "../../components/agenda/event-detail"
 import { AnnotateDrawer } from "../../components/arm/annotate-drawer"
 import { ClientBillingTab } from "../../components/arm/client-billing-tab"
 import { ClientPeopleDrawer } from "../../components/arm/client-contacts-tab"
@@ -56,7 +58,6 @@ import {
   ConversationDrawer,
 } from "../../components/arm/conversation-drawer"
 import { DecideDrawer, type SaleDecision } from "../../components/arm/decide-drawer"
-import { PresentationDrawer } from "../../components/arm/presentation-drawer"
 import { TaskDrawer } from "../../components/arm/task-drawer"
 import { WriteDrawer } from "../../components/arm/write-drawer"
 import {
@@ -85,7 +86,7 @@ type Surface =
   | { kind: "tarea" }
   | { kind: "mover"; taskId: string }
   | { kind: "escribir" }
-  | { kind: "presentacion"; taskId: string }
+  | { kind: "presentacion"; taskId: string; dueOn: string }
   | { kind: "decidir"; decision: SaleDecision }
   | { kind: "conversacion"; target: ConversationTarget }
 
@@ -171,6 +172,7 @@ function ClientPage() {
   const rules = {
     phase: client.phase,
     hasAccount: client.organization !== null,
+    clinical: isClinicalProduct(client.product),
     isAdmin,
     openSupportCases: client.openSupportCases,
   }
@@ -226,7 +228,7 @@ function ClientPage() {
         actions={{
           onDone: (step) =>
             step.kind === "presentacion"
-              ? setSurface({ kind: "presentacion", taskId: step.taskId })
+              ? setSurface({ kind: "presentacion", taskId: step.taskId, dueOn: step.dueOn })
               : done.mutate(step),
           onMove: (step) => setSurface({ kind: "mover", taskId: step.taskId }),
           onTask: () => setSurface({ kind: "tarea" }),
@@ -305,12 +307,9 @@ function ClientPage() {
         onClose={close}
       />
       <WriteDrawer clientId={client.id} open={surface?.kind === "escribir"} onClose={close} />
-      <PresentationDrawer
-        clientId={client.id}
-        open={surface?.kind === "presentacion"}
-        taskId={surface?.kind === "presentacion" ? surface.taskId : null}
-        onClose={close}
-      />
+      {surface?.kind === "presentacion" ? (
+        <PresentationDetail taskId={surface.taskId} dueOn={surface.dueOn} onClose={close} />
+      ) : null}
       {surface?.kind === "decidir" ? (
         <DecideDrawer clientId={client.id} open decision={surface.decision} onClose={close} />
       ) : null}

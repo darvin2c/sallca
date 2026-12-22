@@ -70,7 +70,7 @@ async function postEmail(page: Page, email: Record<string, unknown>): Promise<vo
 
 const CAPTURAS = process.env.E2E_CAPTURAS_DIR
 
-test("Bandeja: un correo se liga, se atiende, se mejora y sale con su formato; otro no necesita respuesta y vuelve; Soporte sin el hilo", async ({
+test("Bandeja: un correo se liga, se mejora y sale con su formato; otro no necesita respuesta y vuelve; Soporte sin el hilo", async ({
   owner,
   createOwner,
   fixtureDb,
@@ -143,43 +143,29 @@ test("Bandeja: un correo se liga, se atiende, se mejora y sale con su formato; o
   const emailId = inbound?.id ?? ""
   expect(emailId, "el correo de la doctora quedó guardado").not.toBe("")
 
-  // --- La Bandeja con el canal «Correo»: los dos esperan, sin los números de las vistas ------
+  // --- La Bandeja: los dos esperan, y ninguno es de un cliente todavía ------------------------
   await page.goto(`${ADMIN}/inbox`)
   await expect(page.getByRole("heading", { level: 1, name: "Bandeja" })).toBeVisible()
-  await page.getByRole("combobox", { name: "Canal" }).click()
-  await page.getByRole("option", { name: "Correo", exact: true }).click()
-  await expect(page).toHaveURL(/[?&]canal=correo/)
-  await expect(page.getByRole("tab", { name: "Te toca", exact: true })).toBeVisible()
-  const list = page.getByRole("region", { name: "Conversaciones" })
-  const planRow = list.getByRole("listitem").filter({ hasText: subject })
-  const supplierRow = list.getByRole("listitem").filter({ hasText: supplierSubject })
-  await expect(planRow).toContainText("Te toca")
-  await expect(planRow).toContainText("Correo")
-  await expect(planRow).toContainText("Sin cliente: elegir")
-  await expect(supplierRow).toContainText("Sin cliente: elegir")
+  await expect(page.getByRole("tab", { name: /^Te toca/, selected: true })).toBeVisible()
+  const planRow = page.getByRole("listitem").filter({ hasText: subject })
+  const supplierRow = page.getByRole("listitem").filter({ hasText: supplierSubject })
+  await expect(planRow).toContainText("Correo · Todavía no es cliente")
+  await expect(supplierRow).toContainText("Correo · Todavía no es cliente")
   await shot(page, "bandeja-correo-1366")
 
   // --- El hilo: «Es de …» lo liga, y la fase sale sola ---------------------------------------
   await planRow.getByRole("button").click()
-  const pane = page.getByRole("region", { name: "Conversación abierta" })
-  const thread = pane.getByRole("region", { name: subject })
+  const thread = surface(page, subject)
   await expect(thread).toContainText(question)
   await expect(thread).toContainText(`Puede ser de ${clinicName}`)
-  await expect(thread).toContainText("el remitente no está verificado")
-  await expect(thread).toContainText("Nada se liga solo.")
+  await expect(thread).toContainText("No pudimos comprobar que lo mandó esa dirección")
   await thread.getByRole("button", { name: `Es de ${clinicName}` }).click()
   await expect(page.getByText("Listo: el correo y su hilo quedan en esa ficha")).toBeVisible()
-  await expect(thread.getByRole("link", { name: `Ver la ficha de ${clinicName}` })).toBeVisible()
+  await expect(thread.getByRole("link", { name: clinicName })).toBeVisible()
   await expect(thread).toContainText("· Por vender")
-  await expect(planRow).toContainText(`${clinicName} · Por vender`)
-
-  // --- «Lo atiendo yo»: queda dicho en el hilo y en la fila ---------------------------------
-  await thread.getByRole("button", { name: "Lo atiendo yo" }).click()
-  await expect(page.getByText("Lo atiendes tú", { exact: true })).toBeVisible()
-  await expect(thread).toContainText("· Lo atiendes tú")
-  await expect(thread.getByRole("button", { name: "Ya no lo atiendo" })).toBeVisible()
-  const firstName = user.name.trim().split(/\s+/)[0] ?? ""
-  await expect(planRow).toContainText(`· ${firstName}`)
+  await expect(planRow).toContainText(`Correo · ${clinicName}`)
+  // Desde el mismo hilo se le agenda una presentación.
+  await expect(thread.getByRole("button", { name: "Agendar presentación" })).toBeVisible()
 
   // --- «Mejorar con Kairós»: propone, se ve la diferencia y se usa --------------------------
   const reply = thread.getByRole("textbox", { name: "Respuesta", exact: true })
@@ -192,7 +178,7 @@ test("Bandeja: un correo se liga, se atiende, se mejora y sale con su formato; o
   await expect(proposal).toHaveCount(0)
   await expect(reply).toHaveValue(/^Buen d[ií]a doctora, le paso los precios\.$/)
 
-  // --- Lo escrito no se pierde al querer abrir otra conversación ----------------------------
+  // --- Lo escrito sigue ahí al volver de otra conversación ----------------------------------
   const formatted = [
     "Buen día, *doctora*. Le paso _los precios_ y quito el ~viejo~ plan:",
     "",
@@ -201,10 +187,9 @@ test("Bandeja: un correo se liga, se atiende, se mejora y sale con su formato; o
   ].join("\n")
   await reply.fill(formatted)
   await supplierRow.getByRole("button").click()
-  const unsaved = page.getByRole("alertdialog")
-  await expect(unsaved).toContainText("Lo que escribiste en esta conversación se pierde.")
-  await unsaved.getByRole("button", { name: "Seguir aquí" }).click()
-  await expect(unsaved).toHaveCount(0)
+  await expect(surface(page, supplierSubject)).toBeVisible()
+  await expect(thread).toHaveCount(0)
+  await planRow.getByRole("button").click()
   await expect(reply).toHaveValue(formatted)
   await shot(page, "bandeja-respuesta-1366")
 
@@ -222,15 +207,16 @@ test("Bandeja: un correo se liga, se atiende, se mejora y sale con su formato; o
 
   // --- El del proveedor: «No necesita respuesta» y «Volver a «Te toca»» ---------------------
   await supplierRow.getByRole("button").click()
-  const supplier = pane.getByRole("region", { name: supplierSubject })
+  const supplier = surface(page, supplierSubject)
   await supplier.getByRole("button", { name: "No necesita respuesta" }).click()
   await expect(page.getByText("Listo: ya no espera respuesta")).toBeVisible()
   await expect(supplierRow).toHaveCount(0)
-  await page.getByRole("tab", { name: "Todas", exact: true }).click()
-  await expect(supplierRow).toContainText("Respondida")
+  await page.getByRole("tab", { name: /^Respondidas/ }).click()
+  await expect(supplierRow).toBeVisible()
   await supplier.getByRole("button", { name: "Volver a «Te toca»" }).click()
   await expect(page.getByText("Vuelve a esperar respuesta")).toBeVisible()
-  await expect(supplierRow).toContainText("Te toca")
+  await page.getByRole("tab", { name: /^Te toca/ }).click()
+  await expect(supplierRow).toBeVisible()
 
   // --- Soporte: el hilo no existe para él (403) ----------------------------------------------
   const support = await createOwner("soporte")
@@ -242,21 +228,20 @@ test("Bandeja: un correo se liga, se atiende, se mejora y sale con su formato; o
   // --- A 390 px: la lista, el hilo y la barra del editor -------------------------------------
   await page.bringToFront()
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(`${ADMIN}/inbox?canal=correo`)
+  await page.goto(`${ADMIN}/inbox`)
   await expect(supplierRow).toBeVisible()
   await expectNoSideScroll(page, "Bandeja")
   await shot(page, "bandeja-correo-390")
   await supplierRow.getByRole("button").click()
-  await expect(list).toBeHidden()
-  // Los botones de «¿De quién es?» bajan de línea si no caben: ninguno queda cortado.
-  const create = pane.getByRole("button", { name: "Crear cliente con este correo" })
-  await create.scrollIntoViewIfNeeded()
-  await expect(create).toBeInViewport({ ratio: 1 })
-  const small = pane.getByRole("textbox", { name: "Respuesta", exact: true })
+  // «¿De quién es?» no queda cortado, y de ahí se crea el cliente.
+  const whose = supplier.getByRole("button", { name: "¿De quién es?" })
+  await whose.scrollIntoViewIfNeeded()
+  await expect(whose).toBeInViewport({ ratio: 1 })
+  const small = supplier.getByRole("textbox", { name: "Respuesta", exact: true })
   await small.fill("Gracias, equipo")
   // «Negrita» sobre lo elegido: pone las marcas a los lados, sin tocar lo demás.
   await small.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(9, 15))
-  await pane.getByRole("button", { name: "Negrita" }).click()
+  await supplier.getByRole("button", { name: "Negrita" }).click()
   await expect(small).toHaveValue("Gracias, *equipo*")
   await expectNoSideScroll(page, "Hilo en la Bandeja")
   await shot(page, "bandeja-hilo-390")

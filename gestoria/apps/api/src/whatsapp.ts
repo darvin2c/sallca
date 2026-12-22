@@ -61,6 +61,12 @@ import { saveChannelMedia } from "./message-attachments.js"
 import { formatMoney } from "./money.js"
 import { checkPilotVersion, lockSettings, pilotFor } from "./pilot-meta.js"
 import { openSecret, sealSecret } from "./secrets.js"
+import {
+  ensureReminderTemplate,
+  REMINDER_KIND,
+  reminderMessage,
+  staleReminderReason,
+} from "./sofi/reminders.js"
 import { answer, type SofiDeps } from "./sofi/sofi.js"
 import {
   storeButtonTitle,
@@ -893,6 +899,12 @@ export async function setUpLine(ownerDb: Db, storeId: string, deps: WhatsAppDeps
     .from(storeLink)
     .where(and(eq(storeLink.storeId, storeId), eq(storeLink.current, true)))
   await ensureNoticeTemplates(line.config, saved, link?.name ?? null, meta)
+  // Una tienda de servicios también pide el mensaje aprobado de los recordatorios de sus citas.
+  const [shop] = await ownerDb
+    .select({ sells: store.sells })
+    .from(store)
+    .where(eq(store.id, storeId))
+  if (shop?.sells === "services") await ensureReminderTemplate(line.config, meta)
 }
 
 /** La clave y el número de la tienda, para lo que se hace con WhatsApp fuera de este archivo. */
@@ -1603,6 +1615,34 @@ export async function sendWhatsApp(
       const orderNotice =
         typeof message.detail.orderNotice === "string" ? message.detail.orderNotice : null
       const notice = orderNotice ? noticeFor(orderNotice) : null
+      // El recordatorio de una cita: solo si la cita sigue igual; pasadas las 24 horas, solo con
+      // su mensaje aprobado (si WhatsApp no lo aprobó, queda esperando y no se da por enviado).
+      let reminderReady = false
+      if (orderNotice === REMINDER_KIND) {
+        const stale = await staleReminderReason(ownerDb, message.storeId, message.id)
+        if (stale) {
+          await finish("rejected", { error: `Ya no correspondía: ${stale}.` })
+          run.failed++
+          return
+        }
+        if (late && !selected) {
+          const rows = await whatsappCloudApiAdapter
+            .listTemplates?.(line.config, { fetch: deps.fetch })
+            .catch(() => null)
+          const ready = rows
+            ? await reminderMessage(ownerDb, message.storeId, message.id, rows)
+            : null
+          if (!ready) {
+            await finish("waiting_template", {
+              error: `${NOT_NOTIFIED}: pasaron 24 horas desde el último mensaje de la clienta y el aviso de las citas no está aprobado en WhatsApp.`,
+            })
+            run.late++
+            return
+          }
+          kind = ready
+          reminderReady = true
+        }
+      }
       // Un aviso del pedido sale solo si sigue valiendo con el pedido de ahora.
       if (orderNotice && typeof message.detail.orderId === "string") {
         const stale = await staleNoticeReason(
@@ -1617,7 +1657,7 @@ export async function sendWhatsApp(
           return
         }
         // Pasadas las 24 horas solo sale un mensaje aprobado: este tipo no tiene, no espera.
-        if (late && !notice && !selected) {
+        if (late && !notice && !selected && !reminderReady) {
           await finish("out_of_window", {
             error: `${NOT_NOTIFIED}: pasaron 24 horas desde el último mensaje de la clienta y este aviso no tiene mensaje aprobado.`,
           })
@@ -1654,6 +1694,8 @@ export async function sendWhatsApp(
           return
         }
         kind = ready.kind
+      } else if (reminderReady) {
+        // El mensaje aprobado de la cita ya está armado arriba.
       } else if (selected || late) {
         const name =
           selected ?? current.templateName ?? (orderNotice ? "order_" + orderNotice : null)

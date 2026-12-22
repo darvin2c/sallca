@@ -46,8 +46,8 @@ export function ConfirmPayment({ order, paymentId }: { order: OrderDetail; payme
   if (!payment)
     return (
       <p className="text-sm text-muted-foreground">
-        No hay pagos por confirmar en este pedido. Lo que ya se revisó está en «El saldo y los
-        pagos».
+        No hay pagos por confirmar en {order.service ? "esta venta" : "este pedido"}. Lo que ya se
+        revisó está en «{order.service ? "El cobro" : "El saldo"} y los pagos».
       </p>
     )
   if (!can)
@@ -135,8 +135,8 @@ function Evidence({
             <div className="flex flex-col px-3 py-2">
               <dt className="text-xs text-muted-foreground">
                 {order.balance.confirmedCents > 0
-                  ? `El pedido es ${m(order.totalCents)}; ya pagó`
-                  : "El pedido es"}
+                  ? `${order.service ? "La venta" : "El pedido"} es ${m(order.totalCents)}; ya pagó`
+                  : `${order.service ? "La venta" : "El pedido"} es`}
               </dt>
               <dd className="font-semibold tabular-nums">
                 {m(
@@ -206,7 +206,8 @@ function Evidence({
       ) : null}
       {order.state === "cancelled" ? (
         <p className="text-sm text-warning">
-          El pedido está anulado: si lo confirmas, queda anotado para ver si hay que devolverlo.
+          {order.service ? "La venta está anulada" : "El pedido está anulado"}: si lo confirmas,
+          queda anotado para ver si hay que devolverlo.
         </p>
       ) : null}
     </>
@@ -294,9 +295,9 @@ function Confirm({
           ? asked
             ? `Pago confirmado. Los ${m(balance.dueCents)} que faltan quedan en el saldo, con el aviso de Sofi para cobrarlos.`
             : order.paymentCollection === "on_delivery"
-              ? `Pago confirmado. Faltan ${m(balance.dueCents)}: se cobran al entregar.`
+              ? `Pago confirmado. Faltan ${m(balance.dueCents)}: se cobran ${order.service ? "en el local" : "al entregar"}.`
               : `Pago confirmado. Faltan ${m(balance.dueCents)}: quedan en el saldo.`
-          : balance.paid
+          : balance.paid && !order.service
             ? "Pago confirmado. El pedido sigue solo."
             : "Pago confirmado.",
       )
@@ -322,7 +323,9 @@ function Confirm({
     ? "Se confirma lo que llegó."
     : !rest
       ? after.paid
-        ? "Con esto el pedido queda pagado y sigue solo."
+        ? order.service
+          ? "Con esto la venta queda pagada."
+          : "Con esto el pedido queda pagado y sigue solo."
         : "Se confirma lo que llegó."
       : !values.notify
         ? `Se confirma lo que llegó. Lo que falta queda en el saldo. A ${first} no le llega nada.`
@@ -331,7 +334,7 @@ function Confirm({
           : rest.via === "method"
             ? `Se confirma lo que llegó. Lo que falta queda en el saldo y Sofi deja el aviso para pedirlo por ${rest.method}.`
             : rest.via === "on_delivery"
-              ? "Se confirma lo que llegó. Lo que falta se cobra al entregar."
+              ? `Se confirma lo que llegó. Lo que falta se cobra ${order.service ? "en el local" : "al entregar"}.`
               : "Se confirma lo que llegó. Lo que falta queda en el saldo."
   return (
     <ActionForm
@@ -458,7 +461,11 @@ function Mismatch({
     <ActionForm
       {...surface}
       title="No coincide"
-      description="La captura queda guardada con tu motivo. Si el pedido esperaba este pago, vuelve a «Por pagar» y lo separado sigue separado un día más."
+      description={
+        order.service
+          ? "La captura queda guardada con tu motivo. Si la venta esperaba este pago, vuelve a «Por cobrar»."
+          : "La captura queda guardada con tu motivo. Si el pedido esperaba este pago, vuelve a «Por pagar» y lo separado sigue separado un día más."
+      }
       submitLabel="No coincide"
       secondaryAction={{ label: "Volver a confirmar", onClick: onBack }}
       focusTitle={focusTitle}

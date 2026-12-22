@@ -47,7 +47,7 @@ Lo que vale solo para un tema está en `.claude/rules/clinics/apps/`. Claude Cod
 | Tema | Cuándo se lee |
 |---|---|
 | `.claude/rules/clinics/apps/web.md`: Web de marketing | Al tocar la web pública de marketing (Astro), sus guías o su movimiento |
-| `.claude/rules/clinics/apps/admin-arm.md`: Administración de odentIA (ARM de Sallca) | Al tocar el backoffice del personal de odentIA: Hoy, Clientes, Embudo, Kairós, demos, cobros SaaS o su Bandeja |
+| `.claude/rules/clinics/apps/admin-arm.md`: Administración de odentIA (ARM de Sallca) | Al tocar el backoffice del personal de odentIA: Hoy, Agenda y demos, Clientes, Kairós, Soporte, cobros SaaS o su Bandeja |
 | `.claude/rules/clinics/apps/cuenta-y-sesion.md`: Acceso, cuenta y sesión | Al tocar el acceso del panel, la sesión entre dominios, el pase o el soporte mirando una clínica |
 | `.claude/rules/clinics/apps/configuracion.md`: Configuración de la clínica | Al tocar Configuración: la lista de apartados, datos de la clínica, sedes, equipo, horarios, medios de pago o direcciones |
 | `.claude/rules/clinics/apps/servicios-y-consentimientos.md`: Servicios, precios y consentimientos | Al tocar la biblioteca de servicios, su código, el precio que dice el agente, las promociones o las plantillas de consentimiento |

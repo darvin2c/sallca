@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest"
 import {
   DEFAULT_CHOICES,
   daysWords,
+  hoursWords,
   hourWords,
   notAllowedWords,
   offerKindsOf,
@@ -52,6 +53,33 @@ describe("el horario del equipo", () => {
     expect(teamNow(null, LIMA, new Date())).toEqual({ open: true, back: null })
   })
 
+  it("un sábado más corto y un día cerrado, en las mismas palabras y cuentas", () => {
+    const short = {
+      days: [1, 2, 3, 4, 5, 6],
+      from: "09:00",
+      to: "19:00",
+      byDay: { "6": { from: "09:00", to: "16:00" } },
+    }
+    expect(hoursWords(short)).toBe(
+      "lunes a viernes, de 9 a. m. a 7 p. m. y sábado, de 9 a. m. a 4 p. m.",
+    )
+    // Sábado 28 nov, 5 p. m. en Lima: ya cerró, el domingo no atiende y vuelve el lunes.
+    expect(teamNow(short, LIMA, new Date("2026-11-28T22:00:00Z")).back).toBe(
+      "el lunes desde las 9 a. m.",
+    )
+    expect(teamNow(short, LIMA, new Date("2026-11-28T20:00:00Z")).open).toBe(true)
+    expect(
+      teamHoursInput.parse({
+        ...short,
+        byDay: { "6": { from: "09:00", to: "19:00" }, "7": { from: "10:00", to: "12:00" } },
+      }).byDay,
+    ).toBeUndefined()
+    expect(
+      teamHoursInput.safeParse({ ...short, byDay: { "6": { from: "10:00", to: "09:00" } } })
+        .success,
+    ).toBe(false)
+  })
+
   it("no acepta un cierre antes de la apertura ni días vacíos", () => {
     expect(teamHoursInput.safeParse({ ...hours, to: "08:00" }).success).toBe(false)
     expect(teamHoursInput.safeParse({ ...hours, days: [] }).success).toBe(false)
@@ -88,7 +116,9 @@ describe("lo que Sofi puede ofrecer", () => {
     const kinds = offerKindsOf(two as typeof quote, noDiscount)
     expect(kinds).toEqual(["quantity_discount"])
     expect(offerNotAllowed(kinds, noDiscount)).toBeNull()
-    expect(offerNotAllowed(["delivery"], { ...DEFAULT_CHOICES, offerShipping: false })).toBe("delivery")
+    expect(offerNotAllowed(["delivery"], { ...DEFAULT_CHOICES, offerShipping: false })).toBe(
+      "delivery",
+    )
   })
 })
 

@@ -1,33 +1,22 @@
 /**
- * Las cuentas de las apps que son otro sistema (gestorIA, ADR 0211): las abre la app por el
- * acuerdo y aquí se administran como las de una clínica, con las mismas tablas: su plan, sus
- * cargos, sus pagos y su soporte. Sus planes son de su app: una clínica nunca los ve, ni una
- * cuenta de gestorIA los de una clínica. Solo la administración (ADR 0094).
+ * Las cuentas y los planes de las apps que son otro sistema (gestorIA, ADR 0211): las abre la app
+ * por el acuerdo y aquí se administran con las mismas tablas que una clínica. Sus planes son de su
+ * app: una clínica nunca los ve, ni una cuenta de gestorIA los de una clínica. Solo la
+ * administración (ADR 0094).
  */
-import { Button, FieldGroup, toast } from "@shared/ui"
-import {
-  EmptyState,
-  ErrorState,
-  FormDrawer,
-  SkeletonRegion,
-  submitErrorMessage,
-  useAppForm,
-  useFormSurface,
-} from "@shared/ui-patterns"
+import { FieldGroup } from "@shared/ui"
+import { FormDrawer, useAppForm, useFormSurface } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
-import { useMutation, useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
+import { useMutation } from "@tanstack/react-query"
 import { useState } from "react"
 import { z } from "zod"
 import { api } from "../lib/api"
 import { CurrencySelect, centsToMajor, majorToCents } from "./billing-fields"
-import { money } from "./billing-payments"
-import { OpenAppAccountDrawer } from "./app-requests"
 import type { AdminPlan } from "./plan-drawer"
-import { APP_NAMES, AppMark } from "./product"
+import { useAppName } from "./product"
 
-// La marca de una app que es otro sistema vive con la del producto: también la usa la Bandeja.
-export { APP_NAMES, AppMark }
+/** Las apps que son otro sistema y cobran por aquí (`SAAS_ACCOUNT_EXTERNAL_APPS`, en la base). */
+export const EXTERNAL_APPS = ["gestoria"] as const
 
 /** El estado de la suscripción en palabras; sin suscripción, no se le cobra. */
 export const ACCOUNT_STATUS: Record<string, string> = {
@@ -40,7 +29,7 @@ export const ACCOUNT_STATUS: Record<string, string> = {
   sin_suscripcion: "Sin plan: no se le cobra",
 }
 
-const accountRowSchema = z.object({
+export const accountRowSchema = z.object({
   id: z.string(),
   app: z.string(),
   externalRef: z.string(),
@@ -182,7 +171,7 @@ export function AppPlanDrawer({
     },
   })
   const currency = useStore(form.store, (state) => state.values.currency)
-  const name = APP_NAMES[app] ?? app
+  const name = useAppName()(app)
   return (
     <FormDrawer
       {...surface}
@@ -288,162 +277,5 @@ export function AppPlanDrawer({
         </form.AppField>
       </FieldGroup>
     </FormDrawer>
-  )
-}
-
-/** En Cobros y planes: los planes y las cuentas de cada app que es otro sistema. */
-export function AppAccountsSection({
-  plans,
-  onChanged,
-}: {
-  plans: AdminPlan[]
-  onChanged: () => void
-}) {
-  const [drawer, setDrawer] = useState<null | { app: string; plan?: AdminPlan }>(null)
-  const [opening, setOpening] = useState<string | null>(null)
-  const accounts = useQuery({
-    queryKey: ["admin", "billing", "accounts"],
-    queryFn: async () =>
-      z.array(accountRowSchema).parse(await api<unknown>("/api/admin/billing/accounts")),
-  })
-  return (
-    <section aria-labelledby="otras-apps" className="flex flex-col gap-2">
-      <h2 id="otras-apps" className="text-base font-semibold">
-        Cuentas de otras apps
-      </h2>
-      {Object.keys(APP_NAMES).map((app) => {
-        const own = plans.filter((plan) => plan.app === app)
-        const ofApp = accounts.data?.filter((account) => account.app === app) ?? []
-        return (
-          <div key={app} className="flex flex-col gap-2">
-            <h3 className="flex flex-wrap items-center gap-2 text-sm">
-              <AppMark app={app} className="text-sm" />
-              <span className="text-muted-foreground">
-                · las abre la app, o la administración para un cliente
-              </span>
-              <span className="ml-auto flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!own.some((plan) => plan.isActive)}
-                  title={
-                    own.some((plan) => plan.isActive) ? undefined : "Primero crea un plan de la app"
-                  }
-                  onClick={() => setOpening(app)}
-                >
-                  Abrir una cuenta
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => setDrawer({ app })}>
-                  Nuevo plan
-                </Button>
-              </span>
-            </h3>
-            {own.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Sin planes de {APP_NAMES[app]}: sus cuentas abren sin plan y no se les cobra.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {own.map((plan) => (
-                  <li
-                    key={plan.id}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-4"
-                  >
-                    <div className="min-w-0 flex-1 basis-56">
-                      <p className="text-sm font-medium">
-                        {plan.name}{" "}
-                        {!plan.isActive ? (
-                          <span className="text-muted-foreground">(archivado)</span>
-                        ) : null}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {plan.code}
-                        {plan.isDefault ? " · por defecto" : ""}
-                        {plan.creditCents
-                          ? ` · vuelve ${money(plan.creditCents, plan.currency)} en crédito`
-                          : ""}
-                        {plan.conversationInformMicros !== null
-                          ? ` · atendida ${plan.conversationInformMicros / 1_000_000}`
-                          : ""}
-                        {plan.conversationMicros !== null
-                          ? ` · con pedido ${plan.conversationMicros / 1_000_000}`
-                          : ""}
-                      </p>
-                    </div>
-                    <p className="text-sm font-semibold tabular-nums">
-                      {money(plan.priceCents, plan.currency)}
-                    </p>
-                    <Button size="sm" variant="outline" onClick={() => setDrawer({ app, plan })}>
-                      Editar
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {accounts.isPending ? (
-              <SkeletonRegion message="Cargando cuentas…">
-                <div className="h-16 rounded-lg border" />
-              </SkeletonRegion>
-            ) : accounts.isError ? (
-              <ErrorState
-                title="No se pudieron cargar las cuentas"
-                message={submitErrorMessage(accounts.error)}
-                onRetry={() => void accounts.refetch()}
-              />
-            ) : ofApp.length === 0 ? (
-              <EmptyState
-                title={`Sin cuentas de ${APP_NAMES[app]}`}
-                description="Aparecen cuando la app avisa que abrió una, o al abrirla aquí para un cliente."
-              />
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {ofApp.map((account) => (
-                  <li
-                    key={account.id}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-4"
-                  >
-                    <div className="min-w-0 flex-1 basis-56">
-                      <p className="text-sm font-medium">{account.name ?? account.externalRef}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {ACCOUNT_STATUS[account.status] ?? account.status}
-                        {account.planName ? ` · ${account.planName}` : ""}
-                        {account.ownerEmail ? ` · ${account.ownerEmail}` : ""}
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      render={<Link to="/accounts/$accountId" params={{ accountId: account.id }} />}
-                    >
-                      Abrir
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )
-      })}
-      {opening ? (
-        <OpenAppAccountDrawer
-          app={opening}
-          plans={plans}
-          onClose={() => setOpening(null)}
-          onSaved={() => {
-            toast.success("Cuenta abierta: su app la abre ahora para su dueño.")
-            void accounts.refetch()
-            onChanged()
-          }}
-        />
-      ) : null}
-      {drawer ? (
-        <AppPlanDrawer
-          app={drawer.app}
-          plan={drawer.plan}
-          onClose={() => setDrawer(null)}
-          onSaved={onChanged}
-        />
-      ) : null}
-    </section>
   )
 }

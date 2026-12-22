@@ -18,7 +18,7 @@ import { saasClient, saasClientFile, saasTask } from "@clinics/db/schema/admin-a
 import { adminStaff } from "@clinics/db/schema/admin-core"
 import type { Page } from "@playwright/test"
 import { and, eq } from "drizzle-orm"
-import { ADMIN, accountClient, enterAdmin } from "../../clinics/e2e/admin"
+import { accountClient, ADMIN, enterAdmin, surface, waitingRow } from "../../clinics/e2e/admin"
 import { API } from "../../clinics/e2e/env"
 import { api, expect, test } from "../../clinics/e2e/fixtures"
 
@@ -55,7 +55,7 @@ const COLUMN_TITLES: Record<string, string> = {
   pago: "Pagó",
 }
 
-test("Alta: la posible carga por correo, el Embudo › Alta, «No aplica» con teclado y Soporte sin lo de Administración", async ({
+test("Alta: la posible carga por correo, el Tablero de las altas, «No aplica» con teclado y Soporte sin lo de Administración", async ({
   owner,
   createOwner,
   fixtureDb,
@@ -148,18 +148,20 @@ test("Alta: la posible carga por correo, el Embudo › Alta, «No aplica» con t
   const fileId = file?.id ?? ""
 
   // --- Una pasada de Kairós, como la pide Administración ------------------------------------
-  await page.goto(`${ADMIN}/kairos`)
-  await page.getByRole("button", { name: "Correr ahora" }).click()
-  await expect(page.getByText("Kairós revisó todo", { exact: false })).toBeVisible()
+  const pass = await api(page, "POST", "/api/admin/kairos/run", undefined, {})
+  expect(pass.status).toBe(200)
 
   // --- Hoy de Administración: «¿Es la carga de datos?» y su tarea -----------------------------
   const question = `¿Es la carga de datos? ${filename}`
-  await page.goto(`${ADMIN}/?tareas=todas`)
+  await page.goto(`${ADMIN}/`)
   await expect(page.getByRole("heading", { level: 1, name: "Hoy" })).toBeVisible()
-  const ask = page.getByRole("listitem").filter({ hasText: question })
+  // Una fila por cliente: al abrirla está todo lo suyo, lo de Kairós y la tarea.
+  await (await waitingRow(page, clinic.org.name)).getByRole("button", { name: clinic.org.name }).click()
+  const theirs = surface(page, clinic.org.name)
+  const ask = theirs.getByRole("listitem").filter({ hasText: question })
   await expect(ask).toBeVisible()
   await expect(ask.getByRole("button", { name: "Sí, es la carga", exact: true })).toBeVisible()
-  await expect(page.getByText(adminTask)).toBeVisible()
+  await expect(theirs.getByText(adminTask)).toBeVisible()
   await shot(page, "hoy-1366")
 
   // --- Soporte: sin la posible carga, sin la tarea de Administración ni el marcarla ---------
@@ -167,9 +169,9 @@ test("Alta: la posible carga por correo, el Embudo › Alta, «No aplica» con t
   await fixtureDb.insert(adminStaff).values({ userId: support.user.id, role: "support" })
   await support.page.setViewportSize({ width: 1366, height: 900 })
   await enterAdmin(support.page, support.user.password)
-  await support.page.goto(`${ADMIN}/?tareas=todas`)
+  await support.page.goto(`${ADMIN}/`)
   await expect(support.page.getByRole("heading", { level: 1, name: "Hoy" })).toBeVisible()
-  await expect(support.page.getByRole("heading", { name: "Las tareas de hoy" })).toBeVisible()
+  await expect(support.page.getByRole("heading", { name: /^Te esperan/ })).toBeVisible()
   await expect(support.page.getByText(question)).toHaveCount(0)
   await expect(support.page.getByText(adminTask)).toHaveCount(0)
   await shot(support.page, "soporte-hoy-1366")
@@ -190,9 +192,11 @@ test("Alta: la posible carga por correo, el Embudo › Alta, «No aplica» con t
     {},
   )
   expect(denied.status).toBe(403)
-  // El Embudo › Alta de Soporte: sin «Primer pago» ni «Pagó», ni en pantalla ni en la API.
+  // El tablero de las altas de Soporte: sin «Primer pago» ni «Pagaron», ni en pantalla ni en la API.
+  // La dirección de antes, `/pipeline`, lleva ahí.
   await support.page.goto(`${ADMIN}/pipeline?pestana=alta`)
-  const supportBoard = support.page.getByRole("region", { name: "Tablero del alta" })
+  const supportBoard = support.page.getByRole("region", { name: "Altas por lo que les falta" })
+  await expect(support.page).toHaveURL(/\/clients\?.*ver=tablero/)
   await expect(supportBoard.getByRole("heading", { name: /^Bienvenida/ })).toBeVisible()
   await expect(supportBoard.getByRole("heading", { name: /^Primer pago/ })).toHaveCount(0)
   await expect(supportBoard.getByRole("heading", { name: /^Pagó/ })).toHaveCount(0)
@@ -209,12 +213,7 @@ test("Alta: la posible carga por correo, el Embudo › Alta, «No aplica» con t
 
   // --- Administración la marca desde Hoy ----------------------------------------------------
   await page.bringToFront()
-  await page.reload()
-  await page
-    .getByRole("listitem")
-    .filter({ hasText: question })
-    .getByRole("button", { name: "Sí, es la carga", exact: true })
-    .click()
+  await ask.getByRole("button", { name: "Sí, es la carga", exact: true }).click()
   await expect(page.getByText(`${filename} es la carga de datos`, { exact: false })).toBeVisible()
   await expect(page.getByText(question)).toHaveCount(0)
 
@@ -266,7 +265,7 @@ test("Alta: la posible carga por correo, el Embudo › Alta, «No aplica» con t
   await expect(page.getByText("Equipo dentro: vuelve a contar entre los pasos.")).toBeVisible()
   await expect(equipo).toContainText("Equipo dentro: falta")
 
-  // --- Embudo › Alta (Tablero y Lista): la columna, lo que falta y quién --------------------
+  // --- Clientes › En alta (Tablero y Lista): la columna, lo que falta y quién ---------------
   const alta = await api<AltaBoardBody>(page, "GET", "/api/admin/clients/pipeline/alta", undefined)
   expect(alta.status).toBe(200)
   const column = alta.body.data.columns.find((c) =>
@@ -277,43 +276,44 @@ test("Alta: la posible carga por correo, el Embudo › Alta, «No aplica» con t
   expect(column?.key).not.toBe("pago")
   expect(card?.missing, "le falta un paso").toBeTruthy()
   const title = COLUMN_TITLES[column?.key ?? ""] ?? ""
-  const missing = `Falta: ${card?.missing?.words ?? ""}`
+  const missing = (card?.missing?.words ?? "").slice(1)
   const who =
     card?.who?.kind === "clinica"
-      ? "Espera a la clínica"
+      ? "Espera al cliente"
       : card?.who?.kind === "meta"
         ? "Espera a Meta"
-        : `Nos toca: ${card?.who?.person?.name || "falta asignar responsable"}`
-  await page.goto(`${ADMIN}/pipeline?pestana=alta`)
-  const board = page.getByRole("region", { name: "Tablero del alta" })
-  const inColumn = board.getByRole("region", { name: new RegExp(`^${title}`) })
-  const tile = inColumn.getByRole("link").filter({ hasText: clinic.org.name })
+        : `Nos toca: ${card?.who?.person?.name || "falta responsable"}`
+  await page.goto(`${ADMIN}/clients?vista=en_alta&ver=tablero`)
+  const board = page.getByRole("region", { name: "Altas por lo que les falta" })
+  const inColumn = board.getByRole("list", { name: title })
+  const tile = inColumn.getByRole("button").filter({ hasText: clinic.org.name })
   await expect(tile).toContainText(missing)
   await expect(tile).toContainText(who)
   await expect(board.getByRole("heading", { name: /^Primer pago/ })).toBeVisible()
   await shot(page, "embudo-alta-1366")
-  await page.goto(`${ADMIN}/pipeline?pestana=alta&vista=lista`)
+  await page.goto(`${ADMIN}/clients?vista=en_alta&q=${encodeURIComponent(clinic.org.name)}`)
   const line = page.getByRole("row").filter({ hasText: clinic.org.name })
-  await expect(line).toContainText(title)
   await expect(line).toContainText(who)
-  await expect(line).toContainText(card?.missing?.words.slice(1) ?? "")
+  await expect(line).toContainText(missing)
   await shot(page, "embudo-alta-lista-1366")
+  // Se abre al lado, y de ahí a su ficha.
   await line.click()
-  await expect(page).toHaveURL(new RegExp(`/clients/${clientId}.*tab=alta`))
+  await surface(page, clinic.org.name).getByRole("link", { name: "Abrir ficha" }).click()
+  await expect(page).toHaveURL(new RegExp(`/clients/${clientId}`))
 
-  // --- A 390 px: Embudo › Alta y Hoy sin desbordarse de lado --------------------------------
+  // --- A 390 px: el Tablero va por etapa; la lista y Hoy, sin desbordarse de lado ----------
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(`${ADMIN}/pipeline?pestana=alta`)
-  await expect(page.getByRole("region", { name: "Tablero del alta" })).toBeVisible()
-  await expect(page.getByRole("link").filter({ hasText: clinic.org.name })).toBeVisible()
-  await expectNoSideScroll(page, "Embudo › Alta")
+  await page.goto(`${ADMIN}/clients?vista=en_alta&ver=tablero`)
+  await page.getByRole("tab", { name: new RegExp(`^${title}`) }).click()
+  await expect(page.getByRole("button").filter({ hasText: clinic.org.name })).toBeVisible()
+  await expectNoSideScroll(page, "Clientes › Tablero")
   await shot(page, "embudo-alta-390")
-  await page.goto(`${ADMIN}/pipeline?pestana=alta&vista=lista`)
+  await page.goto(`${ADMIN}/clients?vista=en_alta&q=${encodeURIComponent(clinic.org.name)}`)
   await expect(page.getByText(clinic.org.name).first()).toBeVisible()
-  await expectNoSideScroll(page, "Embudo › Alta (lista)")
+  await expectNoSideScroll(page, "Clientes (lista)")
   await shot(page, "embudo-alta-lista-390")
-  await page.goto(`${ADMIN}/?tareas=todas`)
-  await expect(page.getByText(adminTask)).toBeVisible()
+  await page.goto(`${ADMIN}/`)
+  await expect(await waitingRow(page, clinic.org.name)).toBeVisible()
   await expectNoSideScroll(page, "Hoy")
   await shot(page, "hoy-390")
   await page.goto(`${ADMIN}/clients/${clientId}?tab=alta`)

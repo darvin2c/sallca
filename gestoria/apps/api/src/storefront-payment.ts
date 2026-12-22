@@ -170,6 +170,8 @@ function namedSize(line: {
 }
 
 export async function publicOrder(db: Db, link: string, token: string) {
+  // Se carga aquí y no arriba: `appointments` y `orders` ya dependen de este archivo.
+  const { publicAppointmentIn } = await import("./storefront-booking.js")
   return db.transaction(async (raw) => {
     const tx = raw as unknown as Db
     const order = await findOrder(tx, link, token)
@@ -324,6 +326,12 @@ export async function publicOrder(db: Db, link: string, token: string) {
       },
       code: order.code,
       state: order.state,
+      /** «service»: la venta de una cita, sin entrega (`appointment`); si no, «product». */
+      kind: order.kind,
+      appointment:
+        order.kind === "service"
+          ? await publicAppointmentIn(tx, order, balance, zoneOr(shop!.timeZone))
+          : null,
       name: order.customerName.split(/\s+/)[0],
       lines: lines.map((line) => ({
         name: line.name,

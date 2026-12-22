@@ -3,6 +3,7 @@ import type { MyStore } from "./api"
 import type { SetupFacts, SetupStep, SetupStepRow } from "./home"
 import { STATUS_WORDS } from "./plan"
 import { policySummary, type ReturnMoney } from "./return-policy"
+import { daysWords, openingWords, payTimingWords } from "./schedule"
 import { type SetupItem, setupItems, setupProgress } from "./setup-checklist"
 import {
   type DeliveryCost,
@@ -28,6 +29,7 @@ export type ConfigSectionId =
   | "sofi"
   | "pagos"
   | "entregas"
+  | "horario"
   | "politica"
   | "integraciones"
   | "equipo"
@@ -42,6 +44,8 @@ export interface ConfigSection {
   needs: string
   /** Soporte lo mira (lo lee con `store.view` o `team.view`). */
   support: boolean
+  /** Solo la ve una tienda de este tipo; sin él, la ven todas. */
+  only?: "products" | "services"
 }
 
 export interface ConfigGroup {
@@ -102,6 +106,16 @@ const SECTIONS: Record<ConfigSectionId, ConfigSection> = {
     path: `${CONFIG_PATH}/delivery`,
     needs: "settings",
     support: true,
+    only: "products",
+  },
+  // Con servicios, el horario de atención ocupa el lugar de «Formas de entrega».
+  horario: {
+    id: "horario",
+    label: "Horario de atención",
+    path: `${CONFIG_PATH}/schedule`,
+    needs: "settings",
+    support: true,
+    only: "services",
   },
   // La política de cambios y devoluciones (lienzo de Pedidos, tablero 11): Sofi la sigue.
   politica: {
@@ -156,24 +170,40 @@ export const INTEGRATIONS_READY = true
 export const CONFIG_GROUPS: readonly ConfigGroup[] = [
   { label: "Resumen", items: [SECTIONS.falta] },
   { label: "Tu tienda", items: [SECTIONS.datos, SECTIONS.marca] },
-  { label: "Vender", items: [SECTIONS.pagos, SECTIONS.entregas, SECTIONS.politica] },
+  {
+    label: "Vender",
+    items: [SECTIONS.pagos, SECTIONS.entregas, SECTIONS.horario, SECTIONS.politica],
+  },
   { label: "Conexiones", items: INTEGRATIONS_READY ? [SECTIONS.integraciones] : [] },
   { label: "Tu equipo", items: [SECTIONS.equipo] },
   { label: "Para ti", items: [SECTIONS.avisos] },
   { label: "Tu cuenta gestorIA", items: [SECTIONS.plan] },
 ]
 
-type Seat = Pick<MyStore, "role" | "permissions">
+type Seat = Pick<MyStore, "role" | "permissions"> & Partial<Pick<MyStore, "sells">>
+
+/** Si la parte es de otro tipo de tienda (las entregas no son de una tienda de servicios). */
+function isOtherKind(store: Seat, section: ConfigSection): boolean {
+  return section.only !== undefined && section.only !== (store.sells ?? "products")
+}
 
 export function seesSection(store: Seat, section: ConfigSection): boolean {
+  if (isOtherKind(store, section)) return false
   return store.permissions.includes(section.needs) || (store.role === "support" && section.support)
+}
+
+/** Con servicios, «Equipo y repartidores» es «Equipo»: nadie reparte. */
+function labelFor(store: Seat, section: ConfigSection): string {
+  return section.id === "equipo" && store.sells === "services" ? "Equipo" : section.label
 }
 
 /** Los grupos con lo que ve quien está; sin los que quedan vacíos. */
 export function configGroupsFor(store: Seat): ConfigGroup[] {
   return CONFIG_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => seesSection(store, item)),
+    items: group.items
+      .filter((item) => seesSection(store, item))
+      .map((item) => ({ ...item, label: labelFor(store, item) })),
   })).filter((group) => group.items.length > 0)
 }
 
@@ -195,6 +225,11 @@ export function notYoursText(
     return {
       title: "Esta parte no está en Ajustes",
       description: "Puede que la dirección esté mal escrita. Elige lo que buscas en Ajustes.",
+    }
+  if (isOtherKind(store, section))
+    return {
+      title: "Esta parte no está en Ajustes",
+      description: "Tu tienda no la usa. Elige lo que buscas en Ajustes.",
     }
   if (store.role === "support")
     return {
@@ -252,6 +287,19 @@ export function sectionById(id: ConfigSectionId): ConfigSection {
 export interface ConfigOverview {
   steps: SetupStepRow[]
   facts: SetupFacts
+  /** Qué vende la tienda. */
+  sells?: "products" | "services"
+  /** Solo con servicios: su horario, quién atiende y cuándo le pagan. */
+  schedule?: {
+    openingHours: { days: number[]; from: string; to: string } | null
+    holidays: number
+    /** Cuántas personas atienden, y cuántas de ellas tienen su horario. */
+    attending: number
+    withHours: number
+    staffChoice: "client" | "store"
+    payTiming: "at_store" | "advance" | "upfront"
+    advancePercent: number | null
+  } | null
   /** El país y cómo dijo que paga sus impuestos; null en el régimen: no lo ha dicho. */
   fiscal: { country: string | null; taxRegime: AnyTaxRegime | null }
   brand: {
@@ -535,9 +583,14 @@ export function configLines(
   ].filter(Boolean)
   // Como en «Lo que falta»: solo con efectivo o POS hace falta un lugar que acepte pago al recibir.
   const paymentsMissing = overview.steps.some((s) => s.step === "payments" && s.state === "falta")
+  const timing = overview.schedule
+    ? `Te pagan: ${payTimingWords(overview.schedule.payTiming, overview.schedule.advancePercent).toLowerCase()}`
+    : null
   lines.pagos = {
     id: "pagos",
-    summary: paymentParts.length > 0 ? paymentParts.join(" · ") : "Sin medios de pago",
+    summary: [paymentParts.length > 0 ? paymentParts.join(" · ") : "Sin medios de pago", timing]
+      .filter(Boolean)
+      .join(" · "),
     status:
       overview.payments.length === 0
         ? "Falta"
@@ -592,6 +645,29 @@ export function configLines(
     // El punto por confirmar no frena la venta: se avisa con su punto.
     pending: overview.deliveries.length === 0 || (toConfirm && ownFleet),
   }
+  if (overview.schedule) {
+    const { schedule } = overview
+    const without = schedule.attending - schedule.withHours
+    lines.horario = {
+      id: "horario",
+      summary: [
+        schedule.openingHours ? openingWords(schedule.openingHours) : "Sin horario del local",
+        plural(schedule.attending, "persona atiende", "personas atienden"),
+        schedule.holidays > 0 ? plural(schedule.holidays, "feriado", "feriados") : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      status: !schedule.openingHours
+        ? "Falta"
+        : schedule.attending === 0
+          ? "Nadie atiende"
+          : without > 0
+            ? `${plural(without, "persona sin horario", "personas sin horario")}`
+            : "Al día",
+      // Sin horario del local o sin quien atienda no hay horas que ofrecer: se avisa con su punto.
+      pending: !schedule.openingHours || schedule.attending === 0 || without > 0,
+    }
+  }
   const policy = overview.returnPolicy
   lines.politica = {
     id: "politica",
@@ -605,6 +681,7 @@ export function configLines(
     id: "equipo",
     summary: [
       plural(team.members, "persona", "personas"),
+      overview.schedule ? plural(overview.schedule.attending, "atiende", "atienden") : null,
       team.invitations > 0
         ? plural(team.invitations, "invitación por aceptar", "invitaciones por aceptar")
         : null,
@@ -893,6 +970,74 @@ export const SEARCH_INDEX: readonly SearchEntry[] = [
     text: "Feriados",
     section: "entregas",
     terms: ["feriado", "festivo", "no repartir", "día libre", "cerrado"],
+  },
+  {
+    text: "Horario del local",
+    section: "horario",
+    terms: ["horario", "atención", "atencion", "días", "dias", "abre", "cierra", "hora", "local"],
+  },
+  {
+    text: "Horario de cada persona que atiende",
+    section: "horario",
+    terms: ["horario", "persona", "profesional", "atiende", "turno", "días", "dias", "trabaja"],
+  },
+  {
+    text: "Feriados del local",
+    section: "horario",
+    terms: ["feriado", "festivo", "no atender", "día libre", "dia libre", "cerrado"],
+  },
+  {
+    text: "Bloqueos de horas",
+    section: "horario",
+    terms: [
+      "bloqueo",
+      "bloquear",
+      "vacaciones",
+      "descanso",
+      "almuerzo",
+      "no disponible",
+      "reservado",
+    ],
+  },
+  {
+    text: "Quién atiende: la clienta elige o la tienda asigna",
+    section: "equipo",
+    terms: [
+      "quién atiende",
+      "quien atiende",
+      "cualquiera",
+      "elige",
+      "asigna",
+      "profesional",
+      "atiende",
+    ],
+  },
+  {
+    text: "Cuándo te pagan: en el local, adelanto o todo antes",
+    section: "pagos",
+    terms: [
+      "cuándo te pagan",
+      "cuando te pagan",
+      "adelanto",
+      "porcentaje",
+      "antes",
+      "local",
+      "cita",
+      "reserva",
+    ],
+  },
+  {
+    text: "Qué vendes: productos o servicios",
+    section: "datos",
+    terms: [
+      "qué vendes",
+      "que vendes",
+      "productos",
+      "servicios",
+      "agenda",
+      "citas",
+      "tipo de tienda",
+    ],
   },
   {
     text: "Cupo por franja de cada repartidor",

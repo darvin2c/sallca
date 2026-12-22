@@ -23,6 +23,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table"
 import {
   ArrowRight,
+  CalendarClock,
   CalendarHeart,
   Check,
   Crown,
@@ -65,6 +66,7 @@ import {
   planTotals,
   RESULT_LABELS,
   scheduleText,
+  sellsServices,
   WEEK_DAYS,
   waitingText,
 } from "./lib/argos"
@@ -96,6 +98,7 @@ const ICONS: Record<ArgosAction, LucideIcon> = {
   wake_up: Sunrise,
   new: Sparkles,
   clearance: Tag,
+  rebook: CalendarClock,
 }
 
 /** Lo que dice el aviso al cambiar el modo de una campaña. */
@@ -1149,7 +1152,7 @@ const NEVER: [string, string][] = [
   ],
 ]
 
-function RulesTab({ view }: { view: ArgosView }) {
+export function RulesTab({ view }: { view: ArgosView }) {
   const { store } = useStoreContext()
   const r = view.rules
   const [editing, setEditing] = useState(false)
@@ -1199,7 +1202,7 @@ function RulesTab({ view }: { view: ArgosView }) {
             subtitle="Lo normal es que Argos se la encargue a Sofi solo, dentro del tope y del horario. «Pedirme permiso» espera tu sí; «Pausar» la detiene."
           >
             <ul className="flex flex-col">
-              {ARGOS_ACTIONS.map((action) => {
+              {view.actions.map((action) => {
                 const state = MODE_STATE[r.modes[action] ?? "auto"]
                 const count = countOf.get(action) ?? 0
                 return (
@@ -1253,6 +1256,14 @@ const TASK_CAMPAIGNS = {
 
 type ModeBadge = { label: string; variant: "success" | "warning" | "secondary" }
 
+type TaskRow = {
+  key: string
+  on: boolean
+  title: string
+  detail: string
+  badge?: ModeBadge | null
+}
+
 /** El modo de una o dos campañas, en una palabra; si van distinto, cada una con el suyo. */
 function modesText(
   actions: readonly ArgosAction[],
@@ -1278,7 +1289,13 @@ function modesText(
  * pago e invitar a volver son campañas, y su línea dice el modo de la campaña (el mismo de «Cómo
  * sale cada campaña»): si se pausa ahí, aquí también. Con Sofi en pausa no sale ninguno.
  */
-function SofiTasksCard({ view, titleOf }: { view: ArgosView; titleOf: Map<ArgosAction, string> }) {
+export function SofiTasksCard({
+  view,
+  titleOf,
+}: {
+  view: ArgosView
+  titleOf: Map<ArgosAction, string>
+}) {
   const { store } = useStoreContext()
   const [editing, setEditing] = useState(false)
   const t = view.sofiTasks
@@ -1286,13 +1303,24 @@ function SofiTasksCard({ view, titleOf }: { view: ArgosView; titleOf: Map<ArgosA
   const comeBack = modesText(TASK_CAMPAIGNS.comeBack, view.rules.modes, titleOf)
   const names = (actions: readonly ArgosAction[]) =>
     actions.map((a) => `«${titleOf.get(a) ?? a}»`).join(" y ")
-  const rows: {
-    key: string
-    on: boolean
-    title: string
-    detail: string
-    badge?: ModeBadge | null
-  }[] = [
+  const services = sellsServices(view.actions)
+  const rebook = modesText(["rebook"], view.rules.modes, titleOf)
+  const serviceRows: TaskRow[] = [
+    {
+      key: "reminders",
+      on: t.reminders,
+      title: "Recordar su cita a la clienta",
+      detail: "24 h y 3 h antes de la hora.",
+    },
+    {
+      key: "rebook",
+      on: rebook.on,
+      title: "Ofrecer otra hora a quien no vino",
+      detail: rebook.text ?? `Es la campaña ${names(["rebook"])}.`,
+      badge: rebook.badge,
+    },
+  ]
+  const productRows: TaskRow[] = [
     {
       key: "thanks",
       on: t.thanks,
@@ -1320,9 +1348,14 @@ function SofiTasksCard({ view, titleOf }: { view: ArgosView; titleOf: Map<ArgosA
       badge: comeBack.badge,
     },
   ]
+  const rows = services ? serviceRows : productRows
   return (
     <Card
-      title="Qué le encarga a Sofi después de una venta"
+      title={
+        services
+          ? "Qué le encarga a Sofi con las citas"
+          : "Qué le encarga a Sofi después de una venta"
+      }
       subtitle="Mensajes que salen solos, una vez cada uno. Sofi los escribe; Argos decide a quién y cuándo."
       action={
         t.canChange ? (
@@ -1375,6 +1408,7 @@ function SofiTasksCard({ view, titleOf }: { view: ArgosView; titleOf: Map<ArgosA
       {editing ? (
         <SofiTasksForm
           view={view}
+          services={services}
           payment={payment.on}
           comeBack={comeBack.on}
           onClose={() => setEditing(false)}
@@ -1387,11 +1421,13 @@ function SofiTasksCard({ view, titleOf }: { view: ArgosView; titleOf: Map<ArgosA
 /** «Cambiar» de «Qué le encarga a Sofi»: manda solo lo que la persona cambió. */
 function SofiTasksForm({
   view,
+  services,
   payment,
   comeBack,
   onClose,
 }: {
   view: ArgosView
+  services: boolean
   payment: boolean
   comeBack: boolean
   onClose: () => void
@@ -1399,9 +1435,11 @@ function SofiTasksForm({
   const { store } = useStoreContext()
   const refresh = useArgosRefresh()
   const queryClient = useQueryClient()
+  // Todo en la forma; lo que esta tienda no muestra no cambia y no se manda.
   const [seen] = useState(() => ({
     thanks: view.sofiTasks.thanks,
     restock: view.sofiTasks.restock,
+    reminders: view.sofiTasks.reminders,
     payment,
     comeBack,
   }))
@@ -1430,33 +1468,46 @@ function SofiTasksForm({
       onClose={onClose}
     >
       <FieldGroup className="gap-4">
-        <form.AppField name="thanks">
-          {() => (
-            <ToggleField
-              label="Agradecer y preguntar si llegó bien"
-              description="Al día siguiente de la entrega."
-            />
-          )}
-        </form.AppField>
-        <form.AppField name="restock">
-          {() => <ToggleField label="Avisar que volvió lo que alguien pidió agotado" />}
-        </form.AppField>
-        <form.AppField name="payment">
-          {() => (
-            <ToggleField
-              label="Recordar el pago a quien no pagó"
-              description="Enciende o pausa la campaña «Carrito sin pagar». Si te pide permiso, lo sigue pidiendo."
-            />
-          )}
-        </form.AppField>
-        <form.AppField name="comeBack">
-          {() => (
-            <ToggleField
-              label="Invitar a volver a quien dejó de comprar"
-              description="Enciende o pausa «Recuperar en riesgo» y «Despertar a las dormidas»."
-            />
-          )}
-        </form.AppField>
+        {services ? (
+          <form.AppField name="reminders">
+            {() => (
+              <ToggleField
+                label="Recordar su cita a la clienta"
+                description="24 h y 3 h antes de la hora."
+              />
+            )}
+          </form.AppField>
+        ) : (
+          <>
+            <form.AppField name="thanks">
+              {() => (
+                <ToggleField
+                  label="Agradecer y preguntar si llegó bien"
+                  description="Al día siguiente de la entrega."
+                />
+              )}
+            </form.AppField>
+            <form.AppField name="restock">
+              {() => <ToggleField label="Avisar que volvió lo que alguien pidió agotado" />}
+            </form.AppField>
+            <form.AppField name="payment">
+              {() => (
+                <ToggleField
+                  label="Recordar el pago a quien no pagó"
+                  description="Enciende o pausa la campaña «Carrito sin pagar». Si te pide permiso, lo sigue pidiendo."
+                />
+              )}
+            </form.AppField>
+            <form.AppField name="comeBack">
+              {() => (
+                <ToggleField
+                  label="Invitar a volver a quien dejó de comprar"
+                  description="Enciende o pausa «Recuperar en riesgo» y «Despertar a las dormidas»."
+                />
+              )}
+            </form.AppField>
+          </>
+        )}
         <p className="text-sm text-muted-foreground">
           {view.sofiTasks.sofiOn
             ? "Sofi está encendida. Si la pausas, ninguno de estos mensajes sale."
@@ -1539,7 +1590,7 @@ function RulesForm({
         },
       })
       // Cada campaña con su modo: solo las que cambiaron, una tras otra.
-      for (const action of ARGOS_ACTIONS) {
+      for (const action of view.actions) {
         const mode = value.modes[action]
         if (mode && mode !== r.modes[action])
           // eslint-disable-next-line no-await-in-loop
@@ -1612,7 +1663,7 @@ function RulesForm({
         </div>
         <fieldset className="flex flex-col gap-4">
           <legend className="mb-2 text-sm font-semibold">Cómo sale cada campaña</legend>
-          {ARGOS_ACTIONS.map((action) => (
+          {view.actions.map((action) => (
             <form.AppField key={action} name={`modes.${action}`}>
               {(field) => (
                 <field.Control label={titleOf.get(action) ?? action}>

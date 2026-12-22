@@ -51,6 +51,7 @@ import {
 import { headlineOf } from "../lib/readiness"
 import { money } from "../lib/store"
 import { Photo } from "../parts"
+import { ServicePage } from "../services"
 import { StoreHeader, useStoreContext } from "../stores"
 import { IaBar, ProductSheetAiProvider, useProductSheetAi } from "./ai"
 import { type Ficha, ProductSheetContext } from "./context"
@@ -235,7 +236,13 @@ function ProductSheetSkeleton() {
   )
 }
 
+/** Una tienda de servicios abre la ficha del servicio (`services.tsx`); la de productos, esta. */
 export function ProductPage() {
+  const { store } = useStoreContext()
+  return store.sells === "services" ? <ServicePage /> : <ProductSheetPage />
+}
+
+function ProductSheetPage() {
   const { store } = useStoreContext()
   const { productId } = useParams({ strict: false }) as { productId: string }
   const queryClient = useQueryClient()

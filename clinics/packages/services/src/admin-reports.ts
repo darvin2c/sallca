@@ -1,4 +1,3 @@
-import { isClinicalProduct, productWords } from "@clinics/clinical"
 import type { Db } from "@clinics/db"
 import {
   SAAS_LOST_REASONS,
@@ -34,6 +33,7 @@ import {
 import { ServiceError } from "./errors.js"
 import { limaDate } from "./peru-business-days.js"
 import { monthWords } from "./report-words.js"
+import { listSaasApps } from "./saas-apps.js"
 import { getCostMarginOverview } from "./saas-cost.js"
 import { moneyText } from "./saas-emails.js"
 
@@ -41,8 +41,7 @@ import { moneyText } from "./saas-emails.js"
  * Reportes del ARM de la administración (solo Administración): el embudo de
  * venta, los ingresos y la previsión. Solo leen y no dejan auditoría.
  *
- * - Las cifras las pone este cálculo, nunca el modelo: Kairós escribe el
- *   resumen de la semana citándolas.
+ * - Las cifras las pone este cálculo, nunca el modelo.
  * - Cada cifra trae `howCalculated`, en palabras, para «Así se calcula».
  * - Con pocos casos (menos de 10) una proporción se dice «n de m», no en %.
  * - Las demos para presentar nunca son clientes ni cuentan (ADR 0096), y los
@@ -221,11 +220,6 @@ const OUTCOME_LABELS: Record<FunnelOutcome, string> = {
   abierta: "Siguen abiertas",
 }
 
-/** «odentIA», «latidIA», «vistIA». */
-function productLabel(product: string): string {
-  return isClinicalProduct(product) ? productWords(product).name : product
-}
-
 function plural(count: number, one: string, many: string): string {
   return `${new Intl.NumberFormat(LOCALE).format(count)} ${count === 1 ? one : many}`
 }
@@ -347,10 +341,10 @@ interface FunnelFactRow {
 }
 
 const COHORT_HOW =
-  "Cada fila es un mes del primer contacto: el día en que la clínica pasó a ser cliente (la solicitud de la web, la cuenta que abrió o el alta a mano). Una clínica que llegó a una etapa más adelante cuenta como que pasó por las anteriores, aunque se las haya saltado (por ejemplo, entró sin presentación)."
+  "Cada fila es un mes del primer contacto: el día en que pasó a ser cliente (la solicitud de la web, la cuenta que abrió o el registro a mano). Quien llegó a una etapa más adelante cuenta como que pasó por las anteriores, aunque se las haya saltado (por ejemplo, entró sin presentación)."
 
 const GROUPS_HOW =
-  "Las clínicas cuyo primer contacto cae en esos meses, por cómo llegaron, por producto y por su responsable de hoy. «Entraron» son las que tienen cuenta o una venta cerrada como «Entró»; «No por ahora» y «Perdidas», las que tienen esa decisión en su última venta cerrada y ninguna abierta; las demás siguen abiertas."
+  "Los clientes cuyo primer contacto cae en esos meses, por cómo llegaron, por app y por su responsable de hoy. «Entraron» son los que tienen cuenta o una venta cerrada como «Entró»; «No por ahora» y «Perdidas», los que tienen esa decisión en su última venta cerrada y ninguna abierta; los demás siguen abiertos."
 
 function reachedLevel(row: FunnelFactRow): number {
   if (row.enteredAt !== null) return 3
@@ -394,7 +388,7 @@ function groupRows(
         conversion: reportRatio(
           outcomes.entro,
           group.rows.length,
-          "De las clínicas de este grupo que llegaron en esos meses, cuántas entraron.",
+          "De los clientes de este grupo que llegaron en esos meses, cuántas entraron.",
         ),
       }
     })
@@ -446,6 +440,7 @@ export async function funnelReport(
       where ${cohortFilter}`,
   )
 
+  const apps = new Map((await listSaasApps(tx)).map((app) => [app.key, app.name]))
   const lostRows = await rowsOf<{ reason: string; count: number }>(
     tx,
     sql`select o.reason, count(*)::int as count
@@ -489,7 +484,7 @@ export async function funnelReport(
 
   const stageHow: Record<FunnelStage, string> = {
     contacto:
-      "Todas las clínicas cuyo primer contacto cae en esos meses, sin las demos ni las archivadas.",
+      "Todos los clientes cuyo primer contacto cae en esos meses, sin las demos ni los archivados.",
     presentacion_hecha:
       "Las que tienen anotada una presentación (una actividad de tipo presentación), o que llegaron más adelante.",
     propuesta:
@@ -505,7 +500,7 @@ export async function funnelReport(
       label: STAGE_LABELS[stage],
       reached: {
         value: count,
-        words: plural(count, "clínica", "clínicas"),
+        words: plural(count, "cliente", "clientes"),
         howCalculated: stageHow[stage],
       },
       fromPrevious:
@@ -542,7 +537,7 @@ export async function funnelReport(
       {
         label: OUTCOME_LABELS[key],
         value: outcomes[key],
-        words: plural(outcomes[key], "clínica", "clínicas"),
+        words: plural(outcomes[key], "cliente", "clientes"),
         howCalculated: outcomeHow[key],
       },
     ]),
@@ -568,13 +563,13 @@ export async function funnelReport(
         : `${monthLabel(first, current.year)} a ${monthLabel(current, current.year)}`,
     clients: {
       value: total,
-      words: plural(total, "clínica", "clínicas"),
+      words: plural(total, "cliente", "clientes"),
       howCalculated: stageHow.contacto,
     },
     conversion: reportRatio(
       outcomes.entro,
       total,
-      "De las clínicas cuyo primer contacto cae en esos meses, cuántas entraron (tienen cuenta o su venta se cerró como «Entró»).",
+      "De los clientes cuyo primer contacto cae en esos meses, cuántos entraron (tienen cuenta o su venta se cerró como «Entró»).",
     ),
     stages,
     outcomes: outcomeFigures,
@@ -596,7 +591,7 @@ export async function funnelReport(
         conversion: reportRatio(
           cohort.outcomes.entro,
           cohort.clients,
-          "De las clínicas de ese mes, cuántas entraron. Un mes reciente todavía tiene ventas abiertas.",
+          "De los clientes de ese mes, cuántos entraron. Un mes reciente todavía tiene ventas abiertas.",
         ),
       }
     }),
@@ -609,7 +604,7 @@ export async function funnelReport(
     byProduct: groupRows(
       facts,
       (row) => row.product,
-      (key) => productLabel(key),
+      (key) => apps.get(key) ?? key,
     ),
     byOwner: groupRows(
       facts,
@@ -622,7 +617,7 @@ export async function funnelReport(
       value: lostTotal,
       words: plural(lostTotal, "venta perdida", "ventas perdidas"),
       howCalculated:
-        "Las ventas cerradas como «Perdido» de las clínicas cuyo primer contacto cae en esos meses, contadas por el motivo que eligió quien la cerró. Una clínica que se perdió dos veces cuenta dos.",
+        "Las ventas cerradas como «Perdido» de los clientes cuyo primer contacto cae en esos meses, contadas por el motivo que eligió quien la cerró. Un cliente que se perdió dos veces cuenta dos.",
     },
   }
 }
@@ -637,7 +632,7 @@ function payingSql(sub: SQL): SQL {
 }
 
 /**
- * Ingresos de Sallca: la cuota mensual de las clínicas que pagan, lo cobrado y
+ * Ingresos de Sallca: la cuota mensual de los clientes que pagan, lo cobrado y
  * confirmado en el mes, las altas y bajas por mes y el costo y el margen
  * (la misma cuenta de «Costo y margen», `getCostMarginOverview`).
  *
@@ -731,21 +726,21 @@ export async function revenueReport(
       (chargedByCurrency.get(clinic.currency) ?? 0) + clinic.chargedCents,
     )
   const marginHow =
-    "Es la misma cuenta de «Costo y margen»: lo facturado sin impuesto en lo que va del mes de cada clínica activa o en gracia, la cuota y lo que pasó del crédito, se haya pagado o no (sin demos, y la prueba no se cobra), frente a lo que nos costó: la IA que reportó cada proveedor, el espacio guardado y una parte estimada del servidor y los gastos fijos, más la IA que regalamos por la Ayuda de cada app (gestorIA) en el mes."
+    "Es la misma cuenta de «Costo y margen»: lo facturado sin impuesto en lo que va del mes de cada cuenta activa o en gracia, la cuota y lo que pasó del crédito, se haya pagado o no (sin demos, y la prueba no se cobra), frente a lo que nos costó: la IA que reportó cada proveedor, el espacio guardado y una parte estimada del servidor y los gastos fijos, más la IA que regalamos por la Ayuda de cada app (gestorIA) en el mes."
 
   return {
     month: monthKey(current),
     monthLabel: label,
     paying: {
       value: paying,
-      words: plural(paying, "clínica paga", "clínicas pagan"),
+      words: plural(paying, "cliente paga", "clientes pagan"),
       howCalculated:
-        "Las clínicas con la suscripción activa o en gracia y al menos un pago confirmado, sin las demos. Una cuenta en prueba o que nunca pagó no cuenta, aunque esté activa.",
+        "Los clientes con la suscripción activa o en gracia y al menos un pago confirmado, sin las demos. Una cuenta en prueba o que nunca pagó no cuenta, aunque esté activa.",
     },
     monthlyFee: moneyFigure(
       new Map(fees.map((row) => [row.currency, Number(row.cents)])),
       "Ninguna paga todavía",
-      "La suma de la cuota del plan de cada clínica que paga, en la moneda del plan. El descuento negociado se aplica al precio de cada acción, no a la cuota, así que no la baja. Lo que pasa del crédito del plan se cobra aparte y no está aquí.",
+      "La suma de la cuota del plan de cada cliente que paga, en la moneda del plan. El descuento negociado se aplica al precio de cada acción, no a la cuota, así que no la baja. Lo que pasa del crédito del plan se cobra aparte y no está aquí.",
     ),
     withDiscount: {
       value: discounted,
@@ -763,11 +758,11 @@ export async function revenueReport(
     },
     movements,
     movementsHowCalculated:
-      "Altas: el mes del primer pago confirmado de cada clínica, que es cuando empieza a pagar. Bajas: las suscripciones canceladas, en el mes de su último cambio. Sin las demos.",
+      "Altas: el mes del primer pago confirmado de cada cliente, que es cuando empieza a pagar. Bajas: las suscripciones canceladas, en el mes de su último cambio. Sin las demos.",
     starts: {
       value: starts,
       words: plural(starts, "alta", "altas"),
-      howCalculated: "Las clínicas cuyo primer pago confirmado cae en esos meses, sin las demos.",
+      howCalculated: "Los clientes cuyo primer pago confirmado cae en esos meses, sin las demos.",
     },
     stops: {
       value: stops,
@@ -880,7 +875,7 @@ export async function forecastReport(
       value: items.length,
       words: plural(items.length, "propuesta vigente", "propuestas vigentes"),
       howCalculated:
-        "Las propuestas enviadas que no se han respondido y cuya vigencia llega a hoy o después, de clínicas que todavía no tienen cuenta y con la venta abierta: la de una venta perdida o en «no por ahora» no cuenta. Si una clínica tiene varias, cuenta solo la última versión.",
+        "Las propuestas enviadas que no se han respondido y cuya vigencia llega a hoy o después, de clientes que todavía no tienen cuenta y con la venta abierta: la de una venta perdida o en «no por ahora» no cuenta. Si un cliente tiene varias, cuenta solo la última versión.",
     },
     total: moneyFigure(
       totals,
@@ -926,18 +921,18 @@ export interface AltaReport {
 
 const ALTA_HOW = {
   entered:
-    "Las clínicas que entraron en esos meses (su venta se cerró como «Entró» o, si no hay, abrieron su cuenta), sin demos ni archivadas.",
+    "Los clientes que entraron en esos meses (su venta se cerró como «Entró» o, si no hay, abrieron su cuenta), sin demos ni archivados.",
   paid: "De las que entraron en esos meses, cuántas tienen confirmado su primer pago. Una con el pago revertido no cuenta.",
   daysToPay:
     "La mediana de días entre que entró y su primer pago confirmado, solo de las que ya pagaron: la mitad tardó menos y la otra mitad más.",
   stalls:
     "De las que entraron en esos meses y todavía no pagaron, el primer paso del alta que les falta. Un paso marcado «No aplica» no cuenta.",
   cohorts:
-    "Cada fila es el mes en que la clínica entró. Un mes reciente todavía tiene altas en curso.",
+    "Cada fila es el mes en que entró. Un mes reciente todavía tiene altas en curso.",
 }
 
 /**
- * El alta de las clínicas que entraron en los últimos `months` meses de Lima: cuántas pagaron,
+ * El alta de los clientes que entraron en los últimos `months` meses de Lima: cuántas pagaron,
  * en cuántos días y en qué paso se quedan las que no. Cada alta sale de `computeOnboarding` (la
  * misma verdad del Embudo y la ficha); «Entró» es `enteredAtSql`, igual que en el embudo de
  * venta. Las canceladas cuentan como que no pagaron.
@@ -1017,7 +1012,7 @@ export async function altaReport(
         : `${monthLabel(first, current.year)} a ${monthLabel(current, current.year)}`,
     entered: {
       value: total,
-      words: plural(total, "clínica", "clínicas"),
+      words: plural(total, "cliente", "clientes"),
       howCalculated: ALTA_HOW.entered,
     },
     paid: reportRatio(paid, total, ALTA_HOW.paid),
@@ -1050,7 +1045,7 @@ export async function altaReport(
         conversion: reportRatio(
           cohort.paid,
           cohort.entered,
-          "De las clínicas que entraron ese mes, cuántas tienen confirmado su primer pago.",
+          "De los clientes que entraron ese mes, cuántos tienen confirmado su primer pago.",
         ),
       }
     }),

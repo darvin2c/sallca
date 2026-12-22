@@ -4,6 +4,7 @@ import {
   type ArgosActionMode,
   type ArgosOffer,
   type CustomerFactSource,
+  type StoreSells,
 } from "@gestoria/db"
 import { type Computed, daysBetween, SENSITIVITY_TEXT } from "../customer-metrics.js"
 import { birthdayText, type ConsentView, type ProfileChannel } from "../customer-profile.js"
@@ -87,6 +88,17 @@ export interface CampaignCart {
   items: string
 }
 
+/** Una cita a la que no vino y todavía no tiene otra hora (`rebook`, solo en servicios). */
+export interface CampaignNoShow {
+  appointmentId: string
+  serviceId: string
+  serviceName: string
+  startsAt: Date
+}
+
+/** Hasta cuántos días después de «No vino» se le ofrece otra hora. */
+export const NO_SHOW_DAYS = 7
+
 export interface CampaignCustomer {
   /** La ficha que se ve (la raíz de su familia). */
   id: string
@@ -113,6 +125,8 @@ export interface CampaignCustomer {
   birthday: { raw: string; source: CustomerFactSource } | null
   purchases: CampaignPurchase[]
   cart: CampaignCart | null
+  /** Su última cita a la que no vino, sin otra hora desde entonces. Solo en tiendas de servicios. */
+  noShow?: CampaignNoShow | null
 }
 
 export interface CampaignVariant {
@@ -189,6 +203,8 @@ export interface CampaignHistory {
 }
 
 export interface PlanInput {
+  /** Qué vende la tienda: sin decir, productos. Define qué campañas tiene (`campaignsOf`). */
+  sells?: StoreSells
   now: Date
   timeZone: string
   /** El día de hoy en la tienda. */
@@ -301,6 +317,7 @@ export const CAMPAIGN_WHO: Record<ArgosAction, string> = {
   wake_up: "Dormidas: más de 90 días sin comprar, y llegó algo en su medida",
   new: "Compra esa categoría y llegó algo nuevo en su medida",
   clearance: "Pide rebaja o compra en liquidación, y empezó una promoción",
+  rebook: "No vino a su cita hace menos de 7 días y no tiene otra hora",
 }
 
 /**
@@ -317,7 +334,21 @@ export const CAMPAIGN_TEMPLATES: Record<ArgosAction, string> = {
   wake_up: "sofi_despertar",
   new: "sofi_nuevo",
   clearance: "sofi_liquidacion",
+  rebook: "sofi_otra_hora",
 }
+
+/**
+ * Las campañas de una tienda: las nueve de siempre si vende productos y solo «Ofrecer otra hora a
+ * quien no vino» si vende servicios. Las demás hablan de envío, de stock o de lo que llegó en su
+ * medida, y no tienen sentido para una cita.
+ */
+export function campaignsOf(sells: StoreSells | undefined): readonly ArgosAction[] {
+  return sells === "services" ? ["rebook"] : ARGOS_ACTIONS.filter((a) => a !== "rebook")
+}
+
+/** Cómo sale cada campaña si la tienda no la cambió: sola, y «rebook» pidiendo permiso. */
+export const defaultModeOf = (action: ArgosAction): ArgosActionMode =>
+  action === "rebook" ? "permission" : "auto"
 
 /** Lo que Sofi no hace en ninguna campaña. */
 export const ALWAYS_DONT = [
@@ -334,7 +365,9 @@ export const ALWAYS_DONT = [
  */
 export function campaignConsentReason(consent: ConsentView, action?: ArgosAction) {
   if (consent === "unsubscribed") return "Pidió que no le escriban"
-  if (consent !== "yes" && action !== "cart") return "No aceptó promociones todavía"
+  // El carrito y la otra hora son avisos de lo suyo (su pedido, su cita): no son una promoción.
+  if (consent !== "yes" && action !== "cart" && action !== "rebook")
+    return "No aceptó promociones todavía"
   return ""
 }
 export function blockOf(c: CampaignCustomer, action?: ArgosAction): string {
@@ -495,6 +528,32 @@ function entryOf(
         deadlineAt: expires,
         dont: ["No sumar productos que no pidió.", "Sin rebaja nueva: es el precio guardado."],
         text: `Hola, ${name}. Tu carrito sigue aquí: ${lower(cart.items)}, ${money(cart.totalCents)}. ¿Te ayudo a terminar?`,
+        writeOn: input.today,
+      }
+    }
+    case "rebook": {
+      const miss = c.noShow
+      if (!miss) return null
+      const days = daysBetween(dayIn(input.timeZone, miss.startsAt), input.today)
+      if (days < 0 || days > NO_SHOW_DAYS) return null
+      // Al precio de hoy del servicio, sin descuento: la oferta es una hora, no un precio.
+      const price = byId.get(miss.serviceId)?.variants[0]?.autoCents
+      const service = lower(miss.serviceName)
+      return {
+        ref: miss.appointmentId,
+        reason: `no vino a su cita de ${service} hace ${plural(days, "día", "días")} y no tiene otra hora`,
+        offer: {
+          text: `Buscarle otra hora para ${service}${price === undefined ? "" : `, al precio de hoy (${money(price)})`}. Sin descuento.`,
+          productId: miss.serviceId,
+          ...(price === undefined ? {} : { priceCents: price, floorCents: price }),
+        },
+        deadlineAt: weekDeadline(input),
+        dont: [
+          "Solo ofrecer horas que ves libres: nunca una de memoria.",
+          "No reprocharle que no vino ni pedirle explicaciones.",
+          "Sin descuento: va al precio de hoy.",
+        ],
+        text: `Hola, ${name}. No pudimos atenderte en tu cita de ${service}. ¿Quieres que te busque otra hora?`,
         writeOn: input.today,
       }
     }
@@ -775,8 +834,8 @@ export function planCampaigns(input: PlanInput): CampaignPlan {
     ]),
   )
   const campaigns: PlanCampaign[] = []
-  for (const action of ARGOS_ACTIONS) {
-    const mode = rules.modes[action] ?? "auto"
+  for (const action of campaignsOf(input.sells)) {
+    const mode = rules.modes[action] ?? defaultModeOf(action)
     const title = campaignTitle(action, input.measureLabel)
     const campaign: PlanCampaign = {
       action,
@@ -899,6 +958,13 @@ export const DEFAULT_RULES: Omit<CampaignRules, "modes"> = {
   days: [1, 2, 3, 4, 5, 6],
 }
 
-/** Todas en «Sale solo»: lo que no tiene fila en `argos_action_setting`. */
+/** Todas en «Sale solo»: lo de siempre en una tienda de productos. */
 export const allAutonomous = (): Record<ArgosAction, ArgosActionMode> =>
   Object.fromEntries(ARGOS_ACTIONS.map((a) => [a, "auto"])) as Record<ArgosAction, ArgosActionMode>
+
+/** Lo que no tiene fila en `argos_action_setting`: cada campaña en su modo de siempre (`defaultModeOf`). */
+export const defaultModes = (): Record<ArgosAction, ArgosActionMode> =>
+  Object.fromEntries(ARGOS_ACTIONS.map((a) => [a, defaultModeOf(a)])) as Record<
+    ArgosAction,
+    ArgosActionMode
+  >

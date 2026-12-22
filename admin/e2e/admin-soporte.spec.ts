@@ -4,6 +4,7 @@ import { adminSessionVerification, adminStaff, twoFactor } from "@clinics/db/sch
 import { supportCase, supportMessage } from "@clinics/db/schema/admin-support"
 import { session } from "@clinics/db/schema/auth"
 import { and, desc, eq } from "drizzle-orm"
+import { surface } from "../../clinics/e2e/admin"
 import { hostUrl } from "../../clinics/e2e/env"
 import { expect, test } from "../../clinics/e2e/fixtures"
 import { gotoHydrated } from "../../clinics/e2e/hydration"
@@ -38,7 +39,7 @@ async function asAdminStaff(db: Db, userId: string) {
   })
 }
 
-/** Un caso abierto por la propietaria de la clínica, con su primera pregunta en el hilo. */
+/** Un caso abierto por la propietaria de la clínica: su pregunta encabeza la conversación. */
 async function openCase(db: Db, organizationId: string, userId: string, question: string) {
   const [row] = await db
     .insert(supportCase)
@@ -52,13 +53,6 @@ async function openCase(db: Db, organizationId: string, userId: string, question
       openedBy: userId,
     })
     .returning({ id: supportCase.id })
-  await db.insert(supportMessage).values({
-    caseId: row!.id,
-    organizationId,
-    authorKind: "cliente",
-    authorUserId: userId,
-    body: question,
-  })
   return row!.id
 }
 
@@ -87,31 +81,38 @@ test("soporte: responder, nota, pedir acceso y responder a varios, sin cruzar ca
   await page.setViewportSize({ width: 1366, height: 860 })
   await gotoHydrated(page, hostUrl("admin", "/support"))
 
-  const reply = page.getByLabel("Responder a la clínica")
-  const note = page.getByLabel("Nota interna (la clínica no la ve)")
-  const open = async (question: string) => {
-    await page.getByRole("button", { name: `Abrir caso de ${org.name}: ${question}` }).click()
-    await expect(page.getByRole("heading", { name: `«${question}»` })).toBeVisible()
+  const drawer = surface(page, org.name)
+  const reply = drawer.getByRole("textbox", { name: "Respuesta" })
+  const note = drawer.getByRole("textbox", { name: "Nota interna" })
+  const writing = (what: "Responder" | "Nota interna") =>
+    drawer.getByRole("group", { name: "Qué escribes" }).getByRole("button", { name: what }).click()
+  /** Un caso está en su grupo, y el grupo lo dice el servidor según quién habló último. */
+  const open = async (question: string, group: "Te toca" | "Espera al cliente" = "Te toca") => {
+    await page.getByRole("tab", { name: new RegExp(`^${group}`) }).click()
+    await page.getByRole("listitem").filter({ hasText: question }).getByRole("button").click()
+    await expect(drawer.getByText(question)).toBeVisible()
     await expect(reply).toBeVisible()
   }
 
-  // --- Sin texto, «Enviar respuesta» y «Guardar nota» dicen qué falta, en su campo ---------
+  // --- Sin texto, «Enviar» y «Guardar nota» dicen qué falta, en su campo --------------------
   await open(questionA)
-  await page.getByRole("button", { name: "Enviar respuesta" }).click()
-  await expect(page.getByText("Escribe la respuesta")).toBeVisible()
-  await page.getByRole("button", { name: "Guardar nota" }).click()
-  await expect(page.getByText("Escribe la nota")).toBeVisible()
+  await drawer.getByRole("button", { name: "Enviar", exact: true }).click()
+  await expect(drawer.getByText("Escribe la respuesta")).toBeVisible()
+  await writing("Nota interna")
+  await drawer.getByRole("button", { name: "Guardar nota" }).click()
+  await expect(drawer.getByText("Escribe la nota")).toBeVisible()
   expect(await messagesOf(fixtureDb, caseA)).toHaveLength(0)
 
-  // --- Cada caso conserva su borrador al cambiar de ficha ----------------------------------
-  await reply.fill(`Borrador de respuesta A ${tag}`)
+  // --- Cada caso conserva lo escrito al cambiar de ficha, la respuesta y la nota -----------
   await note.fill(`Borrador de nota A ${tag}`)
+  await writing("Responder")
+  await reply.fill(`Borrador de respuesta A ${tag}`)
   await open(questionB)
   await expect(reply).toHaveValue("")
-  await expect(note).toHaveValue("")
   await reply.fill(`Borrador de respuesta B ${tag}`)
   await open(questionA)
   await expect(reply).toHaveValue(`Borrador de respuesta A ${tag}`)
+  await writing("Nota interna")
   await expect(note).toHaveValue(`Borrador de nota A ${tag}`)
   await open(questionB)
   await expect(reply).toHaveValue(`Borrador de respuesta B ${tag}`)
@@ -119,25 +120,27 @@ test("soporte: responder, nota, pedir acceso y responder a varios, sin cruzar ca
   expect(await messagesOf(fixtureDb, caseA)).toHaveLength(0)
   expect(await messagesOf(fixtureDb, caseB)).toHaveLength(0)
 
-  // --- Responder en A: sale solo en A, una sola vez, y el borrador de B sigue --------------
+  // --- Responder en A: sale solo en A, una sola vez, y lo escrito en B sigue ---------------
   await open(questionA)
-  await page.getByRole("button", { name: "Enviar respuesta" }).click()
+  await drawer.getByRole("button", { name: "Enviar", exact: true }).click()
   await expect(reply).toHaveValue("")
-  await expect(page.getByText(`Borrador de respuesta A ${tag}`)).toBeVisible()
+  await expect(drawer.getByText(`Borrador de respuesta A ${tag}`)).toBeVisible()
   expect(await messagesOf(fixtureDb, caseA)).toEqual([
     { body: `Borrador de respuesta A ${tag}`, isInternal: false, authorKind: "staff" },
   ])
   expect(await messagesOf(fixtureDb, caseB)).toHaveLength(0)
-  // La nota sin enviar sigue en su campo.
-  await expect(note).toHaveValue(`Borrador de nota A ${tag}`)
   await open(questionB)
   await expect(reply).toHaveValue(`Borrador de respuesta B ${tag}`)
 
   // --- Nota interna en A: la clínica no la ve, queda marcada como interna ------------------
-  await open(questionA)
-  await page.getByRole("button", { name: "Guardar nota" }).click()
+  await open(questionA, "Espera al cliente")
+  await writing("Nota interna")
+  await expect(note).toHaveValue(`Borrador de nota A ${tag}`)
+  await drawer.getByRole("button", { name: "Guardar nota" }).click()
   await expect(note).toHaveValue("")
-  await expect(page.getByText("Nota interna (solo equipo)")).toBeVisible()
+  await expect(drawer.getByRole("list", { name: "La conversación" })).toContainText(
+    `Borrador de nota A ${tag}`,
+  )
   const sentA = await messagesOf(fixtureDb, caseA)
   expect(sentA.filter((row) => row.isInternal)).toEqual([
     { body: `Borrador de nota A ${tag}`, isInternal: true, authorKind: "staff" },
@@ -149,8 +152,12 @@ test("soporte: responder, nota, pedir acceso y responder a varios, sin cruzar ca
   const role = asking.getByRole("combobox", { name: "¿Con qué rol necesitas mirar?" })
   const minutes = asking.getByRole("combobox", { name: "¿Por cuánto tiempo?" })
   const preview = asking.locator("blockquote")
+  const askAccess = async () => {
+    await drawer.getByRole("button", { name: "Datos y acceso" }).click()
+    await drawer.getByRole("button", { name: "Pedir permiso" }).click()
+  }
   await open(questionB)
-  await page.getByRole("button", { name: "Pedir acceso para mirar…" }).click()
+  await askAccess()
   await expect(asking).toBeVisible()
   await expect(role).toContainText("Solo la configuración")
   await expect(minutes).toContainText("30 minutos")
@@ -173,14 +180,14 @@ test("soporte: responder, nota, pedir acceso y responder a varios, sin cruzar ca
   expect(untouched?.at).toBeNull()
 
   // En otro caso, el diálogo arranca con lo de siempre y eso es lo que se manda.
-  await open(questionA)
-  await page.getByRole("button", { name: "Pedir acceso para mirar…" }).click()
+  await open(questionA, "Espera al cliente")
+  await askAccess()
   await expect(asking).toBeVisible()
   await expect(role).toContainText("Solo la configuración")
   await expect(minutes).toContainText("30 minutos")
   await asking.getByRole("button", { name: "Pedir acceso" }).click()
   await expect(asking).toHaveCount(0)
-  await expect(page.getByText("Pediste el acceso: el caso espera a la clínica")).toBeVisible()
+  await expect(page.getByText("Pedido: el caso espera al cliente")).toBeVisible()
   const [askedA] = await fixtureDb
     .select({
       role: supportCase.accessRequestedRole,
@@ -199,7 +206,7 @@ test("soporte: responder, nota, pedir acceso y responder a varios, sin cruzar ca
 
   // En B, con rol y minutos elegidos: se manda lo elegido.
   await open(questionB)
-  await page.getByRole("button", { name: "Pedir acceso para mirar…" }).click()
+  await askAccess()
   await role.click()
   await page.getByRole("option").nth(1).click()
   await minutes.click()
@@ -222,16 +229,17 @@ test("soporte: responder, nota, pedir acceso y responder a varios, sin cruzar ca
   ).toHaveLength(1)
 
   // --- Responder a varios: un mensaje por caso, el mismo texto -----------------------------
-  const rowOf = (question: string) =>
-    page.getByRole("listitem").filter({ hasText: question }).filter({ hasText: "Abrir caso" })
-  await rowOf(questionA).getByLabel("Elegir para responder a varios").check()
-  await rowOf(questionB).getByLabel("Elegir para responder a varios").check()
-  const many = page.getByRole("region", { name: "Responder a varios casos" })
+  await page.getByRole("tab", { name: /^Espera al cliente/ }).click()
+  await page.getByRole("button", { name: "Responder a varios" }).click()
+  for (const question of [questionA, questionB])
+    await page.getByRole("checkbox", { name: `Elegir a ${org.name}: ${question}` }).check()
+  await page.getByRole("button", { name: "Escribir la respuesta" }).click()
+  const many = surface(page, "Responder a varios")
   await expect(many).toBeVisible()
-  await many.getByRole("button", { name: "Confirmar y enviar a estas organizaciones" }).click()
+  await many.getByRole("button", { name: "Enviar a 2" }).click()
   await expect(many.getByText("Escribe la respuesta")).toBeVisible()
-  await many.getByLabel("Respuesta común").fill(`Ya lo estamos viendo ${tag}`)
-  await many.getByRole("button", { name: "Confirmar y enviar a estas organizaciones" }).click()
+  await many.getByRole("textbox", { name: "Respuesta" }).fill(`Ya lo estamos viendo ${tag}`)
+  await many.getByRole("button", { name: "Enviar a 2" }).click()
   await expect(many).toHaveCount(0)
   for (const id of [caseA, caseB]) {
     const rows = (await messagesOf(fixtureDb, id)).filter(

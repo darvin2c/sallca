@@ -35,7 +35,6 @@ test("ARM: cliente a mano, anotar con Kairós, tarea, propuesta por el WhatsApp 
   const clinic = `Clínica Arm ${tag}`
   const person = `Luis Ramos ${tag}`
   const phone = `9${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`
-  const email = `arm-${tag}@test.dev`
   // Un plan de odentIA propio del caso para armar la propuesta (no el de lista: ese es de todos).
   const planName = `Plan ARM ${tag}`
   await fixtureDb.insert(saasPlan).values({
@@ -58,17 +57,11 @@ test("ARM: cliente a mano, anotar con Kairós, tarea, propuesta por el WhatsApp 
   await expect(page.getByRole("heading", { level: 1, name: "Clientes" })).toBeVisible()
   await page.getByRole("button", { name: "Nuevo cliente" }).first().click()
   const create = surface(page, "Nuevo cliente")
-  await create.getByLabel("Clínica", { exact: true }).fill(clinic)
-  // Nace en odentIA; el producto se elige con botones.
-  await expect(create.getByRole("button", { name: /odentIA/ })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  )
-  await create.getByLabel("Persona", { exact: true }).fill(person)
-  await create.getByLabel("Celular (WhatsApp)").pressSequentially(phone)
-  await create.getByLabel("Correo", { exact: true }).fill(email)
-  await create.getByLabel("Cómo llegó").click()
-  await page.getByRole("option", { name: "Evento" }).click()
+  await create.getByLabel("Nombre del negocio").fill(clinic)
+  // La app no se supone: se elige.
+  await create.getByRole("button", { name: "odentIA", exact: true }).click()
+  await create.getByLabel("Con quién hablas").fill(person)
+  await create.getByLabel("WhatsApp o correo").fill(phone)
   await shot("nuevo-cliente")
   await create.getByRole("button", { name: "Guardar cliente" }).click()
   await expect(page.getByText(`${clinic} quedó como cliente`)).toBeVisible()

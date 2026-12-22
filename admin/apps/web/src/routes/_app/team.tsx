@@ -1,27 +1,33 @@
-import { Badge, Button, FieldGroup, toast } from "@shared/ui"
+/**
+ * Equipo (ADR 0264): cada persona con su rol y cuándo presenta; al lado, su horario, su sala, su
+ * correo y su acceso. Lo que le quita o le cambia el acceso a alguien se confirma y queda auditado.
+ */
+import { Button, FieldGroup, toast } from "@shared/ui"
 import {
   ConfirmDialog,
-  EmptyState,
+  DetailDrawer,
+  DetailField,
+  DetailList,
   ErrorState,
   FormDrawer,
   PageHeader,
+  PageNotice,
   PageShell,
   SkeletonRegion,
   submitErrorMessage,
-  submitForm,
   useAppForm,
-  useFormSubmit,
-  useFormSubmitError,
   useFormSurface,
 } from "@shared/ui-patterns"
-import { useStore } from "@tanstack/react-form"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Plus } from "lucide-react"
 import { useState } from "react"
 import { z } from "zod"
-import { TeamPageSkeleton, TeamSkeleton } from "../../components/skeletons/team"
-import { StaffMailButton, StaffMailDrawer, StaffMailLine } from "../../components/staff-mail"
+import { ReasonDialog } from "../../components/reason-dialog"
+import { ListRow, RowList } from "../../components/row-list"
+import { HomeSkeleton } from "../../components/skeletons/home"
+import { TeamPageSkeleton } from "../../components/skeletons/team"
+import { StaffMailDrawer, StaffMailLine } from "../../components/staff-mail"
 import {
   StaffScheduleDrawer,
   StaffScheduleLine,
@@ -74,11 +80,6 @@ function inviteLinkOf(token: string): string {
   return `${window.location.origin}/security?invitation=${encodeURIComponent(token)}`
 }
 
-/** El motivo que queda auditado: los mismos límites que la ruta. */
-const reasonSchema = z.object({
-  reason: z.string().trim().min(8, "Escribe al menos 8 caracteres").max(280, "Escribe como mucho 280 caracteres"),
-})
-
 function TeamPage() {
   // Soporte solo ve y cambia lo suyo: su horario, su sala y sus ausencias.
   return useIsAdmin() ? <ManagerTeamPage /> : <MySchedulePage />
@@ -91,34 +92,27 @@ function MySchedulePage() {
   const [open, setOpen] = useState(false)
   return (
     <PageShell className="flex flex-col gap-6">
-      <PageHeader
-        title="Equipo"
-        subtitle="Tu horario para presentaciones, tu sala y tus ausencias"
-      />
-      <section aria-labelledby="mis-presentaciones" className="flex flex-col gap-3">
-        <h2 id="mis-presentaciones" className="text-lg font-semibold">
-          Tus presentaciones
-        </h2>
-        {mine.isError ? (
-          <ErrorState message={submitErrorMessage(mine.error)} onRetry={() => void mine.refetch()} />
-        ) : (
-          <div className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2">
-            <div className="min-w-0 flex-1 basis-48">
-              <p className="truncate font-medium">{mine.data?.name ?? "Tú"}</p>
-              <StaffScheduleLine userId={myUserId} />
-            </div>
-            <Button variant="outline" onClick={() => setOpen(true)}>
-              Horario y sala
-            </Button>
-          </div>
-        )}
-      </section>
+      <PageHeader title="Equipo" />
+      {mine.isPending ? (
+        <SkeletonRegion message="Cargando tu horario…">
+          <HomeSkeleton rows={1} />
+        </SkeletonRegion>
+      ) : mine.isError ? (
+        <ErrorState error={mine.error} onRetry={() => void mine.refetch()} />
+      ) : (
+        <RowList>
+          <ListRow
+            title={mine.data.name || "Tú"}
+            line={<StaffScheduleLine userId={myUserId} />}
+            onOpen={() => setOpen(true)}
+          />
+        </RowList>
+      )}
       {open ? (
         <StaffScheduleDrawer
           userId={myUserId}
           name={mine.data?.name ?? ""}
           self
-          isAdmin={false}
           onClose={() => setOpen(false)}
         />
       ) : null}
@@ -126,179 +120,120 @@ function MySchedulePage() {
   )
 }
 
+const ROLE_WORDS = { admin: "Administración", support: "Soporte" } as const
+
+/** Lo que se confirma sobre alguien del equipo, con lo que pasa y si pide un motivo auditado. */
+type Change =
+  | { kind: "role"; row: StaffRow }
+  | { kind: "deactivate"; row: StaffRow }
+  | { kind: "reactivate"; row: StaffRow }
+  | { kind: "reset"; row: StaffRow }
+  | { kind: "resend"; invitation: InvitationRow }
+  | { kind: "revoke"; invitation: InvitationRow }
+
+const otherRole = (row: StaffRow) => (row.role === "admin" ? "support" : "admin")
+
+function wordsOf(change: Change): { title: string; what: string; confirm: string; reason: boolean } {
+  switch (change.kind) {
+    case "role":
+      return {
+        title: change.row.role === "admin" ? "Pasar a Soporte" : "Hacer administrador",
+        what: `${change.row.email} pasa a ${ROLE_WORDS[otherRole(change.row)]}.`,
+        confirm: "Cambiar",
+        reason: false,
+      }
+    case "deactivate":
+      return {
+        title: "Desactivar",
+        what: `${change.row.email} deja de entrar y se cierran sus sesiones.`,
+        confirm: "Desactivar",
+        reason: true,
+      }
+    case "reactivate":
+      return {
+        title: "Reactivar",
+        what: `${change.row.email} vuelve a entrar con su mismo rol.`,
+        confirm: "Reactivar",
+        reason: true,
+      }
+    case "reset":
+      return {
+        title: "Restablecer su acceso en dos pasos",
+        what: `${change.row.email} tendrá que activarlo de nuevo. Antes, confirma por otro medio que es esa persona.`,
+        confirm: "Restablecer",
+        reason: true,
+      }
+    case "resend":
+      return {
+        title: "Reenviar la invitación",
+        what: `La anterior deja de servir y sale una nueva para ${change.invitation.email}.`,
+        confirm: "Reenviar",
+        reason: true,
+      }
+    case "revoke":
+      return {
+        title: "Quitar la invitación",
+        what: `El enlace que recibió ${change.invitation.email} deja de servir.`,
+        confirm: "Quitar",
+        reason: false,
+      }
+  }
+}
+
+function send(change: Change, reason: string): Promise<unknown> {
+  const post = (path: string, body: object = {}) =>
+    api(`/api/admin/access/team/${path}`, { method: "POST", body: JSON.stringify(body) })
+  switch (change.kind) {
+    case "role":
+      return post(`${change.row.userId}/role`, { role: otherRole(change.row) })
+    case "deactivate":
+    case "reactivate":
+      return post(`${change.row.userId}/active`, { active: change.kind === "reactivate", reason })
+    case "reset":
+      return post(`${change.row.userId}/factor-reset`, { reason })
+    case "resend":
+      return post(`invitations/${change.invitation.id}/resend`, { reason })
+    case "revoke":
+      return post(`invitations/${change.invitation.id}/revoke`)
+  }
+}
+
 function ManagerTeamPage() {
   const queryClient = useQueryClient()
+  const myUserId = useAdminUserId()
   const team = useQuery({
     queryKey: ["admin-team"],
     queryFn: () => api<TeamData>("/api/admin/access/team"),
   })
-  const isManager = true
-  const myUserId = useAdminUserId()
   const [inviteOpen, setInviteOpen] = useState(false)
   const [inviteLink, setInviteLink] = useState<string | null>(null)
-  const [reactivate, setReactivate] = useState<StaffRow | null>(null)
-  const [mailOf, setMailOf] = useState<StaffRow | null>(null)
-  const [scheduleOf, setScheduleOf] = useState<StaffRow | null>(null)
-  const [confirm, setConfirm] = useState<
-    | { kind: "role"; row: StaffRow; role: "admin" | "support" }
-    | { kind: "deactivate"; row: StaffRow }
-    | { kind: "reset"; row: StaffRow }
-    | { kind: "revoke-invitation"; invitation: InvitationRow }
-    | { kind: "resend"; invitation: InvitationRow }
-    | null
-  >(null)
-
-  const refresh = () => {
-    setConfirm(null)
-    setReactivate(null)
-    void queryClient.invalidateQueries({ queryKey: ["admin-team"] })
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [step, setStep] = useState<"ver" | "correo" | "horario">("ver")
+  const [change, setChange] = useState<Change | null>(null)
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["admin-team"] })
+  const invited = (result: InviteResult, again: string) => {
+    setInviteLink(inviteLinkOf(result.token))
+    toast.success(
+      result.delivery === "sent"
+        ? again
+        : "No pudimos confirmar el envío: comparte tú el enlace",
+    )
   }
-
-  const invite = useMutation({
-    mutationFn: (input: { email: string; role: "admin" | "support" }) =>
-      api<InviteResult>(`/api/admin/access/team/invite`, {
-        method: "POST",
-        body: JSON.stringify(input),
-      }),
-    onSuccess: (data) => {
-      setInviteLink(inviteLinkOf(data.token))
-      if (data.delivery === "sent")
-        toast.success("Invitación enviada por correo; aquí tienes el enlace también")
-      else toast.success("No pudimos confirmar el envío: comparte el enlace manualmente")
-      refresh()
-    },
-  })
-  const inviteForm = useAppForm({
-    defaultValues: { email: "", role: "support" as "admin" | "support" },
-    validators: {
-      onSubmit: z.object({
-        email: z.string().trim().email("Correo inválido").max(160, "Escribe como mucho 160 caracteres"),
-        role: z.enum(["admin", "support"]),
-      }),
-    },
-    onSubmit: async ({ value, formApi }) => {
-      await invite.mutateAsync({ email: value.email.trim(), role: value.role })
-      // El cajón sigue abierto para invitar a otro con el mismo rol.
-      formApi.reset({ email: "", role: value.role })
-    },
-  })
-  const inviteSurface = useFormSurface(inviteForm)
-
-  const apply = useMutation({
-    mutationFn: async (reason: string) => {
-      if (!confirm) return { ok: true as const }
-      if (confirm.kind === "role") {
-        return api<{ ok: true }>(`/api/admin/access/team/${confirm.row.userId}/role`, {
-          method: "POST",
-          body: JSON.stringify({ role: confirm.role }),
-        })
-      }
-      if (confirm.kind === "deactivate") {
-        return api<{ ok: true }>(`/api/admin/access/team/${confirm.row.userId}/active`, {
-          method: "POST",
-          body: JSON.stringify({ active: false, reason }),
-        })
-      }
-      if (confirm.kind === "reset") {
-        return api<{ ok: true }>(`/api/admin/access/team/${confirm.row.userId}/factor-reset`, {
-          method: "POST",
-          body: JSON.stringify({ reason }),
-        })
-      }
-      if (confirm.kind === "resend") {
-        return api<InviteResult>(
-          `/api/admin/access/team/invitations/${confirm.invitation.id}/resend`,
-          {
-            method: "POST",
-            body: JSON.stringify({ reason }),
-          },
-        )
-      }
-      return api<{ ok: true }>(
-        `/api/admin/access/team/invitations/${confirm.invitation.id}/revoke`,
-        { method: "POST" },
-      )
-    },
-    onSuccess: (data) => {
-      if (confirm?.kind === "resend") {
-        const delivery =
-          typeof data === "object" &&
-          data !== null &&
-          "delivery" in data &&
-          data.delivery === "sent"
-            ? "sent"
-            : "uncertain"
-        const token =
-          typeof data === "object" &&
-          data !== null &&
-          "token" in data &&
-          typeof data.token === "string"
-            ? data.token
-            : ""
-        setInviteLink(inviteLinkOf(token))
-        if (delivery === "sent")
-          toast.success("Invitación reenviada por correo; aquí tienes el enlace también")
-        else toast.success("No pudimos confirmar el envío: comparte el enlace manualmente")
-      } else toast.success("Listo")
-      refresh()
-    },
-  })
-
-  // Desactivar, resetear y reenviar piden motivo; cambiar rol y revocar solo confirman.
-  const needsReason = confirm?.kind === "deactivate" || confirm?.kind === "reset" || confirm?.kind === "resend"
-  const reasonForm = useAppForm({
-    defaultValues: { reason: "" },
-    validators: { onSubmit: reasonSchema },
-    onSubmit: async ({ value, formApi }) => {
-      await apply.mutateAsync(value.reason.trim())
-      formApi.reset()
-    },
-  })
-  const reasonError = useFormSubmitError(reasonForm)
-  const reasonPending = useStore(reasonForm.store, (state) => state.isSubmitting)
-  const closeConfirm = () => {
-    reasonForm.reset()
-    apply.reset()
-    setConfirm(null)
+  const open = team.data?.staff.find((row) => row.userId === openId)
+  const close = () => {
+    setOpenId(null)
+    setStep("ver")
   }
-
-  const setActive = useMutation({
-    mutationFn: (input: { userId: string; active: boolean; reason: string }) =>
-      api<{ ok: true }>(`/api/admin/access/team/${input.userId}/active`, {
-        method: "POST",
-        body: JSON.stringify({ active: input.active, reason: input.reason }),
-      }),
-    onSuccess: () => {
-      toast.success("Integrante reactivado")
-      refresh()
-    },
-  })
-  const reactivateForm = useAppForm({
-    defaultValues: { reason: "" },
-    validators: { onSubmit: reasonSchema },
-    onSubmit: async ({ value, formApi }) => {
-      if (!reactivate) return
-      await setActive.mutateAsync({ userId: reactivate.userId, active: true, reason: value.reason.trim() })
-      formApi.reset()
-    },
-  })
-  const onReactivateSubmit = useFormSubmit(reactivateForm)
-  const reactivateError = useFormSubmitError(reactivateForm)
-  const reactivatePending = useStore(reactivateForm.store, (state) => state.isSubmitting)
-
 
   return (
     <PageShell className="flex flex-col gap-6">
       <PageHeader
         title="Equipo"
-        subtitle="Personal interno: invitaciones, roles, y el horario y la sala de cada uno para presentar"
-        primary={
-          isManager ? { label: "Invitar", icon: <Plus aria-hidden />, onClick: () => setInviteOpen(true) } : undefined
-        }
+        primary={{ label: "Invitar", icon: <Plus aria-hidden />, onClick: () => setInviteOpen(true) }}
       />
       {team.isPending ? (
         <SkeletonRegion message="Cargando equipo…">
-          <TeamSkeleton />
+          <HomeSkeleton rows={3} />
         </SkeletonRegion>
       ) : team.isError ? (
         <ErrorState
@@ -312,273 +247,319 @@ function ManagerTeamPage() {
             : {})}
         />
       ) : (
-        <div className="flex flex-col gap-8">
-          {inviteLink ? (
-            <p role="alert" className="rounded-md border px-3 py-2 text-sm">
-              Comparte este enlace una sola vez por canal interno seguro:{" "}
-              <code className="break-all">{inviteLink}</code>{" "}
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  void navigator.clipboard.writeText(inviteLink).then(
-                    () => toast.success("Enlace copiado"),
-                    () => toast.error("No se pudo copiar"),
-                  )
-                }}
-              >
-                Copiar
-              </Button>{" "}
-              <Button variant="ghost" onClick={() => setInviteLink(null)}>
-                Ocultar
-              </Button>
-            </p>
-          ) : null}
-          <section aria-label="Personal" className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">Personal</h2>
-            {team.data.staff.length === 0 ? (
-              <EmptyState title="Sin personal" description="Invita al primer miembro del equipo." />
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {team.data.staff.map((row) => (
-                  <li
-                    key={row.userId}
-                    className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2"
-                  >
-                    <div className="min-w-0 flex-1 basis-48">
-                      <p className="truncate font-medium">{row.name || row.email}</p>
-                      <p className="truncate text-xs text-muted-foreground">{row.email}</p>
-                      <StaffMailLine row={row} />
-                      {row.active ? <StaffScheduleLine userId={row.userId} /> : null}
-                    </div>
-                    <Badge>{row.role === "admin" ? "Administración" : "Soporte"}</Badge>
-                    {row.active ? null : <Badge>Desactivado</Badge>}
-                    {isManager ? <StaffMailButton onClick={() => setMailOf(row)} /> : null}
-                    {row.active ? (
-                      <Button variant="ghost" onClick={() => setScheduleOf(row)}>
-                        Horario y sala
-                      </Button>
-                    ) : null}
-                    {isManager && row.userId !== myUserId ? (
-                      reactivate?.userId === row.userId ? (
-                        <form
-                          noValidate
-                          className="flex w-full flex-wrap items-end gap-2"
-                          onSubmit={onReactivateSubmit}
-                        >
-                          <reactivateForm.AppField name="reason">
-                            {(field) => (
-                              <field.TextField
-                                id="reactivate-reason"
-                                label="Motivo de reactivación"
-                                description="Mínimo 8 caracteres"
-                                placeholder="Motivo (queda auditado)"
-                                maxLength={280}
-                                className="min-w-48 flex-1"
-                              />
-                            )}
-                          </reactivateForm.AppField>
-                          <Button type="submit" disabled={reactivatePending}>
-                            {reactivatePending ? "Reactivando…" : "Confirmar"}
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => {
-                              reactivateForm.reset()
-                              setReactivate(null)
-                            }}
-                          >
-                            Cancelar
-                          </Button>
-                          {reactivateError ? (
-                            <p role="alert" className="w-full text-sm text-destructive">
-                              {reactivateError}
-                            </p>
-                          ) : null}
-                        </form>
-                      ) : (
-                        <div className="flex flex-wrap gap-1">
-                          <Button
-                            variant="ghost"
-                            onClick={() =>
-                              setConfirm({
-                                kind: "role",
-                                row,
-                                role: row.role === "admin" ? "support" : "admin",
-                              })
-                            }
-                          >
-                            {row.role === "admin" ? "Pasar a soporte" : "Hacer admin"}
-                          </Button>
-                          {row.active ? (
-                            <Button
-                              variant="ghost"
-                              onClick={() => setConfirm({ kind: "deactivate", row })}
-                            >
-                              Desactivar
-                            </Button>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              onClick={() => {
-                                reactivateForm.reset()
-                                setReactivate(row)
-                              }}
-                            >
-                              Reactivar
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            onClick={() => setConfirm({ kind: "reset", row })}
-                          >
-                            Resetear factor
-                          </Button>
-                        </div>
-                      )
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <section aria-label="Invitaciones" className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">Invitaciones pendientes</h2>
-            {team.data.invitations.length === 0 ? (
-              <EmptyState
-                title="Sin invitaciones"
-                description="Las invitaciones caducan a los 7 días."
-              />
-            ) : (
-              <ul className="flex flex-col gap-2">
+        <>
+          {inviteLink ? <InviteLink link={inviteLink} onClose={() => setInviteLink(null)} /> : null}
+          <RowList label="Personal">
+            {[...team.data.staff]
+              .sort((a, b) => Number(b.active) - Number(a.active))
+              .map((row) => (
+                <ListRow
+                  key={row.userId}
+                  title={row.name || row.email}
+                  line={
+                    <>
+                      {ROLE_WORDS[row.role]}
+                      {row.active ? <StaffScheduleLine userId={row.userId} /> : " · Desactivado"}
+                    </>
+                  }
+                  selected={row.userId === openId}
+                  onOpen={() => {
+                    setStep("ver")
+                    setOpenId(row.userId)
+                  }}
+                />
+              ))}
+          </RowList>
+          {team.data.invitations.length ? (
+            <section aria-labelledby="invitaciones" className="flex flex-col gap-2.5">
+              <h2 id="invitaciones" className="text-base font-semibold">
+                Invitaciones por aceptar
+              </h2>
+              <ul className="divide-y rounded-2xl border bg-card">
                 {team.data.invitations.map((invitation) => (
-                  <li
-                    key={invitation.id}
-                    className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2"
-                  >
+                  <li key={invitation.id} className="flex flex-wrap items-center gap-2 px-3.5 py-3">
                     <div className="min-w-0 flex-1 basis-48">
-                      <p className="truncate font-medium">{invitation.email}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {invitation.role === "admin" ? "Administración" : "Soporte"} · vence{" "}
+                      <p className="font-semibold [overflow-wrap:anywhere]">{invitation.email}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {ROLE_WORDS[invitation.role]} · vence el{" "}
                         {new Date(invitation.expiresAt).toLocaleDateString("es-PE")}
                       </p>
                     </div>
-                    {isManager ? (
-                      <div className="flex flex-wrap gap-1">
-                        <Button
-                          variant="ghost"
-                          onClick={() => setConfirm({ kind: "resend", invitation })}
-                        >
-                          Reenviar
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          onClick={() => setConfirm({ kind: "revoke-invitation", invitation })}
-                        >
-                          Revocar
-                        </Button>
-                      </div>
-                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="max-md:h-11"
+                      onClick={() => setChange({ kind: "resend", invitation })}
+                    >
+                      Reenviar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="max-md:h-11"
+                      onClick={() => setChange({ kind: "revoke", invitation })}
+                    >
+                      Quitar
+                    </Button>
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
-        </div>
+            </section>
+          ) : null}
+        </>
       )}
-      <FormDrawer
-        {...inviteSurface}
-        open={inviteOpen}
-        title="Invitar personal"
-        onClose={() => setInviteOpen(false)}
-      >
-        <FieldGroup>
-          <inviteForm.AppField name="email">
-            {(field) => (
-              <field.TextField
-                id="invite-email"
-                label="Correo del integrante"
-                type="email"
-                autoComplete="email"
-                maxLength={160}
-              />
-            )}
-          </inviteForm.AppField>
-          <inviteForm.AppField name="role">
-            {(field) => (
-              <field.SelectField
-                id="invite-role"
-                label="Rol"
-                options={[
-                  { value: "support", label: "Soporte" },
-                  { value: "admin", label: "Administración" },
-                ]}
-              />
-            )}
-          </inviteForm.AppField>
-        </FieldGroup>
-      </FormDrawer>
-      {mailOf ? <StaffMailDrawer row={mailOf} onClose={() => setMailOf(null)} /> : null}
-      {scheduleOf ? (
+      {inviteOpen ? (
+        <InviteDrawer
+          onInvited={(result) => {
+            invited(result, "Invitación enviada por correo")
+            refresh()
+          }}
+          onClose={() => setInviteOpen(false)}
+        />
+      ) : open && step === "horario" ? (
         <StaffScheduleDrawer
-          userId={scheduleOf.userId}
-          name={scheduleOf.name || scheduleOf.email}
-          self={scheduleOf.userId === myUserId}
-          isAdmin
-          onClose={() => setScheduleOf(null)}
+          userId={open.userId}
+          name={open.name || open.email}
+          self={open.userId === myUserId}
+          onClose={() => setStep("ver")}
+        />
+      ) : open && step === "correo" ? (
+        <StaffMailDrawer row={open} onClose={() => setStep("ver")} />
+      ) : open ? (
+        <PersonDetail
+          row={open}
+          self={open.userId === myUserId}
+          onStep={setStep}
+          onChange={setChange}
+          onClose={close}
         />
       ) : null}
-      <ConfirmDialog
-        open={confirm !== null}
-        title={
-          confirm?.kind === "deactivate"
-            ? "Desactivar personal"
-            : confirm?.kind === "role"
-              ? "Cambiar rol"
-              : confirm?.kind === "reset"
-                ? "Resetear segundo factor"
-                : confirm?.kind === "resend"
-                  ? "Reenviar invitación"
-                  : "Revocar invitación"
-        }
-        description={
-          confirm?.kind === "deactivate"
-            ? `${confirm.row.email} pierde el acceso y sus sesiones. El último admin activo está protegido.`
-            : confirm?.kind === "role"
-              ? `${confirm.row.email} pasará a ${confirm.role === "admin" ? "Administración" : "Soporte"}.`
-              : confirm?.kind === "reset"
-                ? `${confirm.row.email} deberá enrolar un factor nuevo desde cero. Usa evidencia de autoridad fuera de banda.`
-                : confirm?.kind === "resend"
-                  ? `Se revoca la anterior y se crea una nueva para ${confirm.invitation.email}.`
-                  : "La invitación dejará de ser válida."
-        }
-        confirmLabel={confirm?.kind === "revoke-invitation" ? "Revocar" : "Confirmar"}
-        variant={
-          confirm?.kind === "revoke-invitation" || confirm?.kind === "deactivate"
-            ? "destructive"
-            : "default"
-        }
-        pending={needsReason ? reasonPending : apply.isPending}
-        error={needsReason ? reasonError : apply.error ? submitErrorMessage(apply.error) : null}
-        onConfirm={() => {
-          if (needsReason) void submitForm(reasonForm)
-          else apply.mutate("")
-        }}
-        onClose={closeConfirm}
-      >
-        {needsReason ? (
-          <reasonForm.AppField name="reason">
-            {(field) => (
-              <field.TextField
-                id="confirm-reason"
-                label="Motivo (obligatorio, queda auditado)"
-                description="Mínimo 8 caracteres"
-                maxLength={280}
-              />
-            )}
-          </reasonForm.AppField>
-        ) : null}
-      </ConfirmDialog>
+      {change ? (
+        <ChangeDialog
+          change={change}
+          onDone={(result) => {
+            if (change.kind === "resend") invited(result as InviteResult, "Invitación reenviada")
+            else toast.success("Listo")
+            refresh()
+          }}
+          onClose={() => setChange(null)}
+        />
+      ) : null}
     </PageShell>
+  )
+}
+
+/** Una persona del equipo, al lado: cómo presenta, con qué correo escribe y su acceso. */
+function PersonDetail({
+  row,
+  self,
+  onStep,
+  onChange,
+  onClose,
+}: {
+  row: StaffRow
+  self: boolean
+  onStep: (step: "correo" | "horario") => void
+  onChange: (change: Change) => void
+  onClose: () => void
+}) {
+  return (
+    <DetailDrawer
+      open
+      onClose={onClose}
+      title={row.name || row.email}
+      actions={
+        row.active ? (
+          <Button onClick={() => onStep("horario")}>Horario, sala y ausencias</Button>
+        ) : (
+          <Button onClick={() => onChange({ kind: "reactivate", row })}>Reactivar</Button>
+        )
+      }
+    >
+      <div className="flex flex-col gap-6">
+        <DetailList columns={1}>
+          <DetailField label="Rol">
+            {ROLE_WORDS[row.role]}
+            {row.active ? "" : " · Desactivado"}
+          </DetailField>
+          <DetailField label="Entra con">{row.email}</DetailField>
+          {row.active ? (
+            <DetailField label="Presentaciones">
+              <StaffScheduleLine userId={row.userId} />
+            </DetailField>
+          ) : null}
+          <DetailField label="Su correo de Sallca">
+            <StaffMailLine row={row} />
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-2 max-md:h-11"
+              onClick={() => onStep("correo")}
+            >
+              Cambiar
+            </Button>
+          </DetailField>
+        </DetailList>
+        {self ? null : (
+          <div className="flex flex-wrap gap-2">
+            {(row.active ? (["role", "reset", "deactivate"] as const) : (["role"] as const)).map(
+              (kind) => (
+                <Button
+                  key={kind}
+                  size="sm"
+                  variant={kind === "deactivate" ? "ghost" : "outline"}
+                  className="max-md:h-11"
+                  onClick={() => onChange({ kind, row })}
+                >
+                  {wordsOf({ kind, row }).title}
+                </Button>
+              ),
+            )}
+          </div>
+        )}
+      </div>
+    </DetailDrawer>
+  )
+}
+
+function ChangeDialog({
+  change,
+  onDone,
+  onClose,
+}: {
+  change: Change
+  onDone: (result: unknown) => void
+  onClose: () => void
+}) {
+  const words = wordsOf(change)
+  const apply = useMutation({
+    mutationFn: (reason: string) => send(change, reason),
+    onSuccess: (result) => {
+      onDone(result)
+      onClose()
+    },
+  })
+  if (words.reason)
+    return (
+      <ReasonDialog
+        open
+        id="team-reason"
+        title={words.title}
+        description={words.what}
+        confirmLabel={words.confirm}
+        placeholder="Por qué (al menos 8 letras)"
+        minLength={8}
+        maxLength={280}
+        onConfirm={(reason) => apply.mutateAsync(reason)}
+        onClose={onClose}
+      />
+    )
+  return (
+    <ConfirmDialog
+      open
+      title={words.title}
+      description={words.what}
+      confirmLabel={words.confirm}
+      variant={change.kind === "revoke" ? "destructive" : "default"}
+      pending={apply.isPending}
+      error={apply.isError ? submitErrorMessage(apply.error) : null}
+      onConfirm={() => apply.mutate("")}
+      onClose={onClose}
+    />
+  )
+}
+
+/** El enlace de una invitación, que solo se ve una vez. */
+function InviteLink({ link, onClose }: { link: string; onClose: () => void }) {
+  return (
+    <PageNotice
+      tone="aviso"
+      label="El enlace de la invitación se ve una sola vez"
+      action={
+        <>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              void navigator.clipboard.writeText(link).then(
+                () => toast.success("Enlace copiado"),
+                () => toast.error("No se pudo copiar"),
+              )
+            }
+          >
+            Copiar
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onClose}>
+            Ocultar
+          </Button>
+        </>
+      }
+    >
+      <code className="break-all">{link}</code>
+    </PageNotice>
+  )
+}
+
+function InviteDrawer({
+  onInvited,
+  onClose,
+}: {
+  onInvited: (result: InviteResult) => void
+  onClose: () => void
+}) {
+  const invite = useMutation({
+    mutationFn: (input: { email: string; role: "admin" | "support" }) =>
+      api<InviteResult>("/api/admin/access/team/invite", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+  })
+  const form = useAppForm({
+    defaultValues: { email: "", role: "support" as "admin" | "support" },
+    validators: {
+      onSubmit: z.object({
+        email: z.email("Escribe un correo válido").max(160, "Escribe como mucho 160 caracteres"),
+        role: z.enum(["admin", "support"]),
+      }),
+    },
+    onSubmit: async ({ value }) => {
+      onInvited(await invite.mutateAsync({ email: value.email.trim(), role: value.role }))
+      onClose()
+    },
+  })
+  return (
+    <FormDrawer
+      {...useFormSurface(form)}
+      open
+      title="Invitar al equipo"
+      submitLabel="Invitar"
+      onClose={onClose}
+    >
+      <FieldGroup>
+        <form.AppField name="email">
+          {(field) => (
+            <field.TextField
+              id="invite-email"
+              label="Correo"
+              type="email"
+              autoComplete="off"
+              maxLength={160}
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="role">
+          {(field) => (
+            <field.SelectField
+              id="invite-role"
+              label="Rol"
+              options={[
+                { value: "support", label: "Soporte" },
+                { value: "admin", label: "Administración" },
+              ]}
+            />
+          )}
+        </form.AppField>
+      </FieldGroup>
+    </FormDrawer>
   )
 }

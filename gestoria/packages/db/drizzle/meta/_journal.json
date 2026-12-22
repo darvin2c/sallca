@@ -1072,6 +1072,34 @@
       "when": 1797820511497,
       "tag": "0168_plan_cancelado",
       "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1797875637480,
+      "tag": "0169_servicios",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1797875638756,
+      "tag": "0170_reglas_servicios",
+      "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1797876181632,
+      "tag": "0171_recordatorios_y_otra_hora",
+      "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1797962581632,
+      "tag": "0172_sofi_no_reabre_una_cita_pagada",
+      "breakpoints": true
     }
   ]
 }

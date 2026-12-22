@@ -1,19 +1,21 @@
 /**
- * Cobros y planes (admin): suscripciones con saldo, comprobantes pendientes
- * de confirmación, cargos manuales, los planes de cada producto (ADR 0093)
- * y medios por moneda.
+ * Cobros y planes (ADR 0264): lo que espera confirmación y todas las cuentas en una sola lista, las
+ * de las clínicas y las de las apps que son otro sistema; los planes de cada app (ADR 0093 y 0211) y
+ * los medios de pago. Cada cosa se abre al lado.
  */
-import { CLINICAL_PRODUCTS, type ClinicalProduct, productWords } from "@clinics/clinical"
+import { CLINICAL_PRODUCTS, isClinicalProduct } from "@clinics/clinical"
 import {
   Button,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  toast,
 } from "@shared/ui"
 import {
-  DatePickerButton,
+  DetailDrawer,
+  DetailField,
+  DetailList,
   EmptyState,
   ErrorState,
   FormDrawer,
@@ -22,49 +24,73 @@ import {
   SkeletonRegion,
   submitErrorMessage,
   useAppForm,
-  useFormSubmit,
-  useFormSubmitError,
   useFormSurface,
+  ViewTabs,
 } from "@shared/ui-patterns"
-import { useStore } from "@tanstack/react-form"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute, Link } from "@tanstack/react-router"
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
+import { createFileRoute } from "@tanstack/react-router"
 import { Plus } from "lucide-react"
 import { useState } from "react"
 import { z } from "zod"
 import {
-  ManualPaymentDrawer,
-  money,
-  type PaymentActions,
-  PaymentHistoryList,
-  usePaymentActions,
-  usePaymentMethods,
-} from "../../components/billing-payments"
+  ACCOUNT_STATUS,
+  AppPlanDrawer,
+  accountRowSchema,
+  EXTERNAL_APPS,
+} from "../../components/app-accounts"
+import { OpenAppAccountDrawer } from "../../components/app-requests"
+import {
+  type BillingAccount,
+  BillingAccountDetail,
+  owesWords,
+} from "../../components/billing-account"
+import { money, usePaymentActions, usePaymentMethods } from "../../components/billing-payments"
 import { NegotiationsSection } from "../../components/billing-terms"
 import { CommercialTermsSection } from "../../components/commercial-terms"
-import { AppAccountsSection, AppMark } from "../../components/app-accounts"
 import { type AdminPlan, PlanDrawer } from "../../components/plan-drawer"
-import { matchesProduct, type ProductChoice, ProductFilter, ProductMark, useOrgProducts } from "../../components/product"
 import {
-  BillingMethodsSkeleton,
-  BillingPageSkeleton,
-  BillingPendingSkeleton,
-  BillingPlansSkeleton,
-  BillingSubscriptionsSkeleton,
-} from "../../components/skeletons/billing"
+  AppFilter,
+  appsKey,
+  PickFilter,
+  ProductMark,
+  useAppName,
+  useApps,
+  useOrgProducts,
+} from "../../components/product"
+import { ListRow, RowList } from "../../components/row-list"
+import { BillingPageSkeleton } from "../../components/skeletons/billing"
+import { HomeSkeleton } from "../../components/skeletons/home"
 import { api } from "../../lib/api"
-import { domainOf } from "../../lib/host"
+import { appKeyOf } from "../../lib/list-search"
 import { requireAdminRole } from "../../lib/session"
 
+interface BillingSearch {
+  /** Sin valor: las cuentas. */
+  ver?: "planes" | "medios" | undefined
+  app?: string | undefined
+  estado?: string | undefined
+  cuenta?: string | undefined
+}
+
 export const Route = createFileRoute("/_app/billing")({
+  validateSearch: (search: Record<string, unknown>): BillingSearch => ({
+    ver: search.ver === "planes" || search.ver === "medios" ? search.ver : undefined,
+    app: appKeyOf(search.app),
+    estado:
+      search.estado === OWES || (typeof search.estado === "string" && search.estado in ACCOUNT_STATUS)
+        ? String(search.estado)
+        : undefined,
+    cuenta: typeof search.cuenta === "string" ? search.cuenta : undefined,
+  }),
   beforeLoad: requireAdminRole,
   pendingComponent: BillingPageSkeleton,
   component: BillingPage,
 })
 
+const OWES = "debe"
 const LOCALE = "es-PE"
-
-type Plan = AdminPlan
+/** Cuántas cuentas trae la lista; las demás se buscan por su ficha. */
+const LIMIT = 200
 
 interface OverviewRow {
   organizationId: string
@@ -73,18 +99,8 @@ interface OverviewRow {
   app: string | null
   status: string
   isDemo: boolean
-  planCode: string | null
   planName: string | null
-  currency: string | null
   outstandingByCurrency: Array<{ currency: string; cents: number }>
-  trialEndsAt: string | null
-  graceEndsAt: string | null
-}
-
-interface UnassignedOrg {
-  organizationId: string
-  organizationName: string | null
-  createdAt: string | null
 }
 
 interface PendingPayment {
@@ -99,16 +115,6 @@ interface PendingPayment {
   createdAt: string
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  prueba: "En prueba",
-  activa: "Activa",
-  gracia: "En gracia",
-  restringida: "Restringida",
-  pausada: "En pausa",
-  cancelada: "Cancelada",
-}
-
-/** Precio por acción en millonésimas, hasta tres decimales. */
 /** «Por tipo · Sofi 0,20 / 0,50 / 1,00 · Clío 0,10 / 0,30 / 0,50 · cita 2,00 · Argos 100 + 3,00 · 20 GB + 0,20» (ADR 0085 y 0105). */
 function tierSummary(plan: AdminPlan): string {
   const n = (micros: number | null | undefined, fallback: number | null) => {
@@ -125,380 +131,372 @@ function tierSummary(plan: AdminPlan): string {
   return `Por tipo (${plan.currency}) · ${parts.join(" · ")}`
 }
 
-function BillingPage() {
-  const queryClient = useQueryClient()
-  const [statusFilter, setStatusFilter] = useState("")
-  // El producto filtra las clínicas, los planes y el alta de esta página (ADR 0093); los medios son de los dos.
-  const [product, setProduct] = useState<ProductChoice>("todos")
-  const products = useOrgProducts().data ?? {}
-  const ofProduct = <T extends { organizationId: string }>(rows: readonly T[] | undefined): T[] =>
-    (rows ?? []).filter((row) => matchesProduct(product, products[row.organizationId]))
-  const [planDrawer, setPlanDrawer] = useState<null | { plan?: Plan; product?: ClinicalProduct }>(null)
-  const [chargeDrawer, setChargeDrawer] = useState<null | { orgId: string; app: string | null }>(null)
-  const [methodDrawer, setMethodDrawer] = useState(false)
+/** Lo que cobra un plan por uso, en una línea. */
+const usageSummary = (plan: AdminPlan) =>
+  plan.conversationMicros === null
+    ? "No cobra por uso"
+    : plan.app
+      ? `Atendida ${(plan.conversationInformMicros ?? plan.conversationMicros) / 1_000_000} · con pedido ${plan.conversationMicros / 1_000_000} (${plan.currency})`
+      : tierSummary(plan)
 
-  const overview = useQuery({
-    queryKey: ["admin", "billing", "overview", statusFilter],
-    queryFn: () =>
-      api<OverviewRow[]>(
-        `/api/admin/billing/overview${statusFilter ? `?status=${statusFilter}` : ""}`,
-      ),
-  })
-  const pending = useQuery({
-    queryKey: ["admin", "billing", "pending"],
-    queryFn: () => api<PendingPayment[]>("/api/admin/billing/payments/pending?limit=100"),
-  })
+const placeWords = (plan: AdminPlan) =>
+  !plan.isActive
+    ? "Archivado"
+    : [
+        plan.isDefault ? "Por defecto" : null,
+        plan.showOnWeb ? "en la web" : plan.isDefault ? null : "Especial, no sale en la web",
+      ]
+        .filter(Boolean)
+        .join(", ")
+
+function BillingPage() {
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const queryClient = useQueryClient()
+  const setSearch = (next: Partial<BillingSearch>, replace = true) =>
+    void navigate({ search: (prev) => ({ ...prev, ...next }), replace })
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["admin"] })
   const plans = useQuery({
     queryKey: ["admin", "billing", "plans"],
-    queryFn: () => api<Plan[]>("/api/admin/billing/plans?includeInactive=1"),
+    queryFn: () => api<AdminPlan[]>("/api/admin/billing/plans?includeInactive=1"),
   })
-  // Los planes de una app que es otro sistema van aparte (ADR 0211): ninguna clínica los usa.
-  const clinicPlans = (plans.data ?? []).filter((plan) => !plan.app)
   const methods = usePaymentMethods()
-  const unassigned = useQuery({
-    queryKey: ["admin", "billing", "unassigned"],
-    queryFn: () => api<UnassignedOrg[]>("/api/admin/billing/unassigned?limit=100"),
-  })
-
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["admin", "billing"] })
-  }
-  // Confirmar o rechazar un comprobante cambia también lo que cuenta Inicio.
-  const refreshPending = () => {
-    refresh()
-    void queryClient.invalidateQueries({ queryKey: ["admin", "overview"] })
-  }
-  /** El medio por su nombre, no por su código. */
-  const methodName = (code: string) => methods.data?.find((method) => method.code === code)?.name ?? code
-
-  const [manualOpen, setManualOpen] = useState(false)
-  const [historyOrgId, setHistoryOrgId] = useState("")
-  // Confirmar o rechazar un comprobante cambia también lo que cuenta Inicio; reversar y devolver, solo Cobros.
-  const payments = usePaymentActions({
-    onChanged: (change) => (change === "confirm" || change === "reject" ? refreshPending() : refresh()),
-  })
-  const confirmPayment = payments.confirm
+  const [methodOpen, setMethodOpen] = useState(false)
+  const [newPlan, setNewPlan] = useState<string | null>(null)
+  const [opening, setOpening] = useState<string | null>(null)
+  const nameOf = useAppName()
+  // Solo se abre una cuenta en una app que ya tiene plan.
+  const openable = EXTERNAL_APPS.filter((app) =>
+    plans.data?.some((plan) => plan.app === app && plan.isActive),
+  )
 
   return (
     <PageShell className="flex flex-col gap-6">
       <PageHeader
         title="Cobros y planes"
-        subtitle="Suscripciones, comprobantes por confirmar, cargos, planes y medios"
-        primary={{
-          label: "Nuevo plan",
-          icon: <Plus aria-hidden />,
-          onClick: () => setPlanDrawer({ product: product === "todos" ? undefined : product }),
-        }}
-        menu={[
-          { label: "Nuevo medio", onSelect: () => setMethodDrawer(true) },
-          { label: "Registrar pago", onSelect: () => setManualOpen(true) },
-        ]}
+        primary={
+          search.ver === "medios"
+            ? { label: "Nuevo medio", icon: <Plus aria-hidden />, onClick: () => setMethodOpen(true) }
+            : undefined
+        }
+        menu={
+          search.ver
+            ? undefined
+            : openable.map((app) => ({
+                label: `Abrir una cuenta de ${nameOf(app)}`,
+                onSelect: () => setOpening(app),
+              }))
+        }
       />
-      <ProductFilter value={product} onChange={setProduct} />
+      <div className="flex flex-wrap items-center gap-2">
+        <ViewTabs
+          label="Qué ver"
+          value={search.ver ?? "cuentas"}
+          onValueChange={(ver) =>
+            setSearch({
+              ver: ver === "cuentas" ? undefined : (ver as "planes" | "medios"),
+              cuenta: undefined,
+            })
+          }
+          options={[
+            { value: "cuentas", label: "Cuentas" },
+            { value: "planes", label: "Planes" },
+            { value: "medios", label: "Medios de pago" },
+          ]}
+        />
+      </div>
+      {search.ver === "medios" ? (
+        <Methods methods={methods} />
+      ) : search.ver === "planes" ? (
+        <Plans
+          plans={plans}
+          app={search.app}
+          onApp={(app) => setSearch({ app })}
+          onNew={setNewPlan}
+          onChanged={refresh}
+        />
+      ) : (
+        <Accounts
+          search={search}
+          setSearch={setSearch}
+          plans={plans.data ?? []}
+          methods={methods.data ?? []}
+          onChanged={refresh}
+        />
+      )}
+      {methodOpen ? <MethodDrawer onClose={() => setMethodOpen(false)} onSaved={refresh} /> : null}
+      {newPlan ? (
+        <PlanForm
+          app={newPlan}
+          plans={plans.data ?? []}
+          onClose={() => setNewPlan(null)}
+          onSaved={refresh}
+        />
+      ) : null}
+      {opening ? (
+        <OpenAppAccountDrawer
+          app={opening}
+          plans={plans.data ?? []}
+          onClose={() => setOpening(null)}
+          onSaved={() => {
+            toast.success("Cuenta abierta: su app la abre ahora para su dueño.")
+            refresh()
+          }}
+        />
+      ) : null}
+    </PageShell>
+  )
+}
 
-      <section aria-labelledby="pendientes" className="flex flex-col gap-2">
-        <h2 id="pendientes" className="text-base font-semibold">
-          Comprobantes por confirmar
-        </h2>
-        {pending.isPending ? (
-          <SkeletonRegion message="Cargando comprobantes…">
-            <BillingPendingSkeleton />
+/** Todas las cuentas en una lista: lo que cobra este sistema y las que todavía no tienen plan. */
+function useAccounts() {
+  const products = useOrgProducts().data ?? {}
+  const overview = useQuery({
+    queryKey: ["admin", "billing", "overview", LIMIT],
+    queryFn: () => api<OverviewRow[]>(`/api/admin/billing/overview?limit=${LIMIT}`),
+  })
+  const unassigned = useQuery({
+    queryKey: ["admin", "billing", "unassigned"],
+    queryFn: () =>
+      api<Array<{ organizationId: string; organizationName: string | null }>>(
+        `/api/admin/billing/unassigned?limit=${LIMIT}`,
+      ),
+  })
+  const external = useQuery({
+    queryKey: ["admin", "billing", "accounts"],
+    queryFn: async () =>
+      z.array(accountRowSchema).parse(await api<unknown>("/api/admin/billing/accounts")),
+  })
+  const queries = [overview, unassigned, external]
+  const rows: BillingAccount[] = [
+    ...(overview.data ?? []).map((row) => ({
+      id: row.organizationId,
+      name: row.organizationName ?? row.organizationId,
+      app: row.app ?? products[row.organizationId] ?? null,
+      clinic: !row.app,
+      status: row.status,
+      planName: row.planName,
+      owes: row.outstandingByCurrency,
+    })),
+    ...(unassigned.data ?? []).map((row) => ({
+      id: row.organizationId,
+      name: row.organizationName ?? row.organizationId,
+      app: products[row.organizationId] ?? null,
+      clinic: true,
+      status: "sin_suscripcion",
+      planName: null,
+      owes: [],
+    })),
+    ...(external.data ?? [])
+      .filter((row) => !overview.data?.some((one) => one.organizationId === row.id))
+      .map((row) => ({
+        id: row.id,
+        name: row.name ?? row.externalRef,
+        app: row.app,
+        clinic: false,
+        status: row.status,
+        planName: row.planName,
+        owes: [],
+      })),
+  ]
+  return {
+    rows,
+    full: (overview.data?.length ?? 0) >= LIMIT,
+    isPending: queries.some((query) => query.isPending),
+    error: queries.find((query) => query.isError && !query.data)?.error ?? null,
+    refetch: () => queries.forEach((query) => void query.refetch()),
+  }
+}
+
+function Accounts({
+  search,
+  setSearch,
+  plans,
+  methods,
+  onChanged,
+}: {
+  search: BillingSearch
+  setSearch: (next: Partial<BillingSearch>, replace?: boolean) => void
+  plans: AdminPlan[]
+  methods: NonNullable<ReturnType<typeof usePaymentMethods>["data"]>
+  onChanged: () => void
+}) {
+  const accounts = useAccounts()
+  const pending = useQuery({
+    queryKey: ["admin", "billing", "pending"],
+    queryFn: () => api<PendingPayment[]>("/api/admin/billing/payments/pending?limit=100"),
+  })
+  const payments = usePaymentActions({ onChanged })
+  const methodName = (code: string) => methods.find((one) => one.code === code)?.name ?? code
+  const byId = new Map(accounts.rows.map((row) => [row.id, row]))
+  const ofApp = accounts.rows.filter((row) => !search.app || row.app === search.app)
+  const rows = ofApp
+    .filter((row) =>
+      !search.estado
+        ? true
+        : search.estado === OWES
+          ? row.owes.length > 0
+          : row.status === search.estado,
+    )
+    .sort((a, b) => Number(b.owes.length > 0) - Number(a.owes.length > 0))
+  const receipts = (pending.data ?? []).filter(
+    (one) => !search.app || byId.get(one.organizationId)?.app === search.app,
+  )
+  const states = [...new Set(ofApp.map((row) => row.status))]
+  const open = search.cuenta ? byId.get(search.cuenta) : undefined
+
+  return (
+    <div className="flex flex-col gap-7">
+      {pending.isError ? (
+        <ErrorState
+          title="No se pudieron cargar los comprobantes"
+          error={pending.error}
+          onRetry={() => void pending.refetch()}
+        />
+      ) : receipts.length ? (
+        <section aria-labelledby="pendientes" className="flex flex-col gap-2.5">
+          <h2 id="pendientes" className="text-base font-semibold">
+            Por confirmar
+          </h2>
+          <ul className="divide-y rounded-2xl border bg-card">
+            {receipts.map((payment) => {
+              const app = byId.get(payment.organizationId)?.app
+              return (
+                <li key={payment.id} className="flex flex-wrap items-center gap-3 px-3.5 py-3">
+                  <div className="min-w-0 flex-1 basis-60">
+                    <p className="flex flex-wrap items-center gap-x-2 font-semibold">
+                      {payment.organizationName ?? payment.organizationId}
+                      {app ? <ProductMark product={app} /> : null}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Dice que pagó {money(payment.amountCents, payment.currency)} por{" "}
+                      {methodName(payment.methodCode)} ·{" "}
+                      <button
+                        type="button"
+                        className="underline underline-offset-2 disabled:opacity-60 max-md:min-h-11"
+                        disabled={payments.receiptBusy === payment.id}
+                        onClick={() => payments.openReceipt(payment.organizationId, payment.id)}
+                      >
+                        Ver comprobante
+                      </button>
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="max-md:h-11"
+                      onClick={() => payments.requestReject(payment)}
+                    >
+                      Rechazar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="max-md:h-11"
+                      disabled={payments.confirm.isPending}
+                      onClick={() => payments.confirm.mutate(payment)}
+                    >
+                      Confirmar
+                    </Button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+          {payments.confirm.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {submitErrorMessage(payments.confirm.error)}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      <NegotiationsSection
+        organizationNames={Object.fromEntries(accounts.rows.map((row) => [row.id, row.name]))}
+      />
+
+      <section aria-labelledby="cuentas" className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="cuentas" className="text-base font-semibold">
+            Cuentas
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            <AppFilter value={search.app} onChange={(app) => setSearch({ app })} />
+            <PickFilter
+              label="Estado"
+              all="Todas"
+              value={search.estado}
+              onChange={(estado) => setSearch({ estado })}
+              options={[
+                { value: OWES, label: "Con deuda" },
+                ...Object.entries(ACCOUNT_STATUS)
+                  .filter(([key]) => states.includes(key) || key === search.estado)
+                  .map(([value, label]) => ({ value, label })),
+              ]}
+            />
+          </div>
+        </div>
+        {accounts.isPending ? (
+          <SkeletonRegion message="Cargando las cuentas…">
+            <HomeSkeleton rows={5} />
           </SkeletonRegion>
-        ) : pending.isError ? (
+        ) : accounts.error ? (
           <ErrorState
-            title="No se pudieron cargar los comprobantes"
-            message={submitErrorMessage(pending.error)}
-            onRetry={() => void pending.refetch()}
+            title="No se pudieron cargar las cuentas"
+            error={accounts.error}
+            onRetry={accounts.refetch}
           />
-        ) : ofProduct(pending.data).length === 0 ? (
+        ) : rows.length === 0 ? (
           <EmptyState
-            title="Sin comprobantes pendientes"
-            description="Cuando una clínica registre su comprobante aparecerá aquí para confirmarlo."
+            title={search.app || search.estado ? "Ninguna con estos filtros" : "Sin cuentas todavía"}
+            {...(search.app || search.estado
+              ? {
+                  actionLabel: "Ver todas",
+                  onAction: () => setSearch({ app: undefined, estado: undefined }),
+                }
+              : {})}
           />
         ) : (
-          <ul className="flex flex-col gap-2">
-            {ofProduct(pending.data).map((payment) => (
-              <li
-                key={payment.id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-4"
-              >
-                <div className="min-w-0 flex-1 basis-56">
-                  <p className="text-sm font-medium">{payment.receiptFilename ?? "Comprobante"}</p>
-                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                    {payment.organizationName ?? payment.organizationId} · {methodName(payment.methodCode)}
-                    {products[payment.organizationId] ? <ProductMark product={products[payment.organizationId]} /> : null}
-                  </p>
-                </div>
-                <p className="text-sm font-semibold tabular-nums">
-                  {money(payment.amountCents, payment.currency)}
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={payments.receiptBusy === payment.id}
-                    onClick={() => payments.openReceipt(payment.organizationId, payment.id)}
-                  >
-                    Ver
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={confirmPayment.isPending}
-                    onClick={() => confirmPayment.mutate(payment)}
-                  >
-                    Confirmar
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => payments.requestReject(payment)}>
-                    Rechazar
-                  </Button>
-                </div>
-              </li>
+          <RowList label="Cuentas">
+            {rows.map((row) => (
+              <ListRow
+                key={row.id}
+                title={row.name}
+                app={row.app}
+                line={[ACCOUNT_STATUS[row.status] ?? row.status, row.planName]
+                  .filter(Boolean)
+                  .join(" · ")}
+                side={
+                  row.owes.length ? (
+                    <span className="text-destructive">Debe {owesWords(row)}</span>
+                  ) : null
+                }
+                selected={row.id === search.cuenta}
+                onOpen={() => setSearch({ cuenta: row.id }, false)}
+              />
             ))}
-          </ul>
+          </RowList>
         )}
-        {confirmPayment.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {submitErrorMessage(confirmPayment.error)}
+        {accounts.full ? (
+          <p className="text-sm text-muted-foreground">
+            Se ven las {LIMIT} con movimiento más reciente. Las demás se abren desde Clientes.
           </p>
         ) : null}
       </section>
-
-      <section aria-labelledby="suscripciones" className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id="suscripciones" className="text-base font-semibold">
-            Suscripciones
-          </h2>
-          <div className="ml-auto flex items-center gap-2 text-sm">
-            <span id="billing-status-label">Estado</span>
-            <Select
-              value={statusFilter || "todas"}
-              onValueChange={(value) =>
-                setStatusFilter(value === null || value === "todas" ? "" : value)
-              }
-              aria-labelledby="billing-status-label"
-            >
-              <SelectTrigger className="w-44">
-                <SelectValue placeholder="Todas" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todas">Todas</SelectItem>
-                {Object.entries(STATUS_LABEL).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        {overview.isPending ? (
-          <SkeletonRegion message="Cargando suscripciones…">
-            <BillingSubscriptionsSkeleton />
-          </SkeletonRegion>
-        ) : overview.isError ? (
-          <ErrorState
-            title="No se pudieron cargar las suscripciones"
-            message={submitErrorMessage(overview.error)}
-            onRetry={() => void overview.refetch()}
-          />
-        ) : ofProduct(overview.data).length === 0 ? (
-          <EmptyState
-            title="Sin suscripciones"
-            description="Aún no hay clínicas con este estado."
-          />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {ofProduct(overview.data).map((row) => (
-              <li
-                key={row.organizationId}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-4"
-              >
-                <div className="min-w-0 flex-1 basis-56">
-                  <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                    {row.app ? (
-                      <Link to="/accounts/$accountId" params={{ accountId: row.organizationId }} className="underline-offset-4 hover:underline">
-                        {row.organizationName ?? row.organizationId}
-                      </Link>
-                    ) : (
-                      (row.organizationName ?? row.organizationId)
-                    )}
-                    {row.app ? <AppMark app={row.app} /> : null}
-                    {products[row.organizationId] ? <ProductMark product={products[row.organizationId]} /> : null}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {STATUS_LABEL[row.status] ?? row.status}
-                    {row.isDemo ? " · Demo" : ""}
-                    {row.planName ? ` · ${row.planName}` : ""}
-                  </p>
-                </div>
-                {row.outstandingByCurrency.length > 0 ? (
-                  <p className="text-sm font-semibold tabular-nums">
-                    Debe{" "}
-                    {row.outstandingByCurrency
-                      .map((entry) => money(entry.cents, entry.currency))
-                      .join(" · ")}
-                  </p>
-                ) : (
-                  <p className="text-sm text-muted-foreground">Al día</p>
-                )}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setChargeDrawer({ orgId: row.organizationId, app: row.app })}
-                >
-                  Crear cargo
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <UnassignedSection
-        orgs={unassigned.data ? ofProduct(unassigned.data) : undefined}
-        isPending={unassigned.isPending}
-        plans={clinicPlans}
-        onDone={refresh}
-      />
-
-      <section aria-labelledby="planes" className="flex flex-col gap-2">
-        <h2 id="planes" className="text-base font-semibold">
-          Planes
-        </h2>
-        {plans.isPending ? (
-          <SkeletonRegion message="Cargando planes…" className="flex flex-col gap-2">
-            <BillingPlansSkeleton />
-          </SkeletonRegion>
-        ) : plans.isError ? (
-          <ErrorState
-            title="No se pudieron cargar los planes"
-            message={submitErrorMessage(plans.error)}
-            onRetry={() => void plans.refetch()}
-          />
-        ) : plans.data.length === 0 ? (
-          <EmptyState
-            title="Sin planes"
-            description="Crea el primer plan para empezar a cobrar."
-            actionLabel="Nuevo plan"
-            onAction={() => setPlanDrawer({})}
-          />
-        ) : (
-          // Una lista por producto (ADR 0093): sus clínicas y su web usan solo esos planes.
-          (product === "todos" ? CLINICAL_PRODUCTS : [product]).map((of) => (
-            <div key={of} className="flex flex-col gap-2">
-              <h3 className="flex items-center gap-1.5 text-sm">
-                <ProductMark product={of} className="text-sm" />
-                <span className="text-muted-foreground">· {domainOf(of)}</span>
-              </h3>
-              {plans.data.some((plan) => plan.product === of) ? null : (
-                <EmptyState
-                  title={`Sin planes de ${productWords(of).name}`}
-                  description={`Sus clínicas y su web necesitan un plan por defecto de ${productWords(of).name}.`}
-                  actionLabel="Nuevo plan"
-                  onAction={() => setPlanDrawer({ product: of })}
-                />
-              )}
-          <ul className="flex flex-col gap-2">
-            {plans.data.filter((plan) => plan.product === of).map((plan) => (
-              <li
-                key={plan.id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-4"
-              >
-                <div className="min-w-0 flex-1 basis-56">
-                  <p className="text-sm font-medium">
-                    {plan.name}{" "}
-                    {!plan.isActive ? (
-                      <span className="text-muted-foreground">(archivado)</span>
-                    ) : null}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {plan.code} · {plan.billingPeriod}
-                    {plan.isDefault ? " · por defecto" : ""}
-                    {plan.showOnWeb ? " · en la web" : ""}
-                    {!plan.showOnWeb && !plan.isDefault ? " · Especial · no sale en la web" : ""}
-                    {plan.guaranteeMonths ? ` · ${plan.guaranteeMonths} ${plan.guaranteeMonths === 1 ? "mes garantizado" : "meses garantizados"}` : ""}
-                    {plan.creditCents ? ` · vuelve ${money(plan.creditCents, plan.currency)} en crédito` : ""}
-                    {plan.conversationMicros !== null ? ` · ${tierSummary(plan)}` : ""}
-                  </p>
-                </div>
-                <p className="text-sm font-semibold tabular-nums">
-                  {money(plan.priceCents, plan.currency)}
-                </p>
-                <Button size="sm" variant="outline" onClick={() => setPlanDrawer({ plan })}>
-                  Editar
-                </Button>
-              </li>
-            ))}
-          </ul>
-            </div>
-          ))
-        )}
-      </section>
-
-      <AppAccountsSection plans={plans.data ?? []} onChanged={refresh} />
-
-      <CommercialTermsSection />
-
-      <NegotiationsSection
-        organizationNames={Object.fromEntries((overview.data ?? []).map((row) => [row.organizationId, row.organizationName ?? row.organizationId]))}
-      />
-
-
-      <section aria-labelledby="medios" className="flex flex-col gap-2">
-        <h2 id="medios" className="text-base font-semibold">
-          Medios de pago
-        </h2>
-        {methods.isPending ? (
-          <SkeletonRegion message="Cargando medios…">
-            <BillingMethodsSkeleton />
-          </SkeletonRegion>
-        ) : methods.isError ? (
-          <ErrorState
-            title="No se pudieron cargar los medios"
-            message={submitErrorMessage(methods.error)}
-            onRetry={() => void methods.refetch()}
-          />
-        ) : methods.data.length === 0 ? (
-          <EmptyState title="Sin medios" description="Configura cómo pueden pagar las clínicas." />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {methods.data.map((method) => (
-              <li key={method.id} className="rounded-lg border p-4">
-                <p className="text-sm font-medium">
-                  {method.name}{" "}
-                  {!method.isActive ? (
-                    <span className="text-muted-foreground">(inactivo)</span>
-                  ) : null}
-                </p>
-                {method.instructions ? (
-                  <p className="mt-1 text-xs text-muted-foreground">{method.instructions}</p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {planDrawer ? (
-        <PlanDrawer
-          plan={planDrawer.plan}
-          plans={clinicPlans}
-          product={planDrawer.product}
-          onClose={() => setPlanDrawer(null)}
-          onSaved={refresh}
+      {open ? (
+        <BillingAccountDetail
+          key={open.id}
+          account={open}
+          plans={plans.filter((plan) =>
+            open.clinic ? !plan.app && (!open.app || plan.product === open.app) : plan.app === open.app,
+          )}
+          methods={methods}
+          methodName={methodName}
+          actions={payments}
+          onChanged={onChanged}
+          onClose={() => setSearch({ cuenta: undefined }, false)}
         />
-      ) : null}
-      {chargeDrawer ? (
-        <ChargeDrawer
-          orgId={chargeDrawer.orgId}
-          // El cargo pasa su plan a la suscripción: solo los de la clínica o los de la app de la cuenta.
-          plans={chargeDrawer.app ? (plans.data ?? []).filter((plan) => plan.app === chargeDrawer.app) : clinicPlans}
-          onClose={() => setChargeDrawer(null)}
-          onSaved={refresh}
-        />
-      ) : null}
-      {methodDrawer ? (
-        <MethodDrawer onClose={() => setMethodDrawer(false)} onSaved={refresh} />
       ) : null}
       {payments.dialogs}
       {payments.actionError ? (
@@ -506,123 +504,261 @@ function BillingPage() {
           {payments.actionError}
         </p>
       ) : null}
-      {manualOpen ? (
-        <ManualPaymentDrawer
-          orgs={overview.data ?? []}
-          methods={methods.data ?? []}
-          onClose={() => setManualOpen(false)}
-          onSaved={refresh}
-        />
-      ) : null}
-      <HistorySection
-        orgs={overview.data ?? []}
-        selectedOrgId={historyOrgId}
-        onSelectOrg={setHistoryOrgId}
-        methodName={methodName}
-        actions={payments}
-      />
-    </PageShell>
+    </div>
   )
 }
 
-const chargeSchema = z
-  .object({
-    planCode: z.string().min(1, "Elige el plan"),
-    periodStart: z.string().min(1, "Elige el inicio del período"),
-    periodEnd: z.string().min(1, "Elige el fin del período"),
-  })
-  .refine((value) => !value.periodStart || !value.periodEnd || value.periodEnd > value.periodStart, {
-    path: ["periodEnd"],
-    message: "El período debe terminar después de empezar",
-  })
-
-function ChargeDrawer({
-  orgId,
+/** El formulario del plan de cada app: el de las clínicas o el de una app que es otro sistema. */
+function PlanForm({
+  app,
+  plan,
   plans,
   onClose,
   onSaved,
 }: {
-  orgId: string
-  plans: Plan[]
+  app: string
+  plan?: AdminPlan
+  plans: AdminPlan[]
   onClose: () => void
   onSaved: () => void
 }) {
-  // Solo los planes activos: un cargo no se crea con un plan archivado.
-  const activePlans = plans.filter((plan) => plan.isActive)
-  const save = useMutation({
-    mutationFn: (body: { organizationId: string; planCode: string; periodStart: string; periodEnd: string }) =>
-      api("/api/admin/billing/charges", { method: "POST", body: JSON.stringify(body) }),
+  return isClinicalProduct(app) ? (
+    <PlanDrawer
+      plan={plan}
+      plans={plans.filter((one) => !one.app)}
+      product={app}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
+  ) : (
+    <AppPlanDrawer app={app} {...(plan ? { plan } : {})} onClose={onClose} onSaved={onSaved} />
+  )
+}
+
+const appOfPlan = (plan: AdminPlan) => plan.app ?? plan.product
+
+function Plans({
+  plans,
+  app,
+  onApp,
+  onNew,
+  onChanged,
+}: {
+  plans: Pick<UseQueryResult<AdminPlan[]>, "data" | "isPending" | "error" | "refetch">
+  app: string | undefined
+  onApp: (app: string | undefined) => void
+  onNew: (app: string) => void
+  onChanged: () => void
+}) {
+  const nameOf = useAppName()
+  const [open, setOpen] = useState<{ id: string; edit: boolean } | null>(null)
+  const billed: readonly string[] = [...CLINICAL_PRODUCTS, ...EXTERNAL_APPS]
+  const all = plans.data ?? []
+  const rows = billed
+    .filter((one) => !app || one === app)
+    .flatMap((one) => all.filter((plan) => appOfPlan(plan) === one))
+    .sort((a, b) => Number(b.isActive) - Number(a.isActive))
+  const plan = all.find((one) => one.id === open?.id)
+  const missing = billed.filter((one) => !all.some((plan) => appOfPlan(plan) === one && plan.isActive))
+  return (
+    <div className="flex flex-col gap-7">
+      <section aria-labelledby="planes" className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="planes" className="text-base font-semibold">
+            Planes
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            <AppFilter value={app} onChange={onApp} only={billed} />
+            {app && billed.includes(app) ? (
+              <Button className="max-md:h-11" onClick={() => onNew(app)}>
+                <Plus aria-hidden />
+                Nuevo plan
+              </Button>
+            ) : (
+              <DropdownMenu>
+                <DropdownMenuTrigger render={<Button className="max-md:h-11" />}>
+                  <Plus aria-hidden />
+                  Nuevo plan
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {billed.map((one) => (
+                    <DropdownMenuItem key={one} onClick={() => onNew(one)}>
+                      De {nameOf(one)}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+        </div>
+        {plans.isPending ? (
+          <SkeletonRegion message="Cargando planes…">
+            <HomeSkeleton rows={4} />
+          </SkeletonRegion>
+        ) : !plans.data ? (
+          <ErrorState
+            title="No se pudieron cargar los planes"
+            error={plans.error}
+            onRetry={() => void plans.refetch()}
+          />
+        ) : rows.length ? (
+          <RowList label="Planes">
+            {rows.map((row) => (
+              <ListRow
+                key={row.id}
+                title={row.name}
+                app={appOfPlan(row)}
+                line={placeWords(row)}
+                side={`${money(row.priceCents, row.currency)} al mes`}
+                selected={row.id === open?.id}
+                onOpen={() => setOpen({ id: row.id, edit: false })}
+              />
+            ))}
+          </RowList>
+        ) : (
+          <EmptyState title="Esta app todavía no tiene planes" />
+        )}
+        {plans.data && missing.length ? (
+          <p className="text-sm text-warning">
+            Sin plan: {missing.map(nameOf).join(", ")}. Sus cuentas abren sin plan y no se les cobra.
+          </p>
+        ) : null}
+      </section>
+      <CommercialTermsSection />
+      <AppsSection />
+      {plan && open?.edit ? (
+        <PlanForm
+          app={appOfPlan(plan)}
+          plan={plan}
+          plans={all}
+          onClose={() => setOpen({ id: plan.id, edit: false })}
+          onSaved={onChanged}
+        />
+      ) : plan ? (
+        <DetailDrawer
+          open
+          onClose={() => setOpen(null)}
+          title={plan.name}
+          actions={<Button onClick={() => setOpen({ id: plan.id, edit: true })}>Editar</Button>}
+        >
+          <div className="flex flex-col gap-4">
+            <ProductMark product={appOfPlan(plan)} />
+            <DetailList>
+              <DetailField label="Precio">
+                {money(plan.priceCents, plan.currency)} al mes
+                {plan.creditCents
+                  ? ` · vuelve ${money(plan.creditCents, plan.currency)} en crédito`
+                  : ""}
+              </DetailField>
+              <DetailField label="Por uso">{usageSummary(plan)}</DetailField>
+              <DetailField label="Dónde sale">
+                {placeWords(plan)}
+                {plan.guaranteeMonths
+                  ? ` · ${plan.guaranteeMonths} ${plan.guaranteeMonths === 1 ? "mes garantizado" : "meses garantizados"}`
+                  : ""}
+              </DetailField>
+              <DetailField label="Prueba">
+                {plan.trialDays} días con {money(plan.trialCreditCents, plan.currency)}
+              </DetailField>
+              <DetailField label="Código">{plan.code}</DetailField>
+            </DetailList>
+          </div>
+        </DetailDrawer>
+      ) : null}
+    </div>
+  )
+}
+
+/** Las apps de Sallca: con agregarla ya se le registran clientes, conversaciones y presentaciones. */
+function AppsSection() {
+  const apps = useApps()
+  const queryClient = useQueryClient()
+  const [adding, setAdding] = useState(false)
+  const add = useMutation({
+    mutationFn: (name: string) =>
+      api("/api/admin/apps", { method: "POST", body: JSON.stringify({ name }) }),
   })
   const form = useAppForm({
-    defaultValues: { planCode: activePlans[0]?.code ?? "", periodStart: "", periodEnd: "" },
-    validators: { onSubmit: chargeSchema },
-    onSubmit: async ({ value }) => {
-      await save.mutateAsync({
-        organizationId: orgId,
-        planCode: value.planCode,
-        periodStart: new Date(`${value.periodStart}T00:00:00Z`).toISOString(),
-        periodEnd: new Date(`${value.periodEnd}T00:00:00Z`).toISOString(),
-      })
-      onSaved()
-      onClose()
+    defaultValues: { name: "" },
+    validators: {
+      onSubmit: z.object({ name: z.string().trim().min(1, "Escribe el nombre de la app") }),
+    },
+    onSubmit: async ({ value, formApi }) => {
+      const name = value.name.trim()
+      await add.mutateAsync(name)
+      void queryClient.invalidateQueries({ queryKey: appsKey })
+      toast.success(`${name} ya está en la administración`)
+      formApi.reset()
+      setAdding(false)
     },
   })
-  const periodStart = useStore(form.store, (state) => state.values.periodStart)
-
+  const surface = useFormSurface(form)
   return (
-    <FormDrawer {...useFormSurface(form)} open title="Crear cargo" submitLabel="Crear" onClose={onClose}>
-      <p className="text-sm text-muted-foreground">
-        El cargo congela el precio del plan; cambiar el plan después no lo modifica.
-      </p>
-      <form.AppField name="planCode">
-        {(field) => (
-          <field.SelectField
-            id="charge-plan"
-            label="Plan"
-            placeholder="Elige el plan"
-            options={activePlans.map((plan) => ({
-              value: plan.code,
-              label: `${plan.name} · ${money(plan.priceCents, plan.currency)}`,
-            }))}
-          />
-        )}
-      </form.AppField>
-      <div className="grid grid-cols-2 gap-3">
-        <form.AppField name="periodStart">
-          {(field) => (
-            <field.Control id="charge-start" label="Inicio del período">
-              {(control) => (
-                <DatePickerButton
-                  {...control.props}
-                  value={field.state.value}
-                  onChange={(next) => {
-                    field.handleChange(next)
-                    field.handleBlur()
-                  }}
-                />
-              )}
-            </field.Control>
-          )}
-        </form.AppField>
-        <form.AppField name="periodEnd">
-          {(field) => (
-            <field.Control id="charge-end" label="Fin del período">
-              {(control) => (
-                <DatePickerButton
-                  {...control.props}
-                  value={field.state.value}
-                  onChange={(next) => {
-                    field.handleChange(next)
-                    field.handleBlur()
-                  }}
-                  min={periodStart || undefined}
-                />
-              )}
-            </field.Control>
-          )}
-        </form.AppField>
+    <section aria-labelledby="apps" className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="apps" className="text-base font-semibold">
+          Apps de Sallca
+        </h2>
+        <Button size="sm" variant="outline" className="max-md:h-11" onClick={() => setAdding(true)}>
+          Agregar una app
+        </Button>
       </div>
-    </FormDrawer>
+      <p className="flex flex-wrap gap-x-4 gap-y-1">
+        {(apps.data ?? []).map((app) => (
+          <ProductMark key={app.key} product={app.key} className="text-sm" />
+        ))}
+      </p>
+      {adding ? (
+        <FormDrawer
+          {...surface}
+          open
+          title="Agregar una app"
+          description="Desde ahora se le registran clientes, conversaciones y presentaciones. Sus cobros se conectan aparte."
+          submitLabel="Agregar"
+          onClose={() => setAdding(false)}
+        >
+          <form.AppField name="name">
+            {(field) => <field.TextField id="app-name" label="Nombre" maxLength={60} />}
+          </form.AppField>
+        </FormDrawer>
+      ) : null}
+    </section>
+  )
+}
+
+function Methods({ methods }: { methods: ReturnType<typeof usePaymentMethods> }) {
+  if (methods.isPending)
+    return (
+      <SkeletonRegion message="Cargando medios…">
+        <HomeSkeleton rows={2} />
+      </SkeletonRegion>
+    )
+  if (!methods.data)
+    return (
+      <ErrorState
+        title="No se pudieron cargar los medios"
+        error={methods.error}
+        onRetry={() => void methods.refetch()}
+      />
+    )
+  if (methods.data.length === 0)
+    return <EmptyState title="Sin medios" description="Configura cómo pueden pagar los clientes." />
+  return (
+    <ul className="divide-y rounded-2xl border bg-card">
+      {methods.data.map((method) => (
+        <li key={method.id} className="px-3.5 py-3">
+          <p className="font-semibold">
+            {method.name}
+            {method.isActive ? null : (
+              <span className="font-normal text-muted-foreground"> · inactivo</span>
+            )}
+          </p>
+          {method.instructions ? (
+            <p className="text-sm whitespace-pre-line text-muted-foreground">{method.instructions}</p>
+          ) : null}
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -665,172 +801,12 @@ function MethodDrawer({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         {(field) => (
           <field.TextareaField
             id="method-instructions"
-            label="Cómo pagar (lo ve la clínica)"
+            label="Cómo pagar (lo ve el cliente)"
             placeholder="Cuenta, titular y qué poner en el concepto"
             maxLength={2000}
           />
         )}
       </form.AppField>
     </FormDrawer>
-  )
-}
-/** Clínicas legadas sin plan: admin asigna y las pone en `activa` 30 días. */
-function UnassignedSection({
-  orgs,
-  isPending,
-  plans,
-  onDone,
-}: {
-  orgs: UnassignedOrg[] | undefined
-  isPending: boolean
-  plans: Plan[]
-  onDone: () => void
-}) {
-  // Casi siempre no hay ninguna: mientras se sabe no se reserva sitio, para que lo de abajo no salte.
-  if (isPending || !orgs || orgs.length === 0) return null
-  const activePlans = plans.filter((plan) => plan.isActive)
-  // El formulario nace con el primer plan activo (y vuelve a nacer si llega otro primero).
-  return <AssignPlanForm key={activePlans[0]?.code ?? ""} orgs={orgs} activePlans={activePlans} onDone={onDone} />
-}
-
-const assignSchema = z.object({
-  planCode: z.string().min(1, "Elige el plan a asignar"),
-  organizationId: z.string(),
-})
-
-function AssignPlanForm({
-  orgs,
-  activePlans,
-  onDone,
-}: {
-  orgs: UnassignedOrg[]
-  activePlans: Plan[]
-  onDone: () => void
-}) {
-  const activate = useMutation({
-    mutationFn: ({ organizationId, planCode }: { organizationId: string; planCode: string }) =>
-      api(`/api/admin/billing/subscriptions/${organizationId}/activate`, {
-        method: "POST",
-        body: JSON.stringify({ planCode }),
-      }),
-    onSuccess: onDone,
-  })
-  const form = useAppForm({
-    defaultValues: { planCode: activePlans[0]?.code ?? "", organizationId: "" },
-    validators: { onSubmit: assignSchema },
-    onSubmit: async ({ value }) => {
-      await activate.mutateAsync(value)
-    },
-  })
-  const onSubmit = useFormSubmit(form)
-  const submitError = useFormSubmitError(form)
-  const isSubmitting = useStore(form.store, (state) => state.isSubmitting)
-  return (
-    <section aria-labelledby="sin-plan" className="flex flex-col gap-2">
-      <h2 id="sin-plan" className="text-base font-semibold">
-        Sin plan asignado (legadas, exentas)
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        No se les cobra ni se les restringe hasta que asignes un plan (las pone en activa 30 días,
-        sin deuda retroactiva).
-      </p>
-      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-2">
-        <form.AppField name="planCode">
-          {(field) => (
-            <field.SelectField
-              id="assign-plan"
-              label="Plan a asignar"
-              placeholder="Elige el plan"
-              className="max-w-64"
-              options={activePlans.map((plan) => ({
-                value: plan.code,
-                label: `${plan.name} · ${money(plan.priceCents, plan.currency)}`,
-              }))}
-            />
-          )}
-        </form.AppField>
-        <ul className="flex flex-col gap-2">
-          {orgs.map((org) => (
-            <li
-              key={org.organizationId}
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-4"
-            >
-              <p className="min-w-0 flex-1 basis-56 text-sm font-medium">
-                {org.organizationName ?? org.organizationId}
-              </p>
-              <Button
-                type="submit"
-                size="sm"
-                variant="outline"
-                disabled={isSubmitting}
-                onClick={() => form.setFieldValue("organizationId", org.organizationId)}
-              >
-                Asignar plan
-              </Button>
-            </li>
-          ))}
-        </ul>
-        {submitError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {submitError}
-          </p>
-        ) : null}
-      </form>
-    </section>
-  )
-}
-
-/** Historial de pagos de una clínica con anular/devolver y comprobante. */
-function HistorySection({
-  orgs,
-  selectedOrgId,
-  onSelectOrg,
-  methodName,
-  actions,
-}: {
-  orgs: OverviewRow[]
-  selectedOrgId: string
-  onSelectOrg: (orgId: string) => void
-  methodName: (code: string) => string
-  actions: PaymentActions
-}) {
-  return (
-    <section aria-labelledby="historial" className="flex flex-col gap-2">
-      <h2 id="historial" className="text-base font-semibold">
-        Historial de pagos
-      </h2>
-      <div className="flex items-center gap-2 text-sm">
-        <span id="history-org-label">Clínica</span>
-        <Select
-          value={selectedOrgId}
-          items={Object.fromEntries(orgs.map(org => [org.organizationId, org.organizationName ?? "Clínica"]))}
-          onValueChange={(value) => onSelectOrg(value ?? "")}
-          aria-labelledby="history-org-label"
-        >
-          <SelectTrigger className="w-64">
-            <SelectValue placeholder="Elige la clínica" />
-          </SelectTrigger>
-          <SelectContent>
-            {orgs.map((org) => (
-              <SelectItem key={org.organizationId} value={org.organizationId}>
-                {org.organizationName ?? org.organizationId}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      {selectedOrgId === "" ? (
-        <p className="text-sm text-muted-foreground">
-          Elige una clínica para ver sus comprobantes y pagos: pendientes, confirmados, rechazados, reversos y devoluciones.
-        </p>
-      ) : (
-        <PaymentHistoryList
-          organizationId={selectedOrgId}
-          organizationName={orgs.find((org) => org.organizationId === selectedOrgId)?.organizationName ?? null}
-          methodName={methodName}
-          actions={actions}
-        />
-      )}
-    </section>
   )
 }

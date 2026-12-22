@@ -1,4 +1,4 @@
-import { type ClinicalProduct, productWords, upperFirst } from "@clinics/clinical"
+import { isClinicalProduct, upperFirst } from "@clinics/clinical"
 import { Badge, Button, Skeleton, toast } from "@shared/ui"
 import {
   ConfirmDialog,
@@ -16,7 +16,7 @@ import {
 } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
 import { useMutation } from "@tanstack/react-query"
-import { CalendarPlus, ExternalLink, FileText } from "lucide-react"
+import { CalendarPlus, FileText } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { z } from "zod"
 import { money } from "../../lib/cost-format"
@@ -24,9 +24,11 @@ import { focusInsideLater } from "../../lib/focus"
 import { siteUrl } from "../../lib/host"
 import { invitationDueWords } from "../../lib/invitation-words"
 import { supportDay, supportDayTime } from "../../lib/support-words"
-import { useDemos, useOpenDemo } from "../demos"
+import { bookingClientOf, BookingDrawer } from "../agenda/booking-drawer"
+import { PresentationDetail } from "../agenda/event-detail"
+import { useDemos } from "../demos"
+import { useAppName } from "../product"
 import { CLIENT_PHASE_WORDS } from "./client-model"
-import { PresentationDrawer } from "./presentation-drawer"
 import { ProposalDrawer } from "./proposal-drawer"
 import {
   type ClientSale,
@@ -72,12 +74,13 @@ export interface ClientSaleTabProps {
   clientId: string
   organizationId: string | null
   organizationName: string
-  product: ClinicalProduct
+  product: string
   isAdmin: boolean
 }
 
 type Open =
-  | { kind: "presentation"; taskId: string | null }
+  | { kind: "book" }
+  | { kind: "presentation"; taskId: string; dueOn: string }
   | { kind: "proposal"; proposalId: string | null }
   | { kind: "opportunity" }
   | null
@@ -100,6 +103,8 @@ export function ClientSaleTab({ clientId, organizationId, product, isAdmin }: Cl
   const data = client.data
   const hasAccount = Boolean(organizationId ?? data.organization)
   const selling = !hasAccount && !DECIDED.has(data.stage)
+  // Proponer e invitar desde aquí es de las clínicas; en las demás, la cuenta se abre en su app.
+  const clinical = isClinicalProduct(product)
 
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-2">
@@ -113,26 +118,29 @@ export function ClientSaleTab({ clientId, organizationId, product, isAdmin }: Cl
         />
         <PresentationsCard
           clientId={clientId}
-          product={product}
-          selling={selling}
           onOpen={setOpen}
         />
-        {isAdmin ? (
+        {isAdmin && clinical ? (
           <ProposalsCard clientId={clientId} selling={!hasAccount} onOpen={setOpen} />
         ) : null}
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         {data.waitlistRequest ? <RequestCard clientId={clientId} client={data} /> : null}
-        {!hasAccount || data.waitlistRequest ? <InvitationCard client={data} /> : null}
+        {clinical && (!hasAccount || data.waitlistRequest) ? <InvitationCard client={data} /> : null}
         <PastSalesCard clientId={clientId} />
       </div>
 
-      <PresentationDrawer
-        clientId={clientId}
-        open={open?.kind === "presentation"}
-        taskId={open?.kind === "presentation" ? open.taskId : null}
+      <BookingDrawer
+        booking={open?.kind === "book" ? { client: bookingClientOf(data), lockClient: true } : null}
         onClose={() => setOpen(null)}
       />
+      {open?.kind === "presentation" ? (
+        <PresentationDetail
+          taskId={open.taskId}
+          dueOn={open.dueOn}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
       <ProposalDrawer
         clientId={clientId}
         open={open?.kind === "proposal"}
@@ -296,12 +304,12 @@ function StageCard({
           <Button
             type="button"
             size="sm"
-            onClick={() => onOpen({ kind: "presentation", taskId: null })}
+            onClick={() => onOpen({ kind: "book" })}
           >
             <CalendarPlus aria-hidden />
             Agendar presentación
           </Button>
-          {isAdmin ? (
+          {isAdmin && isClinicalProduct(client.product) ? (
             <Button
               type="button"
               size="sm"
@@ -315,7 +323,7 @@ function StageCard({
               lugar: «Decides tú», en la cabecera de la ficha. */}
           {isAdmin ? (
             <p className="basis-full text-xs text-muted-foreground">
-              Invitar, dar de alta o cerrar la venta se decide arriba, en «Decides tú».
+              Cerrar la venta se decide arriba, en «Decides tú».
             </p>
           ) : null}
         </div>
@@ -440,19 +448,14 @@ function OpportunityDrawer({
 
 function PresentationsCard({
   clientId,
-  product,
-  selling,
   onOpen,
 }: {
   clientId: string
-  product: ClinicalProduct
-  selling: boolean
   onOpen: (open: Open) => void
 }) {
   const open = useClientTasks(clientId, "abierta")
   const done = useClientTasks(clientId, "hecha")
   const demos = useDemos()
-  const openDemo = useOpenDemo()
   const today = limaDay()
   const coming = (open.data ?? []).filter((task) => task.kind === "presentacion")
   const made = (done.data ?? []).filter((task) => task.kind === "presentacion")
@@ -463,18 +466,6 @@ function PresentationsCard({
     <Card
       title="Presentaciones"
       id="venta-presentaciones"
-      action={
-        selling ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onOpen({ kind: "presentation", taskId: null })}
-          >
-            Agendar
-          </Button>
-        ) : undefined
-      }
     >
       {open.isPending || done.isPending ? (
         <SkeletonRegion message="Cargando las presentaciones…" className="flex flex-col gap-2">
@@ -493,8 +484,7 @@ function PresentationsCard({
         </p>
       ) : coming.length === 0 && made.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Todavía no hay presentaciones. Se agendan con la demo de {productWords(product).name} que
-          se usará.
+          Todavía no hay presentaciones.
         </p>
       ) : (
         <div className="flex flex-col gap-3">
@@ -530,45 +520,16 @@ function PresentationsCard({
                             .join(" · ")}
                         </p>
                       </div>
-                      <div className="flex flex-wrap gap-2">
-                        {task.meetingUrl ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            render={
-                              <a href={task.meetingUrl} target="_blank" rel="noopener noreferrer" />
-                            }
-                          >
-                            <ExternalLink aria-hidden />
-                            Entrar a la sala
-                          </Button>
-                        ) : null}
-                        {demo && demo.status === "lista" && demo.organizationId ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() =>
-                              openDemo.mutate({
-                                id: demo.id,
-                                slug: demo.slug,
-                                product: demo.product,
-                              })
-                            }
-                          >
-                            <ExternalLink aria-hidden />
-                            Abrir demo
-                          </Button>
-                        ) : null}
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => onOpen({ kind: "presentation", taskId: task.id })}
-                        >
-                          Anotar cómo fue
-                        </Button>
-                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          onOpen({ kind: "presentation", taskId: task.id, dueOn: task.dueOn })
+                        }
+                      >
+                        Ver
+                      </Button>
                     </li>
                   )
                 })}
@@ -847,6 +808,7 @@ function answerWords(request: RequestDetail["request"]): string | null {
 function RequestCard({ clientId, client }: { clientId: string; client: ClientSale }) {
   const summary = client.waitlistRequest
   const detail = useRequestDetail(clientId, summary?.id ?? null)
+  const appName = useAppName()
   if (!summary) return null
   const request = detail.data?.request ?? null
   const entries = detail.data?.entries ?? []
@@ -856,7 +818,7 @@ function RequestCard({ clientId, client }: { clientId: string; client: ClientSal
     <Card title={fromWeb ? "La solicitud de la web" : "La solicitud"} id="venta-solicitud">
       <p className="text-sm">
         {fromWeb
-          ? `Pidió en la web de ${productWords(client.product).name} el ${supportDay(summary.createdAt)}.`
+          ? `Pidió en la web de ${appName(client.product)} el ${supportDay(summary.createdAt)}.`
           : `Se armó desde la administración el ${supportDay(summary.createdAt)} para invitarla.`}{" "}
         <span className="text-muted-foreground">
           {WAITLIST_STAGE_WORDS[summary.stage] ?? summary.stage}

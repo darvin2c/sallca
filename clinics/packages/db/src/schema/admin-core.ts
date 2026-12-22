@@ -97,7 +97,7 @@ export const adminStaff = adminSchema.table("admin_staff", {
 ])
 
 /**
- * El horario semanal en que una persona del equipo da presentaciones: franjas
+ * El horario semanal en que una persona da presentaciones, del equipo o partner: franjas
  * por día de la semana en Lima (0 = domingo), en minutos desde la medianoche.
  * Varias por día; que no se solapen lo cuida el servicio
  * (`admin-staff-schedule.ts`), que las reemplaza todas a la vez.
@@ -108,7 +108,7 @@ export const adminStaffHours = adminSchema.table(
     id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
     userId: text("user_id")
       .notNull()
-      .references(() => adminStaff.userId, { onDelete: "cascade" }),
+      .references(() => user.id, { onDelete: "cascade" }),
     weekday: integer("weekday").notNull(),
     startMin: integer("start_min").notNull(),
     endMin: integer("end_min").notNull(),
@@ -125,7 +125,7 @@ export const adminStaffHours = adminSchema.table(
 )
 
 /**
- * Una ausencia de una persona del equipo (vacaciones, unas horas): no se le
+ * Una ausencia de quien presenta, del equipo o partner (vacaciones, unas horas): no se le
  * ofrecen presentaciones en ese tramo y sus tareas salen en Hoy del resto. La
  * marca ella o Administración (`created_by`).
  */
@@ -135,7 +135,7 @@ export const adminStaffAbsence = adminSchema.table(
     id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
     userId: text("user_id")
       .notNull()
-      .references(() => adminStaff.userId, { onDelete: "cascade" }),
+      .references(() => user.id, { onDelete: "cascade" }),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     reason: text("reason"),

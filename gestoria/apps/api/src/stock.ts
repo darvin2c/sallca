@@ -523,6 +523,18 @@ async function nextReference(tx: Db, storeId: string, reference: string): Promis
   return used === 0 ? reference : `${reference} · cambio ${used}`
 }
 
+/** Las variantes de esas que son de un servicio (sin stock ni kardex). */
+export async function serviceVariantsIn(tx: Db, variantIds: string[]): Promise<string[]> {
+  if (variantIds.length === 0) return []
+  const rows = await tx.execute<{ id: string }>(sql`
+    select v.id from product_variant v join product p on p.id = v.product_id
+    where p.kind = 'service' and v.id in (${sql.join(
+      variantIds.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    )})`)
+  return [...rows].map((row) => row.id)
+}
+
 export interface SaleLine {
   variantId: string
   quantity: number
@@ -552,6 +564,8 @@ export async function recordSale(
         throw new StoreError(400, "VALIDATION_ERROR", "La cantidad de cada línea es al menos 1")
       want.set(line.variantId, (want.get(line.variantId) ?? 0) + line.quantity)
     }
+    // Un servicio no tiene stock: no descuenta ni devuelve nada (la base también lo frena).
+    for (const variantId of await serviceVariantsIn(tx, [...want.keys()])) want.delete(variantId)
     const held = await heldBy(tx, storeId, reference)
     const deltas = [...new Set([...held.keys(), ...want.keys()])]
       .map((variantId) => ({

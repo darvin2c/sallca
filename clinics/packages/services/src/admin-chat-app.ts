@@ -35,6 +35,7 @@ import {
 import { and, asc, desc, eq, isNull, ne, or, sql } from "drizzle-orm"
 import { type AdminActor, writeAdminAudit } from "./admin-core.js"
 import { invalidField, notFound, ServiceError } from "./errors.js"
+import { requireSaasApp } from "./saas-apps.js"
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -43,7 +44,8 @@ export const SALES_GROUP_NAME = "Grupo Sallca"
 
 /** La app de una conversación y cómo se supo; `cliente` es la de la ficha de su cliente. */
 export interface ChatApp {
-  product: ClinicalProduct
+  /** La app (`saas_app`): Kairós solo vende las de clínicas; las demás las atiende el equipo. */
+  product: string
   source: SaasChatProductSource | "cliente"
 }
 
@@ -61,9 +63,8 @@ export function chatAppOf(
   chat: { product: string | null; productSource: string | null },
   client: { product: string } | null,
 ): ChatApp | null {
-  if (client && isClinicalProduct(client.product))
-    return { product: client.product, source: "cliente" }
-  if (chat.product && isClinicalProduct(chat.product) && chat.productSource)
+  if (client) return { product: client.product, source: "cliente" }
+  if (chat.product && chat.productSource)
     return { product: chat.product, source: chat.productSource as SaasChatProductSource }
   return null
 }
@@ -175,10 +176,7 @@ export async function learnChatProduct(
   const set: Partial<typeof saasChat.$inferInsert> = {}
   if (ad && !chat.adId) set.adId = ad.id
   if (!chat.product && !chat.clientId) {
-    const fromAd =
-      ad?.product && isClinicalProduct(ad.product)
-        ? { product: ad.product, source: "anuncio" as const }
-        : null
+    const fromAd = ad?.product ? { product: ad.product, source: "anuncio" as const } : null
     const learned = fromAd ?? chatProductFromText(input.body)
     if (learned) {
       set.product = learned.product
@@ -220,7 +218,7 @@ export async function setChatProduct(
   now = new Date(),
 ): Promise<ChatApp> {
   requireAdmin(actor)
-  const product = productOrThrow(rawProduct)
+  const product = await requireSaasApp(tx, String(rawProduct ?? ""))
   if (!UUID.test(chatId)) throw notFound("Conversación")
   const [chat] = await tx
     .select()
@@ -341,9 +339,9 @@ export async function setAdProduct(
   adId: string,
   rawProduct: unknown,
   now = new Date(),
-): Promise<{ product: ClinicalProduct; chats: number }> {
+): Promise<{ product: string; chats: number }> {
   requireAdmin(actor)
-  const product = productOrThrow(rawProduct)
+  const product = await requireSaasApp(tx, String(rawProduct ?? ""))
   if (!UUID.test(adId)) throw notFound("Anuncio")
   const [ad] = await tx.select().from(saasAd).where(eq(saasAd.id, adId)).for("update").limit(1)
   if (!ad) throw notFound("Anuncio")

@@ -912,9 +912,11 @@ describe("la tienda de ejemplo", () => {
       expect.arrayContaining([
         expect.objectContaining({ storeName: "Calzados Rosa", role: "owner" }),
         expect.objectContaining({ storeName: "Tortas Carmen", role: "owner" }),
+        // Y Salón Aura, la tienda de servicios con agenda (ADR 0262).
+        expect.objectContaining({ storeName: "Salón Aura", role: "owner" }),
       ]),
     )
-    expect(body.invitations).toHaveLength(2)
+    expect(body.invitations).toHaveLength(3)
     const rosaInvitation = body.invitations.find((i) => i.storeName === "Calzados Rosa")
     // Clientes (entrega 4): dos Mariela Ríos por mirar, y Andrea Castillo ya unida por una persona.
     const records = await db.ownerDb
@@ -1004,7 +1006,7 @@ describe("la tienda de ejemplo", () => {
     const again = (await (await asYo("GET", "/api/me")).json()) as {
       invitations: { storeName: string }[]
     }
-    expect(again.invitations.map((i) => i.storeName)).toEqual(["Tortas Carmen"])
+    expect(again.invitations.map((i) => i.storeName).sort()).toEqual(["Salón Aura", "Tortas Carmen"])
     // Inicio (tablero 5): Jorge volvió sin entregar y su nuevo día es hoy (toca empacarlo otra vez,
     // una sola línea), y dos Mariela Ríos esperan que alguien compare.
     // Calzados Rosa ya tiene todo lo de una tienda que vende: no ve los primeros pasos.

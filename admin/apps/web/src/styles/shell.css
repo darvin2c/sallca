@@ -1,0 +1,50 @@
+/*
+ * La forma de gestorIA en la administración, sin su color: la administración sigue en negro y gris
+ * (ADR 0264). Son las mismas reglas de `gestoria/apps/app/src/chat-style.css`: menú angosto con el
+ * nombre de cada entrada, filtros en pastillas sueltas y, en el celular, los atajos abajo.
+ */
+
+/* La letra, más delgada, y sin sombras */
+.font-semibold, strong, b { font-weight:500 }
+.font-bold { font-weight:600 }
+h1, h1.font-semibold { font-weight:600 }
+.shadow-xs:not(:focus-visible), .shadow-sm:not(:focus-visible) { box-shadow:none }
+
+/* Los filtros, pastillas sueltas */
+[data-slot="tabs-list"]:not([data-variant="line"]) { display:flex; width:fit-content; max-width:100%; height:auto !important; padding:0; gap:8px; background:transparent !important; border-color:transparent !important; justify-content:flex-start }
+[data-slot="tabs-list"]:not([data-variant="line"]) > [data-slot="tabs-trigger"] { flex:none; height:34px; padding:0 14px; background:var(--muted); color:var(--muted-foreground); box-shadow:none; border-color:transparent !important }
+[data-slot="tabs-list"]:not([data-variant="line"]) > [data-slot="tabs-trigger"][data-active] { background:var(--foreground); color:var(--background); font-weight:500 }
+@media (max-width:767px) { [data-slot="tabs-list"]:not([data-variant="line"]) > [data-slot="tabs-trigger"] { height:44px } }
+
+/* El título mide lo mismo en todas las pantallas */
+@media (min-width:768px) { header[class*="@container/page-header"] > h1 { font-size:1.5rem; line-height:2rem } }
+
+/* Los campos, blancos y con borde suave, como en gestorIA: cada uno lleva su etiqueta y al enfocarlo vuelve el borde. Las casillas conservan el borde común */
+.bg-input\/50, [data-slot="checkbox"]:not([data-checked]), [data-slot="radio-group-item"]:not([data-checked]) { background-color:var(--background) }
+:is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], [data-slot="input-group"], [data-slot="combobox-chips"], .bg-input\/50):not(:focus-visible, :focus-within, [aria-invalid="true"], :has([aria-invalid="true"]), [data-slot="checkbox"], [data-slot="radio-group-item"]) { border-color:color-mix(in oklab, var(--foreground) 22%, transparent) }
+[data-slot="input-group"]:has(textarea), [data-slot="textarea"] { border-radius:1rem }
+
+/* El menú: la pastilla va en el ícono */
+[data-slot="sidebar"][data-collapsible="icon"] [data-slot="sidebar-menu-button"][data-active] { background:transparent !important; color:var(--foreground) !important; font-weight:500 }
+[data-slot="sidebar"][data-collapsible="icon"] [data-slot="sidebar-menu-button"][data-active] svg { box-sizing:content-box; padding:4px 15px; margin:-4px 0; border-radius:99px; background:var(--secondary); color:var(--foreground) }
+
+/* ----- El celular ----- */
+.bottom-nav { display:none }
+@media (max-width:767px) {
+  /* Todo botón y campo se toca con el dedo: 44 px, sin repetirlo en cada pantalla */
+  [data-slot="button"]:is(.h-8, .h-9, .h-10), [data-slot="input"].h-9, [data-slot="input-group"].h-9, [data-slot="select-trigger"], [data-slot="combobox-trigger"] { min-height:44px }
+  .bottom-nav { position:fixed; inset:auto 0 0; z-index:30; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; padding:7px 6px calc(7px + env(safe-area-inset-bottom)); background:var(--card); border-top:1px solid var(--border); transition:translate .24s cubic-bezier(.2,.7,.2,1), visibility 0s }
+  .bottom-nav > * { display:flex; flex-direction:column; align-items:center; gap:3px; min-height:52px; font-size:12.5px; font-weight:400; color:var(--muted-foreground); border-radius:12px; outline-offset:-2px }
+  .bottom-nav > * > span { position:relative; display:grid; place-items:center; width:60px; height:30px; border-radius:99px }
+  .bottom-nav svg { width:22px; height:22px }
+  .bottom-nav [aria-current="page"] { color:var(--foreground); font-weight:500 }
+  .bottom-nav [aria-current="page"] > span { background:var(--secondary) }
+  .bottom-nav i { position:absolute; top:-2px; left:34px; min-width:18px; height:18px; padding:0 5px; border-radius:99px; display:grid; place-items:center; background:var(--foreground); color:var(--background); font:600 11.5px/1 var(--font-sans) }
+  /* El aire para la barra va dentro de la página, no afuera: si no, toda pantalla corta baja 70 px de más */
+  body:has(.bottom-nav:not([data-inside])) #contenido div.bg-canvas.w-full:not(.bg-canvas *) { padding-bottom:70px }
+  /* Al entrar a algo, la barra baja y se va; al volver, sube */
+  body:has(:is(.bottom-nav[data-inside], [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="drawer-popup"], [data-slot="sheet-content"]:not([data-mobile]))) .bottom-nav { translate:0 100%; visibility:hidden; transition:translate .24s cubic-bezier(.2,.7,.2,1), visibility 0s .24s }
+  @media (prefers-reduced-motion:reduce) { .bottom-nav { transition:none !important } }
+  /* El menú está en «Más» */
+  body:has(.bottom-nav:not([data-inside]) [data-more]) #contenido :is(header span:has(> [data-slot="sidebar-trigger"]), [data-slot="sidebar-trigger"]) { display:none }
+}

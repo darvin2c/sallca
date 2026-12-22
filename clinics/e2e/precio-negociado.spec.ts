@@ -4,7 +4,7 @@ import { session } from "@clinics/db/schema/auth"
 import { saasPlan, saasSubscription } from "@clinics/db/schema/saas-billing"
 import type { Db } from "@clinics/db"
 import { desc, eq } from "drizzle-orm"
-import { accountClient } from "./admin"
+import { accountClient, surface, waitingRow } from "./admin"
 import { hostUrl, tenant } from "./env"
 import { expect, test } from "./fixtures"
 import { gotoHydrated } from "./hydration"
@@ -67,19 +67,19 @@ test("precio negociado: vence, se marca en Hoy, se renueva en su ficha y se avis
     .set({ planId, discountBps: 1000, discountEndsAt: new Date(Date.now() + 6 * DAY - 60_000) })
     .where(eq(saasSubscription.organizationId, org.id))
 
-  // Su cuenta es un cliente (lo liga Kairós): en Clientes, en «Todos» con su búsqueda.
+  // Su cuenta es un cliente (lo liga Kairós): en Clientes, con su búsqueda.
   await accountClient(fixtureDb, { org, product: "dental" })
-  await gotoHydrated(page, hostUrl("admin", `/clients?vista=todos&q=${encodeURIComponent(org.name)}`))
+  await gotoHydrated(page, hostUrl("admin", `/clients?vista=en_alta&q=${encodeURIComponent(org.name)}`))
   await expect(page.getByRole("row").filter({ hasText: org.name })).toBeVisible()
 
   // En Hoy el precio negociado se marca con su vencimiento y lleva a renovarlo en su ficha.
   await gotoHydrated(page, hostUrl("admin", "/"))
-  const soon = page.getByRole("region", { name: "Precios especiales que vencen pronto" }).or(page.locator("section").filter({ hasText: "Precios especiales que vencen pronto" }))
-  const deal = soon.getByRole("listitem").filter({ hasText: org.name })
-  await expect(deal).toContainText("Su precio especial termina el")
-  await expect(deal).toContainText("faltan 6 días")
+  await (await waitingRow(page, org.name)).getByRole("button", { name: org.name }).click()
+  const waiting = surface(page, org.name)
+  await expect(waiting).toContainText("precio especial termina el")
+  await expect(waiting).toContainText("Después paga el precio de lista")
   await shot("inicio-vencen-pronto")
-  await deal.getByRole("link", { name: "Renovar…" }).click()
+  await waiting.getByRole("link", { name: "Ver ficha" }).click()
   // Su ficha, en Plan y pagos: el descuento con su vencimiento y lo que paga esta clínica.
   await expect(page.getByRole("heading", { name: org.name, level: 1 })).toBeVisible()
   await expect(page.getByRole("tab", { name: "Plan y pagos" })).toHaveAttribute("aria-selected", "true")
@@ -98,21 +98,23 @@ test("precio negociado: vence, se marca en Hoy, se renueva en su ficha y se avis
   await shot("aviso-a-la-clinica")
 
   // Cobros y planes: ya no hay interruptor de alta (ADR 0248); el plan especial dice que no sale en la web.
-  await gotoHydrated(page, hostUrl("admin", "/billing"))
+  await gotoHydrated(page, hostUrl("admin", "/billing?ver=planes"))
   await expect(page.getByRole("heading", { name: "Cobros y planes", level: 1 })).toBeVisible()
   await expect(page.locator("#alta")).toHaveCount(0)
   // La lista se dibuja otra vez al cargar los planes: se espera el encabezado, sin desplazar a mano.
-  await expect(page.getByRole("heading", { name: "Planes", exact: true })).toBeVisible()
+  const plans = page.getByRole("list", { name: "Planes" })
+  await expect(plans).toBeVisible()
   await expect(page.getByText("no sale en la web").first()).toBeVisible()
   await shot("planes-por-producto")
-  await page.getByRole("listitem").filter({ hasText: `Fundadores ${tag}` }).getByRole("button", { name: "Editar" }).click()
+  await plans.getByRole("listitem").filter({ hasText: `Fundadores ${tag}` }).getByRole("button").click()
+  await page.getByRole("button", { name: "Editar", exact: true }).click()
   await expect(page.getByLabel("Condiciones garantizadas (meses)")).toHaveValue("12")
   await shot("plan-especial")
   await page.keyboard.press("Escape")
 
-  // Un plan nuevo elige su producto y empieza con los precios de otro.
+  // Un plan nuevo elige su app y empieza con los precios de otro.
   await page.getByRole("button", { name: "Nuevo plan" }).first().click()
-  await page.getByRole("radiogroup", { name: "Producto" }).getByRole("radio", { name: "latidIA", exact: true }).click()
+  await page.getByRole("menuitem", { name: "De latidIA" }).click()
   await expect(page.getByText("Plan por defecto de latidIA", { exact: true })).toBeVisible()
   await page.getByRole("combobox", { name: "Empezar con los precios de" }).click()
   await page.getByRole("option", { name: new RegExp(`Fundadores ${tag}`) }).click()

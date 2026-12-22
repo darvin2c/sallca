@@ -55,6 +55,9 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   tiendas, sin palabras de un país, y salen solo pasadas las 24 horas, con el botón a la página del
   pedido. La tienda ajusta las palabras (otro mensaje aprobado, `_t<versión>`; mientras, sale el
   sugerido) o apaga uno (`store_whatsapp_notice`). Nunca llevan una oferta.
+- El recordatorio de una cita (24 h y 3 h antes) es un quinto mensaje aprobado, `gestoria_recordatorio_cita`
+  (`sofi/reminders.ts`), que se crea al conectar solo en una tienda de servicios. Pasadas las 24 horas sale
+  solo con él; sin aprobar, el envío queda esperando y nunca figura como enviado (ADR 0262).
 - Lo que solo existe en WhatsApp va en `detail.whatsapp` del mensaje (`whatsapp-chat.ts`), nunca
   como texto para el modelo: el carrusel de Sofi (`show_products`, hasta 6 tarjetas con el precio
   de la tienda, sin agotados ni sin foto, botón «Lo quiero»), las opciones (`offer_choices`) y

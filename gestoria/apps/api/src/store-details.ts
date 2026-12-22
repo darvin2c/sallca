@@ -4,6 +4,7 @@ import {
   bulkLoadItem,
   type Db,
   product,
+  STORE_SELLS,
   saleOrder,
   store,
   storeAgent,
@@ -147,6 +148,8 @@ export const storeDataInput = z.object({
    * horario.
    */
   teamHours: teamHoursInput.nullable().optional(),
+  /** Qué vende: productos con entrega o servicios con agenda. Con ventas, queda fijo. */
+  sells: z.enum(STORE_SELLS, { error: "Elige qué vendes" }).optional(),
 })
 
 export type StoreDataInput = z.infer<typeof storeDataInput>
@@ -169,6 +172,7 @@ const DATA_COLUMNS = {
   socialFacebook: store.socialFacebook,
   orderPrefix: store.orderPrefix,
   holdHours: store.holdHours,
+  sells: store.sells,
 }
 
 const TAX_KEYS = ["taxRegime", "taxId", "legalName", "fiscalAddress"] as const
@@ -270,6 +274,9 @@ export const CURRENCY_LOCKED =
 export const CURRENCY_DECIMALS =
   "Esa moneda usa otra cantidad de decimales y tus cifras cambiarían. Con precios o envíos ya puestos no se puede."
 
+export const SELLS_LOCKED =
+  "Ya tienes ventas: lo que vendes queda fijo. Cambiarlo mezclaría citas y entregas en las mismas ventas."
+
 export async function setStoreData(
   appDb: Db,
   person: Person,
@@ -308,6 +315,8 @@ export async function setStoreData(
       if (input.issuesInvoices === true) throw invalid("issuesInvoices", invoiceBlock)
       next.issuesInvoices = false
     }
+    if (next.sells !== before.sells && (await salesIn(tx, storeId)) > 0)
+      throw new StoreError(409, "SELLS_LOCKED", SELLS_LOCKED, { sells: SELLS_LOCKED })
     if (next.currency !== before.currency) {
       if ((await salesIn(tx, storeId)) > 0)
         throw new StoreError(409, "CURRENCY_LOCKED", CURRENCY_LOCKED, { currency: CURRENCY_LOCKED })
@@ -364,7 +373,7 @@ async function saveTeamHoursIn(
     .where(eq(storeAgent.storeId, storeId))
     .for("update")
   const plain = (h: z.infer<typeof teamHoursInput> | null | undefined) =>
-    h ? JSON.stringify([h.days, h.from, h.to]) : null
+    h ? JSON.stringify([h.days, h.from, h.to, h.byDay ?? null]) : null
   if (plain(before?.teamHours) === plain(hours)) return
   // Quien lo cambia queda anotado (la regla de la base lo exige, `0007`).
   await tx
@@ -444,6 +453,8 @@ export async function storeProfile(appDb: Db, person: Person, storeId: string) {
     const { name, country, timeZone, currency, orderPrefix, holdHours } = data
     return {
       name,
+      /** Qué vende: «products» (con entrega) o «services» (con agenda). */
+      sells: data.sells,
       country,
       timeZone,
       currency,

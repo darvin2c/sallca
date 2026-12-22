@@ -518,6 +518,8 @@ export async function catalog(appDb: Db, person: Person, storeId: string) {
         offerGift: product.offerGift,
         packageWeightG: product.packageWeightG,
         packageLengthMm: product.packageLengthMm,
+        kind: product.kind,
+        durationMinutes: product.durationMinutes,
       })
       .from(product)
       .where(eq(product.storeId, storeId))
@@ -607,7 +609,7 @@ export async function catalog(appDb: Db, person: Person, storeId: string) {
           listPriceCents: p.listPriceCents,
           minPriceCents: p.minPriceCents,
           stock,
-          sellsWithoutStock: sellsWithoutStock(p.status),
+          sellsWithoutStock: sellsWithoutStock(p.status, p.kind),
           colors,
           photoCount: ownPhotos.length,
           rowLabel: p.industry ? industryOf(p.industry).rowLabel : "Color",
@@ -629,7 +631,10 @@ export async function catalog(appDb: Db, person: Person, storeId: string) {
           colorOption: p.colorOption,
           industry: p.industry,
           colors: colors.map(({ hasPhoto: _photo, ...color }) => color),
-          state: saleStateOf(p.status, stock),
+          kind: p.kind,
+          /** Lo que dura un servicio, en minutos; nulo en un producto. */
+          durationMinutes: p.durationMinutes,
+          state: saleStateOf(p.status, stock, p.kind),
           readiness: {
             level: readiness.level,
             sellsAlone: readiness.sellsAlone,
@@ -700,8 +705,13 @@ export async function productRow(tx: Db, storeId: string, productId: string) {
 /** Lo que el producto muestra: «disponible» y «agotado» salen del stock; lo demás lo pone la tienda. */
 export type SaleState = "in_stock" | "out_of_stock" | ProductStatus
 
-export function saleStateOf(status: ProductStatus | null, stock: number): SaleState {
-  return status ?? (stock > 0 ? "in_stock" : "out_of_stock")
+export function saleStateOf(
+  status: ProductStatus | null,
+  stock: number,
+  kind: "product" | "service" = "product",
+): SaleState {
+  // Un servicio no tiene stock: «agotado» no existe; se vende mientras haya horas libres.
+  return status ?? (kind === "service" || stock > 0 ? "in_stock" : "out_of_stock")
 }
 
 /** Por encargo, con cupo o en preventa se vende sin stock: el pedido espera a que entre. */
@@ -711,8 +721,10 @@ export const SELLS_WITHOUT_STOCK: readonly ProductStatus[] = [
   "presale",
 ]
 
-export const sellsWithoutStock = (status: ProductStatus | null) =>
-  status !== null && SELLS_WITHOUT_STOCK.includes(status)
+export const sellsWithoutStock = (
+  status: ProductStatus | null,
+  kind: "product" | "service" = "product",
+) => kind === "service" || (status !== null && SELLS_WITHOUT_STOCK.includes(status))
 
 /** El precio para revendedoras de un producto: desde cuántas y a cuánto, o nada. */
 export function wholesaleOf(row: {
@@ -881,7 +893,7 @@ export async function detailIn(tx: Db, storeId: string, productId: string) {
         return { productId: id, kind: l.kind, name: names.find((n) => n.id === id)?.name ?? "" }
       })
       .sort((x, y) => x.name.localeCompare(y.name, "es")),
-    state: saleStateOf(row.status, stock),
+    state: saleStateOf(row.status, stock, row.kind),
     status: row.status,
     statusDays: row.statusDays,
     statusPerDay: row.statusPerDay,
@@ -915,7 +927,7 @@ export async function detailIn(tx: Db, storeId: string, productId: string) {
       listPriceCents: row.listPriceCents,
       minPriceCents: row.minPriceCents,
       stock,
-      sellsWithoutStock: sellsWithoutStock(row.status),
+      sellsWithoutStock: sellsWithoutStock(row.status, row.kind),
       colors: colors.map((c) => ({
         value: c.value,
         hasPhoto: !!c.photoId || (!!c.id && photos.some((p) => p.colorId === c.id)),

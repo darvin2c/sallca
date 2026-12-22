@@ -56,3 +56,18 @@ export const STEP: Record<
   returning: { label: "Vuelve a la tienda", short: "Vuelve", tone: "destructive" },
   at_store: { label: "De vuelta en la tienda", short: "En la tienda", tone: "secondary" },
 }
+
+/**
+ * Cómo se llama el paso en una venta de servicio (los pasos son los mismos; el servidor los dice en
+ * `serviceStepsOf`): «Por cobrar» · «Pago por confirmar» · «Pagada» · «Atendida» · «Anulada».
+ */
+export const SERVICE_STEP_LABEL: Partial<Record<OrderStep, string>> = {
+  to_pay: "Por cobrar",
+  to_confirm: "Pago por confirmar",
+  paid: "Pagada",
+  delivered: "Atendida",
+  cancelled: "Anulada",
+}
+
+export const stepLabel = (step: OrderStep, service = false) =>
+  (service && SERVICE_STEP_LABEL[step]) || STEP[step].label

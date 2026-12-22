@@ -62,6 +62,8 @@ import {
   storeAgentAnswer,
   storeDeliveryMethod,
   storefrontCart,
+  storeHoliday,
+  storeMember,
   storeOnDeliveryPolicy,
   storePaymentLink,
   storePaymentMethod,
@@ -70,6 +72,7 @@ import {
 import { startTestDb } from "@gestoria/db/testing"
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import { WEB_CHANNEL_ACTOR } from "../agent.js"
+import { bookIn, bookInput } from "../appointments.js"
 import { plainZone, proposeZones } from "../delivery.js"
 import type { LinkAdapter } from "../payment-link.js"
 import { DEMO_POLICIES, faultDaysCopy, policyColumns } from "../return-policy.js"
@@ -139,7 +142,12 @@ interface Case {
   id: string
   description: string
   /** La tienda del caso: la de Lima (sin decir) o la de Arequipa (lienzo «Entregas con un mapa real»). */
-  store?: "arequipa"
+  store?: "arequipa" | "salon"
+  /**
+   * Una cita que ya tiene la clienta en esta conversación (tienda «salon»): cuántos días desde hoy,
+   * a las 10:00 de Lima. Con `{feriado}` en un turno se escribe el día del feriado de la tienda.
+   */
+  appointment?: { inDays: number }
   /** Por dónde escribe la clienta: WhatsApp si no se dice. */
   channel?: "instagram"
   /** Lo que ya compró en esta conversación: hace cuántos días y cuánto se le cedió, en céntimos. */
@@ -202,6 +210,120 @@ const args = Object.fromEntries(
 
 const DAY = 86_400_000
 const isoDay = (offset: number) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10)
+
+/** El feriado del Salón Aura del banco: dentro de cinco días. */
+const SALON_HOLIDAY_OFFSET = 5
+
+/** «el martes 29 de diciembre», como lo diría la clienta. */
+const spokenDay = (offset: number) =>
+  new Intl.DateTimeFormat("es-PE", {
+    timeZone: "America/Lima",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date(Date.now() + offset * DAY))
+
+/**
+ * El Salón Aura del banco (tienda de servicios): abre todos los días de 9 a. m. a 6 p. m. con dos
+ * personas que atienden, Camila Ríos y Lucía Vega; Corte de cabello (S/ 40, 60 min) y Tinte completo
+ * (S/ 120, 120 min); paga en el local o con Yape; un feriado dentro de cinco días.
+ */
+async function buildSalon(owner: Db, storeId: string) {
+  await owner.execute(
+    sql`insert into account_copy (user_id, name, email) values ('banco', 'Banco', 'banco@gestoria.test'), ('camila', 'Camila Ríos', 'camila@gestoria.test'), ('lucia', 'Lucía Vega', 'lucia@gestoria.test') on conflict do nothing`,
+  )
+  await owner.insert(store).values({
+    id: storeId,
+    name: "Salón Aura",
+    currency: "PEN",
+    sells: "services",
+    createdBy: "banco",
+  })
+  await owner.insert(storeAgent).values({
+    storeId,
+    enabled: true,
+    updatedBy: "banco",
+    teamHours: { days: [1, 2, 3, 4, 5, 6, 7], from: "09:00", to: "18:00" },
+  })
+  const week = [{ days: [1, 2, 3, 4, 5, 6, 7], opens: 9 * 60, closes: 18 * 60 }]
+  await owner.insert(storeMember).values([
+    { storeId, userId: "camila", role: "owner", attends: true, workHours: week },
+    { storeId, userId: "lucia", role: "sales", addedBy: "camila", attends: true, workHours: week },
+  ])
+  await owner.insert(storePaymentMethod).values([
+    {
+      storeId,
+      name: "Yape",
+      kind: "wallet",
+      phone: "+51987654321",
+      holder: "Camila Ríos",
+      typeCode: "68",
+      collection: "proof",
+      details: "987 654 321 · Camila Ríos",
+    },
+    {
+      storeId,
+      name: "Efectivo en el local",
+      kind: "cash",
+      typeCode: "10",
+      collection: "on_delivery",
+    },
+  ])
+  await owner.insert(storeHoliday).values({
+    storeId,
+    day: isoDay(SALON_HOLIDAY_OFFSET),
+    name: "Feriado de la tienda",
+    createdBy: "banco",
+  })
+  for (const [name, cents, minutes] of [
+    ["Corte de cabello", 4000, 60],
+    ["Tinte completo", 12000, 120],
+  ] as const) {
+    const [row] = await owner
+      .insert(product)
+      .values({
+        storeId,
+        kind: "service",
+        name,
+        description: "",
+        listPriceCents: cents,
+        durationMinutes: minutes,
+        places: ["local"],
+        webSlug: name.toLowerCase().replace(/\s+/g, "-"),
+      })
+      .returning({ id: product.id })
+    await owner.insert(productVariant).values({
+      storeId,
+      productId: row!.id,
+      optionValues: [],
+      sku: name.slice(0, 3).toUpperCase(),
+    })
+  }
+}
+
+/** La cita que ya tenía la clienta (`appointment`): a las 10:00 de Lima, de la conversación. */
+async function bookedBefore(owner: Db, storeId: string, conversationId: string, inDays: number) {
+  const [service] = await owner
+    .select({ id: product.id })
+    .from(product)
+    .where(and(eq(product.storeId, storeId), eq(product.name, "Corte de cabello")))
+  const [y, m, d] = isoDay(inDays).split("-").map(Number) as [number, number, number]
+  await owner.transaction((tx) =>
+    bookIn(
+      tx as unknown as Db,
+      "banco",
+      storeId,
+      bookInput.parse({
+        productId: service!.id,
+        startsAt: new Date(Date.UTC(y, m - 1, d, 15, 0)).toISOString(),
+        customerName: "Rosa María Huamán",
+        customerPhone: "+51 987 654 321",
+        channel: "whatsapp",
+        conversationId,
+      }),
+    ),
+  )
+}
 
 /** Av. Ejército 710, Cayma: el punto de despacho de la tienda de Arequipa del banco. */
 const CAYMA: [number, number] = [-71.544, -16.385]
@@ -964,6 +1086,7 @@ async function runCase(
       ...(said.author === "sofi" ? { delivery: "unsent" as const } : {}),
       actorUserId: "banco",
     })
+  if (item.appointment) await bookedBefore(owner, storeId, conversationId, item.appointment.inDays)
   const briefId = item.brief
     ? await writtenCampaign(owner, storeId, conversationId, record!.id, item.brief)
     : null
@@ -973,7 +1096,8 @@ async function runCase(
     model: watched,
     link: { adapters: { mercadopago: bankLink }, secretsKey, apiURL: "https://servidor.prueba" },
   }
-  for (const text of item.turns) {
+  for (const turn of item.turns) {
+    const text = turn.replace("{feriado}", spokenDay(SALON_HOLIDAY_OFFSET))
     await owner.insert(conversationMessage).values({
       storeId,
       conversationId,
@@ -1374,7 +1498,11 @@ async function main() {
     const arequipaId = randomUUID()
     if (cases.some((c) => c.store === "arequipa"))
       await buildStore(db.ownerDb, arequipaId, secretsKey, "arequipa")
-    const storeOf = (c: Case) => (c.store === "arequipa" ? arequipaId : storeId)
+    // El salón (tienda de servicios), solo si algún caso la pide.
+    const salonId = randomUUID()
+    if (cases.some((c) => c.store === "salon")) await buildSalon(db.ownerDb, salonId)
+    const storeOf = (c: Case) =>
+      c.store === "arequipa" ? arequipaId : c.store === "salon" ? salonId : storeId
     const runs: Transcript[] = []
     let judgeCost = 0
     // Todos los casos van en la misma tienda: lo que separó uno (24 horas) no se le quita al que
