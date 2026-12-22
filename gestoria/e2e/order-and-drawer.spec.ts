@@ -219,6 +219,36 @@ test("la fila abre el pedido al lado y de ahí su página; «Confirmar el pago»
   await fix.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Corregido: el pago sigue por confirmar")).toBeVisible()
   await expect(pay.getByText("¿Cuánto llegó?")).toBeVisible()
+  // A 390 px, en su propia pestaña, los botones se leen enteros, con su monto, y ninguno se sale
+  // de su caja. El texto va centrado y se corta por los dos lados: se mide él, no `scrollWidth`.
+  const phone = await page.context().newPage()
+  await phone.setViewportSize(PHONE)
+  await phone.goto(`${BASE}/orders/${orders.carla.id}`)
+  await phone.getByRole("button", { name: "Confirmar el pago" }).first().click()
+  const small = actionSheet(phone, "Confirmar el pago")
+  await expect(small.getByRole("button", { name: /^Confirmar el pago · S/ })).toBeVisible()
+  await expect(small.getByRole("button", { name: "Corregir lo anotado" })).toBeVisible()
+  await phone.waitForTimeout(500)
+  const cut = await small.getByRole("button").evaluateAll((buttons) =>
+    buttons
+      // La captura es una foto que se toca: su letrero va encima, no adentro.
+      .filter((b) => !b.querySelector("img"))
+      .filter((b) => {
+        const text = document.createRange()
+        text.selectNodeContents(b)
+        const { paddingLeft, paddingRight } = getComputedStyle(b)
+        const room =
+          b.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight)
+        const box = b.parentElement?.getBoundingClientRect()
+        return (
+          text.getBoundingClientRect().width > room + 1 ||
+          (box ? b.getBoundingClientRect().right > box.right + 1 : false)
+        )
+      })
+      .map((b) => b.textContent),
+  )
+  expect(cut, "botones cortados").toEqual([])
+  await phone.close()
   await pay.getByLabel("¿Cuánto llegó?").fill("74")
   // El monto que falta se dice una vez, en «Faltarían»; la frase dice qué pasa con él.
   await expect(pay.getByText("Faltarían", { exact: true })).toBeVisible()
