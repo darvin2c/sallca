@@ -11,8 +11,8 @@ dónde se descarga la app, cómo se suma un repartidor sin enlaces a esa web y q
 
 ## Decisión y motivo
 
-- **Una app nativa de Android** (`gestoria/apps/reparto-android`, React Native con Expo), sin
-  WebView ni pantallas web. La ubicación con la pantalla apagada, la cámara, los avisos y la cola
+- **Una app nativa de Android** (`gestoria/apps/reparto-android`; desde
+  [0263](0263-gestoria-reparto-en-flutter.md), en Flutter), sin WebView ni pantallas web. La ubicación con la pantalla apagada, la cámara, los avisos y la cola
   sin señal son del celular. No existe `reparto.gestoria24.com`, y nada del sistema apunta ahí.
 - **La misma cuenta, la misma API, la misma base y el modo repartidor** de ADR 0247 siguen
   vigentes, como la operación única de `orders.ts`.

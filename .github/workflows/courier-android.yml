@@ -14,10 +14,6 @@ on:
       version_code:
         description: "Número de versión mayor que el último publicado"
         type: string
-      publish_update:
-        description: "Publicar por aire el JavaScript de main a los APK con la misma base nativa"
-        type: boolean
-        default: false
       prepare_play:
         description: "Preparar el AAB firmado para subirlo a Google Play"
         type: boolean
@@ -28,34 +24,25 @@ on:
       - "gestoria/e2e/android/**"
       - "gestoria/e2e/server.ts"
       - "gestoria/apps/api/src/app.ts"
-      - "gestoria/apps/api/src/android-updates*.ts"
       - "gestoria/apps/api/src/courier-*.ts"
       - "gestoria/apps/api/src/orders.ts"
       - "gestoria/apps/app/src/courier-pairing.tsx"
       - "gestoria/packages/db/drizzle/*.sql"
       - "pnpm-lock.yaml"
       - ".github/workflows/courier-android.yml"
+      - ".github/actions/flutter/**"
 permissions:
   contents: read
 concurrency:
   group: courier-android-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+env:
+  CI: "1"
 
 jobs:
   apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
-    env:
-      CI: "1"
-      EXPO_PUBLIC_PREVIEW: "1"
-      EXPO_PUBLIC_PREVIEW_ACCOUNT: http://127.0.0.1:4711
-      EXPO_PUBLIC_PREVIEW_API: http://127.0.0.1:4710
-      # El sitio de ensayo cuyos enlaces de correo abre la app: el recorrido toca «el botón del
-      # correo» con un intent VIEW (bienvenida). No es un dominio real ni el de producción.
-      EXPO_PUBLIC_PREVIEW_SITE: https://reparto.test
-      # El ensayo de actualizaciones por aire firma con una llave temporal de este corredor: el
-      # APK de prueba trae su certificado, nunca el del dueño.
-      UPDATES_TEST_CERTIFICATE: ./updates-test-certificate.pem
     defaults:
       run:
         working-directory: gestoria/apps/reparto-android
@@ -70,53 +57,45 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
-      - name: Crear la llave temporal de las actualizaciones de ensayo
+          # La revisión de Android (lint) usa Java 21.
+          java-version: "21"
+      - uses: ./.github/actions/flutter
+      - name: Revisar y probar la app
         run: |
-          umask 077
-          openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 2             -keyout "$RUNNER_TEMP/updates-test-key.pem" -out updates-test-certificate.pem             -subj "/CN=Reparto de prueba"             -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=critical,codeSigning"
-      - name: Instalar paquetes y generar el proyecto Android
-        run: |
-          pnpm install --frozen-lockfile --ignore-scripts=false
-          pnpm exec expo prebuild --platform android --no-install
-          python ../../../gestoria/e2e/android/loopback.py android/app/src/main
-      - name: Firmar la prueba con una llave temporal del corredor
-        run: |
-          keytool -genkeypair -keystore "$RUNNER_TEMP/preview.jks" -alias androiddebugkey \
-            -storepass android -keypass android -keyalg RSA -keysize 2048 \
-            -validity 365 -dname "CN=Reparto de prueba"
-          cp "$RUNNER_TEMP/preview.jks" android/app/debug.keystore
-      - name: Compilar el APK con las pantallas nativas y JavaScript incluido
-        working-directory: gestoria/apps/reparto-android/android
-        env:
-          NODE_ENV: production
+          flutter pub get --enforce-lockfile
+          dart format --output=none --set-exit-if-changed lib test
+          flutter analyze
+          flutter test
+      - name: Instalar lo que usa el servidor de ensayo
+        run: pnpm install --frozen-lockfile --ignore-scripts=false
+      # La versión de prueba habla solo con el servidor de este corredor. PREVIEW_SITE es el sitio
+      # cuyos enlaces de correo abre: no es un dominio real ni el de producción.
+      - name: Compilar el APK de prueba
         timeout-minutes: 25
-        # Con expo-updates hay más módulos y la revisión del APK (lint) se quedaba sin Metaspace con
-        # los 512 MB del proyecto generado: Gradle se colgaba sin terminar.
-        run: bash gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
-      - name: Comprobar firma, versión y contenido del APK
-        id: verify
         run: |
-          apk=android/app/build/outputs/apk/release/app-release.apk
+          version="$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)-test.$GITHUB_RUN_NUMBER.${GITHUB_SHA:0:8}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          flutter build apk --release --flavor preview --target-platform android-x64 \
+            --build-number "$GITHUB_RUN_NUMBER" --build-name "$version" \
+            --dart-define=PREVIEW_ACCOUNT=http://127.0.0.1:4711 \
+            --dart-define=PREVIEW_API=http://127.0.0.1:4710 \
+            --dart-define=PREVIEW_SITE=https://reparto.test
+      - name: Comprobar firma, versión y contenido del APK
+        run: |
+          set -euo pipefail
+          apk=build/app/outputs/flutter-apk/app-preview-release.apk
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/apksigner" verify --verbose "$apk"
-          version="$(node -p "require('./package.json').version")-test.$GITHUB_RUN_NUMBER.${GITHUB_SHA:0:8}"
           package_info=$("$tools/aapt" dump badging "$apk" | sed -n '1p')
           [[ "$package_info" == *"name='com.gestoria24.reparto.preview'"* ]]
-          [[ "$package_info" == *"versionName='$version'"* ]]
+          [[ "$package_info" == *"versionName='$VERSION'"* ]]
           [[ "$package_info" == *"versionCode='$GITHUB_RUN_NUMBER'"* ]]
-          unzip -tq "$apk" assets/index.android.bundle
-          file="gestoria-reparto-$version.apk"
-          cp "$apk" "$RUNNER_TEMP/$file"
-          echo "file=$RUNNER_TEMP/$file" >> "$GITHUB_OUTPUT"
-          echo "filename=$file" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          (cd "$RUNNER_TEMP" && sha256sum "$file") >> "$GITHUB_STEP_SUMMARY"
+          unzip -tq "$apk" lib/x86_64/libapp.so
+          sha256sum "$apk" >> "$GITHUB_STEP_SUMMARY"
       - name: Levantar el servidor y la base de ensayo del recorrido
         working-directory: gestoria/e2e
         run: |
-          mkdir -p "$RUNNER_TEMP/updates"
-          E2E_ANDROID_TRACE=1 E2E_UPDATES_DIR="$RUNNER_TEMP/updates" node --import tsx server.ts > "$RUNNER_TEMP/reparto-server.log" 2>&1 &
+          E2E_ANDROID_TRACE=1 node --import tsx server.ts > "$RUNNER_TEMP/reparto-server.log" 2>&1 &
           for attempt in {1..150}; do
             if curl -fsS http://127.0.0.1:4710/health >/dev/null 2>&1; then exit 0; fi
             sleep 2
@@ -125,17 +104,15 @@ jobs:
           exit 1
       - name: Habilitar aceleración del emulador
         run: sudo chmod a+rw /dev/kvm
-      - name: Recorrer la entrega y las actualizaciones por aire en Android
+      - name: Recorrer la entrega en Android
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          E2E_UPDATES_DIR: ${{ runner.temp }}/updates
-          UPDATES_TEST_KEY: ${{ runner.temp }}/updates-test-key.pem
         with:
-          api-level: 35
+          # Desde la 36 la lectura de pantalla trae el nombre de los campos vacíos.
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_5
-          script: python gestoria/e2e/android/journey.py gestoria/apps/reparto-android/android/app/build/outputs/apk/release/app-release.apk
+          script: python gestoria/e2e/android/journey.py gestoria/apps/reparto-android/build/app/outputs/flutter-apk/app-preview-release.apk
 
       - name: Mostrar el estado de las peticiones de ubicación si falla el emulador
         if: failure()
@@ -169,41 +146,42 @@ jobs:
         working-directory: gestoria/apps/reparto-android
     env:
       ANDROID_VERSION_CODE: ${{ inputs.version_code }}
-      EXPO_PUBLIC_PREVIEW: ${{ inputs.for_phone_test && '1' || '0' }}
-      EXPO_PUBLIC_PREVIEW_ACCOUNT: ${{ vars.ANDROID_TEST_ACCOUNT_ORIGIN }}
-      EXPO_PUBLIC_PREVIEW_API: ${{ vars.ANDROID_TEST_API_ORIGIN }}
-      NODE_ENV: production
+      FLAVOR: ${{ inputs.for_phone_test && 'preview' || 'web' }}
+      # El de prueba lo dice en su nombre: solo «reparto-N.apk» se ofrece a los repartidores.
+      NAME: ${{ inputs.for_phone_test && 'reparto-de-prueba' || 'reparto' }}-${{ inputs.version_code }}
+      PREVIEW_ACCOUNT: ${{ vars.ANDROID_TEST_ACCOUNT_ORIGIN }}
+      PREVIEW_API: ${{ vars.ANDROID_TEST_API_ORIGIN }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
+      - uses: ./.github/actions/flutter
       - name: Preparar la compilación autorizada
         run: |
           [[ "$ANDROID_VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]]
-          pnpm install --frozen-lockfile --prod=false
+          flutter pub get --enforce-lockfile
       - name: Compilar para celulares
         env:
           FIREBASE_RELEASE_CONFIG: ${{ secrets.ANDROID_GOOGLE_SERVICES_BASE64 }}
           FIREBASE_TEST_CONFIG: ${{ secrets.ANDROID_TEST_GOOGLE_SERVICES_BASE64 }}
         run: |
           FIREBASE_CONFIG="$FIREBASE_RELEASE_CONFIG"
-          if [[ "$EXPO_PUBLIC_PREVIEW" == "1" ]]; then FIREBASE_CONFIG="$FIREBASE_TEST_CONFIG"; fi
+          if [[ "$FLAVOR" == "preview" ]]; then FIREBASE_CONFIG="$FIREBASE_TEST_CONFIG"; fi
           if [[ -n "$FIREBASE_CONFIG" ]]; then
             export GOOGLE_SERVICES_JSON="$RUNNER_TEMP/google-services.json"
             printf '%s' "$FIREBASE_CONFIG" | base64 --decode > "$GOOGLE_SERVICES_JSON"
           fi
-          pnpm exec expo prebuild --platform android --no-install
-          cd android
-          # La misma memoria que en la prueba: con 512 MB de Metaspace, Gradle se colgaba.
-          bash gradlew :app:assembleRelease --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
+          preview=()
+          if [[ "$FLAVOR" == "preview" ]]; then
+            preview=(--dart-define="PREVIEW_ACCOUNT=$PREVIEW_ACCOUNT" --dart-define="PREVIEW_API=$PREVIEW_API")
+          fi
+          # Los celulares de 32 y 64 bits: x86_64 es solo del emulador.
+          flutter build apk --release --flavor "$FLAVOR" --target-platform android-arm,android-arm64 \
+            --build-number "$ANDROID_VERSION_CODE" "${preview[@]}"
       - name: Firmar con la llave del dueño y comprobar el certificado
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -218,23 +196,25 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s' "$KEYSTORE" | base64 --decode > "$key"
           tools="$ANDROID_HOME/build-tools/36.0.0"
-          file="$RUNNER_TEMP/reparto-$ANDROID_VERSION_CODE.apk"
-          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$file" android/app/build/outputs/apk/release/app-release.apk
+          file="$RUNNER_TEMP/$NAME.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$file" "build/app/outputs/flutter-apk/app-$FLAVOR-release.apk"
           "$tools/apksigner" verify --print-certs "$file" | grep -Fxi "Signer #1 certificate SHA-256 digest: $CERT_DIGEST"
-          (cd "$RUNNER_TEMP" && sha256sum "reparto-$ANDROID_VERSION_CODE.apk") >> "$GITHUB_STEP_SUMMARY"
-          echo "Base nativa para actualizaciones por aire: $(unzip -p "$file" assets/fingerprint)" >> "$GITHUB_STEP_SUMMARY"
+          package=com.gestoria24.reparto
+          if [[ "$FLAVOR" == "preview" ]]; then package+=.preview; fi
+          [[ "$("$tools/aapt" dump badging "$file" | sed -n 1p)" == *"name='$package' "* ]]
+          (cd "$RUNNER_TEMP" && sha256sum "$NAME.apk") >> "$GITHUB_STEP_SUMMARY"
       - name: Guardar el APK autorizado para que el dueño lo pruebe
         uses: actions/upload-artifact@v7
         with:
-          name: reparto-${{ inputs.version_code }}.apk
-          path: ${{ runner.temp }}/reparto-${{ inputs.version_code }}.apk
+          name: ${{ env.NAME }}.apk
+          path: ${{ runner.temp }}/${{ env.NAME }}.apk
           archive: false
           retention-days: 3
           if-no-files-found: error
 
   # La versión de Google Play (README): el mismo paquete y la misma llave del APK, para que quien lo
-  # instaló actualice desde la tienda sin desinstalar. Sin ubicación todo el tiempo, sin instalar
-  # APK y sin actualizaciones por aire (`app.config.ts`): se actualiza solo desde Play.
+  # instaló actualice desde la tienda sin desinstalar. Sin ubicación todo el tiempo y sin instalar
+  # APK (`play` en `android/app/build.gradle.kts`): se actualiza solo desde Play.
   play:
     if: github.event_name == 'workflow_dispatch' && inputs.prepare_play && github.ref == 'refs/heads/main'
     needs: apk
@@ -248,25 +228,19 @@ jobs:
         working-directory: gestoria/apps/reparto-android
     env:
       ANDROID_VERSION_CODE: ${{ inputs.version_code }}
-      EXPO_PUBLIC_DISTRIBUTION: play
-      EXPO_PUBLIC_PREVIEW: "0"
-      NODE_ENV: production
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
+      - uses: ./.github/actions/flutter
       - name: Preparar la compilación autorizada
         run: |
           [[ "$ANDROID_VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]]
-          pnpm install --frozen-lockfile --prod=false
+          flutter pub get --enforce-lockfile
       - name: Compilar el AAB para Google Play
         env:
           FIREBASE_RELEASE_CONFIG: ${{ secrets.ANDROID_GOOGLE_SERVICES_BASE64 }}
@@ -275,13 +249,12 @@ jobs:
             export GOOGLE_SERVICES_JSON="$RUNNER_TEMP/google-services.json"
             printf '%s' "$FIREBASE_RELEASE_CONFIG" | base64 --decode > "$GOOGLE_SERVICES_JSON"
           fi
-          pnpm exec expo prebuild --platform android --no-install
-          cd android
-          bash gradlew :app:bundleRelease --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
+          flutter build appbundle --release --flavor play --target-platform android-arm,android-arm64 \
+            --build-number "$ANDROID_VERSION_CODE"
       - name: Comprobar que no lleva los permisos que Play no recibe
         run: |
           set -euo pipefail
-          manifest=$(find android/app/build/intermediates -path '*release*' -name AndroidManifest.xml -path '*merged_manifest*' | head -1)
+          manifest=$(find build/app/intermediates -ipath '*playRelease*' -name AndroidManifest.xml -path '*merged_manifest*' | head -1)
           [[ -n "$manifest" ]] || { echo "::error::No se encontró el manifiesto final."; exit 1; }
           for permission in ACCESS_BACKGROUND_LOCATION REQUEST_INSTALL_PACKAGES RECORD_AUDIO SYSTEM_ALERT_WINDOW; do
             if grep -q "android.permission.$permission\"" "$manifest"; then
@@ -303,8 +276,8 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s' "$KEYSTORE" | base64 --decode > "$key"
           file="$RUNNER_TEMP/reparto-$ANDROID_VERSION_CODE.aab"
-          cp android/app/build/outputs/bundle/release/app-release.aab "$file"
-          # El proyecto generado firma con la llave de depuración: se quita antes de la del dueño.
+          cp build/app/outputs/bundle/playRelease/app-play-release.aab "$file"
+          # El proyecto firma con la llave de depuración: se quita antes de la del dueño.
           zip -q -d "$file" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF' || true
           jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD \
             -digestalg SHA-256 "$file" "$KEY_ALIAS"
@@ -321,81 +294,3 @@ jobs:
           archive: false
           retention-days: 3
           if-no-files-found: error
-
-  # Las actualizaciones por aire (README; ADR 0250): el JavaScript de main, firmado con la llave
-  # del dueño, solo para la base nativa del APK que hoy se descarga, en la publicación
-  # `reparto-updates` de este repositorio. Antes pasa el recorrido del emulador.
-  update:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_update && github.ref == 'refs/heads/main'
-    needs: apk
-    environment: android-distribution
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: write
-    defaults:
-      run:
-        working-directory: gestoria/apps/reparto-android
-    env:
-      CI: "1"
-      EXPO_PUBLIC_PREVIEW: "0"
-      NODE_ENV: production
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - name: Instalar paquetes
-        run: pnpm install --frozen-lockfile --prod=false
-      - name: Exportar el JavaScript y calcular su base nativa
-        id: export
-        env:
-          FIREBASE_RELEASE_CONFIG: ${{ secrets.ANDROID_GOOGLE_SERVICES_BASE64 }}
-        run: |
-          set -euo pipefail
-          # La misma configuración que el APK: con avisos, su archivo en el mismo lugar.
-          if [[ -n "$FIREBASE_RELEASE_CONFIG" ]]; then
-            export GOOGLE_SERVICES_JSON="$RUNNER_TEMP/google-services.json"
-            printf '%s' "$FIREBASE_RELEASE_CONFIG" | base64 --decode > "$GOOGLE_SERVICES_JSON"
-          fi
-          out="$RUNNER_TEMP/update"
-          pnpm exec expo export --platform android --output-dir "$out" --max-workers 2
-          pnpm exec expo config --type public --json > "$out/expoConfig.json"
-          runtime=$(node node_modules/expo-updates/bin/cli.js runtimeversion:resolve --platform android | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).runtimeVersion")
-          echo "runtime=$runtime" >> "$GITHUB_OUTPUT"
-      - name: Comparar con la base del APK que hoy se descarga
-        env:
-          RUNTIME: ${{ steps.export.outputs.runtime }}
-        run: |
-          set -euo pipefail
-          # Lo mismo que baja un repartidor en gestoria24.com/android: público, sin llave.
-          url=$(curl -fsS https://api.gestoria24.com/api/courier/app-version | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).url || ''")
-          if [[ -z "$url" ]]; then echo "::error::Todavía no hay un APK publicado."; exit 1; fi
-          curl -fsSL "$url" -o "$RUNNER_TEMP/current.apk"
-          published=$(unzip -p "$RUNNER_TEMP/current.apk" assets/fingerprint 2>/dev/null || true)
-          if [[ "$published" != "$RUNTIME" ]]; then
-            echo "::error::La base nativa cambió (APK publicado: ${published:-sin actualizaciones por aire}; main: $RUNTIME). Publica un APK nuevo con «Preparar el APK firmado»."
-            exit 1
-          fi
-      - name: Firmar con la llave del dueño
-        env:
-          REPARTO_UPDATES_PRIVATE_KEY: ${{ secrets.REPARTO_UPDATES_PRIVATE_KEY }}
-          RUNTIME: ${{ steps.export.outputs.runtime }}
-        working-directory: gestoria/apps/api
-        run: |
-          pnpm exec tsx src/android-updates-publish.ts "$RUNNER_TEMP/update" "$RUNTIME" ../reparto-android/updates-certificate.pem "$RUNNER_TEMP/release" "https://github.com/$GITHUB_REPOSITORY/releases/download/reparto-updates" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Subir a la publicación del repositorio
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag=reparto-updates
-          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target main --prerelease --latest=false               --title "Reparto: actualizaciones por aire"               --notes "Archivos firmados que baja gestorIA Reparto. Los sube el flujo «APK de prueba de Reparto»; no se tocan a mano."
-          fi
-          # Primero los archivos y al final el puntero: nadie ve un manifiesto sin sus archivos.
-          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP"/release/files/*
-          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP"/release/runtime-*.json

@@ -12,11 +12,12 @@ const web = import.meta.glob<string>(["../**/*.{ts,tsx}", "!../**/*.test.*"], {
   import: "default",
   eager: true,
 })
-// Lo del repartidor lo cita de su propia app (solo sus archivos de arriba, sin pruebas).
-const courier = import.meta.glob<string>(
-  ["../../../reparto-android/*.{ts,tsx}", "!../../../reparto-android/*.test.*"],
-  { query: "?raw", import: "default", eager: true },
-)
+// Lo del repartidor lo cita de su propia app, en Dart.
+const courier = import.meta.glob<string>("../../../reparto-android/lib/**/*.dart", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+})
 const storefront = import.meta.glob<string>(
   ["../../../storefront/src/**/*.{ts,tsx}", "!../../../storefront/src/**/*.test.*"],
   { query: "?raw", import: "default", eager: true },

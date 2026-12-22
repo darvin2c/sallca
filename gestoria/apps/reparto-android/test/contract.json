@@ -1,0 +1,250 @@
+{
+  "me": {
+    "person": {
+      "name": "Kevin Salas",
+      "email": "kevin@ejemplo.pe"
+    },
+    "profile": {
+      "name": "Kevin Salas",
+      "vehicle": "Moto",
+      "plate": "ABC-123",
+      "photo": true
+    },
+    "stores": [
+      {
+        "storeId": "s1",
+        "courierId": "k1",
+        "name": "Calzados Rosa",
+        "color": "#be185d",
+        "currency": "PEN",
+        "payCents": 800,
+        "team": false
+      },
+      {
+        "storeId": "s2",
+        "courierId": "k1",
+        "name": "Calzados Rosa",
+        "color": null,
+        "currency": "PEN",
+        "payCents": null,
+        "team": true
+      }
+    ]
+  },
+  "newcomer": {
+    "person": {
+      "name": "",
+      "email": "kevin@ejemplo.pe"
+    },
+    "profile": null,
+    "stores": []
+  },
+  "today": {
+    "days": [
+      {
+        "store": {
+          "storeId": "s1",
+          "courierId": "k1",
+          "name": "Calzados Rosa",
+          "color": "#be185d",
+          "currency": "PEN",
+          "payCents": 800,
+          "team": false
+        },
+        "today": "2026-11-27",
+        "methods": [
+          {
+            "id": "m1",
+            "name": "Efectivo",
+            "kind": "cash"
+          },
+          {
+            "id": "m2",
+            "name": "POS",
+            "kind": "pos"
+          },
+          {
+            "id": "m3",
+            "name": "Yape",
+            "kind": "yape"
+          },
+          {
+            "id": "m4",
+            "name": "Plin",
+            "kind": "plin"
+          }
+        ],
+        "shippedAt": null,
+        "orders": [
+          {
+            "id": "o1",
+            "number": "0163",
+            "customerName": "Rocío Paredes",
+            "phone": "+51900000000",
+            "address": "Av. Los Ruiseñores 312",
+            "zone": "Santa Anita",
+            "notes": "Puerta verde",
+            "trip": "route",
+            "agency": null,
+            "tracking": null,
+            "day": "2026-11-27",
+            "slot": "2 a 6 p. m.",
+            "step": "on_the_way",
+            "atDoor": true,
+            "totalCents": 15200,
+            "doorCents": 15200,
+            "paysWithCents": 20000,
+            "changeCents": 4800,
+            "dueCents": 15200,
+            "pendingCents": 0,
+            "confirmedCents": 0,
+            "waitingStore": false,
+            "link": "https://pago.test/1",
+            "lines": [
+              {
+                "name": "Zapatilla Nube",
+                "variant": "Negra · 37",
+                "quantity": 2,
+                "photoId": "f1"
+              }
+            ],
+            "doneAt": null,
+            "pickup": null,
+            "missed": {
+              "reason": "No estaba",
+              "back": false
+            },
+            "failedTrip": {
+              "cents": 800,
+              "note": "Lo paga quien compra"
+            }
+          },
+          {
+            "id": "o2",
+            "number": "0163",
+            "customerName": "Rocío Paredes",
+            "phone": null,
+            "address": "Av. Los Ruiseñores 312",
+            "zone": null,
+            "notes": "Puerta verde",
+            "trip": "agency",
+            "agency": "Shalom",
+            "tracking": "A-1",
+            "day": null,
+            "slot": null,
+            "step": "delivered",
+            "atDoor": false,
+            "totalCents": 15200,
+            "doorCents": 0,
+            "paysWithCents": null,
+            "changeCents": null,
+            "dueCents": 15200,
+            "pendingCents": 0,
+            "confirmedCents": 0,
+            "waitingStore": false,
+            "link": null,
+            "lines": [
+              {
+                "name": "Zapatilla Nube",
+                "variant": "Negra · 37",
+                "quantity": 2,
+                "photoId": null
+              }
+            ],
+            "doneAt": "2026-11-27T19:12:00.000Z",
+            "pickup": {
+              "kind": "exchange",
+              "said": "Me quedó grande",
+              "back": [
+                {
+                  "name": "Zapatilla Nube",
+                  "variant": "Negra · 37",
+                  "quantity": 2,
+                  "photoId": "f1"
+                }
+              ],
+              "done": false
+            },
+            "missed": null,
+            "failedTrip": null
+          }
+        ],
+        "sencilloCents": 4800,
+        "tomorrow": 3
+      }
+    ]
+  },
+  "money": {
+    "stores": [
+      {
+        "store": {
+          "storeId": "s1",
+          "courierId": "k1",
+          "name": "Calzados Rosa",
+          "color": "#be185d",
+          "currency": "PEN",
+          "payCents": 800,
+          "team": false
+        },
+        "today": "2026-11-27",
+        "collected": [
+          {
+            "orderId": "o1",
+            "number": "0163",
+            "customerName": "Rocío Paredes",
+            "cents": 15200,
+            "at": "2026-11-27T19:12:00.000Z",
+            "received": false
+          }
+        ],
+        "collectedCents": 15200,
+        "toHandOverCents": 15200,
+        "earlierCents": 0,
+        "receivedCents": 9000,
+        "handovers": [
+          {
+            "id": "h1",
+            "at": "2026-11-27T16:00:00.000Z",
+            "expectedCents": 9500,
+            "receivedCents": 9000,
+            "differenceCents": -500
+          }
+        ],
+        "posCents": 100,
+        "walletCents": 7500
+      }
+    ]
+  },
+  "pairing": {
+    "code": "K7M42QX9",
+    "expiresAt": "2026-11-27T19:12:00.000Z"
+  },
+  "conditions": [
+    {
+      "value": "nuevo",
+      "label": "Sin uso, con su caja"
+    },
+    {
+      "value": "con_uso",
+      "label": "Con uso"
+    },
+    {
+      "value": "con_falla",
+      "label": "Con falla"
+    }
+  ],
+  "missed": [
+    {
+      "value": "no_estaba",
+      "label": "No estaba: nadie abrió"
+    },
+    {
+      "value": "no_quiso",
+      "label": "No quiso recibirlo"
+    },
+    {
+      "value": "no_pago",
+      "label": "No pagó en la puerta"
+    }
+  ]
+}

@@ -7,8 +7,8 @@ import { describe, expect, it } from "vitest"
  * `noValidate`). Esta prueba lee el código como texto y falla si aparece un formulario nuevo fuera
  * de esa forma.
  *
- * Alcance: `apps/app/src` (el panel). La tienda pública (`apps/storefront`) y Reparto
- * (`apps/reparto-android`) tendrán su propia guardia.
+ * Alcance: `apps/app/src` (el panel). La tienda pública (`apps/storefront`) tendrá su propia guardia;
+ * Reparto (`apps/reparto-android`) es de Flutter.
  */
 
 const web = import.meta.glob<string>(

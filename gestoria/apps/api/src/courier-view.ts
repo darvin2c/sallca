@@ -1,7 +1,8 @@
 /**
- * Lo que la API le da a gestorIA Reparto (`apps/reparto-android`), sin nada del servidor: la app lo
- * importa tal cual (como la web importa `price-alert.ts`). La app no calcula cobros, pasos ni reglas:
- * los recibe hechos de aquí (ADR 0247).
+ * Lo que la API le da a gestorIA Reparto (`apps/reparto-android`), sin nada del servidor. La app no
+ * calcula cobros, pasos ni reglas: los recibe hechos de aquí (ADR 0247). Ella es de Flutter y no
+ * puede importarlo: `courier-contract.test.ts` y su `contract_test.dart` leen el mismo ejemplo, y
+ * uno de los dos falla si se separan.
  */
 
 /** El paso que ve todo gestorIA (`order-steps.ts`): el mismo nombre en Pedidos, Despachos y la app. */
@@ -256,20 +257,4 @@ export interface CourierPairingPreview {
 export interface CourierDone {
   ok: true
   already: boolean
-}
-
-/** «Hoy · jueves 27». */
-export function dayTitle(day: string): string {
-  const words = new Intl.DateTimeFormat("es-PE", {
-    weekday: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${day}T12:00:00Z`))
-  return `Hoy · ${words}`
-}
-
-/** «Rocío P.»: el nombre y la inicial del apellido. */
-export function shortName(name: string): string {
-  const [first, last] = name.trim().split(/\s+/)
-  return last ? `${first} ${last[0]}.` : (first ?? name)
 }

@@ -1,0 +1,43 @@
+name: reparto
+description: "gestorIA Reparto: la app del repartidor."
+publish_to: 'none'
+version: 3.0.0+3
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  geolocator: ^14.2.0
+  image_picker: ^1.2.4
+  material_ui: ^1.1.0
+  qr: ^4.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: false
+  assets:
+    - assets/
+  fonts:
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/Geist_400Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Geist_500Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Geist_600SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Geist_800ExtraBold.ttf
+          weight: 800
+    - family: GeistMono
+      fonts:
+        - asset: assets/fonts/GeistMono_600SemiBold.ttf
+    - family: InstrumentSerif
+      fonts:
+        - asset: assets/fonts/InstrumentSerif_400Regular_Italic.ttf
+          style: italic

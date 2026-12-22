@@ -19,8 +19,6 @@ import uuid
 import xml.etree.ElementTree as ET
 import zlib
 
-import updates
-
 ACCOUNT = "http://127.0.0.1:4711"
 API = "http://127.0.0.1:4710"
 STORE_ID = "4f9a3c2e-8b1d-4e6f-9a7c-2d5b8e1f3a60"
@@ -28,7 +26,8 @@ STORE = API + "/api/stores/" + STORE_ID
 # La segunda tienda de Rosa: la abre `server.ts` con `E2E_ANDROID_TRACE=1`.
 HOJA = API + "/api/stores/9c2f4e1a-7b3d-4c5e-8f6a-1d2b3c4e5f60"
 PACKAGE = "com.gestoria24.reparto.preview"
-# El sitio de ensayo cuyos enlaces abre la app (`EXPO_PUBLIC_PREVIEW_SITE` del flujo).
+ACTIVITY = PACKAGE + "/com.gestoria24.reparto.MainActivity"
+# El sitio de ensayo cuyos enlaces abre la app (`PREVIEW_SITE` del flujo).
 SITE = "https://reparto.test"
 LOCATION = ("ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION")
 
@@ -116,6 +115,18 @@ def screen():
     return list(root.iter("node"))
 
 
+def words(node):
+    """Lo que dice un nodo. Flutter junta en uno solo, por líneas, lo que se toca de una vez."""
+    for key in ("text", "content-desc", "hint"):
+        said = node.get(key, "")
+        yield said
+        yield from said.splitlines()
+
+
+def says(node, text):
+    return any(said.lower() == text.lower() for said in words(node))
+
+
 def wait(pattern, *, scroll=False, timeout=45, widget=None, button=False):
     until = time.monotonic() + timeout
     nodes = []
@@ -129,11 +140,11 @@ def wait(pattern, *, scroll=False, timeout=45, widget=None, button=False):
             close = next((n for n in nodes if n.get("text") == "Close app"), None)
             if close is not None:
                 press(close)
-                adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity")
+                adb("shell", "am", "start", "-n", ACTIVITY)
                 continue
         # La hoja de la batería (una vez, al activar la ubicación) no frena nada: «Ahora no».
-        if any(n.get("text") == "Batería durante el reparto" for n in nodes) and pattern != "Batería durante el reparto":
-            later = next((n for n in nodes if n.get("text", "").lower() == "ahora no"), None)
+        if any(says(n, "Batería durante el reparto") for n in nodes) and pattern != "Batería durante el reparto":
+            later = next((n for n in nodes if says(n, "Ahora no")), None)
             if later is not None:
                 press(later)
                 continue
@@ -142,14 +153,13 @@ def wait(pattern, *, scroll=False, timeout=45, widget=None, button=False):
                 continue
             if widget and node.get("class") != widget:
                 continue
-            for key in ("text", "content-desc"):
-                if re.fullmatch(pattern, node.get(key, ""), re.IGNORECASE | re.DOTALL):
-                    return node
+            if any(re.fullmatch(pattern, said, re.IGNORECASE | re.DOTALL) for said in words(node)):
+                return node
         if scroll:
             adb("shell", "input", "swipe", "480", "1550", "480", "620", "350")
         time.sleep(.4)
-    print(adb("logcat", "-d", "-t", "1500", "-s", "AndroidRuntime:E", "ReactNativeJS:E")[-2500:], flush=True)
-    visible = [n.get("text") or n.get("content-desc") for n in nodes]
+    print(adb("logcat", "-d", "-t", "1500", "-s", "AndroidRuntime:E", "flutter:V")[-2500:], flush=True)
+    visible = [n.get("text") or n.get("content-desc") or n.get("hint") for n in nodes]
     raise AssertionError(f"No apareció {pattern}. Pantalla: {list(filter(None, visible))}")
 
 
@@ -173,6 +183,7 @@ def press(node):
 
 def hide_keyboard():
     """Cierra el teclado si está abierto (Atrás solo lo cierra; no sale de la pantalla)."""
+    time.sleep(1)
     shown = adb("shell", "dumpsys", "input_method")
     if "mInputShown=true" in shown or "isInputViewShown=true" in shown:
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
@@ -193,7 +204,7 @@ def type_into(label, value, *, scroll_first=False):
         press(field)
         time.sleep(.4)
         focused = next((n for n in screen() if n.get("class") == "android.widget.EditText"
-                        and re.fullmatch(label, n.get("content-desc", ""), re.IGNORECASE)
+                        and any(re.fullmatch(label, said, re.IGNORECASE) for said in words(n))
                         and n.get("focused") == "true"), None)
         if focused is None:
             adb("shell", "input", "swipe", "480", "1350", "480", "420", "350")
@@ -286,7 +297,7 @@ def register_and_welcome():
     payload = base64.urlsafe_b64encode(json.dumps({"email": "kevin@reparto.test"}).encode()).decode().rstrip("=")
     link = f"{SITE}/courier/email#verify=eyJhbGciOiJub25lIn0.{payload}.ensayo"
     adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", f"'{link}'",
-        "-n", PACKAGE + "/.MainActivity")
+        "-n", ACTIVITY)
     wait(r"Listo, Kevin\.\s*Ya estás dentro", timeout=60)
     shot("01d-bienvenida")
     tap("Completar mi perfil")
@@ -312,7 +323,7 @@ def main():
     adb("emu", "geo", "fix", "-77.042", "-12.046")
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
     adb("shell", "wm", "dismiss-keyguard")
-    adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity")
+    adb("shell", "am", "start", "-n", ACTIVITY)
     wait("Entra a repartir", timeout=90)
     shot("01-entrar")
     try:
@@ -322,14 +333,15 @@ def main():
         print(f"Galería: registro y bienvenida no se vieron ({error}); entra con su contraseña."[:1500], flush=True)
         adb("shell", "pm", "clear", PACKAGE)
         send(ACCOUNT + "/__como/nadie", {})
-        adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity")
+        adb("shell", "am", "start", "-n", ACTIVITY)
         wait("Entra a repartir", timeout=90)
         sign_in()
     shot("02-perfil")
     tap("Guardar perfil")
     tap("Mostrar mi QR", scroll=True)
     # El código va en dos grupos de 4 («K7M4 X9PD»), como el lienzo.
-    node = wait(r"(?-i:[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4} [23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4})")
+    # El lector de pantalla lo dice letra por letra: así llega aquí.
+    node = wait(r"(?-i:[23456789ABCDEFGHJKMNPQRSTUVWXYZ]( [23456789ABCDEFGHJKMNPQRSTUVWXYZ]){7})")
     code = (node.get("text") or node.get("content-desc")).replace(" ", "")
     print("Android muestra el QR; comprobando la lectura desde la pantalla.", flush=True)
     shot("03-mi-qr")
@@ -359,20 +371,32 @@ def main():
             assert not send(STORE + "/dispatch/couriers-live", token=token("rosa")), "La tienda aún ve el viaje terminado"
             print("Verificados en Android: entrada, perfil, QR, alta por tienda, salida, cobro y entrega.", flush=True)
             gallery(seed)
+            back_keeps_open()
             open_without_server()
             adb("shell", "am", "force-stop", PACKAGE)
             send(ACCOUNT + "/__como/nadie", {})
-            adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity")
+            adb("shell", "am", "start", "-n", ACTIVITY)
             wait("Entra a repartir", timeout=90)
             shot("10-entrar-otra-vez")
             print("Verificado en Android: cierre con la sesión vencida.")
             waiting_and_no_signal()
-            updates.main(sys.argv[1])
             return
         time.sleep(2)
     print("Estado del pedido de ensayo:", result.get("state"), flush=True)
     print("Pantalla:", [n.get("text") or n.get("content-desc") for n in screen() if n.get("text") or n.get("content-desc")], flush=True)
     raise AssertionError("La tienda no recibió el pago y la entrega")
+
+
+def back_keeps_open():
+    """«Atrás» en «Hoy» deja la app al fondo: cerrarla apagaría la ubicación y la cola."""
+    running = adb("shell", "pidof", PACKAGE)
+    back()
+    time.sleep(2)
+    activity = adb("shell", "dumpsys", "activity", "activities")
+    assert ACTIVITY in activity, "«Atrás» cerró la app"
+    adb("shell", "am", "start", "-n", ACTIVITY)
+    wait(r"Hoy", timeout=20)
+    assert adb("shell", "pidof", PACKAGE) == running, "«Atrás» cerró la app"
 
 
 def open_without_server():
@@ -382,14 +406,12 @@ def open_without_server():
         adb("reverse", "--remove", "tcp:" + port)
     try:
         started = time.monotonic()
-        launch = adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity")
-        wait(r"HOY · .*", timeout=15)
+        launch = adb("shell", "am", "start", "-W", "-n", ACTIVITY)
+        wait(r"Hoy|Te quedan? .*", timeout=15)
         seconds = time.monotonic() - started
         total = re.search(r"TotalTime: (\d+)", launch)
         print(f"Apertura sin servidor: primera pantalla {total.group(1) if total else '?'} ms; "
               f"«Hoy» comprobado a los {seconds:.1f} s (incluye leer la pantalla).", flush=True)
-        # Con la lista guardada, la franja no dice que falta salir ni que no lleva pedidos.
-        wait(r"Tu ubicación se revisa cuando llegue la lista.", timeout=15)
         shot("34-abre-sin-servidor")
         wait(r"Sin señal.*|Actualizando.*", timeout=40)
         shot("35-abre-sin-servidor-aviso")
@@ -403,7 +425,7 @@ def waiting_and_no_signal():
     adb("shell", "am", "force-stop", PACKAGE)
     send(ACCOUNT + "/__demora/16000", {})
     try:
-        adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity")
+        adb("shell", "am", "start", "-n", ACTIVITY)
         # La moto se mueve: `uiautomator` no sirve aquí; se mira la pantalla por tiempo.
         time.sleep(4)
         shot("36-cargando-moto")
@@ -414,7 +436,7 @@ def waiting_and_no_signal():
     adb("shell", "am", "force-stop", PACKAGE)
     adb("reverse", "--remove", "tcp:4711")
     try:
-        adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity")
+        adb("shell", "am", "start", "-n", ACTIVITY)
         wait("No hay conexión", timeout=40)
         shot("38-sin-conexion")
     finally:
@@ -431,7 +453,7 @@ def complete_order():
     shot("05-hoy-antes")
     tap(r"Revisar y salir", scroll=True)
     wait(r".*Zapatilla del reparto.*")
-    wait(r"Sin marcar: .*Puedes salir igual\.")
+    wait(r"Márcalos al tenerlos en la mano, si te ayuda\..*")
     shot("06-salir")
     tap(r"Salí con .*", button=True)
     # La primera vez, antes de que Android pregunte, la app explica quién ve la ubicación y cuándo
@@ -452,29 +474,29 @@ def complete_order():
         live = send(STORE + "/dispatch/couriers-live", token=token("rosa"))
         if any(abs((row.get("lat") or 0) + 12.046) < .004 for row in live):
             break
+        # La pregunta de Google por la precisión: con «No» se comparte igual, solo con el GPS.
+        if any(says(n, "No thanks") for n in screen()):
+            tap_if("No thanks", timeout=3)
         # Si la explicación apareció tarde, se sigue con «Continuar».
-        if any(n.get("text") == "Continuar" for n in screen()):
+        if any(says(n, "Continuar") for n in screen()):
             tap_if("Continuar", timeout=3, button=True)
         time.sleep(4)
     else:
         nodes = screen()
         print("Pantalla:", [n.get("text") or n.get("content-desc") for n in nodes if n.get("text") or n.get("content-desc")], flush=True)
         print("Viajes en la tienda:", [(bool(r.get("pausedAt")), r.get("lat"), r.get("accuracy")) for r in live], flush=True)
-        print(adb("logcat", "-d", "-t", "5000", "-s", "AndroidRuntime:E", "ReactNativeJS", "ExpoLocation", "LocationModule")[-3500:], flush=True)
+        print(adb("logcat", "-d", "-t", "5000", "-s", "AndroidRuntime:E", "flutter:V")[-3500:], flush=True)
         raise AssertionError("La tienda no recibió la ubicación de ensayo de Android")
-    # La parada de ahora va fija abajo, con «Llamar», «Abrir el mapa» y su acción.
+    # La parada de ahora va arriba, con «Llamar», «Mapa» y su acción.
     wait("Abrir el mapa")
     shot("07-hoy-en-la-calle")
-    tap(r"Cobrar y entregar", button=True)
+    tap(r"Cobrar S/.*", button=True)
     tap(r"Efectivo", button=True)
     shot("08-cobrar")
-    # Los montos rápidos («Justo», dos billetes) se prueban en `day.test.ts`; aquí, «Otro» con el
+    # Los montos rápidos («Justo», dos billetes) se prueban en `day_test.dart`; aquí, «Otro» con el
     # teclado abierto: el vuelto y el botón siguen a la vista.
     tap("Otro", button=True)
     type_into(r"¿Cuánto te dio\? .*", "150")
-    # La tecla «Enter» de adb saca a Android del modo táctil y dibuja el foco del teclado físico
-    # (el recuadro gris en «Justo»): un toque en la pregunta lo devuelve al modo táctil.
-    tap_if(r"¿Cuánto te dio\?", timeout=3, widget="android.widget.TextView")
     wait(r"Dale de vuelto .*21(?:[,.]00)?")
     shot("08-cobrar-teclado")
     tap(r"Recibí .*Entregado", button=True)
@@ -500,7 +522,7 @@ def seed_gallery(seed):
     courier, cash, delivery = seed["courier"], seed["cash"], seed["delivery"]
     maybe("agregar el POS", lambda: send(STORE + "/payment-methods", {"kind": "pos"}, owner))
     yape = maybe("agregar el Yape", lambda: send(STORE + "/payment-methods", {
-        "kind": "yape", "phone": "+51987000111", "holder": "Calzados Rosa"}, owner)["method"]["id"])
+        "kind": "wallet", "name": "Yape", "phone": "+51987000111", "holder": "Calzados Rosa"}, owner)["method"]["id"])
     sandal = maybe("crear la sandalia", lambda: new_product(owner, STORE, "Sandalia Lima taco 5", 15200)) or seed["variant"]
     ids["maria"] = maybe("crear el pedido de María", lambda: new_order(
         owner, STORE, name="María Fernanda del Castillo", phone="+51987000222",
@@ -514,7 +536,7 @@ def seed_gallery(seed):
     def paid(order):
         """Pagó antes con Yape: la tienda anota la captura y la confirma."""
         send_form(STORE + "/orders/" + order + "/receipt",
-                  {"amountCents": "12900", "operation": "", "methodId": yape}, {"proof": png()}, owner)
+                  {"amountCents": "12900", "operation": "", "methodId": yape}, {"proof": png(tuple(order.encode()[:3]))}, owner)
         detail = send(STORE + "/orders/" + order, token=owner)["order"]
         payment = next(p for p in detail["payments"] if p["status"] != "confirmed")
         send(STORE + "/orders/" + order + "/payments/" + payment["id"] + "/review",
@@ -586,12 +608,12 @@ def gallery(seed):
     try:
         maybe("ver «Te agregó Hoja Viva»", lambda: (wait("Te agregó Hoja Viva", timeout=40),
                                                    shot("11-te-agrego-hoja"), tap("Ver mis entregas")))
-        maybe("ver «Hoy» antes de salir", lambda: (wait("Recoge en la tienda", scroll=True, timeout=40),
+        maybe("ver «Hoy» antes de salir", lambda: (wait("Revisar y salir", scroll=True, timeout=40),
                                                   adb("shell", "input", "swipe", "480", "650", "480", "1900", "300"),
                                                   shot("12-hoy-dos-tiendas")))
         maybe("ver «Hoy» de noche", night)
         maybe("salir con lo de las dos tiendas", leave_all)
-        maybe("ver «Hoy» en la calle", lambda: (wait(r"\d+ paradas? · .* te ve\.", timeout=90),
+        maybe("ver «Hoy» en la calle", lambda: (wait(r".* te ven?", timeout=90),
                                                shot("16-hoy-en-la-calle-varios")))
         maybe("ver «Hoy» con letra grande", big_font)
         maybe("pausar y reanudar", pause)
@@ -600,15 +622,15 @@ def gallery(seed):
         if ids.get("maria"):
             maybe("cobrar a María", lambda: charge_maria(ids["maria"], ids.get("yape")))
         if ids.get("jorge"):
-            maybe("entregar lo pagado de Jorge", lambda: (tap_if(r"Jorge P\..*", timeout=8, scroll=True), tap("Entregar", button=True),
+            maybe("entregar lo pagado de Jorge", lambda: (tap_if(r".*Jorge P\..*", timeout=8, scroll=True), tap("Entregar", button=True),
                                                          wait(r"Ya está pagado.*"), shot("28-entregar-pagado"), back()))
         if ids.get("ana"):
-            maybe("ver la agencia", lambda: (tap_if(r"Ana T\. · agencia.*", timeout=8, scroll=True), tap(r"Dejar en .*", button=True),
+            maybe("ver la agencia", lambda: (tap_if(r".*Ana T\..*", timeout=8, scroll=True), tap(r"Dejar en .*", button=True),
                                             wait(r"N\.º de envío de .*"), shot("29-agencia"), back()))
         if ids.get("luis"):
             maybe("cobrar con vuelto a Luis", charge_luis)
         maybe("ver Mi QR", lambda: (tap("Yo"), tap("Mostrar mi QR", scroll=True),
-                                   wait(r"Sirve una vez\..*"), shot("33-mi-qr"), tap("Volver a Yo"), tap("Hoy")))
+                                   wait(r"Sirve una vez\..*"), shot("33-mi-qr"), back(), tap("Hoy")))
     finally:
         # Lo del emulador vuelve a como estaba, pase lo que pase.
         for command in (("shell", "cmd", "uimode", "night", "no"),
@@ -643,7 +665,7 @@ def leave_all():
 
 
 def big_font():
-    """Letra grande del celular: «Abrir el mapa» sigue en una línea."""
+    """Letra grande del celular: los botones siguen en una línea."""
     adb("shell", "settings", "put", "system", "font_scale", "1.3")
     time.sleep(3)
     shot("17-hoy-letra-grande")
@@ -659,7 +681,7 @@ def pause():
     wait(r"Tu ubicación está en pausa.*", timeout=30)
     shot("19-pausado")
     tap("Reanudar", button=True)
-    wait(r"\d+ paradas? · .* te ve\.", timeout=60)
+    wait(r".* te ven?", timeout=60)
 
 
 def low_battery():
@@ -686,9 +708,9 @@ def no_signal():
 def charge_maria(order, yape):
     """Efectivo que no alcanza (con el teclado de verdad), POS, Yape, la espera y el no confirmado."""
     # Si ya es la parada de «Ahora», no está en la lista: se sigue con la de abajo.
-    tap_if(r"María F\..*", timeout=8, scroll=True)
-    tap(r"Cobrar y entregar", button=True)
-    wait(r"Cobrar · .*")
+    tap_if(r".*María F\..*", timeout=8, scroll=True)
+    tap(r"Cobrar S/.*", button=True)
+    wait(r"¿Cómo pagó\?")
     shot("22-cobrar-formas")
     tap("Efectivo", button=True)
     tap("Otro", button=True)
@@ -703,7 +725,7 @@ def charge_maria(order, yape):
     tap(r"Tarjeta, POS", button=True)
     wait(r"Pasa la tarjeta por .*")
     shot("25-cobrar-pos")
-    tap(r"Yape o Plin", button=True)
+    tap(r"Yape", button=True)
     wait(r".* yapea al número de .*")
     shot("26-cobrar-yape")
     if yape:
@@ -718,7 +740,7 @@ def charge_maria(order, yape):
         payment = next(p for p in detail["payments"] if p["status"] != "confirmed")
         send(STORE + "/orders/" + order + "/payments/" + payment["id"] + "/review",
              {"decision": "mismatch", "reason": "No llegó a la cuenta", "notify": False}, owner)
-        wait(r"No se confirmó el Yape.*", timeout=40)
+        wait(r"No se confirmó la captura.*", timeout=40)
         shot("26c-cobrar-no-confirmado")
     tap("No se entregó", button=True)
     tap(r"No estaba: nadie abrió", button=True)
@@ -728,8 +750,9 @@ def charge_maria(order, yape):
 
 def charge_luis():
     """Dijo que paga con S/ 200: el vuelto en grande; luego el mismo cobro a 360 × 740."""
-    tap_if(r"Luis A\..*", timeout=8, scroll=True)
-    tap(r"Cobrar y entregar", button=True)
+    tap_if(r".*Luis A\..*", timeout=8, scroll=True)
+    tap(r"Cobrar S/.*", button=True)
+    tap("Efectivo", button=True)
     wait(r"Dale de vuelto .*")
     shot("30-cobrar-vuelto")
     back()
@@ -738,8 +761,8 @@ def charge_luis():
     try:
         time.sleep(3)
         shot("31-hoy-360")
-        tap(r"Cobrar y entregar", button=True)
-        wait(r"Cobrar · .*")
+        tap(r"Cobrar S/.*", button=True)
+        wait(r"¿Cómo pagó\?")
         shot("32-cobrar-360")
         back()
     finally:
