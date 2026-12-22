@@ -2745,7 +2745,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo anoto si la clienta vino?",
         a: [
           "En la cita, toca «Llegó» cuando la clienta llega, «Atendida» cuando termina y «No vino» si no se presentó. «Confirmar asistencia» anota que la clienta avisó que vendrá: solo informa, la cita sigue por atender.",
-          "Lo que debía una cita marcada «No vino» deja de sumar en «Falta cobrar» de Inicio y Reportes y en lo que debe la clienta. La venta sigue abierta: si le das otra hora, vuelve a sumar; si ya no vendrá, cancela la cita.",
+          "Lo que debía una cita marcada «No vino» deja de sumar en «Falta cobrar» de la Bandeja y de Reportes, y en lo que debe la clienta en Clientes. La venta sigue abierta: si le das otra hora, vuelve a sumar; si ya no vendrá, cancela la cita.",
           "A quien no vino, Argos puede ofrecerle otra hora con su campaña para quien no vino; por omisión pide tu permiso antes de escribir.",
         ],
         needs: "sales.handle",
