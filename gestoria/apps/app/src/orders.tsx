@@ -160,11 +160,14 @@ function Charge({ order, stacked }: { order: OrderRow; stacked?: boolean }) {
   const [text, tone] =
     order.charge === "paid"
       ? ["pagado", "text-success"]
-      : order.charge === "on_delivery" && order.balance.confirmedCents === 0
-        ? [isServices(store) ? "al atender" : "al recibir", "text-muted-foreground"]
-        : order.balance.dueCents > 0
-          ? [`falta ${m(order.balance.dueCents)}`, "text-warning"]
-          : [`por confirmar ${m(order.balance.pendingCents)}`, "text-warning"]
+      : // No suma en «Falta cobrar»: la fila dice por qué.
+        order.appointment?.state === "no_show" && order.balance.pendingCents === 0
+        ? ["no vino", "text-muted-foreground"]
+        : order.charge === "on_delivery" && order.balance.confirmedCents === 0
+          ? [isServices(store) ? "al atender" : "al recibir", "text-muted-foreground"]
+          : order.balance.dueCents > 0
+            ? [`falta ${m(order.balance.dueCents)}`, "text-warning"]
+            : [`por confirmar ${m(order.balance.pendingCents)}`, "text-warning"]
   return (
     <span className={cn("whitespace-nowrap tabular-nums", stacked && "flex flex-col")}>
       {m(order.totalCents)}

@@ -637,6 +637,24 @@ describe("lo que corrigió la revisión", () => {
     expect(await owed()).toEqual(before)
   })
 
+  it("lo que mandó y nadie revisó sigue «por confirmar» aunque no haya venido", async () => {
+    const a = await bookAt(addDays(day, 6), 0, { paymentMethodId: ids.yape })
+    const pending = async () => {
+      const report = await call("rosa", "GET", `${base}/reports`)
+      return (report.json.report ?? report.json).pending as Json
+    }
+    const before = await pending()
+    const form = new FormData()
+    form.set("amountCents", "1500")
+    form.set("captura", new File([png], "captura.png", { type: "image/png" }))
+    const sent = await call("lucia", "POST", `${base}/orders/${a.orderId}/receipt`, undefined, form)
+    expect(sent.status, JSON.stringify(sent.json)).toBe(200)
+    await db.ownerDb.update(appointment).set({ state: "no_show" }).where(eq(appointment.id, a.id))
+    const after = await pending()
+    expect(after.toConfirm.cents).toBe(before.toConfirm.cents + 1500)
+    expect(after.due.cents).toBe(before.due.cents - 4000)
+  })
+
   it("quien iba a pagar por Yape y paga en el local: al llegar ya no vence, y «Atendida» lo cobra", async () => {
     const a = await bookAt(addDays(day, 4), 1, { paymentMethodId: ids.yape })
     expect(a.orderState).toBe("to_pay")
