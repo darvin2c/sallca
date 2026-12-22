@@ -787,7 +787,28 @@ export async function courierDayIn(
     .from(saleOrder)
     .where(eq(saleOrder.storeId, storeId))
     .orderBy(sql`${saleOrder.slotStart} asc nulls last`, asc(saleOrder.number))
-  const ofToday = rows.filter((row) => row.day === null || row.day <= today)
+  // Lo que hoy anotó como «No estaba» ya pasó a otro día, pero sigue en su lista de hoy como hecho.
+  const later = rows.filter((row) => row.day !== null && row.day > today).map((row) => row.id)
+  const missedToday = new Set(
+    later.length
+      ? (
+          await tx
+            .selectDistinct({ orderId: orderEvent.orderId })
+            .from(orderEvent)
+            .where(
+              and(
+                inArray(orderEvent.orderId, later),
+                eq(orderEvent.action, "not_delivered"),
+                eq(orderEvent.actorUserId, person.userId),
+                gte(orderEvent.createdAt, startOfDay(timeZone, today)),
+              ),
+            )
+        ).map((e) => e.orderId)
+      : [],
+  )
+  const ofToday = rows.filter(
+    (row) => row.day === null || row.day <= today || missedToday.has(row.id),
+  )
   const todayIds = ofToday.map((row) => row.id)
   const [lines, balances, events, payments, methods, link, cases, backLines, missedEvents] =
     await Promise.all([
@@ -845,6 +866,9 @@ export async function courierDayIn(
           kind: storePaymentMethod.kind,
           typeCode: storePaymentMethod.typeCode,
           collection: storePaymentMethod.collection,
+          phone: storePaymentMethod.phone,
+          alias: storePaymentMethod.alias,
+          holder: storePaymentMethod.holder,
         })
         .from(storePaymentMethod)
         .where(and(eq(storePaymentMethod.storeId, storeId), eq(storePaymentMethod.isActive, true)))
@@ -974,7 +998,7 @@ export async function courierDayIn(
               /^entre (.+) y (.+)$/,
               "$1 a $2",
             ),
-      step: row.step,
+      step: missedToday.has(row.id) ? "returning" : row.step,
       atDoor: row.collection === "on_delivery" && !byAgency,
       totalCents: row.totalCents,
       doorCents: door,
@@ -1010,7 +1034,10 @@ export async function courierDayIn(
     today,
     methods: methods.flatMap((m) => {
       const kind = doorKindOf(m)
-      return kind ? [{ id: m.id, name: m.name, kind }] : []
+      if (!kind) return []
+      const { phone, alias, holder } =
+        kind === "yape" ? m : { phone: null, alias: null, holder: null }
+      return [{ id: m.id, name: m.name, kind, phone, alias, holder }]
     }),
     shippedAt: shipped.at(-1)?.at.toISOString() ?? null,
     orders,

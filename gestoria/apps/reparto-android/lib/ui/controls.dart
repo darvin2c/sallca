@@ -15,7 +15,7 @@ import 'theme.dart';
 /// y respeta el tamaño de letra del celular hasta donde la pantalla aguanta.
 
 /// Hasta cuánto crece la letra con el ajuste del celular sin romper la pantalla.
-const maxGrow = 1.5;
+const maxGrow = 2.0;
 
 TextStyle letter({
   double size = 16,
@@ -396,7 +396,7 @@ class _FieldState extends State<Field> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: w.invalid ? p.bad.fg : (_node.hasFocus ? p.text : p.track),
+          color: w.invalid ? p.bad.fg : (_node.hasFocus ? p.text : p.edge),
           width: _node.hasFocus || w.invalid ? 2 : 1,
         ),
       ),
@@ -542,7 +542,7 @@ class Missing extends StatelessWidget {
         children: [
           Icon24(ready ? Glyph.ok : Glyph.info, color: color, size: 18),
           const SizedBox(width: 7),
-          Expanded(child: T(text, size: 15, color: color)),
+          Expanded(child: T(text, size: 15, color: color, grow: 1.5)),
         ],
       ),
     );
@@ -609,7 +609,7 @@ class StoreTag extends StatelessWidget {
     children: [
       StoreFace(name, color, size: face),
       SizedBox(width: face > 30 ? 12 : 7),
-      Flexible(child: T(name, size: size, weight: 500, lines: 1)),
+      Flexible(child: T(name, size: size, weight: 500, lines: 2, grow: 1.3)),
     ],
   );
 }
@@ -636,7 +636,7 @@ class Tick extends StatelessWidget {
     decoration: BoxDecoration(
       shape: BoxShape.circle,
       color: on ? green : const Color(0x000f8546),
-      border: on ? null : Border.all(color: Palette.of(context).track, width: border),
+      border: on ? null : Border.all(color: Palette.of(context).edge, width: border),
     ),
     child: on ? const Icon24(Glyph.ok, color: white, size: 18) : null,
   );
@@ -725,7 +725,8 @@ class Segments extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 2,
             children: [
-              if (one.small case final small?) T(small, size: 13, height: 15, color: on ? color : p.muted),
+              if (one.small case final small?)
+                T(small, size: 13, height: 15, color: on ? color : p.muted, grow: 1.3),
               // Un monto o una sola palabra no se parten: con letra grande se encogen.
               if (one.label.contains(' '))
                 T(

@@ -341,6 +341,37 @@ void main() {
       expect(missedChoices(order('1')), hasLength(3));
     });
 
+    test('en un recojo los motivos y lo que pasa hablan de recoger', () {
+      final back = order('1', {'pickup': pick('return')}), swap = order('2', {'pickup': pick('exchange')});
+      String refused(Order o) => missedChoices(o).firstWhere((c) => c.value == 'no_quiso').label;
+      expect(
+        (refused(order('3')), refused(back), refused(swap)),
+        ('No quiso recibirlo', 'No quiso entregarlo', 'No quiso hacer el cambio'),
+      );
+      expect(missedNext(back, away: false).long, 'No recoges nada. Sofi le escribe a Rocío.');
+      expect(missedNext(swap, away: true).long, startsWith('Lo que le llevabas vuelve contigo a la tienda.'));
+      // Ya enviado, el servidor devuelve el motivo de siempre: se sigue diciendo como recojo.
+      final sent = order('1', {
+        'step': 'returning', 'pickup': pick('return'), //
+        'missed': {'reason': 'No quiso recibirlo', 'back': true},
+      });
+      expect((doneTitle(sent), doneText(sent)), ('Rocío P. · no se recogió', 'No quiso entregarlo'));
+    });
+
+    test('a dónde se le paga a la tienda', () {
+      DoorMethod wallet(String? phone, String? alias) =>
+          DoorMethod({'id': 'y', 'name': 'Yape', 'kind': 'yape', 'phone': phone, 'alias': alias});
+      expect(
+        [
+          walletTarget(wallet('+51987654321', null)),
+          walletTarget(wallet('+573001234567', null)),
+          walletTarget(wallet(null, 'rosa.pe')),
+          walletTarget(method('y', 'Yape', 'yape')),
+        ],
+        ['987 654 321', '+573001234567', 'rosa.pe', null],
+      );
+    });
+
     test('el código del link se puede dibujar entero', () {
       final code = qrOf('https://pago.test/abc');
       // Las tres esquinas de todo QR.

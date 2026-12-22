@@ -15,6 +15,7 @@ import 'package:reparto/models.dart';
 import 'package:reparto/phone.dart';
 import 'package:reparto/photos.dart';
 import 'package:reparto/trip.dart';
+import 'package:reparto/vault.dart';
 
 import '../fakes.dart';
 
@@ -110,7 +111,7 @@ class Shop {
   };
   static const _ways = [
     {'id': 'e', 'name': 'Efectivo', 'kind': 'cash'},
-    {'id': 'y', 'name': 'Yape', 'kind': 'yape'},
+    {'id': 'y', 'name': 'Yape', 'kind': 'yape', 'phone': '+51900000001', 'holder': 'Rosa Paredes'},
     {'id': 'p', 'name': 'POS', 'kind': 'pos'},
   ];
   final Json me = {
@@ -319,25 +320,24 @@ class Ride {
   }
 }
 
-/// Una prueba con la app entera, de día y de noche.
+/// Una prueba con la app entera, de día, de noche y con la letra al doble en un celular angosto.
 void ride(
   String name,
   String story,
   Future<void> Function(Ride) body, {
-  double text = 1,
   Map<String, String> saved = const {},
 }) {
-  for (final dark in [false, true]) {
-    testWidgets('$name${dark ? ', de noche' : ''}', (tester) async {
+  for (final (dark, big) in [(false, false), (true, false), (false, true)]) {
+    testWidgets('$name${dark ? ', de noche' : ''}${big ? ', letra grande' : ''}', (tester) async {
       await tester.runAsync(_loadFonts);
       final view = tester.view
         ..devicePixelRatio = 1.6
-        ..physicalSize = const Size(624, 1350)
+        ..physicalSize = Size(big ? 576 : 624, 1350)
         // La barra de estado y la de gestos, como en el lienzo.
         ..padding = const FakeViewPadding(top: 64, bottom: 26);
       tester.platformDispatcher
         ..platformBrightnessTestValue = dark ? Brightness.dark : Brightness.light
-        ..textScaleFactorTestValue = text;
+        ..textScaleFactorTestValue = big ? 2 : 1;
       // Ya se le explicó «todo el tiempo» y la batería: esas hojas no tapan la pantalla.
       final fake = FakePhone()
         ..saved.addAll({'courier.backgroundAsked': '1', 'courier.batteryAsked': '1', ...saved});
@@ -346,6 +346,8 @@ void ride(
       gps = FakeGps();
       asks.dismissAll();
       openDevice();
+      // La llave guardada era del celular de la prueba anterior.
+      await wipeVault();
       freshLines();
       clearIdentity();
       requireCheck(null);
@@ -361,12 +363,24 @@ void ride(
       try {
         await body(trip);
       } catch (_) {
-        await trip.shot('fallo-${dark ? 'dark' : 'light'}-$name');
+        await trip.shot(
+          'fallo-${big
+              ? 'big'
+              : dark
+              ? 'dark'
+              : 'light'}-$name',
+        );
         debugPrint(shop.asked.join(' | '));
         debugPrint('${fake.saved}');
         rethrow;
       }
-      await trip.shot('${dark ? 'dark' : 'light'}-$name');
+      await trip.shot(
+        '${big
+            ? 'big'
+            : dark
+            ? 'dark'
+            : 'light'}-$name',
+      );
       await tester.pumpWidget(const SizedBox());
       await trip.settle(2);
     });

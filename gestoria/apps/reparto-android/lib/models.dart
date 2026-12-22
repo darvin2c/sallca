@@ -47,8 +47,17 @@ class Me {
 
 /// Cómo se paga en la puerta. «yape» es cualquier billetera: su nombre va en [name].
 class DoorMethod {
-  DoorMethod(Json j) : id = j['id'] as String, name = j['name'] as String, kind = j['kind'] as String;
+  DoorMethod(Json j)
+    : id = j['id'] as String,
+      name = j['name'] as String,
+      kind = j['kind'] as String,
+      phone = j['phone'] as String?,
+      alias = j['alias'] as String?,
+      holder = j['holder'] as String?;
   final String id, name, kind;
+
+  /// A dónde le pagan a la tienda y a nombre de quién; solo en una billetera.
+  final String? phone, alias, holder;
 }
 
 class Line {

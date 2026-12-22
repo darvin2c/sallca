@@ -27,6 +27,7 @@ class Palette {
     required this.solid,
     required this.soft,
     required this.track,
+    required this.edge,
     required this.live,
     required this.toast,
   });
@@ -44,6 +45,9 @@ class Palette {
 
   /// El relleno de lo secundario y el borde de lo que no está elegido.
   final Color soft, track;
+
+  /// El borde de lo que se marca o se escribe: 3 a 1 contra el fondo, para verlo al sol.
+  final Color edge;
 
   /// En camino: la ubicación.
   final Color live;
@@ -66,6 +70,7 @@ class Palette {
     solid: (fg: white, bg: ink),
     soft: Color(0xfff3f5f4),
     track: Color(0xffe3e7e5),
+    edge: Color(0xff848d8a),
     live: Color(0xff2563eb),
     toast: ink,
   );
@@ -87,6 +92,7 @@ class Palette {
     solid: (fg: ink, bg: Color(0xfff6f6f7)),
     soft: Color(0xff182024),
     track: Color(0xff2c373d),
+    edge: Color(0xff6f7b81),
     live: Color(0xff60a5fa),
     toast: Color(0xff303036),
   );

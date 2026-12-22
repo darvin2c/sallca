@@ -719,8 +719,11 @@ describe("«Hoy»: solo lo asignado, de cada tienda por separado", () => {
       .where(and(eq(orderEvent.orderId, away), eq(orderEvent.action, "not_delivered")))
     expect(event?.actor).toBe("u-kevin")
     expect(event?.detail).toMatchObject({ key: "no_estaba", reason: "No estaba: Tocó dos veces" })
-    // Ya no está en su lista de hoy.
-    expect(await kevinOrder(away)).toBeUndefined()
+    // Sale mañana, pero hoy sigue en su lista como hecho: no como algo por salir.
+    expect(await kevinOrder(away)).toMatchObject({
+      step: "returning",
+      missed: { reason: "No estaba: Tocó dos veces", back: false },
+    })
   })
 
   it("«No se entregó»: no pagó en la puerta, vuelve con él; si la regla cobra el viaje, la pantalla lo dice y queda el cargo", async () => {

@@ -84,7 +84,28 @@ Future<void> rememberDays(String who, List<Day> days, [DateTime? now]) => _keep(
   'days': [for (final d in days) d.raw],
 });
 
-void forgetDays() => _discard('today');
+void forgetDays() {
+  _discard('today');
+  _discard('money');
+}
+
+typedef SavedMoney = ({DateTime savedAt, List<Cash> stores});
+
+/// «Mi plata» como la dijo el servidor la última vez, para verla sin señal.
+Future<void> rememberMoney(String who, List<Object?> stores, [DateTime? now]) =>
+    _keep('money', who, {'savedAt': (now ?? DateTime.now()).millisecondsSinceEpoch, 'stores': stores});
+
+/// La de hoy; null si no hay o es de otro día.
+Future<SavedMoney?> rememberedMoney(String who, [DateTime? now]) async {
+  try {
+    final saved = await _recall('money', who) as Map;
+    final at = DateTime.fromMillisecondsSinceEpoch(saved['savedAt'] as int);
+    if (!stillToday(at, now ?? DateTime.now())) return null;
+    return (savedAt: at, stores: [for (final one in saved['stores'] as List) Cash(one as Json)]);
+  } catch (_) {
+    return null;
+  }
+}
 
 /// La lista vale el mismo día en que se guardó, según el reloj del celular.
 bool stillToday(DateTime savedAt, DateTime now) =>

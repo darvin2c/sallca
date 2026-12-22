@@ -8,6 +8,7 @@ import '../home.dart';
 import '../models.dart';
 import '../money.dart';
 import '../phone.dart';
+import '../vault.dart';
 import 'controls.dart';
 import 'icons.dart';
 import 'theme.dart';
@@ -25,6 +26,9 @@ class CashTab extends StatefulWidget {
 class _CashTabState extends State<CashTab> {
   List<Cash>? _cash;
   bool _failed = false;
+
+  /// De cuándo son las cifras guardadas que se ven; null si son las del servidor.
+  DateTime? _savedAt;
   int _asked = 0;
   late int _queued = widget.home.queue.pending.length;
   late final Timer _every;
@@ -32,6 +36,7 @@ class _CashTabState extends State<CashTab> {
   @override
   void initState() {
     super.initState();
+    unawaited(_recall());
     unawaited(_load());
     _every = Timer.periodic(const Duration(seconds: 10), (_) {
       if (life.active) unawaited(_load());
@@ -54,6 +59,16 @@ class _CashTabState extends State<CashTab> {
     unawaited(_load());
   }
 
+  /// Las últimas de hoy, mientras llegan las nuevas o si no hay señal.
+  Future<void> _recall() async {
+    final saved = await rememberedMoney(widget.home.who);
+    if (!mounted || saved == null || _cash != null) return;
+    setState(() {
+      _cash = saved.stores;
+      _savedAt = saved.savedAt;
+    });
+  }
+
   Future<void> _load() async {
     final turn = ++_asked;
     try {
@@ -61,8 +76,10 @@ class _CashTabState extends State<CashTab> {
       if (!mounted || turn != _asked) return;
       setState(() {
         _cash = [for (final one in found) Cash(one as Json)];
+        _savedAt = null;
         _failed = false;
       });
+      unawaited(rememberMoney(widget.home.who, found));
     } catch (_) {
       if (mounted && turn == _asked) setState(() => _failed = true);
     }
@@ -96,7 +113,9 @@ class _CashTabState extends State<CashTab> {
                       Note(
                         cash == null
                             ? 'No pudimos contar tu plata. Revisa tu conexión.'
-                            : 'Sin conexión: estas cifras pueden estar atrasadas.',
+                            : _savedAt == null
+                            ? 'Sin conexión: estas cifras pueden estar atrasadas.'
+                            : 'Sin conexión: estas cifras son de ${atClock('$_savedAt').substring(2)}',
                         tone: Tone.warnBox,
                         alert: true,
                         children: [
