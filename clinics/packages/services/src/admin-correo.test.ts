@@ -388,8 +388,8 @@ describe("responder un correo", () => {
     expect(entries).toContainEqual({ body: "Re: Precios\n\nHola, le cuento.", direction: "salio" })
   })
 
-  it("lo que llegó a gestorIA queda sin cliente y se responde desde gestorIA", async () => {
-    // Su remitente es contacto de una clínica: igual no se liga, ni solo ni a mano.
+  it("lo que llegó a gestorIA no se liga solo a una clínica y se responde desde gestorIA", async () => {
+    // Su remitente es contacto de una clínica: si es la misma persona, lo dice alguien (ADR 0264).
     const toGestoria = await ingestInboundEmail(
       ownerDb,
       mail({
@@ -400,12 +400,6 @@ describe("responder un correo", () => {
       }),
     )
     expect(toGestoria.clientId).toBeNull()
-    await expect(assignInboundEmail(ownerDb, admin, toGestoria.id, clientId)).rejects.toMatchObject(
-      {
-        code: "VALIDATION",
-        status: 400,
-      },
-    )
     const detail = await getInboundEmail(ownerDb, admin, toGestoria.id)
     expect(detail).toMatchObject({
       product: "gestoria",
@@ -427,6 +421,26 @@ describe("responder un correo", () => {
     expect(email.messageId).toMatch(/^<[0-9a-f-]{36}@gestoria24\.com>$/)
     expect(email.text).toContain("Ada Lovelace · gestorIA")
     expect(email.text).toContain("Le respondemos el correo que nos escribió a hola@gestoria24.com")
+    // Ligado a mano a esa clínica, se le sigue respondiendo desde gestorIA.
+    await assignInboundEmail(ownerDb, admin, toGestoria.id, clientId)
+    expect(await getInboundEmail(ownerDb, admin, toGestoria.id)).toMatchObject({
+      product: "gestoria",
+      clientId,
+      replyFrom: { address: "ada.lovelace@gestoria24.com" },
+    })
+    // El de un cliente de gestorIA sí se liga solo.
+    const [shop] = await ownerDb
+      .insert(saasClient)
+      .values({ name: "Tienda del hilo", product: "gestoria", origin: "otro" })
+      .returning()
+    await ownerDb
+      .insert(saasClientContact)
+      .values({ clientId: shop!.id, name: "Tania Tienda", email: "tania@tienda.test" })
+    const fromShop = await ingestInboundEmail(
+      ownerDb,
+      mail({ product: "gestoria", to: "hola@gestoria24.com", from: "tania@tienda.test" }),
+    )
+    expect(fromShop.clientId).toBe(shop!.id)
     // soporte@gestoria24.com sale desde soporte@ de gestorIA.
     const toSupport = await ingestInboundEmail(
       ownerDb,

@@ -76,9 +76,9 @@ test("la administración crea una demo de latidIA, la ve armarse, la vuelve a em
   await page.getByRole("button", { name: "Entrar a la administración" }).click()
   await expect(page).not.toHaveURL(/\/security/)
 
-  // --- Crear demo (tablero 3), desde Demos --------------------------------------------------
+  // --- Crear demo (tablero 3), desde Agenda › Demos (la dirección de antes lleva ahí) -------
   await page.goto(`${ADMIN}/demos`)
-  await expect(page.getByRole("heading", { level: 1, name: "Demos" })).toBeVisible()
+  await expect(page.getByRole("tab", { name: "Demos", selected: true })).toBeVisible()
   await page.getByRole("button", { name: "Crear demo" }).first().click()
   await page
     .getByRole("radiogroup", { name: "Producto" })
@@ -113,7 +113,8 @@ test("la administración crea una demo de latidIA, la ve armarse, la vuelve a em
   await detail.getByRole("button", { name: "Cerrar" }).last().click()
 
   // --- Demos, con su filtro de producto (tablero 1) -------------------------------------------
-  await page.getByRole("group", { name: "Producto" }).getByRole("button", { name: /latidIA/ }).click()
+  await page.getByRole("combobox", { name: "App" }).click()
+  await page.getByRole("option", { name: "latidIA", exact: true }).click()
   await expect(page).toHaveURL(/producto=medical/)
   const row = page.getByRole("listitem").filter({ hasText: name })
   await expect(row).toContainText("Demo")
@@ -186,7 +187,7 @@ test("la administración crea una demo de latidIA, la ve armarse, la vuelve a em
   await shot("borrar-demo")
   await confirmName.fill(name)
   await dialog.getByRole("button", { name: "Borrar demo" }).click()
-  await expect(page).toHaveURL(/\/demos(\?|$)/)
+  await expect(page).toHaveURL(/\/agenda\?.*ver=demos/)
   await expect(page).not.toHaveURL(/demo=/)
   await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0)
 })

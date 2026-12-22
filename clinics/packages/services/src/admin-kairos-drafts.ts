@@ -1,9 +1,6 @@
-import { type ClinicalProduct, isClinicalProduct, productWords } from "@clinics/clinical"
 import type { Db } from "@clinics/db"
 import {
-  type KairosWeeklyFigure,
   kairosItem,
-  kairosWeekly,
   type SAAS_CLIENT_PROFESSIONALS,
   type SAAS_CLIENT_TOOLS,
   SAAS_WRITE_CHANNELS,
@@ -16,7 +13,7 @@ import {
 import { saasDemo } from "@clinics/db/schema/admin-demos"
 import { user } from "@clinics/db/schema/auth"
 import { saasFollowUp } from "@clinics/db/schema/saas-billing"
-import { and, asc, desc, eq, inArray, isNotNull, not, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, not, sql } from "drizzle-orm"
 import {
   CLIENT_PHASE_WORDS,
   CLIENT_STAGE_WORDS,
@@ -27,20 +24,17 @@ import {
   clientStageSql,
   inboundMailboxWords,
 } from "./admin-clients.js"
-import { type AdminActor, writeAdminAudit } from "./admin-core.js"
 import { type KairosDrafter, kairosReadySql, saveKairosDraft } from "./admin-kairos.js"
-import { forecastReport, funnelReport, revenueReport } from "./admin-reports.js"
 import { dayWords } from "./document-kit.js"
 import { ServiceError } from "./errors.js"
-import { limaDate } from "./peru-business-days.js"
+import { saasAppName } from "./saas-apps.js"
 
 const ZONE = { locale: "es-PE", timezone: "America/Lima" }
 
 /**
  * Lo que redacta el modelo de Kairós para el ARM, fuera de toda transacción:
  * los mensajes y guiones que la pasada de reglas dejó en espera
- * (`draftPendingKairosItems`) y el resumen de la semana de Reportes
- * (`writeKairosWeekly`). Lo usan la ruta `/api/admin/kairos/run` y el worker.
+ * (`draftPendingKairosItems`). Lo usan la ruta `/api/admin/kairos/run` y el worker.
  *
  * Al modelo viaja solo lo permitido: el nombre, el producto, la ciudad y la
  * etapa de la clínica, el nombre de la persona, quien firma y los hechos de
@@ -54,7 +48,9 @@ const ZONE = { locale: "es-PE", timezone: "America/Lima" }
 /** Los datos de la clínica que ve el modelo (`KairosClientFacts` del escritor de Kairós). */
 export interface KairosDraftClientFacts {
   name: string
-  product: ClinicalProduct
+  /** Su app (`saas_app`) y cómo se llama. */
+  product: string
+  appName?: string | null
   city?: string | null
   professionals?: string | null
   currentTool?: string | null
@@ -96,7 +92,9 @@ export interface KairosDraftWriter {
  * así que nada solo de Administración (notas, importes) ni la bitácora.
  */
 export interface KairosReplyAsk {
-  product: ClinicalProduct
+  /** La app del cliente o del buzón (`saas_app`) y cómo se llama. */
+  product: string
+  appName?: string | null
   /** La clínica (su nombre, el producto y la etapa en palabras), si el correo ya es de un cliente. */
   client: KairosDraftClientFacts | null
   from: { name: string | null; address: string }
@@ -109,11 +107,6 @@ export interface KairosReplyAsk {
   omitted: number
   /** Siempre vacío por ahora: los hechos de la venta son internos. */
   facts: string[]
-}
-
-export interface KairosWeeklyWriter {
-  readonly drafter?: KairosDrafter
-  weeklySummary(input: { figures: KairosWeeklyFigure[] }): Promise<{ text: string }>
 }
 
 /** Cuántos borradores pide una pasada como máximo. */
@@ -277,7 +270,7 @@ function clientFactsOf(
     professionals: string | null
     currentTool: string | null
   },
-  product: ClinicalProduct,
+  product: string,
   where: { stage: unknown; hasAccount: boolean; paid: boolean },
 ): KairosDraftClientFacts {
   return {
@@ -327,7 +320,11 @@ async function recentClientFacts(tx: Db, clientId: string, adminOnly: boolean): 
     .map((entry) => entry.happenedAt)
   const sent = sentAt.length
     ? await tx
-        .select({ channel: saasOutreach.channel, sentAt: saasOutreach.sentAt, subject: saasOutreach.subject })
+        .select({
+          channel: saasOutreach.channel,
+          sentAt: saasOutreach.sentAt,
+          subject: saasOutreach.subject,
+        })
         .from(saasOutreach)
         .where(and(eq(saasOutreach.clientId, clientId), inArray(saasOutreach.sentAt, sentAt)))
     : []
@@ -346,7 +343,10 @@ async function recentClientFacts(tx: Db, clientId: string, adminOnly: boolean): 
       facts.push(`${label} de la clínica el ${day}`)
       continue
     }
-    const ours = entry.direction === "salio" && MESSAGE_KINDS.has(entry.kind) && (entry.chatId || sentOf(entry))
+    const ours =
+      entry.direction === "salio" &&
+      MESSAGE_KINDS.has(entry.kind) &&
+      (entry.chatId || sentOf(entry))
     if (ours) {
       const raw = sentOf(entry)?.subject?.trim()
       const subject = raw ? told(raw) : null
@@ -409,7 +409,7 @@ export async function pendingKairosDraftJobs(
     const clientId = item.clientId
     if (!clientId) continue
     const payload = item.payload
-    const product: ClinicalProduct = isClinicalProduct(client.product) ? client.product : "dental"
+    const product = client.product
     const contactId = str(payload.contactId)
     const [contact] =
       contactId && UUID.test(contactId)
@@ -450,6 +450,7 @@ export async function pendingKairosDraftJobs(
       .filter((fact, index, all) => all.indexOf(fact) === index)
     facts.push(...(await recentClientFacts(tx, clientId, item.adminOnly)))
     const channel = str(payload.channel)
+    const appName = await saasAppName(tx, product)
     jobs.push({
       itemId: item.id,
       kind: item.kind === "guion" ? "guion" : "mensaje",
@@ -458,13 +459,16 @@ export async function pendingKairosDraftJobs(
         channel && (SAAS_WRITE_CHANNELS as readonly string[]).includes(channel)
           ? (channel as SaasOutreachChannel)
           : null,
-      client: clientFactsOf(client, product, {
-        stage,
-        hasAccount: Boolean(hasAccount),
-        paid: Boolean(paid),
-      }),
+      client: {
+        ...clientFactsOf(client, product, {
+          stage,
+          hasAccount: Boolean(hasAccount),
+          paid: Boolean(paid),
+        }),
+        appName,
+      },
       contact: contact ? { name: contact.name, title: contact.title } : null,
-      senderName: sender?.name?.trim() || `El equipo de ${productWords(product).name}`,
+      senderName: sender?.name?.trim() || `El equipo de ${appName}`,
       demo: demo ? { name: demo.name } : null,
       facts,
       adminOnly: item.adminOnly,
@@ -541,9 +545,8 @@ export async function pendingKairosReplyJobs(
           .where(eq(saasClient.id, email.clientId))
           .limit(1)
       : []
-    const product: ClinicalProduct = isClinicalProduct(client?.product ?? email.product)
-      ? ((client?.product ?? email.product) as ClinicalProduct)
-      : "dental"
+    const product = client?.product ?? email.product
+    const appName = await saasAppName(tx, product)
     const text = kairosAllowedEmailText(email.text, { adminOnly: item.adminOnly })
     const told = (value: string) => kairosAllowedFact(value, { adminOnly: item.adminOnly })
     const subject = email.subject ? told(email.subject) : null
@@ -551,16 +554,20 @@ export async function pendingKairosReplyJobs(
       itemId: item.id,
       ask: {
         product,
+        appName,
         client: client
-          ? clientFactsOf(
-              { name: client.name, city: null, professionals: null, currentTool: null },
-              product,
-              {
-                stage: client.stage,
-                hasAccount: Boolean(client.hasAccount),
-                paid: Boolean(client.paid),
-              },
-            )
+          ? {
+              ...clientFactsOf(
+                { name: client.name, city: null, professionals: null, currentTool: null },
+                product,
+                {
+                  stage: client.stage,
+                  hasAccount: Boolean(client.hasAccount),
+                  paid: Boolean(client.paid),
+                },
+              ),
+              appName,
+            }
           : null,
         from: {
           name: email.fromName ? told(email.fromName) : null,
@@ -693,116 +700,4 @@ export async function draftPendingKairosItems(
     }
   }
   return outcome
-}
-
-/* ---------- El resumen de la semana ---------- */
-
-/** El lunes (día de Lima) de la semana de `now`. */
-export function kairosWeekStart(now = new Date()): string {
-  const today = limaDate(now)
-  const day = new Date(`${today}T00:00:00Z`)
-  const back = (day.getUTCDay() + 6) % 7
-  return new Date(day.getTime() - back * 86_400_000).toISOString().slice(0, 10)
-}
-
-/**
- * Quien lee los reportes para el resumen de la semana: la misma regla de la
- * pantalla, sin quitar nada. Solo lee; nunca escribe como este actor.
- */
-const KAIROS_READER: AdminActor = { userId: "kairos", role: "admin" }
-
-/**
- * Las cifras que cita el resumen de la semana, del cálculo de los reportes
- * (nunca del modelo): embudo de los últimos 3 meses, cobrado del mes y lo
- * que suman las propuestas enviadas vigentes.
- */
-export async function kairosWeeklyFigures(tx: Db, now = new Date()): Promise<KairosWeeklyFigure[]> {
-  const [funnel, revenue, forecast] = [
-    await funnelReport(tx, KAIROS_READER, { months: 3 }, now),
-    await revenueReport(tx, KAIROS_READER, now, { months: 3 }),
-    await forecastReport(tx, KAIROS_READER, now),
-  ]
-  const figures: KairosWeeklyFigure[] = [
-    { label: `Clientes nuevos (${funnel.spanWords})`, words: funnel.clients.words },
-    { label: "Conversión a cuenta", words: funnel.conversion.words },
-    ...funnel.stages.map((stage) => ({
-      label: `Llegaron a ${stage.label}`,
-      words: stage.reached.words,
-    })),
-    { label: "Perdidas", words: funnel.lost.words },
-    { label: "Clínicas que pagan", words: revenue.paying.words },
-    { label: `Cobrado en ${revenue.monthLabel}`, words: revenue.collected.words },
-    { label: "Cuota mensual de las que pagan", words: revenue.monthlyFee.words },
-    { label: "Propuestas enviadas vigentes", words: forecast.proposals.words },
-    { label: "Suman las propuestas vigentes", words: forecast.total.words },
-  ]
-  return figures.filter((figure) => figure.words.trim())
-}
-
-export interface KairosWeeklyRow {
-  weekStart: string
-  text: string
-  figures: KairosWeeklyFigure[]
-  createdAt: Date
-}
-
-/**
- * Escribe el resumen de la semana de `now`, una sola vez: si ya está, lo
- * devuelve sin llamar al modelo. Las cifras salen de los reportes y el
- * modelo solo las cita. Lo deja en la auditoría como hecho de Kairós.
- */
-export async function writeKairosWeekly(
-  ownerDb: Db,
-  writer: KairosWeeklyWriter,
-  now = new Date(),
-): Promise<{ row: KairosWeeklyRow; written: boolean }> {
-  const weekStart = kairosWeekStart(now)
-  const existing = await ownerDb
-    .select()
-    .from(kairosWeekly)
-    .where(eq(kairosWeekly.weekStart, weekStart))
-    .limit(1)
-  if (existing[0]) return { row: existing[0], written: false }
-  const figures = await ownerDb.transaction((tx) => kairosWeeklyFigures(tx, now))
-  const { text } = await writer.weeklySummary({ figures })
-  const clean = text?.trim() ?? ""
-  if (!clean) throw new ServiceError("KAIROS_WEEKLY_EMPTY", 502, "Kairós no escribió el resumen")
-  return ownerDb.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(kairosWeekly)
-      .values({ weekStart, text: clean.slice(0, 4000), figures, createdAt: now })
-      .onConflictDoNothing()
-      .returning()
-    if (!row) {
-      const [other] = await tx
-        .select()
-        .from(kairosWeekly)
-        .where(eq(kairosWeekly.weekStart, weekStart))
-        .limit(1)
-      if (!other) throw new ServiceError("INTERNAL", 500, "No se guardó el resumen de la semana")
-      return { row: other, written: false }
-    }
-    await writeAdminAudit(tx, null, {
-      action: "kairos.weekly_written",
-      entityId: weekStart,
-      metadata: { figures: figures.length },
-    })
-    return { row, written: true }
-  })
-}
-
-/** El último resumen de la semana, para Reportes: solo Administración. */
-export async function latestKairosWeekly(
-  tx: Db,
-  actor: AdminActor | null,
-): Promise<KairosWeeklyRow | null> {
-  if (actor?.role !== "admin")
-    throw new ServiceError("FORBIDDEN", 403, "Los reportes son de Administración")
-  const [row] = await tx
-    .select()
-    .from(kairosWeekly)
-    .where(isNotNull(kairosWeekly.weekStart))
-    .orderBy(desc(kairosWeekly.weekStart))
-    .limit(1)
-  return row ?? null
 }

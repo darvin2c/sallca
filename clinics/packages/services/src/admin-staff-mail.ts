@@ -87,6 +87,19 @@ export function isMailApp(value: unknown): value is MailApp {
   return typeof value === "string" && (SAAS_INBOUND_EMAIL_APPS as readonly string[]).includes(value)
 }
 
+/**
+ * La app con que sale un correo a un cliente: la de su ficha. Una app sin marca de correo propia
+ * no sale a nombre de otra (ADR 0264).
+ */
+export function clientMailApp(product: string): MailApp {
+  if (isMailApp(product)) return product
+  throw new ServiceError(
+    "APP_WITHOUT_MAIL",
+    409,
+    "Esa app todavía no tiene su correo: escríbele por WhatsApp",
+  )
+}
+
 /** Los dominios de producción de las apps que son otro sistema (los de clínicas: `productMailDomain`). */
 const EXTERNAL_APP_MAIL: Record<
   Exclude<MailApp, ClinicalProduct>,

@@ -1,27 +1,69 @@
 import type { Auth } from "@clinics/auth"
 import type { Db } from "@clinics/db"
-import { getPartnerPlan, inviterOfCode, joinPartnerNetwork, partnerSummary, ServiceError } from "@clinics/services"
+import {
+  CLIENT_VIEW_INPUTS,
+  getPartnerPlan,
+  inviterOfCode,
+  issueFields,
+  joinPartnerNetwork,
+  listPartnerClients,
+  listSaasApps,
+  partnerSummary,
+  ServiceError,
+} from "@clinics/services"
 import { Hono } from "hono"
 import { z } from "zod"
 import { adminContextOf } from "../lib/admin-context.js"
 import { errorBody } from "../lib/error.js"
+import { createAdminAgendaRoute } from "./admin-agenda.js"
 import { runService, validationError } from "./helpers.js"
+import { mountScheduleRoutes } from "./staff-schedule.js"
+
+const clientsQuery = z.object({
+  view: z.enum(CLIENT_VIEW_INPUTS).optional(),
+  product: z.string().trim().min(1).max(40).optional(),
+  q: z.string().trim().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+})
 
 /**
- * «Mis ganancias» del partner (`/api/admin/partner`, tras el guard de la
- * administración): solo lo suyo, del partner que pasó el guard.
+ * Lo del partner (`/api/admin/partner`, tras el guard de la administración): sus ganancias, su
+ * Agenda, sus clientes y su horario. Solo lo suyo, del partner que pasó el guard.
  */
 export function createPartnerRoute(deps: { ownerDb: Db }) {
   const app = new Hono()
+  // Todo lo de aquí es de quien es partner; el equipo tiene sus propias rutas.
+  app.use("*", async (c, next) => {
+    const actor = adminContextOf(c)
+    if (actor.role !== "partner" || !actor.partner)
+      return c.json(errorBody(c, "FORBIDDEN", "Esto es de los partners"), 403)
+    return next()
+  })
   app.get("/summary", (c) =>
-    runService(c, 200, async () => {
-      const actor = adminContextOf(c)
-      if (actor.role !== "partner" || !actor.partner) {
-        throw new ServiceError("FORBIDDEN", 403, "«Mis ganancias» es de los partners")
-      }
-      const sellerId = actor.partner.sellerId
+    runService(c, 200, () => {
+      const sellerId = adminContextOf(c).partner?.sellerId ?? ""
       return deps.ownerDb.transaction((tx) => partnerSummary(tx as Db, sellerId))
     }),
+  )
+  app.route("/agenda", createAdminAgendaRoute(deps))
+  app.get("/apps", (c) => runService(c, 200, () => listSaasApps(deps.ownerDb)))
+  app.get("/clients", (c) =>
+    runService(c, 200, () => {
+      const query = clientsQuery.safeParse(c.req.query())
+      if (!query.success)
+        throw new ServiceError("VALIDATION", 400, "Revisa los filtros", issueFields(query.error.issues))
+      return deps.ownerDb.transaction((tx) =>
+        listPartnerClients(tx as Db, adminContextOf(c), query.data),
+      )
+    }),
+  )
+  // Su horario, su sala y sus ausencias: siempre los suyos, nunca los de un id que llegue.
+  mountScheduleRoutes(
+    app,
+    deps.ownerDb,
+    { person: "/me", absences: "/me/absences" },
+    (_c, actor) => actor.userId,
   )
   return app
 }

@@ -7,13 +7,15 @@ import { ConfirmDialog, type ConfirmVariant, submitForm, useAppForm, useFormSubm
 import { useStore } from "@tanstack/react-form"
 import { z } from "zod"
 
-const reasonSchema = z.object({
-  reason: z
-    .string()
-    .trim()
-    .min(1, "Escribe el motivo")
-    .max(2000, "Escribe el motivo en 2000 caracteres como mucho"),
-})
+const reasonSchema = (min: number, max: number) =>
+  z.object({
+    reason: z
+      .string()
+      .trim()
+      .min(1, "Escribe el motivo")
+      .min(min, `Escribe el motivo con al menos ${min} caracteres`)
+      .max(max, `Escribe el motivo en ${max} caracteres como mucho`),
+  })
 
 export function ReasonDialog({
   open,
@@ -24,6 +26,8 @@ export function ReasonDialog({
   label = "Motivo",
   variant = "destructive",
   id,
+  minLength = 1,
+  maxLength = 2000,
   onConfirm,
   onClose,
 }: {
@@ -38,13 +42,16 @@ export function ReasonDialog({
   variant?: ConfirmVariant
   /** Id del campo del motivo. */
   id: string
+  /** Lo que el servidor pide de largo. */
+  minLength?: number
+  maxLength?: number
   /** Hace la acción con el motivo ya recortado; si lanza, el error queda en el diálogo. */
   onConfirm: (reason: string) => Promise<unknown>
   onClose: () => void
 }) {
   const form = useAppForm({
     defaultValues: { reason: "" },
-    validators: { onSubmit: reasonSchema },
+    validators: { onSubmit: reasonSchema(minLength, maxLength) },
     onSubmit: async ({ value, formApi }) => {
       await onConfirm(value.reason.trim())
       formApi.reset()
@@ -69,7 +76,7 @@ export function ReasonDialog({
       }}
     >
       <form.AppField name="reason">
-        {(field) => <field.TextareaField id={id} label={label} placeholder={placeholder} maxLength={2000} />}
+        {(field) => <field.TextareaField id={id} label={label} placeholder={placeholder} maxLength={maxLength} />}
       </form.AppField>
     </ConfirmDialog>
   )

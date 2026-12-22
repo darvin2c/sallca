@@ -1,3 +1,4 @@
+import { createHelpWriter, meterAiUse, type PlatformDecisions, type PlatformLlm } from "@clinics/agent"
 import { CLINICAL_PRODUCTS, type ClinicalProduct } from "@clinics/clinical"
 import type { Db } from "@clinics/db"
 import type { AdminActor, Storage } from "@clinics/services"
@@ -6,6 +7,7 @@ import {
   assertStaffAttachmentTarget,
   assignSupportCase,
   decideActionReview,
+  draftSupportAnswer,
   getReviewOfCase,
   getSupportCaseForStaff,
   readReviewConversation,
@@ -22,6 +24,7 @@ import {
   revokeSupportGrantAsStaff,
   ServiceError,
   SUPPORT_ATTACHMENT_MAX_BYTES,
+  SUPPORT_VIEWS,
   type SupportStatus,
   setSupportCaseStatus,
   sniffFileContent,
@@ -40,6 +43,7 @@ import { Hono } from "hono"
 import { z } from "zod"
 import { adminContextOf } from "../lib/admin-context.js"
 import { errorBody } from "../lib/error.js"
+import { helpDecider } from "./help.js"
 import { runService, serviceErrorResponse, validationError } from "./helpers.js"
 
 export interface AdminSupportDeps {
@@ -48,12 +52,16 @@ export interface AdminSupportDeps {
   storage: Storage
   /** La dirección de una pantalla de la app de una clínica, en el dominio de su producto. */
   clinicUrlOf: (slug: string, product: ClinicalProduct, path: string) => string
+  /** Con lo que Ariadna deja lista una respuesta: lo mismo que usa la Ayuda de la clínica. */
+  db: Db
+  llm?: PlatformLlm | undefined
+  decisions?: PlatformDecisions | undefined
 }
 
 const listQuery = z.object({
   /** Por omisión, los que no están resueltos. */
-  status: z.enum(["sin_resolver", "abierto", "en_atencion", "esperando_clinica", "resuelto"]).optional(),
-  kind: z.enum(["pregunta", "problema", "acceso", "cobro"]).optional(),
+  view: z.enum(SUPPORT_VIEWS).optional(),
+  app: z.string().min(1).max(40).optional(),
   /** «me»: los míos; «none»: sin responsable; o el id de alguien del equipo. */
   assignee: z.string().min(1).max(200).optional(),
   organizationId: z.string().min(1).max(200).optional(),
@@ -117,8 +125,8 @@ export function createAdminSupportRoute(deps: AdminSupportDeps) {
     const query = parsed.data
     return runService(c, 200, () =>
       listSupportCasesForStaff(deps.ownerDb, staffOf(c), {
-        status: query.status,
-        kind: query.kind,
+        view: query.view,
+        app: query.app,
         assignee: query.assignee,
         organizationId: query.organizationId,
         limit: query.limit,
@@ -135,6 +143,20 @@ export function createAdminSupportRoute(deps: AdminSupportDeps) {
         return detail.kind === "cobro" ? { ...detail, review: await getReviewOfCase(tx as Db, detail.id) } : detail
       }),
     ),
+  )
+
+  /** La respuesta que Ariadna deja lista, de la guía; nada se envía. */
+  app.get("/cases/:id/draft", (c) =>
+    runService(c, 200, async () => {
+      const llm = deps.llm ?? { fake: true }
+      const draft = await draftSupportAnswer(deps.ownerDb, staffOf(c), c.req.param("id"), (orgId, run) =>
+        meterAiUse(deps.db, orgId, "ayuda", async () => {
+          const decider = await helpDecider({ ...deps, llm }, orgId)
+          return run({ decider, writer: decider ? createHelpWriter(llm) : null })
+        }),
+      )
+      return { draft }
+    }),
   )
 
   /** Devolver o mantener un cobro revisado: decide quien ve la facturación (rol admin), siempre con lo que se le dice a la clínica. */

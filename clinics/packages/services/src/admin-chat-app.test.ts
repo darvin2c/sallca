@@ -235,7 +235,7 @@ describe("elegir la app a mano y cuando lo dice la persona", () => {
       status: 403,
     })
     await expect(
-      ownerDb.transaction((tx) => setChatProduct(tx, admin, chatId, "gestoria", NOW)),
+      ownerDb.transaction((tx) => setChatProduct(tx, admin, chatId, "no-existe", NOW)),
     ).rejects.toMatchObject({
       status: 400,
     })

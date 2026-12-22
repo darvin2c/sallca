@@ -80,10 +80,13 @@ export function requireAdminRole({ context }: { context: { adminSession: AdminSe
 }
 
 /** Lo que un partner puede abrir dentro de la administración; lo demás lo cierra también la API. */
-const PARTNER_PATHS = ["/earnings", "/support", "/security"]
+const PARTNER_PATHS = ["/earnings", "/agenda", "/clients", "/support", "/security"]
 
 export function isPartnerPath(pathname: string): boolean {
-  return PARTNER_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+  // De Clientes, la lista de los suyos; la ficha entera (notas, propuestas, historial) es del equipo.
+  return PARTNER_PATHS.some(
+    (path) => pathname === path || (path !== "/clients" && pathname.startsWith(`${path}/`)),
+  )
 }
 
 /** Una pantalla solo del personal (administración o soporte): un partner vuelve a «Mis ganancias». */
@@ -104,9 +107,14 @@ const appRoute = getRouteApi("/_app")
  * en esta pestaña. Decide qué se muestra, no qué se permite.
  */
 export function useIsAdmin(): boolean {
+  return useRole() === "admin"
+}
+
+/** El rol de quien mira (Administración, Soporte o Partner): decide qué se dibuja, no qué se permite. */
+export function useRole(): AdminSession["actor"]["role"] | undefined {
   const confirmed = appRoute.useRouteContext({ select: (context) => (context as { adminSession?: AdminSession }).adminSession })
   const lastSeen = useSeenSession()
-  return (confirmed?.actor.role ?? lastSeen?.role) === "admin"
+  return confirmed?.actor.role ?? lastSeen?.role
 }
 
 /** Quién es quien mira: solo lo piden pantallas ya confirmadas. */

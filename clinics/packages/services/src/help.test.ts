@@ -9,7 +9,7 @@ import { helpAsk } from "@clinics/db/schema/workspace"
 import { asc, eq, sql } from "drizzle-orm"
 import { randomUUID } from "node:crypto"
 import { beforeAll, describe, expect, it } from "vitest"
-import { askHelp, describeHelpAttachments, describeHelpScreen, HELP_DAILY_LIMIT, type HelpAsker, helpAskerOf, markHelpNoneFits, rateHelp, sendHelpRequest } from "./help.js"
+import { askHelp, describeHelpAttachments, draftSupportAnswer, describeHelpScreen, HELP_DAILY_LIMIT, type HelpAsker, helpAskerOf, markHelpNoneFits, rateHelp, sendHelpRequest } from "./help.js"
 import type { AdminActor } from "./admin-core.js"
 import type { AdminAnswer, AdminQuestion } from "./admin-request.js"
 import {
@@ -1054,5 +1054,61 @@ describe("la respuesta de cada rol, y «Llévame» dentro de una persona", () =>
     expect(onPage.answers[0]!.text).not.toContain("Para llegar")
     const list = await askHelp(appDb, org, owner, { question: "¿Cómo registro un paciente nuevo?", screen })
     expect(list.answers[0]).toMatchObject({ path: "/people" })
+  })
+})
+
+describe("la respuesta que Ariadna deja lista en un caso de Soporte (ADR 0264)", () => {
+  const STAFF: AdminActor = { userId: OTHER_USER, role: "support" }
+  const topics = helpTopicsFor("dental")
+  const faq = topics.flatMap((topic) => topic.faqs ?? []).find((one) => !one.notFor)
+  if (!faq) throw new Error("La guía no tiene preguntas frecuentes")
+  const open = (question: string, kind = "pregunta") =>
+    run((tx) => sendHelpRequest(tx, ORG, owner, { question, screen: "/", kind }))
+  /** Quién decide no debía entrar: la respuesta sale sin modelo o no sale. */
+  const noModels = async () => {
+    throw new Error("No debía preguntarle a un modelo")
+  }
+
+  it("trae la de la guía, con el nombre de quien preguntó, y no envía nada", async () => {
+    const kase = await open(faq.q)
+    const draft = await draftSupportAnswer(ownerDb, STAFF, kase.id, noModels)
+    expect(draft).toContain("Hola, Rosa:")
+    expect(draft).toContain(faq.a)
+    expect((await run((tx) => getMySupportCase(tx, ORG, USER, kase.id))).messages).toEqual([])
+  })
+
+  it("sin una respuesta segura no propone nada, y a quien decide no le llega un correo ni un número", async () => {
+    const seen: string[] = []
+    const kase = await open("¿Cómo le escribo a ana@correo.test por lo de su boleta 4471?")
+    const draft = await draftSupportAnswer(ownerDb, STAFF, kase.id, (orgId, use) => {
+      expect(orgId).toBe(ORG)
+      return use({
+        decider: {
+          async decide(state) {
+            seen.push(state)
+            throw new Error("sin respuesta")
+          },
+        },
+        writer: null,
+      })
+    })
+    expect(draft).toBeNull()
+    expect(seen.join(" ")).not.toMatch(/ana@correo|4471/)
+  })
+
+  it("calla si ya le respondimos, si está resuelto o si es un problema", async () => {
+    const answered = await open(`${faq.q} otra vez`)
+    await replyToSupportCase(ownerDb, STAFF, answered.id, "Así se hace")
+    const solved = await open(`${faq.q} de nuevo`)
+    await setSupportCaseStatus(ownerDb, STAFF, solved.id, "resuelto")
+    const problem = await open("No me carga la agenda", "problema")
+    for (const kase of [answered, solved, problem])
+      expect(await draftSupportAnswer(ownerDb, STAFF, kase.id, noModels)).toBeNull()
+  })
+
+  it("un partner no la pide de un caso que no es de sus clientes", async () => {
+    const kase = await open(`${faq.q} por favor`)
+    const partner: AdminActor = { userId: OTHER_USER, role: "partner", partner: { sellerId: randomUUID(), organizationIds: [OTHER] } }
+    await expect(draftSupportAnswer(ownerDb, partner, kase.id, noModels)).rejects.toMatchObject({ status: 404 })
   })
 })

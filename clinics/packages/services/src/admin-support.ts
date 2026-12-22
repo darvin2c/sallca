@@ -19,7 +19,7 @@ import { helpAsk } from "@clinics/db/schema/workspace"
 import { agentConfig, channelConnection } from "@clinics/db/schema/crm"
 import { auditEvent, branch, orgProfile } from "@clinics/db/schema/org"
 import { saasActionReview } from "@clinics/db/schema/saas-billing"
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, ne, or, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, ne, not, or, type SQL, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import type { AdminActor } from "./admin-core.js"
 import { writeAdminAudit } from "./admin-core.js"
@@ -166,9 +166,6 @@ export interface SupportDiagnostic {
 }
 
 export interface SupportMetrics {
-  byStatus: { status: SupportStatus; total: number }[]
-  byKind: { kind: SupportKind; total: number }[]
-  openWithoutAssignee: number
   activeGrants: number
   avgFirstReplyMinutes: number | null
 }
@@ -1102,6 +1099,9 @@ const clinicActAfterReplySql = sql`(select min(act.at) from (${clinicActsSinceSq
 const waitingOnUsSql = sql<boolean>`(${supportCase.status} not in ('resuelto', 'esperando_clinica')
   and (${supportCase.lastPublicMessageAt} is null or ${clinicActAfterReplySql} is not null))`
 
+/** La app de la cuenta del caso. Pide los `leftJoin` de `org_profile` y `saas_account`. */
+const caseAppSql = sql<string | null>`coalesce(${orgProfile.product}, ${saasAccount.app})`
+
 /** Desde cuándo nos espera: desde que se abrió si nunca respondimos; si no, desde lo primero que hizo la clínica. */
 const waitingSinceSql = sql`(case when not ${waitingOnUsSql} then null
   when ${supportCase.lastPublicMessageAt} is null then ${supportCase.createdAt}
@@ -1198,9 +1198,10 @@ export interface SupportHomeRow {
   organizationId: string | null
   /** La clínica, «Cuenta sin clínica» o «odentIA · automático». */
   organizationName: string
-  /** El producto de la clínica; nulo si el caso no es de una clínica. */
-  product: ClinicalProduct | null
+  /** La app de la cuenta; nulo si el caso no es de ninguna. */
+  product: string | null
   kind: SupportKind
+  assigneeUserId: string | null
   assigneeName: string | null
   waitingSince: string
   answerBy: string | null
@@ -1222,12 +1223,13 @@ export async function supportHomeRows(db: Db, actor: AdminActor, now: Date = new
       organizationId: supportCase.organizationId,
       // Una cuenta de otra app (gestorIA) no tiene clínica: su nombre es el que dijo la app.
       orgName: sql<string | null>`coalesce(${organization.name}, ${saasAccount.name})`,
-      product: orgProfile.product,
+      product: caseAppSql,
       kind: supportCase.kind,
       status: supportCase.status,
       openedBy: supportCase.openedBy,
       lastPublicMessageAt: supportCase.lastPublicMessageAt,
       createdAt: supportCase.createdAt,
+      assigneeUserId: supportCase.assigneeStaffId,
       assigneeName: assignee.name,
       waitingSince: waitingSinceSql,
       accessUntil: accessUntilSql(now),
@@ -1244,8 +1246,9 @@ export async function supportHomeRows(db: Db, actor: AdminActor, now: Date = new
     id: row.id,
     organizationId: row.organizationId,
     organizationName: row.orgName ?? (row.openedBy === null ? "odentIA · automático" : "Cuenta sin clínica"),
-    product: isClinicalProduct(row.product) ? row.product : null,
+    product: row.product,
     kind: kindOf(row.kind),
+    assigneeUserId: row.assigneeUserId,
     assigneeName: row.assigneeName,
     waitingSince: (dateOrNull(row.waitingSince) ?? row.createdAt).toISOString(),
     answerBy: answerBy.get(row.id)?.toISOString() ?? null,
@@ -1253,19 +1256,26 @@ export async function supportHomeRows(db: Db, actor: AdminActor, now: Date = new
   }))
 }
 
+/** Los tres grupos de la cola: lo que nos toca responder, lo que espera al cliente y lo resuelto. */
+export const SUPPORT_VIEWS = ["te_toca", "espera", "resuelto"] as const
+export type SupportView = (typeof SUPPORT_VIEWS)[number]
+
 export interface StaffCaseFilters {
   organizationId?: string
+  /** La app de la cuenta (`saas_app`). */
+  app?: string
   /** «me»: los míos; «none»: sin responsable; o el id de alguien del equipo. */
   assignee?: "me" | "none" | (string & {})
-  kind?: SupportKind
-  /** Por omisión, los que no están resueltos («sin_resolver»). */
-  status?: SupportStatus | "sin_resolver"
+  /** Por omisión, los que no están resueltos. */
+  view?: SupportView
   limit?: number
   offset?: number
 }
 
-/** Una fila de la cola: el caso y dónde está su espera. */
-export interface StaffSupportCaseListItem extends SupportCaseListItem {
+/** De qué app es el caso y dónde está su espera: lo mismo en la lista y en la ficha. */
+interface CaseWait {
+  /** La app de la cuenta; nulo si el caso no es de ninguna. */
+  product: string | null
   /** Nos espera (la misma regla de Inicio y del menú). */
   waitingOnUs: boolean
   /** Desde cuándo nos espera; nulo si no nos espera. */
@@ -1278,11 +1288,43 @@ export interface StaffSupportCaseListItem extends SupportCaseListItem {
   accessUntil: string | null
 }
 
+/** Una fila de la cola: el caso y dónde está su espera. */
+export interface StaffSupportCaseListItem extends SupportCaseListItem, CaseWait {}
+
+/** Lo que se lee de un caso para el equipo. Pide los `leftJoin` de `organization`, `saas_account` y `org_profile`. */
+const caseColumns = (now: Date) => ({
+  kase: supportCase,
+  orgName: sql<string | null>`coalesce(${organization.name}, ${saasAccount.name})`,
+  product: caseAppSql,
+  waitingOnUs: waitingOnUsSql,
+  waitingSince: waitingSinceSql,
+  accessUntil: accessUntilSql(now),
+})
+
+function waitOf(
+  row: {
+    kase: typeof supportCase.$inferSelect
+    product: string | null
+    waitingOnUs: boolean
+    waitingSince: unknown
+    accessUntil: unknown
+  },
+  answerBy: Date | null | undefined,
+): CaseWait {
+  return {
+    product: row.product,
+    waitingOnUs: row.waitingOnUs === true,
+    waitingSince: dateOrNull(row.waitingSince)?.toISOString() ?? null,
+    answerBy: answerBy?.toISOString() ?? null,
+    lastStaffReplyAt: row.kase.lastPublicMessageAt?.toISOString() ?? null,
+    accessUntil: dateOrNull(row.accessUntil)?.toISOString() ?? null,
+  }
+}
+
 export interface StaffSupportCaseList {
   items: StaffSupportCaseListItem[]
-  total: number
-  /** Con «sin_resolver»: cuántos resueltos quedan fuera con los mismos filtros. */
-  resolvedCount: number
+  /** Cuántos hay en cada grupo con los mismos filtros. */
+  counts: Record<SupportView, number>
 }
 
 /**
@@ -1298,45 +1340,43 @@ export async function listSupportCasesForStaff(
 ): Promise<StaffSupportCaseList> {
   const limit = Math.min(Math.max(filters.limit ?? 30, 1), 100)
   const offset = Math.max(filters.offset ?? 0, 0)
-  const status = filters.status ?? "sin_resolver"
   const assignee =
     filters.assignee === "none"
       ? isNull(supportCase.assigneeStaffId)
       : filters.assignee
         ? eq(supportCase.assigneeStaffId, filters.assignee === "me" ? actor.userId : filters.assignee)
         : undefined
-  const scope = [
+  const scope = and(
     visibleKindsFor(actor),
     filters.organizationId ? eq(supportCase.organizationId, filters.organizationId) : undefined,
+    filters.app ? eq(caseAppSql, filters.app) : undefined,
     assignee,
-    filters.kind ? eq(supportCase.kind, filters.kind) : undefined,
-  ]
-  const conditions = [
-    ...scope,
-    status === "sin_resolver" ? ne(supportCase.status, "resuelto") : eq(supportCase.status, status),
-  ]
+  )
+  const views: Record<SupportView, SQL | undefined> = {
+    te_toca: waitingOnUsSql,
+    espera: and(ne(supportCase.status, "resuelto"), not(waitingOnUsSql)),
+    resuelto: eq(supportCase.status, "resuelto"),
+  }
   const rows = await db
-    .select({
-      kase: supportCase,
-      orgName: sql<string | null>`coalesce(${organization.name}, ${saasAccount.name})`,
-      waitingOnUs: waitingOnUsSql,
-      waitingSince: waitingSinceSql,
-      accessUntil: accessUntilSql(now),
-    })
+    .select(caseColumns(now))
     .from(supportCase)
     .leftJoin(organization, eq(supportCase.organizationId, organization.id))
     .leftJoin(saasAccount, eq(saasAccount.id, supportCase.organizationId))
-    .where(and(...conditions))
+    .leftJoin(orgProfile, eq(orgProfile.organizationId, supportCase.organizationId))
+    .where(and(scope, filters.view ? views[filters.view] : ne(supportCase.status, "resuelto")))
     .orderBy(...queueOrderSql)
     .limit(limit)
     .offset(offset)
   const [totals] = await db
     .select({
-      total: sql<number>`count(*) filter (where ${and(...conditions)})::int`,
-      resolved: sql<number>`count(*) filter (where ${supportCase.status} = 'resuelto')::int`,
+      te_toca: sql<number>`count(*) filter (where ${views.te_toca})::int`,
+      espera: sql<number>`count(*) filter (where ${views.espera})::int`,
+      resuelto: sql<number>`count(*) filter (where ${views.resuelto})::int`,
     })
     .from(supportCase)
-    .where(and(...scope))
+    .leftJoin(saasAccount, eq(saasAccount.id, supportCase.organizationId))
+    .leftJoin(orgProfile, eq(orgProfile.organizationId, supportCase.organizationId))
+    .where(scope)
   const answerBy = await answerByOf(
     db,
     actor,
@@ -1345,8 +1385,8 @@ export async function listSupportCasesForStaff(
   await writeAdminAudit(db, actor, {
     action: "support.cases.list",
     metadata: {
-      status,
-      kind: filters.kind ?? null,
+      view: filters.view ?? null,
+      app: filters.app ?? null,
       assignee: filters.assignee ?? null,
       organizationId: filters.organizationId ?? null,
     },
@@ -1355,19 +1395,18 @@ export async function listSupportCasesForStaff(
     items: rows.map((row) => ({
       ...toListItem(row.kase, 0),
       organizationName: row.orgName,
-      waitingOnUs: row.waitingOnUs === true,
-      waitingSince: dateOrNull(row.waitingSince)?.toISOString() ?? null,
-      answerBy: answerBy.get(row.kase.id)?.toISOString() ?? null,
-      lastStaffReplyAt: row.kase.lastPublicMessageAt?.toISOString() ?? null,
-      accessUntil: dateOrNull(row.accessUntil)?.toISOString() ?? null,
+      ...waitOf(row, answerBy.get(row.kase.id)),
     })),
-    total: Number(totals?.total ?? 0),
-    resolvedCount: status === "sin_resolver" ? Number(totals?.resolved ?? 0) : 0,
+    counts: {
+      te_toca: Number(totals?.te_toca ?? 0),
+      espera: Number(totals?.espera ?? 0),
+      resuelto: Number(totals?.resuelto ?? 0),
+    },
   }
 }
 
 /** La ficha para el equipo: además, quién abrió, quién puede autorizar el acceso y la marca de la guía. */
-export interface StaffSupportCaseDetail extends SupportCaseDetail {
+export interface StaffSupportCaseDetail extends SupportCaseDetail, CaseWait {
   /** Quien abrió el caso y su rol de hoy; nulo en los automáticos de odentIA. */
   opener: { name: string; roleLabel: string } | null
   /** ¿Puede autorizar el acceso quien abrió? Con su membresía de hoy, no con el rol de cuando abrió. */
@@ -1391,10 +1430,11 @@ export async function getSupportCaseForStaff(
   caseId: string,
 ): Promise<StaffSupportCaseDetail> {
   const [row] = await db
-    .select({ kase: supportCase, orgName: sql<string | null>`coalesce(${organization.name}, ${saasAccount.name})` })
+    .select(caseColumns(new Date()))
     .from(supportCase)
     .leftJoin(organization, eq(supportCase.organizationId, organization.id))
     .leftJoin(saasAccount, eq(saasAccount.id, supportCase.organizationId))
+    .leftJoin(orgProfile, eq(orgProfile.organizationId, supportCase.organizationId))
     .where(eq(supportCase.id, caseId))
     .limit(1)
   if (!row || !staffSees(actor, row.kase)) throw notFound("Caso")
@@ -1444,6 +1484,7 @@ export async function getSupportCaseForStaff(
       row.orgName,
       pending,
     ),
+    ...waitOf(row, (await answerByOf(db, actor, [row.kase])).get(row.kase.id)),
     ...access,
     // Vista previa con lo que viene puesto (la configuración, 30 minutos); la administración arma la suya al elegir.
     accessRequestText: blocked || pending ? null : accessRequestText(access.openerCanGrant, "la configuración de tu clínica", 30),
@@ -1624,6 +1665,7 @@ export interface SupportGuideGapItem {
   /** El tema de la guía según la pantalla desde donde se preguntó, en la guía del producto de la clínica. */
   topic: string | null
   markedAt: string
+  markedByName: string
 }
 
 /** Marca que la respuesta de este caso falta en la guía. Marcar dos veces deja una marca. */
@@ -1664,9 +1706,11 @@ export async function listGuideGaps(db: Db, actor: AdminActor): Promise<SupportG
       screen: supportCase.screen,
       product: orgProfile.product,
       markedAt: supportGuideGap.markedAt,
+      markedByName: user.name,
     })
     .from(supportGuideGap)
     .innerJoin(supportCase, eq(supportCase.id, supportGuideGap.caseId))
+    .innerJoin(user, eq(user.id, supportGuideGap.markedBy))
     .leftJoin(orgProfile, eq(orgProfile.organizationId, supportCase.organizationId))
     .where(visibleKindsFor(actor))
     .orderBy(asc(supportGuideGap.markedAt))
@@ -1680,6 +1724,7 @@ export async function listGuideGaps(db: Db, actor: AdminActor): Promise<SupportG
       helpTopicForScreen(row.screen, helpTopicsFor(isClinicalProduct(row.product) ? row.product : "dental"))?.title ??
       null,
     markedAt: row.markedAt.toISOString(),
+    markedByName: row.markedByName,
   }))
 }
 
@@ -2162,22 +2207,6 @@ export async function listSupportAccessAudit(
 /* ---------- Métricas: conteos y tiempos, nunca preguntas sin enviar ---------- */
 
 export async function supportMetrics(db: Db, actor: AdminActor): Promise<SupportMetrics> {
-  // Soporte tampoco cuenta los casos de cobro: no existen para su rol.
-  const visible = visibleKindsFor(actor)
-  const byStatus = await db
-    .select({ status: supportCase.status, total: count() })
-    .from(supportCase)
-    .where(visible)
-    .groupBy(supportCase.status)
-  const byKind = await db
-    .select({ kind: supportCase.kind, total: count() })
-    .from(supportCase)
-    .where(visible)
-    .groupBy(supportCase.kind)
-  const [withoutAssignee] = await db
-    .select({ total: count() })
-    .from(supportCase)
-    .where(and(isNull(supportCase.assigneeStaffId), ne(supportCase.status, "resuelto"), visible))
   const [grants] = await db
     .select({ total: count() })
     .from(supportAccessGrant)
@@ -2187,23 +2216,12 @@ export async function supportMetrics(db: Db, actor: AdminActor): Promise<Support
       select c.id, c.created_at as opened, min(m.created_at) as first_reply
       from support_case c join support_message m on m.case_id = c.id
       where m.author_kind = 'staff' and m.is_internal = false
+        -- Soporte tampoco cuenta los casos de cobro: no existen para su rol.
         and (c.kind <> 'cobro' or ${actor.role === "admin"})
       group by c.id
     ) replied`)
   await writeAdminAudit(db, actor, { action: "support.metrics.read" })
-  const validStatuses = byStatus.filter((row) =>
-    (SUPPORT_STATUSES as string[]).includes(row.status),
-  )
-  const validKinds = byKind.filter(
-    (row) => row.kind === "pregunta" || row.kind === "problema" || row.kind === "acceso" || row.kind === "cobro",
-  )
   return {
-    byStatus: validStatuses.map((row) => ({
-      status: row.status as SupportStatus,
-      total: Number(row.total),
-    })),
-    byKind: validKinds.map((row) => ({ kind: row.kind as SupportKind, total: Number(row.total) })),
-    openWithoutAssignee: Number(withoutAssignee?.total ?? 0),
     activeGrants: Number(grants?.total ?? 0),
     avgFirstReplyMinutes:
       timing?.avg_minutes === null || timing?.avg_minutes === undefined

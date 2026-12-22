@@ -1,21 +1,18 @@
 import { describe, expect, it } from "vitest"
-import { demosSearchOf, kairosSearchOf, reportsSearchOf, todaySearchOf } from "./hoy-search"
+import { demosSearchOf, reportsSearchOf, todaySearchOf } from "./hoy-search"
 
-describe("la dirección de Hoy, Kairós, Reportes y Demos", () => {
+describe("la dirección de Hoy, Reportes y Demos", () => {
   it("lleva siempre cada clave, aunque falte o no sirva", () => {
-    expect(todaySearchOf({})).toEqual({ tareas: undefined, producto: undefined })
-    expect(Object.keys(todaySearchOf({}))).toEqual(["tareas", "producto"])
-    expect(Object.keys(kairosSearchOf({}))).toEqual(["vista", "producto"])
+    expect(Object.keys(todaySearchOf({}))).toEqual(["ver", "app"])
     expect(Object.keys(reportsSearchOf({}))).toEqual(["pestana", "meses"])
     expect(Object.keys(demosSearchOf({}))).toEqual(["producto", "demo"])
   })
 
   it("descarta lo que la API no entiende", () => {
-    expect(todaySearchOf({ tareas: "mias", producto: "veterinaria" })).toEqual({
-      tareas: undefined,
-      producto: undefined,
+    expect(todaySearchOf({ ver: "todas", app: "¿cuál?" })).toEqual({
+      ver: undefined,
+      app: undefined,
     })
-    expect(kairosSearchOf({ vista: "otra" }).vista).toBeUndefined()
     expect(reportsSearchOf({ pestana: "costos", meses: 7 })).toEqual({
       pestana: undefined,
       meses: undefined,
@@ -23,13 +20,9 @@ describe("la dirección de Hoy, Kairós, Reportes y Demos", () => {
   })
 
   it("lee lo que sirve", () => {
-    expect(todaySearchOf({ tareas: "todas", producto: "optical" })).toEqual({
-      tareas: "todas",
-      producto: "optical",
-    })
-    expect(kairosSearchOf({ vista: "hizo", producto: "dental" })).toEqual({
-      vista: "hizo",
-      producto: "dental",
+    expect(todaySearchOf({ ver: "mias", app: "gestoria" })).toEqual({
+      ver: "mias",
+      app: "gestoria",
     })
     expect(demosSearchOf({ demo: "abc", producto: "medical" })).toEqual({
       producto: "medical",

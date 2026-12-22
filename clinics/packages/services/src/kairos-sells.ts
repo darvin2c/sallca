@@ -20,7 +20,7 @@
  *   hora, un cambio hecho por una persona) salen una sola vez por su clave en
  *   la auditoría, escrita en la misma transacción que reserva el envío.
  */
-import { isClinicalProduct } from "@clinics/clinical"
+import { CLINICAL_PRODUCTS, isClinicalProduct } from "@clinics/clinical"
 import type { Db } from "@clinics/db"
 import {
   type KairosTurnOutcome,
@@ -34,7 +34,7 @@ import {
   saasOutreach,
   saasTask,
 } from "@clinics/db/schema/admin-arm"
-import { adminAudit, adminStaff } from "@clinics/db/schema/admin-core"
+import { adminAudit } from "@clinics/db/schema/admin-core"
 import { user } from "@clinics/db/schema/auth"
 import { and, asc, desc, eq, type SQL, sql } from "drizzle-orm"
 import { type ChatApp, chatAppOf } from "./admin-chat-app.js"
@@ -60,9 +60,12 @@ import {
   type StaffSlot,
   staffSlots,
 } from "./admin-staff-schedule.js"
+import { isMailApp } from "./admin-staff-mail.js"
 import { invalidField, notFound, ServiceError } from "./errors.js"
 import { type KairosSalesFacts, kairosSalesFacts } from "./kairos-sales-facts.js"
 import { limaDate } from "./peru-business-days.js"
+import { presenterOf } from "./presenters.js"
+import { saasAppName } from "./saas-apps.js"
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -149,6 +152,16 @@ export async function setKairosSells(
   return getKairosSells(tx)
 }
 
+/**
+ * Kairós vende las apps de clínicas, las que conoce. Una conversación de otra app de Sallca
+ * (gestorIA o una nueva, ADR 0264) la atiende el equipo; una que todavía no tiene app, él pregunta.
+ */
+export const kairosKnowsApp = (product: string | null | undefined): boolean =>
+  !product || isClinicalProduct(product)
+const kairosKnowsAppSql = sql.raw(
+  `coalesce(cl.product, c.product, 'dental') in (${CLINICAL_PRODUCTS.map((product) => `'${product}'`).join(",")})`,
+)
+
 /** El interruptor, en SQL: con la fila apagada o sin fila, falso. */
 const sellsEnabledSql = sql`coalesce((select s.sells_enabled from admin.kairos_setting s where s.id), false)`
 
@@ -158,10 +171,11 @@ const sellsEnabledSql = sql`coalesce((select s.sells_enabled from admin.kairos_s
  */
 export async function kairosHandlesChat(
   tx: Db,
-  chat: { kairosPausedAt: Date | null; notClinicAt: Date | null },
-  client: { organizationId: string | null } | null,
+  chat: { kairosPausedAt: Date | null; notClinicAt: Date | null; product: string | null },
+  client: { organizationId: string | null; product: string } | null,
 ): Promise<boolean> {
   if (chat.kairosPausedAt || chat.notClinicAt || client?.organizationId) return false
+  if (!kairosKnowsApp(client?.product ?? chat.product)) return false
   return (await getKairosSells(tx)).enabled
 }
 
@@ -174,7 +188,7 @@ export async function kairosHandlesChat(
 export function kairosHandlesSql(now: Date) {
   const at = sql`${now.toISOString()}::timestamptz`
   return sql`(${sellsEnabledSql} and c.kairos_paused_at is null and c.not_clinic_at is null
-    and cl.organization_id is null
+    and cl.organization_id is null and ${kairosKnowsAppSql}
     and m.received_at > ${at} - interval '24 hours'
     and not exists (select 1 from admin.kairos_chat_turn t where t.message_id = m.id
       and (t.outcome = 'omitido' or (t.outcome = 'en_curso'
@@ -201,6 +215,7 @@ function answerableSql(now: Date) {
   return sql`${sellsEnabledSql}
     and c.kairos_paused_at is null and c.not_clinic_at is null
     and (cl.id is null or (cl.organization_id is null and cl.archived_at is null))
+    and ${kairosKnowsAppSql}
     and m.received_at > ${at} - interval '24 hours'
     and m.received_at <= ${at} - make_interval(secs => ${KAIROS_SELL_QUIET_MS / 1000})
     and not exists (select 1 from admin.saas_outreach o where o.chat_id = c.id and o.purpose = 'respuesta'
@@ -351,15 +366,22 @@ export async function kairosChatBlocked(
   if (!(await getKairosSells(tx)).enabled) return "Kairós se apagó"
   if (chat.kairosPausedAt) return "La conversación se pausó"
   if (chat.notClinicAt) return "La conversación es «No es una clínica»"
+  let app = chat.product
   if (chat.clientId) {
     const [client] = await tx
-      .select({ organizationId: saasClient.organizationId, archivedAt: saasClient.archivedAt })
+      .select({
+        organizationId: saasClient.organizationId,
+        archivedAt: saasClient.archivedAt,
+        product: saasClient.product,
+      })
       .from(saasClient)
       .where(eq(saasClient.id, chat.clientId))
       .limit(1)
     if (client?.organizationId) return "La clínica ya tiene su app"
     if (client?.archivedAt) return "El cliente está archivado"
+    app = client?.product ?? app
   }
+  if (!kairosKnowsApp(app)) return "Es de una app que atiende el equipo"
   if (!chatFreeWindow(chat.lastInboundAt, now).canReplyFreely) return "Pasaron las 24 horas de Meta"
   return null
 }
@@ -480,15 +502,13 @@ function withoutSignature(body: string): string {
 async function staffName(
   tx: Db,
   userId: string | null,
-): Promise<{ name: string; meetingUrl: string | null }> {
-  if (!userId) return { name: "alguien del equipo", meetingUrl: null }
-  const [row] = await tx
-    .select({ name: user.name, meetingUrl: adminStaff.meetingUrl })
-    .from(user)
-    .leftJoin(adminStaff, eq(adminStaff.userId, user.id))
-    .where(eq(user.id, userId))
-    .limit(1)
-  return { name: row?.name ?? "alguien del equipo", meetingUrl: row?.meetingUrl ?? null }
+): Promise<{ name: string; meetingUrl: string | null; partner: boolean }> {
+  const presenter = userId ? await presenterOf(tx, userId) : null
+  return {
+    name: presenter?.name ?? "alguien del equipo",
+    meetingUrl: presenter?.meetingUrl ?? null,
+    partner: Boolean(presenter?.sellerId),
+  }
 }
 
 /** La presentación abierta con hora de esta conversación (o, si no, de su cliente). */
@@ -1055,7 +1075,36 @@ export async function kairosClinicData(
 
 /* ---------- Los avisos de la presentación ---------- */
 
-export type KairosNoticeKind = "recordatorio" | "otra_hora" | "cambio"
+export type KairosNoticeKind = "confirmacion" | "recordatorio" | "otra_hora" | "cambio" | "cancelada"
+
+/**
+ * Lo que lee el cliente de su presentación. Un solo texto para lo que se ve antes de agendar
+ * (la Agenda) y lo que sale después: día, hora de Lima, con quién y por dónde entra.
+ */
+export function presentationNoticeText(
+  kind: Exclude<KairosNoticeKind, "recordatorio">,
+  facts: {
+    contactName: string | null
+    app: string
+    startsAt: Date
+    presenter: { name: string; meetingUrl: string | null; partner: boolean }
+  },
+): string {
+  const { app, presenter } = facts
+  const hello = firstWord(facts.contactName) ? `Hola, ${firstWord(facts.contactName)}.` : "Hola."
+  const when = `${presentationWhenWords(facts.startsAt)} (hora de Lima)`
+  const who = `${presenter.name}, ${presenter.partner ? "partner de" : "del equipo de"} ${app}`
+  const room = presenter.meetingUrl
+    ? `Es por videollamada: entra a la hora aquí ${presenter.meetingUrl}`
+    : `Es por videollamada: ${presenter.name} te comparte el enlace antes de empezar.`
+  if (kind === "confirmacion")
+    return `${hello} Quedó agendada tu presentación de ${app} para el ${when}, con ${who}. Dura 45 minutos.\n${room}\nSi necesitas otra hora, responde a este mensaje.`
+  if (kind === "cambio")
+    return `${hello} Cambió tu presentación de ${app}: ahora es el ${when}, con ${who}.\n${room}`
+  if (kind === "cancelada")
+    return `${hello} Cancelamos tu presentación de ${app} del ${when}. Si quieres verla otro día, responde a este mensaje.`
+  return `${hello} Te escribo por tu presentación de ${app} del ${presentationWhenWords(facts.startsAt)}: quien te iba a presentar no va a poder a esa hora. ¿Qué otro día y hora te acomodan? Te busco una nueva.`
+}
 
 /** Un aviso por enviar: por dónde, qué dice y su clave (una vez). */
 export interface KairosNotice {
@@ -1071,18 +1120,36 @@ export interface KairosNotice {
         template: "retomar_conversacion" | "recordatorio_presentacion" | null
         params: string[]
       }
+    /** Su primer mensaje por WhatsApp: la conversación nace al reservar el aviso. */
+    | { by: "nuevo_chat"; contactId: string; phone: string; name: string; params: string[] }
     | { by: "correo"; to: string; contactId: string | null; subject: string }
   text: string
 }
 
 /** El día de Lima anterior a `at`, a las 09:00 (cuando sale el recordatorio). */
-function dayBeforeNine(at: Date): Date {
+export function dayBeforeNine(at: Date): Date {
   const day = limaDate(at)
   const before = new Date(new Date(`${day}T00:00:00-05:00`).getTime() - DAY)
   return new Date(`${limaDate(before)}T09:00:00-05:00`)
 }
 
-const firstWord = (name: string | null | undefined) => (name ?? "").trim().split(/\s+/)[0] || ""
+/** El nombre para saludar. Solo si es una palabra: lo que se escribió ahí viaja en un mensaje nuestro. */
+const firstWord = (name: string | null | undefined) =>
+  /^[\p{L}\p{M}'’-]{1,40}\.?(?=\s|$)/u.exec((name ?? "").trim())?.[0] ?? ""
+/** Un negocio que se llama como un enlace no viaja en la plantilla. */
+const withoutLink = (name: string) => (/[\p{L}\d]\.\p{L}{2,}|:\/\/|[[\]]/u.test(name) ? "equipo" : name)
+
+/** Lo que lleva la plantilla `recordatorio_presentacion`: a quién, cuándo y por dónde entra. */
+export const presentationTemplateParams = (facts: {
+  contactName: string | null
+  clientName: string
+  startsAt: Date
+  presenter: { name: string; meetingUrl: string | null }
+}): string[] => [
+  firstWord(facts.contactName) || withoutLink(facts.clientName),
+  `${presentationWhenWords(facts.startsAt)} (hora de Lima)`,
+  facts.presenter.meetingUrl ?? `la sala que te comparte ${facts.presenter.name}`,
+]
 
 type NoticeTask = {
   id: string
@@ -1101,28 +1168,32 @@ type NoticeTask = {
  * Por dónde se le avisa a la clínica: su conversación de WhatsApp (texto si
  * está en las 24 h, si no la plantilla); si la conversación es de Instagram o
  * Messenger, un WhatsApp de su persona que ya sea de esta clínica dentro de sus
- * 24 h, o su correo. Nunca abre una conversación con un celular que no es de
- * esta clínica. Null si no hay por dónde.
+ * 24 h, o su correo. Un celular
+ * que nunca escribió recibe la plantilla (una persona decidió avisarle); uno que ya escribe como
+ * otra persona, o sin saberse de quién es, no se toca. Null si no hay por dónde.
  */
-async function noticeRoute(
+export async function noticeRoute(
   tx: Db,
-  task: NoticeTask,
+  task: Pick<NoticeTask, "client_id" | "product" | "channel_chat_id" | "contact_id">,
   now: Date,
-  template: "retomar_conversacion" | "recordatorio_presentacion",
+  /** Nula si ninguna plantilla dice lo que hay que decir (una cancelación): entonces, en 24 h o correo. */
+  template: "retomar_conversacion" | "recordatorio_presentacion" | null,
   params: string[],
   subject: string,
 ): Promise<KairosNotice["route"] | null> {
   const [chat] = task.channel_chat_id
     ? await tx.select().from(saasChat).where(eq(saasChat.id, task.channel_chat_id)).limit(1)
     : []
-  const contactId = chat?.contactId ?? task.contact_id
+  // La conversación de otro cliente no cuenta, ni su contacto.
+  const contactId = (chat?.clientId === task.client_id && chat.contactId) || task.contact_id
   const [contact] = contactId
     ? await tx.select().from(saasClientContact).where(eq(saasClientContact.id, contactId)).limit(1)
     : []
   const free = (at: Date | null) => chatFreeWindow(at, now).canReplyFreely
   if (chat && chat.clientId === task.client_id) {
     if (free(chat.lastInboundAt)) return { by: "chat", chatId: chat.id, template: null, params: [] }
-    if (chat.channel === "whatsapp") return { by: "chat", chatId: chat.id, template, params }
+    if (chat.channel === "whatsapp" && template)
+      return { by: "chat", chatId: chat.id, template, params }
   }
   if (contact?.phone) {
     const [wa] = await tx
@@ -1130,12 +1201,21 @@ async function noticeRoute(
       .from(saasChat)
       .where(and(eq(saasChat.channel, "whatsapp"), eq(saasChat.address, contact.phone)))
       .limit(1)
-    if (wa && wa.clientId === task.client_id)
-      return free(wa.lastInboundAt)
-        ? { by: "chat", chatId: wa.id, template: null, params: [] }
-        : { by: "chat", chatId: wa.id, template, params }
+    if (wa && wa.clientId === task.client_id) {
+      if (free(wa.lastInboundAt)) return { by: "chat", chatId: wa.id, template: null, params: [] }
+      if (template) return { by: "chat", chatId: wa.id, template, params }
+    }
+    if (!wa && E164.test(contact.phone) && template === "recordatorio_presentacion")
+      return {
+        by: "nuevo_chat",
+        contactId: contact.id,
+        phone: contact.phone,
+        name: contact.name,
+        params,
+      }
   }
-  if (contact?.email) return { by: "correo", to: contact.email, contactId: contact.id, subject }
+  // Una app sin correo propio no escribe a nombre de otra.
+  if (contact?.email && isMailApp(task.product)) return { by: "correo", to: contact.email, contactId: contact.id, subject }
   return null
 }
 
@@ -1149,14 +1229,18 @@ async function noticeSent(tx: Db, key: string): Promise<boolean> {
 }
 
 /**
- * Lo que hay que avisarle a las clínicas que agendaron por un chat:
+ * Lo que hay que avisarle a quien tiene una presentación, si quien agendó dejó marcado el aviso
+ * (`notify_client`; Kairós siempre):
+ * - `confirmacion`: la agendó una persona y pidió avisarle (`CLIENT_NOTICE_ACTION`), una vez.
+ *   Hasta que salga no va ningún otro aviso: dice cómo quedó.
  * - `recordatorio`: desde las 09:00 de Lima del día anterior y hasta 2 h antes,
  *   una vez por presentación, con «hoy» o «mañana» según cuándo sale. No si se
  *   agendó después de esa hora ni si la confirmación de Kairós o el aviso de un
  *   cambio de esa misma hora salieron a menos de 24 h de empezar (`toldRecently`).
  * - `otra_hora`: «Pedir otra hora» (`needs_new_time_at`), una vez por pedido.
  * - `cambio`: una persona la movió (también con «Mover» de Hoy) o la pasó a otra
- *   persona, una vez por cambio.
+ *   persona, una vez por cambio, salvo que al cambiarla dijera que ella le avisa.
+ * - `cancelada`: la canceló una persona y pidió avisarle, si el cliente sabía de ella.
  * Todos van con `purpose = 'aviso'`: no cuentan como respuesta.
  */
 export async function kairosPresentationNotices(tx: Db, now = new Date()): Promise<KairosNotice[]> {
@@ -1169,7 +1253,7 @@ export async function kairosPresentationNotices(tx: Db, now = new Date()): Promi
       to_char(t.needs_new_time_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as needs_new_time_at
     from admin.saas_task t join admin.saas_client c on c.id = t.client_id
     where t.kind = 'presentacion' and t.status = 'abierta' and t.due_at is not null
-      and t.channel_chat_id is not null and c.organization_id is null and c.archived_at is null
+      and t.notify_client and c.archived_at is null
       and t.due_at > ${at} and t.due_at < ${at} + interval '15 days'
     order by t.due_at asc`)),
   ]
@@ -1186,8 +1270,20 @@ export async function kairosPresentationNotices(tx: Db, now = new Date()): Promi
       : []
     const hello = firstWord(contact?.name) ? `Hola, ${firstWord(contact?.name)}.` : "Hola."
     const when = presentationWhenWords(dueAt)
-    const room = presenter.meetingUrl ?? `la sala que te comparte ${presenter.name}`
-    const params = [firstWord(contact?.name) || task.client_name, `${when} (hora de Lima)`, room]
+    const app = await saasAppName(tx, task.product)
+    const told = (kind: Exclude<KairosNoticeKind, "recordatorio">) =>
+      presentationNoticeText(kind, {
+        contactName: contact?.name ?? null,
+        app,
+        startsAt: dueAt,
+        presenter,
+      })
+    const params = presentationTemplateParams({
+      contactName: contact?.name ?? null,
+      clientName: task.client_name,
+      startsAt: dueAt,
+      presenter,
+    })
     const add = async (
       kind: KairosNoticeKind,
       key: string,
@@ -1206,10 +1302,25 @@ export async function kairosPresentationNotices(tx: Db, now = new Date()): Promi
       await add(
         "otra_hora",
         `otra_hora:${task.id}:${task.needs_new_time_at}`,
-        `${hello} Te escribo por tu presentación del ${when}: quien te iba a presentar no va a poder a esa hora. ¿Qué otro día y hora te acomodan? Te busco una nueva.`,
+        told("otra_hora"),
         "retomar_conversacion",
         "Tu presentación necesita otra hora",
         ["Kairós"],
+      )
+      continue
+    }
+    // Una persona pidió avisarle: primero que quedó agendada, con lo que vale ahora.
+    const [asked] = await tx.execute<{ id: string }>(sql`select a.id from admin.admin_audit a
+      where a.action = ${CLIENT_NOTICE_ACTION} and a.metadata ->> 'taskId' = ${task.id} limit 1`)
+    const confirmKey = `confirmacion:${task.id}`
+    if (asked && !(await noticeSent(tx, confirmKey))) {
+      await add(
+        "confirmacion",
+        confirmKey,
+        told("confirmacion"),
+        "recordatorio_presentacion",
+        `Tu presentación de ${app} quedó agendada`,
+        params,
       )
       continue
     }
@@ -1219,14 +1330,18 @@ export async function kairosPresentationNotices(tx: Db, now = new Date()): Promi
     }>(sql`select a.id, a.action from admin.admin_audit a
       where a.action in ('arm.presentation_moved', 'arm.presentation_reassigned', 'arm.task_moved')
         and a.actor_user_id is not null and a.metadata ->> 'taskId' = ${task.id}
-        and a.created_at > ${task.created_at}::timestamptz
+        and coalesce(a.metadata ->> 'notify', 'true') <> 'false'
+        and a.created_at > coalesce(
+          (select n.created_at from admin.admin_audit n
+            where n.action = 'kairos.presentation_notice' and n.entity_id = ${confirmKey} limit 1),
+          ${task.created_at}::timestamptz)
       order by a.created_at desc limit 1`)
     const last = [...change][0]
     if (last)
       await add(
         "cambio",
         `cambio:${task.id}:${last.id}`,
-        `${hello} Cambió tu presentación: ahora es el ${when} (hora de Lima) con ${presenter.name}. ${presenter.meetingUrl ? `Entra a la hora aquí ${presenter.meetingUrl}` : `${presenter.name} te comparte el enlace antes de empezar.`}`,
+        told("cambio"),
         "recordatorio_presentacion",
         "Cambió tu presentación",
         params,
@@ -1256,8 +1371,59 @@ export async function kairosPresentationNotices(tx: Db, now = new Date()): Promi
       )
     }
   }
+  out.push(...(await cancelledNotices(tx, now)))
   return out
 }
+
+/** Las que canceló una persona pidiendo avisarle, si el cliente ya sabía de ellas y no pasó la hora. */
+async function cancelledNotices(tx: Db, now: Date): Promise<KairosNotice[]> {
+  const tasks = [
+    ...(await tx.execute<NoticeTask & { contact_name: string | null }>(sql`select
+        t.id, t.client_id, c.product, t.assignee_user_id, t.channel_chat_id, t.contact_id,
+        to_char(t.due_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as due_at,
+        k.name as contact_name
+      from admin.saas_task t join admin.saas_client c on c.id = t.client_id
+      left join admin.saas_client_contact k on k.id = t.contact_id
+      where t.kind = 'presentacion' and t.status = 'cancelada' and t.notify_client
+        and c.archived_at is null and t.due_at > ${now.toISOString()}::timestamptz
+        and exists (select 1 from admin.admin_audit a where a.action = 'arm.presentation_cancelled'
+          and a.metadata ->> 'taskId' = t.id::text and a.metadata ->> 'notify' = 'true')
+        and (t.by_kairos or exists (select 1 from admin.admin_audit n
+          where n.action = 'kairos.presentation_notice' and n.metadata ->> 'taskId' = t.id::text))
+        and not exists (select 1 from admin.admin_audit n
+          where n.action = 'kairos.presentation_notice' and n.entity_id = 'cancelada:' || t.id::text)`)),
+  ]
+  const out: KairosNotice[] = []
+  for (const task of tasks) {
+    const app = await saasAppName(tx, task.product)
+    const route = await noticeRoute(
+      tx,
+      task,
+      now,
+      null,
+      [],
+      `Cancelamos tu presentación de ${app}`,
+    )
+    if (!route) continue
+    out.push({
+      kind: "cancelada",
+      key: `cancelada:${task.id}`,
+      taskId: task.id,
+      clientId: task.client_id,
+      route,
+      text: presentationNoticeText("cancelada", {
+        contactName: task.contact_name,
+        app,
+        startsAt: new Date(task.due_at),
+        presenter: await staffName(tx, task.assignee_user_id),
+      }),
+    })
+  }
+  return out
+}
+
+/** Una persona decidió avisarle al cliente de esa presentación: lo que dispara `confirmacion`. */
+export const CLIENT_NOTICE_ACTION = "arm.presentation_client_notice"
 
 /**
  * Ya se le dijo esta misma hora hace poco: la confirmación de Kairós al agendarla o moverla, o el
@@ -1271,7 +1437,7 @@ async function toldRecently(tx: Db, taskId: string, dueAt: Date): Promise<boolea
         and p.status = 'confirmada' and p.starts_at = ${due}::timestamptz
         and p.updated_at > ${since}::timestamptz)
       or exists (select 1 from admin.admin_audit a where a.action = 'kairos.presentation_notice'
-        and a.metadata ->> 'taskId' = ${taskId} and a.metadata ->> 'kind' = 'cambio'
+        and a.metadata ->> 'taskId' = ${taskId} and a.metadata ->> 'kind' in ('cambio', 'confirmacion')
         and a.metadata ->> 'dueAt' = ${due} and (a.metadata ->> 'at')::timestamptz > ${since}::timestamptz)
       as told`)
   return Boolean(row?.told)
@@ -1281,6 +1447,33 @@ async function toldRecently(tx: Db, taskId: string, dueAt: Date): Promise<boolea
 export type KairosNoticeReserved =
   | { by: "chat"; reply: ChatReply; channel: "whatsapp" | "instagram" | "messenger" }
   | { by: "correo"; outreach: OutreachRow }
+
+/**
+ * La conversación nueva para el primer aviso, ya con su cliente y su contacto. Si ese celular
+ * escribió mientras tanto, nada: la próxima pasada vuelve a mirar por dónde.
+ */
+async function noticeChat(
+  tx: Db,
+  clientId: string,
+  route: Extract<KairosNotice["route"], { by: "nuevo_chat" }>,
+  now: Date,
+): Promise<string | null> {
+  const [chat] = await tx
+    .insert(saasChat)
+    .values({
+      channel: "whatsapp",
+      address: route.phone,
+      displayName: route.name.slice(0, 200),
+      clientId,
+      contactId: route.contactId,
+      matchedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .onConflictDoNothing()
+    .returning({ id: saasChat.id })
+  return chat?.id ?? null
+}
 
 /**
  * Reserva un aviso una sola vez: con el candado de la presentación vuelve a
@@ -1302,18 +1495,20 @@ export async function reserveKairosNotice(
     .from(saasTask)
     .where(eq(saasTask.id, notice.taskId))
     .limit(1)
-  await writeAdminAudit(tx, null, {
-    action: "kairos.presentation_notice",
-    entityId: notice.key,
-    metadata: {
-      taskId: notice.taskId,
-      clientId: notice.clientId,
-      kind: notice.kind,
-      by: notice.route.by,
-      dueAt: task?.dueAt?.toISOString() ?? null,
-      at: now.toISOString(),
-    },
-  })
+  const written = (outreachId: string) =>
+    writeAdminAudit(tx, null, {
+      action: "kairos.presentation_notice",
+      entityId: notice.key,
+      metadata: {
+        taskId: notice.taskId,
+        clientId: notice.clientId,
+        kind: notice.kind,
+        by: notice.route.by === "correo" ? "correo" : "chat",
+        outreachId,
+        dueAt: task?.dueAt?.toISOString() ?? null,
+        at: now.toISOString(),
+      },
+    })
   if (notice.route.by === "correo") {
     const outreach = await prepareKairosMail(
       tx,
@@ -1326,15 +1521,23 @@ export async function reserveKairosNotice(
       },
       now,
     )
+    await written(outreach.id)
     return { by: "correo", outreach }
   }
+  const chatId =
+    notice.route.by === "chat"
+      ? notice.route.chatId
+      : await noticeChat(tx, notice.clientId, notice.route, now)
+  if (!chatId) return null
+  const template =
+    notice.route.by === "chat" ? notice.route.template : ("recordatorio_presentacion" as const)
   const reply = await prepareKairosChatReply(
     tx,
-    notice.route.chatId,
-    notice.route.template
+    chatId,
+    template
       ? {
-          body: `Plantilla «${notice.route.template}»: ${notice.route.params.join(" · ")}`,
-          template: notice.route.template,
+          body: `Plantilla «${template}»: ${notice.route.params.join(" · ")}`,
+          template,
           templateParams: notice.route.params,
           closeItems: false,
           purpose: "aviso",
@@ -1342,6 +1545,7 @@ export async function reserveKairosNotice(
       : { body: notice.text, closeItems: false, purpose: "aviso" },
     now,
   )
+  await written(reply.outreachId)
   const [chat] = await tx
     .select({ channel: saasChat.channel })
     .from(saasChat)

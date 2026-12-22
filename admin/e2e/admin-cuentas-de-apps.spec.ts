@@ -167,12 +167,12 @@ test("la administración le pide a gestorIA y ve cómo quedó cada pedido", asyn
   // Abrir la cuenta de un cliente con su plan, desde Cobros y planes.
   await page.setViewportSize(DESKTOP)
   await gotoHydrated(page, hostUrl("admin", "/billing"))
-  // El botón espera a los planes: sin uno activo de gestorIA se queda apagado.
-  const open = page.getByRole("button", { name: "Abrir una cuenta" })
-  await open.scrollIntoViewIfNeeded()
-  await expect(open).toBeEnabled()
-  await open.focus()
+  // Está en el menú de la página, y solo si gestorIA tiene un plan activo.
+  const more = page.getByRole("button", { name: "Más opciones" })
+  const openAccount = page.getByRole("menuitem", { name: "Abrir una cuenta de gestorIA" })
+  await more.focus()
   await page.keyboard.press("Enter")
+  await openAccount.click()
   await expect(page.getByRole("heading", { name: "Abrir una cuenta de gestorIA" })).toBeVisible()
   await page.getByLabel("Nombre de la tienda").fill(`Zapatos ${tag}`)
   await page.getByLabel("Correo de su dueño").fill(user.email)
@@ -182,22 +182,24 @@ test("la administración le pide a gestorIA y ve cómo quedó cada pedido", asyn
   await shot(page, "abrir-cuenta-cajon-escritorio")
   await page.getByRole("button", { name: "Abrir la cuenta" }).click()
   await expect(page.getByRole("heading", { name: "Abrir una cuenta de gestorIA" })).toHaveCount(0)
-  // La cuenta sale también en Suscripciones: la fila es la de «Cuentas de otras apps».
+  // Queda en la misma lista que las demás cuentas, con su app y su plan.
   const row = page
-    .locator("section[aria-labelledby=otras-apps]")
+    .getByRole("list", { name: "Cuentas" })
     .getByRole("listitem")
     .filter({ hasText: `Zapatos ${tag}` })
   await expect(row).toBeVisible()
   await expect(row).toContainText(`Tienda ${tag}`)
   await shot(page, "cuentas-de-otras-apps-escritorio")
-  await row.getByRole("link", { name: "Abrir", exact: true }).click()
+  await row.getByRole("button").click()
+  await page.getByRole("link", { name: "Ver todo de esta cuenta" }).click()
   await untilShown(page, "Tienda abierta: su dueño ya puede entrar.")
   await expect(page.getByText("Abrir la cuenta").first()).toBeVisible()
   await shot(page, "cuenta-abierta-escritorio")
 
   await page.setViewportSize(PHONE)
   await gotoHydrated(page, hostUrl("admin", "/billing"))
-  await page.getByRole("button", { name: "Abrir una cuenta" }).click()
+  await more.click()
+  await openAccount.click()
   await expect(page.getByRole("heading", { name: "Abrir una cuenta de gestorIA" })).toBeVisible()
   await noSideScroll(page)
   await shot(page, "abrir-cuenta-cajon-telefono")

@@ -19,6 +19,7 @@ import {
 import { user } from "@clinics/db/schema/auth"
 import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm"
 import { accountEventBackoffSeconds } from "./account-events.js"
+import { clientForAppAccount } from "./admin-clients.js"
 import type { AdminActor } from "./admin-core.js"
 import { assignAppAccountPlan, requireAppAccount } from "./app-contract.js"
 import { invalidField, ServiceError } from "./errors.js"
@@ -206,6 +207,17 @@ export async function openAppAccountForClient(
     ownerUserId: owner.userId,
   })
   await assignAppAccountPlan(tx, accountId, actor.userId, input.planCode, now)
+  await clientForAppAccount(
+    tx,
+    {
+      id: accountId,
+      app: input.app,
+      name: input.name,
+      country: input.country,
+      ownerUserId: owner.userId,
+    },
+    now,
+  )
   const requestId = await enqueueAppRequest(tx, input.app, accountId, actor, {
     type: "account.open",
     timestamp: now.toISOString(),

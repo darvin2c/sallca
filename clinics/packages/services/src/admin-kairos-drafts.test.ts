@@ -1,6 +1,5 @@
 import {
   kairosItem,
-  kairosWeekly,
   saasClient,
   saasClientContact,
   saasInboundEmail,
@@ -10,23 +9,18 @@ import {
 import { adminAudit } from "@clinics/db/schema/admin-core"
 import { user } from "@clinics/db/schema/auth"
 import { saasFollowUp } from "@clinics/db/schema/saas-billing"
-import { eq, sql } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 import { beforeAll, describe, expect, it } from "vitest"
 import type { AdminActor } from "./admin-core.js"
 import { decideKairosItem, kairosRulesPass } from "./admin-kairos.js"
 import {
   draftPendingKairosItems,
   type KairosDraftWriter,
-  type KairosWeeklyWriter,
   kairosAllowedEmailText,
   kairosAllowedFact,
-  kairosWeekStart,
-  latestKairosWeekly,
   pendingKairosDraftJobs,
   pendingKairosReplyJobs,
-  writeKairosWeekly,
 } from "./admin-kairos-drafts.js"
-import { ServiceError } from "./errors.js"
 import { ownerDb, setupTestDb } from "./test-setup.js"
 
 /**
@@ -50,7 +44,7 @@ function idOf(key: string): string {
 /** Un escritor que anota lo que le llega y responde con plantillas; puede fallar a pedido. */
 function recordingWriter(failFor: Set<string> = new Set()) {
   const seen: Array<{ op: string; input: Record<string, unknown> }> = []
-  const writer: KairosDraftWriter & KairosWeeklyWriter = {
+  const writer: KairosDraftWriter = {
     async draftMessage(input) {
       seen.push({ op: "draftMessage", input })
       if (failFor.has(input.goal)) throw new Error("el modelo no respondió")
@@ -66,12 +60,6 @@ function recordingWriter(failFor: Set<string> = new Set()) {
     async draftReply(input) {
       seen.push({ op: "draftReply", input: { ...input } })
       return { body: "Gracias por tu correo." }
-    },
-    async weeklySummary(input) {
-      seen.push({ op: "weeklySummary", input })
-      return {
-        text: `Esta semana: ${input.figures.map((f) => `${f.label} ${f.words}`).join("; ")}`,
-      }
     },
   }
   return { writer, seen }
@@ -351,63 +339,6 @@ describe("redactar lo que espera", () => {
     const { writer } = recordingWriter()
     const outcome = await draftPendingKairosItems(ownerDb, writer, { limit: 1 }, NOW)
     expect(outcome.drafted).toEqual([ids["tope-1"]])
-  })
-})
-
-describe("el resumen de la semana", () => {
-  it("la semana empieza el lunes, en Lima", () => {
-    // Lunes 9 de noviembre de 2026, 03:00 en UTC: todavía domingo 8 en Lima.
-    expect(kairosWeekStart(new Date("2026-11-09T03:00:00Z"))).toBe("2026-11-02")
-    expect(kairosWeekStart(new Date("2026-11-09T06:00:00Z"))).toBe("2026-11-09")
-    expect(kairosWeekStart(new Date("2026-11-15T20:00:00Z"))).toBe("2026-11-09")
-  })
-
-  it("se escribe una vez con las cifras del cálculo; el modelo solo las cita", async () => {
-    const { writer, seen } = recordingWriter()
-    const first = await writeKairosWeekly(ownerDb, writer, NOW)
-    expect(first.written).toBe(true)
-    expect(first.row.weekStart).toBe(kairosWeekStart(NOW))
-    const figures = (seen[0]?.input.figures ?? []) as Array<{ label: string; words: string }>
-    expect(figures.length).toBeGreaterThan(5)
-    expect(figures.map((figure) => figure.label)).toContain("Propuestas enviadas vigentes")
-    expect(first.row.figures).toEqual(figures)
-    expect(first.row.text).toContain("Esta semana:")
-
-    const again = await writeKairosWeekly(ownerDb, writer, NOW)
-    expect(again.written).toBe(false)
-    expect(seen).toHaveLength(1)
-    const [audit] = await ownerDb
-      .select()
-      .from(adminAudit)
-      .where(eq(adminAudit.action, "kairos.weekly_written"))
-    expect(audit).toMatchObject({ actorUserId: null, entityId: first.row.weekStart })
-  })
-
-  it("lo lee Administración; Soporte no", async () => {
-    const latest = await ownerDb.transaction((tx) => latestKairosWeekly(tx, admin))
-    expect(latest?.weekStart).toBe(kairosWeekStart(NOW))
-    await expect(ownerDb.transaction((tx) => latestKairosWeekly(tx, support))).rejects.toThrow(
-      ServiceError,
-    )
-  })
-
-  it("la base exige un lunes y un texto, y la app no alcanza la tabla", async () => {
-    await expect(
-      ownerDb.insert(kairosWeekly).values({ weekStart: "2026-11-10", text: "Martes" }),
-    ).rejects.toMatchObject({
-      cause: { code: "23514", constraint_name: "kairos_weekly_monday_check" },
-    })
-    await expect(
-      ownerDb.insert(kairosWeekly).values({ weekStart: "2026-10-26", text: "   " }),
-    ).rejects.toMatchObject({
-      cause: { code: "23514", constraint_name: "kairos_weekly_text_check" },
-    })
-    const [row] = [
-      ...(await ownerDb.execute<{ reach: boolean }>(
-        sql`select has_table_privilege('dentalagent_app', 'admin.kairos_weekly', 'select, insert, update, delete') as reach`,
-      )),
-    ]
-    expect(row?.reach).toBe(false)
   })
 })
 

@@ -4,6 +4,7 @@ import { clientTabsFor, openClientTab, phaseTab, shownClientTabs } from "./clien
 const rules = (over: Partial<Parameters<typeof clientTabsFor>[0]> = {}) => ({
   phase: "por_vender" as const,
   hasAccount: false,
+  clinical: true,
   isAdmin: true,
   openSupportCases: 0,
   ...over,
@@ -40,6 +41,13 @@ describe("las pestañas de la ficha por su fase (ADR 0196)", () => {
     })
     expect(phaseTab("activo")).toBe("uso")
     expect(phaseTab("en_alta")).toBe("alta")
+  })
+
+  it("de otra app, su alta, su uso y su plan no son de la ficha: están en su cuenta", () => {
+    expect(clientTabsFor(rules({ phase: "activo", hasAccount: true, clinical: false }))).toEqual({
+      tabs: ["resumen", "conversaciones", "historial", "venta", "documentos"],
+      more: ["soporte"],
+    })
   })
 
   it("una pestaña que no toca, aunque llegue en el enlace, abre el Resumen; Personas también", () => {

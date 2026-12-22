@@ -1460,7 +1460,7 @@ describe("Hoy", () => {
   it("lo listo de Kairós, las tareas (mías o todas), quién se enfría y quién está en riesgo, cada fila con su por qué", async () => {
     const all = await ownerDb.transaction((tx) => todayForStaff(tx, admin, { who: "todas" }, NOW))
     expect(all.today).toBe(TODAY)
-    expect(all.kairosReady.items.length).toBeLessThanOrEqual(5)
+    expect(all.kairosReady.items.length).toBe(all.kairosReady.total)
     expect(all.kairosReady.items.every((item) => item.ready && item.status === "espera")).toBe(true)
     expect(all.tasks.some((task) => task.clientId === ids.nueva)).toBe(true)
     expect(all.tasks.every((task) => task.why.length > 0)).toBe(true)
@@ -1488,6 +1488,7 @@ describe("Hoy", () => {
     expect(risk?.why).not.toContain("comprobante")
     expect(risk?.why).toContain("Un caso de soporte espera a la clínica")
     expect(today.expiring).toEqual([])
+    expect(today.trials).toEqual([])
     expect(today.kairosReady.items.every((item) => !item.adminOnly)).toBe(true)
   })
 
@@ -2241,7 +2242,7 @@ describe("Kairós cierra lo que ya se resolvió y vigila cada carga que se puede
     expect(await liftedAudits()).toHaveLength(1)
   })
 
-  it("en Hoy, de las posibles cargas que no son urgentes caben dos; las demás siguen en Kairós", async () => {
+  it("en Hoy salen todas las posibles cargas: ya no hay otra pantalla donde decidirlas", async () => {
     const muchas = await client("alta-muchas", "Clínica Alta Muchas (ficticia)", { open: false })
     for (const days of [1, 2, 3, 4])
       await clientFile(muchas, "correo", `pacientes-${days}.xlsx`, XLSX, {
@@ -2249,18 +2250,11 @@ describe("Kairós cierra lo que ya se resolvió y vigila cada carga que se puede
       })
     await pass()
     const today = await ownerDb.transaction((tx) => todayForStaff(tx, admin, { who: "todas" }, NOW))
-    const calm = today.kairosReady.items.filter(
-      (item) => item.kind === "posible_carga" && item.payload.urgent !== true,
-    )
-    expect(calm.length).toBeGreaterThan(0)
-    expect(calm.length).toBeLessThanOrEqual(2)
-    const all = await listKairosItems(
-      ownerDb,
-      admin,
-      { status: "espera", clientId: muchas, limit: 100 },
-      NOW,
-    )
-    expect(all.items.filter((item) => item.kind === "posible_carga")).toHaveLength(4)
+    expect(
+      today.kairosReady.items.filter(
+        (item) => item.kind === "posible_carga" && item.clientId === muchas,
+      ),
+    ).toHaveLength(4)
   })
 
   it("la propietaria que ya no tiene invitación pendiente: el recordatorio se retira en la pasada", async () => {

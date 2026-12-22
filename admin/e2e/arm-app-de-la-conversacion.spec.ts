@@ -19,7 +19,7 @@ import { saasChat } from "@clinics/db/schema/admin-arm"
 import { adminStaff } from "@clinics/db/schema/admin-core"
 import type { Page } from "@playwright/test"
 import { and, eq } from "drizzle-orm"
-import { ADMIN, enterAdmin } from "../../clinics/e2e/admin"
+import { ADMIN, enterAdmin, surface } from "../../clinics/e2e/admin"
 import { API } from "../../clinics/e2e/env"
 import { api, expect, test } from "../../clinics/e2e/fixtures"
 
@@ -88,7 +88,7 @@ function whatsappText(from: string, id: string, body: string, referral?: Record<
 
 const CAPTURAS = process.env.E2E_CAPTURAS_DIR
 
-test("La app de la conversación: el anuncio se ata en Hoy, el botón de la web la dice y Administración la elige en el cajón", async ({
+test("La app de la conversación: el anuncio se ata en la Bandeja, el botón de la web la dice y Administración la elige en el cajón", async ({
   owner,
   createOwner,
   fixtureDb,
@@ -138,8 +138,8 @@ test("La app de la conversación: el anuncio se ata en Hoy, el botón de la web 
   expect(await chatOf(fromLink)).toMatchObject({ product: "optical", source: "enlace" })
   expect(await chatOf(fromAd)).toMatchObject({ product: null })
 
-  // --- Hoy: el anuncio por atar, con su título; se ata con el teclado ------------------------
-  await page.goto(`${ADMIN}/`)
+  // --- La Bandeja: el anuncio por atar, con su título; se ata con el teclado ------------------
+  await page.goto(`${ADMIN}/inbox`)
   const ads = page.getByRole("region", { name: "Anuncios por atar" })
   await expect(ads).toBeVisible()
   const adRow = ads.getByRole("listitem").filter({ hasText: headline })
@@ -148,38 +148,33 @@ test("La app de la conversación: el anuncio se ata en Hoy, el botón de la web 
     "href",
     "https://fb.me/anuncio-de-prueba",
   )
-  await shot(page, "hoy-anuncios-1366")
+  await shot(page, "bandeja-anuncios-1366")
   await adRow.getByRole("button", { name: "¿De qué app es?" }).focus()
   await page.keyboard.press("Enter")
-  await page.getByRole("menuitem", { name: /latidIA · consultorio médico/ }).click()
+  await page.getByRole("menuitem", { name: "latidIA", exact: true }).click()
   await expect(
     page.getByText(/Anuncio atado a latidIA: su conversación pasó a esa app/),
   ).toBeVisible()
   await expect(adRow).toHaveCount(0)
   expect(await chatOf(fromAd)).toMatchObject({ product: "medical", source: "anuncio" })
 
-  // --- La Bandeja: cada conversación dice su app y cómo se supo -------------------------------
-  await page.goto(`${ADMIN}/inbox`)
-  const list = page.getByRole("region", { name: "Conversaciones" })
-  await expect(list.getByRole("listitem").filter({ hasText: adText })).toContainText(
-    /latidIA\s*· por el anuncio/,
-  )
-  await expect(list.getByRole("listitem").filter({ hasText: linkText }).first()).toContainText(
-    /vistIA\s*· por el enlace/,
-  )
-  const silentRow = list.getByRole("listitem").filter({ hasText: silentText })
-  await expect(silentRow).toContainText("App por saber")
+  // --- Cada fila dice su app; al abrirla, cómo se supo ---------------------------------------
+  const row = (text: string) => page.getByRole("listitem").filter({ hasText: text, has: page.getByRole("button") })
+  await expect(row(adText)).toContainText("latidIA")
+  await expect(row(linkText).first()).toContainText("vistIA")
   await shot(page, "bandeja-apps-1366")
+  const pane = surface(page, /^WhatsApp con /)
+  await row(adText).getByRole("button").click()
+  await expect(pane).toContainText(/latidIA\s*· por el anuncio/)
 
   // --- En el cajón: «Elegir la app» de la que no dice nada -----------------------------------
-  await silentRow.getByRole("button").click()
-  const pane = page.getByRole("region", { name: "Conversación abierta" })
+  await row(silentText).getByRole("button").click()
   await expect(pane).toContainText(silentText)
   await expect(pane).toContainText("App por saber")
   await pane.getByRole("button", { name: "Elegir la app" }).click()
-  await page.getByRole("menuitem", { name: /odentIA · clínica dental/ }).click()
+  await page.getByRole("menuitem", { name: "odentIA", exact: true }).click()
   await expect(
-    page.getByText("La conversación es de odentIA: Kairós sigue con esa app"),
+    page.getByText("La conversación es de odentIA"),
   ).toBeVisible()
   await expect(pane).toContainText(/odentIA\s*· la eligió el equipo/)
   await expect(pane.getByRole("button", { name: "Cambiar" })).toBeVisible()
@@ -201,15 +196,15 @@ test("La app de la conversación: el anuncio se ata en Hoy, el botón de la web 
       })
     ).status,
   ).toBe(403)
-  await support.page.goto(`${ADMIN}/`)
-  await expect(support.page.getByRole("heading", { level: 1, name: "Hoy" })).toBeVisible()
+  await support.page.goto(`${ADMIN}/inbox`)
+  await expect(support.page.getByText("La Bandeja es de Administración")).toBeVisible()
   await expect(support.page.getByRole("region", { name: "Anuncios por atar" })).toHaveCount(0)
 
   // --- A 390 px: el cajón con su app, sin desbordarse --------------------------------------
   await page.bringToFront()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`${ADMIN}/inbox`)
-  await list.getByRole("listitem").filter({ hasText: silentText }).getByRole("button").click()
+  await row(silentText).getByRole("button").click()
   await expect(pane.getByRole("button", { name: "Cambiar" })).toBeVisible()
   await expectNoSideScroll(page, "Conversación con su app")
   await shot(page, "cajon-app-390")

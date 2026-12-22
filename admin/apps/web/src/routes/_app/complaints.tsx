@@ -1,62 +1,51 @@
-import {
-  Badge,
-  Button,
-  FieldLabel,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  toast,
-} from "@shared/ui"
+/**
+ * Libro de Reclamaciones: lo que falta responder, con su plazo, y lo respondido (ADR 0264). La hoja
+ * se abre al lado; antes de enviar se confirma, porque ya no se puede cambiar.
+ */
+import { Badge, Button, toast } from "@shared/ui"
 import {
   ConfirmDialog,
-  DataTable,
   DetailDrawer,
   DetailField,
   DetailList,
   DetailSection,
   EmptyState,
   ErrorState,
-  KpiCard,
   PageHeader,
   PageNotice,
   PageShell,
   SearchInput,
+  SkeletonRegion,
   SubmitButton,
   submitErrorMessage,
   submitForm,
   useAppForm,
   useFormSubmit,
   useFormSubmitError,
+  ViewTabs,
 } from "@shared/ui-patterns"
 import { useStore } from "@tanstack/react-form"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import {
-  type ColumnDef,
-  getCoreRowModel,
-  useReactTable,
-  type VisibilityState,
-} from "@tanstack/react-table"
-import { BookOpen, CircleAlert, Clock } from "lucide-react"
+import { CircleAlert, Clock } from "lucide-react"
 import * as React from "react"
 import { z } from "zod"
-import { ComplaintsKpisSkeleton, ComplaintsPageSkeleton, ComplaintsSkeleton } from "../../components/skeletons/complaints"
+import { ListRow, RowList } from "../../components/row-list"
+import { ComplaintsPageSkeleton } from "../../components/skeletons/complaints"
+import { HomeSkeleton } from "../../components/skeletons/home"
 import { ApiError, api } from "../../lib/api"
 import { webUrl } from "../../lib/host"
 
-type StatusFilter = "recibido" | "respondido" | "todas"
-
 interface ComplaintsSearch {
-  estado?: StatusFilter
-  q?: string
-  hoja?: string
+  /** Sin valor: por responder. */
+  estado?: "respondido" | undefined
+  q?: string | undefined
+  hoja?: string | undefined
 }
 
 export const Route = createFileRoute("/_app/complaints")({
   validateSearch: (search: Record<string, unknown>): ComplaintsSearch => ({
-    ...(search.estado === "respondido" || search.estado === "todas" ? { estado: search.estado } : {}),
+    ...(search.estado === "respondido" ? { estado: search.estado } : {}),
     ...(typeof search.q === "string" && search.q ? { q: search.q } : {}),
     ...(typeof search.hoja === "string" ? { hoja: search.hoja } : {}),
   }),
@@ -64,11 +53,6 @@ export const Route = createFileRoute("/_app/complaints")({
   component: ComplaintsPage,
 })
 
-const STATUS_LABEL: Record<StatusFilter, string> = {
-  recibido: "Por responder",
-  respondido: "Respondidas",
-  todas: "Todas",
-}
 const KIND_LABEL: Record<string, string> = { reclamo: "Reclamo", queja: "Queja" }
 const DOCUMENT_LABEL: Record<string, string> = {
   DNI: "DNI",
@@ -167,40 +151,37 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 /** Cómo va el plazo, en palabras y con su tono. */
 function deadlineOf(item: Pick<ListItem, "status" | "timeline">): {
   text: string
-  short: string
   tone: "destructive" | "warning" | "muted" | "success"
 } {
   const t = item.timeline
   if (item.status === "respondido") {
     return t.respondedOnTime
-      ? { text: "Respondida dentro del plazo", short: "A tiempo", tone: "success" }
-      : { text: "Respondida fuera del plazo", short: "Fuera de plazo", tone: "warning" }
+      ? { text: "Respondida dentro del plazo", tone: "success" }
+      : { text: "Respondida fuera del plazo", tone: "warning" }
   }
   if (t.overdue) {
-    return { text: `Venció el ${formatDueDay(t.dueDate)}`, short: "Venció", tone: "destructive" }
+    return { text: `Venció el ${formatDueDay(t.dueDate)}`, tone: "destructive" }
   }
   if (t.daysLeft === 0) {
-    return { text: `Vence hoy (${formatDueDay(t.dueDate)})`, short: "Vence hoy", tone: "destructive" }
+    return { text: `Vence hoy (${formatDueDay(t.dueDate)})`, tone: "destructive" }
   }
   const left = `Quedan ${t.daysLeft} ${plural(t.daysLeft, "día hábil", "días hábiles")}`
   return {
     text: `${left} · vence ${formatDueDay(t.dueDate)}`,
-    short: `Quedan ${t.daysLeft} ${plural(t.daysLeft, "día", "días")}`,
     tone: t.daysLeft <= 5 ? "warning" : "muted",
   }
 }
 
-function DeadlineBadge({ item, short = false }: { item: ListItem; short?: boolean }) {
+function DeadlineBadge({ item }: { item: ListItem }) {
   const deadline = deadlineOf(item)
-  const label = short ? deadline.short : deadline.text
   if (deadline.tone === "muted") {
-    return <span className="text-sm text-muted-foreground">{label}</span>
+    return <span className="text-sm text-muted-foreground">{deadline.text}</span>
   }
   const Icon = deadline.tone === "destructive" ? CircleAlert : Clock
   return (
     <Badge variant={deadline.tone}>
       {deadline.tone === "success" ? null : <Icon aria-hidden />}
-      {label}
+      {deadline.text}
     </Badge>
   )
 }
@@ -236,7 +217,7 @@ function writeDraft(id: string, text: string) {
 function ComplaintsPage() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  const status: StatusFilter = search.estado ?? "recibido"
+  const status = search.estado ?? "recibido"
   const list = useQuery({
     queryKey: ["admin", "complaints", status, search.q ?? ""],
     queryFn: async () => {
@@ -245,176 +226,94 @@ function ComplaintsPage() {
       return listPayload.parse(await api(`/api/admin/consumer-complaints?${params}`))
     },
   })
-  // La tabla necesita referencias estables (ver la lista de espera): sin datos, la misma lista vacía.
-  const items = React.useMemo(() => list.data?.items ?? [], [list.data?.items])
+  const items = list.data?.items ?? []
   const open = (id: string | undefined) =>
     void navigate({ search: (prev) => ({ ...prev, hoja: id }), replace: true })
 
-  // Con la hoja abierta al lado, la lista se acorta a número, nombre y plazo.
-  const compact = Boolean(search.hoja)
-  const columns = React.useMemo<ColumnDef<ListItem>[]>(
-    () => [
-      {
-        id: "number",
-        header: "N.º",
-        cell: ({ row }) => <span className="font-semibold tabular-nums">{row.original.number}</span>,
-        meta: { view: { role: "title" } },
-      },
-      {
-        id: "createdAt",
-        header: "Recibida",
-        cell: ({ row }) => formatDay(row.original.createdAt),
-      },
-      {
-        id: "kind",
-        header: "Tipo",
-        cell: ({ row }) => KIND_LABEL[row.original.kind] ?? row.original.kind,
-      },
-      {
-        id: "consumerName",
-        header: "Quién reclama",
-        cell: ({ row }) => row.original.consumerName,
-        meta: { view: { primary: true } },
-      },
-      {
-        id: "status",
-        header: "Estado",
-        cell: ({ row }) => <StatusBadge item={row.original} />,
-      },
-      {
-        id: "deadline",
-        header: "Plazo",
-        cell: ({ row }) => <DeadlineBadge item={row.original} short={compact} />,
-        meta: { view: { primary: true } },
-      },
-    ],
-    [compact],
-  )
-  const columnVisibility = React.useMemo(
-    (): VisibilityState => (compact ? { createdAt: false, kind: false, status: false } : {}),
-    [compact],
-  )
-  const table = useReactTable({
-    data: items,
-    columns,
-    state: { columnVisibility },
-    getCoreRowModel: getCoreRowModel(),
-  })
-
   return (
-    <PageShell className="space-y-5">
-      <PageHeader
-        title="Libro de Reclamaciones"
-        subtitle="Las hojas que llegan desde las webs de odentIA, latidIA y vistIA. Cada una se responde por correo en un plazo de 15 días hábiles que no se puede ampliar."
-      />
-      {list.isPending ? (
-        <ComplaintsKpisSkeleton />
-      ) : list.data ? (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <KpiCard title="Por responder" value={list.data.summary.pending} />
-          <KpiCard title="Vencen en 5 días hábiles o menos" value={list.data.summary.dueSoon} />
-          <KpiCard title="Plazo vencido" value={list.data.summary.overdue} />
-        </div>
-      ) : null}
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1.5">
-          <FieldLabel htmlFor="libro-estado">Estado</FieldLabel>
-          <Select
-            value={status}
-            items={STATUS_LABEL}
-            onValueChange={(value) =>
-              void navigate({
-                search: (prev) => ({
-                  ...prev,
-                  estado: value === "recibido" || !value ? undefined : (value as StatusFilter),
-                }),
-              })
-            }
-          >
-            <SelectTrigger id="libro-estado" className="w-56">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(STATUS_LABEL) as StatusFilter[]).map((value) => (
-                <SelectItem key={value} value={value}>
-                  {STATUS_LABEL[value]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <SearchInput
-          placeholder="Buscar por número, nombre o documento"
-          isFetching={list.isFetching && !list.isPending}
-          className="w-full sm:w-96"
+    <PageShell className="flex flex-col gap-5">
+      <PageHeader title="Libro de Reclamaciones" />
+      <div className="flex flex-wrap items-center gap-2">
+        <ViewTabs
+          label="Qué hojas ver"
+          value={status}
+          onValueChange={(next) =>
+            void navigate({ search: { estado: next === "respondido" ? "respondido" : undefined } })
+          }
+          options={[
+            {
+              value: "recibido",
+              label: "Por responder",
+              ...(list.data ? { count: list.data.summary.pending } : {}),
+            },
+            { value: "respondido", label: "Respondidas" },
+          ]}
         />
+        {status === "respondido" ? (
+          <SearchInput
+            placeholder="Buscar por número, nombre o documento"
+            isFetching={list.isFetching && !list.isPending}
+            className="w-full sm:w-80"
+          />
+        ) : null}
       </div>
-
       {list.isPending ? (
-        <ComplaintsSkeleton />
+        <SkeletonRegion message="Cargando las hojas…">
+          <HomeSkeleton rows={3} />
+        </SkeletonRegion>
       ) : list.isError && !list.data ? (
         <ErrorState
           title="No pude cargar las hojas"
-          error={list.error instanceof ApiError ? list.error.shape : list.error}
+          error={list.error}
           onRetry={() => void list.refetch()}
         />
       ) : items.length === 0 ? (
-        <ListEmpty status={status} searched={Boolean(search.q)} />
+        <EmptyState
+          title={
+            search.q
+              ? "Ninguna hoja con esa búsqueda"
+              : status === "recibido"
+                ? "No hay hojas por responder"
+                : "Aún no hay hojas respondidas"
+          }
+          {...(search.q
+            ? {
+                actionLabel: "Quitar la búsqueda",
+                onAction: () => void navigate({ search: (prev) => ({ ...prev, q: undefined }) }),
+              }
+            : {
+                learnMoreLabel: "Ver el formulario en la web",
+                learnMoreHref: webUrl("/pe/libro-de-reclamaciones"),
+              })}
+        />
       ) : (
-        <>
-          <DataTable
-            table={table}
-            onRowClick={(row) => open(row.id)}
-            isRowActive={(row) => row.id === search.hoja}
-            isFetching={list.isFetching}
-          />
-          {status === "recibido" ? (
-            <p className="text-sm text-muted-foreground">
-              Primero las que vencen antes. Las respondidas se ven al elegir «Respondidas» o «Todas»
-              en Estado.
-            </p>
-          ) : null}
-        </>
+        <RowList label="Hojas de reclamación">
+          {items.map((item) => (
+            <ListRow
+              key={item.id}
+              title={item.consumerName}
+              line={`Hoja N.º ${item.number} · ${KIND_LABEL[item.kind] ?? item.kind} · ${formatDay(item.createdAt)}`}
+              // La respuesta que no le llegó a la persona importa más que el plazo ya cumplido.
+              side={
+                item.status === "respondido" && !item.responseEmailSent ? (
+                  <Badge variant="warning">Correo sin enviar</Badge>
+                ) : (
+                  <DeadlineBadge item={item} />
+                )
+              }
+              selected={item.id === search.hoja}
+              onOpen={() => open(item.id)}
+            />
+          ))}
+        </RowList>
       )}
-
-      {search.hoja ? <ComplaintDrawer key={search.hoja} id={search.hoja} onClose={() => open(undefined)} /> : null}
+      <p className="text-sm text-muted-foreground">
+        La ley da 15 días hábiles para responder, sin prórroga.
+      </p>
+      {search.hoja ? (
+        <ComplaintDrawer key={search.hoja} id={search.hoja} onClose={() => open(undefined)} />
+      ) : null}
     </PageShell>
-  )
-}
-
-function ListEmpty({ status, searched }: { status: StatusFilter; searched: boolean }) {
-  const navigate = useNavigate({ from: Route.fullPath })
-  if (searched) {
-    return (
-      <EmptyState
-        title="Ninguna hoja con esa búsqueda"
-        description="Busca por número de hoja, nombre o documento de quien reclamó."
-        actionLabel="Quitar la búsqueda"
-        onAction={() => void navigate({ search: (prev) => ({ ...prev, q: undefined }) })}
-      />
-    )
-  }
-  if (status === "recibido") {
-    return (
-      <EmptyState
-        icon={BookOpen}
-        title="No hay hojas por responder"
-        description="Las que llegan desde el formulario de la web aparecen aquí con su plazo de 15 días hábiles."
-        actionLabel="Ver las respondidas"
-        onAction={() => void navigate({ search: (prev) => ({ ...prev, estado: "respondido" }) })}
-        learnMoreLabel="Ver el formulario en la web"
-        learnMoreHref={webUrl("/pe/libro-de-reclamaciones")}
-      />
-    )
-  }
-  return (
-    <EmptyState
-      icon={BookOpen}
-      title={status === "respondido" ? "Aún no hay hojas respondidas" : "Aún no hay hojas de reclamación"}
-      description="Llegan desde el formulario de la web. Cuando alguien envía una, aparece aquí y llega el aviso al buzón de reclamos."
-      learnMoreLabel="Ver el formulario en la web"
-      learnMoreHref={webUrl("/pe/libro-de-reclamaciones")}
-    />
   )
 }
 

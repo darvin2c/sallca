@@ -93,8 +93,8 @@ describe("el correo que llegó", () => {
         }),
       ),
     ).toEqual({
-      contactName: "Elena Quispe",
-      email: "elena@example.test",
+      person: "Elena Quispe",
+      reach: "elena@example.test",
       product: "medical",
       origin: "otro",
       originDetail: "Nos escribió a hola@",
@@ -103,8 +103,9 @@ describe("el correo que llegó", () => {
     expect(
       newClientFromEmail(item({ emailId: "e2", mailbox: "persona", from: "x@example.test" })),
     ).toEqual({
-      contactName: "",
-      email: "x@example.test",
+      person: "",
+      reach: "x@example.test",
+      product: "",
       origin: "otro",
       originDetail: "Nos escribió a una persona del equipo",
     })

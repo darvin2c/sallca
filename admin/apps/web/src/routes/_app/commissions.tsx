@@ -1,41 +1,57 @@
 /**
- * Comisiones de partners (admin): plan de comisiones, niveles de premios,
- * pendientes por liquidar, liquidación mensual con resumen por correo y
- * anulación trazable.
+ * Comisiones (ADR 0264): los partners primero, con lo que hay por liquidar; al lado, sus meses, sus
+ * liquidaciones y sus datos. El plan y los premios, en su pestaña.
  */
 import { formatMoney } from "@clinics/clinical"
-import { Button } from "@shared/ui"
+import { Button, toast } from "@shared/ui"
 import {
   ConfirmDialog,
+  DetailDrawer,
+  DetailField,
+  DetailList,
   EmptyState,
   ErrorState,
   FormDrawer,
   PageHeader,
   PageShell,
+  SkeletonRegion,
   submitErrorMessage,
   useAppForm,
   useFormSurface,
-  SkeletonRegion,
+  ViewTabs,
 } from "@shared/ui-patterns"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useStore } from "@tanstack/react-form"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { requireAdminRole } from "../../lib/session"
 import { Plus } from "lucide-react"
 import { useState } from "react"
 import { z } from "zod"
-import { api } from "../../lib/api"
-import { CurrencySelect } from "../../components/billing-fields"
+import { cap } from "../../components/agenda/agenda-words"
 import { ReasonDialog } from "../../components/reason-dialog"
-import { CommissionsPageSkeleton, PendingCommissionsSkeleton, SellersSkeleton, SettlementsSkeleton } from "../../components/skeletons/commissions"
+import { ListRow, RowList } from "../../components/row-list"
+import { CommissionsPageSkeleton } from "../../components/skeletons/commissions"
+import { HomeSkeleton } from "../../components/skeletons/home"
+import { api } from "../../lib/api"
+import { requireAdminRole } from "../../lib/session"
+
+interface CommissionsSearch {
+  /** Sin valor: los partners. */
+  ver?: "plan" | undefined
+  partner?: string | undefined
+}
 
 export const Route = createFileRoute("/_app/commissions")({
+  validateSearch: (search: Record<string, unknown>): CommissionsSearch => ({
+    ver: search.ver === "plan" ? "plan" : undefined,
+    partner: typeof search.partner === "string" ? search.partner : undefined,
+  }),
   beforeLoad: requireAdminRole,
   pendingComponent: CommissionsPageSkeleton,
   component: CommissionsPage,
 })
 
 const LOCALE = "es-PE"
+const KEY = ["admin", "commissions"] as const
 
 interface Seller {
   id: string
@@ -50,6 +66,7 @@ interface Seller {
   pending: boolean
   email: string | null
   levelName: string | null
+  clients: number
 }
 
 interface PartnerPlan {
@@ -81,6 +98,7 @@ interface PendingReward {
 
 interface PendingCommission {
   id: string
+  sellerId: string
   organizationId: string
   organizationName: string | null
   baseCents: number
@@ -160,441 +178,605 @@ function reachedDay(iso: string): string {
   return new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short" }).format(new Date(iso))
 }
 
-function CommissionsPage() {
-  const queryClient = useQueryClient()
-  const [sellerDrawer, setSellerDrawer] = useState<null | { seller?: Seller }>(null)
-  const [settleDrawer, setSettleDrawer] = useState<null | { seller: Seller }>(null)
-  const [voidTarget, setVoidTarget] = useState<Settlement | null>(null)
-  const [planDrawer, setPlanDrawer] = useState<null | { plan: PartnerPlan }>(null)
-  const [levelDrawer, setLevelDrawer] = useState<null | { level?: RewardLevel }>(null)
-  const [removeTarget, setRemoveTarget] = useState<RewardLevel | null>(null)
+const monthWords = (year: number, month: number) =>
+  cap(
+    new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric", timeZone: "UTC" }).format(
+      new Date(Date.UTC(year, month - 1, 1)),
+    ),
+  )
 
-  const sellers = useQuery({
-    queryKey: ["admin", "commissions", "sellers"],
-    queryFn: () => api<Seller[]>("/api/admin/billing/sellers?includeInactive=1"),
-  })
-  const plan = useQuery({
-    queryKey: ["admin", "commissions", "plan"],
-    queryFn: () => api<PartnerPlan>("/api/admin/billing/partner-plan"),
-  })
-  const levels = useQuery({
-    queryKey: ["admin", "commissions", "levels"],
-    queryFn: () => api<RewardLevel[]>("/api/admin/billing/reward-levels"),
-  })
-  const rewards = useQuery({
-    queryKey: ["admin", "commissions", "rewards"],
-    queryFn: () => api<PendingReward[]>("/api/admin/billing/rewards/pending"),
-  })
-  const pending = useQuery({
-    queryKey: ["admin", "commissions", "pending"],
-    queryFn: () => api<PendingCommission[]>("/api/admin/billing/commissions/pending"),
-  })
-  const settlements = useQuery({
-    queryKey: ["admin", "commissions", "settlements"],
-    queryFn: () => api<Settlement[]>("/api/admin/billing/settlements?limit=50"),
-  })
-
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["admin", "commissions"] })
+/** Lo que se liquida de una vez: un mes y una moneda. El servidor corta el mes en UTC. */
+interface Due {
+  key: string
+  year: number
+  month: number
+  currency: string
+  cents: number
+  lines: PendingCommission[]
+}
+function duesOf(rows: readonly PendingCommission[]): Due[] {
+  const dues = new Map<string, Due>()
+  for (const row of rows) {
+    const at = new Date(row.occurredAt)
+    const [year, month] = [at.getUTCFullYear(), at.getUTCMonth() + 1]
+    const key = `${year}-${String(month).padStart(2, "0")}-${row.currency}`
+    const due = dues.get(key) ?? { key, year, month, currency: row.currency, cents: 0, lines: [] }
+    due.cents += row.commissionCents
+    due.lines.push(row)
+    dues.set(key, due)
   }
+  return [...dues.values()].sort((a, b) => a.key.localeCompare(b.key))
+}
+/** «USD 12 · PEN 40»: lo que falta liquidar, por moneda. */
+function dueTotal(dues: readonly Due[]): string {
+  const totals = new Map<string, number>()
+  for (const due of dues) totals.set(due.currency, (totals.get(due.currency) ?? 0) + due.cents)
+  return [...totals].map(([currency, cents]) => money(cents, currency)).join(" · ")
+}
 
-  const voidSettlement = useMutation({
-    mutationFn: ({ target, reason }: { target: Settlement; reason: string }) =>
-      api(`/api/admin/billing/settlements/${target.id}/void`, {
-        method: "POST",
-        body: JSON.stringify({ reason }),
-      }),
-    onSuccess: refresh,
-  })
-
-  const activate = useMutation({
-    mutationFn: (seller: Seller) =>
-      api(`/api/admin/billing/sellers/${seller.id}/activate`, { method: "POST" }),
-    onSuccess: refresh,
-  })
-  const delivered = useMutation({
-    mutationFn: (reward: PendingReward) =>
-      api(`/api/admin/billing/rewards/${reward.id}/delivered`, { method: "POST" }),
-    onSuccess: refresh,
-  })
-  const removeLevel = useMutation({
-    mutationFn: (level: RewardLevel) =>
-      api(`/api/admin/billing/reward-levels/${level.id}`, { method: "DELETE" }),
-    onSuccess: () => {
-      setRemoveTarget(null)
-      refresh()
-    },
-  })
-
+function CommissionsPage() {
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const queryClient = useQueryClient()
+  const [creating, setCreating] = useState<"partner" | "nivel" | null>(null)
+  const plan = search.ver === "plan"
+  const sellers = useSellers()
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: KEY })
   return (
     <PageShell className="flex flex-col gap-6">
       <PageHeader
         title="Comisiones"
-        subtitle="Plan, premios, partners, cobros confirmados por liquidar y liquidaciones"
-        primary={{ label: "Nuevo partner", icon: <Plus aria-hidden />, onClick: () => setSellerDrawer({}) }}
+        primary={{
+          label: plan ? "Agregar nivel" : "Nuevo partner",
+          icon: <Plus aria-hidden />,
+          onClick: () => setCreating(plan ? "nivel" : "partner"),
+        }}
       />
+      <ViewTabs
+        label="Qué ver"
+        value={search.ver ?? "partners"}
+        onValueChange={(ver) =>
+          void navigate({ search: { ver: ver === "plan" ? "plan" : undefined }, replace: true })
+        }
+        options={[
+          { value: "partners", label: "Partners" },
+          { value: "plan", label: "Plan y premios" },
+        ]}
+      />
+      {plan ? (
+        <PlanAndPrizes onChanged={refresh} />
+      ) : (
+        <Partners
+          sellers={sellers}
+          openId={search.partner}
+          onOpen={(partner) => void navigate({ search: (prev) => ({ ...prev, partner }) })}
+          onChanged={refresh}
+        />
+      )}
+      {creating === "partner" ? (
+        <SellerDrawer
+          partners={sellers.data ?? []}
+          onClose={() => setCreating(null)}
+          onSaved={refresh}
+        />
+      ) : creating === "nivel" ? (
+        <LevelDrawer onClose={() => setCreating(null)} onSaved={refresh} />
+      ) : null}
+    </PageShell>
+  )
+}
 
-      <section aria-labelledby="plan-comisiones" className="flex flex-col gap-2">
-        <h2 id="plan-comisiones" className="text-base font-semibold">
-          Plan de comisiones
-        </h2>
-        {plan.isPending ? (
-          <SkeletonRegion message="Cargando el plan…">
-            <SellersSkeleton />
-          </SkeletonRegion>
-        ) : plan.isError ? (
-          <ErrorState
-            title="No se pudo cargar el plan"
-            message={submitErrorMessage(plan.error)}
-            onRetry={() => void plan.refetch()}
-          />
-        ) : (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-4">
-            <div className="min-w-0 flex-1 basis-56">
-              <p className="text-sm font-bold">
-                Quien vende: {percent(plan.data.firstPaymentBps)} del primer pago y{" "}
-                {percent(plan.data.monthlyBps)} cada mes
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {plan.data.uplineLevels === 0 || plan.data.rates.length < 2
-                  ? "Arriba: nadie cobra"
-                  : `Arriba: ${joinWords(plan.data.rates.slice(1).map(percent))} (${
-                      plan.data.uplineShareBps === 5000
-                        ? "la mitad del de abajo"
-                        : `${percent(plan.data.uplineShareBps)} del de abajo`
-                    }, ${plan.data.uplineLevels} ${plan.data.uplineLevels === 1 ? "nivel" : "niveles"})`}{" "}
-                · mientras el cliente pague
-              </p>
-            </div>
-            <Button size="sm" variant="outline" onClick={() => setPlanDrawer({ plan: plan.data })}>
-              Editar
-            </Button>
-          </div>
-        )}
-      </section>
+const useSellers = () =>
+  useQuery({
+    queryKey: [...KEY, "sellers"],
+    queryFn: () => api<Seller[]>("/api/admin/billing/sellers?includeInactive=1"),
+  })
 
-      <section aria-labelledby="niveles-premios" className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="niveles-premios" className="text-base font-semibold">
-            Niveles de premios
-          </h2>
-          <Button size="sm" variant="outline" onClick={() => setLevelDrawer({})}>
-            <Plus aria-hidden /> Agregar nivel
+function useActivate(onChanged: () => void) {
+  return useMutation({
+    mutationFn: (seller: Seller) =>
+      api(`/api/admin/billing/sellers/${seller.id}/activate`, { method: "POST" }),
+    onSuccess: (_, seller) => {
+      toast.success(`${seller.displayName} ya puede vender`)
+      onChanged()
+    },
+    onError: (error) => toast.error(submitErrorMessage(error)),
+  })
+}
+
+function Partners({
+  sellers,
+  openId,
+  onOpen,
+  onChanged,
+}: {
+  sellers: ReturnType<typeof useSellers>
+  openId: string | undefined
+  onOpen: (id: string | undefined) => void
+  onChanged: () => void
+}) {
+  const pending = useQuery({
+    queryKey: [...KEY, "pending"],
+    queryFn: () => api<PendingCommission[]>("/api/admin/billing/commissions/pending"),
+  })
+  const activate = useActivate(onChanged)
+  const duesFor = (seller: Seller) =>
+    duesOf((pending.data ?? []).filter((row) => row.sellerId === seller.id))
+  if (sellers.isPending || pending.isPending)
+    return (
+      <SkeletonRegion message="Cargando partners…">
+        <HomeSkeleton rows={4} />
+      </SkeletonRegion>
+    )
+  if (!sellers.data || !pending.data) {
+    const failed = sellers.data ? pending : sellers
+    return (
+      <ErrorState
+        title="No se pudieron cargar los partners"
+        error={failed.error}
+        onRetry={() => void failed.refetch()}
+      />
+    )
+  }
+  // Primero lo que espera algo de nosotros: activarlo o liquidarle.
+  const rows = sellers.data
+    .map((seller) => ({ seller, dues: duesFor(seller) }))
+    .sort((a, b) => rank(a) - rank(b))
+  const open = rows.find((row) => row.seller.id === openId)
+  return (
+    <div className="flex flex-col gap-7">
+      <PendingRewards onChanged={onChanged} />
+      {rows.length === 0 ? (
+        <EmptyState
+          title="Sin partners"
+          description="Un partner trae clientes y gana mientras le paguen."
+        />
+      ) : (
+        <RowList label="Partners">
+          {rows.map(({ seller, dues }) => (
+            <ListRow
+              key={seller.id}
+              title={seller.displayName}
+              line={sellerLine(seller)}
+              side={
+                seller.pending || !seller.isActive ? null : dues.length ? (
+                  <>
+                    <span className="block font-medium">{dueTotal(dues)}</span>
+                    <span className="block text-muted-foreground">por liquidar</span>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">Al día</span>
+                )
+              }
+              action={
+                seller.pending ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="max-md:h-11"
+                    disabled={activate.isPending}
+                    onClick={() => activate.mutate(seller)}
+                  >
+                    Activar
+                  </Button>
+                ) : null
+              }
+              selected={seller.id === openId}
+              onOpen={() => onOpen(seller.id)}
+            />
+          ))}
+        </RowList>
+      )}
+      {open ? (
+        <PartnerDetail
+          key={open.seller.id}
+          seller={open.seller}
+          dues={open.dues}
+          partners={sellers.data}
+          onChanged={onChanged}
+          onClose={() => onOpen(undefined)}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+const rank = ({ seller, dues }: { seller: Seller; dues: Due[] }) =>
+  seller.pending ? 0 : !seller.isActive ? 3 : dues.length ? 1 : 2
+
+const sellerLine = (seller: Seller) =>
+  [
+    seller.pending
+      ? "Por activar"
+      : !seller.isActive
+        ? "Inactivo"
+        : `${seller.clients} ${seller.clients === 1 ? "cliente" : "clientes"}`,
+    seller.parentName ? `lo trajo ${seller.parentName}` : null,
+    seller.levelName,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+
+function PartnerDetail({
+  seller,
+  dues,
+  partners,
+  onChanged,
+  onClose,
+}: {
+  seller: Seller
+  dues: Due[]
+  partners: Seller[]
+  onChanged: () => void
+  onClose: () => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [settling, setSettling] = useState<Due | null>(null)
+  const [voiding, setVoiding] = useState<Settlement | null>(null)
+  const activate = useActivate(onChanged)
+  const settlements = useQuery({
+    queryKey: [...KEY, "settlements", seller.id],
+    queryFn: () =>
+      api<Settlement[]>(
+        `/api/admin/billing/settlements?limit=50&sellerId=${encodeURIComponent(seller.id)}`,
+      ),
+  })
+  const settle = useMutation({
+    mutationFn: (due: Due) =>
+      api("/api/admin/billing/settlements", {
+        method: "POST",
+        body: JSON.stringify({
+          sellerId: seller.id,
+          year: due.year,
+          month: due.month,
+          currency: due.currency,
+        }),
+      }),
+    onSuccess: (_, due) => {
+      toast.success(`${monthWords(due.year, due.month)} liquidado: le llega su resumen por correo`)
+      setSettling(null)
+      onChanged()
+    },
+  })
+  if (editing)
+    return (
+      <SellerDrawer
+        seller={seller}
+        partners={partners}
+        onClose={() => setEditing(false)}
+        onSaved={onChanged}
+      />
+    )
+  const off = seller.pending || !seller.isActive
+  return (
+    <DetailDrawer
+      open
+      onClose={onClose}
+      title={seller.displayName}
+      actions={
+        <>
+          <Button variant={off ? "outline" : "default"} onClick={() => setEditing(true)}>
+            Editar
           </Button>
-        </div>
-        {levels.isPending ? (
-          <SkeletonRegion message="Cargando niveles…">
-            <SellersSkeleton />
-          </SkeletonRegion>
-        ) : levels.isError ? (
-          <ErrorState
-            title="No se pudieron cargar los niveles"
-            message={submitErrorMessage(levels.error)}
-            onRetry={() => void levels.refetch()}
-          />
-        ) : levels.data.length === 0 ? (
-          <EmptyState
-            title="Sin niveles de premios"
-            description="Agrega un nivel con su premio y lo que hay que lograr para ganarlo."
-            actionLabel="Agregar nivel"
-            onAction={() => setLevelDrawer({})}
-          />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {levels.data.map((level) => (
-              <li
-                key={level.id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-4"
-              >
-                <div className="min-w-0 flex-1 basis-56">
-                  <p className="text-sm font-bold">
-                    {level.name} · {level.gift}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{requirementsWords(level)}</p>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {level.holders === 0 ? "Nadie aún" : `${level.holders} lo tienen`}
-                </p>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => setLevelDrawer({ level })}>
-                    Editar
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setRemoveTarget(level)}>
-                    Quitar
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="premios-por-entregar" className="flex flex-col gap-2">
-        <h2 id="premios-por-entregar" className="text-base font-semibold">
-          Premios por entregar
-        </h2>
-        {rewards.isPending ? (
-          <SkeletonRegion message="Cargando premios…">
-            <SellersSkeleton />
-          </SkeletonRegion>
-        ) : rewards.isError ? (
-          <ErrorState
-            title="No se pudieron cargar los premios"
-            message={submitErrorMessage(rewards.error)}
-            onRetry={() => void rewards.refetch()}
-          />
-        ) : rewards.data.length === 0 ? (
-          <EmptyState title="Nada por entregar" />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {rewards.data.map((reward) => (
-              <li
-                key={reward.id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-4"
-              >
-                <div className="min-w-0 flex-1 basis-56">
-                  <p className="text-sm font-medium">
-                    {reward.sellerName} · {reward.levelName}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {reward.gift} · llegó el {reachedDay(reward.reachedAt)}
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  disabled={delivered.isPending}
-                  onClick={() => delivered.mutate(reward)}
-                >
-                  Marcar entregado
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {delivered.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {submitErrorMessage(delivered.error)}
+          {off ? (
+            <Button disabled={activate.isPending} onClick={() => activate.mutate(seller)}>
+              Activar
+            </Button>
+          ) : null}
+        </>
+      }
+    >
+      <div className="flex flex-col gap-6">
+        {seller.pending ? (
+          <p className="text-sm text-muted-foreground">
+            Se registró con el enlace de quien lo trajo. Falta activarlo.
           </p>
         ) : null}
-      </section>
-
-      <section aria-labelledby="vendedores" className="flex flex-col gap-2">
-        <h2 id="vendedores" className="text-base font-semibold">
-          Partners
-        </h2>
-        {sellers.isPending ? (
-          <SkeletonRegion message="Cargando partners…">
-            <SellersSkeleton />
-          </SkeletonRegion>
-        ) : sellers.isError ? (
-          <ErrorState
-            title="No se pudieron cargar los partners"
-            message={submitErrorMessage(sellers.error)}
-            onRetry={() => void sellers.refetch()}
-          />
-        ) : sellers.data.length === 0 ? (
-          <EmptyState
-            title="Sin partners"
-            description="Registra un partner con su porcentaje para comisionar cobros confirmados."
-            actionLabel="Nuevo partner"
-            onAction={() => setSellerDrawer({})}
-          />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {sellers.data.map((seller) => (
-              <li
-                key={seller.id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-4"
-              >
-                <div className="min-w-0 flex-1 basis-56">
-                  <p className="text-sm font-medium">
-                    {seller.displayName}{" "}
-                    {seller.pending ? (
-                      <span className="text-muted-foreground">(por activar)</span>
-                    ) : !seller.isActive ? (
-                      <span className="text-muted-foreground">(inactivo)</span>
-                    ) : null}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {/* El % y la ventana de cada partner solo rigen sus ventas de antes del plan: están en «Editar». */}
-                    {[
-                      seller.parentName ? `lo trajo ${seller.parentName}` : "nadie lo trajo",
-                      seller.levelName,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => setSellerDrawer({ seller })}>
-                    Editar
-                  </Button>
-                  {seller.pending || !seller.isActive ? (
+        <DetailList>
+          <DetailField label="Clientes">{seller.clients}</DetailField>
+          <DetailField label="Lo trajo">{seller.parentName ?? "Nadie"}</DetailField>
+          <DetailField label="Correo de su cuenta">{seller.email ?? "Sin cuenta"}</DetailField>
+          <DetailField label="Nivel">{seller.levelName ?? "Sin nivel todavía"}</DetailField>
+        </DetailList>
+        {seller.pending ? null : (
+          <section aria-labelledby="partner-por-liquidar" className="flex flex-col gap-2">
+            <h3 id="partner-por-liquidar" className="text-sm font-semibold">
+              Por liquidar
+            </h3>
+            {dues.length ? (
+              <ul className="flex flex-col divide-y">
+                {dues.map((due) => (
+                  <li key={due.key} className="flex flex-wrap items-center gap-2 py-2.5">
+                    <div className="min-w-0 flex-1 basis-40">
+                      <p className="text-sm">
+                        {monthWords(due.year, due.month)} ·{" "}
+                        <span className="font-semibold tabular-nums">
+                          {money(due.cents, due.currency)}
+                        </span>
+                      </p>
+                      <ul className="text-sm text-muted-foreground">
+                        {due.lines.map((line) => (
+                          <li key={line.id} className="[overflow-wrap:anywhere]">
+                            {line.organizationName ?? "Un cliente"} ·{" "}
+                            {money(line.commissionCents, line.currency)} ({percent(line.rateBps)})
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                     <Button
                       size="sm"
-                      disabled={activate.isPending}
-                      onClick={() => activate.mutate(seller)}
+                      variant="outline"
+                      className="max-md:h-11"
+                      onClick={() => setSettling(due)}
                     >
-                      Activar
-                    </Button>
-                  ) : null}
-                  {seller.pending ? null : (
-                    <Button size="sm" onClick={() => setSettleDrawer({ seller })}>
                       Liquidar
                     </Button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Nada. Una comisión nace al confirmar un pago.
+              </p>
+            )}
+          </section>
         )}
-        {activate.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {submitErrorMessage(activate.error)}
-          </p>
-        ) : null}
-      </section>
-
-      <section aria-labelledby="por-liquidar" className="flex flex-col gap-2">
-        <h2 id="por-liquidar" className="text-base font-semibold">
-          Por liquidar
-        </h2>
-        {pending.isPending ? (
-          <SkeletonRegion message="Cargando comisiones…">
-            <PendingCommissionsSkeleton />
-          </SkeletonRegion>
-        ) : pending.isError ? (
-          <ErrorState
-            title="No se pudieron cargar las comisiones"
-            message={submitErrorMessage(pending.error)}
-            onRetry={() => void pending.refetch()}
-          />
-        ) : pending.data.length === 0 ? (
-          <EmptyState
-            title="Nada por liquidar"
-            description="Las comisiones nacen al confirmar un cobro (nunca de demos)."
-          />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {pending.data.map((commission) => (
-              <li
-                key={commission.id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-4"
-              >
-                <div className="min-w-0 flex-1 basis-56">
-                  <p className="text-sm font-medium">
-                    {commission.organizationName ?? commission.organizationId}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Base {money(commission.baseCents, commission.currency)} ·{" "}
-                    {percent(commission.rateBps)} (congelado)
-                  </p>
-                </div>
-                <p className="text-sm font-semibold tabular-nums">
-                  {money(commission.commissionCents, commission.currency)}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="liquidaciones" className="flex flex-col gap-2">
-        <h2 id="liquidaciones" className="text-base font-semibold">
-          Liquidaciones
-        </h2>
-        {settlements.isPending ? (
-          <SkeletonRegion message="Cargando liquidaciones…">
-            <SettlementsSkeleton />
-          </SkeletonRegion>
-        ) : settlements.isError ? (
+        {settlements.isError ? (
           <ErrorState
             title="No se pudieron cargar las liquidaciones"
-            message={submitErrorMessage(settlements.error)}
+            error={settlements.error}
             onRetry={() => void settlements.refetch()}
           />
-        ) : settlements.data.length === 0 ? (
-          <EmptyState title="Sin liquidaciones" description="Aún no se liquidó ningún mes." />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {settlements.data.map((settlement) => (
-              <li
-                key={settlement.id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-4"
-              >
-                <div className="min-w-0 flex-1 basis-56">
-                  <p className="text-sm font-medium">
-                    {settlement.periodYear}-{String(settlement.periodMonth).padStart(2, "0")} ·{" "}
-                    {settlement.lineCount} líneas
+        ) : settlements.data?.length ? (
+          <section aria-labelledby="partner-liquidaciones" className="flex flex-col gap-2">
+            <h3 id="partner-liquidaciones" className="text-sm font-semibold">
+              Liquidaciones
+            </h3>
+            <ul className="flex flex-col divide-y">
+              {settlements.data.map((one) => (
+                <li key={one.id} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
+                  <p className="min-w-0 flex-1 basis-40">
+                    {monthWords(one.periodYear, one.periodMonth)} ·{" "}
+                    <span className="tabular-nums">{money(one.totalCents, one.currency)}</span>
+                    {one.adjustmentCents > 0 ? (
+                      <span className="block text-muted-foreground">
+                        {money(one.grossCents, one.currency)} menos{" "}
+                        {money(one.adjustmentCents, one.currency)} de pagos devueltos
+                      </span>
+                    ) : null}
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    Cobros {money(settlement.grossCents, settlement.currency)}
-                    {settlement.adjustmentCents > 0
-                      ? ` · ajustes −${money(settlement.adjustmentCents, settlement.currency)}`
-                      : ""}
-                  </p>
-                </div>
-                <p className="text-sm font-semibold tabular-nums">
-                  {money(settlement.totalCents, settlement.currency)}
-                </p>
-                <Button size="sm" variant="ghost" onClick={() => setVoidTarget(settlement)}>
-                  Anular
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {sellerDrawer ? (
-        <SellerDrawer
-          seller={sellerDrawer.seller}
-          partners={sellers.data ?? []}
-          onClose={() => setSellerDrawer(null)}
-          onSaved={refresh}
-        />
-      ) : null}
-      {planDrawer ? (
-        <PlanDrawer plan={planDrawer.plan} onClose={() => setPlanDrawer(null)} onSaved={refresh} />
-      ) : null}
-      {levelDrawer ? (
-        <LevelDrawer level={levelDrawer.level} onClose={() => setLevelDrawer(null)} onSaved={refresh} />
-      ) : null}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="max-md:h-11"
+                    onClick={() => setVoiding(one)}
+                  >
+                    Anular
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </div>
       <ConfirmDialog
-        open={removeTarget !== null}
-        title={removeTarget ? `Quitar el nivel ${removeTarget.name}` : "Quitar nivel"}
-        description="Nadie más lo podrá ganar. Quien ya lo ganó lo conserva."
-        confirmLabel="Quitar"
-        pending={removeLevel.isPending}
-        error={removeLevel.isError ? submitErrorMessage(removeLevel.error) : null}
+        open={settling !== null}
+        title={
+          settling ? `Liquidar ${monthWords(settling.year, settling.month).toLowerCase()}` : ""
+        }
+        description={
+          settling
+            ? `${money(settling.cents, settling.currency)} para ${seller.displayName}, menos los pagos devueltos si los hay. Le llega un resumen por correo.`
+            : ""
+        }
+        confirmLabel="Liquidar"
+        variant="default"
+        pending={settle.isPending}
+        error={settle.isError ? submitErrorMessage(settle.error) : null}
         onConfirm={() => {
-          if (removeTarget) removeLevel.mutate(removeTarget)
+          if (settling) settle.mutate(settling)
         }}
         onClose={() => {
-          removeLevel.reset()
-          setRemoveTarget(null)
+          settle.reset()
+          setSettling(null)
         }}
       />
-      {settleDrawer ? (
-        <SettleDrawer
-          seller={settleDrawer.seller}
-          onClose={() => setSettleDrawer(null)}
-          onSaved={refresh}
-        />
-      ) : null}
       <ReasonDialog
-        open={voidTarget !== null}
+        open={voiding !== null}
         id="void-reason"
         title="Anular liquidación"
-        description="Las comisiones vuelven a quedar por liquidar y los ajustes a quedar por aplicar. Las líneas originales se conservan (no se borran)."
+        description="Sus comisiones vuelven a quedar por liquidar. Lo que decía se conserva."
         confirmLabel="Anular"
         placeholder="Por qué se anula"
-        onConfirm={(reason) =>
-          voidTarget ? voidSettlement.mutateAsync({ target: voidTarget, reason }) : Promise.resolve()
-        }
-        onClose={() => setVoidTarget(null)}
+        onConfirm={async (reason) => {
+          await api(`/api/admin/billing/settlements/${voiding?.id}/void`, {
+            method: "POST",
+            body: JSON.stringify({ reason }),
+          })
+          onChanged()
+        }}
+        onClose={() => setVoiding(null)}
       />
-    </PageShell>
+    </DetailDrawer>
+  )
+}
+
+/** Los premios que alguien ya ganó y falta darle; sin ninguno, no ocupa sitio. */
+function PendingRewards({ onChanged }: { onChanged: () => void }) {
+  const rewards = useQuery({
+    queryKey: [...KEY, "rewards"],
+    queryFn: () => api<PendingReward[]>("/api/admin/billing/rewards/pending"),
+  })
+  const delivered = useMutation({
+    mutationFn: (reward: PendingReward) =>
+      api(`/api/admin/billing/rewards/${reward.id}/delivered`, { method: "POST" }),
+    onSuccess: onChanged,
+    onError: (error) => toast.error(submitErrorMessage(error)),
+  })
+  if (rewards.isError && !rewards.data)
+    return (
+      <ErrorState
+        title="No se pudieron cargar los premios"
+        error={rewards.error}
+        onRetry={() => void rewards.refetch()}
+      />
+    )
+  if (!rewards.data?.length) return null
+  return (
+    <section aria-labelledby="premios-por-entregar" className="flex flex-col gap-2.5">
+      <h2 id="premios-por-entregar" className="text-base font-semibold">
+        Premios por entregar
+      </h2>
+      <ul className="divide-y rounded-2xl border bg-card">
+        {rewards.data.map((reward) => (
+          <li key={reward.id} className="flex flex-wrap items-center gap-3 px-3.5 py-3">
+            <div className="min-w-0 flex-1 basis-56">
+              <p className="font-semibold">{reward.sellerName}</p>
+              <p className="text-sm text-muted-foreground">
+                {reward.gift} · llegó a {reward.levelName} el {reachedDay(reward.reachedAt)}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="max-md:h-11"
+              disabled={delivered.isPending}
+              onClick={() => delivered.mutate(reward)}
+            >
+              Marcar entregado
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function PlanAndPrizes({ onChanged }: { onChanged: () => void }) {
+  const plan = useQuery({
+    queryKey: [...KEY, "plan"],
+    queryFn: () => api<PartnerPlan>("/api/admin/billing/partner-plan"),
+  })
+  const levels = useQuery({
+    queryKey: [...KEY, "levels"],
+    queryFn: () => api<RewardLevel[]>("/api/admin/billing/reward-levels"),
+  })
+  const [editing, setEditing] = useState<"plan" | RewardLevel | null>(null)
+  const [removing, setRemoving] = useState<RewardLevel | null>(null)
+  const remove = useMutation({
+    mutationFn: (level: RewardLevel) =>
+      api(`/api/admin/billing/reward-levels/${level.id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      setRemoving(null)
+      onChanged()
+    },
+  })
+  if (plan.isPending || levels.isPending)
+    return (
+      <SkeletonRegion message="Cargando el plan…">
+        <HomeSkeleton rows={4} />
+      </SkeletonRegion>
+    )
+  if (!plan.data || !levels.data) {
+    const failed = plan.data ? levels : plan
+    return (
+      <ErrorState
+        title="No se pudo cargar el plan"
+        error={failed.error}
+        onRetry={() => void failed.refetch()}
+      />
+    )
+  }
+  const { firstPaymentBps, monthlyBps, uplineLevels, rates } = plan.data
+  return (
+    <div className="flex flex-col gap-7">
+      <section aria-labelledby="plan-comisiones" className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="plan-comisiones" className="text-base font-semibold">
+            Lo que gana un partner
+          </h2>
+          <Button
+            size="sm"
+            variant="outline"
+            className="max-md:h-11"
+            onClick={() => setEditing("plan")}
+          >
+            Editar
+          </Button>
+        </div>
+        <p>
+          El {percent(firstPaymentBps)} del primer pago y el {percent(monthlyBps)} cada mes, mientras
+          el cliente pague.{" "}
+          {uplineLevels === 0 || rates.length < 2
+            ? "Quien lo trajo no cobra."
+            : `Quien lo trajo gana ${joinWords(rates.slice(1).map(percent))}, hasta ${uplineLevels} ${uplineLevels === 1 ? "nivel" : "niveles"} arriba.`}
+        </p>
+      </section>
+      <section aria-labelledby="niveles-premios" className="flex flex-col gap-2.5">
+        <h2 id="niveles-premios" className="text-base font-semibold">
+          Premios
+        </h2>
+        {levels.data.length === 0 ? (
+          <EmptyState
+            title="Sin premios"
+            description="Agrega un nivel con su premio y lo que hay que lograr para ganarlo."
+          />
+        ) : (
+          <RowList label="Premios">
+            {levels.data.map((level) => (
+              <ListRow
+                key={level.id}
+                title={`${level.name} · ${level.gift}`}
+                line={requirementsWords(level)}
+                side={
+                  <span className="text-muted-foreground">
+                    {level.holders === 0
+                      ? "Nadie aún"
+                      : `${level.holders} lo ${level.holders === 1 ? "tiene" : "tienen"}`}
+                  </span>
+                }
+                action={
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="max-md:h-11"
+                    onClick={() => setRemoving(level)}
+                  >
+                    Quitar
+                  </Button>
+                }
+                onOpen={() => setEditing(level)}
+              />
+            ))}
+          </RowList>
+        )}
+      </section>
+      {editing === "plan" ? (
+        <PlanDrawer plan={plan.data} onClose={() => setEditing(null)} onSaved={onChanged} />
+      ) : editing ? (
+        <LevelDrawer
+          key={editing.id}
+          level={editing}
+          onClose={() => setEditing(null)}
+          onSaved={onChanged}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={removing !== null}
+        title={removing ? `Quitar el nivel ${removing.name}` : ""}
+        description="Nadie más lo podrá ganar. Quien ya lo ganó lo conserva."
+        confirmLabel="Quitar"
+        pending={remove.isPending}
+        error={remove.isError ? submitErrorMessage(remove.error) : null}
+        onConfirm={() => {
+          if (removing) remove.mutate(removing)
+        }}
+        onClose={() => {
+          remove.reset()
+          setRemoving(null)
+        }}
+      />
+    </div>
   )
 }
 
@@ -716,89 +898,6 @@ function SellerDrawer({
         </form.AppField>
         <form.AppField name="windowDays">
           {(field) => <field.TextField id="seller-window" label="Ventana (días)" inputMode="numeric" />}
-        </form.AppField>
-      </div>
-    </FormDrawer>
-  )
-}
-
-const settleSchema = z.object({
-  year: z
-    .string()
-    .trim()
-    .regex(/^\d{4}$/, "Escribe el año con cuatro cifras")
-    .refine((value) => Number(value) >= 2000 && Number(value) <= 2100, "El año debe estar entre 2000 y 2100"),
-  month: z
-    .string()
-    .trim()
-    .regex(/^\d{1,2}$/, "Escribe el mes con un número del 1 al 12")
-    .refine((value) => Number(value) >= 1 && Number(value) <= 12, "El mes debe estar entre 1 y 12"),
-  currency: z.string().min(1, "Elige la moneda"),
-})
-
-function SettleDrawer({
-  seller,
-  onClose,
-  onSaved,
-}: {
-  seller: Seller
-  onClose: () => void
-  onSaved: () => void
-}) {
-  const save = useMutation({
-    mutationFn: (body: { sellerId: string; year: number; month: number; currency: string }) =>
-      api("/api/admin/billing/settlements", { method: "POST", body: JSON.stringify(body) }),
-  })
-  const now = new Date()
-  const form = useAppForm({
-    defaultValues: { year: String(now.getUTCFullYear()), month: String(now.getUTCMonth() + 1), currency: "PEN" },
-    validators: { onSubmit: settleSchema },
-    onSubmit: async ({ value }) => {
-      await save.mutateAsync({
-        sellerId: seller.id,
-        year: Number(value.year.trim()),
-        month: Number(value.month.trim()),
-        currency: value.currency,
-      })
-      onSaved()
-      onClose()
-    },
-  })
-
-  return (
-    <FormDrawer
-      {...useFormSurface(form)}
-      open
-      title={`Liquidar a ${seller.displayName}`}
-      submitLabel="Liquidar y avisar por correo"
-      onClose={onClose}
-    >
-      <p className="text-sm text-muted-foreground">
-        Congela las comisiones pendientes del mes y los ajustes por reversos. Se envía un resumen
-        por correo una sola vez.
-      </p>
-      <div className="grid grid-cols-3 gap-3">
-        <form.AppField name="year">
-          {(field) => <field.TextField id="settle-year" label="Año" inputMode="numeric" maxLength={4} />}
-        </form.AppField>
-        <form.AppField name="month">
-          {(field) => <field.TextField id="settle-month" label="Mes" inputMode="numeric" maxLength={2} />}
-        </form.AppField>
-        <form.AppField name="currency">
-          {(field) => (
-            <field.Control id="settle-currency" label="Moneda">
-              {(control) => (
-                <CurrencySelect
-                  id={control.id}
-                  invalid={control.invalid}
-                  aria-describedby={control.describedBy}
-                  onBlur={control.onBlur}
-                  value={field.state.value}
-                  onChange={(code) => field.handleChange(code)}
-                />
-              )}
-            </field.Control>
-          )}
         </form.AppField>
       </div>
     </FormDrawer>

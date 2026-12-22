@@ -44,14 +44,14 @@ describe("el horario para presentaciones", () => {
     expect(timeToMinutes("15:30")).toBe(930)
   })
 
-  it("la línea de Equipo dice si Kairós no le agenda y su ausencia", () => {
+  it("la línea de Equipo dice si no sale con horas libres y su ausencia", () => {
     const now = new Date("2026-11-14T15:00:00Z")
     expect(
       scheduleLineWords(
         { userId: "u", name: "Ana", meetingUrl: null, hours: [], absences: [] },
         now,
       ),
-    ).toEqual(["Sin horario para presentaciones: Kairós no le agenda", "Sin sala de videollamada"])
+    ).toEqual(["Sin horario para presentaciones: no sale con horas libres", "Sin sala de videollamada"])
     const lines = scheduleLineWords(
       {
         userId: "u",
@@ -125,10 +125,8 @@ describe("las ausencias", () => {
   })
 
   it("lo que choca se dice con su número y dónde se decide", () => {
-    expect(conflictWords(2, true)).toBe("Choca con 2 presentaciones: quedan en Hoy para decidir")
-    expect(conflictWords(1, false)).toBe(
-      "Choca con 1 presentación: queda en Hoy de Administración para decidir",
-    )
+    expect(conflictWords(2)).toBe("Choca con 2 presentaciones: resuélvelas en la Agenda")
+    expect(conflictWords(1)).toBe("Choca con 1 presentación: resuélvela en la Agenda")
   })
 
   it("la tarjeta de Hoy lee el ítem y dice a quién se pasaron", () => {

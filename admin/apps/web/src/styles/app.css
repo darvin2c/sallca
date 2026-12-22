@@ -1,3 +1,4 @@
 @import "@shared/ui/globals.css";
+@import "./shell.css";
 @source "../../../../../shared/packages/ui/src";
 @source "../../../../../shared/packages/ui-patterns/src";
