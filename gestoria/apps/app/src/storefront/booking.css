@@ -264,3 +264,10 @@ button.bk-service[aria-pressed="true"] .bk-radio {
 .vp.sh.bk-preview.phone .bk-title h2 {
   font-size: 22px;
 }
+/* En la vitrina publicada gana el tamaño de `.vp h1` (27 px), no el de `.sh-turn`: aquí, el mismo. */
+.vp.sh.bk-preview .sh-turn h2 {
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
