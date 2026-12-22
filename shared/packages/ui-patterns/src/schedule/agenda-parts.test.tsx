@@ -331,8 +331,8 @@ describe("recursos y días", () => {
         load={(date) => (date === AGENDA_WEEK[2] ? { count: 0, holiday: "Navidad" } : undefined)}
       />,
     )
-    expect(screen.getByText("Navidad").className).toContain("max-sm:hidden")
-    expect(screen.getByText("Feriado").className).toContain("sm:hidden")
+    expect(screen.getByText("Navidad").className).toContain("max-lg:hidden")
+    expect(screen.getByText("Feriado").className).toContain("lg:hidden")
   })
 
   it("sin las opciones nuevas, la franja de la agenda queda como estaba", () => {

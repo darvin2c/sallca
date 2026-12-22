@@ -44,7 +44,7 @@ export interface ScheduleDayStripProps {
    * número exacto de cada día bajo la fecha, y «Feriado» si lo es.
    */
   loadDisplay?: "dots" | "count"
-  /** Con `count`: el día de feriado dice su nombre donde cabe; en el celular sigue «Feriado». */
+  /** Con `count`: el día de feriado dice su nombre desde `lg`, donde cabe; más angosto sigue «Feriado». */
   holidayName?: boolean
   /** Lo que se cuenta, en singular y en plural, para el nombre de cada día: «cita», «citas» (predeterminado). */
   noun?: readonly [string, string]
@@ -177,8 +177,8 @@ function DayButton({
         >
           {day?.holiday && holidayName ? (
             <>
-              <span className="sm:hidden">Feriado</span>
-              <span className="max-sm:hidden">{day.holiday}</span>
+              <span className="lg:hidden">Feriado</span>
+              <span className="max-lg:hidden">{day.holiday}</span>
             </>
           ) : day?.holiday ? "Feriado" : day && day.count > 0 ? day.count : "·"}
         </span>

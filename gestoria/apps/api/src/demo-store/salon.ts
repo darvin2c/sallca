@@ -4,7 +4,6 @@ import {
   conversation,
   conversationMessage,
   type Db,
-  orderPayment,
   POLICY_PARTS,
   product,
   productPhoto,
@@ -26,13 +25,14 @@ import { SOFI_ACTOR } from "../agent.js"
 import { bookIn, bookInput } from "../appointments.js"
 import { customerForChatIn } from "../chat-customer.js"
 import { noteStoreAccount, noteStoreTeam } from "../contract.js"
-import { deliverInput, markDeliveredIn } from "../orders.js"
+import type { Buckets } from "../files.js"
+import { addReceiptIn, deliverInput, markDeliveredIn } from "../orders.js"
 import { seedPolicyPages } from "../policy-pages.js"
 import { DEMO_POLICIES, faultDaysCopy, policyColumns } from "../return-policy.js"
 import { runCampaignsIn } from "../sofi/campaigns-loop.js"
 import { addDays, dayIn } from "../time.js"
 import { type DemoStep, type DemoStoreInput, demoLinkName, fictionPhone } from "./build.js"
-import { demoPhoto } from "./images.js"
+import { demoPhoto, receiptJpeg } from "./images.js"
 
 /**
  * Un salón de ejemplo con su semana de citas (ADR 0262): lo llenan la semilla local (Salón Aura) y
@@ -87,6 +87,7 @@ export async function fillSalonIn(
   tx: Db,
   storeId: string,
   { camila, lucia }: SalonPeople,
+  files: Buckets | null = null,
   step: (key: DemoStep) => Promise<void> = async () => undefined,
 ): Promise<void> {
   await tx.insert(storeAgent).values({
@@ -401,20 +402,22 @@ export async function fillSalonIn(
     .select({ totalCents: saleOrder.totalCents })
     .from(saleOrder)
     .where(and(eq(saleOrder.storeId, storeId), eq(saleOrder.id, booked!.orderId)))
-  await tx.insert(orderPayment).values({
+  const amountCents = order!.totalCents
+  const operation = "55667788"
+  await addReceiptIn(
+    tx,
     storeId,
-    orderId: booked!.orderId,
-    kind: "proof",
-    status: "to_confirm",
-    amountCents: order!.totalCents,
-    methodName: "Yape",
-    methodType: "68",
-    createdBy: camila,
-  })
-  await tx
-    .update(saleOrder)
-    .set({ state: "to_confirm", updatedAt: new Date() })
-    .where(eq(saleOrder.id, booked!.orderId))
+    SOFI_ACTOR,
+    booked!.orderId,
+    { amountCents, operation },
+    files
+      ? {
+          files: files.attachments,
+          bytes: await receiptJpeg(`S/ ${amountCents / 100}`, "Tienda de demo", operation),
+          type: "image/jpeg",
+        }
+      : null,
+  )
 
   await step("sofi")
   // Una clienta que escribió por WhatsApp y todavía no tiene cita: sirve para probar «Agendar cita»
@@ -448,6 +451,7 @@ const LUCIA = { userId: "demo-equipo-lucia-vega", name: "Lucía Vega", email: "l
 export async function fillDemoSalonIn(
   tx: Db,
   { storeId, name, presenter }: DemoStoreInput,
+  files: Buckets | null,
   step: (key: DemoStep) => Promise<void>,
 ): Promise<void> {
   await step("store")
@@ -469,7 +473,7 @@ export async function fillDemoSalonIn(
     createdBy: presenter.userId,
   })
   await tx.insert(storeSetup).values({ storeId, finishedAt: new Date() }).onConflictDoNothing()
-  await fillSalonIn(tx, storeId, { camila: CAMILA.userId, lucia: LUCIA.userId }, step)
+  await fillSalonIn(tx, storeId, { camila: CAMILA.userId, lucia: LUCIA.userId }, files, step)
   await step("argos")
   await runCampaignsIn(tx, storeId, new Date())
   await noteStoreAccount(tx, storeId)

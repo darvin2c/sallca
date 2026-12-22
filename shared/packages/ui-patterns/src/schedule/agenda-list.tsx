@@ -362,9 +362,9 @@ export function ScheduleAgendaList({
     <div ref={rootRef as React.RefObject<HTMLDivElement>} className={cn("flex flex-col gap-2", className)}>
       {current.length > 0 ? (
         <>
-          <h3 className="px-1 pt-1 text-sm font-bold text-muted-foreground">
+          <h2 className="px-1 pt-1 text-sm font-bold text-muted-foreground">
             {hereLabel} · {current.length}
-          </h3>
+          </h2>
           <ul aria-label={hereLabel} className="flex flex-col gap-2">
             {current.map(row)}
           </ul>

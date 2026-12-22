@@ -14,6 +14,7 @@ import {
   contractRequestReceipt,
   conversation,
   type Db,
+  orderPayment,
   product,
   saleOrder,
   store,
@@ -23,10 +24,11 @@ import {
 import { startTestDb, type TestDb } from "@gestoria/db/testing"
 import { type AdminRequest, DEMO_STORE_KINDS } from "@shared/contract"
 import { signMessage } from "@shared/contract/signing"
-import { asc, eq, sql } from "drizzle-orm"
+import { and, asc, eq, sql } from "drizzle-orm"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { combinations } from "../catalog.js"
 import { receiveAdminRequest } from "../contract-orders.js"
+import { memoryBuckets } from "../files.js"
 import { DEMO_STEPS, demoLinkName } from "./build.js"
 import { runDemoBuilds } from "./jobs.js"
 import type { DemoRecipe, Pick } from "./recipe.js"
@@ -280,12 +282,19 @@ describe("armar y borrar una tienda de demo", () => {
   it("salon: arma una tienda de servicios con su agenda y borrarla no deja restos", async () => {
     const account = randomUUID()
     expect((await build(account, "salon", "Salón demo")).body).toMatchObject({ status: "done" })
-    expect(await runDemoBuilds(db.ownerDb as unknown as Db, { files: null })).toEqual({
+    const files = memoryBuckets()
+    expect(await runDemoBuilds(db.ownerDb as unknown as Db, { files })).toEqual({
       built: 1,
       failed: 0,
     })
     const [shop] = await db.ownerDb.select().from(store).where(eq(store.id, account))
     expect(shop).toMatchObject({ sells: "services", demoKind: "salon", publicName: "Salón demo" })
+    // El pago por confirmar trae la imagen de su captura.
+    const proofs = await db.ownerDb
+      .select({ status: orderPayment.status, photoType: orderPayment.photoType })
+      .from(orderPayment)
+      .where(and(eq(orderPayment.storeId, account), eq(orderPayment.status, "to_confirm")))
+    expect(proofs).toEqual([{ status: "to_confirm", photoType: "image/jpeg" }])
     const members = await db.ownerDb
       .select({ userId: storeMember.userId, role: storeMember.role, attends: storeMember.attends })
       .from(storeMember)

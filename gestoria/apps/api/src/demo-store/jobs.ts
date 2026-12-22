@@ -228,7 +228,7 @@ export async function runDemoBuilds(ownerDb: Db, deps: DemoRunDeps, now = new Da
           })
           await nudge()
         }
-        if (job.kind === "salon") await fillDemoSalonIn(tx, input, step)
+        if (job.kind === "salon") await fillDemoSalonIn(tx, input, deps.files, step)
         else await fillDemoStoreIn(tx, input, DEMO_RECIPES[job.kind], deps.files, step)
       })
     // Las fotos a su bucket, como las de cualquier tienda: sin buckets, se quedan en la base.
