@@ -53,7 +53,8 @@ export function surface(page: Page, name: string | RegExp): Locator {
  */
 export async function waitingRow(page: Page, client: string): Promise<Locator> {
   const waiting = page.getByRole("region", { name: /^Te esperan/ })
-  await expect(waiting.getByRole("listitem").first()).toBeVisible()
+  // Con su botón: las filas de «cargando» también son una lista, y todavía no dicen cuántas faltan.
+  await expect(waiting.getByRole("listitem").getByRole("button").first()).toBeVisible()
   const more = waiting.getByRole("button", { name: /^Ver \d+ más$/ })
   if (await more.isVisible()) await more.click()
   return waiting.getByRole("listitem").filter({ hasText: client })
