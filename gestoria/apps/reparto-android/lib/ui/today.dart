@@ -38,6 +38,9 @@ class _TodayTabState extends State<TodayTab> {
   final _scroll = ScrollController();
   final _toast = GlobalKey(), _stack = GlobalKey(), _list = GlobalKey<SettleListState>();
   String? _chosen;
+
+  /// La que estaba en «Ahora» antes de lo último marcado: «Deshacer» la devuelve.
+  String? _before;
   Done? _done;
   _Rising? _rising;
 
@@ -111,6 +114,7 @@ class _TodayTabState extends State<TodayTab> {
         if (!mounted) return;
         // «Ahora» queda fijo: la que sigue en la ruta tras la marcada, o la misma si espera a la tienda.
         setState(() => _done = marked);
+        _before = _chosen;
         final next =
             marked.keep ?? (marked.orderId == null ? _chosen : nextAfter(home.shown, marked.orderId));
         _choose(next);
@@ -304,7 +308,9 @@ class _TodayTabState extends State<TodayTab> {
               until: undoable.map((i) => i.at + undoWindow.inMilliseconds).fold(0, (a, b) => a > b ? a : b),
               onUndo: () async {
                 await home.queue.undo(done.keys);
-                if (mounted) setState(() => _done = null);
+                if (!mounted) return;
+                setState(() => _done = null);
+                _choose(_before);
               },
               onGone: () {
                 if (mounted && _done == done) setState(() => _done = null);

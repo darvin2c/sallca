@@ -76,6 +76,18 @@ void main() {
     await r.until('Deshacer');
     expect(r.shop.asked.where((a) => a.contains('0163')), isEmpty);
   });
+  ride('deshacer', '', (r) async {
+    await r.tap(charge);
+    await r.tap('No se entregó');
+    await r.tap(RegExp('^No estaba'));
+    await r.tap(RegExp('^Confirmar'));
+    await r.settle(6);
+    says('Calle Los Cedros 45');
+    await r.tap('Deshacer');
+    // Vuelve a «Ahora», no a «Después»: si no, saldría hacia otra casa.
+    await r.until(charge);
+    await r.until(RegExp('^Llamar a Rocío'));
+  });
   ride('pausar', '', (r) async {
     await r.tap('Pausar');
     says('¿Pausar tu ubicación?');

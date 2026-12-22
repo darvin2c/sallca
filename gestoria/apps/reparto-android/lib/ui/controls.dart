@@ -726,7 +726,22 @@ class Segments extends StatelessWidget {
             spacing: 2,
             children: [
               if (one.small case final small?) T(small, size: 13, height: 15, color: on ? color : p.muted),
-              T(one.label, size: 15, weight: 500, color: color, align: TextAlign.center, lines: 2, grow: 1.3),
+              // Un monto o una sola palabra no se parten: con letra grande se encogen.
+              if (one.label.contains(' '))
+                T(
+                  one.label,
+                  size: 15,
+                  weight: 500,
+                  color: color,
+                  align: TextAlign.center,
+                  lines: 2,
+                  grow: 1.3,
+                )
+              else
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: T(one.label, size: 15, weight: 500, color: color, grow: 1.3),
+                ),
             ],
           ),
         ),
