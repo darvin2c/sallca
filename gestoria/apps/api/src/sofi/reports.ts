@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "../account.js"
 import { SOFI_ACTOR } from "../agent.js"
+import { expectedToPaySql } from "../balance.js"
 import { collectedBetween } from "../cash.js"
 import { tripChargesCollectedIn } from "../charges.js"
 import { agentReturnsIn } from "../exchanges.js"
@@ -48,7 +49,8 @@ export function collectedSinceIn(tx: Db, storeId: string, since: Date) {
 /**
  * Lo que falta cobrar y lo que espera a una persona ahora, del saldo de cada pedido
  * (`order_balance`): la misma cuenta en Reportes e Inicio. Un pedido por pagar con el precio
- * vencido ya no se cuenta: no se va a cobrar así. Los de prueba y los anulados, tampoco.
+ * vencido ya no se cuenta: no se va a cobrar así. Los de prueba y los anulados, tampoco. Lo que debe
+ * una cita «No vino» no suma en «Falta cobrar»; su pago por confirmar sí espera a una persona.
  */
 export async function pendingNowIn(tx: Db, storeId: string, now = new Date()) {
   const [row] = await tx.execute<{
@@ -63,8 +65,8 @@ export async function pendingNowIn(tx: Db, storeId: string, now = new Date()) {
       coalesce(sum(b.pending_cents), 0) as to_confirm_cents,
       coalesce(sum((select count(*) from order_payment p
         where p.order_id = b.order_id and p.status = 'to_confirm')), 0) as to_confirm_payments,
-      count(*) filter (where b.due_cents > 0) as due,
-      coalesce(sum(b.due_cents), 0) as due_cents
+      count(*) filter (where b.due_cents > 0 and ${expectedToPaySql}) as due,
+      coalesce(sum(b.due_cents) filter (where ${expectedToPaySql}), 0) as due_cents
     from order_balance b join sale_order o on o.id = b.order_id
     where o.store_id = ${storeId} and o.test = false and o.state <> 'cancelled'
       and (o.state <> 'to_pay' or o.price_expires_at is null
@@ -76,7 +78,7 @@ export async function pendingNowIn(tx: Db, storeId: string, now = new Date()) {
       cents: n(row?.to_confirm_cents),
       payments: n(row?.to_confirm_payments),
     },
-    /** Falta cobrar = total − confirmado − por confirmar, pedido por pedido. */
+    /** Falta cobrar = total − confirmado − por confirmar, pedido por pedido, sin las «No vino». */
     due: { orders: n(row?.due), cents: n(row?.due_cents) },
   }
 }

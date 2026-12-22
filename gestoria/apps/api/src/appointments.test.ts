@@ -595,6 +595,48 @@ describe("lo que corrigió la revisión", () => {
     expect(done.json.appointment.state).toBe("attended")
   })
 
+  it("«No vino» deja de sumar en lo que falta cobrar; con otra hora vuelve a sumar", async () => {
+    const customerName = "Clienta que no vino"
+    const phone = "+51 987 333 444"
+    const a = await bookAt(addDays(day, 5), 0, { customerName, customerPhone: phone })
+    const owed = async () => {
+      const report = await call("rosa", "GET", `${base}/reports`)
+      const home = await call("rosa", "GET", `${base}/home`)
+      const list = await call("rosa", "GET", `${base}/customers`)
+      const due = (report.json.report ?? report.json).pending.due as Json
+      expect((home.json.home ?? home.json).figures.due).toEqual(due)
+      const customer = (list.json.customers as Json[]).find((c) => c.name === customerName)!
+      return { ...due, customer: customer.dueCents } as Json
+    }
+    const before = await owed()
+    expect(before.customer).toBe(4000)
+    // La cita ya pasó: hace dos horas.
+    const past = Date.now() - 7_200_000
+    await db.ownerDb
+      .update(appointment)
+      .set({ startsAt: new Date(past), endsAt: new Date(past + 3_600_000) })
+      .where(eq(appointment.id, a.id))
+    const missed = await call("lucia", "POST", `${base}/appointments/${a.id}/no-show`)
+    expect(missed.status, JSON.stringify(missed.json)).toBe(200)
+    // Su venta sigue abierta con su saldo; solo deja de sumar.
+    expect(missed.json.appointment).toMatchObject({
+      orderState: "to_ship",
+      balance: { dueCents: 4000 },
+    })
+    expect(await owed()).toEqual({
+      orders: before.orders - 1,
+      cents: before.cents - 4000,
+      customer: 0,
+    })
+    const moved = await call("lucia", "POST", `${base}/appointments/${a.id}/move`, {
+      startsAt: a.startsAt,
+      staffUserId: "u-mario",
+      version: missed.json.appointment.version,
+    })
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200)
+    expect(await owed()).toEqual(before)
+  })
+
   it("quien iba a pagar por Yape y paga en el local: al llegar ya no vence, y «Atendida» lo cobra", async () => {
     const a = await bookAt(addDays(day, 4), 1, { paymentMethodId: ids.yape })
     expect(a.orderState).toBe("to_pay")
