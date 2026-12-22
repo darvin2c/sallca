@@ -152,7 +152,7 @@ describe("pedir la demo de una tienda de gestorIA", () => {
     const options = await getDemoOptions(ownerDb)
     const store = options.products.find((item) => item.product === "gestoria")
     expect(store).toMatchObject({ onlyCountries: ["PE"] })
-    expect(store?.kinds.map((kind) => kind.key)).toEqual(["footwear", "clothing", "beauty"])
+    expect(store?.kinds.map((kind) => kind.key)).toEqual(["footwear", "clothing", "beauty", "salon"])
     expect(store?.kinds[0]).toMatchObject({
       name: "Zapatería",
       names: { PE: ["Calzados Rosa", "Zapatería Andina", "Pisa Bonito"] },

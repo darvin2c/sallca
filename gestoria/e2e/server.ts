@@ -700,7 +700,7 @@ const account = createServer(async (request, response) => {
       data: {
         account: storeId,
         name: body.name ?? "Brillo de demo",
-        kind: (body.kind ?? "beauty") as "footwear" | "clothing" | "beauty",
+        kind: (body.kind ?? "beauty") as "footwear" | "clothing" | "beauty" | "salon",
         currency: "PEN",
         country: "PE",
         presenter: { userId: presenter.id, name: presenter.name, email: presenter.email },

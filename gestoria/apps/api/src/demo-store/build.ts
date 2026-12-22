@@ -98,7 +98,7 @@ const DAY = 86_400_000
 const HOUR = 3_600_000
 const daysAgo = (n: number) => new Date(Date.now() - n * DAY)
 /** Un teléfono del rango de ficción de Ofcom (+44 7700 900000–900999): no es de nadie. */
-const fictionPhone = (n: number) => `+44 7700 900${String(n).padStart(3, "0")}`
+export const fictionPhone = (n: number) => `+44 7700 900${String(n).padStart(3, "0")}`
 
 /** El nombre del link de la tienda: su nombre en minúsculas y sin espacios, más «demo» y su id. */
 export function demoLinkName(name: string, storeId: string): string {

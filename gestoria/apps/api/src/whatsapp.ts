@@ -1633,6 +1633,8 @@ export async function sendWhatsApp(
             ? await reminderMessage(ownerDb, message.storeId, message.id, rows)
             : null
           if (!ready) {
+            // Si Meta no contestó al conectar, el mensaje no existe: se pide ahora (si ya está, no hace nada).
+            await ensureReminderTemplate(line.config, { fetch: deps.fetch })
             await finish("waiting_template", {
               error: `${NOT_NOTIFIED}: pasaron 24 horas desde el último mensaje de la clienta y el aviso de las citas no está aprobado en WhatsApp.`,
             })

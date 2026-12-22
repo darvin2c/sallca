@@ -14,6 +14,7 @@ import type { Buckets } from "../files.js"
 import { isCurrency } from "../stores.js"
 import { DEMO_STEPS, type DemoStep, fillDemoStoreIn } from "./build.js"
 import { DEMO_RECIPES } from "./recipes.js"
+import { fillDemoSalonIn } from "./salon.js"
 
 /**
  * Las tiendas de demo que pide la administración por el acuerdo (ADR 0254): recibir el pedido
@@ -77,6 +78,7 @@ export async function acceptDemoBuild(
       currency: data.currency,
       country: data.country,
       demoKind: data.kind,
+      sells: data.kind === "salon" ? "services" : "products",
       createdBy: data.presenter.userId,
     })
   const fields = {
@@ -199,7 +201,6 @@ export async function runDemoBuilds(ownerDb: Db, deps: DemoRunDeps, now = new Da
     await deps.nudge?.().catch(() => undefined)
   }
   try {
-    const recipe = DEMO_RECIPES[job.kind]
     // Ya llena (se cortó después de llenarla, antes de terminar): no se llena otra vez, se sigue
     // con las fotos. Su equipo nace en el mismo llenado, así que con equipo, está llena.
     const [filled] = await ownerDb
@@ -209,28 +210,26 @@ export async function runDemoBuilds(ownerDb: Db, deps: DemoRunDeps, now = new Da
       .limit(1)
     if (!filled)
       await ownerDb.transaction(async (raw) => {
-        await fillDemoStoreIn(
-          raw as unknown as Db,
-          {
-            storeId: job.storeId,
-            name: job.name,
-            presenter: {
-              userId: job.presenterUserId,
-              name: job.presenterName,
-              email: job.presenterEmail,
-            },
+        const tx = raw as unknown as Db
+        const input = {
+          storeId: job.storeId,
+          name: job.name,
+          presenter: {
+            userId: job.presenterUserId,
+            name: job.presenterName,
+            email: job.presenterEmail,
           },
-          recipe,
-          deps.files,
-          async (step) => {
-            await report(ownerDb, job.storeId, {
-              state: "building",
-              step,
-              done: DEMO_STEPS.indexOf(step),
-            })
-            await nudge()
-          },
-        )
+        }
+        const step = async (key: DemoStep) => {
+          await report(ownerDb, job.storeId, {
+            state: "building",
+            step: key,
+            done: DEMO_STEPS.indexOf(key),
+          })
+          await nudge()
+        }
+        if (job.kind === "salon") await fillDemoSalonIn(tx, input, step)
+        else await fillDemoStoreIn(tx, input, DEMO_RECIPES[job.kind], deps.files, step)
       })
     // Las fotos a su bucket, como las de cualquier tienda: sin buckets, se quedan en la base.
     await report(ownerDb, job.storeId, {

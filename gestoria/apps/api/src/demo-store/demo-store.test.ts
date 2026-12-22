@@ -8,6 +8,7 @@ import { existsSync } from "node:fs"
 import { randomUUID } from "node:crypto"
 import {
   accountCopy,
+  appointment,
   contractOutbox,
   contractRequestReceipt,
   conversation,
@@ -29,6 +30,9 @@ import { DEMO_STEPS, demoLinkName } from "./build.js"
 import { runDemoBuilds } from "./jobs.js"
 import type { DemoRecipe, Pick } from "./recipe.js"
 import { DEMO_RECIPES } from "./recipes.js"
+
+/** Las que venden productos: el salón tiene su propio armado y su prueba. */
+const PRODUCT_KINDS = ["footwear", "clothing", "beauty"] as const
 
 const SECRET = `whsec_${Buffer.alloc(32, 3).toString("base64")}`
 const presenter = { userId: "p-ana", name: "Ana de Ventas", email: "ana@sallca.test" }
@@ -63,11 +67,11 @@ function picksOf(recipe: DemoRecipe): Array<[string, Pick]> {
 }
 
 describe("las recetas de las tiendas de demo", () => {
-  it("hay una por cada tipo del acuerdo", () => {
-    expect(Object.keys(DEMO_RECIPES).sort()).toEqual([...DEMO_STORE_KINDS].sort())
+  it("hay una por cada tipo del acuerdo, menos el salón", () => {
+    expect([...Object.keys(DEMO_RECIPES), "salon"].sort()).toEqual([...DEMO_STORE_KINDS].sort())
   })
 
-  for (const kind of DEMO_STORE_KINDS) {
+  for (const kind of PRODUCT_KINDS) {
     const recipe = DEMO_RECIPES[kind]
     it(`${kind}: lo que nombra está en su catálogo, con stock donde se vende y sin él donde se agotó`, () => {
       const names = new Set(recipe.catalog.map((item) => item.name))
@@ -181,7 +185,7 @@ describe("armar y borrar una tienda de demo", () => {
     return found
   }
 
-  for (const kind of DEMO_STORE_KINDS) {
+  for (const kind of PRODUCT_KINDS) {
     it(`${kind}: el pedido deja la tienda vacía y el trabajo la arma entera, con su avance`, async () => {
       const account = randomUUID()
       expect((await build(account, kind)).body).toMatchObject({ status: "done" })
@@ -267,6 +271,52 @@ describe("armar y borrar una tienda de demo", () => {
       ).toMatchObject({ status: "done", message: "La tienda de demo ya no estaba." })
     })
   }
+
+  it("salon: arma una tienda de servicios con su agenda y borrarla no deja restos", async () => {
+    const account = randomUUID()
+    expect((await build(account, "salon", "Salón demo")).body).toMatchObject({ status: "done" })
+    expect(await runDemoBuilds(db.ownerDb as unknown as Db, { files: null })).toEqual({
+      built: 1,
+      failed: 0,
+    })
+    const [shop] = await db.ownerDb.select().from(store).where(eq(store.id, account))
+    expect(shop).toMatchObject({ sells: "services", demoKind: "salon", publicName: "Salón demo" })
+    const members = await db.ownerDb
+      .select({ userId: storeMember.userId, role: storeMember.role, attends: storeMember.attends })
+      .from(storeMember)
+      .where(eq(storeMember.storeId, account))
+    // Quien presenta es la dueña y no atiende.
+    expect(members).toContainEqual({ userId: presenter.userId, role: "owner", attends: false })
+    expect(members.filter((one) => one.attends).length).toBe(2)
+    const services = await db.ownerDb.select().from(product).where(eq(product.storeId, account))
+    expect(services.length).toBe(4)
+    expect(services.every((one) => one.kind === "service")).toBe(true)
+    const booked = await db.ownerDb
+      .select({ state: appointment.state })
+      .from(appointment)
+      .where(eq(appointment.storeId, account))
+    expect(new Set(booked.map((one) => one.state))).toEqual(
+      new Set(["scheduled", "attended", "no_show"]),
+    )
+    const phones = await db.ownerDb
+      .select({ phone: saleOrder.customerPhone })
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, account))
+    for (const { phone } of phones) expect(phone?.replace(/\D/g, "")).toMatch(/^447700900\d{3}$/)
+    const steps = await progress(account)
+    expect(steps.map((one) => one.step).filter(Boolean)).toEqual([...DEMO_STEPS])
+    expect(steps.at(-1)).toMatchObject({ status: "ready" })
+    expect(
+      (
+        await request({
+          type: "demo.delete",
+          timestamp: new Date().toISOString(),
+          data: { account },
+        })
+      ).body,
+    ).toMatchObject({ status: "done" })
+    expect(await leftovers(account)).toEqual([])
+  })
 
   it("una tienda de verdad no se arma encima ni se borra", async () => {
     const account = randomUUID()

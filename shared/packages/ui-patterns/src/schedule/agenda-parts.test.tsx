@@ -141,6 +141,12 @@ describe("ScheduleAgendaList", () => {
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ title: "Lucía Fernández" }))
   })
 
+  it("quien no es una clínica le pone su nombre al grupo de quien ya llegó", () => {
+    render(<ScheduleAgendaList items={TODAY_ITEMS} timeZone={TZ} now={AGENDA_NOW} hereLabel="En el local" />)
+    expect(screen.getByRole("list", { name: "En el local" })).toBeTruthy()
+    expect(screen.queryByText(/En la clínica/)).toBeNull()
+  })
+
   it("tras «Llegó» el foco vuelve a la fila aunque pase a «En la clínica»", () => {
     const action = ({ entry }: ScheduleAgendaItem) =>
       entry.stage === "llego" ? { label: "Atender", onSelect: () => {} } : entry.title === "Andrés Vargas" ? { label: "Llegó", onSelect: () => {} } : null
@@ -312,6 +318,21 @@ describe("recursos y días", () => {
     expect(holiday.className).toContain("border-dashed")
     expect(screen.getByRole("button", { name: "Jueves 15 de octubre, sin entregas" }).querySelector("[data-count]")?.textContent).toBe("·")
     expect(screen.getByRole("button", { name: "Semana siguiente" }).className).toContain("size-11")
+  })
+
+  it("con `holidayName`, el feriado dice su nombre donde cabe y «Feriado» en el celular", () => {
+    render(
+      <ScheduleDayStrip
+        dates={AGENDA_WEEK}
+        value={AGENDA_TODAY}
+        onChange={() => {}}
+        loadDisplay="count"
+        holidayName
+        load={(date) => (date === AGENDA_WEEK[2] ? { count: 0, holiday: "Navidad" } : undefined)}
+      />,
+    )
+    expect(screen.getByText("Navidad").className).toContain("max-sm:hidden")
+    expect(screen.getByText("Feriado").className).toContain("sm:hidden")
   })
 
   it("sin las opciones nuevas, la franja de la agenda queda como estaba", () => {

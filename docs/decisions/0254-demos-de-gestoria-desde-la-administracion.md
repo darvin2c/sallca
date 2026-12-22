@@ -26,7 +26,8 @@ sistema: la administración no puede leer ni escribir su base.
   (`gestoria/apps/api/src/demo-store/`). La receta dice lo que cambia (catálogo con variantes,
   precios, stock y fotos; los pedidos de cada estado; lo que dice Sofi; su marca y desde dónde
   despacha) y el armado es uno: un tipo nuevo es una receta nueva. La zapatería es la de Calzados
-  Rosa, que lee su catálogo de ahí.
+  Rosa, que lee su catálogo de ahí. El salón vende servicios (ADR 0262): no tiene stock ni
+  despachos, así que lleva su propio armado (`salon.ts`), que comparte con la semilla de Salón Aura.
 - **Con las operaciones de siempre, en una transacción.** El pedido deja la tienda vacía y marcada
   demo (`store.demo_kind`), sin equipo; un trabajo la llena con las mismas funciones que usa el
   equipo (anotar, cobrar, despachar, corregir, unir clientas, la vuelta de Argos) y avisa cada paso

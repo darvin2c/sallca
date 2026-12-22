@@ -15,6 +15,9 @@ import type { LngLat } from "../geo/geo.js"
  * precios.
  */
 
+/** Las de productos llevan receta; el salón (servicios) tiene su propio armado, `salon.ts`. */
+export type ProductDemoKind = Exclude<DemoStoreKind, "salon">
+
 export type Rgb = [number, number, number]
 
 export interface DemoProduct {
@@ -47,7 +50,7 @@ export type Pick = readonly [product: string, values: readonly string[]]
 export type Line = readonly [MessageAuthor, string]
 
 export interface DemoRecipe {
-  kind: DemoStoreKind
+  kind: ProductDemoKind
   /** El rubro de sus productos (la plantilla de la ficha) y de su política de cambios. */
   industry: ProductIndustry
   returns: ReturnRubro

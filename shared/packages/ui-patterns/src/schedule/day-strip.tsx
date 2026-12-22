@@ -44,6 +44,8 @@ export interface ScheduleDayStripProps {
    * número exacto de cada día bajo la fecha, y «Feriado» si lo es.
    */
   loadDisplay?: "dots" | "count"
+  /** Con `count`: el día de feriado dice su nombre donde cabe; en el celular sigue «Feriado». */
+  holidayName?: boolean
   /** Lo que se cuenta, en singular y en plural, para el nombre de cada día: «cita», «citas» (predeterminado). */
   noun?: readonly [string, string]
   /** `compact` (predeterminado): las flechas angostas de la agenda. `touch`: de 44 px. */
@@ -62,6 +64,7 @@ export function ScheduleDayStrip({
   onNext,
   load,
   loadDisplay = "dots",
+  holidayName = false,
   noun = DEFAULT_NOUN,
   arrowSize = "compact",
   className,
@@ -79,6 +82,7 @@ export function ScheduleDayStrip({
           today={date === today}
           day={load?.(date)}
           loadDisplay={loadDisplay}
+          holidayName={holidayName}
           noun={noun}
           onChange={onChange}
         />
@@ -96,6 +100,7 @@ function DayButton({
   today,
   day,
   loadDisplay,
+  holidayName,
   noun,
   onChange,
 }: {
@@ -104,6 +109,7 @@ function DayButton({
   today: boolean
   day: ScheduleDayLoad | undefined
   loadDisplay: "dots" | "count"
+  holidayName: boolean
   noun: readonly [string, string]
   onChange: (date: string) => void
 }) {
@@ -169,7 +175,12 @@ function DayButton({
             chosen && !drop.over ? "text-primary-foreground/85" : "text-muted-foreground",
           )}
         >
-          {day?.holiday ? "Feriado" : day && day.count > 0 ? day.count : "·"}
+          {day?.holiday && holidayName ? (
+            <>
+              <span className="sm:hidden">Feriado</span>
+              <span className="max-sm:hidden">{day.holiday}</span>
+            </>
+          ) : day?.holiday ? "Feriado" : day && day.count > 0 ? day.count : "·"}
         </span>
       ) : dots > 0 ? (
         <span aria-hidden data-dots={dots} className="absolute bottom-[5px] flex gap-0.5">
