@@ -76,7 +76,7 @@ import {
   useNotClinic,
 } from "./chat-owner-drawer"
 import { useMarkCarga } from "./client-files-tab"
-import { keptReply, useKeepReply } from "./conversation-drafts"
+import { KeepReply, keptReply } from "./conversation-drafts"
 import { ConversationTop, type OpenPresentation } from "./conversation-top"
 import { invalidateArm } from "./hoy-links"
 import { settleConversation, unsettleConversation } from "./inbox-api"
@@ -292,8 +292,12 @@ function Conversation({
     onSettled: onChanged,
   })
   // Escribir a mano también es «Lo atiendo yo»: al enviar, el servidor pausa a Kairós aquí.
-  // Mientras Kairós la atiende no se escribe: primero se le pide, con «Lo atiendo yo».
-  const canWrite = chat.canReplyFreely && kairos?.kind !== "kairos"
+  // Mientras Kairós la atiende no se escribe: primero se le pide, con «Lo atiendo yo». Un mensaje
+  // que ya viene preparado (la propuesta) se envía igual, y se dice qué pasa con Kairós.
+  const kairosHasIt = kairos?.kind === "kairos" && !draft
+  const canWrite = chat.canReplyFreely && !kairosHasIt
+  // El mensaje preparado se guarda aparte: no tapa lo que estaba a medio escribir, ni al revés.
+  const keepId = draft ? `${chat.id}:${proposalId ?? "preparado"}` : chat.id
   // La propuesta va con la primera respuesta que sale; después, lo que se escriba ya no la lleva.
   const [proposal, setProposal] = useState(proposalId)
   const schema = z
@@ -312,7 +316,7 @@ function Conversation({
       if (problem) ctx.addIssue({ code: "custom", path: ["body"], message: problem })
     })
   const form = useAppForm({
-    defaultValues: keptReply(chat.id) ?? { body: draft, fileIds: [] as string[] },
+    defaultValues: keptReply(keepId) ?? { body: draft, fileIds: [] as string[] },
     validators: { onSubmit: schema },
     onSubmit: async ({ value, formApi }) => {
       const empty = { body: "", fileIds: [] as string[] }
@@ -364,7 +368,6 @@ function Conversation({
     },
   })
   const surface = useFormSurface(form)
-  useKeepReply(chat.id, form, draft)
   const retomar = useMutation({
     mutationFn: () => sendChatRetomar(chat.id),
     onSuccess: (sent) => announceSent(sent.status, channel),
@@ -411,6 +414,7 @@ function Conversation({
 
   const content = (
     <div className="flex flex-col gap-5">
+      <KeepReply id={keepId} form={form} start={draft} />
       <ConversationTop
         app={
           <ChatAppChange
@@ -481,7 +485,7 @@ function Conversation({
         </PageNotice>
       ) : null}
 
-      {kairos?.kind === "kairos" ? (
+      {kairosHasIt ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
           <p className="text-muted-foreground">La atiende Kairós.</p>
           <Button
@@ -502,6 +506,11 @@ function Conversation({
           Responder por {channel}
         </h3>
         <p className="text-sm text-muted-foreground">{freeWindowWords(chat)}</p>
+        {kairos?.kind === "kairos" ? (
+          <p className="text-sm text-muted-foreground">
+            La atiende Kairós. Al enviar, la atiendes tú y Kairós deja de responder.
+          </p>
+        ) : null}
         {chat.canReplyFreely ? (
           <>
             <form.AppField name="body">

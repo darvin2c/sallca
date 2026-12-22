@@ -345,8 +345,8 @@ function BookingForm({ booking, onClose }: { booking: Booking; onClose: () => vo
             <div>
               <Button
                 type="button"
-                variant="ghost"
-                size="sm"
+                variant="link"
+                className="h-auto p-0 max-md:min-h-11"
                 onClick={() => {
                   setSame(null)
                   form.setFieldValue("isNew", false)

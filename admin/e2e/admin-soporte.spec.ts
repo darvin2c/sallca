@@ -39,7 +39,7 @@ async function asAdminStaff(db: Db, userId: string) {
   })
 }
 
-/** Un caso abierto por la propietaria de la clínica, con su primera pregunta en el hilo. */
+/** Un caso abierto por la propietaria de la clínica: su pregunta encabeza la conversación. */
 async function openCase(db: Db, organizationId: string, userId: string, question: string) {
   const [row] = await db
     .insert(supportCase)
@@ -53,13 +53,6 @@ async function openCase(db: Db, organizationId: string, userId: string, question
       openedBy: userId,
     })
     .returning({ id: supportCase.id })
-  await db.insert(supportMessage).values({
-    caseId: row!.id,
-    organizationId,
-    authorKind: "cliente",
-    authorUserId: userId,
-    body: question,
-  })
   return row!.id
 }
 

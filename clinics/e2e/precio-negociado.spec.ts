@@ -77,9 +77,9 @@ test("precio negociado: vence, se marca en Hoy, se renueva en su ficha y se avis
   await (await waitingRow(page, org.name)).getByRole("button", { name: org.name }).click()
   const waiting = surface(page, org.name)
   await expect(waiting).toContainText("precio especial termina el")
-  await expect(waiting).toContainText("faltan 6 días")
+  await expect(waiting).toContainText("Después paga el precio de lista")
   await shot("inicio-vencen-pronto")
-  await waiting.getByText("Ver ficha", { exact: true }).last().click()
+  await waiting.getByRole("link", { name: "Ver ficha" }).click()
   // Su ficha, en Plan y pagos: el descuento con su vencimiento y lo que paga esta clínica.
   await expect(page.getByRole("heading", { name: org.name, level: 1 })).toBeVisible()
   await expect(page.getByRole("tab", { name: "Plan y pagos" })).toHaveAttribute("aria-selected", "true")

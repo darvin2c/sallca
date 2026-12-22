@@ -208,7 +208,7 @@ test("Canales: un WhatsApp sin cliente llega a la Bandeja, se liga y se responde
   await expect(page.getByRole("heading", { level: 1, name: "Bandeja" })).toBeVisible()
 
   // --- La Bandeja: las tres esperan, sin cliente; la de Rosa se abre con el teclado ---------
-  const rowOf = (text: string) => page.getByRole("listitem").filter({ hasText: text })
+  const rowOf = (text: string) => page.getByRole("listitem").filter({ hasText: text, has: page.getByRole("button") })
   const rosaRow = rowOf(hello)
   await expect(rosaRow).toContainText("WhatsApp · Todavía no es cliente")
   // Nombró odentIA: la fila dice la app (un solo número para todas).

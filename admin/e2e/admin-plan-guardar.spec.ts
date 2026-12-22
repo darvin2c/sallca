@@ -69,7 +69,7 @@ test("guardar un plan en la administración no recarga la página", async ({ own
     ;(window as { sinRecargar?: boolean }).sinRecargar = true
   })
   await page.locator("#plan-name").fill(`Guardado ${tag}`)
-  await page.getByRole("button", { name: "Guardar" }).click()
+  await page.getByRole("button", { name: "Guardar", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Editar plan" })).toHaveCount(0)
   await expect(list.getByRole("listitem").filter({ hasText: `Guardado ${tag}` })).toBeVisible()
   expect(await page.evaluate(() => (window as { sinRecargar?: boolean }).sinRecargar)).toBe(true)
@@ -79,6 +79,8 @@ test("guardar un plan en la administración no recarga la página", async ({ own
 
   // En el teléfono el mismo cajón es la hoja de abajo, una columna.
   await page.setViewportSize({ width: 390, height: 844 })
+  await gotoHydrated(page, hostUrl("admin", "/billing?ver=planes"))
+  await list.getByRole("listitem").filter({ hasText: `Guardado ${tag}` }).getByRole("button").click()
   await page.getByRole("button", { name: "Editar", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Editar plan" })).toBeVisible()
   await shot("cajon-telefono")

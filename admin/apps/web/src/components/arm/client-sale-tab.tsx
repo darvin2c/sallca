@@ -118,7 +118,6 @@ export function ClientSaleTab({ clientId, organizationId, product, isAdmin }: Cl
         />
         <PresentationsCard
           clientId={clientId}
-          selling={selling}
           onOpen={setOpen}
         />
         {isAdmin && clinical ? (
@@ -449,11 +448,9 @@ function OpportunityDrawer({
 
 function PresentationsCard({
   clientId,
-  selling,
   onOpen,
 }: {
   clientId: string
-  selling: boolean
   onOpen: (open: Open) => void
 }) {
   const open = useClientTasks(clientId, "abierta")
@@ -469,18 +466,6 @@ function PresentationsCard({
     <Card
       title="Presentaciones"
       id="venta-presentaciones"
-      action={
-        selling ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onOpen({ kind: "book" })}
-          >
-            Agendar
-          </Button>
-        ) : undefined
-      }
     >
       {open.isPending || done.isPending ? (
         <SkeletonRegion message="Cargando las presentaciones…" className="flex flex-col gap-2">

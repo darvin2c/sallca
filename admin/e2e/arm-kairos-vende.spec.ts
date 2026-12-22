@@ -319,8 +319,11 @@ Turnos de Kairós: ${JSON.stringify(turns)}`)
 
     // --- La presentación en la Venta: con quién, a qué hora y la sala -----------------------
     await page.goto(`${ADMIN}/clients/${clientId}?tab=venta`)
-    await expect(page.getByRole("link", { name: "Entrar a la sala" }).first()).toBeVisible()
     await expect(page.getByText(/Presenta .+ · .*con su sala/).first()).toBeVisible()
+    await page.getByRole("button", { name: "Ver", exact: true }).first().click()
+    await expect(
+      surface(page, clinic).getByRole("link", { name: "Entrar a la sala" }),
+    ).toHaveAttribute("href", room)
 
     // --- Soporte: no ve el interruptor, el servidor se lo niega, y no cambia lo de otro ----
     const support = await createOwner("soporte")

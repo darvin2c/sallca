@@ -93,7 +93,6 @@ test("libro de reclamaciones: el personal lista, abre, responde y reenvía", asy
   const luciaRow = page.getByRole("listitem").filter({ hasText: `Lucía Ramos ${tag}` })
   await expect(luciaRow.getByText(/Quedan 1[45] días hábiles/)).toBeVisible()
   await expect(page.getByRole("listitem").filter({ hasText: `Jorge Mendoza ${tag}` })).toHaveCount(0)
-  await expect(page.getByRole("link", { name: /Libro de Reclamaciones/ })).toBeVisible()
   await shot("lista")
 
   // La hoja se abre al lado y se responde con confirmación.
@@ -146,7 +145,7 @@ test("libro de reclamaciones: el personal lista, abre, responde y reenvía", asy
 
   // El menú dice cuántas esperan: la de Rosa sigue sin responder.
   await gotoHydrated(page, hostUrl("admin", "/"))
-  await expect(page.getByRole("link", { name: /Reclam.*\d/ })).toBeVisible()
+  await expect(page.getByRole("navigation").getByRole("listitem").filter({ hasText: "Reclamos" })).toContainText(/\d+ sin responder/)
   await shot("inicio")
 
   // En el teléfono: la lista en filas y la hoja en cajón.

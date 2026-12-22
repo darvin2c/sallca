@@ -2,7 +2,7 @@
  * Los clientes de un partner (ADR 0264): los que vende, los que están entrando y los que ya pagan,
  * con lo que gana por cada uno. Lo que anota el equipo no llega aquí: lo quita el servidor.
  */
-import { Button, buttonVariants } from "@shared/ui"
+import { Button, buttonVariants, cn } from "@shared/ui"
 import {
   DataTable,
   DetailDrawer,
@@ -304,7 +304,7 @@ function ClientView({
             <Link
               to="/support"
               search={{ clinica: row.organizationId }}
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              className={cn(buttonVariants({ variant: "link" }), "h-auto p-0 max-md:min-h-11")}
             >
               Ver sus casos en Soporte
             </Link>
@@ -394,7 +394,8 @@ function columnsOf(
             Agendar
           </Button>
         ),
-      meta: { view: { role: "actions" } },
+      // En el celular está al abrir el cliente: ahí no ocupa otra línea.
+      meta: { view: { tableOnly: true } },
     },
   ]
 }

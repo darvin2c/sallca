@@ -159,7 +159,7 @@ test("La app de la conversación: el anuncio se ata en la Bandeja, el botón de 
   expect(await chatOf(fromAd)).toMatchObject({ product: "medical", source: "anuncio" })
 
   // --- Cada fila dice su app; al abrirla, cómo se supo ---------------------------------------
-  const row = (text: string) => page.getByRole("listitem").filter({ hasText: text })
+  const row = (text: string) => page.getByRole("listitem").filter({ hasText: text, has: page.getByRole("button") })
   await expect(row(adText)).toContainText("latidIA")
   await expect(row(linkText).first()).toContainText("vistIA")
   await shot(page, "bandeja-apps-1366")

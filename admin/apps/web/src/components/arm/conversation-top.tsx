@@ -54,7 +54,12 @@ export function ConversationTop({
           </span>
         ) : null}
         {onWhose ? (
-          <Button size="sm" variant={client ? "ghost" : "outline"} className="max-sm:h-11" onClick={onWhose}>
+          <Button
+            size="sm"
+            variant={client ? "link" : "outline"}
+            className={client ? "h-auto p-0 max-sm:min-h-11" : "max-sm:h-11"}
+            onClick={onWhose}
+          >
             {client ? "Cambiar" : "¿De quién es?"}
           </Button>
         ) : null}

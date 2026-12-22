@@ -9,6 +9,7 @@ import {
   SubmitButton,
   submitForm,
   useAppForm,
+  useDraftSaved,
   useFormSubmit,
   useFormSubmitError,
 } from "@shared/ui-patterns"
@@ -55,6 +56,8 @@ export function CaseComposer({
   const [start] = useState(() => keptReply(draftKey)?.body ?? "")
   const [suggested, setSuggested] = useState<string | null>(null)
   const file = useRef<HTMLInputElement>(null)
+  // Queda guardado en la pestaña: pasar a otro caso no pregunta «¿Salir sin guardar?».
+  const saved = useDraftSaved()
   const form = useAppForm({
     defaultValues: { body: start },
     validators: { onSubmit: bodySchema(note ? "Escribe la nota" : "Escribe la respuesta") },
@@ -83,7 +86,10 @@ export function CaseComposer({
       <form.AppField
         name="body"
         listeners={{
-          onChange: ({ value }) => keepReply(draftKey, { body: value, fileIds: [] }, suggestion ?? ""),
+          onChange: ({ value }) => {
+            keepReply(draftKey, { body: value, fileIds: [] }, suggestion ?? "")
+            saved(true)
+          },
         }}
       >
         {(field) => (
@@ -164,6 +170,11 @@ export function AccessRequestDialog({
   onClose: () => void
   request: (input: { viewRole: string | null; minutes: number }) => Promise<unknown>
 }) {
+  // Lo elegido aquí es de la pregunta, no un borrador del caso: al cerrarla no queda nada por guardar.
+  const saved = useDraftSaved()
+  useEffect(() => {
+    if (!open) saved(true)
+  }, [open, saved])
   // Un segundo clic antes de que se pinte «Pidiendo…» no manda otro pedido.
   const sending = useRef(false)
   const form = useAppForm({

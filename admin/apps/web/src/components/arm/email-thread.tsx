@@ -33,7 +33,7 @@ import { MailAppMark } from "../product"
 import { clientFileHref, useMarkCarga } from "./client-files-tab"
 import { ClientSearch } from "./client-search"
 import { FormattedText } from "./formatted-body"
-import { keptReply, useKeepReply } from "./conversation-drafts"
+import { KeepReply, keptReply } from "./conversation-drafts"
 import { ConversationTop, type OpenPresentation } from "./conversation-top"
 import { invalidateArm } from "./hoy-links"
 import {
@@ -204,7 +204,6 @@ function Conversation({
   })
   // Desde el sí de Kairós el servidor señala el texto como `edited.body`.
   const surface = useFormSurface(form, { fieldMap: { "edited.body": "body" } })
-  useKeepReply(thread.threadKey, form, start)
   // Un borrador nuevo de Kairós entra solo si no se está escribiendo nada.
   useEffect(() => {
     if (!draft || draft.itemId === loadedDraft) return
@@ -264,6 +263,7 @@ function Conversation({
 
   const content = (
     <div className="flex flex-col gap-5">
+      <KeepReply id={thread.threadKey} form={form} start={start} />
       <ConversationTop
         app={<MailAppMark app={thread.client?.product ?? thread.product} />}
         client={thread.client}

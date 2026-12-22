@@ -293,7 +293,14 @@ function ComplaintsPage() {
               key={item.id}
               title={item.consumerName}
               line={`Hoja N.º ${item.number} · ${KIND_LABEL[item.kind] ?? item.kind} · ${formatDay(item.createdAt)}`}
-              side={<DeadlineBadge item={item} />}
+              // La respuesta que no le llegó a la persona importa más que el plazo ya cumplido.
+              side={
+                item.status === "respondido" && !item.responseEmailSent ? (
+                  <Badge variant="warning">Correo sin enviar</Badge>
+                ) : (
+                  <DeadlineBadge item={item} />
+                )
+              }
               selected={item.id === search.hoja}
               onOpen={() => open(item.id)}
             />

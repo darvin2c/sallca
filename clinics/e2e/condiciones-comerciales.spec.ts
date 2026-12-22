@@ -40,7 +40,7 @@ test("condiciones comerciales: se leen en frases, se cambian por grupo y quedan 
     await section.getByRole("button", { name: "Cambiar: Prueba y avisos del presupuesto" }).click()
     const warn = page.getByRole("textbox", { name: "Avisar al usar" })
     await warn.fill(String(before!.alarmPercent + 2))
-    await page.getByRole("button", { name: "Guardar" }).click()
+    await page.getByRole("button", { name: "Guardar", exact: true }).click()
     // Sigue abierto, con el error en el campo y el foco en él.
     await expect(warn).toBeVisible()
     await expect(warn).toHaveAttribute("aria-invalid", "true")
@@ -58,7 +58,7 @@ test("condiciones comerciales: se leen en frases, se cambian por grupo y quedan 
     await expect(page.getByText("Para las clínicas que entren desde ahora.")).toBeVisible()
     await page.getByRole("textbox", { name: "Por qué lo cambias (opcional)" }).fill("Prueba de e2e")
     await shot("cajon")
-    await page.getByRole("button", { name: "Guardar" }).click()
+    await page.getByRole("button", { name: "Guardar", exact: true }).click()
     await expect(page.getByText("Condiciones guardadas")).toBeVisible()
     await expect(section).toContainText("durante los primeros 18 meses de la clínica")
     await expect(section).toContainText("Último cambio:")

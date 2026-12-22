@@ -433,7 +433,8 @@ function columnsOf(
             Agendar
           </Button>
         ),
-      meta: { view: { role: "actions" } },
+      // En el celular está al abrir el cliente: ahí no ocupa otra línea.
+      meta: { view: { tableOnly: true } },
     },
   ]
 }
