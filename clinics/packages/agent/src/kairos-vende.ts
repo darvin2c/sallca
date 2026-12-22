@@ -206,6 +206,8 @@ export interface KairosSellerDeps {
   onUse: (u: KairosUse) => Promise<void> | void
   /** Solo las pruebas lo acortan. */
   timeoutMs?: number
+  /** Solo la medición: se le pidió reescribir sin lo que ya sabemos (`askedAgain`). */
+  onAskedAgain?: () => void
 }
 
 /* ---------- Las instrucciones ---------- */
@@ -407,6 +409,9 @@ interface TurnState {
   ended: Exclude<KairosSellResult, { kind: "respondio" }> | null
   /** Ya se le pidió una vez reescribir lo que no pasó la comprobación. */
   retried: boolean
+  /** Lo que podía salir pero volvía a preguntar algo que ya sabemos (`askedAgain`): sale si no lo reescribe bien. */
+  asking: { text: string; proposed: TurnState["proposed"] } | null
+  onAskedAgain: KairosSellerDeps["onAskedAgain"]
   /** Se corta al acabarse el tiempo: desde ahí no corre ninguna herramienta. */
   signal: AbortSignal
   /** Lo que consultó en el turno, en el orden en que lo hizo (`KAIROS_BASIS`). */
@@ -794,6 +799,45 @@ export function checkSellReply(
   return { ok: unsupported.length === 0, unsupported }
 }
 
+/** Una frase que pregunta o pide algo (sobre el texto de `plain`): decirlo no es preguntarlo. */
+const ASKS = /[?¿]|\b(?:comparte|confirma|pasa|da|di|indica|cuenta|escribe)(?:me|nos)\b|\bnecesito\b/u
+const CLINIC_NAME =
+  /como se llama (?:tu|su|la) (?:clinica|optica|consultorio|negocio)|(?<!\b(?:a|con el) )nombre de (?:tu|su|la) (?:clinica|optica|consultorio|negocio)|de que (?:clinica|optica|consultorio)\b[^.?!]{0,20}(?:eres|escribes)/u
+const THEIR_CONTACT = /(?<!\b(?:a|por|en|de|con) )tu (?:numero de )?(?:whatsapp|correo)\b/u
+
+/**
+ * Lo que vuelve a preguntar aunque ya está guardado. No es falso, solo molesta: por eso se reescribe
+ * una vez y no frena la respuesta. Va aquí y no en las instrucciones porque, dicho ahí, el modelo
+ * pasaba al equipo preguntas que ya sabía responder (medido con `eval:kairos-vende`, caso `fundadores`).
+ */
+export function askedAgain(
+  text: string,
+  known: Pick<KairosSellInput, "client" | "contact">,
+): Array<"clinica" | "contacto"> {
+  const asks = plain(text)
+    .split(/(?<=[.!?])\s+|\n+/)
+    .filter((sentence) => ASKS.test(sentence))
+  const out: Array<"clinica" | "contacto"> = []
+  if (known.client && asks.some((sentence) => CLINIC_NAME.test(sentence))) out.push("clinica")
+  if (
+    (known.contact?.hasPhone || known.contact?.hasEmail) &&
+    asks.some((sentence) => THEIR_CONTACT.test(sentence))
+  )
+    out.push("contacto")
+  return out
+}
+
+/** Lo que ya sabemos, en palabras, para que reescriba sin preguntarlo. */
+function knownWords(input: KairosSellInput, again: ReturnType<typeof askedAgain>): string {
+  const saved = [input.contact?.hasPhone && "su WhatsApp", input.contact?.hasEmail && "su correo"]
+  return [
+    again.includes("clinica") && `su clínica es «${input.client?.name}»`,
+    again.includes("contacto") && `ya tenemos ${saved.filter(Boolean).join(" y ")} para avisarle`,
+  ]
+    .filter(Boolean)
+    .join(" y ")
+}
+
 /** Una pregunta o una condición no da nada por hecho: «¿Te la agendo?», «si me confirmas, queda agendada». */
 const NOT_A_CLAIM = /[?¿]|(?<![\p{L}])(?:si|cuando|apenas|en cuanto|para que)(?![\p{L}])/u
 const DAY_WORD =
@@ -985,9 +1029,19 @@ function actedOf(input: KairosSellInput, state: TurnState): KairosSellResult | n
   return null
 }
 
-/** El aviso fijo, salvo que ya haya hecho algo en este turno: entonces, su confirmación. */
+/**
+ * El aviso fijo, salvo que ya haya hecho algo en este turno (su confirmación) o que lo que escribió
+ * solo tuviera una pregunta de más (`asking`). Esa respuesta no sale si después propuso otra hora:
+ * un «sí» agendaría una que la persona no vio.
+ */
 function failedTurn(input: KairosSellInput, state: TurnState, why: string): KairosSellResult {
-  return actedOf(input, state) ?? { kind: "fallo", text: KAIROS_SELL_FALLBACK, why }
+  const acted = actedOf(input, state)
+  if (acted) return acted
+  if (state.asking && state.asking.proposed === state.proposed) {
+    const { text } = state.asking
+    return { kind: "respondio", text, booked: null, basis: basisOf(state, text) }
+  }
+  return { kind: "fallo", text: KAIROS_SELL_FALLBACK, why }
 }
 
 function fixedOf(input: KairosSellInput, ended: Exclude<KairosSellResult, { kind: "respondio" }>) {
@@ -1055,8 +1109,19 @@ async function runTurn(
       const untrue = check.ok
         ? falseClaims(text, { ...state, presentation: input.presentation })
         : []
-      if (check.ok && untrue.length === 0)
-        return { kind: "respondio", text: out, booked: state.booked, basis: basisOf(state, out) }
+      if (check.ok && untrue.length === 0) {
+        const again = askedAgain(out, input)
+        if (again.length === 0 || state.asking || step === KAIROS_SELL_MAX_STEPS - 1)
+          return { kind: "respondio", text: out, booked: state.booked, basis: basisOf(state, out) }
+        state.asking = { text: out, proposed: state.proposed }
+        state.onAskedAgain?.()
+        messages.push(
+          new HumanMessage({
+            content: `Eso ya lo sabemos: ${knownWords(input, again)}. Escribe de nuevo la respuesta sin volver a preguntarlo, con el paso siguiente.`,
+          }),
+        )
+        continue
+      }
       const why = check.ok
         ? `La respuesta daba por hecho lo que no hizo (${untrue.join(", ")})`
         : `La respuesta traía lo que no se le dio (${check.unsupported.join("; ")})`.slice(0, 300)
@@ -1074,6 +1139,9 @@ async function runTurn(
     }
     for (const call of calls) {
       if (state.signal.aborted) return failedTurn(input, state, "El modelo tardó demasiado")
+      // Ya tenía una respuesta que podía salir: quitarle una pregunta no es motivo para pasarla.
+      if (state.asking && call.name === "pasar_al_equipo")
+        return failedTurn(input, state, "Al reescribir quiso pasarla al equipo")
       const content = await runTool(call.name, call.args, input, tools, state)
       messages.push(
         new ToolMessage({ content, tool_call_id: call.id ?? call.name, name: call.name }),
@@ -1123,6 +1191,8 @@ export function createKairosSeller(deps: KairosSellerDeps): KairosSeller {
         cancelled: null,
         ended: null,
         retried: false,
+        asking: null,
+        onAskedAgain: deps.onAskedAgain,
         signal: controller.signal,
         basis: [],
         product: input.product,
