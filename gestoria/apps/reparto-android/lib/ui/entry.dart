@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -553,72 +552,74 @@ class _Plain extends StatelessWidget {
       FullPage(side: 22, top: 24, children: [...children, const VersionLine()]);
 }
 
-class _Terms extends StatefulWidget {
+class _Terms extends StatelessWidget {
   const _Terms({required this.accepted, required this.onChanged});
   final bool accepted;
   final ValueChanged<bool> onChanged;
-  @override
-  State<_Terms> createState() => _TermsState();
-}
-
-class _TermsState extends State<_Terms> {
-  late final _open = [
-    for (final page in ['terminos', 'privacidad'])
-      TapGestureRecognizer()..onTap = () => unawaited(phone.openUrl('https://gestoria24.com/$page')),
-  ];
-
-  @override
-  void dispose() {
-    for (final one in _open) {
-      one.dispose();
-    }
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    final p = Palette.of(context), on = widget.accepted;
-    TextSpan link(String text, int which) => TextSpan(
-      text: text,
-      recognizer: _open[which],
-      style: const TextStyle(decoration: TextDecoration.underline),
-    );
-    return Row(
-      spacing: 12,
-      children: [
-        Press(
-          label: 'Acepto los términos de uso y la política de privacidad',
-          role: PressRole.checkbox,
-          on: on,
-          onTap: () => widget.onChanged(!on),
-          child: SizedBox.square(
-            dimension: 48,
-            child: Center(
-              child: Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: on ? p.chosen : null,
-                  border: Border.all(color: on ? p.chosenLine : p.muted, width: on ? 3 : 2),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: on ? Icon24(Glyph.ok, color: p.chosenLine) : null,
+    final p = Palette.of(context), on = accepted;
+    const said = 'Acepto los términos de uso y la política de privacidad';
+    // Leerlos va aparte, a un dedo: tocar la frase la marca.
+    Widget read(String text, String page) => Press(
+      label: 'Leer $text',
+      role: PressRole.link,
+      onTap: () => unawaited(phone.openUrl('https://gestoria24.com/$page')),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Align(
+          widthFactor: 1,
+          alignment: Alignment.centerLeft,
+          child: T(
+            '',
+            spans: [
+              TextSpan(
+                text: 'Leer $text',
+                style: const TextStyle(decoration: TextDecoration.underline),
               ),
-            ),
+            ],
+            size: 15,
           ),
         ),
-        Expanded(
-          child: T(
-            'Acepto los ',
-            size: 15,
-            height: 22,
-            spans: [
-              link('términos de uso', 0),
-              const TextSpan(text: ' y la '),
-              link('política de privacidad', 1),
-              const TextSpan(text: '.'),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Press(
+          label: said,
+          role: PressRole.checkbox,
+          on: on,
+          onTap: () => onChanged(!on),
+          child: Row(
+            spacing: 12,
+            children: [
+              SizedBox.square(
+                dimension: 48,
+                child: Center(
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: on ? p.chosen : null,
+                      border: Border.all(color: on ? p.chosenLine : p.muted, width: on ? 3 : 2),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: on ? Icon24(Glyph.ok, color: p.chosenLine) : null,
+                  ),
+                ),
+              ),
+              const Expanded(child: T('$said.', size: 15, height: 22)),
             ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 60),
+          child: Wrap(
+            spacing: 20,
+            children: [read('términos', 'terminos'), read('privacidad', 'privacidad')],
           ),
         ),
       ],
@@ -670,7 +671,7 @@ class _BoxesState extends State<_Boxes> {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: _node.hasFocus && n == digits.length.clamp(0, 5) ? p.chosenLine : p.track,
+                        color: _node.hasFocus && n == digits.length.clamp(0, 5) ? p.chosenLine : p.edge,
                         width: 2,
                       ),
                     ),

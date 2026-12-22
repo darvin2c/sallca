@@ -97,7 +97,7 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   orden a los 5 segundos (lo que dura «Deshacer») o al volver la señal, cada uno con su clave
   (`courier_action`): reenviarlo no lo repite. Lo que el servidor rechaza se dice y no se reintenta;
   si el servidor no puede, espera solo lo de ese pedido y a los 5 intentos lo dice.
-- Abre al instante (ADR 0253): quién entró y la lista del día quedan cifrados en el celular
+- Abre al instante (ADR 0253): quién entró, la lista del día y «Mi plata» quedan cifrados en el celular
   (`vault.dart`), atados a su cuenta, y se borran al cerrar sesión, al cambiar de cuenta y de día.
   Antes de pedir un permiso se comprueba la sesión (`requireCheck`), la ubicación usa solo la lista
   del servidor y toda consulta tiene límite de espera. La versión es mayor.menor.fix
@@ -114,7 +114,8 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   devolución es una parada más, con lo que recoge (foto y talla), lo que deja si es un cambio, la
   foto de cómo está y cómo está; la tienda lo revisa después. «No se entregó» (`markMissed`, con los
   motivos de Despachos): «No estaba» vuelve a salir mañana, «No quiso» y «No pagó» vuelven a la
-  tienda con él, y la pantalla dice el cargo del viaje que pone la regla de Cobros. Las reglas de la
+  tienda con él (en un recojo los motivos se dicen con sus palabras, `missedChoices`), lo anotado hoy
+  sigue en «Listo» aunque salga mañana, y la pantalla dice el cargo del viaje que pone la regla de Cobros. Las reglas de la
   base para las dos son `0113_reglas_recoger_y_no_entregado.sql`.
 - El vuelto (`doorCentsOf` y `changeOf`, la misma cuenta del pedido): la pantalla de cobro dice cuánto
   cobrar y parte de con cuánto dijo la clienta que paga; «Salí» avisa el sencillo que conviene llevar

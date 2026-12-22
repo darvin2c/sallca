@@ -366,34 +366,41 @@ class _WorkState extends State<Work> {
   void _showQr() => unawaited(Navigator.of(context).push(Push<void>((_) => MyCode(_home))));
 
   @override
-  Widget build(BuildContext context) => AskHost(
-    child: ListenableBuilder(
-      listenable: _home,
-      builder: (context, _) {
-        if (_home.me.profile == null) return ProfileEdit(_home, onSignOut: widget.onSignOut);
-        final tab = switch (_tab) {
-          0 => TodayTab(_home, onInstall: _install, onShowQr: _showQr),
-          1 => CashTab(_home),
-          _ => MeTab(_home, onInstall: _install, onSignOut: widget.onSignOut, onShowQr: _showQr),
-        };
-        return ColoredBox(
-          color: Palette.of(context).bg,
-          child: Column(
-            children: [
-              Expanded(
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeBottom: true,
-                  child: _tab == _from
-                      ? KeyedSubtree(key: ValueKey(_tab), child: tab)
-                      : RiseIn(key: ValueKey(_tab), from: Offset(_tab > _from ? 40 : -40, 0), child: tab),
+  Widget build(BuildContext context) => PopScope(
+    // «Atrás» en «Mi plata» o «Yo» vuelve a Hoy; en Hoy, la app queda al fondo.
+    canPop: _tab == 0,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped) _go(0);
+    },
+    child: AskHost(
+      child: ListenableBuilder(
+        listenable: _home,
+        builder: (context, _) {
+          if (_home.me.profile == null) return ProfileEdit(_home, onSignOut: widget.onSignOut);
+          final tab = switch (_tab) {
+            0 => TodayTab(_home, onInstall: _install, onShowQr: _showQr),
+            1 => CashTab(_home),
+            _ => MeTab(_home, onInstall: _install, onSignOut: widget.onSignOut, onShowQr: _showQr),
+          };
+          return ColoredBox(
+            color: Palette.of(context).bg,
+            child: Column(
+              children: [
+                Expanded(
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeBottom: true,
+                    child: _tab == _from
+                        ? KeyedSubtree(key: ValueKey(_tab), child: tab)
+                        : RiseIn(key: ValueKey(_tab), from: Offset(_tab > _from ? 40 : -40, 0), child: tab),
+                  ),
                 ),
-              ),
-              _Tabs(_tab, onTap: _go),
-            ],
-          ),
-        );
-      },
+                _Tabs(_tab, onTap: _go),
+              ],
+            ),
+          );
+        },
+      ),
     ),
   );
 }

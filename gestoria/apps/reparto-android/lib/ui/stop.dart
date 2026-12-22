@@ -240,8 +240,8 @@ class _ChatBar extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    T(o.customerName, weight: 500, lines: 1),
-                    if (sub.isNotEmpty) T(sub, size: 15, color: p.muted, lines: 1),
+                    T(o.customerName, weight: 500, lines: 1, grow: 1.3),
+                    if (sub.isNotEmpty) T(sub, size: 15, color: p.muted, lines: 1, grow: 1.3),
                   ],
                 ),
               ),
@@ -270,6 +270,7 @@ class _ShopLine extends StatelessWidget {
           child: T(
             '${stop.day.store.name} · ${stop.order.number}',
             size: 15,
+            grow: 1.3,
             color: Palette.of(context).muted,
           ),
         ),
@@ -820,6 +821,16 @@ class _DeliverState extends State<_Deliver> {
             ),
           ],
           if (isWalletWay(_way) && method != null) ...[
+            if (walletTarget(method) case final target?)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 2,
+                children: [
+                  T('${method.name} de $store', size: 15, color: p.muted),
+                  T(target, size: 22, weight: 500, height: 28),
+                  if (method.holder case final holder?) T('A nombre de $holder', size: 15, color: p.muted),
+                ],
+              ),
             Note(
               '$name ${_pays(method.name)} al número de $store. Tú no recibes esa plata: solo tomas la foto de su captura.',
               icon: Glyph.wallet,
@@ -1120,7 +1131,7 @@ class _NotDeliveredState extends State<_NotDelivered> {
         Missing(
           chosen == null
               ? 'Elige qué pasó.'
-              : 'Elegiste «${chosen.label.split(':').first}». ${away ? 'Vuelve a salir mañana.' : 'Lo traes de vuelta.'}',
+              : 'Elegiste «${chosen.label.split(':').first}». ${missedNext(o, away: away).short}',
           ready: chosen != null,
         ),
         Button(
@@ -1132,7 +1143,7 @@ class _NotDeliveredState extends State<_NotDelivered> {
             data: {'motive': _motive, if (_note.trim().isNotEmpty) 'note': _note.trim()},
             label: pickup ? 'No recogió lo de $name' : 'No entregó el pedido de $name',
             text: away
-                ? 'Listo: $name no estaba. Vuelve a salir mañana.'
+                ? 'Listo: $name no estaba. ${missedNext(o, away: true).short}'
                 : pickup
                 ? 'Listo: no se recogió lo de $name.'
                 : 'Listo: el pedido de $name vuelve a la tienda contigo.',
@@ -1156,12 +1167,7 @@ class _NotDeliveredState extends State<_NotDelivered> {
             spacing: 6,
             children: [
               const Heading('Qué pasa'),
-              T(
-                away
-                    ? 'Vuelve contigo y sale mañana. Sofi le avisa a $name.'
-                    : 'Lo traes de vuelta a la tienda. Sofi le pregunta a $name si lo quiere otro día.',
-                size: 15,
-              ),
+              T(missedNext(o, away: away).long, size: 15),
               if (trip != null)
                 T(
                   trip > 0

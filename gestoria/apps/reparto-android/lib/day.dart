@@ -204,7 +204,7 @@ String leaveLabel(int n, {required bool onStreet}) => onStreet ? 'Por salir · $
 /// «Rocío P. · entregado»: una parada ya hecha.
 String doneTitle(Order order) {
   final word = order.isBack
-      ? 'no se entregó'
+      ? (order.toPick ? 'no se recogió' : 'no se entregó')
       : order.byAgency
       ? 'en la agencia'
       : order.pickup != null
@@ -232,7 +232,16 @@ const _queued = 'Guardado en el celular: se envía solo';
 /// Lo que dice debajo una parada ya hecha: la hora, o que está guardada y se envía sola.
 String doneText(Order order) {
   if (order.step == 'at_store') return 'Ya está en la tienda';
-  if (order.isBack) return order.missed?.reason ?? 'Vuelve a la tienda';
+  if (order.isBack) {
+    final reason = order.missed?.reason;
+    // La tienda guarda un solo motivo; en un recojo se dice con sus palabras.
+    if (order.toPick) {
+      for (final c in missedChoices(order)) {
+        if (c.value == 'no_quiso' && reason == _refused.label) return c.label;
+      }
+    }
+    return reason ?? 'Vuelve a la tienda';
+  }
   if (order.byAgency) return order.tracking != null ? 'N.º ${order.tracking}' : _queued;
   return order.doneAt != null ? clockText(order.doneAt!) : _queued;
 }
@@ -251,7 +260,7 @@ enum StopAction { deliver, pickup, agency }
   return (
     action: StopAction.deliver,
     label: order.isWaiting
-        ? 'Cobrar y entregar'
+        ? 'Ver si ya confirmó'
         : order.isPaid
         ? 'Entregar'
         : 'Cobrar ${money(chargeCents(order), currency)}',
@@ -406,10 +415,49 @@ String? agencyMissing(String tracking, String? photo) {
   return photo != null ? null : 'Toma la foto del comprobante.';
 }
 
-/// «No pagó» solo si había algo que cobrar en la puerta.
+final _refused = missedReasons.firstWhere((c) => c.value == 'no_quiso');
+
+/// «No pagó» solo si había algo que cobrar en la puerta; en un recojo no recibe: entrega o cambia.
 List<Choice> missedChoices(Order order) => [
-  ...missedReasons.where((c) => c.value != 'no_pago' || order.doorCents > 0),
+  for (final c in missedReasons)
+    if (c.value != 'no_pago' || order.doorCents > 0)
+      if (c.value == 'no_quiso' && order.toPick)
+        (
+          value: c.value,
+          label: order.pickup!.kind == 'return' ? 'No quiso entregarlo' : 'No quiso hacer el cambio',
+        )
+      else
+        c,
 ];
+
+/// Lo que pasa después de «No se entregó»: junto al botón y, más largo, en la pantalla.
+({String short, String long}) missedNext(Order order, {required bool away}) {
+  final name = firstName(order.customerName);
+  if (!order.toPick) {
+    return away
+        ? (short: 'Vuelve a salir mañana.', long: 'Vuelve contigo y sale mañana. Sofi le avisa a $name.')
+        : (
+            short: 'Lo traes de vuelta.',
+            long: 'Lo traes de vuelta a la tienda. Sofi le pregunta a $name si lo quiere otro día.',
+          );
+  }
+  final carried = order.pickup!.kind == 'return' ? '' : 'Lo que le llevabas vuelve contigo a la tienda. ';
+  return away
+      ? (short: 'Pasas otra vez mañana.', long: '${carried}Pasas otra vez mañana. Sofi le avisa a $name.')
+      : (
+          short: carried.isEmpty ? 'No recoges nada.' : 'Lo traes de vuelta.',
+          long:
+              '${carried.isEmpty ? 'No recoges nada. ' : carried}Sofi le pregunta a $name si pasas otro día.',
+        );
+}
+
+/// A dónde se le paga a la tienda con una billetera: «987 654 321»; null si no lo dijo.
+String? walletTarget(DoorMethod method) {
+  final phone = method.phone;
+  if (phone == null) return method.alias;
+  final peru = RegExp(r'^\+51(\d{3})(\d{3})(\d{3})$').firstMatch(phone);
+  return peru == null ? phone : '${peru[1]} ${peru[2]} ${peru[3]}';
+}
 
 /// El código del link (ISO/IEC 18004), con la corrección media.
 QrImage qrOf(String text) =>

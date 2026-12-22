@@ -49,7 +49,7 @@ import { COPY_TYPE } from "./images.js"
 import { courierPhotoFolder, orderPhotoFolder, photoFile } from "./keys.js"
 import { copyKey, MediaOff, storePhoto } from "./media.js"
 import { changeOf, doorCentsOf } from "./on-delivery.js"
-import { stepSql } from "./order-steps.js"
+import { backSql, stepSql } from "./order-steps.js"
 import {
   addReceipt,
   firstPhotosIn,
@@ -783,11 +783,42 @@ export async function courierDayIn(
       deliveryListCents: saleOrder.deliveryListCents,
       exchangeOfId: saleOrder.exchangeOfId,
       step: sql<CourierStep>`${stepSql("sale_order", today)}`,
+      back: sql<"returning" | "at_store" | null>`${backSql("sale_order")}`,
     })
     .from(saleOrder)
     .where(eq(saleOrder.storeId, storeId))
     .orderBy(sql`${saleOrder.slotStart} asc nulls last`, asc(saleOrder.number))
-  const ofToday = rows.filter((row) => row.day === null || row.day <= today)
+  // Lo que hoy anotó como «No estaba» ya pasó a otro día, pero sigue en su lista de hoy como hecho,
+  // mientras no se lo den otra vez. Por agencia no hay «No se entregó».
+  const later = rows
+    .filter(
+      (row) =>
+        row.day !== null &&
+        row.day > today &&
+        row.type !== "ParcelService" &&
+        (row.step === "not_delivered" || row.step === "to_pick_up"),
+    )
+    .map((row) => row.id)
+  const missedToday = new Set(
+    later.length
+      ? (
+          await tx
+            .selectDistinct({ orderId: orderEvent.orderId })
+            .from(orderEvent)
+            .where(
+              and(
+                inArray(orderEvent.orderId, later),
+                eq(orderEvent.action, "not_delivered"),
+                eq(orderEvent.actorUserId, person.userId),
+                gte(orderEvent.createdAt, startOfDay(timeZone, today)),
+              ),
+            )
+        ).map((e) => e.orderId)
+      : [],
+  )
+  const ofToday = rows.filter(
+    (row) => row.day === null || row.day <= today || missedToday.has(row.id),
+  )
   const todayIds = ofToday.map((row) => row.id)
   const [lines, balances, events, payments, methods, link, cases, backLines, missedEvents] =
     await Promise.all([
@@ -845,6 +876,9 @@ export async function courierDayIn(
           kind: storePaymentMethod.kind,
           typeCode: storePaymentMethod.typeCode,
           collection: storePaymentMethod.collection,
+          phone: storePaymentMethod.phone,
+          alias: storePaymentMethod.alias,
+          holder: storePaymentMethod.holder,
         })
         .from(storePaymentMethod)
         .where(and(eq(storePaymentMethod.storeId, storeId), eq(storePaymentMethod.isActive, true)))
@@ -974,7 +1008,12 @@ export async function courierDayIn(
               /^entre (.+) y (.+)$/,
               "$1 a $2",
             ),
-      step: row.step,
+      // El viaje de una devolución sigue «Por recoger» en la tienda; para él, ya fue y no se pudo.
+      step: missedToday.has(row.id)
+        ? "returning"
+        : row.step === "to_pick_up"
+          ? (row.back ?? row.step)
+          : row.step,
       atDoor: row.collection === "on_delivery" && !byAgency,
       totalCents: row.totalCents,
       doorCents: door,
@@ -1010,7 +1049,10 @@ export async function courierDayIn(
     today,
     methods: methods.flatMap((m) => {
       const kind = doorKindOf(m)
-      return kind ? [{ id: m.id, name: m.name, kind }] : []
+      if (!kind) return []
+      const { phone, alias, holder } =
+        kind === "yape" ? m : { phone: null, alias: null, holder: null }
+      return [{ id: m.id, name: m.name, kind, phone, alias, holder }]
     }),
     shippedAt: shipped.at(-1)?.at.toISOString() ?? null,
     orders,

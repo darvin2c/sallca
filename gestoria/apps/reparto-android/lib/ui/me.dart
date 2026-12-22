@@ -115,7 +115,10 @@ class MeTab extends StatelessWidget {
                                     const Tag('Eres de su equipo')
                                   else
                                     ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 180),
+                                      // Con letra grande se encoge el botón, no el nombre de la tienda.
+                                      constraints: BoxConstraints(
+                                        maxWidth: MediaQuery.textScalerOf(context).scale(1) > 1.5 ? 124 : 180,
+                                      ),
                                       child: Button(
                                         'Salir de la tienda',
                                         kind: Kind.soft,

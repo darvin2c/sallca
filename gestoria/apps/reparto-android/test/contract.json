@@ -56,22 +56,34 @@
           {
             "id": "m1",
             "name": "Efectivo",
-            "kind": "cash"
+            "kind": "cash",
+            "phone": null,
+            "alias": null,
+            "holder": null
           },
           {
             "id": "m2",
             "name": "POS",
-            "kind": "pos"
+            "kind": "pos",
+            "phone": null,
+            "alias": null,
+            "holder": null
           },
           {
             "id": "m3",
             "name": "Yape",
-            "kind": "yape"
+            "kind": "yape",
+            "phone": "+51900000001",
+            "alias": null,
+            "holder": "Rosa Paredes"
           },
           {
             "id": "m4",
             "name": "Plin",
-            "kind": "plin"
+            "kind": "plin",
+            "phone": null,
+            "alias": "rosa.pe",
+            "holder": "Rosa Paredes"
           }
         ],
         "shippedAt": null,

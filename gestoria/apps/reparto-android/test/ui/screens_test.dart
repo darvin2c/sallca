@@ -33,6 +33,24 @@ void main() {
     await r.tap('Mi plata');
     says('Entrega a Calzados Rosa');
   });
+  ride('plata-sin-senal', '', (r) async {
+    await r.tap('Mi plata');
+    says('Entrega a Calzados Rosa');
+    await r.tap('Hoy');
+    r.shop.down = true;
+    await r.tap('Mi plata');
+    // Lo último que dijo el servidor sigue a la vista, con su hora.
+    says('Entrega a Calzados Rosa');
+    says('estas cifras son de la');
+  });
+  ride('atras', '', (r) async {
+    await r.tap('Yo');
+    says('Editar mi perfil');
+    await r.tester.binding.handlePopRoute();
+    await r.settle();
+    // Vuelve a Hoy, sin salir de la app.
+    await r.until(charge);
+  });
   ride('yo', '', (r) async {
     await r.tap('Yo');
     says('Editar mi perfil');
@@ -46,6 +64,8 @@ void main() {
     await r.tap(charge);
     await r.tap('Yape');
     says('yapea');
+    says('900 000 001');
+    says('A nombre de Rosa Paredes');
   });
   ride('tarjeta', '', (r) async {
     await r.tap(charge);
@@ -53,7 +73,7 @@ void main() {
     says('Pasa la tarjeta');
   });
   ride('espera', 'espera', (r) async {
-    await r.tap(charge);
+    await r.tap('Ver si ya confirmó');
     says('Esperando a');
   });
   ride('varios', 'varios', (r) async {
@@ -105,6 +125,19 @@ void main() {
   ride('recoger-cambio', 'recoger', (r) async {
     await r.tap('Recoger el cambio');
     says('Me quedó grande');
+  });
+  ride('no-recogio', 'recoger', (r) async {
+    await r.tap('Recoger el cambio');
+    await r.tap('No se pudo recoger');
+    await r.tap('No quiso hacer el cambio');
+    says('Lo que le llevabas vuelve contigo');
+  });
+  ride('registro', 'entrar', (r) async {
+    await r.tap('Registrarme como repartidor');
+    final read = await r.until('Leer términos');
+    expect(r.tester.getSize(read.first).height, greaterThanOrEqualTo(48));
+    await r.tap('Leer privacidad');
+    expect(r.phone_.opened, ['https://gestoria24.com/privacidad']);
   });
   ride('qr', '', (r) async {
     await r.tap('Yo');

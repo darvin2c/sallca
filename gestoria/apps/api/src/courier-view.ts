@@ -63,6 +63,10 @@ export interface DoorMethod {
   id: string
   name: string
   kind: DoorKind
+  /** A dónde le pagan a la tienda y a nombre de quién: solo en una billetera. */
+  phone: string | null
+  alias: string | null
+  holder: string | null
 }
 
 export interface CourierLine {

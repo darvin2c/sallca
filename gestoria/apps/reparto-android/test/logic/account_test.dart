@@ -219,8 +219,10 @@ void main() {
 
     test('al cerrar sesión no queda nada y lo que llegue tarde no se escribe', () async {
       await rememberIdentity('kevin', me);
+      await rememberMoney('kevin', const [], noon);
       await wipeVault();
       await rememberDays('kevin', days, noon);
+      await rememberMoney('kevin', const [], noon);
       expect((files().length, fake.saved.length), (0, 0));
     });
   });
