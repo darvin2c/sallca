@@ -369,8 +369,9 @@ export function AgendaPage() {
                   <ScheduleAgendaList
                     items={d.items}
                     timeZone={timeZone}
-                    // Sin «ahora» la lista se lee completa y no aparece el grupo «En la clínica», que
-                    // es de las clínicas (la lista común no deja cambiarle el texto).
+                    // Solo hoy se separa a quien ya llegó, lo que viene y lo que pasó.
+                    now={d.date === today ? now.toISOString() : undefined}
+                    hereLabel="En el local"
                     onOpen={(entry) => openAppointment(entry.id)}
                     primaryAction={({ entry }) => {
                       const a = byId.get(entry.id)
@@ -536,6 +537,7 @@ export function AgendaPage() {
           value={day}
           today={today}
           loadDisplay="count"
+          holidayName
           onChange={goTo}
           onPrevious={() => goTo(addDays(day, -7))}
           onNext={() => goTo(addDays(day, 7))}

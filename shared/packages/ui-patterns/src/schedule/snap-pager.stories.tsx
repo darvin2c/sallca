@@ -40,6 +40,27 @@ function Dia({ date }: { date: string }) {
   )
 }
 
+/** Lo que cambia quien no es una clínica: el feriado con su nombre (en el celular, «Feriado»). */
+export const FeriadoConNombre: Story = {
+  render: () => (
+    <div className="p-4">
+      <ScheduleDayStrip
+        dates={week(mondayOf(TODAY))}
+        value={TODAY}
+        today={TODAY}
+        onChange={() => {}}
+        loadDisplay="count"
+        holidayName
+        load={(date) =>
+          date === addDays(mondayOf(TODAY), 4)
+            ? { count: 0, holiday: "Aniversario del salón" }
+            : { count: 3 }
+        }
+      />
+    </div>
+  ),
+}
+
 export const SemanaYDia: Story = {
   render: () => {
     const [day, setDay] = useState(TODAY)

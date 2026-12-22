@@ -198,8 +198,7 @@ function StoreStrip({ store }: { store: MyStore }) {
     notices.push({
       id: "tienda-demo",
       tone: "aviso",
-      message:
-        "Tienda de demo: sus clientas, pedidos y conversaciones son de ejemplo, y no se cobra nada.",
+      message: `Tienda de demo: sus clientas, ${store.sells === "services" ? "ventas" : "pedidos"} y conversaciones son de ejemplo, y no se cobra nada.`,
       short: "Tienda de demo",
     })
   if (watching)

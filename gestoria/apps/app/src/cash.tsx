@@ -15,6 +15,7 @@ import { type ReactNode, useId, useState } from "react"
 import { z } from "zod"
 import { MoneyInput } from "./fields"
 import { api } from "./lib/api"
+import { isServices } from "./lib/appointments"
 import { CASH_KEY, type CashBox, fromWhom } from "./lib/cash"
 import { DISPATCH_KEY } from "./lib/dispatch"
 import { firstName, HOME_KEY } from "./lib/home"
@@ -126,16 +127,18 @@ function CashView() {
                 <p className="text-sm text-muted-foreground">Todavía no se confirmó ningún pago.</p>
               )}
             </Card>
-            <Card title="Falta cobrar en las entregas del día">
-              <p className="text-2xl font-semibold tabular-nums">{money(data.due.cents, cur)}</p>
-              <p className="text-sm text-muted-foreground">
-                {data.due.orders === 0
-                  ? "Nada: lo que sale está pagado."
-                  : data.due.orders === 1
-                    ? "En 1 entrega, la misma cifra que dice «Cobrar» en Entregas."
-                    : `En ${data.due.orders} entregas, la misma cifra que dice «Cobrar» en Entregas.`}
-              </p>
-            </Card>
+            {isServices(store) ? null : (
+              <Card title="Falta cobrar en las entregas del día">
+                <p className="text-2xl font-semibold tabular-nums">{money(data.due.cents, cur)}</p>
+                <p className="text-sm text-muted-foreground">
+                  {data.due.orders === 0
+                    ? "Nada: lo que sale está pagado."
+                    : data.due.orders === 1
+                      ? "En 1 entrega, la misma cifra que dice «Cobrar» en Entregas."
+                      : `En ${data.due.orders} entregas, la misma cifra que dice «Cobrar» en Entregas.`}
+                </p>
+              </Card>
+            )}
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <section className="flex flex-col gap-2" aria-labelledby="por-recibir">

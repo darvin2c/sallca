@@ -43,9 +43,9 @@ export type AccountCopyState = (typeof ACCOUNT_COPY_STATES)[number]
 
 /**
  * Los tipos de tienda de demo que gestorIA sabe armar (los `DEMO_STORE_KINDS` del acuerdo):
- * zapatería, ropa y belleza y cuidado personal.
+ * zapatería, ropa, belleza y cuidado personal, y un salón (vende servicios).
  */
-export const DEMO_STORE_KINDS = ["footwear", "clothing", "beauty"] as const
+export const DEMO_STORE_KINDS = ["footwear", "clothing", "beauty", "salon"] as const
 export type DemoStoreKind = (typeof DEMO_STORE_KINDS)[number]
 
 const inList = (column: string, values: readonly string[]) =>

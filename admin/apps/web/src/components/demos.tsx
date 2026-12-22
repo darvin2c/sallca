@@ -135,17 +135,26 @@ const GESTORIA_STEPS: Array<{ key: string; title: string; detail: (demo: DemoIte
   {
     key: "store",
     title: "La tienda y su equipo",
-    detail: () => "Su nombre, su marca, cómo cobra y cómo entrega",
+    detail: (demo) =>
+      demo.kind === "salon"
+        ? "Su nombre, quienes atienden, su horario y cómo cobra"
+        : "Su nombre, su marca, cómo cobra y cómo entrega",
   },
   {
     key: "catalog",
     title: "El catálogo",
-    detail: () => "Productos con sus variantes, precios, stock y fotos",
+    detail: (demo) =>
+      demo.kind === "salon"
+        ? "Servicios con su precio, su duración, quién los hace y fotos"
+        : "Productos con sus variantes, precios, stock y fotos",
   },
   {
     key: "orders",
     title: "Clientas y pedidos",
-    detail: () => "Pedidos en cada estado, con sus pagos y entregas",
+    detail: (demo) =>
+      demo.kind === "salon"
+        ? "Las citas de hoy y de la semana, con sus pagos"
+        : "Pedidos en cada estado, con sus pagos y entregas",
   },
   {
     key: "sofi",

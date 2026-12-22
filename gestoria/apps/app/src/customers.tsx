@@ -193,7 +193,7 @@ export function CustomersIndex() {
         meta: { view: { role: "title" } },
         cell: ({ row }) => {
           const c = row.original
-          const owes = owedText(c, store.currency, isServices(store))
+          const owes = owedText(c, store.currency, services)
           const line = lineOf(c)
           return (
             <span className="flex min-w-0 items-center gap-3">
@@ -326,8 +326,8 @@ export function CustomersIndex() {
         subtitle={
           facets ? (
             <FromArgos className="text-sm">
-              {plural(total, "clienta", "clientas")} · Argos las perfila solo, con sus chats y sus
-              pedidos pagados
+              {plural(total, "clienta", "clientas")} · Argos las perfila solo, con sus chats y
+              {services ? " sus ventas pagadas" : " sus pedidos pagados"}
             </FromArgos>
           ) : (
             "Cada clienta con sus compras, llegue por donde llegue."

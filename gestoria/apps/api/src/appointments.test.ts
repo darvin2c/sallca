@@ -8,6 +8,7 @@
 import { randomUUID } from "node:crypto"
 import {
   appointment,
+  conversation,
   saleOrder,
   store,
   storeAgent,
@@ -263,6 +264,11 @@ describe("vender un servicio de punta a punta", () => {
     })
     const again = await call("lucia", "POST", `${base}/appointments/${appointmentId}/attended`, {})
     expect(again.status).toBe(409)
+    // Reportes la cuenta como atendida: un servicio no mueve stock.
+    const report = await call("rosa", "GET", `${base}/reports`)
+    expect((report.json.report ?? report.json).products).toContainEqual(
+      expect.objectContaining({ productId: ids.corte, sold: 1 }),
+    )
     const events = await call("lucia", "GET", `${base}/orders/${orderId}`)
     const steps = (events.json.order.events as Json[])
       .filter((e) => e.action === "appointment")
@@ -403,6 +409,28 @@ describe("dos citas de la misma persona no se cruzan", () => {
     })
     expect(over.status).toBe(409)
     expect(over.json.error.message).toContain("ya tiene una cita")
+  })
+
+  it("agendada desde un chat sin decir el canal, la venta viene por el de ese chat", async () => {
+    const [chat] = await db.ownerDb
+      .insert(conversation)
+      .values({ storeId, channel: "whatsapp", customerName: "Gina", createdBy: "canal" })
+      .returning({ id: conversation.id })
+    const ok = await call("lucia", "POST", `${base}/appointments`, {
+      productId: ids.corte,
+      startsAt: `${nextDay}T21:00:00.000Z`,
+      staffUserId: "u-rosa",
+      outsideHours: true,
+      customerName: "Gina",
+      conversationId: chat!.id,
+      paymentMethodId: ids.efectivo,
+    })
+    expect(ok.status, JSON.stringify(ok.json)).toBe(201)
+    const [sale] = await db.ownerDb
+      .select({ channel: saleOrder.channel })
+      .from(saleOrder)
+      .where(eq(saleOrder.conversationId, chat!.id))
+    expect(sale?.channel).toBe("whatsapp")
   })
 })
 

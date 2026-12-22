@@ -80,6 +80,11 @@ const GESTORIA_DEMO_KINDS: Record<
     hint: "Labiales, correctores, cremas y sérum, con tonos o presentaciones; sin tallas",
     names: ["Belleza Andina", "Glow Perú", "Bella Piel"],
   },
+  salon: {
+    name: "Salón de belleza (servicios)",
+    hint: "Corte, tinte, manicure y barba, con agenda, dos personas que atienden y citas de la semana",
+    names: ["Salón Aura", "Studio Camila", "Salón Miraflores"],
+  },
 }
 
 /** Lo que se elige al crear una demo: tipos por producto, tamaños, meses, países y quién presenta. */

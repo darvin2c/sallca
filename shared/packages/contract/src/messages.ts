@@ -289,11 +289,12 @@ export const teamChangedEvent = z.object({
 })
 
 /**
- * Los tipos de tienda de demo que sabe armar la app (gestorIA): zapatería, ropa (tallas y colores)
- * y belleza y cuidado personal (tonos o presentaciones, sin tallas). Las palabras las pone quien
+ * Los tipos de tienda de demo que sabe armar la app (gestorIA): zapatería, ropa (tallas y colores),
+ * belleza y cuidado personal (tonos o presentaciones, sin tallas) y un salón, que vende servicios
+ * con su agenda. Las palabras las pone quien
  * los muestra.
  */
-export const DEMO_STORE_KINDS = ["footwear", "clothing", "beauty"] as const
+export const DEMO_STORE_KINDS = ["footwear", "clothing", "beauty", "salon"] as const
 export type DemoStoreKind = (typeof DEMO_STORE_KINDS)[number]
 
 /** Cómo va el armado de una demo: armándose, lista o no se pudo. */

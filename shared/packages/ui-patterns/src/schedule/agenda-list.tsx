@@ -49,6 +49,8 @@ export interface ScheduleAgendaListProps {
   menuItems?: (item: ScheduleAgendaItem) => RowActionItem[]
   onOpen?: (entry: ScheduleEntry) => void
   emptyLabel?: string
+  /** Cómo se llama el grupo de quien ya llegó: «En la clínica» (predeterminado). */
+  hereLabel?: string
   className?: string
 }
 
@@ -268,6 +270,7 @@ export function ScheduleAgendaList({
   menuItems,
   onOpen,
   emptyLabel = "No hay citas este día.",
+  hereLabel = "En la clínica",
   className,
 }: ScheduleAgendaListProps) {
   const [showPast, setShowPast] = React.useState(false)
@@ -359,10 +362,10 @@ export function ScheduleAgendaList({
     <div ref={rootRef as React.RefObject<HTMLDivElement>} className={cn("flex flex-col gap-2", className)}>
       {current.length > 0 ? (
         <>
-          <h3 className="px-1 pt-1 text-sm font-bold text-muted-foreground">
-            En la clínica · {current.length}
-          </h3>
-          <ul aria-label="En la clínica" className="flex flex-col gap-2">
+          <h2 className="px-1 pt-1 text-sm font-bold text-muted-foreground">
+            {hereLabel} · {current.length}
+          </h2>
+          <ul aria-label={hereLabel} className="flex flex-col gap-2">
             {current.map(row)}
           </ul>
         </>

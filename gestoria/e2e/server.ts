@@ -661,8 +661,8 @@ const account = createServer(async (request, response) => {
   }
   // Las tiendas de demo que pide la administración (ADR 0254). `POST /__demo/pedir` manda el
   // pedido `demo.build` firmado, como lo manda ella, con quien presenta; `POST /__demo/armar` corre
-  // una vuelta del trabajo que la arma (el servidor del recorrido no lo corre solo, sin buckets:
-  // las fotos se quedan en la base); `POST /__demo/borrar` manda `demo.delete`.
+  // una vuelta del trabajo que la arma (el servidor del recorrido no lo corre solo), con sus
+  // buckets, como en producción; `POST /__demo/borrar` manda `demo.delete`.
   if (request.method === "POST" && url.pathname === "/__demo/pedir") {
     const body = (await readBody(request)) as { kind?: string; name?: string; presenter?: Who }
     const presenter = PEOPLE[body.presenter ?? "nora"]
@@ -673,7 +673,7 @@ const account = createServer(async (request, response) => {
       data: {
         account: storeId,
         name: body.name ?? "Brillo de demo",
-        kind: (body.kind ?? "beauty") as "footwear" | "clothing" | "beauty",
+        kind: (body.kind ?? "beauty") as "footwear" | "clothing" | "beauty" | "salon",
         currency: "PEN",
         country: "PE",
         presenter: { userId: presenter.id, name: presenter.name, email: presenter.email },
@@ -682,7 +682,7 @@ const account = createServer(async (request, response) => {
     return json(200, { storeId })
   }
   if (request.method === "POST" && url.pathname === "/__demo/armar")
-    return json(200, await runDemoBuilds(db.ownerDb, { files: null }))
+    return json(200, await runDemoBuilds(db.ownerDb, { files: { store: storage, attachments } }))
   if (request.method === "POST" && url.pathname === "/__demo/borrar") {
     const body = (await readBody(request)) as { storeId?: string }
     await ask({ type: "demo.delete", timestamp: now(), data: { account: String(body.storeId) } })
