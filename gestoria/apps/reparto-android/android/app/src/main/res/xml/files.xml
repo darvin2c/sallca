@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo único que otra app (el instalador) puede leer: la actualización ya comprobada. -->
+<paths>
+    <cache-path name="update" path="update/" />
+</paths>
