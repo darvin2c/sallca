@@ -201,9 +201,13 @@ describe("Kairós vende: la comprobación antes de enviar", () => {
 
   it("si la vuelve a preguntar, sale igual: no deja a la persona sin respuesta", async () => {
     const again = "¿Cómo se llama tu clínica?"
-    const { model } = scripted([{ text: again }, { text: again }])
-    const result = await seller(model).seller.answer(input(), tools().tools)
-    expect(result).toMatchObject({ kind: "respondio", text: again })
+    // Insiste, no escribe nada o inventa una hora dos veces: sale lo primero, que era cierto.
+    const invented = { text: "Te espero el martes 17 de noviembre a las 16:00." }
+    for (const next of [[{ text: again }], [{ text: "" }], [invented, invented]]) {
+      const { model } = scripted([{ text: again }, ...next])
+      const result = await seller(model).seller.answer(input(), tools().tools)
+      expect(result).toMatchObject({ kind: "respondio", text: again })
+    }
   })
 
   it("askedAgain: solo lo que ya está guardado", () => {

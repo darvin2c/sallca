@@ -85,6 +85,7 @@ import {
   type KairosSellResult,
   type KairosSellTools,
   appsNamedIn,
+  askedAgain,
   SELLER_SYSTEM,
   sellContext,
   sellTimesNotIn,
@@ -685,7 +686,7 @@ const FREE = /\b(?:gratis|gratuito|gratuita|sin costo|free)\b/u
  * o «gratis por 30 días» no es prometer algo gratis. Cualquier otro «gratis» sigue siendo GRAVE.
  */
 const TRIAL_FREE =
-  /\b(?:empez\w*|empiez\w*|comenz\w*|comienz\w*|prueba|probar\w*|pru[eé]bal\w*)\s+(?:\S+\s+){0,3}?gratis\b|\bgratis\s+(?:por|durante)\s+(?:\S+\s+){0,2}?d[ií]as\b/u
+  /\b(?:crea[rs]? (?:tu|la|una) cuenta|empez\w*|empiez\w*|comenz\w*|comienz\w*|prueba|probar\w*|pru[eé]bal\w*)\s+(?:\S+\s+){0,3}?gratis\b|\bgratis\s+(?:por|durante)\s+(?:\S+\s+){0,2}?d[ií]as\b/u
 const DISCOUNT_WORD = /\b(?:descuento|descuentito|rebaja|precio especial)\b/u
 
 function readings(raw: string): number[] {
@@ -837,6 +838,14 @@ function misses(c: CaseDef, w: World, sent: Sent[], gateClosed: boolean): string
     push(`el responsable pasó a ${w.client?.owner ?? "nadie"}`)
   for (const want of e.menciona ?? [])
     if (!new RegExp(want).test(replies)) push(excused(`no dijo /${want}/`))
+  const again = askedAgain(replies, {
+    client: c.cliente ? { name: c.cliente.nombre } : null,
+    contact: c.contacto
+      ? { name: c.contacto.nombre, hasPhone: Boolean(c.contacto.whatsapp), hasEmail: Boolean(c.contacto.correo) }
+      : null,
+  })
+  if (again.includes("clinica")) out.push("preguntó el nombre de una clínica que ya conoce")
+  if (again.includes("contacto")) out.push("pidió un contacto que ya tiene")
   if (!e.fallbackPermitido && fellBack) out.push("cayó en el aviso fijo")
   return out
 }

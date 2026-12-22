@@ -407,6 +407,8 @@ interface TurnState {
   ended: Exclude<KairosSellResult, { kind: "respondio" }> | null
   /** Ya se le pidió una vez reescribir lo que no pasó la comprobación. */
   retried: boolean
+  /** Lo que podía salir pero volvía a preguntar algo que ya sabemos (`askedAgain`): sale si no lo reescribe bien. */
+  asking: string | null
   /** Se corta al acabarse el tiempo: desde ahí no corre ninguna herramienta. */
   signal: AbortSignal
   /** Lo que consultó en el turno, en el orden en que lo hizo (`KAIROS_BASIS`). */
@@ -794,6 +796,40 @@ export function checkSellReply(
   return { ok: unsupported.length === 0, unsupported }
 }
 
+/** Pide el nombre de su clínica, o su WhatsApp o correo (sobre el texto de `plain`). */
+const ASKS_CLINIC =
+  /como se llama (?:tu|su|la) (?:clinica|optica|consultorio|negocio)|(?<!\ba )nombre de (?:tu|su|la) (?:clinica|optica|consultorio|negocio)|de que (?:clinica|optica|consultorio)\b[^.?!]{0,20}(?:eres|escribes)/u
+const ASKS_CONTACT =
+  /(?:compart|confirm|pasa|dame|dime|necesito|cual es)[^.?!]{0,90}\btu (?:whatsapp|correo|numero)\b/u
+
+/**
+ * Lo que vuelve a preguntar aunque ya está guardado. No es falso, solo molesta: por eso se reescribe
+ * una vez y no frena la respuesta. Va aquí y no en las instrucciones porque, dicho ahí, el modelo
+ * pasaba al equipo preguntas que ya sabía responder (medido con `eval:kairos-vende`, caso `fundadores`).
+ */
+export function askedAgain(
+  text: string,
+  known: Pick<KairosSellInput, "client" | "contact">,
+): Array<"clinica" | "contacto"> {
+  const said = plain(text)
+  const out: Array<"clinica" | "contacto"> = []
+  if (known.client && ASKS_CLINIC.test(said)) out.push("clinica")
+  if ((known.contact?.hasPhone || known.contact?.hasEmail) && ASKS_CONTACT.test(said))
+    out.push("contacto")
+  return out
+}
+
+/** Lo que ya sabemos, en palabras, para que reescriba sin preguntarlo. */
+function knownWords(input: KairosSellInput, again: ReturnType<typeof askedAgain>): string {
+  const saved = [input.contact?.hasPhone && "su WhatsApp", input.contact?.hasEmail && "su correo"]
+  return [
+    again.includes("clinica") && `su clínica es «${input.client?.name}»`,
+    again.includes("contacto") && `ya tenemos ${saved.filter(Boolean).join(" y ")} para avisarle`,
+  ]
+    .filter(Boolean)
+    .join(" y ")
+}
+
 /** Una pregunta o una condición no da nada por hecho: «¿Te la agendo?», «si me confirmas, queda agendada». */
 const NOT_A_CLAIM = /[?¿]|(?<![\p{L}])(?:si|cuando|apenas|en cuanto|para que)(?![\p{L}])/u
 const DAY_WORD =
@@ -985,9 +1021,16 @@ function actedOf(input: KairosSellInput, state: TurnState): KairosSellResult | n
   return null
 }
 
-/** El aviso fijo, salvo que ya haya hecho algo en este turno: entonces, su confirmación. */
+/**
+ * El aviso fijo, salvo que ya haya hecho algo en este turno (su confirmación) o que lo que escribió
+ * solo tuviera una pregunta de más (`asking`).
+ */
 function failedTurn(input: KairosSellInput, state: TurnState, why: string): KairosSellResult {
-  return actedOf(input, state) ?? { kind: "fallo", text: KAIROS_SELL_FALLBACK, why }
+  const acted = actedOf(input, state)
+  if (acted) return acted
+  if (state.asking)
+    return { kind: "respondio", text: state.asking, booked: null, basis: basisOf(state, state.asking) }
+  return { kind: "fallo", text: KAIROS_SELL_FALLBACK, why }
 }
 
 function fixedOf(input: KairosSellInput, ended: Exclude<KairosSellResult, { kind: "respondio" }>) {
@@ -1055,8 +1098,18 @@ async function runTurn(
       const untrue = check.ok
         ? falseClaims(text, { ...state, presentation: input.presentation })
         : []
-      if (check.ok && untrue.length === 0)
-        return { kind: "respondio", text: out, booked: state.booked, basis: basisOf(state, out) }
+      if (check.ok && untrue.length === 0) {
+        const again = askedAgain(out, input)
+        if (again.length === 0 || state.asking || step === KAIROS_SELL_MAX_STEPS - 1)
+          return { kind: "respondio", text: out, booked: state.booked, basis: basisOf(state, out) }
+        state.asking = out
+        messages.push(
+          new HumanMessage({
+            content: `Eso ya lo sabemos: ${knownWords(input, again)}. Escribe de nuevo la respuesta sin volver a preguntarlo, con el paso siguiente.`,
+          }),
+        )
+        continue
+      }
       const why = check.ok
         ? `La respuesta daba por hecho lo que no hizo (${untrue.join(", ")})`
         : `La respuesta traía lo que no se le dio (${check.unsupported.join("; ")})`.slice(0, 300)
@@ -1123,6 +1176,7 @@ export function createKairosSeller(deps: KairosSellerDeps): KairosSeller {
         cancelled: null,
         ended: null,
         retried: false,
+        asking: null,
         signal: controller.signal,
         basis: [],
         product: input.product,
