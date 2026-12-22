@@ -26,13 +26,13 @@ import { SOFI_ACTOR } from "../agent.js"
 import { bookIn, bookInput } from "../appointments.js"
 import { customerForChatIn } from "../chat-customer.js"
 import { noteStoreAccount, noteStoreTeam } from "../contract.js"
-import { demoLinkName, type DemoStep, type DemoStoreInput, fictionPhone } from "./build.js"
-import { demoPhoto } from "./images.js"
 import { deliverInput, markDeliveredIn } from "../orders.js"
 import { seedPolicyPages } from "../policy-pages.js"
 import { DEMO_POLICIES, faultDaysCopy, policyColumns } from "../return-policy.js"
 import { runCampaignsIn } from "../sofi/campaigns-loop.js"
 import { addDays, dayIn } from "../time.js"
+import { type DemoStep, type DemoStoreInput, demoLinkName, fictionPhone } from "./build.js"
+import { demoPhoto } from "./images.js"
 
 /**
  * Un salón de ejemplo con su semana de citas (ADR 0262): lo llenan la semilla local (Salón Aura) y
@@ -377,14 +377,7 @@ export async function fillSalonIn(
     yape!,
     "Av. Larco 345, Miraflores, frente al parque",
   )
-  await book(
-    addDays(today, 4),
-    16,
-    "Corte de cabello",
-    camila,
-    "Jorge Salas",
-    fictionPhone(829),
-  )
+  await book(addDays(today, 4), 16, "Corte de cabello", camila, "Jorge Salas", fictionPhone(829))
 
   // La clienta de Daniela mandó su captura de Yape: la venta espera que una persona la confirme.
   const [booked] = await tx

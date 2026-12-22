@@ -4,8 +4,9 @@
  * su avance, un armado que falla no deja nada a medias, y borrar se lleva todo lo de la demo y
  * nunca toca una tienda de verdad.
  */
-import { existsSync } from "node:fs"
+
 import { randomUUID } from "node:crypto"
+import { existsSync } from "node:fs"
 import {
   accountCopy,
   appointment,
@@ -24,8 +25,8 @@ import { type AdminRequest, DEMO_STORE_KINDS } from "@shared/contract"
 import { signMessage } from "@shared/contract/signing"
 import { asc, eq, sql } from "drizzle-orm"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { receiveAdminRequest } from "../contract-orders.js"
 import { combinations } from "../catalog.js"
+import { receiveAdminRequest } from "../contract-orders.js"
 import { DEMO_STEPS, demoLinkName } from "./build.js"
 import { runDemoBuilds } from "./jobs.js"
 import type { DemoRecipe, Pick } from "./recipe.js"
