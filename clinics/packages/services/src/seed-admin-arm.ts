@@ -90,8 +90,6 @@ import {
 import {
   draftPendingKairosItems,
   type KairosDraftWriter,
-  type KairosWeeklyWriter,
-  writeKairosWeekly,
 } from "./admin-kairos-drafts.js"
 import { markStepNotApplicable, readMilestones } from "./admin-onboarding.js"
 import {
@@ -408,7 +406,7 @@ const clinical = (product: string) => (isClinicalProduct(product) ? product : un
  * El doble determinista del escritor de Kairós: redacta con plantillas y lo
  * dice (`drafter: "plantilla"`), como cuando el modelo no está configurado.
  */
-const TEMPLATE_WRITER: KairosDraftWriter & KairosWeeklyWriter = {
+const TEMPLATE_WRITER: KairosDraftWriter = {
   drafter: "plantilla",
   async draftMessage({ client, contact, channel, goal, senderName }) {
     const first = contact?.name.split(" ")[0] ?? ""
@@ -438,15 +436,6 @@ const TEMPLATE_WRITER: KairosDraftWriter & KairosWeeklyWriter = {
     const about = subject ? ` sobre «${subject}»` : ""
     return {
       body: `Hola${first ? `, ${first}` : ""}: gracias por escribirnos${about}. ¿Lo conversamos en una llamada corta esta semana?`,
-    }
-  },
-  async weeklySummary({ figures }) {
-    const cited = figures
-      .slice(0, 6)
-      .map((figure) => `${figure.label}: ${figure.words}.`)
-      .join(" ")
-    return {
-      text: `Resumen de la semana hecho con plantilla (el modelo no está configurado). ${cited}`,
     }
   },
 }
@@ -1235,12 +1224,11 @@ export async function seedAdminArm(
   /* --- Quien solo dejó su correo en una guía de la web: sin venta, con su guía de origen --- */
   if (await seedGuideContact(tx, clock)) clients += 1
 
-  /* --- Kairós: su pasada, sus borradores, lo que ya se decidió, sus resúmenes y la semana --- */
+  /* --- Kairós: su pasada, sus borradores, lo que ya se decidió y sus resúmenes --- */
   const pass = await kairosRulesPass(tx, now)
   const drafts = await draftPendingKairosItems(tx, TEMPLATE_WRITER, { limit: 50 }, now)
   await seedKairosDecisions(tx, now, chiclayo.id)
   await seedSummaries(tx, now, [sanBorja.id, arequipa.id])
-  await writeKairosWeekly(tx, TEMPLATE_WRITER, now)
 
   return {
     clients,

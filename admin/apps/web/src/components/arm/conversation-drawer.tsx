@@ -19,5 +19,5 @@ export function ConversationDrawer({
 }) {
   if (!open || !target) return null
   if (target.kind === "chat") return <ChatDrawer open chatId={target.chatId} onClose={onClose} />
-  return <EmailThreadView key={target.emailId} emailId={target.emailId} layout="drawer" onClose={onClose} />
+  return <EmailThreadView key={target.emailId} emailId={target.emailId} onClose={onClose} />
 }

@@ -5,7 +5,6 @@ import { createOwnerDb, type Db } from "@clinics/db"
 import {
   kairosAiUsage,
   kairosItem,
-  kairosWeekly,
   saasChat,
   saasClient,
   saasClientContact,
@@ -24,7 +23,6 @@ import {
   type KairosDraftWriter,
   type KairosImproveAsk,
   type KairosImproveWriter,
-  type KairosWeeklyWriter,
   ServiceError,
 } from "@clinics/services"
 import { eq } from "drizzle-orm"
@@ -72,7 +70,7 @@ function idOf(key: string): string {
 const improveAsks: KairosImproveAsk[] = []
 
 /** El escritor de Kairós: plantillas sin modelo. */
-const writer: KairosDraftWriter & KairosWeeklyWriter & KairosImproveWriter = {
+const writer: KairosDraftWriter & KairosImproveWriter = {
   async draftMessage(input) {
     return { subject: `Para ${input.client.name}`, body: `Hola ${input.contact?.name ?? ""}` }
   },
@@ -81,9 +79,6 @@ const writer: KairosDraftWriter & KairosWeeklyWriter & KairosImproveWriter = {
   },
   async draftReply(input) {
     return { body: `Gracias, ${input.from.name ?? input.from.address}` }
-  },
-  async weeklySummary(input) {
-    return { text: `Semana con ${input.figures.length} cifras` }
   },
   async improveText(input) {
     improveAsks.push(input)
@@ -459,16 +454,15 @@ describe("Hoy, lo que hizo y la pasada", () => {
     expect(res.status).toBe(403)
   })
 
-  it("Administración la corre a pedido: crea el cliente de la cuenta, redacta lo pendiente y escribe la semana, sin enviar nada", async () => {
+  it("Administración la corre a pedido: crea el cliente de la cuenta, redacta lo pendiente, sin enviar nada", async () => {
     const before = sent.length
-    const res = await post("/run", ADMIN, { weekly: true })
+    const res = await post("/run", ADMIN, {})
     expect(res.status).toBe(200)
     const body = await read(res)
     expect(body.data).toMatchObject({
       clientsCreated: 1,
       drafted: expect.any(Number),
       draftsFailed: 0,
-      weekly: { weekStart: expect.any(String), written: true },
     })
     expect(body.data.drafted).toBeGreaterThanOrEqual(1)
     const [created] = await ownerDb
@@ -511,21 +505,18 @@ describe("Hoy, lo que hizo y la pasada", () => {
       { channel: "correo", to: "olga@kairos-ruta.test" },
       { draft: false },
     )
-    // La semana se vuelve a escribir: también sin modelo.
-    await ownerDb.delete(kairosWeekly)
     const usage = (await ownerDb.select().from(kairosAiUsage)).length
 
     const res = await bare.request("/api/admin/kairos/run", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ weekly: true }),
+      body: "{}",
     })
     expect(res.status).toBe(200)
     const body = await read(res)
     expect(body.data).toMatchObject({
       drafter: "plantilla",
       draftsFailed: 0,
-      weekly: { written: true },
     })
     expect(body.data.drafted).toBeGreaterThanOrEqual(1)
     const [drafted] = await ownerDb

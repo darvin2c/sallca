@@ -1,9 +1,7 @@
 import { type ClinicalProduct, isClinicalProduct } from "@clinics/clinical"
 import type { Db } from "@clinics/db"
 import {
-  type KairosWeeklyFigure,
   kairosItem,
-  kairosWeekly,
   type SAAS_CLIENT_PROFESSIONALS,
   type SAAS_CLIENT_TOOLS,
   SAAS_WRITE_CHANNELS,
@@ -16,7 +14,7 @@ import {
 import { saasDemo } from "@clinics/db/schema/admin-demos"
 import { user } from "@clinics/db/schema/auth"
 import { saasFollowUp } from "@clinics/db/schema/saas-billing"
-import { and, asc, desc, eq, inArray, isNotNull, not, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, not, sql } from "drizzle-orm"
 import {
   CLIENT_PHASE_WORDS,
   CLIENT_STAGE_WORDS,
@@ -27,12 +25,9 @@ import {
   clientStageSql,
   inboundMailboxWords,
 } from "./admin-clients.js"
-import { type AdminActor, writeAdminAudit } from "./admin-core.js"
 import { type KairosDrafter, kairosReadySql, saveKairosDraft } from "./admin-kairos.js"
-import { forecastReport, funnelReport, revenueReport } from "./admin-reports.js"
 import { dayWords } from "./document-kit.js"
 import { ServiceError } from "./errors.js"
-import { limaDate } from "./peru-business-days.js"
 import { saasAppName } from "./saas-apps.js"
 
 const ZONE = { locale: "es-PE", timezone: "America/Lima" }
@@ -40,8 +35,7 @@ const ZONE = { locale: "es-PE", timezone: "America/Lima" }
 /**
  * Lo que redacta el modelo de Kairós para el ARM, fuera de toda transacción:
  * los mensajes y guiones que la pasada de reglas dejó en espera
- * (`draftPendingKairosItems`) y el resumen de la semana de Reportes
- * (`writeKairosWeekly`). Lo usan la ruta `/api/admin/kairos/run` y el worker.
+ * (`draftPendingKairosItems`). Lo usan la ruta `/api/admin/kairos/run` y el worker.
  *
  * Al modelo viaja solo lo permitido: el nombre, el producto, la ciudad y la
  * etapa de la clínica, el nombre de la persona, quien firma y los hechos de
@@ -111,11 +105,6 @@ export interface KairosReplyAsk {
   omitted: number
   /** Siempre vacío por ahora: los hechos de la venta son internos. */
   facts: string[]
-}
-
-export interface KairosWeeklyWriter {
-  readonly drafter?: KairosDrafter
-  weeklySummary(input: { figures: KairosWeeklyFigure[] }): Promise<{ text: string }>
 }
 
 /** Cuántos borradores pide una pasada como máximo. */
@@ -701,116 +690,4 @@ export async function draftPendingKairosItems(
     }
   }
   return outcome
-}
-
-/* ---------- El resumen de la semana ---------- */
-
-/** El lunes (día de Lima) de la semana de `now`. */
-export function kairosWeekStart(now = new Date()): string {
-  const today = limaDate(now)
-  const day = new Date(`${today}T00:00:00Z`)
-  const back = (day.getUTCDay() + 6) % 7
-  return new Date(day.getTime() - back * 86_400_000).toISOString().slice(0, 10)
-}
-
-/**
- * Quien lee los reportes para el resumen de la semana: la misma regla de la
- * pantalla, sin quitar nada. Solo lee; nunca escribe como este actor.
- */
-const KAIROS_READER: AdminActor = { userId: "kairos", role: "admin" }
-
-/**
- * Las cifras que cita el resumen de la semana, del cálculo de los reportes
- * (nunca del modelo): embudo de los últimos 3 meses, cobrado del mes y lo
- * que suman las propuestas enviadas vigentes.
- */
-export async function kairosWeeklyFigures(tx: Db, now = new Date()): Promise<KairosWeeklyFigure[]> {
-  const [funnel, revenue, forecast] = [
-    await funnelReport(tx, KAIROS_READER, { months: 3 }, now),
-    await revenueReport(tx, KAIROS_READER, now, { months: 3 }),
-    await forecastReport(tx, KAIROS_READER, now),
-  ]
-  const figures: KairosWeeklyFigure[] = [
-    { label: `Clientes nuevos (${funnel.spanWords})`, words: funnel.clients.words },
-    { label: "Conversión a cuenta", words: funnel.conversion.words },
-    ...funnel.stages.map((stage) => ({
-      label: `Llegaron a ${stage.label}`,
-      words: stage.reached.words,
-    })),
-    { label: "Perdidas", words: funnel.lost.words },
-    { label: "Clínicas que pagan", words: revenue.paying.words },
-    { label: `Cobrado en ${revenue.monthLabel}`, words: revenue.collected.words },
-    { label: "Cuota mensual de las que pagan", words: revenue.monthlyFee.words },
-    { label: "Propuestas enviadas vigentes", words: forecast.proposals.words },
-    { label: "Suman las propuestas vigentes", words: forecast.total.words },
-  ]
-  return figures.filter((figure) => figure.words.trim())
-}
-
-export interface KairosWeeklyRow {
-  weekStart: string
-  text: string
-  figures: KairosWeeklyFigure[]
-  createdAt: Date
-}
-
-/**
- * Escribe el resumen de la semana de `now`, una sola vez: si ya está, lo
- * devuelve sin llamar al modelo. Las cifras salen de los reportes y el
- * modelo solo las cita. Lo deja en la auditoría como hecho de Kairós.
- */
-export async function writeKairosWeekly(
-  ownerDb: Db,
-  writer: KairosWeeklyWriter,
-  now = new Date(),
-): Promise<{ row: KairosWeeklyRow; written: boolean }> {
-  const weekStart = kairosWeekStart(now)
-  const existing = await ownerDb
-    .select()
-    .from(kairosWeekly)
-    .where(eq(kairosWeekly.weekStart, weekStart))
-    .limit(1)
-  if (existing[0]) return { row: existing[0], written: false }
-  const figures = await ownerDb.transaction((tx) => kairosWeeklyFigures(tx, now))
-  const { text } = await writer.weeklySummary({ figures })
-  const clean = text?.trim() ?? ""
-  if (!clean) throw new ServiceError("KAIROS_WEEKLY_EMPTY", 502, "Kairós no escribió el resumen")
-  return ownerDb.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(kairosWeekly)
-      .values({ weekStart, text: clean.slice(0, 4000), figures, createdAt: now })
-      .onConflictDoNothing()
-      .returning()
-    if (!row) {
-      const [other] = await tx
-        .select()
-        .from(kairosWeekly)
-        .where(eq(kairosWeekly.weekStart, weekStart))
-        .limit(1)
-      if (!other) throw new ServiceError("INTERNAL", 500, "No se guardó el resumen de la semana")
-      return { row: other, written: false }
-    }
-    await writeAdminAudit(tx, null, {
-      action: "kairos.weekly_written",
-      entityId: weekStart,
-      metadata: { figures: figures.length },
-    })
-    return { row, written: true }
-  })
-}
-
-/** El último resumen de la semana, para Reportes: solo Administración. */
-export async function latestKairosWeekly(
-  tx: Db,
-  actor: AdminActor | null,
-): Promise<KairosWeeklyRow | null> {
-  if (actor?.role !== "admin")
-    throw new ServiceError("FORBIDDEN", 403, "Los reportes son de Administración")
-  const [row] = await tx
-    .select()
-    .from(kairosWeekly)
-    .where(isNotNull(kairosWeekly.weekStart))
-    .orderBy(desc(kairosWeekly.weekStart))
-    .limit(1)
-  return row ?? null
 }

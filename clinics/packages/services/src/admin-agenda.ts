@@ -18,10 +18,17 @@ import {
   adminStaffAbsence,
   adminStaffHours,
 } from "@clinics/db/schema/admin-core"
-import { saasChat, saasClient, saasClientContact, saasTask } from "@clinics/db/schema/admin-arm"
+import {
+  saasChat,
+  saasClient,
+  saasClientContact,
+  saasInboundEmail,
+  saasTask,
+} from "@clinics/db/schema/admin-arm"
 import { saasDemo } from "@clinics/db/schema/admin-demos"
 import { user } from "@clinics/db/schema/auth"
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm"
+import { saasSellerCommission } from "@clinics/db/schema/saas-billing"
+import { and, asc, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm"
 import {
   type ClientList,
   type ClientListFilter,
@@ -32,6 +39,8 @@ import {
   seesTask,
 } from "./admin-clients.js"
 import { type AdminActor, writeAdminAudit } from "./admin-core.js"
+import { assignChat } from "./admin-inbound-chat.js"
+import { assignInboundEmail } from "./admin-inbound-email.js"
 import {
   lockPresenter,
   type PresentationOutcome,
@@ -70,6 +79,7 @@ import {
   requireOwnClient,
 } from "./presenters.js"
 import { saasAppName } from "./saas-apps.js"
+import { monthStartUTC } from "./saas-billing.js"
 
 const DAY = 24 * 60 * 60_000
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -633,6 +643,48 @@ export interface AgendaBookInput {
   force?: boolean
   /** La conversación en que se quedó en la hora: el aviso sale por ahí. */
   chatId?: string | null
+  /** El correo en que se quedó en la hora. */
+  emailId?: string | null
+}
+
+/**
+ * La conversación o el correo desde donde se agenda es de ese cliente. Si quien escribió todavía no
+ * lo era, queda en su ficha con la misma operación de «¿De quién es?» (solo Administración).
+ */
+async function takeConversation(
+  tx: Db,
+  actor: AdminActor,
+  clientId: string,
+  contactId: string | null | undefined,
+  { chatId, emailId }: Pick<AgendaBookInput, "chatId" | "emailId">,
+  now: Date,
+): Promise<void> {
+  const mustTake = (rows: { clientId: string | null }[], what: string): boolean => {
+    const free = rows[0]?.clientId === null && actor.role === "admin"
+    if (!free && rows[0]?.clientId !== clientId) throw notFound(what)
+    return free
+  }
+  if (chatId) {
+    const rows = UUID.test(chatId)
+      ? await tx
+          .select({ clientId: saasChat.clientId })
+          .from(saasChat)
+          .where(eq(saasChat.id, chatId))
+          .limit(1)
+      : []
+    if (mustTake(rows, "Conversación"))
+      await assignChat(tx, actor, chatId, { clientId, contactId: contactId ?? null }, now)
+  }
+  if (emailId) {
+    const rows = UUID.test(emailId)
+      ? await tx
+          .select({ clientId: saasInboundEmail.clientId })
+          .from(saasInboundEmail)
+          .where(eq(saasInboundEmail.id, emailId))
+          .limit(1)
+      : []
+    if (mustTake(rows, "Correo")) await assignInboundEmail(tx, actor, emailId, clientId, now)
+  }
 }
 
 /** Agenda una presentación con hora. Con un cliente nuevo, lo registra en el mismo paso. */
@@ -657,17 +709,8 @@ export async function bookAgenda(
   const client = await clientOf(tx, clientId)
   const presenter = await requirePresenter(tx, clientId, input.presenterUserId)
   await requireSlot(tx, actor, presenter, input.startsAt, { force: input.force }, now)
-  if (input.chatId) {
-    const [chat] = UUID.test(input.chatId)
-      ? await tx
-          .select({ clientId: saasChat.clientId })
-          .from(saasChat)
-          .where(eq(saasChat.id, input.chatId))
-          .limit(1)
-      : []
-    if (chat?.clientId !== clientId) throw notFound("Conversación")
-  }
   const contact = await contactFor(tx, clientId, input.contactId)
+  await takeConversation(tx, actor, clientId, input.clientId ? input.contactId : contact?.id, input, now)
   const task = await schedulePresentation(
     tx,
     actor,
@@ -862,11 +905,14 @@ export interface PartnerClientRow {
   app: string
   stage: ClientStage
   phase: ClientPhase
-  since: string
+  /** Desde cuándo paga; todavía nulo si no pagó. */
+  since: string | null
+  /** Lo que gana este mes por él, en centavos de dólar. */
+  earnsCents: number
   organizationId: string | null
   contact: { id: string; name: string; phone: string | null; email: string | null } | null
   /** Su presentación abierta: con quién y cuándo. */
-  presentation: { id: string; startsAt: string | null; presenter: string } | null
+  presentation: { id: string; startsAt: string | null; dueOn: string; presenter: string } | null
 }
 
 /**
@@ -896,6 +942,7 @@ export async function listPartnerClients(
           id: saasTask.id,
           clientId: saasTask.clientId,
           dueAt: saasTask.dueAt,
+          dueOn: saasTask.dueOn,
           presenter: user.name,
         })
         .from(saasTask)
@@ -908,6 +955,27 @@ export async function listPartnerClients(
           ),
         )
         .orderBy(asc(saasTask.dueOn))
+    : []
+  const organizations = list.items.flatMap((row) => row.organizationId ?? [])
+  // La misma cuenta que «Este mes ganas» (`partnerSummary`), cliente por cliente.
+  const earned = organizations.length
+    ? await tx
+        .select({
+          organizationId: saasSellerCommission.organizationId,
+          cents: sql<number>`sum(${saasSellerCommission.commissionCents})::int`,
+        })
+        .from(saasSellerCommission)
+        .where(
+          and(
+            inArray(saasSellerCommission.organizationId, organizations),
+            eq(saasSellerCommission.sellerId, actor.partner.sellerId),
+            eq(saasSellerCommission.tier, 0),
+            eq(saasSellerCommission.currency, "USD"),
+            ne(saasSellerCommission.status, "ajustada"),
+            gte(saasSellerCommission.createdAt, monthStartUTC(now)),
+          ),
+        )
+        .groupBy(saasSellerCommission.organizationId)
     : []
   const names = new Map<string, string>()
   for (const key of new Set(list.items.map((row) => row.product)))
@@ -925,7 +993,8 @@ export async function listPartnerClients(
         app: names.get(row.product) ?? row.product,
         stage: row.stage,
         phase: row.phase,
-        since: row.createdAt.toISOString(),
+        since: row.activeSince?.toISOString() ?? null,
+        earnsCents: earned.find((sum) => sum.organizationId === row.organizationId)?.cents ?? 0,
         organizationId: row.organizationId,
         contact: contact
           ? { id: contact.id, name: contact.name, phone: contact.phone, email: contact.email }
@@ -934,6 +1003,7 @@ export async function listPartnerClients(
           ? {
               id: next.id,
               startsAt: next.dueAt?.toISOString() ?? null,
+              dueOn: next.dueOn,
               presenter: next.presenter ?? "",
             }
           : null,

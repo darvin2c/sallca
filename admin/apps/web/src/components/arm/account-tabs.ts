@@ -4,13 +4,11 @@
  * Cada pestaña pide sus propios datos; `isAdmin` solo refleja lo que el
  * servidor igual niega a Soporte.
  */
-import type { ClinicalProduct } from "@clinics/clinical"
-
 export interface ClientTabProps {
   clientId: string
   /** Nulo mientras el cliente no tiene cuenta. */
   organizationId: string | null
   organizationName: string
-  product: ClinicalProduct
+  product: string
   isAdmin: boolean
 }

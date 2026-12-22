@@ -3,6 +3,7 @@ import {
   saasChat,
   saasClient,
   saasClientContact,
+  saasInboundEmail,
   saasOpportunity,
   saasTask,
 } from "@clinics/db/schema/admin-arm"
@@ -143,6 +144,48 @@ describe("el equipo agenda", () => {
     expect(preview).toMatchObject({ text: sent.text, via: "correo" })
     const [told] = (await listAgenda(ownerDb, ada, WEEK, NOW)).events.filter((e) => e.id === taskId)
     expect(told?.notice.last).toMatchObject({ kind: "confirmacion", by: "correo" })
+  })
+
+  it("desde un chat o un correo de alguien que no era cliente: queda en su ficha con lo que escribió", async () => {
+    const [chat] = await ownerDb
+      .insert(saasChat)
+      .values({ channel: "instagram", address: "ig-ag-1", displayName: "@rosa" })
+      .returning({ id: saasChat.id })
+    const [email] = await ownerDb
+      .insert(saasInboundEmail)
+      .values({
+        mailbox: "hola",
+        product: "gestoria",
+        messageId: "<ag-1@agenda.test>",
+        fromAddress: "ag-1@agenda.test",
+        toAddress: "hola@gestoria24.com",
+        subject: "Quiero verlo",
+        receivedAt: NOW,
+      })
+      .returning({ id: saasInboundEmail.id })
+    const { clientId, taskId } = await book(ada, {
+      chatId: chat!.id,
+      startsAt: at("2027-01-25", "09:00"),
+    })
+    expect((await ownerDb.select().from(saasChat).where(eq(saasChat.id, chat!.id)))[0]).toMatchObject(
+      { clientId },
+    )
+    expect((await taskOf(taskId)).channelChatId).toBe(chat!.id)
+    const other = await book(ada, { emailId: email!.id, startsAt: at("2027-01-25", "11:00") })
+    expect(
+      (await ownerDb.select().from(saasInboundEmail).where(eq(saasInboundEmail.id, email!.id)))[0],
+    ).toMatchObject({ clientId: other.clientId })
+    // Ya es de alguien: otro cliente no se la lleva, y un partner no toma una de nadie.
+    await expect(
+      book(ada, { chatId: chat!.id, startsAt: at("2027-01-25", "12:00") }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" })
+    const [loose] = await ownerDb
+      .insert(saasChat)
+      .values({ channel: "instagram", address: "ig-ag-2" })
+      .returning({ id: saasChat.id })
+    await expect(
+      book(marco, { chatId: loose!.id, startsAt: at("2027-01-25", "12:00") }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" })
   })
 
   it("sin avisar no sale nada, hasta que alguien decide decírselo", async () => {

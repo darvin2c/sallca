@@ -25,7 +25,6 @@ import {
   type Storage,
   taskHiddenFromSupportSql,
   writeAdminAudit,
-  writeKairosWeekly,
 } from "@clinics/services"
 import { sql } from "drizzle-orm"
 
@@ -36,8 +35,7 @@ import { sql } from "drizzle-orm"
  * correo nuevo a hola@, contacto@, fundadores@ o a una persona del equipo) y
  * borra la carga de datos (lo que Administración marcó así) a los 30 días de
  * llegar, con el texto de su correo. Una vez al día, desde las 07:00 de Lima, renueva «Lo que hay que
- * saber» de hasta 30 clientes con algo nuevo y, si la semana aún no lo tiene,
- * escribe el resumen de la semana de Reportes. Nunca envía nada a una
+ * saber» de hasta 30 clientes con algo nuevo. Nunca envía nada a una
  * clínica: lo que prepara queda en espera del sí de una persona. La hora la
  * pone la base (`select now()`), para que todas las réplicas decidan lo mismo.
  */
@@ -77,8 +75,6 @@ export interface KairosTickResult {
   day: string | null
   summaries: number
   summariesFailed: number
-  /** El lunes de la semana cuyo resumen escribió esta pasada. */
-  weekly: string | null
   filesDeleted: number
   filesFailed: number
   /** De cuántos correos de la carga se borró el texto. */
@@ -419,7 +415,6 @@ export async function runKairosTick(deps: KairosTickDeps): Promise<KairosTickRes
     day: null,
     summaries: 0,
     summariesFailed: 0,
-    weekly: null,
     filesDeleted: 0,
     filesFailed: 0,
     textsCleared: 0,
@@ -459,13 +454,6 @@ export async function runKairosTick(deps: KairosTickDeps): Promise<KairosTickRes
       result.errors.push(...summaries.errors)
     } catch (error) {
       result.errors.push(`resúmenes: ${message(error)}`)
-    }
-    // El lunes se escribe el de la semana; si ese día falló, lo intenta el día siguiente (una vez por día).
-    try {
-      const weekly = await writeKairosWeekly(deps.ownerDb, deps.writer, now)
-      if (weekly.written) result.weekly = weekly.row.weekStart
-    } catch (error) {
-      result.errors.push(`semana: ${message(error)}`)
     }
   }
   try {

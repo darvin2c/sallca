@@ -30,6 +30,7 @@ import { Plus, X } from "lucide-react"
 import * as React from "react"
 import { z } from "zod"
 import { api } from "../lib/api"
+import { useRole } from "../lib/session"
 import { supportDay, supportTime } from "../lib/support-words"
 import { invalidateArm } from "./arm/hoy-links"
 import { addDays, limaDay, limaInstant } from "./arm/sale-words"
@@ -75,14 +76,23 @@ const addedSchema = z.object({ absence: absenceSchema, conflicts: z.array(confli
 
 export const staffScheduleKey = (userId: string) => ["admin", "staff-schedule", userId] as const
 
+/** Donde se lee y se cambia: en Equipo, el de cada persona; un partner, solo el suyo. */
+function useSchedulePath(userId: string) {
+  return useRole() === "partner"
+    ? { person: "/api/admin/partner/me", absences: "/api/admin/partner/me/absences" }
+    : {
+        person: `/api/admin/access/team/${enc(userId)}`,
+        absences: "/api/admin/access/team/absences",
+      }
+}
+
 export function useStaffSchedule(userId: string, enabled = true) {
+  const path = useSchedulePath(userId)
   return useQuery({
     queryKey: staffScheduleKey(userId),
     enabled: enabled && Boolean(userId),
     queryFn: async () =>
-      staffScheduleSchema.parse(
-        await api<unknown>(`/api/admin/access/team/${enc(userId)}/schedule`),
-      ),
+      staffScheduleSchema.parse(await api<unknown>(`${path.person}/schedule`)),
   })
 }
 
@@ -171,12 +181,11 @@ export function absenceWords(
   return absence.reason ? `${when} · ${absence.reason}` : when
 }
 
-/** Lo que se dice al guardar una ausencia que choca (el ítem de Hoy es de Administración). */
-export function conflictWords(count: number, isAdmin: boolean): string {
-  const hoy = isAdmin ? "Hoy" : "Hoy de Administración"
+/** Lo que se dice al guardar una ausencia que choca: se resuelve en la Agenda. */
+export function conflictWords(count: number): string {
   return count === 1
-    ? `Choca con 1 presentación: queda en ${hoy} para decidir`
-    : `Choca con ${count} presentaciones: quedan en ${hoy} para decidir`
+    ? "Choca con 1 presentación: resuélvela en la Agenda"
+    : `Choca con ${count} presentaciones: resuélvelas en la Agenda`
 }
 
 /** La línea de la persona en Equipo: su horario, su sala y si está o estará ausente. */
@@ -184,7 +193,7 @@ export function scheduleLineWords(schedule: StaffSchedule, now: Date = new Date(
   const lines = [
     schedule.hours.length
       ? `Presenta: ${hoursSummary(schedule.hours)}`
-      : "Sin horario para presentaciones: Kairós no le agenda",
+      : "Sin horario para presentaciones: no sale con horas libres",
     schedule.meetingUrl ? "Con su sala de videollamada" : "Sin sala de videollamada",
   ]
   const next = schedule.absences[0]
@@ -288,7 +297,6 @@ export interface StaffScheduleDrawerProps {
   name: string
   /** Es quien mira: el título le habla de tú. */
   self: boolean
-  isAdmin: boolean
   onClose: () => void
 }
 
@@ -325,10 +333,11 @@ const WIDE = "data-[swipe-axis=x]:sm:[--drawer-content-width:min(42rem,calc(100v
 function ScheduleForm({
   schedule,
   self,
-  isAdmin,
   onClose,
 }: StaffScheduleDrawerProps & { schedule: StaffSchedule }) {
   const queryClient = useQueryClient()
+  const path = useSchedulePath(schedule.userId)
+  const partner = useRole() === "partner"
   const [adding, setAdding] = React.useState(false)
   /** Lo que chocó con la última ausencia que se guardó: se dice aquí hasta cerrar. */
   const [clash, setClash] = React.useState<AbsenceConflict[]>([])
@@ -352,16 +361,15 @@ function ScheduleForm({
         endMin: timeToMinutes(turn.to),
       }))
       const url = value.meetingUrl.trim()
-      const base = `/api/admin/access/team/${enc(schedule.userId)}`
       if (!sameHours(hours, schedule.hours))
-        await api(`${base}/hours`, { method: "PUT", body: JSON.stringify({ hours }) })
+        await api(`${path.person}/hours`, { method: "PUT", body: JSON.stringify({ hours }) })
       if (url !== (schedule.meetingUrl ?? ""))
-        await api(`${base}/meeting-url`, {
+        await api(`${path.person}/meeting-url`, {
           method: "PUT",
           body: JSON.stringify({ url: url || null }),
         })
       refresh()
-      toast.success("Guardado: Kairós ofrece presentaciones con este horario")
+      toast.success("Guardado: la Agenda ya usa este horario")
       formApi.reset(value)
       onClose()
     },
@@ -369,7 +377,7 @@ function ScheduleForm({
   const surface = useFormSurface(form, { fieldMap: scheduleField })
   const remove = useMutation({
     mutationFn: (absenceId: string) =>
-      api(`/api/admin/access/team/absences/${enc(absenceId)}`, { method: "DELETE" }),
+      api(`${path.absences}/${enc(absenceId)}`, { method: "DELETE" }),
     onSuccess: () => {
       refresh()
       setClash([])
@@ -388,8 +396,8 @@ function ScheduleForm({
         title={self ? "Tu horario y tu sala" : `Horario y sala de ${first}`}
         description={
           self
-            ? "Kairós agenda presentaciones de 45 minutos solo dentro de tu horario."
-            : `Kairós agenda presentaciones de 45 minutos con ${first} solo dentro de su horario.`
+            ? "Tus horas libres de la Agenda salen de aquí. Cada presentación dura 45 minutos."
+            : `Las horas libres de ${first} en la Agenda salen de aquí. Cada presentación dura 45 minutos.`
         }
         submitLabel="Guardar horario y sala"
         cancelLabel={common.actions.cancel}
@@ -444,11 +452,13 @@ function ScheduleForm({
               </Button>
             </div>
             <p className="text-sm text-muted-foreground">
-              Se guardan al momento. Mientras no está, Kairós no le agenda y sus tareas salen en Hoy
-              del resto.
+              Se guardan al momento.{" "}
+              {partner
+                ? "Mientras no estás, no sales con horas libres."
+                : "Mientras no está, no sale con horas libres y sus tareas salen en Hoy del resto."}
             </p>
             {clash.length > 0 ? (
-              <PageNotice tone="alarma" label={conflictWords(clash.length, isAdmin)}>
+              <PageNotice tone="alarma" label={conflictWords(clash.length)}>
                 {clash
                   .map(
                     (item) =>
@@ -459,7 +469,7 @@ function ScheduleForm({
               </PageNotice>
             ) : null}
             {schedule.absences.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No tiene ausencias por venir.</p>
+              <p className="text-sm text-muted-foreground">Sin ausencias por venir.</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {schedule.absences.map((absence) => (
@@ -491,7 +501,6 @@ function ScheduleForm({
         <AbsenceDrawer
           userId={schedule.userId}
           name={self ? null : first}
-          isAdmin={isAdmin}
           onSaved={(conflicts) => {
             setClash(conflicts)
             refresh()
@@ -708,17 +717,16 @@ const KINDS = [
 function AbsenceDrawer({
   userId,
   name,
-  isAdmin,
   onSaved,
   onClose,
 }: {
   userId: string
   /** El nombre de la persona si no es quien mira. */
   name: string | null
-  isAdmin: boolean
   onSaved: (conflicts: AbsenceConflict[]) => void
   onClose: () => void
 }) {
+  const path = useSchedulePath(userId)
   const today = limaDay()
   const [initial] = React.useState<AbsenceValues>(() => ({
     kind: "dias",
@@ -735,13 +743,13 @@ function AbsenceDrawer({
     onSubmit: async ({ value, formApi }) => {
       const range = absenceRange(value)
       const added = addedSchema.parse(
-        await api<unknown>(`/api/admin/access/team/${enc(userId)}/absences`, {
+        await api<unknown>(`${path.person}/absences`, {
           method: "POST",
           body: JSON.stringify({ ...range, reason: value.reason.trim() || null }),
         }),
       )
       onSaved(added.conflicts)
-      if (added.conflicts.length > 0) toast.warning(conflictWords(added.conflicts.length, isAdmin))
+      if (added.conflicts.length > 0) toast.warning(conflictWords(added.conflicts.length))
       else toast.success("Ausencia guardada: no choca con ninguna presentación")
       formApi.reset(value)
       onClose()

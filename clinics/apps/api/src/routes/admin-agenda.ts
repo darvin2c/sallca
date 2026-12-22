@@ -64,6 +64,7 @@ const bookBody = z.strictObject({
   notify: z.boolean(),
   force: z.boolean().optional(),
   chatId: z.uuid().nullable().optional(),
+  emailId: z.uuid().nullable().optional(),
 })
 const changeBody = z.strictObject({
   startsAt: instant,

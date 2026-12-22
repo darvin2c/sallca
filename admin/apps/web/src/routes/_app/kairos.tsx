@@ -1,53 +1,38 @@
 import { Button, toast } from "@shared/ui"
 import {
-  AgentMark,
-  AgentSurface,
   EmptyState,
   ErrorState,
   PageHeader,
   PageShell,
   SkeletonRegion,
   submitErrorMessage,
-  ViewTabs,
 } from "@shared/ui-patterns"
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute } from "@tanstack/react-router"
-import { RefreshCw } from "lucide-react"
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import { useState } from "react"
 import { z } from "zod"
+import { dayOf, useAgenda } from "../../components/agenda/agenda-api"
+import { addDays, limaDay, nearDay } from "../../components/agenda/agenda-words"
+import { EventDetail } from "../../components/agenda/event-detail"
+import { EventRow } from "../../components/agenda/week"
+import { momentWords } from "../../components/arm/chat-api"
 import { ClientName, invalidateArm } from "../../components/arm/hoy-links"
-import { kairosSearchOf } from "../../components/arm/hoy-search"
-import {
-  KairosItemCard,
-  KairosUnconfirmed,
-  kairosItemsSchema,
-} from "../../components/arm/kairos-items"
+import { useInbox } from "../../components/arm/inbox-api"
 import { KairosSellsSwitch } from "../../components/arm/kairos-sells"
-import { limaDay } from "../../components/arm/sale-words"
-import { type ProductChoice, ProductFilter } from "../../components/product"
-import {
-  KAIROS_SUBTITLE,
-  KAIROS_TITLE,
-  KairosDoneSkeleton,
-  KairosItemsSkeleton,
-  KairosPageSkeleton,
-} from "../../components/skeletons/kairos"
+import { HomeSkeleton } from "../../components/skeletons/home"
+import { KAIROS_TITLE, KairosDoneSkeleton, KairosPageSkeleton } from "../../components/skeletons/kairos"
 import { api } from "../../lib/api"
 import { useIsAdmin } from "../../lib/session"
-import { supportDay, supportTime } from "../../lib/support-words"
 
 export const Route = createFileRoute("/_app/kairos")({
-  validateSearch: kairosSearchOf,
   pendingComponent: KairosPageSkeleton,
   component: KairosPage,
 })
 
 /**
- * Kairós (`/api/admin/kairos`): lo que preparó y espera tu sí, con su por
- * qué, con qué datos y cuándo vence, y «Lo que hizo» solo, con Deshacer
- * cuando se puede. Soporte no ve lo que es solo de Administración (el
- * servidor tampoco se lo da). «Correr ahora» hace a pedido la pasada que el
- * worker corre cada 5 minutos: solo Administración.
+ * Kairós (ADR 0263), nuestro vendedor: si está prendido, las presentaciones que consiguió y lo que
+ * hizo solo, con Deshacer cuando se puede. Lo que espera un sí se decide en Hoy, y sus
+ * conversaciones están en la Bandeja.
  */
 
 const undoSchema = z
@@ -79,138 +64,80 @@ type DoneEntry = z.infer<typeof doneSchema>["items"][number]
 type DoneMember = z.infer<typeof doneMemberSchema>
 const DONE_PAGE = 50
 
-const runSchema = z.object({
-  tasks: z.number(),
-  items: z.number(),
-  signals: z.number(),
-  drafted: z.number(),
-  draftsFailed: z.number(),
-})
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+/** Hasta cuándo se miran las presentaciones que consiguió. */
+const AHEAD_DAYS = 60
 
 function KairosPage() {
   const isAdmin = useIsAdmin()
-  const search = Route.useSearch()
-  const navigate = Route.useNavigate()
-  const view = search.vista === "hizo" ? "hizo" : "espera"
-  const product: ProductChoice = search.producto ?? "todos"
-  const queryClient = useQueryClient()
-  const waiting = useQuery({
-    queryKey: ["admin", "kairos", "items", "espera"],
-    queryFn: async () =>
-      kairosItemsSchema.parse(
-        await api<unknown>("/api/admin/kairos/items?status=espera&limit=100"),
-      ),
-  })
-  const run = useMutation({
-    mutationFn: async () =>
-      runSchema.parse(
-        await api<unknown>("/api/admin/kairos/run", { method: "POST", body: JSON.stringify({}) }),
-      ),
-    onSuccess: (result) => {
-      invalidateArm(queryClient)
-      const said = `Kairós revisó todo: ${plural(result.items, "cosa nueva", "cosas nuevas")} para decidir, ${plural(result.tasks, "tarea", "tareas")} y ${plural(result.drafted, "borrador", "borradores")}.`
-      if (result.draftsFailed > 0)
-        toast.warning(
-          `${said} No pudo redactar ${plural(result.draftsFailed, "borrador", "borradores")}: lo intenta en la próxima pasada.`,
-        )
-      else toast.success(said)
-    },
-    onError: (error) => toast.error(submitErrorMessage(error)),
-  })
-  const setSearch = (next: Partial<typeof search>) =>
-    void navigate({ search: (prev) => ({ ...prev, ...next }), replace: true })
-  const now = new Date()
-  const items = (waiting.data?.items ?? []).filter(
-    (item) => product === "todos" || item.product === product,
+  const [openId, setOpenId] = useState<string | null>(null)
+  const today = limaDay()
+  const agenda = useAgenda(today, addDays(today, AHEAD_DAYS))
+  const inbox = useInbox({ estado: "kairos", limit: 1 }, { enabled: isAdmin })
+  const talking = inbox.data?.counts.kairos ?? 0
+  const won = (agenda.data?.events ?? []).filter(
+    (event) => event.bookedBy === "Kairós" && event.status === "abierta",
   )
-
   return (
-    <PageShell className="space-y-6">
-      <PageHeader
-        title={KAIROS_TITLE}
-        subtitle={KAIROS_SUBTITLE}
-        primary={
-          isAdmin
-            ? {
-                label: run.isPending ? "Corriendo…" : "Correr ahora",
-                icon: <RefreshCw aria-hidden />,
-                onClick: () => run.mutate(),
-                disabled: run.isPending,
-              }
-            : undefined
-        }
-      />
-      {isAdmin ? <KairosSellsSwitch /> : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <ViewTabs
-          label="Qué ver de Kairós"
-          value={view}
-          options={[
-            {
-              value: "espera",
-              label: "Espera tu sí",
-              ...(waiting.data ? { count: waiting.data.total } : {}),
-            },
-            { value: "hizo", label: "Lo que hizo" },
-          ]}
-          onValueChange={(next) => setSearch({ vista: next === "hizo" ? "hizo" : undefined })}
-        />
-        {view === "espera" ? (
-          <ProductFilter
-            value={product}
-            onChange={(next) => setSearch({ producto: next === "todos" ? undefined : next })}
-          />
-        ) : null}
-      </div>
-
-      {view === "espera" ? (
-        <>
-          <KairosUnconfirmed product={product === "todos" ? undefined : product} />
-          {waiting.isPending ? (
-            <SkeletonRegion message="Consultando lo que espera tu sí…">
-              <KairosItemsSkeleton />
-            </SkeletonRegion>
-          ) : waiting.isError ? (
-            <ErrorState error={waiting.error} onRetry={() => void waiting.refetch()} />
-          ) : waiting.data.items.length === 0 ? (
-            <EmptyState
-              title="Nada espera tu sí"
-              description="Cuando Kairós prepare un mensaje, una propuesta o un dato, sale aquí con su por qué. Lo que no decidas vence a las 48 horas."
-            />
-          ) : items.length === 0 ? (
-            <EmptyState
-              title="Nada de este producto espera tu sí"
-              description="Lo que espera es de otros productos."
-              actionLabel="Ver todos"
-              onAction={() => setSearch({ producto: undefined })}
-            />
-          ) : (
-            <AgentSurface aria-label="Espera tu sí" className="space-y-3">
-              <p className="text-sm text-muted-foreground">
-                Lo que vence antes va arriba. Enviar o aprobar hace lo mismo que el botón de la
-                ficha; «Ahora no» lo deja.
-                {waiting.data.total > waiting.data.items.length
-                  ? ` Se muestran ${waiting.data.items.length} de ${waiting.data.total}.`
-                  : ""}
-              </p>
-              <ul className="flex flex-col gap-3">
-                {items.map((item) => (
-                  <KairosItemCard key={item.id} item={item} isAdmin={isAdmin} now={now} />
-                ))}
-              </ul>
-            </AgentSurface>
-          )}
-        </>
-      ) : (
+    <PageShell className="flex flex-col gap-7">
+      <PageHeader title={KAIROS_TITLE} />
+      <KairosSellsSwitch />
+      <section aria-labelledby="kairos-consiguio" className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="kairos-consiguio" className="text-base font-semibold">
+            Presentaciones que consiguió{" "}
+            {agenda.data ? (
+              <span className="font-normal text-muted-foreground tabular-nums">{won.length}</span>
+            ) : null}
+          </h2>
+          {talking ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="max-md:h-11"
+              render={<Link to="/inbox" search={{ vista: "kairos" }} />}
+            >
+              Ver sus conversaciones · {talking}
+            </Button>
+          ) : null}
+        </div>
+        {agenda.isPending ? (
+          <SkeletonRegion message="Consultando sus presentaciones…">
+            <HomeSkeleton rows={2} />
+          </SkeletonRegion>
+        ) : agenda.isError && !agenda.data ? (
+          <ErrorState error={agenda.error} onRetry={() => void agenda.refetch()} />
+        ) : won.length ? (
+          <ul className="divide-y rounded-2xl border bg-card">
+            {won.map((event) => (
+              <EventRow
+                key={event.id}
+                event={event}
+                when={event.startsAt ? nearDay(dayOf(event.startsAt), today, addDays(today, 1)) : ""}
+                onOpen={(next) => setOpenId(next.id)}
+              />
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">
+            Ninguna por venir.
+          </p>
+        )}
+      </section>
+      <section aria-labelledby="kairos-hizo" className="flex flex-col gap-2.5">
+        <h2 id="kairos-hizo" className="text-base font-semibold">
+          Lo que hizo
+        </h2>
         <KairosDone />
-      )}
+      </section>
+      <EventDetail
+        event={won.find((event) => event.id === openId) ?? null}
+        onClose={() => setOpenId(null)}
+      />
     </PageShell>
   )
 }
 
-/** «Lo que hizo»: frases por día, lo último arriba, con «Cargar más». */
+/** Lo último arriba, con «Cargar más». */
 function KairosDone() {
   const done = useInfiniteQuery({
     queryKey: ["admin", "kairos", "done"],
@@ -236,44 +163,20 @@ function KairosDone() {
     return (
       <EmptyState
         title="Kairós todavía no hizo nada solo"
-        description="Cuando ponga una tarea, complete un dato vacío o avise de un cliente que se enfría, queda aquí con Deshacer cuando se puede."
       />
     )
-  const todayKey = limaDay()
-  const days: { key: string; label: string; entries: DoneEntry[] }[] = []
-  for (const entry of entries) {
-    const key = limaDay(new Date(entry.at))
-    const last = days.at(-1)
-    if (last?.key === key) last.entries.push(entry)
-    else
-      days.push({
-        key,
-        label: key === todayKey ? `Hoy · ${supportDay(entry.at)}` : supportDay(entry.at),
-        entries: [entry],
-      })
-  }
   return (
-    <div className="space-y-6">
-      <p className="text-sm text-muted-foreground">
-        Lo que Kairós hizo solo: tareas, datos vacíos y avisos. Lo que preparó para decidir está en
-        «Espera tu sí».
-      </p>
-      {days.map((day) => (
-        <section key={day.key} aria-labelledby={`dia-${day.key}`} className="space-y-3">
-          <h2 id={`dia-${day.key}`} className="text-base font-semibold first-letter:uppercase">
-            {day.label}
-          </h2>
-          <ul className="divide-y rounded-xl border bg-card">
-            {day.entries.map((entry) => (
-              <DoneRow key={entry.id} entry={entry} />
-            ))}
-          </ul>
-        </section>
-      ))}
+    <div className="flex flex-col gap-3">
+      <ul className="divide-y rounded-2xl border bg-card">
+        {entries.map((entry) => (
+          <DoneRow key={entry.id} entry={entry} />
+        ))}
+      </ul>
       {done.hasNextPage ? (
         <Button
           type="button"
           variant="outline"
+          className="self-start max-md:h-11"
           disabled={done.isFetchingNextPage}
           onClick={() => void done.fetchNextPage()}
         >
@@ -284,6 +187,12 @@ function KairosDone() {
   )
 }
 
+const DoneWhen = ({ at }: { at: string }) => (
+  <span className="w-24 shrink-0 pt-0.5 text-xs text-muted-foreground max-sm:w-full">
+    {momentWords(at)}
+  </span>
+)
+
 /** Una frase de lo que hizo, con su cliente y Deshacer si todavía se puede. */
 function DoneRow({ entry }: { entry: DoneEntry }) {
   const [open, setOpen] = useState(false)
@@ -291,10 +200,7 @@ function DoneRow({ entry }: { entry: DoneEntry }) {
   if (members.length > 1)
     return (
       <li className="flex flex-wrap items-start gap-3 p-4">
-        <span className="w-11 shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">
-          {supportTime(entry.at)}
-        </span>
-        <AgentMark size="sm" />
+        <DoneWhen at={entry.at} />
         <div className="min-w-0 flex-1 basis-56 space-y-2">
           <p className="text-sm [overflow-wrap:anywhere]">{entry.words}</p>
           <Button
@@ -306,7 +212,7 @@ function DoneRow({ entry }: { entry: DoneEntry }) {
             aria-controls={`hizo-${entry.id}`}
             onClick={() => setOpen((value) => !value)}
           >
-            {open ? "Ocultar cada una" : `Ver cada una (${members.length})`}
+            {open ? "Ocultar" : `Ver las ${members.length}`}
           </Button>
           {open ? (
             <ul id={`hizo-${entry.id}`} className="divide-y rounded-lg border">
@@ -385,10 +291,7 @@ function DoneSingleRow({ entry }: { entry: DoneEntry }) {
   const { canUndo, undo } = useDoneUndo(entry)
   return (
     <li className="flex flex-wrap items-start gap-3 p-4">
-      <span className="w-11 shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">
-        {supportTime(entry.at)}
-      </span>
-      <AgentMark size="sm" />
+      <DoneWhen at={entry.at} />
       <div className="min-w-0 flex-1 basis-56">
         <p className="text-sm [overflow-wrap:anywhere]">{entry.words}</p>
         {entry.clientId && entry.clientName ? (

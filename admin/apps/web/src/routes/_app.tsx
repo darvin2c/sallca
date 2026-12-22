@@ -1,7 +1,9 @@
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@shared/ui"
+import { useIsMobile, useSidebar } from "@shared/ui"
 import {
   AppShell,
+  isNavItemActive,
   type AppShellNavEntry,
+  type AppShellNavItem,
   PagePending,
   type ShellLinkComponent,
   SideDockProvider,
@@ -14,22 +16,21 @@ import {
   BookOpen,
   Bot,
   Building2,
+  CalendarDays,
   ChartColumn,
   CircleHelp,
   Coins,
-  Columns3,
   CreditCard,
-  Home,
+  House,
   Inbox,
-  Presentation,
-  TrendingUp,
+  Menu,
   ShieldCheck,
+  TrendingUp,
   UserRound,
-  Users,
 } from "lucide-react"
 import type { ComponentType, ReactNode } from "react"
 import { z } from "zod"
-import { AdminBrand, AdminMark, ProductLogos } from "../components/admin-brand"
+import { AdminBrand, AdminMark } from "../components/admin-brand"
 import { useInboxCount } from "../components/arm/inbox-api"
 import { api } from "../lib/api"
 import { authClient } from "../lib/auth-client"
@@ -43,7 +44,7 @@ export const Route = createFileRoute("/_app")({
   ssr: false,
   beforeLoad: async ({ location }) => {
     const adminSession = await requireAdminSession()
-    // Un partner solo ve «Mis ganancias» y «Soporte»; la API además le cierra el resto.
+    // Un partner solo abre lo suyo (`isPartnerPath`); la API además le cierra el resto.
     if (adminSession.actor.role === "partner" && !isPartnerPath(location.pathname)) throw redirect({ to: "/earnings" })
     return { adminSession }
   },
@@ -102,20 +103,12 @@ function AdminLayout() {
     staleTime: 60_000,
     enabled: staff,
   })
-  // Lo que Kairós dejó y espera un sí, de lo que esta persona puede ver (Soporte no cuenta lo de
-  // Administración). Decidir algo invalida `["admin", "kairos"]` y el número se pone al día.
-  // Lo que te toca responder en la Bandeja (solo Administración: Soporte no la tiene).
+  // Lo que te toca responder en la Bandeja (solo Administración: Soporte no la tiene). Kairós no
+  // lleva número: lo que espera un sí ya cuenta en Hoy.
   const inbox = useInboxCount({ enabled: adminSession.actor.role === "admin" })
-  const kairos = useQuery({
-    queryKey: ["admin", "kairos", "count"],
-    queryFn: async () => z.object({ waiting: z.number().int().nonnegative() }).parse(await api<unknown>("/api/admin/kairos/count")),
-    staleTime: 60_000,
-    enabled: staff,
-  })
   return (
     <AdminFrame
       session={{ role: adminSession.actor.role, user: adminSession.user }}
-      kairos={kairos.data?.waiting}
       inbox={inbox.data?.teToca}
       support={queues.data?.support}
       complaints={complaints.data?.pending}
@@ -125,16 +118,18 @@ function AdminLayout() {
   )
 }
 
+/** El menú empieza angosto, con el nombre de cada entrada, y queda como lo dejó la persona. */
+const sidebarLeftOpen = () =>
+  typeof document !== "undefined" && /(?:^|;\s*)sidebar_state=true(?:;|$)/.test(document.cookie)
+
 function AdminFrame({
   session,
-  kairos,
   inbox,
   support,
   complaints,
   children,
 }: {
   session: SeenSession
-  kairos?: number
   inbox?: number
   support?: number
   complaints?: number
@@ -142,45 +137,56 @@ function AdminFrame({
 }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const queryClient = useQueryClient()
-  // El ARM (ADR 0185): el cliente es el eje. La lista de espera y Organizaciones ya no van en el
-  // menú: sus direcciones llevan a Clientes y a la ficha del cliente.
+  // En el menú angosto cabe una palabra; en el celular, el nombre entero.
+  const full = useIsMobile()
+  const partner = session.role === "partner"
   const admin = session.role === "admin"
-  const items: AppShellNavEntry[] =
-    session.role === "partner"
-      ? [
-          { label: "Mis ganancias", to: "/earnings", icon: TrendingUp },
-          { label: "Soporte", to: "/support", icon: CircleHelp },
-        ]
-      : [
-    { label: "Hoy", to: "/", icon: Home },
-    // La Bandeja (ADR 0196): lo que nos escriben desde fuera de la app; solo Administración.
-    ...(admin
-      ? [{ label: "Bandeja", to: "/inbox", icon: Inbox, badge: inbox || undefined, badgeLabel: "te toca responder" }]
-      : []),
-    { label: "Clientes", to: "/clients", icon: Building2 },
-    { label: "Embudo", to: "/pipeline", icon: Columns3 },
-    { label: "Kairós", to: "/kairos", icon: Bot, badge: kairos || undefined, badgeLabel: "esperan tu sí" },
-    ...(admin ? [{ label: "Reportes", to: "/reports", icon: ChartColumn }] : []),
-    { label: "Demos", to: "/demos", icon: Presentation },
-    { label: "Usuarios", to: "/users", icon: Users },
-    ...(admin
-      ? [
-          { label: "Cobros y planes", to: "/billing", icon: CreditCard },
-          { label: "Comisiones", to: "/commissions", icon: Coins },
-        ]
-      : []),
-    { label: "Soporte", to: "/support", icon: CircleHelp, badge: support || undefined },
-    {
-      label: "Libro de Reclamaciones",
-      to: "/complaints",
-      icon: BookOpen,
-      badge: complaints || undefined,
-    },
-    // Soporte también: ahí marca su horario para presentaciones, su sala y sus ausencias.
-    { label: "Equipo", to: "/team", icon: ShieldCheck },
-  ]
+  const hoy: AppShellNavItem = { label: "Hoy", to: "/", icon: House }
+  const agenda: AppShellNavItem = { label: "Agenda", to: "/agenda", icon: CalendarDays }
+  // La Bandeja (ADR 0196): lo que nos escriben desde fuera de la app; solo Administración.
+  const bandeja: AppShellNavItem = { label: "Bandeja", to: "/inbox", icon: Inbox, badge: inbox || undefined, badgeLabel: "te toca responder" }
+  const clientes: AppShellNavItem = { label: "Clientes", to: "/clients", icon: Building2 }
+  const soporte: AppShellNavItem = { label: "Soporte", to: "/support", icon: CircleHelp, badge: support || undefined, badgeLabel: "te toca responder" }
+  // Los cuatro grupos (ADR 0263). El tablero de ventas es una vista de Clientes; las demos, de
+  // Agenda; y los usuarios, de Soporte.
+  const items: AppShellNavEntry[] = partner
+    ? [{ label: full ? "Mis ganancias" : "Ganancias", to: "/earnings", icon: TrendingUp }, agenda, clientes, soporte]
+    : [
+        { label: "Día a día", children: [hoy, agenda, ...(admin ? [bandeja] : [])] },
+        { label: "Ventas", children: [clientes, { label: "Kairós", to: "/kairos", icon: Bot }] },
+        {
+          label: "Atención",
+          children: [
+            soporte,
+            {
+              label: full ? "Libro de Reclamaciones" : "Reclamos",
+              to: "/complaints",
+              icon: BookOpen,
+              badge: complaints || undefined,
+              badgeLabel: "sin responder",
+            },
+          ],
+        },
+        {
+          label: "Negocio",
+          children: [
+            ...(admin
+              ? [
+                  { label: full ? "Cobros y planes" : "Cobros", to: "/billing", icon: CreditCard },
+                  { label: "Comisiones", to: "/commissions", icon: Coins },
+                  { label: "Reportes", to: "/reports", icon: ChartColumn },
+                ]
+              : []),
+            // Soporte también: ahí marca su horario para presentaciones, su sala y sus ausencias.
+            { label: "Equipo", to: "/team", icon: ShieldCheck },
+          ],
+        },
+      ]
+  const shortcuts = partner ? (items as AppShellNavItem[]) : [hoy, agenda, admin ? bandeja : soporte, clientes]
   return (
     <AppShell
+      iconLabels
+      defaultSidebarOpen={sidebarLeftOpen()}
       items={items}
       LinkComponent={RouterLink}
       pathname={pathname}
@@ -190,28 +196,13 @@ function AdminFrame({
         avatarUrl: session.user.image ?? undefined,
       }}
       userMenuItems={[
+        // Otra app (el panel): un enlace normal y no del router.
+        { label: "Mis organizaciones", icon: ArrowLeft, href: panelUrl() },
         { label: "Mi cuenta", icon: UserRound, href: panelUrl("/profile") },
         { label: "Seguridad de acceso", icon: ShieldCheck, to: "/security" },
       ]}
       brand={<AdminBrand />}
       brandIcon={<AdminMark />}
-      switcher={<ProductLogos className="px-2 pt-1 pb-2" />}
-      sidebarFooter={
-        // Un ítem del menú como los demás: con el menú en íconos queda la flecha y su globo, no el
-        // texto partido. Lleva al panel, otra app, así que es un enlace normal y no del router.
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip="Mis organizaciones"
-              className="h-10 text-muted-foreground [&>svg]:text-muted-foreground"
-              render={<a href={panelUrl()} />}
-            >
-              <ArrowLeft />
-              <span>Mis organizaciones</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      }
       onSignOut={async () => {
         await authClient.signOut()
         rememberSeenSession(null)
@@ -224,7 +215,42 @@ function AdminFrame({
           <div className="flex min-w-0 flex-1 flex-col">{children}</div>
           <SideDockSlot />
         </div>
+        <BottomNav items={shortcuts} pathname={pathname} more={!partner} />
       </SideDockProvider>
     </AppShell>
+  )
+}
+
+/** Lo que se abre desde una lista (una ficha, una cuenta) ocupa toda la pantalla del celular. */
+const isInside = (pathname: string) => pathname.split("/").filter(Boolean).length > 1 || pathname === "/security"
+
+/** En el celular, abajo: lo de todos los días a un toque; «Más» abre el menú entero. */
+function BottomNav({ items, pathname, more }: { items: AppShellNavItem[]; pathname: string; more: boolean }) {
+  const { toggleSidebar, openMobile } = useSidebar()
+  return (
+    <nav aria-label="Atajos" className="bottom-nav" data-inside={isInside(pathname) ? "" : undefined}>
+      {items.map((item) => (
+        <Link key={item.to} to={item.to} aria-current={isNavItemActive(pathname, item.to) ? "page" : undefined}>
+          <span>
+            <item.icon aria-hidden />
+            {item.badge ? (
+              <i>
+                {item.badge}
+                <span className="sr-only"> {item.badgeLabel}</span>
+              </i>
+            ) : null}
+          </span>
+          {item.label === "Mis ganancias" ? "Ganancias" : item.label}
+        </Link>
+      ))}
+      {more ? (
+        <button type="button" data-more aria-expanded={openMobile} onClick={toggleSidebar}>
+          <span>
+            <Menu aria-hidden />
+          </span>
+          Más
+        </button>
+      ) : null}
+    </nav>
   )
 }

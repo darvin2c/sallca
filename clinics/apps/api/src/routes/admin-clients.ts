@@ -1,6 +1,5 @@
 import { fakeKairosWriter, type KairosWriter } from "@clinics/agent"
 import {
-  CLINICAL_PRODUCTS,
   type ClinicalProduct,
   isClinicalProduct,
   productWords,

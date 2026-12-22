@@ -17,10 +17,10 @@ import { useState } from "react"
 import { z } from "zod"
 import { api } from "../lib/api"
 import { lookableRequest } from "../lib/support-look"
-import { APP_NAMES } from "./app-accounts"
 import { CurrencySelect } from "./billing-fields"
 import { dayTime, money } from "./billing-payments"
 import type { AdminPlan } from "./plan-drawer"
+import { useAppName } from "./product"
 
 export const appRequestSchema = z.object({
   id: z.string(),
@@ -184,7 +184,7 @@ export function AppRequestDrawer({
     },
   })
   const surface = useFormSurface(form)
-  const name = APP_NAMES[app] ?? app
+  const name = useAppName()(app)
   return (
     <FormDrawer
       {...surface}
@@ -295,7 +295,7 @@ export function OpenAppAccountDrawer({
     },
   })
   const surface = useFormSurface(form)
-  const name = APP_NAMES[app] ?? app
+  const name = useAppName()(app)
   return (
     <FormDrawer
       {...surface}

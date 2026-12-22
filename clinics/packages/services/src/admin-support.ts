@@ -1198,9 +1198,10 @@ export interface SupportHomeRow {
   organizationId: string | null
   /** La clínica, «Cuenta sin clínica» o «odentIA · automático». */
   organizationName: string
-  /** El producto de la clínica; nulo si el caso no es de una clínica. */
-  product: ClinicalProduct | null
+  /** La app de la cuenta; nulo si el caso no es de ninguna. */
+  product: string | null
   kind: SupportKind
+  assigneeUserId: string | null
   assigneeName: string | null
   waitingSince: string
   answerBy: string | null
@@ -1222,12 +1223,13 @@ export async function supportHomeRows(db: Db, actor: AdminActor, now: Date = new
       organizationId: supportCase.organizationId,
       // Una cuenta de otra app (gestorIA) no tiene clínica: su nombre es el que dijo la app.
       orgName: sql<string | null>`coalesce(${organization.name}, ${saasAccount.name})`,
-      product: orgProfile.product,
+      product: sql<string | null>`coalesce(${orgProfile.product}, ${saasAccount.app})`,
       kind: supportCase.kind,
       status: supportCase.status,
       openedBy: supportCase.openedBy,
       lastPublicMessageAt: supportCase.lastPublicMessageAt,
       createdAt: supportCase.createdAt,
+      assigneeUserId: supportCase.assigneeStaffId,
       assigneeName: assignee.name,
       waitingSince: waitingSinceSql,
       accessUntil: accessUntilSql(now),
@@ -1244,8 +1246,9 @@ export async function supportHomeRows(db: Db, actor: AdminActor, now: Date = new
     id: row.id,
     organizationId: row.organizationId,
     organizationName: row.orgName ?? (row.openedBy === null ? "odentIA · automático" : "Cuenta sin clínica"),
-    product: isClinicalProduct(row.product) ? row.product : null,
+    product: row.product,
     kind: kindOf(row.kind),
+    assigneeUserId: row.assigneeUserId,
     assigneeName: row.assigneeName,
     waitingSince: (dateOrNull(row.waitingSince) ?? row.createdAt).toISOString(),
     answerBy: answerBy.get(row.id)?.toISOString() ?? null,

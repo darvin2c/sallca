@@ -8,14 +8,12 @@
  * archivos sale como respuesta tuya y su borrador se cierra. Lo incierto queda «¿Salió?»: nunca se
  * reenvía solo. Es solo de Administración.
  */
-import { CLINICAL_PRODUCTS, type ClinicalProduct, isClinicalProduct } from "@clinics/clinical"
 import { Button, toast } from "@shared/ui"
 import {
   AgentMark,
   common,
   ErrorState,
   FormDrawer,
-  FormPanel,
   LoadingState,
   PageNotice,
   submitErrorMessage,
@@ -29,14 +27,17 @@ import { z } from "zod"
 import { api } from "../../lib/api"
 import { useAdminUserId, useIsAdmin } from "../../lib/session"
 import { supportDayTime } from "../../lib/support-words"
+import { BookingDrawer } from "../agenda/booking-drawer"
+import { PresentationDetail } from "../agenda/event-detail"
+import { MailAppMark } from "../product"
 import { clientFileHref, useMarkCarga } from "./client-files-tab"
 import { ClientSearch } from "./client-search"
 import { FormattedText } from "./formatted-body"
-import { ClientName, invalidateArm } from "./hoy-links"
+import { keptReply, useKeepReply } from "./conversation-drafts"
+import { ConversationTop, type OpenPresentation } from "./conversation-top"
+import { invalidateArm } from "./hoy-links"
 import {
   approveKairosReply,
-  attendEmailThread,
-  CLIENT_PHASE_WORDS,
   type EmailThread,
   emailThreadKey,
   settleConversation,
@@ -74,15 +75,10 @@ const senderWords = (entry: Extract<ThreadEntry, { kind: "entro" }>) =>
 
 export function EmailThreadView({
   emailId,
-  layout,
   onClose,
-  onDirtyChange,
 }: {
   emailId: string
-  layout: "drawer" | "pane"
   onClose: () => void
-  /** El panel dice si tiene algo escrito sin enviar (la Bandeja pregunta antes de cambiar). */
-  onDirtyChange?: (dirty: boolean) => void
 }) {
   const thread = useEmailThread(emailId)
   if (!thread.data) {
@@ -95,17 +91,6 @@ export function EmailThreadView({
     ) : (
       <LoadingState message="Abriendo el correo…" />
     )
-    if (layout === "pane")
-      return (
-        <div className="flex flex-col gap-3">
-          <div>
-            <Button type="button" size="sm" variant="ghost" onClick={onClose}>
-              Volver a la lista
-            </Button>
-          </div>
-          {body}
-        </div>
-      )
     return (
       <FormDrawer
         open
@@ -121,29 +106,22 @@ export function EmailThreadView({
     )
   }
   // Por hilo, no por su último correo: si llega otro mientras se escribe, lo escrito sigue ahí.
-  return (
-    <Conversation
-      key={thread.data.threadKey}
-      thread={thread.data}
-      layout={layout}
-      onClose={onClose}
-      onDirtyChange={onDirtyChange}
-    />
-  )
+  return <Conversation key={thread.data.threadKey} thread={thread.data} onClose={onClose} />
 }
 
-type Aside = { kind: "ninguno" } | { kind: "elegir" } | { kind: "crear" }
+type Aside =
+  | { kind: "ninguno" }
+  | { kind: "elegir" }
+  | { kind: "crear" }
+  | { kind: "agendar" }
+  | { kind: "presentacion"; open: OpenPresentation }
 
 function Conversation({
   thread,
-  layout,
   onClose,
-  onDirtyChange,
 }: {
   thread: EmailThread
-  layout: "drawer" | "pane"
   onClose: () => void
-  onDirtyChange?: ((dirty: boolean) => void) | undefined
 }) {
   const queryClient = useQueryClient()
   const isAdmin = useIsAdmin()
@@ -153,12 +131,6 @@ function Conversation({
     void queryClient.invalidateQueries({ queryKey: emailThreadKey(thread.emailId) })
     invalidateArm(queryClient, thread.client?.id ?? null)
   }
-  const attend = useMutation({
-    mutationFn: (on: boolean) => attendEmailThread(thread.reply.emailId, on),
-    onSuccess: (_data, on) => toast.success(on ? "Lo atiendes tú" : "Ya no lo atiendes"),
-    onError: (error) => toast.error(submitErrorMessage(error)),
-    onSettled: refresh,
-  })
   const settle = useMutation({
     mutationFn: (on: boolean) =>
       on ? settleConversation("correo", thread.reply.emailId) : unsettleConversation("correo", thread.reply.emailId),
@@ -193,7 +165,10 @@ function Conversation({
       if (problem) ctx.addIssue({ code: "custom", path: ["body"], message: problem })
     })
   // Lo de partida se fija una vez: si el borrador cambia con una recarga, no pisa lo escrito.
-  const [initial] = useState(() => ({ body: draft?.body ?? "", fileIds: [] as string[] }))
+  const [start] = useState(draft?.body ?? "")
+  const [initial] = useState(
+    () => keptReply(thread.threadKey) ?? { body: start, fileIds: [] as string[] },
+  )
   const [loadedDraft, setLoadedDraft] = useState(draft?.itemId ?? null)
   const form = useAppForm({
     defaultValues: initial,
@@ -229,10 +204,7 @@ function Conversation({
   })
   // Desde el sí de Kairós el servidor señala el texto como `edited.body`.
   const surface = useFormSurface(form, { fieldMap: { "edited.body": "body" } })
-  useEffect(() => {
-    onDirtyChange?.(surface.isDirty)
-  }, [surface.isDirty, onDirtyChange])
-  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
+  useKeepReply(thread.threadKey, form, start)
   // Un borrador nuevo de Kairós entra solo si no se está escribiendo nada.
   useEffect(() => {
     if (!draft || draft.itemId === loadedDraft) return
@@ -242,21 +214,39 @@ function Conversation({
 
   const attendedByMe = thread.attendedBy?.id === myUserId
   const settled = thread.state === "respondida" && Boolean(thread.settledAt)
-  // Lo que llegó a gestorIA no se liga a un cliente: los de la administración son de las clínicas.
-  const linkable = isClinicalProduct(thread.product)
   const firstIn = thread.entries.find((entry) => entry.kind === "entro")
   const title = thread.subject?.trim() || "Correo sin asunto"
   const description = firstIn
     ? `De ${senderWords(firstIn)} · a ${mailboxWords(thread.mailbox, firstIn.to)}`
     : `A ${MAILBOX_WORDS[thread.mailbox] ?? thread.mailbox}`
 
+  const back = () => setAside({ kind: "ninguno" })
+  if (aside.kind === "agendar") {
+    const { person = "", reach = "" } = firstIn ? newClientFromThread(thread, firstIn) : {}
+    return (
+      <BookingDrawer
+        booking={{
+          emailId: thread.reply.emailId,
+          ...(thread.client
+            ? {
+                client: { ...thread.client, product: thread.client.product ?? thread.product ?? "" },
+                lockClient: true,
+              }
+            : { draft: { person, reach, product: thread.product ?? "" } }),
+        }}
+        onClose={back}
+      />
+    )
+  }
+  if (aside.kind === "presentacion") return <PresentationDetail {...aside.open} onClose={back} />
   const asideDrawer =
     aside.kind === "elegir" ? (
       <AssignDrawer
         thread={thread}
         pending={assign.isPending}
         onAssign={(clientId) => assign.mutate(clientId)}
-        onClose={() => setAside({ kind: "ninguno" })}
+        onNew={() => setAside({ kind: "crear" })}
+        onClose={back}
       />
     ) : aside.kind === "crear" && firstIn ? (
       <NewClientDrawer
@@ -266,95 +256,43 @@ function Conversation({
         onCreated={async (clientId) => {
           await assign.mutateAsync(clientId)
         }}
-        onClose={() => setAside({ kind: "ninguno" })}
+        onClose={back}
       />
     ) : null
-  // En un cajón, lo de al lado lo reemplaza; en el panel se abre junto al hilo, sin perder lo escrito.
-  if (asideDrawer && layout === "drawer") return asideDrawer
+  // Lo de al lado reemplaza al hilo (un cajón a la vez); lo escrito lo espera.
+  if (asideDrawer) return asideDrawer
 
   const content = (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {thread.client ? (
-          <ClientName clientId={thread.client.id} tab="historial">
-            Ver la ficha de {thread.client.name}
-          </ClientName>
-        ) : (
-          <span className="text-muted-foreground">
-            {linkable ? "Sin cliente todavía" : "Llegó a gestorIA: se atiende aquí, sin cliente"}
-          </span>
-        )}
-        {thread.client ? (
-          <span className="text-muted-foreground">· {CLIENT_PHASE_WORDS[thread.client.phase]}</span>
-        ) : null}
-        {thread.attendedBy ? (
-          <span className="text-muted-foreground">
-            {attendedByMe ? "· Lo atiendes tú" : `· Lo atiende ${thread.attendedBy.name.trim().split(/\s+/)[0]}`}
-          </span>
-        ) : null}
-        <div className="ml-auto flex flex-wrap gap-2">
+      <ConversationTop
+        app={<MailAppMark app={thread.client?.product ?? thread.product} />}
+        client={thread.client}
+        onWhose={isAdmin && !thread.client ? () => setAside({ kind: "elegir" }) : null}
+        attendedBy={
+          thread.attendedBy && !attendedByMe
+            ? `Lo atiende ${thread.attendedBy.name.trim().split(/\s+/)[0]}`
+            : null
+        }
+        onBook={() => setAside({ kind: "agendar" })}
+        onPresentation={(open) => setAside({ kind: "presentacion", open })}
+      />
+
+      {!thread.client && isAdmin && thread.suggestion ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <p className="min-w-0 flex-1 basis-48 text-muted-foreground">
+            Puede ser de {thread.suggestion.clientName}: {thread.suggestion.why}.
+          </p>
           <Button
             type="button"
             size="sm"
             variant="outline"
-            disabled={attend.isPending}
-            onClick={() => attend.mutate(!attendedByMe)}
+            className="max-sm:h-11"
+            disabled={assign.isPending}
+            onClick={() => thread.suggestion && assign.mutate(thread.suggestion.clientId)}
           >
-            {attendedByMe ? "Ya no lo atiendo" : "Lo atiendo yo"}
+            Es de {thread.suggestion.clientName}
           </Button>
-          {thread.state === "te_toca" ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={settle.isPending}
-              onClick={() => settle.mutate(true)}
-            >
-              No necesita respuesta
-            </Button>
-          ) : settled ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={settle.isPending}
-              onClick={() => settle.mutate(false)}
-            >
-              Volver a «Te toca»
-            </Button>
-          ) : null}
         </div>
-      </div>
-
-      {!thread.client && isAdmin && linkable ? (
-        <PageNotice
-          tone="aviso"
-          label="¿De quién es?"
-          action={
-            <div className="flex flex-wrap gap-2">
-              {thread.suggestion ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={assign.isPending}
-                  onClick={() => thread.suggestion && assign.mutate(thread.suggestion.clientId)}
-                >
-                  Es de {thread.suggestion.clientName}
-                </Button>
-              ) : null}
-              <Button type="button" size="sm" variant="outline" onClick={() => setAside({ kind: "elegir" })}>
-                Elegir el cliente
-              </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setAside({ kind: "crear" })}>
-                Crear cliente con este correo
-              </Button>
-            </div>
-          }
-        >
-          {thread.suggestion
-            ? `Puede ser de ${thread.suggestion.clientName}: ${thread.suggestion.why}. Nada se liga solo.`
-            : "Liga el correo a su cliente para verlo en su ficha y poder mandarle archivos."}
-        </PageNotice>
       ) : null}
 
       {thread.client?.phase === "activo" ? (
@@ -452,35 +390,33 @@ function Conversation({
             {thread.reply.why ?? "Este correo no se puede responder desde la administración."}
           </PageNotice>
         )}
+        {thread.state === "te_toca" || settled ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="self-start max-sm:h-11"
+            disabled={settle.isPending}
+            onClick={() => settle.mutate(!settled)}
+          >
+            {settled ? "Volver a «Te toca»" : "No necesita respuesta"}
+          </Button>
+        ) : null}
       </section>
     </div>
   )
 
-  return layout === "pane" ? (
-    <>
-    <FormPanel
-      {...surface}
-      onClose={onClose}
-      title={title}
-      description={description}
-      hideSubmit={!thread.reply.canReply}
-      submitLabel={draft && draftAnswersThis ? "Enviar la respuesta" : "Enviar"}
-      cancelLabel={common.actions.close}
-      className="h-full"
-    >
-      {content}
-    </FormPanel>
-    {asideDrawer}
-    </>
-  ) : (
+  return (
     <FormDrawer
       {...surface}
+      // Lo escrito queda guardado en la pestaña: cerrarla no lo pierde.
+      isDirty={false}
       open
       onClose={onClose}
       title={title}
       description={description}
       hideSubmit={!thread.reply.canReply}
-      submitLabel={draft ? "Enviar la respuesta" : "Enviar"}
+      submitLabel="Enviar"
       cancelLabel={common.actions.close}
     >
       {content}
@@ -623,11 +559,14 @@ function AssignDrawer({
   thread,
   pending,
   onAssign,
+  onNew,
   onClose,
 }: {
   thread: EmailThread
   pending: boolean
   onAssign: (clientId: string) => void
+  /** «Es un cliente nuevo»: lo registra con lo que se sabe del correo. */
+  onNew: () => void
   onClose: () => void
 }) {
   const firstIn = thread.entries.find((entry) => entry.kind === "entro")
@@ -647,6 +586,7 @@ function AssignDrawer({
       description={firstIn ? `De ${senderWords(firstIn)}` : undefined}
       submitLabel="Ligar a este cliente"
       cancelLabel={common.actions.cancel}
+      secondaryAction={{ label: "Es un cliente nuevo", onClick: onNew }}
     >
       <form.AppField name="clientId">
         {(field) => (
@@ -672,13 +612,10 @@ function newClientFromThread(
   thread: EmailThread,
   first: Extract<ThreadEntry, { kind: "entro" }>,
 ): Partial<NewClientValues> {
-  const product = thread.product
   return {
-    contactName: first.fromName ?? "",
-    email: first.fromAddress,
-    ...(product && (CLINICAL_PRODUCTS as readonly string[]).includes(product)
-      ? { product: product as ClinicalProduct }
-      : {}),
+    person: first.fromName ?? "",
+    reach: first.fromAddress,
+    product: thread.product ?? "",
     origin: "otro",
     originDetail: `Nos escribió a ${mailboxWords(thread.mailbox, first.to)}`,
   }

@@ -1,22 +1,14 @@
 /**
- * Mis ganancias (partner): lo que gana este mes, su nivel y próximo premio, una cuenta de
- * ejemplo de cuánto podría ganar, cómo se gana por cada cliente, su enlace para traer partners
- * y su equipo. Solo la ve un partner; la API además se lo cierra a los demás.
+ * Mis ganancias (partner, ADR 0263): lo que gana este mes, su enlace y su gente, los premios con lo
+ * que le falta para el próximo, y una cuenta de ejemplo. Solo la ve un partner; la API además se lo
+ * cierra a los demás.
  */
-import { Button, cn, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Slider, toast } from "@shared/ui"
-import {
-  type ChartCategory,
-  ColumnChart,
-  ErrorState,
-  PageHeader,
-  PageShell,
-  SkeletonRegion,
-  submitErrorMessage,
-} from "@shared/ui-patterns"
+import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Slider, toast } from "@shared/ui"
+import { ErrorState, PageHeader, PageShell, SkeletonRegion, submitErrorMessage } from "@shared/ui-patterns"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Check, Copy, MessageCircle } from "lucide-react"
-import { type ReactNode, useId, useMemo, useState } from "react"
+import { type ReactNode, useId, useState } from "react"
 import { z } from "zod"
 import { PageLoading, TextBase, TextSm } from "../../components/skeletons/page-loading"
 import { api } from "../../lib/api"
@@ -58,22 +50,25 @@ const percent = (bps: number) => `${new Intl.NumberFormat("es-PE", { maximumFrac
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 const productLine = (product: Summary["products"][number]) => `${product.name} · ${usd(product.priceCents)} al mes`
 
+const GRID = "grid items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]"
+
+function BodySkeleton() {
+  return (
+    <>
+      {["h-40", "h-64 lg:row-span-2", "h-72"].map((size) => (
+        <div key={size} className={`flex flex-col gap-3 rounded-2xl border bg-card p-5 ${size}`}>
+          <TextBase className="w-40" />
+          <TextSm className="w-56" />
+        </div>
+      ))}
+    </>
+  )
+}
+
 function EarningsLoading() {
   return (
-    <PageLoading
-      title="Mis ganancias"
-      subtitle="Lo que ganas, tu próximo premio y cuánto puedes ganar"
-      bodyClassName="grid gap-4 lg:grid-cols-[2fr_1fr]"
-    >
-      <div className="flex flex-col gap-2 rounded-lg border p-4">
-        <TextSm className="w-24" />
-        <TextBase className="h-8 w-40" />
-        <TextSm className="w-64" />
-      </div>
-      <div className="flex flex-col gap-2 rounded-lg border p-4">
-        <TextSm className="w-20" />
-        <TextBase className="w-32" />
-      </div>
+    <PageLoading title="Mis ganancias" bodyClassName={GRID}>
+      <BodySkeleton />
     </PageLoading>
   )
 }
@@ -85,18 +80,10 @@ function EarningsPage() {
   })
   return (
     <PageShell className="flex flex-col gap-6">
-      <PageHeader title="Mis ganancias" subtitle="Lo que ganas, tu próximo premio y cuánto puedes ganar" />
+      <PageHeader title="Mis ganancias" />
       {summary.isPending ? (
-        <SkeletonRegion message="Cargando tus ganancias…" className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-          <div className="flex flex-col gap-2 rounded-lg border p-4">
-            <TextSm className="w-24" />
-            <TextBase className="h-8 w-40" />
-            <TextSm className="w-64" />
-          </div>
-          <div className="flex flex-col gap-2 rounded-lg border p-4">
-            <TextSm className="w-20" />
-            <TextBase className="w-32" />
-          </div>
+        <SkeletonRegion message="Cargando tus ganancias…" className={GRID}>
+          <BodySkeleton />
         </SkeletonRegion>
       ) : summary.isError ? (
         <ErrorState
@@ -105,87 +92,54 @@ function EarningsPage() {
           onRetry={() => void summary.refetch()}
         />
       ) : (
-        <>
-          <Hero data={summary.data} />
-          <NextPrize data={summary.data} />
+        <div className={GRID}>
+          <Month data={summary.data} />
+          <div className="flex flex-col gap-4 lg:row-span-2">
+            <Invite data={summary.data} />
+            <Prizes data={summary.data} />
+          </div>
           <Projection data={summary.data} />
-          <PerClient data={summary.data} />
-          <Invite data={summary.data} />
-          <Prizes data={summary.data} />
-        </>
+        </div>
       )}
     </PageShell>
   )
 }
 
-function Section({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3 rounded-lg border p-4">
-      <div>
-        <h2 id={id} className="text-base font-semibold">
-          {title}
-        </h2>
-        {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
-      </div>
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-3 rounded-2xl border bg-card p-5">
+      <h2 id={id} className="text-base font-semibold">
+        {title}
+      </h2>
       {children}
     </section>
   )
 }
 
-function highestReached(levels: Level[]): Level | null {
-  return levels.filter((level) => level.reachedAt).at(-1) ?? null
-}
-
-function Hero({ data }: { data: Summary }) {
-  const { month, lastMonth, metrics, levels } = data
-  const current = highestReached(levels)
-  const goal = current ? null : (levels[0] ?? null)
+function Month({ data }: { data: Summary }) {
+  const { month, lastMonth, metrics } = data
   return (
-    <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-      <section aria-labelledby="earn-month" className="flex flex-col gap-2 rounded-lg bg-primary p-5 text-primary-foreground">
-        <h2 id="earn-month" className="text-sm font-medium">
-          Este mes ganas
-        </h2>
-        <p className="text-4xl font-semibold tabular-nums">{usd(month.totalCents)}</p>
-        <p className="text-sm">
-          {usd(month.ownCents)} de tus {plural(metrics.ownClients, "cliente", "clientes")} · {usd(month.teamCents)} de tu gente (
-          {plural(metrics.partners, "partner", "partners")})
+    <Section id="earn-month" title="Este mes ganas">
+      <p className="text-4xl font-semibold tabular-nums">{usd(month.totalCents)}</p>
+      <div>
+        <p>
+          {usd(month.ownCents)} de tus {plural(metrics.ownClients, "cliente", "clientes")}
+        </p>
+        <p>
+          {usd(month.teamCents)} de tu gente ({plural(metrics.partners, "partner", "partners")})
         </p>
         {lastMonth ? (
-          <p className="text-sm">
-            Lo del mes pasado: <span className="font-semibold tabular-nums">{usd(lastMonth.totalCents)}</span> ·{" "}
-            {lastMonth.settled ? "pagado" : "por pagar"}
+          <p className="text-muted-foreground">
+            El mes pasado: {usd(lastMonth.totalCents)}, {lastMonth.settled ? "pagado" : "por pagar"}
           </p>
         ) : null}
-      </section>
-      <section aria-labelledby="earn-level" className="flex flex-col gap-1 rounded-lg border p-5">
-        <h2 id="earn-level" className="text-sm font-medium text-muted-foreground">
-          Tu nivel
-        </h2>
-        {current ? (
-          <>
-            <p className="text-xl font-semibold">{current.name}</p>
-            <p className="text-sm">{current.gift}</p>
-            <p className="text-sm text-muted-foreground">Ya es tuyo, no se pierde</p>
-          </>
-        ) : (
-          <>
-            <p className="text-xl font-semibold">Aún sin nivel</p>
-            {goal ? (
-              <p className="text-sm text-muted-foreground">
-                Tu primera meta: {goal.name} · {goal.gift}
-              </p>
-            ) : null}
-          </>
-        )}
-      </section>
-    </div>
+      </div>
+    </Section>
   )
 }
 
 function Progress({ label, value, max, valueText }: { label: string; value: number; max: number; valueText: string }) {
   const id = useId()
-  const ratio = max > 0 ? Math.min(1, value / max) : 1
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
@@ -199,89 +153,92 @@ function Progress({ label, value, max, valueText }: { label: string; value: numb
         aria-valuemax={max}
         aria-valuenow={Math.min(value, max)}
         aria-valuetext={valueText}
-        className="h-2 overflow-hidden rounded-full bg-muted"
+        className="h-1.5 overflow-hidden rounded-full bg-muted"
       >
-        <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round(ratio * 100)}%` }} />
+        <div
+          className="h-full rounded-full bg-primary"
+          style={{ width: `${Math.round(Math.min(1, value / max) * 100)}%` }}
+        />
       </div>
     </div>
   )
 }
 
-function NextPrize({ data }: { data: Summary }) {
-  const { levels, metrics } = data
-  const next = levels.find((level) => !level.reachedAt)
-  if (!next) {
-    return (
-      <Section id="earn-next" title="Tu próximo premio">
-        <p className="text-sm">Ya ganaste todos los premios. Gracias por vender con nosotros.</p>
-      </Section>
-    )
-  }
-  const missing: string[] = []
-  if (next.minClients != null && metrics.clients < next.minClients) missing.push(plural(next.minClients - metrics.clients, "cliente", "clientes"))
-  if (next.minBillingCents > 0 && metrics.billingCents < next.minBillingCents) missing.push(`${usd(next.minBillingCents - metrics.billingCents)} al mes`)
-  if (next.minPartners != null && metrics.partners < next.minPartners) missing.push(plural(next.minPartners - metrics.partners, "partner", "partners"))
+/** Lo que pide un nivel, con lo que ya se tiene de cada cosa. */
+function goals(level: Level, metrics: Summary["metrics"]) {
+  const parts = [
+    {
+      asks: `${usd(level.minBillingCents)} al mes`,
+      missing: (left: number) => `Te faltan ${usd(left)} al mes`,
+      value: metrics.billingCents,
+      max: level.minBillingCents,
+      text: `${usd(metrics.billingCents)} de ${usd(level.minBillingCents)}`,
+    },
+    ...[
+      { max: level.minClients ?? 0, value: metrics.clients, one: "cliente", many: "clientes" },
+      { max: level.minPartners ?? 0, value: metrics.partners, one: "partner", many: "partners" },
+    ].map(({ max, value, one, many }) => ({
+      asks: plural(max, one, many),
+      missing: (left: number) => `${left === 1 ? "Te falta" : "Te faltan"} ${plural(left, one, many)}`,
+      value,
+      max,
+      text: `${value} de ${max}`,
+    })),
+  ]
+  return parts.filter((part) => part.max > 0)
+}
+
+function Prizes({ data }: { data: Summary }) {
+  const next = data.levels.find((level) => !level.reachedAt)
   return (
-    <Section id="earn-next" title={`Tu próximo premio: ${next.name} · ${next.gift}`}>
-      <div className="flex flex-col gap-3">
-        {next.minBillingCents > 0 ? (
-          <Progress
-            label="Facturación al mes"
-            value={metrics.billingCents}
-            max={next.minBillingCents}
-            valueText={`${usd(metrics.billingCents)} de ${usd(next.minBillingCents)}`}
-          />
-        ) : null}
-        {next.minClients != null ? (
-          <Progress label="Clientes" value={metrics.clients} max={next.minClients} valueText={`${metrics.clients} de ${next.minClients}`} />
-        ) : null}
-        {next.minPartners != null ? (
-          <Progress
-            label="Partners traídos"
-            value={metrics.partners}
-            max={next.minPartners}
-            valueText={`${metrics.partners} de ${next.minPartners}`}
-          />
-        ) : null}
-      </div>
-      <p className="text-sm text-muted-foreground">
-        {missing.length > 0 ? `Te faltan ${missing.join(" y ")}.` : "Ya cumples lo que pide; lo verás ganado en cuanto cierre el mes."}
-      </p>
+    <Section id="earn-prizes" title="Premios">
+      <ul className="flex flex-col gap-4">
+        {data.levels.map((level) => {
+          const asks = goals(level, data.metrics)
+          const missing = asks.filter((goal) => goal.value < goal.max)
+          return (
+            <li key={level.id} className="flex flex-col gap-2">
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <p>
+                    <span className="font-semibold">{level.name}</span> · {level.gift}
+                  </p>
+                  <p className="text-sm text-muted-foreground">{asks.map((goal) => goal.asks).join(" · ")}</p>
+                </div>
+                {level.reachedAt ? (
+                  <span className="shrink-0 text-sm font-medium">
+                    {level.deliveredAt ? "Ganado y entregado" : "Ganado"}
+                  </span>
+                ) : null}
+              </div>
+              {level.id !== next?.id ? null : missing.length > 0 ? (
+                missing.map((goal) => (
+                  <Progress
+                    key={goal.asks}
+                    label={goal.missing(goal.max - goal.value)}
+                    value={goal.value}
+                    max={goal.max}
+                    valueText={goal.text}
+                  />
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Ya cumples lo que pide; lo verás ganado en cuanto cierre el mes.
+                </p>
+              )}
+            </li>
+          )
+        })}
+      </ul>
     </Section>
   )
 }
 
-function ProductSelect({ products, value, onChange, label }: { products: Summary["products"]; value: number; onChange: (index: number) => void; label: string }) {
-  const id = useId()
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span id={id} className="text-sm font-medium">
-        {label}
-      </span>
-      <Select value={String(value)} onValueChange={(next) => onChange(Number(next ?? 0))} aria-labelledby={id}>
-        <SelectTrigger className="w-full sm:w-80">
-          <SelectValue>{(selected: string) => (products[Number(selected)] ? productLine(products[Number(selected)] as Summary["products"][number]) : "")}</SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {products.map((product, index) => (
-            <SelectItem key={product.name} value={String(index)}>
-              {productLine(product)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  )
-}
-
 function LabeledSlider({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
-  const id = useId()
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span id={id} className="font-medium">
-          {label}
-        </span>
+        <span>{label}</span>
         <span className="font-semibold tabular-nums">{value}</span>
       </div>
       <Slider
@@ -296,36 +253,39 @@ function LabeledSlider({ label, value, min, max, onChange }: { label: string; va
   )
 }
 
+const TIERS = ["Lo vendes tú", "Lo vende alguien que trajiste", "Lo vende alguien que trajo tu gente", "Un nivel más abajo"]
+
 function Projection({ data }: { data: Summary }) {
   const { products, plan } = data
   const [productIndex, setProductIndex] = useState(0)
   const [sells, setSells] = useState(3)
   const [recruits, setRecruits] = useState(2)
   const product = products[productIndex] ?? products[0]
-  const result = useMemo(
-    () =>
-      product
-        ? projectEarnings({
-            priceCents: product.priceCents,
-            sellsPerMonth: sells,
-            recruits,
-            firstPaymentBps: plan.firstPaymentBps,
-            rates: plan.rates,
-          })
-        : null,
-    [product, sells, recruits, plan],
-  )
-  if (!product || !result) return null
+  if (!product) return null
+  const result = projectEarnings({
+    priceCents: product.priceCents,
+    sellsPerMonth: sells,
+    recruits,
+    firstPaymentBps: plan.firstPaymentBps,
+    rates: plan.rates,
+  })
   const last = result.months.at(-1)
-  const categories: ChartCategory[] = result.months.map((item) => ({
-    key: String(item.month),
-    label: `Mes ${item.month}`,
-    short: String(item.month),
-  }))
+  const share = (bps: number) => usd(Math.round((product.priceCents * bps) / 10000))
   return (
-    <Section id="earn-project" title="¿Cuánto puedes ganar?" description="Mueve los números y mira cómo crece mes a mes.">
-      <div className="grid gap-4 md:grid-cols-3">
-        <ProductSelect products={products} value={productIndex} onChange={setProductIndex} label="Software que vendes" />
+    <Section id="earn-project" title="¿Cuánto puedes ganar?">
+      <Select value={String(productIndex)} onValueChange={(next) => setProductIndex(Number(next ?? 0))}>
+        <SelectTrigger aria-label="Software que vendes" className="w-full sm:w-72">
+          <SelectValue>{() => productLine(product)}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {products.map((option, index) => (
+            <SelectItem key={option.name} value={String(index)}>
+              {productLine(option)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
         <LabeledSlider label="Clientes que vendes al mes" value={sells} min={1} max={10} onChange={setSells} />
         <LabeledSlider
           label={`Partners que traes (cada uno vende ${RECRUIT_SELLS_PER_MONTH} al mes)`}
@@ -336,70 +296,38 @@ function Projection({ data }: { data: Summary }) {
         />
       </div>
       {last ? (
-        <div className="flex flex-col gap-1">
-          <p className="text-sm">
-            En 12 meses estarías ganando <span className="text-xl font-semibold tabular-nums">{usd(last.totalCents)}</span> al mes
+        <div aria-live="polite">
+          <p>
+            En 12 meses estarías ganando{" "}
+            <span className="text-xl font-semibold tabular-nums">{usd(last.totalCents)}</span> al mes
           </p>
           <p className="text-sm text-muted-foreground">
-            {usd(last.ownCents)} tuyos y {usd(last.teamCents)} de tu gente · En el año:{" "}
-            <span className="font-semibold text-foreground tabular-nums">{usd(result.yearCents)}</span>
+            {usd(last.ownCents)} tuyos y {usd(last.teamCents)} de tu gente · En el año: {usd(result.yearCents)}
           </p>
         </div>
       ) : null}
-      <ColumnChart
-        title="Lo que ganarías cada mes durante un año"
-        categories={categories}
-        bars={[
-          { key: "own", label: "Tuyos", tone: "series-1", values: result.months.map((item) => item.ownCents) },
-          { key: "team", label: "De tu gente", tone: "series-2", values: result.months.map((item) => item.teamCents) },
-        ]}
-        stacked
-        format={usd}
-        axis={(value) => usd(value)}
-        height={220}
-      />
-      <p className="text-xs text-muted-foreground">Es una cuenta de ejemplo: lo que ganes depende de lo que paguen tus clientes.</p>
-    </Section>
-  )
-}
-
-const TIERS = ["Lo vendes tú", "Lo vende alguien que trajiste", "Lo vende alguien que trajo tu gente", "Un nivel más abajo"]
-
-function PerClient({ data }: { data: Summary }) {
-  const { products, plan } = data
-  const [productIndex, setProductIndex] = useState(0)
-  const product = products[productIndex] ?? products[0]
-  if (!product) return null
-  return (
-    <Section id="earn-per-client" title="Así ganas por cada cliente">
-      <ProductSelect products={products} value={productIndex} onChange={setProductIndex} label="Software" />
-      <ul className="flex flex-col gap-2">
-        {plan.rates.slice(0, TIERS.length).map((rate, index) => {
-          const monthly = Math.round((product.priceCents * rate) / 10000)
-          const first = Math.round((product.priceCents * plan.firstPaymentBps) / 10000)
-          return (
-            <li key={TIERS[index]} className="flex flex-col gap-0.5 rounded-lg border p-3">
-              <p className="text-sm">{TIERS[index]}</p>
-              {index === 0 ? (
-                <>
-                  <p className="text-sm font-semibold tabular-nums">
-                    {usd(first)} el primer mes y {usd(monthly)} cada mes
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {percent(plan.firstPaymentBps)} del primer mes y {percent(rate)} cada mes
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="text-sm font-semibold tabular-nums">{usd(monthly)} cada mes</p>
-                  <p className="text-xs text-muted-foreground">{percent(rate)} cada mes</p>
-                </>
-              )}
-            </li>
-          )
-        })}
+      <p className="text-sm text-muted-foreground">
+        Es una cuenta de ejemplo: lo que ganes depende de lo que paguen tus clientes.
+      </p>
+      <h3 className="pt-1 text-sm font-semibold">Por cada cliente de {product.name}</h3>
+      <ul className="flex flex-col gap-2.5 text-sm">
+        {plan.rates.slice(0, TIERS.length).map((rate, index) => (
+          <li key={TIERS[index]} className="flex items-start gap-4">
+            <span className="min-w-0 flex-1">{TIERS[index]}</span>
+            <span className="text-right tabular-nums">
+              {index === 0 ? `${share(plan.firstPaymentBps)} el primer mes y ` : ""}
+              {share(rate)} cada mes
+              <span className="block text-muted-foreground">
+                {index === 0 ? `${percent(plan.firstPaymentBps)} y ` : ""}
+                {percent(rate)}
+              </span>
+            </span>
+          </li>
+        ))}
       </ul>
-      <p className="text-sm text-muted-foreground">Desde el segundo mes y mientras el cliente siga pagando. Vale para todo nuestro software.</p>
+      <p className="text-sm text-muted-foreground">
+        Desde el segundo mes y mientras el cliente siga pagando.
+      </p>
     </Section>
   )
 }
@@ -407,7 +335,6 @@ function PerClient({ data }: { data: Summary }) {
 function Invite({ data }: { data: Summary }) {
   const link = adminUrl(`/partner/${data.inviteCode}`)
   const [copied, setCopied] = useState(false)
-  const inputId = useId()
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(`Te invito a vender nuestro software y ganar conmigo: ${link}`)}`
   const copy = async () => {
     try {
@@ -421,70 +348,33 @@ function Invite({ data }: { data: Summary }) {
   }
   return (
     <Section id="earn-invite" title="Trae partners y gana con lo que venden">
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={inputId} className="text-sm font-medium">
-          Tu enlace
-        </label>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Input id={inputId} readOnly value={link} onFocus={(event) => event.currentTarget.select()} className="sm:flex-1" />
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => void copy()}>
-              {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-              {copied ? "Copiado" : "Copiar"}
-            </Button>
-            <Button render={<a href={whatsapp} target="_blank" rel="noreferrer" />}>
-              <MessageCircle aria-hidden />
-              Compartir por WhatsApp
-            </Button>
-          </div>
-        </div>
+      <Input aria-label="Tu enlace" readOnly value={link} onFocus={(event) => event.currentTarget.select()} />
+      <div className="flex flex-wrap gap-2">
+        <Button render={<a href={whatsapp} target="_blank" rel="noreferrer" />}>
+          <MessageCircle aria-hidden />
+          Compartir por WhatsApp
+        </Button>
+        <Button type="button" variant="outline" onClick={() => void copy()}>
+          {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+          {copied ? "Copiado" : "Copiar"}
+        </Button>
       </div>
-      <div className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium">Tu equipo</h3>
-        {data.team.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Aún no traes a nadie. Comparte tu enlace.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {data.team.map((member, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: el equipo no trae identificador y puede repetir nombres.
-              <li key={index} className="flex flex-wrap items-center justify-between gap-x-4 rounded-lg border p-3 text-sm">
-                <span>
-                  {member.name}
-                  {member.pending ? <span className="text-muted-foreground"> (por activar)</span> : null}
-                </span>
-                <span className="tabular-nums text-muted-foreground">{plural(member.clients, "cliente", "clientes")}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </Section>
-  )
-}
-
-function asks(level: Level): string {
-  const parts: string[] = []
-  if (level.minBillingCents > 0) parts.push(`${usd(level.minBillingCents)} al mes`)
-  if (level.minClients != null) parts.push(plural(level.minClients, "cliente", "clientes"))
-  if (level.minPartners != null) parts.push(plural(level.minPartners, "partner", "partners"))
-  return parts.join(" · ")
-}
-
-function Prizes({ data }: { data: Summary }) {
-  return (
-    <Section id="earn-prizes" title="Premios">
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        {data.levels.map((level) => (
-          <li key={level.id} className={cn("flex flex-col gap-1 rounded-lg border p-4", level.reachedAt && "border-primary")}>
-            <p className="text-sm font-semibold">{level.name}</p>
-            <p className="text-sm">{level.gift}</p>
-            <p className="text-xs text-muted-foreground">{asks(level)}</p>
-            {level.reachedAt ? (
-              <p className="mt-auto pt-1 text-sm font-medium text-primary">{level.deliveredAt ? "Ganado · Entregado" : "Ganado"}</p>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      <h3 className="pt-1 text-sm font-semibold">Tu equipo</h3>
+      {data.team.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Aún no traes a nadie. Comparte tu enlace.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {data.team.map((member, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: el equipo no trae identificador y puede repetir nombres.
+            <li key={index} className="flex items-baseline justify-between gap-4">
+              <span className="min-w-0 truncate">{member.name}</span>
+              <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+                {member.pending ? "por activar" : plural(member.clients, "cliente", "clientes")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </Section>
   )
 }

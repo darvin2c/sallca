@@ -1,5 +1,3 @@
-import { type ClinicalProduct, isClinicalProduct } from "@clinics/clinical"
-
 /*
  * Lo que la cola de soporte y la lista de espera leen de la dirección. Cada
  * clave va siempre, con `undefined` si su valor no sirve: TanStack Router junta
@@ -28,6 +26,9 @@ const oneOf = <T extends string>(values: readonly T[], value: unknown): T | unde
   typeof value === "string" && (values as readonly string[]).includes(value)
     ? (value as T)
     : undefined
+/** Una app de Sallca por su clave: cualquiera, esté o no en este repositorio (ADR 0263). */
+export const appKeyOf = (value: unknown): string | undefined =>
+  typeof value === "string" && /^[a-z][a-z0-9-]{0,39}$/.test(value) ? value : undefined
 const text = (value: unknown): string | undefined =>
   typeof value === "string" && value ? value : undefined
 
@@ -64,7 +65,7 @@ export const isWaitlistStageFilter = (value: unknown): value is WaitlistStageFil
 export interface WaitlistSearch {
   /** Sin etapa: «Por revisar». */
   etapa?: WaitlistStageFilter | undefined
-  producto?: ClinicalProduct | undefined
+  producto?: string | undefined
   q?: string | undefined
   solicitud?: string | undefined
   /** El nombre de antes de `etapa`: se lee y no se vuelve a escribir. */
@@ -80,7 +81,7 @@ export function waitlistSearchOf(search: Record<string, unknown>): WaitlistSearc
       : undefined
   return {
     etapa: etapa === "por_revisar" ? undefined : etapa,
-    producto: isClinicalProduct(search.producto) ? search.producto : undefined,
+    producto: appKeyOf(search.producto),
     // Un enlace con «?q=987654321» llega como número: también es una búsqueda.
     q:
       (typeof search.q === "string" && search.q) || typeof search.q === "number"
@@ -91,37 +92,6 @@ export function waitlistSearchOf(search: Record<string, unknown>): WaitlistSearc
   }
 }
 
-/**
- * La etapa y el producto que miraba la lista de espera, recordados en esta
- * pestaña: «Abrir solicitud» de Inicio abre el cajón con la lista de detrás
- * como estaba. Es solo una comodidad de quien mira: sin almacenamiento, la
- * lista abre en «Por revisar» y «Todos».
- */
-export type WaitlistFilters = Pick<WaitlistSearch, "etapa" | "producto">
-
-const WAITLIST_KEY = "admin.waitlist.filters"
-
-export function rememberWaitlistFilters(filters: WaitlistFilters): void {
-  try {
-    sessionStorage.setItem(
-      WAITLIST_KEY,
-      JSON.stringify({ etapa: filters.etapa, producto: filters.producto }),
-    )
-  } catch {
-    // Sin almacenamiento (ventana privada, bloqueado): la lista abre limpia.
-  }
-}
-
-export function rememberedWaitlistFilters(): WaitlistFilters {
-  try {
-    const raw = JSON.parse(sessionStorage.getItem(WAITLIST_KEY) ?? "{}") as Record<string, unknown>
-    const { etapa, producto } = waitlistSearchOf({ etapa: raw.etapa, producto: raw.producto })
-    return { ...(etapa ? { etapa } : {}), ...(producto ? { producto } : {}) }
-  } catch {
-    return {}
-  }
-}
-
 /*
  * Clientes del ARM (`/clients`) y la ficha de un cliente (`/clients/<id>`).
  * Las mismas reglas: cada clave va siempre, con `undefined` si su valor no sirve.
@@ -129,18 +99,15 @@ export function rememberedWaitlistFilters(): WaitlistFilters {
 
 /**
  * Las vistas de la lista, por fase, como las cuenta el servidor (`CLIENT_VIEWS`, ADR 0196). Sin
- * vista: «Por vender». «Con cuenta» se partió en «En alta» y «Activos»: un enlace guardado con
- * `?vista=con_cuenta` abre «En alta».
+ * vista: «Por vender». Las de antes siguen abriendo donde toca (`OLD_VIEWS`).
  */
-export const CLIENT_LIST_VIEWS = [
-  "por_vender",
-  "en_alta",
-  "activos",
-  "no_por_ahora",
-  "perdidos",
-  "todos",
-] as const
+export const CLIENT_LIST_VIEWS = ["por_vender", "en_alta", "activos", "no_entraron"] as const
 export type ClientListView = (typeof CLIENT_LIST_VIEWS)[number]
+const OLD_VIEWS: Record<string, ClientListView> = {
+  con_cuenta: "en_alta",
+  no_por_ahora: "no_entraron",
+  perdidos: "no_entraron",
+}
 /** Las etapas que calcula el servidor (`CLIENT_STAGES`): nadie las mueve a mano. */
 export const CLIENT_STAGE_NAMES = [
   "contacto",
@@ -165,14 +132,17 @@ export type ClientOriginName = (typeof CLIENT_ORIGIN_NAMES)[number]
 
 export interface ClientsSearch {
   vista?: ClientListView | undefined
-  producto?: ClinicalProduct | undefined
+  /** Sin valor: la lista. El tablero es de «Por vender» y «En alta». */
+  ver?: "tablero" | undefined
+  /** La app (`saas_app`). */
+  producto?: string | undefined
   /** Un usuario del equipo, «mio» o «sin» (sin responsable). */
   responsable?: string | undefined
-  origen?: ClientOriginName | undefined
-  etapa?: ClientStageName | undefined
   q?: string | undefined
   /** Desde la 2: la 1 no se escribe. */
   pagina?: number | undefined
+  /** El que está abierto al lado. */
+  cliente?: string | undefined
 }
 
 const pageOf = (value: unknown): number | undefined => {
@@ -184,18 +154,18 @@ const personKey = (value: unknown): string | undefined =>
   typeof value === "string" && /^[\w-]{1,120}$/.test(value) ? value : undefined
 
 export function clientsSearchOf(search: Record<string, unknown>): ClientsSearch {
-  const vista = search.vista === "con_cuenta" ? "en_alta" : oneOf(CLIENT_LIST_VIEWS, search.vista)
+  const vista = OLD_VIEWS[String(search.vista)] ?? oneOf(CLIENT_LIST_VIEWS, search.vista)
   return {
     vista: vista === "por_vender" ? undefined : vista,
-    producto: isClinicalProduct(search.producto) ? search.producto : undefined,
+    ver: oneOf(["tablero"] as const, search.ver),
+    producto: appKeyOf(search.producto),
     responsable: personKey(search.responsable),
-    origen: oneOf(CLIENT_ORIGIN_NAMES, search.origen),
-    etapa: oneOf(CLIENT_STAGE_NAMES, search.etapa),
     q:
       (typeof search.q === "string" && search.q) || typeof search.q === "number"
         ? String(search.q)
         : undefined,
     pagina: pageOf(search.pagina),
+    cliente: personKey(search.cliente),
   }
 }
 
@@ -282,10 +252,8 @@ export function clientsSearchFromWaitlist(search: WaitlistSearch): ClientsSearch
       : search.etapa === "paga"
         ? "activos"
         : search.etapa === "descartada"
-          ? "perdidos"
-          : search.etapa === "todas"
-            ? "todos"
-            : undefined
+          ? "no_entraron"
+          : undefined
   return clientsSearchOf({ vista, producto: search.producto, q: search.q })
 }
 

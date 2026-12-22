@@ -2578,6 +2578,8 @@ export interface SaasSellerRow {
   email?: string | null
   /** El nivel de premios más alto que alcanzó. */
   levelName?: string | null
+  /** Cuentas suyas que siguen con nosotros (sin las demos). */
+  clients?: number
 }
 
 export async function listSaasSellers(tx: Db, includeInactive = false): Promise<SaasSellerRow[]> {
@@ -2593,13 +2595,17 @@ export async function listSaasSellers(tx: Db, includeInactive = false): Promise<
         where a.seller_id = ${saasSeller.id}
         order by l.min_billing_cents desc limit 1
       )`,
+      clients: sql<number>`(
+        select count(*)::int from admin.saas_subscription s
+        where s.seller_id = ${saasSeller.id} and not s.is_demo and s.status <> 'cancelada'
+      )`,
     })
     .from(saasSeller)
     .leftJoin(parent, eq(parent.id, saasSeller.parentSellerId))
     .leftJoin(user, eq(user.id, saasSeller.userId))
     .where(includeInactive ? undefined : and(eq(saasSeller.isActive, true), isNull(saasSeller.pendingSince)))
     .orderBy(asc(saasSeller.displayName))
-  return rows.map(({ seller: row, parentName, email, levelName }) => ({
+  return rows.map(({ seller: row, parentName, email, levelName, clients }) => ({
     id: row.id,
     userId: row.userId,
     displayName: row.displayName,
@@ -2611,6 +2617,7 @@ export async function listSaasSellers(tx: Db, includeInactive = false): Promise<
     pending: row.pendingSince !== null,
     email,
     levelName,
+    clients,
   }))
 }
 
@@ -2718,6 +2725,7 @@ export async function upsertSaasSeller(
 
 export interface SaasCommissionRow {
   id: string
+  sellerId: string
   organizationId: string
   organizationName: string | null
   paymentId: string
@@ -2738,13 +2746,18 @@ export async function listPendingSaasCommissions(
   const filters = [eq(saasSellerCommission.status, "pendiente")]
   if (sellerId) filters.push(eq(saasSellerCommission.sellerId, sellerId))
   const rows = await tx
-    .select({ commission: saasSellerCommission, orgName: organization.name })
+    .select({
+      commission: saasSellerCommission,
+      orgName: sql<string | null>`coalesce(${organization.name}, ${saasAccount.name})`,
+    })
     .from(saasSellerCommission)
     .leftJoin(organization, eq(organization.id, saasSellerCommission.organizationId))
+    .leftJoin(saasAccount, eq(saasAccount.id, saasSellerCommission.organizationId))
     .where(and(...filters))
     .orderBy(asc(saasSellerCommission.createdAt))
   return rows.map((row) => ({
     id: row.commission.id,
+    sellerId: row.commission.sellerId,
     organizationId: row.commission.organizationId,
     organizationName: row.orgName,
     paymentId: row.commission.paymentId ?? "",

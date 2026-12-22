@@ -1,0 +1,56 @@
+/**
+ * La lista de la administración (ADR 0263): una fila por cosa, con su nombre, su app y una línea. Se
+ * toca y se abre al lado. La misma en Cobros, Comisiones, Equipo, Reclamos y Usuarios.
+ */
+import { cn } from "@shared/ui"
+import type { ReactNode } from "react"
+import { ProductMark } from "./product"
+
+export function RowList({ label, children }: { label?: string; children: ReactNode }) {
+  return (
+    <ul aria-label={label} className="divide-y overflow-hidden rounded-2xl border bg-card">
+      {children}
+    </ul>
+  )
+}
+
+export function ListRow({
+  title,
+  app,
+  line,
+  side,
+  action,
+  selected = false,
+  onOpen,
+}: {
+  title: string
+  app?: string | null | undefined
+  line?: ReactNode
+  /** Lo que se lee a la derecha: un monto, una fecha. */
+  side?: ReactNode
+  /** Lo que se resuelve sin abrir. */
+  action?: ReactNode
+  selected?: boolean
+  onOpen: () => void
+}) {
+  return (
+    <li className={cn("flex flex-wrap items-center gap-x-3 px-3.5", selected && "bg-muted")}>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-current={selected ? "true" : undefined}
+        className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2.5 text-left outline-none focus-visible:underline"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+            <span className="max-w-full truncate font-semibold">{title}</span>
+            {app ? <ProductMark product={app} /> : null}
+          </span>
+          {line ? <span className="block text-sm text-muted-foreground">{line}</span> : null}
+        </span>
+        {side ? <span className="shrink-0 text-right text-sm tabular-nums">{side}</span> : null}
+      </button>
+      {action ? <span className="flex shrink-0 flex-wrap gap-2 py-2">{action}</span> : null}
+    </li>
+  )
+}

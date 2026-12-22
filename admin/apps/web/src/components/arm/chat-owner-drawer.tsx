@@ -63,14 +63,14 @@ const ofChannel = (channel: ChatChannel) => `este ${CHAT_CHANNEL_WORDS[channel]}
 export function newClientFromChat(subject: ChatOwnerSubject): Partial<NewClientValues> {
   if (subject.channel === "whatsapp")
     return {
-      contactName: subject.displayName ?? "",
-      phone: subject.address,
+      person: subject.displayName ?? "",
+      reach: subject.address,
       origin: "whatsapp",
       originDetail: "Nos escribió por WhatsApp",
     }
   const who = subject.displayName ? ` (${subject.displayName})` : ""
   return {
-    contactName: subject.displayName?.replace(/^@/, "") ?? "",
+    person: subject.displayName?.replace(/^@/, "") ?? "",
     origin: "redes",
     originDetail: `Nos escribió por ${CHAT_CHANNEL_WORDS[subject.channel]}${who}`,
   }
@@ -85,7 +85,7 @@ export const subjectWho = (
     : (subject.displayName ?? `Una cuenta de ${CHAT_CHANNEL_WORDS[subject.channel]}`)
 
 /**
- * «No es una clínica», con «Deshacer» en el mismo aviso. Sus próximos
+ * «No es un cliente», con «Deshacer» en el mismo aviso. Sus próximos
  * mensajes siguen entrando, sin volver a Hoy.
  */
 export function useNotClinic() {
@@ -109,7 +109,7 @@ export function useNotClinic() {
     mutationFn: (chatId: string) => markNotClinic(chatId),
     onSuccess: (_data, chatId) => {
       refresh(chatId)
-      toast.success("Listo: no es una clínica. Sus próximos mensajes no vuelven a «Te toca».", {
+      toast.success("Listo: no es un cliente. Sus próximos mensajes no vuelven a «Te toca».", {
         action: { label: "Deshacer", onClick: () => void undoNow(chatId) },
       })
     },
@@ -125,7 +125,7 @@ export function ChatOwnerDrawer(props: ChatOwnerDrawerProps) {
     return (
       <NewClientDrawer
         open
-        title="Es una clínica nueva"
+        title="Es un cliente nuevo"
         initial={newClientFromChat(props.subject)}
         onCreated={async (clientId) => {
           // La persona que se creó con este celular es quien escribe.
@@ -239,17 +239,17 @@ function Options({
           ) : null}
           <Way label="Es de un cliente que ya tenemos" disabled={busy} onClick={onPick} />
           <Way
-            label="Es una clínica nueva"
+            label="Es un cliente nuevo"
             hint={
               subject.channel === "whatsapp"
-                ? "Abre «Cliente nuevo» con su número. El nombre de la clínica y el producto se llenan cuando los sepas."
-                : "Abre «Cliente nuevo» con su nombre de la cuenta. El celular o el correo, la clínica y el producto se llenan cuando los sepas."
+                ? "Con su número ya puesto."
+                : "Con el nombre de su cuenta ya puesto."
             }
             disabled={busy}
             onClick={onNew}
           />
           <Way
-            label="No es una clínica"
+            label="No es un cliente"
             hint="Un paciente, un proveedor o spam. Sus próximos mensajes no vuelven a «Te toca». Se puede deshacer."
             disabled={busy || mark.isPending}
             onClick={() =>
@@ -288,7 +288,7 @@ function PickClient({
     validators: {
       onSubmit: pickSchema.refine((value) => value.clientId !== currentClientId, {
         path: ["clientId"],
-        message: "Ya es de esta clínica: elige otra",
+        message: "Ya es de este cliente: elige otro",
       }),
     },
     onSubmit: async ({ value, formApi }) => {
@@ -307,7 +307,7 @@ function PickClient({
       onClose={onClose}
       title={
         mode === "mover"
-          ? "Mover a otra clínica"
+          ? "Mover a otro cliente"
           : `¿De qué cliente es ${ofChannel(subject.channel)}?`
       }
       description={subjectWho(subject)}
@@ -318,7 +318,7 @@ function PickClient({
       <div className="flex flex-col gap-5">
         {mode === "mover" ? (
           <p className="text-sm text-muted-foreground">
-            Sus mensajes, sus archivos y lo que se le respondió pasan a la clínica que elijas.
+            Sus mensajes, sus archivos y lo que se le respondió pasan al cliente que elijas.
           </p>
         ) : (
           <SubjectMessage subject={subject} />

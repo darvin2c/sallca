@@ -89,7 +89,6 @@ export {
   kairosModelNotice,
   readDraft,
   readSummary,
-  readWeekly,
   summaryActivityFact,
 } from "./kairos.js"
 export {

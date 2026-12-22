@@ -5,7 +5,6 @@
  * y una mutación las refresca todas a la vez. La ficha misma se lee una sola
  * vez, con el esquema de `client-model.ts`: la venta la toma con `select`.
  */
-import { CLINICAL_PRODUCTS } from "@clinics/clinical"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useCallback } from "react"
 import { z } from "zod"
@@ -15,7 +14,6 @@ import { type ClientDetail, invalidateClient } from "./client-model"
 import { clientQueryKeys, fetchClientDetail } from "./client-queries"
 import { CLIENT_STAGES, type ClientStage as ClientStageName, PROPOSAL_STATUSES } from "./sale-words"
 
-export const productShape = z.enum(CLINICAL_PRODUCTS)
 const person = z.object({ userId: z.string(), name: z.string() })
 
 /** Una persona del cliente, como la trae la ficha (`clientDetailSchema`). */
@@ -158,7 +156,7 @@ export const planSchema = z.object({
   id: z.string(),
   code: z.string(),
   name: z.string(),
-  product: productShape,
+  product: z.string(),
   currency: z.string(),
   priceCents: z.number(),
   isActive: z.boolean(),

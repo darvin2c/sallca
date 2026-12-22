@@ -195,9 +195,6 @@ describe("createKairosWriter con el proveedor", () => {
     const uses: KairosUse[] = []
     const writer = createKairosWriter({ platform: {}, onUse: (use) => void uses.push(use) })
     expect(writer.drafter).toBe("plantilla")
-    expect(await writer.weeklySummary({ figures: [] })).toEqual({
-      text: "Resumen de la semana: sin cifras.",
-    })
     const draft = await writer.draftMessage({
       client,
       contact: { name: "Rosa Quispe" },
@@ -530,23 +527,6 @@ describe("createKairosWriter con el proveedor", () => {
       )
       expect(human).toContain("Clínica: Clínica Sonríe (ficticia)")
       expect(human).not.toMatch(/Ciudad|Etapa de la venta|Profesionales/)
-    } finally {
-      await provider.close()
-    }
-  })
-
-  it("el resumen semanal no se guarda si cita una cifra que no recibió", async () => {
-    let text = "Entraron 3 de 7 clínicas este mes."
-    const { provider, writer } = await withProvider((_n, response) =>
-      chat(response, { content: text }),
-    )
-    try {
-      const figures = [{ label: "Conversión", words: "3 de 7" }]
-      await expect(writer.weeklySummary({ figures })).resolves.toEqual({ text })
-      text = "Entraron 3 de 7 clínicas; el mes que viene serán 10."
-      await expect(writer.weeklySummary({ figures })).rejects.toMatchObject({
-        code: "KAIROS_UNSUPPORTED_FIGURE",
-      })
     } finally {
       await provider.close()
     }

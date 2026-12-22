@@ -5,7 +5,7 @@
  * la administración). Los códigos que llegan se leen como texto: uno nuevo del
  * servidor no rompe la pantalla, solo se dice con su palabra de respaldo.
  */
-import { CLINICAL_PRODUCTS } from "@clinics/clinical"
+import { isClinicalProduct, productWords } from "@clinics/clinical"
 import type { QueryClient } from "@tanstack/react-query"
 import { z } from "zod"
 import type { ClientListView, ClientStageName } from "../../lib/list-search"
@@ -19,6 +19,10 @@ export { dayWords, limaInstant, ORIGIN_WORDS }
 export { CLIENT_PHASE_WORDS, CLIENT_PHASES, type ClientPhase }
 
 /* ---------- Palabras ---------- */
+
+/** Las palabras de su clínica, en lo que solo existe para ellas (invitar, proponer, dar de alta). */
+export const clinicWords = (product: string) =>
+  productWords(isClinicalProduct(product) ? product : undefined)
 
 /**
  * La etapa de la venta. «entro» (con cuenta) se dice por su fase, «En alta» o «Activo»
@@ -52,9 +56,7 @@ export const VIEW_WORDS: Record<ClientListView, string> = {
   por_vender: "Por vender",
   en_alta: "En alta",
   activos: "Activos",
-  no_por_ahora: "No por ahora",
-  perdidos: "Perdidos",
-  todos: "Todos",
+  no_entraron: "No entraron",
 }
 
 export const PROFESSIONALS_WORDS: Record<string, string> = {
@@ -163,7 +165,6 @@ export const limaTimeOf = (iso: string): string => supportTime(iso)
 
 /* ---------- Esquemas de las respuestas ---------- */
 
-const product = z.enum(CLINICAL_PRODUCTS)
 const person = z.object({ userId: z.string(), name: z.string() })
 /** Una fase que no se conoce se lee «Por vender»: un valor nuevo no rompe la pantalla. */
 const phase = z
@@ -197,7 +198,8 @@ export type ClientSignal = z.infer<typeof signalSchema>
 const clientListItemBase = z.object({
   id: z.string(),
   name: z.string(),
-  product,
+  /** La app, por su clave: cualquiera de `saas_app`. */
+  product: z.string(),
   stage: z.string(),
   phase,
   nextStep: nextStepSchema.nullable(),
@@ -205,6 +207,7 @@ const clientListItemBase = z.object({
   origin: z.string(),
   lastContactAt: z.string().nullable(),
   organizationId: z.string().nullable(),
+  activeSince: z.string().nullable().default(null),
   signals: z.array(signalSchema),
   createdAt: z.string(),
 })
@@ -294,7 +297,8 @@ export type ActivityRow = z.infer<typeof activityRowSchema>
 const clientDetailBase = z.object({
   id: z.string(),
   name: z.string(),
-  product,
+  /** La app, por su clave: cualquiera de `saas_app`. */
+  product: z.string(),
   stage: z.string(),
   phase,
   /** En alta: los pasos hechos, de cuántos, y los nombres de los que faltan; si no, nulo. */

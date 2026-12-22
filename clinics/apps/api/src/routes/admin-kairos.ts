@@ -16,7 +16,6 @@ import {
   type KairosDraftWriter,
   type KairosExecutors,
   type KairosImproveWriter,
-  type KairosWeeklyWriter,
   kairosDonePage,
   kairosRulesPass,
   linkContactToUser,
@@ -37,7 +36,6 @@ import {
   settleKairosOutreach,
   todayForStaff,
   updateClient,
-  writeKairosWeekly,
 } from "@clinics/services"
 import { sql } from "drizzle-orm"
 import type { Context } from "hono"
@@ -69,7 +67,7 @@ export interface AdminKairosDeps {
    * sin él, el doble determinista (`fakeKairosWriter`), sin gasto. También
    * «Mejorar con Kairós» (`/improve`).
    */
-  kairos?: KairosDraftWriter & KairosWeeklyWriter & KairosImproveWriter
+  kairos?: KairosDraftWriter & KairosImproveWriter
   /**
    * Por dónde salen los correos que se aprueban (conversaciones): el canal de
    * ZeptoMail para conversaciones (`CONVERSATION_SMTP_*`); sin él, `mailer`. Las
@@ -136,11 +134,6 @@ const doneQuery = z.object({
 
 const todayQuery = z.object({
   who: z.enum(["mias", "todas"], "Elige «mías» o «todas»").default("mias"),
-})
-
-const runBody = z.strictObject({
-  /** También el resumen de la semana para Reportes, si todavía no está. */
-  weekly: z.boolean("Di sí o no").optional(),
 })
 
 /** La hora la decide la base (con réplicas, la del servidor puede no ser la misma). */
@@ -420,8 +413,6 @@ export function createAdminKairosRoute(deps: AdminKairosDeps) {
   // Una pasada a pedido (útil en local; en producción la corre el worker cada 5 min).
   app.post("/run", async (c) => {
     adminOf(c)
-    const parsed = runBody.safeParse(await c.req.json().catch(() => ({})))
-    if (!parsed.success) return validationError(c, parsed.error.issues)
     return runService(c, 200, async () => {
       const { now, pass } = await deps.ownerDb.transaction(async (tx) => {
         const at = await dbNow(tx)
@@ -439,14 +430,12 @@ export function createAdminKairosRoute(deps: AdminKairosDeps) {
         { limit: KAIROS_DRAFTS_PER_PASS },
         now,
       )
-      const weekly = parsed.data.weekly ? await writeKairosWeekly(deps.ownerDb, writer, now) : null
       return {
         ...pass,
         drafted: drafts.drafted.length,
         draftsFailed: drafts.failed.length,
         // «plantilla» si el modelo no está configurado: lo redactado lo dice en su ítem.
         drafter: drafts.drafter,
-        weekly: weekly ? { weekStart: weekly.row.weekStart, written: weekly.written } : null,
       }
     })
   })

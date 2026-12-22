@@ -49,7 +49,6 @@ import {
   listSaasTermsVersions,
   SAAS_TERM_KEYS,
   setSaasTerms,
-  getSaasTrialWatch,
   getArgosAllowance,
   getStorageUsage,
   addArgosPack,
@@ -620,12 +619,6 @@ export function createSaasBillingRoute(deps: SaasBillingAdminDeps) {
         }),
       ),
     )
-  })
-
-  // O3: pruebas por vencer o sin saldo, y el costo y margen de cada clínica (ADR 0085).
-  app.get("/trial-watch", async (c) => {
-    if (!requireAdmin(c)) return forbid(c)
-    return runService(c, 200, () => getSaasTrialWatch(deps.ownerDb))
   })
 
   // Costo y margen de todas las clínicas activas, con «Para revisar» arriba (tablero O3).

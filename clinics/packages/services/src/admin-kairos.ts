@@ -86,7 +86,7 @@ import {
   type WaitlistHomeRow,
   waitlistHomeRows,
 } from "./saas-invitations.js"
-import { SAAS_TRIAL_WARN_DAYS } from "./saas-terms.js"
+import { getSaasTrialWatch, SAAS_TRIAL_WARN_DAYS, type SaasTrialWatchRow } from "./saas-terms.js"
 
 /**
  * Kairós, el agente de la administración de Sallca (el ARM): registra, sigue,
@@ -142,10 +142,8 @@ const POSSIBLE_CARGA_REMIND_DAYS = 7
 const POSSIBLE_CARGA_URGENT_DAYS = 25
 /** Una posible carga vence a los 30 días de llegar; la que ya los pasó, en estos días. */
 const POSSIBLE_CARGA_LATE_DAYS = 7
-/** Cuántas posibles cargas que no son urgentes caben en Hoy; las demás esperan en Kairós. */
-const POSSIBLE_CARGA_ON_TODAY = 2
-/** Cuántos ítems en espera muestra Hoy (el resto, con su total, en la pantalla de Kairós). */
-const READY_ON_TODAY = 5
+/** Lo que espera un sí se decide en Hoy, una fila por cliente (ADR 0263): salen todos. */
+const READY_ON_TODAY = 100
 /**
  * Con quién lee Kairós las filas de prospectos de Inicio (`waitlistHomeRows`):
  * la misma regla, sin quitar nada. Solo lee; nunca escribe como este actor.
@@ -167,7 +165,6 @@ const DRAFT_KINDS = [
   "guion",
   "responder_correo",
 ] as const satisfies readonly KairosItemKind[]
-type DraftKind = (typeof DRAFT_KINDS)[number]
 
 const ITEM_KIND_WORDS: Record<KairosItemKind, string> = {
   mensaje: "un mensaje",
@@ -894,7 +891,7 @@ export interface KairosItemFilter {
   limit?: number
   /**
    * Hoy: la posible carga de datos primero (la urgente, después la que espera
-   * `POSSIBLE_CARGA_REMIND_DAYS` o más), en el orden de la consulta, antes del tope.
+   * `POSSIBLE_CARGA_REMIND_DAYS` o más), en el orden de la consulta.
    */
   cargaFirst?: boolean
 }
@@ -926,9 +923,8 @@ export async function listKairosItems(
     filter.conversations ? undefined : notInArray(kairosItem.kind, [...KAIROS_CONVERSATION_KINDS]),
   )
   const cargaFirst = filter.status === "espera" && filter.cargaFirst === true
-  // Hoy: la posible carga urgente (a 5 días o menos de borrarse si se marca, o de una clínica
-  // en alta que todavía no tiene «Datos recibidos») toma los lugares que haga falta; de las
-  // demás, solo `POSSIBLE_CARGA_ON_TODAY` (las otras siguen en Kairós).
+  // Hoy: arriba, la posible carga urgente (a 5 días o menos de borrarse si se marca, o de una
+  // clínica en alta que todavía no tiene «Datos recibidos»).
   const receivedSql = sql`(${kairosItem.payload} ->> 'receivedAt')::timestamptz`
   const urgentSql = sql`(${kairosItem.payload} ->> 'urgent' = 'true'
     or ${receivedSql} <= ${new Date(now.getTime() - POSSIBLE_CARGA_URGENT_DAYS * DAY).toISOString()}::timestamptz
@@ -936,16 +932,12 @@ export async function listKairosItems(
       and not exists (select 1 from saas_client_milestone um where um.client_id = uc.id
         and um.step = 'archivos' and um.reached_at is not null)))`
   const remindSql = sql`${receivedSql} <= ${new Date(now.getTime() - POSSIBLE_CARGA_REMIND_DAYS * DAY).toISOString()}::timestamptz`
-  const calmSql = sql`(${kairosItem.kind} = 'posible_carga' and not ${urgentSql})`
-  const cappedSql = sql<boolean>`(${calmSql} and row_number() over (partition by ${calmSql}
-    order by ${remindSql} desc, ${kairosItem.expiresAt} asc, ${kairosItem.id} asc) > ${POSSIBLE_CARGA_ON_TODAY})`
   const found = await tx
     .select({
       item: kairosItem,
       clientName: saasClient.name,
       product: saasClient.product,
       decidedByName: decider.name,
-      ...(cargaFirst ? { capped: cappedSql } : {}),
     })
     .from(kairosItem)
     .leftJoin(saasClient, eq(saasClient.id, kairosItem.clientId))
@@ -954,8 +946,7 @@ export async function listKairosItems(
     .orderBy(
       ...(cargaFirst
         ? [
-            sql`case when ${cappedSql} then 4
-              when ${kairosItem.kind} <> 'posible_carga' then 3
+            sql`case when ${kairosItem.kind} <> 'posible_carga' then 3
               when ${urgentSql} then 0
               when ${remindSql} then 1
               else 2 end`,
@@ -970,11 +961,7 @@ export async function listKairosItems(
     )
     .limit(limit)
   const [count] = await tx.select({ n: sql<number>`count(*)::int` }).from(kairosItem).where(where)
-  // Lo que pasa del tope va al final de la consulta: si entró en el límite, ya entró todo lo demás.
-  const shown = cargaFirst
-    ? found.filter((row) => !("capped" in row && row.capped === true))
-    : found
-  return { items: shown.map((row) => toItemView(row, now)), total: count?.n ?? 0 }
+  return { items: found.map((row) => toItemView(row, now)), total: count?.n ?? 0 }
 }
 
 /* ---------- Aprobar o descartar ---------- */
@@ -4673,7 +4660,7 @@ export interface StaffToday {
   today: string
   /** «2 días hábiles»: el plazo que la web promete para responder una solicitud. */
   answerWithin: string
-  /** «Kairós dejó listo»: lo que espera un sí y ya está redactado (los primeros 5) y cuántos hay. */
+  /** Lo que Kairós dejó listo: espera un sí y ya está redactado. */
   kairosReady: { items: KairosItemView[]; total: number }
   /** Las tareas de hoy y las vencidas, mías o de todos. */
   tasks: TodayTaskRow[]
@@ -4686,7 +4673,9 @@ export interface StaffToday {
   support: WithWhy<SupportHomeRow>[]
   owners: WithWhy<OwnerPendingRow>[]
   /** Solo Administración. */
-  expiring: WithWhy<ExpiringTermRow>[]
+  expiring: WithWhy<ExpiringTermRow & { product: string | null }>[]
+  /** Pruebas por vencer o sin saldo. Solo Administración: son importes. */
+  trials: WithWhy<SaasTrialWatchRow & { product: string | null }>[]
 }
 
 function prospectWhy(row: WaitlistHomeRow, now: Date): string {
@@ -4706,6 +4695,13 @@ function prospectWhy(row: WaitlistHomeRow, now: Date): string {
       ? `Tocaba volver a contactarla el ${dayText(row.followUp.on)}`
       : "Toca volver a contactarla hoy"
   return "Espera una respuesta"
+}
+
+function trialWhy(row: SaasTrialWatchRow): string {
+  if (row.state === "en_pausa") return "Su prueba está en pausa: se le acabó el saldo"
+  if (row.state === "sin_saldo") return "A su prueba le queda poco saldo"
+  const days = Math.max(row.daysLeft ?? 0, 0)
+  return days === 0 ? "Su prueba termina hoy" : `Su prueba termina en ${days} ${days === 1 ? "día" : "días"}`
 }
 
 /**
@@ -4848,6 +4844,7 @@ export async function todayForStaff(
   const support = await supportHomeRows(tx, actor, now)
   const owners = await ownersPendingRows(tx, now)
   const expiring = admin ? await listExpiringTerms(tx, now) : []
+  const trials = admin ? await getSaasTrialWatch(tx, now) : []
 
   const requestIds = prospects.map((row) => row.id)
   const requestClients = new Map(
@@ -4867,18 +4864,24 @@ export async function todayForStaff(
       ...support.map((row) => row.organizationId),
       ...owners.map((row) => row.organizationId),
       ...expiring.map((row) => row.organizationId),
+      ...trials.map((row) => row.organizationId),
     ]),
   ].filter((id): id is string => Boolean(id))
   const orgClients = new Map(
     (orgIds.length
       ? await tx
-          .select({ id: saasClient.id, organizationId: saasClient.organizationId })
+          .select({
+            id: saasClient.id,
+            product: saasClient.product,
+            organizationId: saasClient.organizationId,
+          })
           .from(saasClient)
           .where(inArray(saasClient.organizationId, orgIds))
       : []
-    ).map((row) => [row.organizationId as string, row.id]),
+    ).map((row) => [row.organizationId as string, row]),
   )
-  const clientOfOrg = (orgId: string | null) => (orgId ? (orgClients.get(orgId) ?? null) : null)
+  const clientOfOrg = (orgId: string | null) => (orgId && orgClients.get(orgId)?.id) || null
+  const productOfOrg = (orgId: string) => orgClients.get(orgId)?.product ?? null
   // La propietaria que no aceptó sale una sola vez: si su recordatorio de Kairós ya está en
   // «Kairós dejó listo», la fila de siempre no se repite.
   const ownerReminders = new Set(
@@ -4916,10 +4919,17 @@ export async function todayForStaff(
     expiring: expiring.map((row) => ({
       ...row,
       clientId: clientOfOrg(row.organizationId),
+      product: productOfOrg(row.organizationId),
       why:
         row.kind === "precio_especial"
           ? `Su precio especial termina el ${dayText(limaDate(row.endsAt))}`
           : `Sus condiciones garantizadas terminan el ${dayText(limaDate(row.endsAt))}`,
+    })),
+    trials: trials.map((row) => ({
+      ...row,
+      clientId: clientOfOrg(row.organizationId),
+      product: productOfOrg(row.organizationId),
+      why: trialWhy(row),
     })),
   }
 }

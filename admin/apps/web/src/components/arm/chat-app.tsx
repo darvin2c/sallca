@@ -5,13 +5,12 @@
  *
  * - «Cambiar la app» de una conversación sin cliente (`ChatAppChange`). Con
  *   cliente manda su ficha y no se ofrece.
- * - «Anuncios por atar» en Hoy (`AdsToTie`): el anuncio de Meta que abrió una
+ * - «Anuncios por atar» en la Bandeja (`AdsToTie`): el anuncio de Meta que abrió una
  *   conversación y nadie dijo de qué app es, con su título y su texto. Se ata una
  *   vez y desde ahí cada conversación que abra nace con esa app.
  *
  * El servidor decide quién puede (solo Administración) y qué app es válida.
  */
-import { CLINICAL_PRODUCTS, type ClinicalProduct, productWords } from "@clinics/clinical"
 import {
   Button,
   DropdownMenu,
@@ -25,18 +24,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown } from "lucide-react"
 import { z } from "zod"
 import { api } from "../../lib/api"
-import { type ChatApp, ChatAppMark, ProductDot } from "../product"
+import { type ChatApp, ChatAppMark, ProductDot, useAppName, useApps } from "../product"
 
 const enc = encodeURIComponent
 
-/** Lo que es cada app, para elegirla sin saber su nombre: «latidIA · consultorio médico». */
-const KIND: Record<ClinicalProduct, string> = {
-  dental: "clínica dental",
-  medical: "consultorio médico",
-  optical: "óptica",
-}
-
-const post = (path: string, product: ClinicalProduct) =>
+const post = (path: string, product: string) =>
   api<unknown>(path, { method: "POST", body: JSON.stringify({ product }) })
 
 /** Lo que cambia al elegir una app: la conversación, la Bandeja, Hoy y Kairós. */
@@ -60,8 +52,9 @@ function AppMenu({
   label: string
   current: string | null
   disabled: boolean
-  onPick: (product: ClinicalProduct) => void
+  onPick: (product: string) => void
 }) {
+  const apps = useApps().data ?? []
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -79,14 +72,10 @@ function AppMenu({
         }
       />
       <DropdownMenuContent align="start">
-        {CLINICAL_PRODUCTS.map((product) => (
-          <DropdownMenuItem
-            key={product}
-            disabled={product === current}
-            onClick={() => onPick(product)}
-          >
-            <ProductDot product={product} />
-            {productWords(product).name} · {KIND[product]}
+        {apps.map(({ key, name }) => (
+          <DropdownMenuItem key={key} disabled={key === current} onClick={() => onPick(key)}>
+            <ProductDot product={key} />
+            {name}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -110,11 +99,12 @@ export function ChatAppChange({
   canChange: boolean
 }) {
   const invalidate = useInvalidateApps()
+  const nameOf = useAppName()
   const change = useMutation({
-    mutationFn: (product: ClinicalProduct) => post(`/api/admin/chats/${enc(chatId)}/app`, product),
+    mutationFn: (product: string) => post(`/api/admin/chats/${enc(chatId)}/app`, product),
     onSuccess: (_data, product) =>
       toast.success(
-        `La conversación es de ${productWords(product).name}: Kairós sigue con esa app`,
+        `La conversación es de ${nameOf(product)}`,
       ),
     onError: (error) => toast.error(submitErrorMessage(error)),
     onSettled: invalidate,
@@ -162,7 +152,7 @@ function safeHref(value: string | null): string | null {
   }
 }
 
-/** «Anuncios por atar» en Hoy: sin ninguno, no ocupa lugar. Solo Administración. */
+/** «Anuncios por atar», arriba de la Bandeja: sin ninguno, no ocupa lugar. Solo Administración. */
 export function AdsToTie() {
   const ads = useQuery({
     queryKey: ["admin", "ads-to-tie"],
@@ -170,13 +160,14 @@ export function AdsToTie() {
     staleTime: 30_000,
   })
   const invalidate = useInvalidateApps()
+  const nameOf = useAppName()
   const tie = useMutation({
-    mutationFn: ({ adId, product }: { adId: string; product: ClinicalProduct }) =>
+    mutationFn: ({ adId, product }: { adId: string; product: string }) =>
       post(`/api/admin/chats/ads/${enc(adId)}/app`, product),
     onSuccess: (data, { product }) => {
       const chats = z.object({ chats: z.number() }).safeParse(data).data?.chats ?? 0
       toast.success(
-        `Anuncio atado a ${productWords(product).name}${chats ? `: ${chats === 1 ? "su conversación pasó" : `sus ${chats} conversaciones pasaron`} a esa app` : ""}`,
+        `Anuncio atado a ${nameOf(product)}${chats ? `: ${chats === 1 ? "su conversación pasó" : `sus ${chats} conversaciones pasaron`} a esa app` : ""}`,
       )
     },
     onError: (error) => toast.error(submitErrorMessage(error)),
@@ -185,9 +176,9 @@ export function AdsToTie() {
   const rows = ads.data ?? []
   if (rows.length === 0) return null
   return (
-    <section aria-labelledby="hoy-anuncios" className="space-y-3">
+    <section aria-labelledby="bandeja-anuncios" className="space-y-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id="hoy-anuncios" className="text-base font-semibold">
+        <h2 id="bandeja-anuncios" className="text-base font-semibold">
           Anuncios por atar
         </h2>
         <span className="text-sm text-muted-foreground tabular-nums">{rows.length}</span>

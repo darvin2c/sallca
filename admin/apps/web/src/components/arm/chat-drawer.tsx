@@ -16,10 +16,10 @@
  * yo», que lo pausa solo aquí; «Devolver a Kairós» lo reanuda. Lo que escribió
  * va con su nombre y con en qué se basó, y si se la pasó al equipo se dice por qué.
  *
- * La misma conversación se ve en un cajón (`layout="drawer"`) y en el panel de
- * la Bandeja (`layout="pane"`), con el editor de respuesta de toda la
- * administración: el formato, el largo de cada canal y los archivos de
- * Documentos (cada uno sale como su propio mensaje). Es solo de Administración.
+ * Es la misma en la Bandeja, en Hoy y en la ficha: se abre al lado, con el
+ * editor de respuesta de toda la administración (el formato, el largo de cada
+ * canal y los archivos de Documentos, cada uno en su propio mensaje). Pasar a
+ * otra conversación no pierde lo escrito. Es solo de Administración.
  */
 import { Button, toast } from "@shared/ui"
 import {
@@ -27,7 +27,6 @@ import {
   common,
   ErrorState,
   FormDrawer,
-  FormPanel,
   LoadingState,
   PageNotice,
   SubmitButton,
@@ -37,9 +36,11 @@ import {
 } from "@shared/ui-patterns"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Paperclip } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { z } from "zod"
 import { useAdminUserId, useIsAdmin } from "../../lib/session"
+import { BookingDrawer } from "../agenda/booking-drawer"
+import { PresentationDetail } from "../agenda/event-detail"
 import { ChatAppChange } from "./chat-app"
 import { supportTime } from "../../lib/support-words"
 import {
@@ -68,15 +69,17 @@ import {
   useChat,
   waMeHref,
 } from "./chat-api"
-import { ChatOwnerDrawer, useNotClinic } from "./chat-owner-drawer"
-import { useMarkCarga } from "./client-files-tab"
-import { ClientName, invalidateArm } from "./hoy-links"
 import {
-  CLIENT_PHASE_WORDS,
-  type ClientPhase,
-  settleConversation,
-  unsettleConversation,
-} from "./inbox-api"
+  ChatOwnerDrawer,
+  type ChatOwnerSubject,
+  newClientFromChat,
+  useNotClinic,
+} from "./chat-owner-drawer"
+import { useMarkCarga } from "./client-files-tab"
+import { keptReply, useKeepReply } from "./conversation-drafts"
+import { ConversationTop, type OpenPresentation } from "./conversation-top"
+import { invalidateArm } from "./hoy-links"
+import { settleConversation, unsettleConversation } from "./inbox-api"
 import { ReplyEditor, replyTextProblem } from "./reply-editor"
 import { ReplyFiles } from "./reply-files"
 import { resolveOutreach, useClientSale } from "./sale-api"
@@ -98,10 +101,6 @@ export interface ChatDrawerProps {
    * celular ya escribió sin decir de quién es (409 `CHAT_UNASSIGNED`).
    */
   decide?: boolean
-  /** En un cajón (lo de siempre) o en el panel de la Bandeja. */
-  layout?: "drawer" | "pane"
-  /** El panel dice si tiene algo escrito sin enviar (la Bandeja pregunta antes de cambiar). */
-  onDirtyChange?: (dirty: boolean) => void
 }
 
 export function ChatDrawer(props: ChatDrawerProps) {
@@ -109,32 +108,12 @@ export function ChatDrawer(props: ChatDrawerProps) {
   return <ChatSurface key={props.chatId} {...props} />
 }
 
-/** La conversación en el panel de la Bandeja: la misma del cajón, en su lugar. */
-export function ChatPane({
-  chatId,
-  onClose,
-  onDirtyChange,
-}: {
-  chatId: string
-  onClose: () => void
-  onDirtyChange?: (dirty: boolean) => void
-}) {
-  return (
-    <ChatSurface
-      key={chatId}
-      chatId={chatId}
-      open
-      onClose={onClose}
-      layout="pane"
-      onDirtyChange={onDirtyChange}
-    />
-  )
-}
-
 type Aside =
   | { kind: "ninguno" }
   | { kind: "mover" }
   | { kind: "decidir" }
+  | { kind: "agendar" }
+  | { kind: "presentacion"; open: OpenPresentation }
   | { kind: "correo"; clientId: string; contactId: string | null }
   | { kind: "otro-chat"; chatId: string; decide?: boolean }
 
@@ -144,8 +123,6 @@ function ChatSurface({
   draft = "",
   proposalId = null,
   decide = false,
-  layout = "drawer",
-  onDirtyChange,
 }: ChatDrawerProps) {
   const queryClient = useQueryClient()
   const chat = useChat(chatId)
@@ -157,26 +134,6 @@ function ChatSurface({
     if (clientId) invalidateArm(queryClient, null)
   }
 
-  if (!chat.data && layout === "pane") {
-    return (
-      <div className="flex flex-col gap-3">
-        <div>
-          <Button type="button" size="sm" variant="ghost" onClick={onClose}>
-            Volver a la lista
-          </Button>
-        </div>
-        {chat.isError ? (
-          <ErrorState
-            title="No pude abrir la conversación"
-            error={chat.error}
-            onRetry={() => void chat.refetch()}
-          />
-        ) : (
-          <LoadingState message="Abriendo la conversación…" />
-        )}
-      </div>
-    )
-  }
   if (!chat.data) {
     return (
       <FormDrawer
@@ -212,6 +169,26 @@ function ChatSurface({
         onClose={onClose}
       />
     )
+  const back = () => setAside({ kind: "ninguno" })
+  if (aside.kind === "agendar") {
+    const { person = "", reach = "" } = newClientFromChat(subjectOf(data))
+    return (
+      <BookingDrawer
+        booking={{
+          chatId: data.id,
+          ...(data.client
+            ? {
+                client: { ...data.client, contact: data.contact?.name ?? null },
+                lockClient: true,
+              }
+            : { draft: { person, reach, product: data.app?.product ?? "" } }),
+        }}
+        onClose={back}
+      />
+    )
+  }
+  if (aside.kind === "presentacion") return <PresentationDetail {...aside.open} onClose={back} />
+  // Lo de al lado reemplaza a la conversación (un cajón a la vez); lo escrito la espera.
   const asideDrawer =
     aside.kind === "correo" ? (
       <WriteDrawer
@@ -219,49 +196,47 @@ function ChatSurface({
         clientId={aside.clientId}
         channel="correo"
         contactId={aside.contactId}
-        onClose={() => setAside({ kind: "ninguno" })}
+        onClose={back}
       />
     ) : aside.kind === "mover" || aside.kind === "decidir" ? (
       <ChatOwnerDrawer
         mode={aside.kind === "mover" ? "mover" : "decidir"}
         currentClientId={data.client?.id ?? null}
-        subject={{
-          chatId: data.id,
-          channel: data.channel,
-          address: data.address,
-          displayName: data.displayName,
-          lastBody: lastInbound(data)?.body ?? null,
-          receivedAt: data.lastInboundAt,
-          suggestion: data.suggestion,
-        }}
+        subject={subjectOf(data)}
         onAssign={async (input) => {
           await assignChatTo(data.id, input)
           refresh(data.client?.id)
           invalidateArm(queryClient, input.clientId)
           toast.success("Listo: sus mensajes quedan en esa ficha")
         }}
-        onClose={() => setAside({ kind: "ninguno" })}
+        onClose={back}
       />
     ) : null
-  // En un cajón, lo de al lado lo reemplaza (un cajón a la vez); en el panel de la Bandeja se abre
-  // junto a la conversación, que sigue montada con lo que se estaba escribiendo.
-  if (asideDrawer && layout === "drawer") return asideDrawer
   return (
-    <>
+    asideDrawer ?? (
       <Conversation
         chat={data}
         draft={draft}
         proposalId={proposalId}
-        layout={layout}
         onClose={onClose}
         onAside={setAside}
         onChanged={() => refresh(data.client?.id)}
-        onDirtyChange={onDirtyChange}
       />
-      {asideDrawer}
-    </>
+    )
   )
 }
+
+const subjectOf = (chat: ChatDetail): ChatOwnerSubject => ({
+  chatId: chat.id,
+  channel: chat.channel,
+  address: chat.address,
+  displayName: chat.displayName,
+  lastBody: lastInbound(chat)?.body ?? null,
+  receivedAt: chat.lastInboundAt,
+  suggestion: chat.suggestion,
+})
+
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 
 const lastInbound = (chat: ChatDetail) =>
   [...chat.entries].reverse().find((entry) => entry.kind === "entro") as
@@ -279,20 +254,16 @@ function Conversation({
   chat,
   draft,
   proposalId,
-  layout,
   onClose,
   onAside,
   onChanged,
-  onDirtyChange,
 }: {
   chat: ChatDetail
   draft: string
   proposalId: string | null
-  layout: "drawer" | "pane"
   onClose: () => void
   onAside: (aside: Aside) => void
   onChanged: () => void
-  onDirtyChange?: ((dirty: boolean) => void) | undefined
 }) {
   const isAdmin = useIsAdmin()
   const myUserId = useAdminUserId()
@@ -321,7 +292,8 @@ function Conversation({
     onSettled: onChanged,
   })
   // Escribir a mano también es «Lo atiendo yo»: al enviar, el servidor pausa a Kairós aquí.
-  const canWrite = chat.canReplyFreely
+  // Mientras Kairós la atiende no se escribe: primero se le pide, con «Lo atiendo yo».
+  const canWrite = chat.canReplyFreely && kairos?.kind !== "kairos"
   // La propuesta va con la primera respuesta que sale; después, lo que se escriba ya no la lleva.
   const [proposal, setProposal] = useState(proposalId)
   const schema = z
@@ -340,7 +312,7 @@ function Conversation({
       if (problem) ctx.addIssue({ code: "custom", path: ["body"], message: problem })
     })
   const form = useAppForm({
-    defaultValues: { body: draft, fileIds: [] as string[] },
+    defaultValues: keptReply(chat.id) ?? { body: draft, fileIds: [] as string[] },
     validators: { onSubmit: schema },
     onSubmit: async ({ value, formApi }) => {
       const empty = { body: "", fileIds: [] as string[] }
@@ -392,10 +364,7 @@ function Conversation({
     },
   })
   const surface = useFormSurface(form)
-  useEffect(() => {
-    onDirtyChange?.(surface.isDirty)
-  }, [surface.isDirty, onDirtyChange])
-  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
+  useKeepReply(chat.id, form, draft)
   const retomar = useMutation({
     mutationFn: () => sendChatRetomar(chat.id),
     onSuccess: (sent) => announceSent(sent.status, channel),
@@ -430,85 +399,41 @@ function Conversation({
   const person = sale.data?.contacts.find((row) => row.id && row.id === chat.contact?.id)
   const unsettled = chat.entries.filter((entry) => isUnsettled(entry, new Date())).length
   const attendedByMe = chat.attendedBy?.id === myUserId
-  const settled = chat.state === "respondida" && Boolean(chat.settledAt)
+  // Lo otro que se puede hacer en vez de responder: una sola cosa, la que toca.
+  const later =
+    kairos && kairos.kind !== "kairos" && kairos.canReturn
+      ? { label: "Devolver a Kairós", run: () => takeOver.mutate(false) }
+      : chat.state === "te_toca"
+        ? { label: "No necesita respuesta", run: () => settle.mutate(true) }
+        : chat.state === "respondida" && chat.settledAt
+          ? { label: "Volver a «Te toca»", run: () => settle.mutate(false) }
+          : null
 
   const content = (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {/* Sin cliente no se repite aquí: el subtítulo ya dice «sin cliente todavía». */}
-        {chat.client ? (
-          <ClientName clientId={chat.client.id} tab="historial">
-            Ver la ficha de {chat.client.name}
-          </ClientName>
-        ) : null}
-        {chat.client?.phase && chat.client.phase in CLIENT_PHASE_WORDS ? (
-          <span className="text-muted-foreground">
-            · {CLIENT_PHASE_WORDS[chat.client.phase as ClientPhase]}
-          </span>
-        ) : null}
-        <ChatAppChange chatId={chat.id} app={chat.app} hasClient={Boolean(chat.client)} canChange={isAdmin} />
-        {chat.attendedBy && !kairos ? (
-          <span className="text-muted-foreground">
-            {attendedByMe
-              ? "· Lo atiendes tú"
-              : `· Lo atiende ${chat.attendedBy.name.trim().split(/\s+/)[0]}`}
-          </span>
-        ) : null}
-        <div className="ml-auto flex flex-wrap gap-2">
-          {!kairos && !attendedByMe ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={takeOver.isPending}
-              onClick={() => takeOver.mutate(true)}
-            >
-              Lo atiendo yo
-            </Button>
-          ) : null}
-          {chat.state === "te_toca" ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={settle.isPending}
-              onClick={() => settle.mutate(true)}
-            >
-              No necesita respuesta
-            </Button>
-          ) : settled ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={settle.isPending}
-              onClick={() => settle.mutate(false)}
-            >
-              Volver a «Te toca»
-            </Button>
-          ) : null}
-          {isAdmin && chat.client ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => onAside({ kind: "mover" })}
-            >
-              Mover a otra clínica
-            </Button>
-          ) : null}
-          {isAdmin && !chat.client && !chat.notClinicAt ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => onAside({ kind: "decidir" })}
-            >
-              ¿De quién es?
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <ConversationTop
+        app={
+          <ChatAppChange
+            chatId={chat.id}
+            app={chat.app}
+            hasClient={Boolean(chat.client)}
+            canChange={isAdmin}
+          />
+        }
+        client={chat.client}
+        onWhose={
+          isAdmin && !chat.notClinicAt
+            ? () => onAside({ kind: chat.client ? "mover" : "decidir" })
+            : null
+        }
+        attendedBy={
+          chat.attendedBy && !attendedByMe && kairos?.kind !== "kairos"
+            ? `Lo atiende ${chat.attendedBy.name.trim().split(/\s+/)[0]}`
+            : null
+        }
+        onBook={() => onAside({ kind: "agendar" })}
+        onPresentation={(open) => onAside({ kind: "presentacion", open })}
+      />
 
       {chat.client?.phase === "activo" ? (
         <p className="text-sm text-muted-foreground">
@@ -519,7 +444,7 @@ function Conversation({
       {chat.notClinicAt ? (
         <PageNotice
           tone="aviso"
-          label="No es una clínica"
+          label="No es un cliente"
           action={
             isAdmin ? (
               <Button
@@ -534,51 +459,14 @@ function Conversation({
             ) : null
           }
         >
-          Se marcó como «No es una clínica»: sus mensajes siguen llegando aquí, pero no esperan
-          respuesta.
+          Sus mensajes siguen llegando aquí, pero no esperan respuesta.
         </PageNotice>
       ) : null}
 
-      {kairos ? (
-        <PageNotice
-          tone={kairos.kind === "paso" ? "alarma" : "aviso"}
-          label={
-            kairos.kind === "kairos"
-              ? "Kairós atiende esta conversación"
-              : kairos.kind === "paso"
-                ? "Kairós se la pasó al equipo"
-                : "Kairós está en pausa aquí"
-          }
-          action={
-            kairos.kind === "kairos" ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={takeOver.isPending}
-                onClick={() => takeOver.mutate(true)}
-              >
-                Lo atiendo yo
-              </Button>
-            ) : kairos.canReturn ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={takeOver.isPending}
-                onClick={() => takeOver.mutate(false)}
-              >
-                Devolver a Kairós
-              </Button>
-            ) : null
-          }
-        >
-          {kairos.kind === "kairos"
-            ? "Responde lo de las webs y los precios, y agenda presentaciones. Nunca ofrece descuentos. Si escribes tú, deja de responder aquí."
-            : kairos.kind === "paso"
-              ? `${kairos.why ? `${kairos.why}. ` : ""}Respóndele tú; Kairós no vuelve a escribir aquí hasta que lo devuelvas.`
-              : kairos.words}
-        </PageNotice>
+      {kairos?.kind === "paso" ? (
+        <p className="text-sm text-warning">
+          Kairós te la pasó{kairos.why ? `: ${lowerFirst(kairos.why)}` : ""}.
+        </p>
       ) : null}
 
       <Messages chat={chat} onChanged={onChanged} />
@@ -593,6 +481,19 @@ function Conversation({
         </PageNotice>
       ) : null}
 
+      {kairos?.kind === "kairos" ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
+          <p className="text-muted-foreground">La atiende Kairós.</p>
+          <Button
+            type="button"
+            className="max-sm:h-11"
+            disabled={takeOver.isPending}
+            onClick={() => takeOver.mutate(true)}
+          >
+            Lo atiendo yo
+          </Button>
+        </div>
+      ) : (
       <section
         aria-labelledby={`chat-responder-${chat.id}`}
         className="flex flex-col gap-3 border-t pt-4"
@@ -601,11 +502,6 @@ function Conversation({
           Responder por {channel}
         </h3>
         <p className="text-sm text-muted-foreground">{freeWindowWords(chat)}</p>
-        {kairos?.kind === "kairos" ? (
-          <p className="text-sm text-muted-foreground">
-            Kairós está respondiendo aquí. Si envías tú, lo atiendes tú y Kairós deja de responder.
-          </p>
-        ) : null}
         {chat.canReplyFreely ? (
           <>
             <form.AppField name="body">
@@ -620,7 +516,7 @@ function Conversation({
                       rules={chat.rules}
                       improve={{ chatId: chat.id }}
                       appended={chat.replySignature}
-                      autoFocus={layout === "drawer" && Boolean(draft)}
+                      autoFocus={Boolean(draft)}
                       below={
                         chat.client ? (
                           <form.AppField name="fileIds">
@@ -721,26 +617,28 @@ function Conversation({
             Sin cliente no tenemos otra forma de escribirle: primero di de quién es.
           </p>
         )}
+        {later ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="self-start max-sm:h-11"
+            disabled={takeOver.isPending || settle.isPending}
+            onClick={later.run}
+          >
+            {later.label}
+          </Button>
+        ) : null}
       </section>
+      )}
     </div>
   )
 
-  return layout === "pane" ? (
-    <FormPanel
-      {...surface}
-      onClose={onClose}
-      title={chatTitle(chat)}
-      description={chatSubtitle(chat)}
-      hideSubmit={!canWrite}
-      submitLabel={`Enviar por ${channel}`}
-      cancelLabel={common.actions.close}
-      className="h-full"
-    >
-      {content}
-    </FormPanel>
-  ) : (
+  return (
     <FormDrawer
       {...surface}
+      // Lo escrito queda guardado en la pestaña: cerrarla no lo pierde.
+      isDirty={false}
       open
       onClose={onClose}
       title={chatTitle(chat)}

@@ -114,7 +114,6 @@ export interface KairosWriter {
     facts: string[]
     demo?: { name: string } | null
   }): Promise<{ script: string }>
-  weeklySummary(i: { figures: { label: string; words: string }[] }): Promise<{ text: string }>
   /**
    * La respuesta a un correo que llegó: solo el cuerpo, sin firma (el asunto
    * es «Re: …» y la firma la pone el envío con quien sale como remitente, que
@@ -384,14 +383,6 @@ Tu tarea ahora: un guion breve para que la persona del equipo presente el produc
 - «Para cerrar» propone acordar el siguiente paso con una fecha, sin decidirla por ellos.
 - Responde solo con el guion.`
 
-const WEEKLY_SYSTEM = `${VOICE}
-
-Tu tarea ahora: el resumen de la semana para Administración, con las cifras que recibes.
-- De 3 a 6 frases. Cita los números tal como vienen en «Lo que dice», también los importes; no calcules, no redondees y no escribas ningún número que no esté ahí.
-- Si «Lo que dice» no trae un número («Nada en noviembre», «Ninguna paga todavía»), dilo con tus palabras dentro de la frase («en noviembre no se cobró nada»), nunca pegado tal cual.
-- Primero lo que avanzó, después lo que pide atención. Sin adjetivos de más.
-- Responde solo con el texto.`
-
 const ANNOTATION_SYSTEM = `${VOICE}
 
 Tu tarea ahora: ordenar lo que anotó una persona del equipo sobre un cliente en las piezas de la herramienta «ordenar_anotacion». Llama siempre a la herramienta.
@@ -631,28 +622,6 @@ export function readSummary(
   }
   if (sentences.length === 0) throw unreadable("resumir el cliente con sus fuentes")
   return { summary: sentences.join(" "), sources, missing }
-}
-
-/** Los números de un texto, para comprobar que el resumen semanal solo cita las cifras que recibió. */
-function numbersIn(text: string): string[] {
-  return [...text.matchAll(/\d+(?:[.,]\d+)*/g)].map((found) => found[0])
-}
-
-export function readWeekly(
-  text: string,
-  figures: { label: string; words: string }[],
-): { text: string } {
-  const clean = text.trim()
-  if (!clean) throw unreadable("escribir el resumen de la semana")
-  const allowed = new Set(figures.flatMap((figure) => numbersIn(`${figure.label} ${figure.words}`)))
-  const invented = numbersIn(clean).filter((number) => !allowed.has(number))
-  if (invented.length > 0)
-    throw new ServiceError(
-      "KAIROS_UNSUPPORTED_FIGURE",
-      502,
-      "El resumen de la semana citaba una cifra que no salió del cálculo; no se guardó",
-    )
-  return { text: clean }
 }
 
 /* ---------- «Mejorar»: lo que la propuesta no puede agregar ---------- */
@@ -1190,11 +1159,6 @@ export function createKairosWriter(deps: KairosWriterDeps): KairosWriter {
       return { script: script.slice(0, 5000) }
     },
 
-    async weeklySummary(input) {
-      const human = `Cifras (nombre: lo que dice):\n${input.figures.map((figure) => `- ${figure.label}: ${figure.words}`).join("\n")}`
-      return readWeekly(await write("semana", WEEKLY_SYSTEM, human), input.figures)
-    },
-
     async parseAnnotation(input) {
       const text = input.text.trim()
       if (!text)
@@ -1639,14 +1603,5 @@ export const fakeKairosWriter: KairosWriter = {
       "- Acordar el siguiente paso con una fecha que elijan ellos.",
     ].join("\n")
     return { script }
-  },
-
-  async weeklySummary(input) {
-    const lines = input.figures.map((figure) => `${figure.label}: ${figure.words}.`)
-    return {
-      text: lines.length
-        ? ["Resumen de la semana.", ...lines].join(" ")
-        : "Resumen de la semana: sin cifras.",
-    }
   },
 }

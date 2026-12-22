@@ -1,4 +1,3 @@
-import { productWords } from "@clinics/clinical"
 import { Button, toast } from "@shared/ui"
 import {
   common,
@@ -18,6 +17,7 @@ import { useEffect, useState } from "react"
 import { z } from "zod"
 import { money } from "../../lib/cost-format"
 import { useIsAdmin } from "../../lib/session"
+import { clinicWords } from "./client-model"
 import {
   type ClientSale,
   postJson,
@@ -270,7 +270,7 @@ function NewProposal({
         cancelLabel={common.actions.close}
       >
         <p className="text-sm text-muted-foreground">
-          No hay un plan activo de {productWords(client.product).name}. Créalo en Cobros y planes y
+          No hay un plan activo de {clinicWords(client.product).name}. Créalo en Cobros y planes y
           vuelve a armar la propuesta.
         </p>
       </FormDrawer>
@@ -400,7 +400,7 @@ function NewProposal({
 
 /** El mensaje que acompaña a la propuesta: se puede cambiar antes de enviarlo. */
 function proposalMessage(client: ClientSale, proposal: SaleProposal, channel: WriteChannel) {
-  const brand = productWords(client.product).name
+  const brand = clinicWords(client.product).name
   const person = client.contacts.find((contact) => contact.isPrimary) ?? client.contacts[0]
   const hello = person ? `Hola ${person.name.split(/\s+/)[0]},` : "Hola,"
   // «el plan Plan odentIA» cuando el nombre ya empieza con «Plan».

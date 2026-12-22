@@ -474,6 +474,8 @@ export interface ClientListItem {
   origin: SaasClientOrigin
   lastContactAt: Date | null
   organizationId: string | null
+  /** Activo: su primer pago que cuenta. */
+  activeSince: Date | null
   signals: ClientSignal[]
   createdAt: Date
 }
@@ -772,7 +774,6 @@ export async function nextSteps(
   now: Date,
 ): Promise<Map<string, ClientNextStep>> {
   if (!clientIds.length) return new Map()
-  const today = limaDate(now)
   const rows = await tx
     .selectDistinctOn([saasTask.clientId], {
       clientId: saasTask.clientId,
@@ -869,6 +870,8 @@ export async function listClients(
       ownerName: user.name,
       stage,
       paid,
+      activeSince: sql<unknown>`(select min(pp.confirmed_at) from ${saasPayment} pp
+        where pp.organization_id = ${saasClient.organizationId} and pp.status in ('confirmado', 'devuelto'))`,
       lastContactAt: lastContactSql,
     })
     .from(saasClient)
@@ -905,6 +908,7 @@ export async function listClients(
       origin: row.origin as SaasClientOrigin,
       lastContactAt,
       organizationId: row.organizationId,
+      activeSince: toDate(row.activeSince),
       signals: signals.get(row.id) ?? [],
       createdAt: row.createdAt,
     }
@@ -2076,7 +2080,6 @@ export async function getClient(
   const steps = await nextSteps(tx, staff, [id], now)
   const nextStep = steps.get(id) ?? null
   const lastContactAt = toDate(row.lastContactAt)
-  const today = limaDate(now)
 
   const taskRows = await tx
     .select({ task: saasTask, assigneeName: user.name })
