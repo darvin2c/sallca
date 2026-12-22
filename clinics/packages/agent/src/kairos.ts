@@ -172,6 +172,9 @@ const PRODUCT_LINE: Record<string, { name: string; forWhom: string }> = {
 }
 const lineOf = (product: string) =>
   PRODUCT_LINE[product] ?? { name: "Grupo Sallca", forWhom: "negocios" }
+/** Una tienda de gestorIA o un cliente de otra app no es una clínica: el modelo repite la palabra. */
+const kindOf = (product: string) =>
+  ["dental", "medical", "optical"].includes(product) ? "Clínica" : "Negocio"
 
 const PROFESSIONALS_WORDS: Record<string, string> = {
   "1": "1 profesional",
@@ -277,7 +280,7 @@ export const KAIROS_GOALS: Record<
 function clientLines(client: KairosClientFacts): string[] {
   const line = lineOf(client.product)
   return [
-    `Clínica: ${client.name}`,
+    `${kindOf(client.product)}: ${client.name}`,
     `Producto: ${line.name} (para ${line.forWhom})`,
     client.city ? `Ciudad: ${client.city}` : null,
     client.professionals

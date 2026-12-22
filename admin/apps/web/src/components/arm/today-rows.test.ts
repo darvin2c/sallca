@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { InboxItem } from "./inbox-api"
+import { queuesToShow } from "./today-queues"
 import { type Today, type TodayTask, waitRowsOf } from "./today-rows"
 
 const NOW = new Date("2026-12-21T15:00:00Z")
@@ -85,4 +86,19 @@ describe("«Te esperan» de Hoy", () => {
     const mine = Object.fromEntries(list.map((row) => [row.key, row.items[0]?.mine]))
     expect(mine).toEqual({ c1: true, c2: false, c3: true, c4: false })
   })
+})
+
+it("«Además» trae los avisos de la plataforma con algo, y no repite lo del menú ni una cola nueva la esconde", () => {
+  const queue = (key: string, count: number) => ({ key, label: key, count, description: "" })
+  expect(
+    queuesToShow([
+      queue("waitlist", 3),
+      queue("support-open", 2),
+      queue("complaints", 1),
+      queue("payments", 0),
+      queue("backup", 1),
+      queue("recovery", 1),
+      queue("una-nueva", 4),
+    ]).map((item) => item.key),
+  ).toEqual(["backup", "recovery", "una-nueva"])
 })

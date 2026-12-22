@@ -80,7 +80,7 @@ function KairosPage() {
   return (
     <PageShell className="flex flex-col gap-7">
       <PageHeader title={KAIROS_TITLE} />
-      <KairosSellsSwitch />
+      {isAdmin ? <KairosSellsSwitch /> : null}
       <section aria-labelledby="kairos-consiguio" className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="kairos-consiguio" className="text-base font-semibold">

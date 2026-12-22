@@ -19,11 +19,15 @@ import { ADMIN, enterAdmin, surface } from "../../clinics/e2e/admin"
 import { api, expect, test } from "../../clinics/e2e/fixtures"
 import { latestMessageFor } from "../../clinics/e2e/mailpit"
 
-/** Presenta todos los días de 9 a 18: el recorrido corre cualquier día de la semana. */
-const everyDay = (db: Db, userId: string) =>
-  db
-    .insert(adminStaffHours)
-    .values([0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ userId, weekday, startMin: 540, endMin: 1080 })))
+/** El día de la semana de mañana en Lima (0 = domingo). */
+const TOMORROW = new Date(Date.now() + 19 * 3_600_000).getUTCDay()
+
+/**
+ * Presenta mañana, de 10 a 18. Ni hoy ni a las 9: la base es de todos los recorridos, y Kairós le da
+ * la primera hora libre de cualquiera a quien agenda en el suyo (`arm-kairos-vende`).
+ */
+const presentsTomorrow = (db: Db, userId: string) =>
+  db.insert(adminStaffHours).values({ userId, weekday: TOMORROW, startMin: 600, endMin: 1080 })
 
 async function fillNewClient(page: Page, input: { name: string; app: string; person: string; reach: string }) {
   await page.getByRole("button", { name: "Agendar presentación" }).click()
@@ -47,7 +51,7 @@ test("Agenda: el equipo agenda a un futuro cliente que recibe su aviso, el choqu
   const ana = `Ana Agenda ${tag}`
   await fixtureDb.insert(adminStaff).values({ userId: user.id, role: "admin", meetingUrl: `https://meet.example.test/ana-${tag}` })
   await fixtureDb.update(authUser).set({ name: ana }).where(eq(authUser.id, user.id))
-  await everyDay(fixtureDb, user.id)
+  await presentsTomorrow(fixtureDb, user.id)
   await page.setViewportSize({ width: 1366, height: 900 })
   await enterAdmin(page, user.password)
 
@@ -56,7 +60,7 @@ test("Agenda: el equipo agenda a un futuro cliente que recibe su aviso, el choqu
   const reach = `miguel.${tag}@barberia.test`
   await page.goto(`${ADMIN}/agenda`)
   const booking = await fillNewClient(page, { name: business, app: "gestorIA", person: "Miguel Prado", reach })
-  await booking.getByRole("button", { name: /^Tú/ }).click()
+  await booking.getByRole("button", { name: /^Tú / }).click()
   await booking.getByRole("button", { name: "Mañana", exact: true }).click()
   await booking.getByRole("button", { name: "10:00", exact: true }).click()
   await expect(booking).toContainText("Avisar a Miguel por correo")
@@ -75,7 +79,7 @@ test("Agenda: el equipo agenda a un futuro cliente que recibe su aviso, el choqu
     person: "Rosa Paz",
     reach: `rosa.${tag}@optica.test`,
   })
-  await again.getByRole("button", { name: /^Tú/ }).click()
+  await again.getByRole("button", { name: /^Tú / }).click()
   await again.getByRole("button", { name: "Mañana", exact: true }).click()
   // Una hora ocupada no se ofrece: hay que escribirla.
   await expect(again.getByRole("button", { name: "11:00", exact: true })).toBeVisible()
@@ -97,7 +101,7 @@ test("Agenda: el equipo agenda a un futuro cliente que recibe su aviso, el choqu
     rateBps: 2000,
     meetingUrl: `https://meet.example.test/paola-${tag}`,
   })
-  await everyDay(fixtureDb, partner.user.id)
+  await presentsTomorrow(fixtureDb, partner.user.id)
   await partner.page.setViewportSize({ width: 390, height: 844 })
   await enterAdmin(partner.page, partner.user.password)
   await partner.page.goto(`${ADMIN}/agenda`)
@@ -110,9 +114,9 @@ test("Agenda: el equipo agenda a un futuro cliente que recibe su aviso, el choqu
     reach,
   })
   // A la gente de Sallca la puede elegir por sus horas libres; con quién está ocupada no se lo dice.
-  await expect(theirs.getByRole("button", { name: new RegExp(`^${ana} de Sallca`) })).toBeVisible()
+  await expect(theirs.getByRole("button", { name: new RegExp(`${ana} de Sallca`) })).toBeVisible()
   await expect(theirs).not.toContainText(business)
-  await theirs.getByRole("button", { name: /^Tú/ }).click()
+  await theirs.getByRole("button", { name: /^Tú / }).click()
   await theirs.getByRole("button", { name: "Mañana", exact: true }).click()
   await theirs.getByRole("button", { name: "12:00", exact: true }).click()
   await theirs.getByRole("button", { name: "Agendar y avisar" }).click()
@@ -141,7 +145,7 @@ test("Agenda: el equipo agenda a un futuro cliente que recibe su aviso, el choqu
   const nextWeek = page.getByRole("button", { name: business })
   // Si mañana ya es de la otra semana, se avanza.
   await expect(page.getByRole("heading", { level: 1, name: "Agenda" })).toBeVisible()
-  if (new Date(Date.now() - 5 * 3_600_000).getUTCDay() === 0)
+  if (TOMORROW === 1)
     await page.getByRole("button", { name: /siguiente/i }).click()
   await nextWeek.click()
   await surface(page, business).getByRole("button", { name: "Cancelar presentación" }).click()

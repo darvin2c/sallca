@@ -107,9 +107,8 @@ export function CommercialTermsSection() {
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">
-        Valen para todas las clínicas y todos los planes. Un cambio rige desde que lo guardas: lo
-        que ya empezó conserva la regla que tenía. La web, el panel y los correos dicen lo que está
-        aquí.
+        Valen para todos los planes de las clínicas, desde que las guardas. Lo que ya empezó
+        conserva su regla.
       </p>
       {terms.isPending ? (
         <SkeletonRegion message="Cargando las condiciones">

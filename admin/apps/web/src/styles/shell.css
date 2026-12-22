@@ -31,6 +31,8 @@ h1, h1.font-semibold { font-weight:600 }
 /* ----- El celular ----- */
 .bottom-nav { display:none }
 @media (max-width:767px) {
+  /* Todo botón y campo se toca con el dedo: 44 px, sin repetirlo en cada pantalla */
+  [data-slot="button"]:is(.h-8, .h-9, .h-10), [data-slot="input"].h-9, [data-slot="input-group"].h-9, [data-slot="select-trigger"], [data-slot="combobox-trigger"] { min-height:44px }
   .bottom-nav { position:fixed; inset:auto 0 0; z-index:30; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; padding:7px 6px calc(7px + env(safe-area-inset-bottom)); background:var(--card); border-top:1px solid var(--border); transition:translate .24s cubic-bezier(.2,.7,.2,1), visibility 0s }
   .bottom-nav > * { display:flex; flex-direction:column; align-items:center; gap:3px; min-height:52px; font-size:12.5px; font-weight:400; color:var(--muted-foreground); border-radius:12px; outline-offset:-2px }
   .bottom-nav > * > span { position:relative; display:grid; place-items:center; width:60px; height:30px; border-radius:99px }

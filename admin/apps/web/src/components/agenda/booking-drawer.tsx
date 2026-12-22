@@ -615,7 +615,7 @@ function PersonOption({
         picked && "border-foreground",
       )}
     >
-      <PersonAvatar name={person.name} />
+      <PersonAvatar name={person.name} decorative />
       <span className="min-w-0 flex-1">
         <span className="font-medium">{person.me ? "Tú" : person.name}</span>
         {tag ? <span className="text-sm text-muted-foreground"> {tag}</span> : null}

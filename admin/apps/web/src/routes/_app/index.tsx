@@ -25,6 +25,7 @@ import { ConversationDrawer, type ConversationTarget } from "../../components/ar
 import { todaySearchOf } from "../../components/arm/hoy-search"
 import { useInbox } from "../../components/arm/inbox-api"
 import { KairosUnconfirmed } from "../../components/arm/kairos-items"
+import { TodayQueues } from "../../components/arm/today-queues"
 import { todaySchema, waitRowsOf } from "../../components/arm/today-rows"
 import { WaitDetail, WaitListRow } from "../../components/arm/today-wait"
 import { AppFilter } from "../../components/product"
@@ -241,6 +242,7 @@ function AdminHome() {
           </Button>
         </p>
       ) : null}
+      {search.app ? null : <TodayQueues />}
 
       <BookingDrawer booking={booking} onClose={() => setBooking(null)} />
       <EventDetail

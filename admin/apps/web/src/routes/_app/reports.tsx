@@ -240,7 +240,7 @@ function Report<T>({
       {children(report.data)}
       <p className="text-sm text-muted-foreground">
         Sin demos ni clientes archivados.{" "}
-        <Button variant="link" className="h-auto p-0" onClick={() => setExplaining(true)}>
+        <Button variant="link" className="h-auto p-0 max-md:min-h-11" onClick={() => setExplaining(true)}>
           Cómo se calcula
         </Button>
       </p>

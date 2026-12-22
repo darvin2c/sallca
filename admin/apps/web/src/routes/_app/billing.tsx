@@ -373,7 +373,7 @@ function Accounts({
                       {methodName(payment.methodCode)} ·{" "}
                       <button
                         type="button"
-                        className="underline underline-offset-2 disabled:opacity-60"
+                        className="underline underline-offset-2 disabled:opacity-60 max-md:min-h-11"
                         disabled={payments.receiptBusy === payment.id}
                         onClick={() => payments.openReceipt(payment.organizationId, payment.id)}
                       >
