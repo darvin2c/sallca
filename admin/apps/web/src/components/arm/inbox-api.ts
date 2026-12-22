@@ -163,6 +163,13 @@ export const settleConversation = (kind: "chat" | "correo", id: string) =>
 export const unsettleConversation = (kind: "chat" | "correo", id: string) =>
   api("/api/admin/inbox/unsettle", { method: "POST", body: JSON.stringify({ kind, id }) })
 
+/** «Lo atiendo yo» en un correo, para que nadie más lo conteste a la vez; `on` falso lo suelta. */
+export const attendEmailThread = (emailId: string, on: boolean) =>
+  api(`/api/admin/inbox/correo/${enc(emailId)}/attend`, {
+    method: "POST",
+    body: JSON.stringify({ on }),
+  })
+
 /* ---------- El hilo de un correo ---------- */
 
 const fileOfThreadSchema = z.object({

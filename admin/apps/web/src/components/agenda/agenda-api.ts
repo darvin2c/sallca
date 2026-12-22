@@ -63,6 +63,7 @@ const eventSchema = z.object({
       })
       .nullable(),
     via: routeSchema.nullable(),
+    cancelVia: routeSchema.nullable(),
   }),
 })
 export type AgendaEvent = z.infer<typeof eventSchema>
@@ -70,6 +71,8 @@ const agendaSchema = z.object({ people: z.array(personSchema), events: z.array(e
 
 const previewSchema = z.object({
   text: z.string(),
+  /** Sale el mensaje aprobado de WhatsApp: `text` son los datos que lleva. */
+  approved: z.boolean(),
   via: routeSchema.nullable(),
   reminderAt: z.string().nullable(),
 })
@@ -93,17 +96,23 @@ export function useAgenda(from: string, to: string) {
   })
 }
 
-/** Quién puede presentarle a este cliente y sus horas libres; `except`, la que se está cambiando. */
-export function usePresenters(clientId: string | null, except: string | null) {
+/**
+ * Quién puede presentarle a este cliente y sus horas libres de los próximos días; `except`, la que
+ * se está cambiando. Con un `day` más lejano, también las de ese día.
+ */
+export function usePresenters(clientId: string | null, except: string | null, day?: string | null) {
   const path = useAgendaPath()
+  const far = day && day >= addDays(limaDay(), 14) ? day : null
   const query = new URLSearchParams({
     ...(clientId ? { clientId } : {}),
     ...(except ? { except } : {}),
+    ...(far ? { day: far } : {}),
   })
   return useQuery({
-    queryKey: [...agendaKey, "quien", path, clientId, except],
+    queryKey: [...agendaKey, "quien", path, clientId, except, far],
     queryFn: async () =>
       z.array(personSchema).parse(await api<unknown>(`${path}/presenters?${query}`)),
+    placeholderData: (previous) => previous,
   })
 }
 

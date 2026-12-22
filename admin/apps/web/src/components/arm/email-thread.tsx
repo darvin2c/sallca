@@ -38,6 +38,7 @@ import { ConversationTop, type OpenPresentation } from "./conversation-top"
 import { invalidateArm } from "./hoy-links"
 import {
   approveKairosReply,
+  attendEmailThread,
   type EmailThread,
   emailThreadKey,
   settleConversation,
@@ -136,6 +137,12 @@ function Conversation({
       on ? settleConversation("correo", thread.reply.emailId) : unsettleConversation("correo", thread.reply.emailId),
     onSuccess: (_data, on) =>
       toast.success(on ? "Listo: ya no espera respuesta" : "Vuelve a esperar respuesta"),
+    onError: (error) => toast.error(submitErrorMessage(error)),
+    onSettled: refresh,
+  })
+  const attend = useMutation({
+    mutationFn: (on: boolean) => attendEmailThread(thread.reply.emailId, on),
+    onSuccess: (_data, on) => toast.success(on ? "Lo atiendes tú" : "Ya no lo atiendes"),
     onError: (error) => toast.error(submitErrorMessage(error)),
     onSettled: refresh,
   })
@@ -269,9 +276,20 @@ function Conversation({
         client={thread.client}
         onWhose={isAdmin && !thread.client ? () => setAside({ kind: "elegir" }) : null}
         attendedBy={
-          thread.attendedBy && !attendedByMe
-            ? `Lo atiende ${thread.attendedBy.name.trim().split(/\s+/)[0]}`
-            : null
+          <>
+            {thread.attendedBy && !attendedByMe
+              ? `Lo atiende ${thread.attendedBy.name.trim().split(/\s+/)[0]}`
+              : null}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={attend.isPending}
+              onClick={() => attend.mutate(!attendedByMe)}
+            >
+              {attendedByMe ? "Ya no lo atiendo" : "Lo atiendo yo"}
+            </Button>
+          </>
         }
         onBook={() => setAside({ kind: "agendar" })}
         onPresentation={(open) => setAside({ kind: "presentacion", open })}

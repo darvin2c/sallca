@@ -45,7 +45,7 @@ import {
   useRefreshAgenda,
 } from "./agenda-api"
 import { addDays, cap, limaDay, longDay, nearDay, postJson, viaWords } from "./agenda-words"
-import { type Booking, BookingDrawer, Chip, NoticeText } from "./booking-drawer"
+import { type Booking, BookingDrawer, Chip, NO_ROUTE_WORDS, NoticeText } from "./booking-drawer"
 
 type Step = "ver" | "como_fue" | "cancelar" | { booking: Booking }
 
@@ -353,6 +353,7 @@ function ClientKnows({ event }: { event: AgendaEvent }) {
       ? {
           clientId: event.client.id,
           contactId: event.contact?.id ?? null,
+          taskId: event.id,
           startsAt: event.startsAt,
           presenterUserId: event.presenter.userId,
           ...(last?.kind === "cambio" ? { change: true } : {}),
@@ -396,10 +397,10 @@ function ClientKnows({ event }: { event: AgendaEvent }) {
         <p className="text-sm text-muted-foreground">Todavía no se le avisó.</p>
       ) : (
         <p className="text-sm text-warning">
-          No tiene WhatsApp ni correo: hay que avisarle por teléfono.
+          {NO_ROUTE_WORDS}
         </p>
       )}
-      {via && preview.data ? <NoticeText text={preview.data.text} /> : null}
+      {via && preview.data ? <NoticeText {...preview.data} /> : null}
       {via && !told ? (
         <div>
           <Button variant="outline" disabled={tell.isPending} onClick={() => tell.mutate()}>
@@ -546,7 +547,9 @@ function CancelDialog({
 }) {
   const path = useAgendaPath()
   const refresh = useRefreshAgenda()
-  const tells = event.notice.last !== null && event.notice.via !== null
+  const knows = event.notice.last !== null
+  const via = event.notice.cancelVia
+  const tells = knows && via !== null
   const cancel = useMutation({
     mutationFn: () => postJson(`${path}/${event.id}/cancel`, { notify: tells }),
     onSuccess: () => {
@@ -561,8 +564,10 @@ function CancelDialog({
       title={`¿Cancelar la presentación de ${event.client.name}?`}
       description={
         tells
-          ? `${firstName(event.contact?.name) || "El cliente"} ya sabe de esta presentación: le llega un aviso por ${viaWords(event.notice.via as AgendaRoute)} de que se cancela, con la opción de pedir otro día.`
-          : "Al cliente no se le avisó de esta presentación, así que no recibe nada."
+          ? `${firstName(event.contact?.name) || "El cliente"} ya sabe de esta presentación: le llega un aviso por ${viaWords(via)} de que se cancela, con la opción de pedir otro día.`
+          : knows
+            ? `${firstName(event.contact?.name) || "El cliente"} ya sabe de esta presentación, pero desde aquí no se le puede avisar que se cancela: no escribió en las últimas 24 horas y no tiene correo. Avísale tú${event.contact?.phone ? ` al ${event.contact.phone}` : ""}.`
+            : "Al cliente no se le avisó de esta presentación, así que no recibe nada."
       }
       confirmLabel={tells ? "Cancelar y avisar" : "Cancelar presentación"}
       cancelLabel="Conservarla"

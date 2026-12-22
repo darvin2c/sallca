@@ -28,7 +28,7 @@ export function ConversationTop({
   client: { id: string; name: string; phase: string | null } | null
   /** «¿De quién es?» o cambiarlo; nulo si no se puede decidir aquí. */
   onWhose: (() => void) | null
-  attendedBy: string | null
+  attendedBy: ReactNode
   onBook: () => void
   onPresentation: (open: OpenPresentation) => void
 }) {
@@ -63,7 +63,9 @@ export function ConversationTop({
             {client ? "Cambiar" : "¿De quién es?"}
           </Button>
         ) : null}
-        {attendedBy ? <span className="text-muted-foreground">{attendedBy}</span> : null}
+        {attendedBy ? (
+          <span className="ml-auto flex items-center gap-2 text-muted-foreground">{attendedBy}</span>
+        ) : null}
       </div>
       {next ? (
         <div className="flex flex-wrap items-center justify-between gap-2">

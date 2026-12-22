@@ -23,6 +23,7 @@ import {
   FormDrawer,
   formatDateLong,
   minutesToInstant,
+  parseUserAgent,
   regionTimeZone,
   SearchInput,
   SkeletonRegion,
@@ -57,11 +58,15 @@ const userItem = z.object({
 const usersPayload = z.object({ items: z.array(userItem), total: z.number() })
 const userDetail = userItem.extend({
   memberships: z.array(z.object({ organizationId: z.string(), organizationName: z.string(), role: z.string() })),
-  sessions: z.array(z.object({ id: z.string() })),
+  providers: z.array(z.string()),
+  sessions: z.array(
+    z.object({ id: z.string(), ipAddress: z.string().nullable(), userAgent: z.string().nullable() }),
+  ),
   block: z.object({ reason: z.string() }).nullable(),
   recoveryCases: z.array(z.object({ id: z.string(), kind: z.string(), status: z.string() })),
 })
 type UserDetail = z.infer<typeof userDetail>
+const PROVIDER_WORDS: Record<string, string> = { credential: "Contraseña", google: "Google", microsoft: "Microsoft" }
 
 const recoverySchema = z.object({
   email: z.string().trim().email("Correo inválido").max(320, "Escribe como mucho 320 caracteres"),
@@ -352,16 +357,31 @@ function UserFacts({
           </ul>
         )}
       </DetailField>
+      <DetailField label="Entra con">
+        {user.providers.map((one) => PROVIDER_WORDS[one] ?? one).join(" o ") || "Todavía nada"}
+      </DetailField>
       <DetailField label="Sesiones">
         {sessions === 0 ? (
           "Ninguna abierta"
         ) : (
-          <span className="flex flex-wrap items-center gap-x-3">
-            {sessions === 1 ? "1 abierta" : `${sessions} abiertas`}
-            <Button type="button" variant="link" className="h-auto p-0 max-md:min-h-11" onClick={onEndSessions}>
-              Cerrarlas
-            </Button>
-          </span>
+          <>
+            <span className="flex flex-wrap items-center gap-x-3">
+              {sessions === 1 ? "1 abierta" : `${sessions} abiertas`}
+              <Button type="button" variant="link" className="h-auto p-0 max-md:min-h-11" onClick={onEndSessions}>
+                Cerrarlas
+              </Button>
+            </span>
+            <ul aria-label="Dónde tiene la sesión abierta" className="text-muted-foreground">
+              {user.sessions.map((one) => {
+                const { browser, os } = parseUserAgent(one.userAgent)
+                return (
+                  <li key={one.id} className="[overflow-wrap:anywhere]">
+                    {browser} en {os} · {one.ipAddress ?? "dirección desconocida"}
+                  </li>
+                )
+              })}
+            </ul>
+          </>
         )}
       </DetailField>
       {user.recoveryCases.length > 0 ? (

@@ -60,7 +60,7 @@ export function CaseDrawer({
   const isPartner = useRole() === "partner"
   const myUserId = useAdminUserId()
   const [view, setView] = useState<"conversacion" | "datos">("conversacion")
-  const [note, setNote] = useState(false)
+  const [writes, setWrites] = useState<"responder" | "nota" | null>(null)
   const path = `/api/admin/support/cases/${enc(id)}`
   const detail = useQuery({
     queryKey: ["admin-support-case", id],
@@ -106,6 +106,8 @@ export function CaseDrawer({
   })
 
   const toReview = kase?.review?.status === "pendiente"
+  // La respuesta de una revisión de cobro sale al decidirla: lo que se escribe aparte suele ser una nota.
+  const note = (writes ?? (toReview ? "nota" : "responder")) === "nota"
   const people = isPartner
     ? [
         { value: myUserId, label: "Yo" },
@@ -125,13 +127,13 @@ export function CaseDrawer({
       error={detail.isError ? "No pude abrir el caso. Ciérralo y vuelve a intentarlo." : null}
       headerContent={kase ? <CaseHeader kase={kase} /> : undefined}
       footer={
-        kase && view === "conversacion" && !toReview ? (
+        kase && view === "conversacion" ? (
           <div className="flex w-full flex-col gap-2">
             <ToggleGroup
               aria-label="Qué escribes"
               value={[note ? "nota" : "responder"]}
               onValueChange={(next: unknown[]) => {
-                if (next[0] === "nota" || next[0] === "responder") setNote(next[0] === "nota")
+                if (next[0] === "nota" || next[0] === "responder") setWrites(next[0])
               }}
               spacing={1}
               className="self-start rounded-3xl bg-muted p-1"

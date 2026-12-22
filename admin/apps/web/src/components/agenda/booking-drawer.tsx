@@ -6,6 +6,7 @@
 import { Button, cn, Input, toast } from "@shared/ui"
 import {
   common,
+  DatePickerButton,
   type FieldControl,
   FormDrawer,
   LoadingState,
@@ -24,6 +25,7 @@ import * as React from "react"
 import { z } from "zod"
 import { ApiError, api } from "../../lib/api"
 import { useRole } from "../../lib/session"
+import { useClientContacts } from "../arm/client-queries"
 import { isSlotClash } from "../arm/slot-clash"
 import { ProductMark, useApps } from "../product"
 import {
@@ -107,6 +109,8 @@ export const newClientShape = {
 const bookingSchema = z
   .object({
     client: z.custom<BookingClient | null>(),
+    /** Con quién de ese cliente; vacío, su contacto principal. */
+    contactId: z.string(),
     isNew: z.boolean(),
     ...newClientShape,
     startsAt: z.string().min(1, "Elige la hora de la presentación"),
@@ -199,6 +203,7 @@ function BookingForm({ booking, onClose }: { booking: Booking; onClose: () => vo
           contact: event.contact?.name ?? null,
         }
       : (booking.client ?? null)) as BookingClient | null,
+    contactId: "",
     isNew: Boolean(booking.draft),
     ...EMPTY_CLIENT,
     ...booking.draft,
@@ -226,7 +231,10 @@ function BookingForm({ booking, onClose }: { booking: Booking; onClose: () => vo
           await postJson(path, {
             ...body,
             ...(value.client
-              ? { clientId: value.client.id }
+              ? {
+                  clientId: value.client.id,
+                  ...(value.contactId ? { contactId: value.contactId } : {}),
+                }
               : {
                   newClient: {
                     name: value.name.trim(),
@@ -256,11 +264,27 @@ function BookingForm({ booking, onClose }: { booking: Booking; onClose: () => vo
   })
   const surface = useFormSurface(form, { fieldMap: FIELD_MAP })
   const values = useStore(form.store, (state) => state.values)
-  const { client, isNew, startsAt, notify } = values
+  const { client, contactId, isNew, startsAt, notify } = values
   const drafting = isNew && !client
+  const role = useRole()
+  const clientContacts = useClientContacts(
+    client?.id ?? "",
+    Boolean(client) && !editing && role !== "partner",
+  )
+  const contacts = (clientContacts.data ?? []).filter((each) => each.source === "contacto" && each.id)
+  const contact = contacts.find((each) => each.id === contactId) ?? contacts.find((each) => each.isPrimary)
+  // Con varios, el principal viene elegido a la vista: es a quien le llega el aviso.
+  const mainId = contacts.length > 1 && !contactId ? contact?.id : null
+  React.useEffect(() => {
+    if (mainId) form.setFieldValue("contactId", mainId, { dontUpdateMeta: true })
+  }, [mainId, form])
 
-  const presenters = usePresenters(client?.id ?? null, event?.id ?? null)
-  const people = presenters.data ?? []
+  const presenters = usePresenters(client?.id ?? null, event?.id ?? null, day)
+  // Soporte cambia la hora de la de otra persona, pero no la pasa: eso es de quien la tiene o de Administración.
+  const onlyTheirs = role === "support" && event?.presenter && !event.presenter.me
+  const people = (presenters.data ?? []).filter(
+    (each) => !onlyTheirs || each.userId === event?.presenter?.userId,
+  )
   // Quien presenta: el elegido; si no, tú si tienes horas libres, o el primero que tenga.
   const person: AgendaPerson | undefined =
     people.find((each) => each.userId === picked) ??
@@ -301,7 +325,7 @@ function BookingForm({ booking, onClose }: { booking: Booking; onClose: () => vo
     startsAt && person && (client || draftReady)
       ? {
           ...(client
-            ? { clientId: client.id, contactId: event?.contact?.id ?? null }
+            ? { clientId: client.id, contactId: event?.contact?.id ?? (contactId || null) }
             : {
                 newClient: {
                   product: values.product,
@@ -313,6 +337,8 @@ function BookingForm({ booking, onClose }: { booking: Booking; onClose: () => vo
               }),
           startsAt,
           presenterUserId: person.userId,
+          ...(event ? { taskId: event.id } : {}),
+          ...(booking.chatId ? { chatId: booking.chatId } : {}),
           ...(event?.notice.last ? { change: true } : {}),
         }
       : null,
@@ -333,12 +359,33 @@ function BookingForm({ booking, onClose }: { booking: Booking; onClose: () => vo
     >
       <div className="flex flex-col gap-5">
         {client ? (
-          <PickedClient
-            client={client}
-            {...(editing || booking.lockClient
-              ? {}
-              : { onChange: () => form.setFieldValue("client", null) })}
-          />
+          <>
+            <PickedClient
+              client={contacts.length > 1 ? { ...client, contact: null } : client}
+              {...(editing || booking.lockClient
+                ? {}
+                : {
+                    onChange: () => {
+                      form.setFieldValue("client", null)
+                      form.setFieldValue("contactId", "")
+                    },
+                  })}
+            />
+            {contacts.length > 1 ? (
+              <form.AppField name="contactId">
+                {(field) => (
+                  <field.SelectField
+                    id="agenda-contacto"
+                    label="Con quién"
+                    options={contacts.map((each) => ({
+                      value: each.id as string,
+                      label: each.title ? `${each.name} · ${each.title}` : each.name,
+                    }))}
+                  />
+                )}
+              </form.AppField>
+            ) : null}
+          </>
         ) : drafting ? (
           <div className="flex flex-col gap-3">
             <NewClientFields form={form} />
@@ -428,6 +475,15 @@ function BookingForm({ booking, onClose }: { booking: Booking; onClose: () => vo
                     {cap(nearDay(each, today, tomorrow))}
                   </Chip>
                 ))}
+                <DatePickerButton
+                  value={shownDay}
+                  min={today}
+                  align="end"
+                  className="shrink-0 rounded-full border border-border bg-background px-3.5 font-normal hover:border-foreground max-md:h-11"
+                  onChange={(next) => next && chooseDay(next)}
+                >
+                  Otro día
+                </DatePickerButton>
               </div>
             </fieldset>
             <form.AppField name="startsAt">
@@ -490,20 +546,17 @@ function BookingForm({ booking, onClose }: { booking: Booking; onClose: () => vo
                 {(field) => (
                   <field.CheckboxField
                     id="agenda-avisar"
-                    label={`Avisar a ${firstName(client ? client.contact : values.person) || "el cliente"} por ${viaWords(via)}`}
+                    label={`Avisar a ${firstName(client ? (contact?.name ?? client.contact) : values.person) || "el cliente"} por ${viaWords(via)}`}
                   />
                 )}
               </form.AppField>
               {notify ? (
                 <>
-                  <NoticeText text={preview.data.text} />
+                  <NoticeText {...preview.data} />
                   <p className="text-xs text-muted-foreground">
                     {preview.data.reminderAt
                       ? `Le llega un recordatorio el ${longDay(dayOf(preview.data.reminderAt))}, desde las ${timeOf(preview.data.reminderAt)}.`
                       : "Es muy pronto para otro recordatorio: sale solo este aviso."}
-                    {via === "whatsapp"
-                      ? " Si pasaron 24 horas desde su último mensaje, WhatsApp solo deja enviar el mensaje aprobado: lleva los mismos datos."
-                      : ""}
                   </p>
                 </>
               ) : (
@@ -511,9 +564,7 @@ function BookingForm({ booking, onClose }: { booking: Booking; onClose: () => vo
               )}
             </div>
           ) : (
-            <p className="text-sm text-warning">
-              No tiene WhatsApp ni correo: no se le puede avisar desde aquí.
-            </p>
+            <p className="text-sm text-warning">{NO_ROUTE_WORDS}</p>
           )
         ) : null}
       </div>
@@ -560,13 +611,23 @@ export function SameClientQuestion({
 }
 
 /** El mensaje, como lo lee el cliente. */
-export function NoticeText({ text }: { text: string }) {
+export function NoticeText({ text, approved }: { text: string; approved: boolean }) {
   return (
-    <p className="rounded-2xl bg-muted px-3.5 py-3 text-sm whitespace-pre-line [overflow-wrap:anywhere]">
-      {text}
-    </p>
+    <div className="rounded-2xl bg-muted px-3.5 py-3 text-sm">
+      {approved ? (
+        <p className="mb-1.5 text-muted-foreground">
+          No escribió en las últimas 24 horas: WhatsApp solo deja enviarle el mensaje aprobado, con
+          estos datos.
+        </p>
+      ) : null}
+      <p className="whitespace-pre-line [overflow-wrap:anywhere]">{text}</p>
+    </div>
   )
 }
+
+/** Sin por dónde escribirle: lo que falta, o de quién es ya ese número. */
+export const NO_ROUTE_WORDS =
+  "Desde aquí no se le puede avisar: le falta WhatsApp o correo, o ese número ya tiene otra conversación en la Bandeja. Avísale tú."
 
 export function Chip({
   pressed,

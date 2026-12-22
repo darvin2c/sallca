@@ -154,7 +154,7 @@ export function SaleBoard({ owner, ...props }: BoardProps & { owner: string | un
             product: card.product,
             days: card.daysInStage,
             what: card.nextStep
-              ? `${upper(dueWords(card.nextStep.dueOn, null, today))} · ${TASK_WORDS[card.nextStep.kind as TaskKind] ?? "Tarea"}`
+              ? `${upper(dueWords(card.nextStep.dueOn, null, today))}${late ? ", vencida" : ""} · ${TASK_WORDS[card.nextStep.kind as TaskKind] ?? "Tarea"}`
               : "Sin próximo paso",
             tone: late ? "late" : card.nextStep ? null : "missing",
             kairos: card.signals[0]?.words ?? null,

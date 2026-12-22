@@ -15,7 +15,7 @@ import {
   mondayOf,
   useAgenda,
 } from "../../components/agenda/agenda-api"
-import { addDays, dayMonth, limaDay } from "../../components/agenda/agenda-words"
+import { addDays, dayMonth, limaDay, nearDay } from "../../components/agenda/agenda-words"
 import { type Booking, BookingDrawer } from "../../components/agenda/booking-drawer"
 import { EventDetail, RoomLink } from "../../components/agenda/event-detail"
 import { EventRow, Week, WeekSkeleton } from "../../components/agenda/week"
@@ -58,7 +58,10 @@ function AgendaPage() {
       (!search.quien || event.presenter?.userId === search.quien) &&
       (!search.app || event.client.product === search.app),
   )
-  const untimed = events.filter((event) => !event.startsAt)
+  // Lo que no está en la semana a la vista y espera algo: sin hora, o de otra semana y sin anotar.
+  const waiting = events.filter(
+    (event) => !event.startsAt || (isPast(event) && event.status === "abierta" && dayOf(event.startsAt) < monday),
+  )
   const opened = agenda.data?.events.find((event) => event.id === openId) ?? null
   const goTo = (next: string) => setSearch({ dia: next === today ? undefined : next })
   const book = (next: Booking) => {
@@ -173,16 +176,23 @@ function AgendaPage() {
             <ErrorState error={agenda.error} onRetry={() => void agenda.refetch()} />
           ) : (
             <>
-              {untimed.length ? (
-                <ul aria-label="Sin hora" className="divide-y rounded-2xl border bg-card">
-                  {untimed.map((event) => (
+              {waiting.length ? (
+                <ul aria-label="Pendientes" className="divide-y rounded-2xl border bg-card">
+                  {waiting.map((event) => (
                     <EventRow
                       key={event.id}
                       event={event}
                       onOpen={(next) => setOpenId(next.id)}
+                      {...(event.startsAt
+                        ? { when: nearDay(dayOf(event.startsAt), today, addDays(today, 1)) }
+                        : {})}
                       action={
-                        <Button size="sm" variant="outline" onClick={() => book({ event })}>
-                          Elegir hora
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => (event.startsAt ? setOpenId(event.id) : book({ event }))}
+                        >
+                          {event.startsAt ? "Resolver" : "Elegir hora"}
                         </Button>
                       }
                     />
