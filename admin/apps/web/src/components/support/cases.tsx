@@ -102,7 +102,7 @@ export function SupportCases({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <ViewTabs
           label="Qué casos ver"
           value={view}

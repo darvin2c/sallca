@@ -312,6 +312,14 @@ function BookingForm({ booking, onClose }: { booking: Booking; onClose: () => vo
     setPicked(next.userId)
     setStart(startsAt && !other && !next.free.includes(startsAt) ? "" : startsAt)
   }
+  // El día elegido en el calendario puede quedar fuera de la fila: se corre hasta él.
+  const dayRow = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (day)
+      dayRow.current
+        ?.querySelector("[aria-pressed=true]")
+        ?.scrollIntoView({ block: "nearest", inline: "center" })
+  }, [day])
   const chooseDay = (next: string) => {
     setDay(next)
     setOther(false)
@@ -469,7 +477,10 @@ function BookingForm({ booking, onClose }: { booking: Booking; onClose: () => vo
             </fieldset>
             <fieldset className="min-w-0">
               <legend className="mb-2 text-sm font-medium">Día</legend>
-              <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+              <div
+                ref={dayRow}
+                className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
+              >
                 {days.map((each) => (
                   <Chip key={each} pressed={each === shownDay} onClick={() => chooseDay(each)}>
                     {cap(nearDay(each, today, tomorrow))}

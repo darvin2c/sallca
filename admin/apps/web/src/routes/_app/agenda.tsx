@@ -216,8 +216,12 @@ function AgendaPage() {
                 action={room}
               />
               <p className="text-sm text-muted-foreground">
-                Hora de Lima. En blanco, {partner ? "tu horario" : "las horas libres del equipo"}:
-                toca una para agendar.
+                Hora de Lima.
+                <span className="max-md:hidden">
+                  {" "}
+                  En blanco, {partner ? "tu horario" : "las horas libres del equipo"}: toca una para
+                  agendar.
+                </span>
               </p>
             </>
           )}
