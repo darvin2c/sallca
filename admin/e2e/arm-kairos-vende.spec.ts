@@ -313,7 +313,13 @@ Turnos de Kairós: ${JSON.stringify(turns)}`)
 
     // --- La Agenda: la que agendó Kairós está a la vista, y se abre con quién presenta -------
     await page.goto(`${ADMIN}/kairos`)
-    await page.getByRole("listitem").filter({ hasText: clinic }).getByRole("button").first().click()
+    // «Lo que hizo» también nombra a la clínica, con su «Deshacer»: se abre desde las que consiguió.
+    await page
+      .getByRole("region", { name: /^Presentaciones que consiguió/ })
+      .getByRole("listitem")
+      .filter({ hasText: clinic })
+      .getByRole("button")
+      .click()
     await expect(surface(page, clinic)).toContainText("Kairós")
     await shot(page, "kairos-consiguio-1366")
 
