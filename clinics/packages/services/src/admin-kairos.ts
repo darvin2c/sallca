@@ -239,8 +239,7 @@ function requireStaff(actor: AdminActor): void {
 
 /**
  * Los correos que Kairós mira para ligar y responder: los que llegaron a una app de clínicas.
- * Lo que llegó a gestorIA (otro sistema) lo atiende una persona en la Bandeja: sus clientes no
- * están en la administración y Kairós vende las apps de clínicas.
+ * Lo que llegó a otra app lo atiende una persona en la Bandeja: Kairós vende las de clínicas.
  */
 const clinicEmailSql = (alias: string) =>
   sql.raw(`${alias}.product in (${CLINICAL_PRODUCTS.map((product) => `'${product}'`).join(",")})`)

@@ -25,11 +25,13 @@ test("cobro por acción: la clínica ve sus acciones y su aviso; la administraci
   const day = 86_400_000
   const now = Date.now()
 
+  // Nombre propio: la lista de planes de la administración también trae los de otros recorridos.
+  const code = `cobro-${randomUUID().slice(0, 8)}`
   const [plan] = await fixtureDb
     .insert(saasPlan)
     .values({
-      code: `cobro-${randomUUID().slice(0, 8)}`,
-      name: "Plan odentIA",
+      code,
+      name: `Plan odentIA ${code}`,
       currency: "USD",
       priceCents: 2900,
       creditCents: 2900,
@@ -134,7 +136,7 @@ test("cobro por acción: la clínica ve sus acciones y su aviso; la administraci
   await expect(page.getByText("Te devolvemos los", { exact: false }).first()).toBeVisible()
   // Su plan dice el paquete de preguntas. Si a la vez otro caso publicó el plan de lista de odentIA
   // (arm-kairos-vende), este sale como plan especial, en corto, debajo del de lista.
-  const myPlan = page.getByRole("region", { name: "Plan odentIA", exact: true })
+  const myPlan = page.getByRole("region", { name: plan!.name, exact: true })
   await expect(myPlan).toBeVisible()
   if ((await myPlan.getByText("Condiciones que acordaste", { exact: false }).count()) === 0) {
     await expect(myPlan.getByText("100 preguntas más")).toBeVisible()
