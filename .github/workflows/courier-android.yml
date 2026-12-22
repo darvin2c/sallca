@@ -107,7 +107,8 @@ jobs:
       - name: Recorrer la entrega en Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          # Desde la 36 la lectura de pantalla trae el nombre de los campos vacíos.
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_5
