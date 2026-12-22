@@ -254,6 +254,9 @@ export const cartBookingInput = z.object({
   /** Con la sesión del chat ya se sabe quién es; sin ella se piden. */
   customerName: z.string().trim().max(120, "Máximo 120 caracteres").default(""),
   customerPhone: phone.default(""),
+  /** Dónde, si el servicio se atiende en más de un lugar; a domicilio, con su dirección. */
+  place: bookInput.shape.place,
+  address: bookInput.shape.address,
   /** El doble toque con la misma clave devuelve la misma cita. */
   clientKey: z.uuid(),
 })
@@ -386,6 +389,8 @@ export async function bookFromCart(
           productId: input.productId,
           startsAt: input.startsAt,
           staffUserId: await staffOfOpaque(tx, storeId, input.staffUserId),
+          place: input.place,
+          address: input.address,
           customerName: name,
           customerPhone: phoneNumber || null,
           channel: "other",
@@ -439,7 +444,7 @@ export async function bookFromCart(
  */
 export async function publicAppointmentIn(
   tx: Db,
-  order: { id: string; storeId: string; state: string; address: string },
+  order: { id: string; storeId: string; state: string },
   balance: { paid: boolean; pendingCents: number },
   timeZone: string,
 ) {
@@ -480,9 +485,8 @@ export async function publicAppointmentIn(
     endsAt: row.endsAt.toISOString(),
     timeZone,
     place: row.place,
-    /** Del local: lo que dice su punto de recojo; a domicilio, la dirección que se dio. */
-    where:
-      row.place === "home" ? order.address : row.place === "local" ? (pickup?.details ?? "") : "",
+    /** Del local: lo que dice su punto de recojo. La casa de la clienta no: el enlace es público. */
+    where: row.place === "local" ? (pickup?.details ?? "") : "",
     cancelled: row.state === "cancelled",
     step: steps.label,
     payTiming: config?.payTiming ?? "at_store",

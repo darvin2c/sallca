@@ -5,6 +5,8 @@ import {
   orderEvent,
   product,
   productVariant,
+  SERVICE_PLACES,
+  type ServicePlace,
   saleOrder,
   serviceStaff,
   store,
@@ -70,6 +72,13 @@ const code = z
   .max(40)
   .describe("El número de la cita tal como lo ves en CITAS DE ESTA CONVERSACIÓN, como «SA-0012»")
 
+const placeField = z
+  .enum(SERVICE_PLACES)
+  .optional()
+  .describe(
+    "Para book: dónde, si el servicio se atiende en más de un lugar (local, home: a domicilio, online: en línea)",
+  )
+
 export const SERVICE_SCHEMAS = {
   view_free_hours: z.object({
     service_id: z.string().describe("El id del servicio, de SERVICIOS"),
@@ -89,12 +98,26 @@ export const SERVICE_SCHEMAS = {
       .optional()
       .describe("Para book y move: la hora, tal cual salió de view_free_hours (starts_at)"),
     staff_id: z.string().max(80).optional().describe("Para book: con quién, si lo eligió"),
+    place: placeField,
+    address: z
+      .string()
+      .trim()
+      .max(300)
+      .optional()
+      .describe("Para book a domicilio (home): la dirección, con su distrito y referencia"),
     appointment: code.optional().describe("Para move y cancel: la cita"),
   }),
   book_appointment: z.object({
     service_id: z.string(),
     starts_at: z.string().describe("La misma hora que le propusiste"),
     staff_id: z.string().max(80).optional().describe("La misma persona que le propusiste"),
+    place: placeField.describe("El mismo lugar que le propusiste"),
+    address: z
+      .string()
+      .trim()
+      .max(300)
+      .optional()
+      .describe("A domicilio: la misma dirección que le propusiste"),
     name: z.string().trim().min(1).max(120).describe("El nombre de la clienta"),
     phone: z.string().max(30).optional(),
     notes: z.string().max(300).optional(),
@@ -150,6 +173,47 @@ export const proposalKey = (
   ms: number,
   staff: string,
 ) => `${action}|${subject}|${ms}|${staff}`
+
+const PLACE_WORDS = { local: "en el local", home: "a domicilio", online: "en línea" } as const
+
+const plainAddress = (address: string) =>
+  address
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+
+/** El lugar y la dirección van en la llave del sí: el sí a «en el local» no agenda en otra parte. */
+const placedStaff = (staff: string, at: { place: ServicePlace; address: string }) =>
+  at.place === "local" ? staff : `${staff}|${at.place}|${plainAddress(at.address)}`
+
+/** Dónde sería la cita: a domicilio pide la dirección; con varios lugares, que ella elija. */
+async function placeIn(
+  tx: Db,
+  ctx: SofiToolContext,
+  args: { service_id?: string; place?: ServicePlace; address?: string },
+) {
+  const [service] = await tx
+    .select({ name: product.name, duration: product.durationMinutes, places: product.places })
+    .from(product)
+    .where(and(eq(product.id, args.service_id!), eq(product.storeId, ctx.storeId)))
+  if (!service) throw new ToolProblem("Ese servicio ya no está", "SERVICIO")
+  const places = service.places as ServicePlace[]
+  if (places.length > 1 && !args.place)
+    throw new ToolProblem(
+      `Falta dónde: ese servicio se atiende ${places.map((p) => PLACE_WORDS[p]).join(" o ")}. Pregúntaselo`,
+      "FALTA_LUGAR",
+    )
+  const { placeOf } = await appointments()
+  const place = placeOf(places, args.place)
+  if (place === "home" && !args.address)
+    throw new ToolProblem(
+      "Es a domicilio: falta la dirección. Pídesela con su distrito y una referencia",
+      "FALTA_DIRECCION",
+    )
+  return { ...service, place, address: place === "home" ? args.address! : "" }
+}
 
 const time12 = (timeZone: string, at: Date) =>
   new Intl.DateTimeFormat("es-PE", { timeZone, hour: "numeric", minute: "2-digit", hour12: true })
@@ -207,6 +271,8 @@ interface Cita {
   orderId: string
   orderState: string
   paymentCollection: string
+  place: ServicePlace
+  address: string
 }
 
 /** Las citas de esta conversación (las de una prueba, solo en las pruebas), de la más nueva a la más vieja. */
@@ -228,6 +294,8 @@ async function citasOf(tx: Db, ctx: Pick<SofiToolContext, "storeId" | "conversat
       orderId: saleOrder.id,
       orderState: saleOrder.state,
       paymentCollection: saleOrder.paymentCollection,
+      place: appointment.place,
+      address: saleOrder.address,
     })
     .from(appointment)
     .innerJoin(saleOrder, eq(saleOrder.id, appointment.orderId))
@@ -368,11 +436,7 @@ async function propose(
           "Esa hora no la consultaste en esta respuesta: mira las horas libres (view_free_hours) y propón una de esas",
           "HORA_NO_CONSULTADA",
         )
-      const [service] = await tx
-        .select({ name: product.name, duration: product.durationMinutes })
-        .from(product)
-        .where(and(eq(product.id, args.service_id), eq(product.storeId, ctx.storeId)))
-      if (!service) throw new ToolProblem("Ese servicio ya no está", "SERVICIO")
+      const service = await placeIn(tx, ctx, args)
       const price = await priceOf(tx, ctx, args.service_id)
       const who = args.staff_id
         ? (
@@ -382,7 +446,10 @@ async function propose(
               .where(eq(accountCopy.userId, args.staff_id))
           )[0]?.name
         : null
-      ctx.trace.proposals.set(proposalKey("book", args.service_id, at.getTime(), staff), at)
+      ctx.trace.proposals.set(
+        proposalKey("book", args.service_id, at.getTime(), placedStaff(staff, service)),
+        at,
+      )
       return {
         ok: true,
         propuesta: {
@@ -392,8 +459,10 @@ async function propose(
           ...(price !== null ? { precio: money(ctx, price) } : {}),
           cuando: momentWords(zone, at, ctx.now),
           con: who ?? "quien esté libre a esa hora",
+          donde: PLACE_WORDS[service.place],
+          ...(service.address ? { direccion: service.address } : {}),
         },
-        dile: "Escríbele el resumen con el servicio, la hora, el precio y la duración, y pregúntale si lo confirma. Espera su sí: no agendas en esta respuesta.",
+        dile: "Escríbele el resumen con el servicio, la hora, el precio, la duración y, si no es en el local, dónde (a domicilio, con la dirección), y pregúntale si lo confirma. Espera su sí: no agendas en esta respuesta.",
       }
     }
     if (!args.appointment) throw new ToolProblem("Falta la cita", "FALTA")
@@ -462,11 +531,17 @@ function seen(ctx: SofiToolContext, key: string) {
 
 /** Cómo se le dice lo que queda por pagar de una cita recién agendada. */
 function payWords(
-  cita: { orderState: string; paymentCollection: string; advanceCents: number; totalCents: number },
+  cita: {
+    orderState: string
+    paymentCollection: string
+    advanceCents: number
+    totalCents: number
+    place: string
+  },
   ctx: SofiToolContext,
 ) {
   if (cita.orderState !== "to_pay")
-    return "Se paga en el local al atender. No hay nada que pagar ahora."
+    return `Se paga ${cita.place === "local" ? "en el local " : ""}al atender. No hay nada que pagar ahora.`
   const due = cita.advanceCents > 0 ? cita.advanceCents : cita.totalCents
   const how =
     cita.paymentCollection === "link"
@@ -481,9 +556,13 @@ async function book(
 ) {
   const at = instantOf(args.starts_at)
   const staff = args.staff_id ?? SLOT_ANY
-  seen(ctx, proposalKey("book", args.service_id, at.getTime(), staff))
   const { appointmentDetailIn, bookIn, bookInput, freeSlotsIn } = await appointments()
   return withAgent(ctx.appDb, SOFI_ACTOR, ctx.storeId, async (tx) => {
+    const { place, address } = await placeIn(tx, ctx, args)
+    seen(
+      ctx,
+      proposalKey("book", args.service_id, at.getTime(), placedStaff(staff, { place, address })),
+    )
     // La misma cita otra vez (el modelo la volvió a pedir): sigue la que ya está.
     const mine = await citasOf(tx, ctx)
     const same = mine.find(
@@ -492,6 +571,11 @@ async function book(
         c.productId === args.service_id &&
         c.startsAt.getTime() === at.getTime(),
     )
+    if (same && (same.place !== place || plainAddress(same.address) !== plainAddress(address)))
+      throw new ToolProblem(
+        `La cita ${same.code} ya está a esa hora ${PLACE_WORDS[same.place]}${same.address ? ` (${same.address})` : ""}: cambiar el lugar o la dirección lo hace una persona del equipo. Pásalo con hand_off_to_person y no digas que quedó cambiado`,
+        "OTRO_LUGAR",
+      )
     if (same)
       return {
         ok: true,
@@ -526,6 +610,8 @@ async function book(
         productId: args.service_id,
         startsAt: at.toISOString(),
         staffUserId: args.staff_id ?? null,
+        place,
+        address,
         customerName: args.name,
         customerPhone: args.phone ?? "",
         channel: ctx.channel,
@@ -542,6 +628,8 @@ async function book(
       servicio: detail.serviceName,
       cuando: momentWords(ctx.timeZone, detail.startsAt, ctx.now),
       con: detail.staffName,
+      donde: PLACE_WORDS[detail.place as ServicePlace],
+      ...(detail.address ? { direccion: detail.address } : {}),
       total: money(ctx, detail.totalCents),
       cobro: payWords(detail, ctx),
     }
@@ -760,12 +848,11 @@ export async function serviceFactsIn(
     for (const row of rows)
       prices.set(row.productId, autoUnitWithPromotion(row.pricing, row.promotions, 1).cents)
   }
-  const placeWords = { local: "en el local", home: "a domicilio", online: "en línea" } as const
   const lines = services.map((s) => {
     const who = (staffBy.get(s.id) ?? []).map((c) => nameOf.get(c.userId)).filter(Boolean)
     const price = prices.get(s.id)
     const about = (s.description ?? "").replace(/\s+/g, " ").trim().slice(0, 160)
-    return `- ${s.id} · ${s.name} · dura ${s.duration} min · ${price === undefined ? "sin precio" : say(price)} · ${(s.places as (keyof typeof placeWords)[]).map((p) => placeWords[p]).join(" o ")} · atiende: ${who.length ? who.join(", ") : "todo el equipo que atiende"}${about ? ` · ${about}` : ""}`
+    return `- ${s.id} · ${s.name} · dura ${s.duration} min · ${price === undefined ? "sin precio" : say(price)} · ${(s.places as ServicePlace[]).map((p) => PLACE_WORDS[p]).join(" o ")} · atiende: ${who.length ? who.join(", ") : "todo el equipo que atiende"}${about ? ` · ${about}` : ""}`
   })
   const holidays = await tx
     .select({ day: storeHoliday.day, name: storeHoliday.name })
@@ -847,11 +934,11 @@ CÓMO TRABAJAS
 - En esta tienda no hay envíos, stock, carrito ni pedidos de productos: no hables de eso. Lo que se compra es una cita.
 
 CÓMO AGENDAS
-1. Pides lo que falta de a poco: qué servicio, qué día y, si la tienda deja elegir, con quién. Si pide un servicio que no está en SERVICIOS, se lo dices y le ofreces los que sí hay.
+1. Pides lo que falta de a poco: qué servicio, qué día y, si la tienda deja elegir, con quién. Si el servicio se atiende en más de un lugar, dónde lo quiere; a domicilio, su dirección con el distrito y una referencia. Si pide un servicio que no está en SERVICIOS, se lo dices y le ofreces los que sí hay.
 2. Miras las horas libres con view_free_hours (el servicio, el día y, si eligió, la persona). Solo ofreces horas que salieron ahí, en esa misma respuesta: nunca una hora de memoria, de un mensaje anterior o que ella sugiere sin que la hayas visto. Ofreces pocas (tres o cuatro), las más cercanas a lo que pidió.
 3. Si pide un día cerrado (un feriado, o un día en que la tienda no atiende), se lo dices con el motivo que trae la herramienta y le ofreces otro día. Nunca agendas fuera del horario ni sobre otra cita: la herramienta no lo deja.
-4. Cuando elige una hora, armas la propuesta con propose_appointment (book) y le escribes el resumen: el servicio, el día y la hora, con quién, la duración y el precio. Le preguntas si lo confirma. Agendar, cambiar la hora y cancelar se hacen solo después de su sí a ese resumen: no anotas nada en la misma respuesta en que lo propones.
-5. Cuando confirma ese mismo resumen, book_appointment. Si cambia algo (otra hora, otra persona), vuelves a mirar las horas y a proponer.
+4. Cuando elige una hora, armas la propuesta con propose_appointment (book) y le escribes el resumen: el servicio, el día y la hora, con quién, la duración, el precio y, si no es en el local, dónde (a domicilio, con la dirección). Le preguntas si lo confirma. Agendar, cambiar la hora y cancelar se hacen solo después de su sí a ese resumen: no anotas nada en la misma respuesta en que lo propones.
+5. Cuando confirma ese mismo resumen, book_appointment. Si cambia algo (otra hora, otra persona, otro lugar), vuelves a mirar las horas y a proponer.
 6. Después de agendar le dices cómo queda y, según CUÁNDO TE PAGAN, si queda algo por pagar. Para cobrar usas payment_link o, si no puede, los datos del medio de pago y record_payment con la captura (con el pedido de la cita). Nunca das un pago por recibido, confirmado ni aprobado: una captura la revisa una persona del equipo. Solo está pagado lo que view_orders muestra pagado.
 7. Para cambiar la hora de una cita suya: view_appointments si no estás segura de cuál es, view_free_hours con la misma persona (staff_id), propose_appointment (move), su sí y move_appointment. Pasarla a otra persona lo decide el equipo: se lo dejas con hand_off_to_person.
 8. Para cancelar: propose_appointment (cancel), su sí y cancel_appointment. Si la cita tiene un pago, no la anulas tú: se la pasas a una persona con hand_off_to_person y le dices que el equipo la ve por aquí.

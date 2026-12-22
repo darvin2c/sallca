@@ -174,7 +174,7 @@ function Evidence({
             <Button
               variant="ghost"
               size="sm"
-              className="-ml-3 h-auto min-h-8 shrink self-start py-1 text-left whitespace-normal touch:min-h-11"
+              className="h-auto max-w-full self-start whitespace-normal text-left max-sm:min-h-11"
               onClick={onCorrect}
             >
               <PencilLine aria-hidden />
@@ -295,7 +295,7 @@ function Confirm({
           ? asked
             ? `Pago confirmado. Los ${m(balance.dueCents)} que faltan quedan en el saldo, con el aviso de Sofi para cobrarlos.`
             : order.paymentCollection === "on_delivery"
-              ? `Pago confirmado. Faltan ${m(balance.dueCents)}: se cobran ${order.service ? "en el local" : "al entregar"}.`
+              ? `Pago confirmado. Faltan ${m(balance.dueCents)}: se cobran ${order.service ? "al atender" : "al entregar"}.`
               : `Pago confirmado. Faltan ${m(balance.dueCents)}: quedan en el saldo.`
           : balance.paid && !order.service
             ? "Pago confirmado. El pedido sigue solo."
@@ -334,7 +334,7 @@ function Confirm({
           : rest.via === "method"
             ? `Se confirma lo que llegó. Lo que falta queda en el saldo y Sofi deja el aviso para pedirlo por ${rest.method}.`
             : rest.via === "on_delivery"
-              ? `Se confirma lo que llegó. Lo que falta se cobra ${order.service ? "en el local" : "al entregar"}.`
+              ? `Se confirma lo que llegó. Lo que falta se cobra ${order.service ? "al atender" : "al entregar"}.`
               : "Se confirma lo que llegó. Lo que falta queda en el saldo."
   return (
     <ActionForm

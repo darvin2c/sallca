@@ -9,6 +9,7 @@ import { addressParts } from "./lib/customers"
 import { type OrderStep, STEP, stepLabel } from "./lib/order-steps"
 import type { CheckDifference, CheckField, OrderPayment } from "./lib/orders"
 import { type CaseState, caseTone } from "./lib/return-cases"
+import { PLACE_WORDS, type ServicePlace } from "./lib/services"
 import { money } from "./lib/store"
 
 /**
@@ -587,6 +588,29 @@ export function ReceiptCheckNote({
         ) : null}
       </div>
     </div>
+  )
+}
+
+/** Dónde es una cita; a domicilio, con su dirección o «Falta la dirección». */
+export function AppointmentPlace({
+  appointment,
+}: {
+  appointment: { place: string; address: string | null; state: string }
+}) {
+  const { place, address, state } = appointment
+  const open = state === "scheduled" || state === "no_show"
+  return (
+    <>
+      {PLACE_WORDS[place as ServicePlace]}
+      {place !== "home" ? null : address ? (
+        <>
+          {" · "}
+          <AddressText address={address} />
+        </>
+      ) : open ? (
+        <span className="font-medium text-warning-foreground"> · Falta la dirección</span>
+      ) : null}
+    </>
   )
 }
 

@@ -64,6 +64,7 @@ export const APPOINTMENT_WORDS = {
   attended: { name: "Atendida", done: "Cita atendida" },
   no_show: { name: "No vino", done: "Anotado: no vino" },
   confirm_attendance: { name: "Confirmar asistencia", done: "Asistencia confirmada" },
+  address: { name: "Cambiar la dirección", done: "Dirección guardada" },
   block: { name: "Bloquear", done: "Horario bloqueado" },
 } as const satisfies Record<AppointmentAction, { name: string; done: string }>
 

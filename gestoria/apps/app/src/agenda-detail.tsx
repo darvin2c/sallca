@@ -19,6 +19,7 @@ import {
 } from "./lib/appointments"
 import { type ServiceTask, serviceFollowText, serviceTaskOf } from "./lib/my-turn"
 import { money } from "./lib/store"
+import { AppointmentPlace } from "./parts"
 import { useStoreContext } from "./stores"
 
 type Actions = ReturnType<typeof useAppointmentActions>
@@ -52,7 +53,15 @@ export function useRunServiceTask(actions: Actions) {
 export function appointmentMenu(
   appointment: Pick<
     Appointment,
-    "id" | "state" | "startsAt" | "arrivedAt" | "attendance" | "staffUserId" | "version"
+    | "id"
+    | "state"
+    | "startsAt"
+    | "arrivedAt"
+    | "attendance"
+    | "staffUserId"
+    | "version"
+    | "place"
+    | "address"
   >,
   actions: Actions,
   now: Date,
@@ -70,6 +79,12 @@ export function appointmentMenu(
       key: "confirm_attendance",
       label: APPOINTMENT_WORDS.confirm_attendance.name,
       onSelect: () => actions.open("confirm_attendance", appointment),
+    })
+  if (appointment.place === "home" && (open || appointment.state === "no_show"))
+    items.push({
+      key: "address",
+      label: APPOINTMENT_WORDS.address.name,
+      onSelect: () => actions.open("address", appointment),
     })
   if (canNoShow(appointment, now))
     items.push({
@@ -198,6 +213,9 @@ export function AppointmentDrawer({
               <DetailField label="Cuándo">{whenWords(a.startsAt, store.timeZone, now)}</DetailField>
               <DetailField label="Hora">{spanWords(a, store.timeZone)}</DetailField>
               <DetailField label="Quién atiende">{a.staffName}</DetailField>
+              <DetailField label="Dónde">
+                <AppointmentPlace appointment={a} />
+              </DetailField>
               <DetailField label="Asistencia">{a.attendanceLabel}</DetailField>
               {a.outsideHours ? (
                 <DetailField label="Horario">Fuera del horario de atención</DetailField>

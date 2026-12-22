@@ -13,6 +13,7 @@ import {
   PRODUCT_INDUSTRIES,
   type ProductOption,
   productPhoto,
+  SERVICE_PLACES,
   storeEvent,
 } from "@gestoria/db"
 import { and, asc, eq, inArray, lt, ne, sql } from "drizzle-orm"
@@ -532,6 +533,12 @@ export const draftExtras = z
     warranty: warrantyInput,
     /** Las propuestas de la IA que la persona ya aceptó (lo punteado que quitó). */
     accepted: z.array(z.string().max(80)).max(100),
+    /** Lo de «Nuevo servicio», que va en el mismo borrador (el nombre y el precio van en la carga). */
+    service: z.object({
+      durationMinutes: z.number().int().min(1).max(1440).nullable(),
+      staff: z.array(z.string().max(80)).max(50),
+      places: z.array(z.enum(SERVICE_PLACES)).max(3),
+    }),
     /** Lo que la tienda le contó a la IA («¿Algo que la IA deba saber?»), para la próxima vez. */
     note: z.string().max(500),
   })
@@ -1216,16 +1223,49 @@ async function createLoadIn(
   }
 }
 
+/** Cierra una carga abierta: con lo que creó (`created`) o descartada; sus fotos se borran. */
+async function closeLoadIn(
+  tx: Db,
+  person: Person,
+  storeId: string,
+  loadId: string,
+  created: number | null,
+) {
+  await openLoadRow(tx, person, storeId, loadId)
+  await tx.delete(bulkLoadPhoto).where(eq(bulkLoadPhoto.loadId, loadId))
+  await tx
+    .update(bulkLoad)
+    .set({
+      state: created === null ? "discarded" : "created",
+      finishedBy: person.userId,
+      finishedAt: sql`now()`,
+      createdProducts: created,
+    })
+    .where(eq(bulkLoad.id, loadId))
+}
+
+/** Cierra el borrador del que salió un servicio; una carga de varios o de una hoja no es un borrador. */
+export async function closeDraftIn(tx: Db, person: Person, storeId: string, loadId: string) {
+  const items = await tx
+    .select({ sheetRow: bulkLoadItem.sheetRow })
+    .from(bulkLoadItem)
+    .where(
+      and(
+        eq(bulkLoadItem.storeId, storeId),
+        eq(bulkLoadItem.loadId, loadId),
+        ne(bulkLoadItem.state, "removed"),
+      ),
+    )
+  if (items.length !== 1 || items[0]!.sheetRow !== null)
+    throw new StoreError(409, "NOT_DRAFT", "Ese borrador ya no está: empieza el servicio de nuevo.")
+  await closeLoadIn(tx, person, storeId, loadId, 1)
+}
+
 /** «Descartar»: la carga se cierra sin pasar nada al catálogo; sus fotos se borran. */
 export async function discardLoad(appDb: Db, person: Person, storeId: string, loadId: string) {
-  return inStore(appDb, person, storeId, "settings", async (tx) => {
-    await openLoadRow(tx, person, storeId, loadId)
-    await tx.delete(bulkLoadPhoto).where(eq(bulkLoadPhoto.loadId, loadId))
-    await tx
-      .update(bulkLoad)
-      .set({ state: "discarded", finishedBy: person.userId, finishedAt: sql`now()` })
-      .where(eq(bulkLoad.id, loadId))
-  })
+  return inStore(appDb, person, storeId, "settings", (tx) =>
+    closeLoadIn(tx, person, storeId, loadId, null),
+  )
 }
 
 /**

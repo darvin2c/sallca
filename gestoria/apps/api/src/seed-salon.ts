@@ -140,7 +140,7 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
       },
       {
         storeId,
-        name: "Efectivo en el local",
+        name: "Efectivo",
         kind: "cash",
         typeCode: "10",
         collection: "on_delivery",
@@ -209,7 +209,8 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
         description: "",
         listPriceCents: service.cents,
         durationMinutes: service.minutes,
-        places: ["local"],
+        // El manicure también se hace a domicilio.
+        places: service.name === "Manicure con diseño" ? ["local", "home"] : ["local"],
         webSlug: service.name
           .normalize("NFD")
           .replace(/\p{M}/gu, "")
@@ -252,6 +253,8 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
     customerName: string,
     phone: string,
     method = yape!,
+    /** Con dirección: a domicilio. */
+    address = "",
   ) => {
     day = openDay(day)
     // Lucía no atiende los domingos: ese día la atiende Camila.
@@ -288,6 +291,7 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
         channel: "whatsapp",
         conversationId: chat!.id,
         paymentMethodId: method.id,
+        ...(address ? { place: "home", address } : {}),
       }),
       // Las de hoy que ya pasaron se agendaron ayer.
       { now: new Date(Math.min(Date.now(), startsAt.getTime() - 86_400_000)) },
@@ -373,7 +377,16 @@ export async function seedDemoSalon(tx: Db): Promise<void> {
     "Daniela Cruz",
     "+51 987 111 007",
   )
-  await book(addDays(today, 3), 9, "Manicure con diseño", LUCIA, "Paola Medina", "+51 987 111 008")
+  await book(
+    addDays(today, 3),
+    9,
+    "Manicure con diseño",
+    LUCIA,
+    "Paola Medina",
+    "+51 987 111 008",
+    yape!,
+    "Av. Larco 345, Miraflores, frente al parque",
+  )
   await book(
     addDays(today, 4),
     16,

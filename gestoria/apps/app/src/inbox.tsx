@@ -84,7 +84,7 @@ import { isServices } from "./lib/appointments"
 import { dispatchSearch } from "./lib/dispatch"
 import { fillHeight } from "./lib/fill-height"
 import { taskOf } from "./lib/my-turn"
-import { STEP } from "./lib/order-steps"
+import { STEP, stepLabel } from "./lib/order-steps"
 import { dayName, storeToday } from "./lib/orders"
 import type { ConversationView } from "./lib/sofi"
 import { money } from "./lib/store"
@@ -1479,6 +1479,7 @@ function ChatRow({
   today: string
   onOpen: () => void
 }) {
+  const services = isServices(useStoreContext().store)
   const paid = chat.pendingPaymentCents ?? 0
   // «0049 · Vuelve a la tienda · Pasar a…»: la etapa y lo que toca son los del servidor (`order`).
   const order = chat.order
@@ -1488,7 +1489,7 @@ function ChatRow({
   // Debajo del nombre, una sola línea: lo que te toca o, si nada, el pedido y lo último que se dijo.
   // El canal ya lo dice su icono.
   const quiet = [
-    !yours && order ? `${order.number} · ${STEP[order.step].label}` : null,
+    !yours && order ? `${order.number} · ${stepLabel(order.step, services)}` : null,
     chat.closedAt ? "Cerrado" : null,
     !yours && chat.preview ? chat.preview : null,
   ]
@@ -1533,7 +1534,7 @@ function ChatRow({
               data-tone={STEP[order.step].tone === "soft" ? "progress" : "pending"}
               className="truncate text-sm font-semibold text-primary"
             >
-              {STEP[order.step].label}: {task.button}
+              {stepLabel(order.step, services)}: {task.button}
             </span>
           ) : marked || paid || (waiting && chat.reason) ? (
             <span

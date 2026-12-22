@@ -275,9 +275,10 @@ async function buildSalon(owner: Db, storeId: string) {
     name: "Feriado de la tienda",
     createdBy: "banco",
   })
-  for (const [name, cents, minutes] of [
-    ["Corte de cabello", 4000, 60],
-    ["Tinte completo", 12000, 120],
+  for (const [name, cents, minutes, places] of [
+    ["Corte de cabello", 4000, 60, ["local"]],
+    ["Tinte completo", 12000, 120, ["local"]],
+    ["Manicure con diseño", 6000, 90, ["local", "home"]],
   ] as const) {
     const [row] = await owner
       .insert(product)
@@ -288,8 +289,8 @@ async function buildSalon(owner: Db, storeId: string) {
         description: "",
         listPriceCents: cents,
         durationMinutes: minutes,
-        places: ["local"],
-        webSlug: name.toLowerCase().replace(/\s+/g, "-"),
+        places: [...places],
+        webSlug: name.toLowerCase().replace("ñ", "n").replace(/\s+/g, "-"),
       })
       .returning({ id: product.id })
     await owner.insert(productVariant).values({

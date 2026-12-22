@@ -297,7 +297,7 @@ function CustomerFicha({
         </Figure>
         <Figure label="Debe" tone={c.dueCents > 0 ? "warning" : undefined}>
           {c.dueCents > 0
-            ? `${money(c.dueCents, store.currency)}${c.dueOnDelivery ? (services ? " en el local" : " al entregar") : ""}`
+            ? `${money(c.dueCents, store.currency)}${c.dueOnDelivery ? (services ? " al atender" : " al entregar") : ""}`
             : "Nada"}
         </Figure>
       </dl>

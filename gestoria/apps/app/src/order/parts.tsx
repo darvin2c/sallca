@@ -521,8 +521,8 @@ export function Balance({
   const onDoor = order.paymentCollection === "on_delivery"
   const back = !service && isBack(order)
   const cancelled = order.state === "cancelled"
-  // En una venta de servicio el cobro «al recibir» es «en el local».
-  const atDoor = service ? "En el local" : "Al recibir"
+  // En una venta de servicio el cobro «al recibir» es «al atender» (también a domicilio).
+  const atDoor = service ? "Al atender" : "Al recibir"
   return (
     <Block
       title={service ? "El cobro y los pagos" : "El saldo y los pagos"}
@@ -679,7 +679,7 @@ export function Balance({
         <p className="text-xs text-muted-foreground">
           {service
             ? onDoor
-              ? "Se cobra en el local: al anotar la cita como atendida se registra lo cobrado y con qué."
+              ? "Se cobra al atender: al anotar la cita como atendida se registra lo cobrado y con qué."
               : /link|en línea/i.test(order.paymentName)
                 ? "Paga en línea: la pasarela lo confirma sola."
                 : `${order.paymentName}: una persona mira la captura y confirma lo que llegó. Si falta algo, queda en lo que falta cobrar.`
@@ -952,6 +952,7 @@ const APPOINTMENT_STEP_TEXT: Record<string, string> = {
   attended: "Atendida",
   no_show: "No vino",
   attendance_confirmed: "Asistencia confirmada",
+  address: "Cambió la dirección",
 }
 
 /** Lo que en una venta de servicio no se dice «pedido» ni «entregado». */
