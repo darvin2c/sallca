@@ -3,7 +3,7 @@
  * horas libres de quien presenta (se toca una y se agenda); en el celular, la tira de días, la lista
  * del día y sus horas libres. Las horas son las de Lima y las calcula el servidor.
  */
-import { cn, Skeleton, useIsMobile } from "@shared/ui"
+import { cn, ScrollArea, Skeleton, useIsMobile } from "@shared/ui"
 import { Plus } from "lucide-react"
 import type * as React from "react"
 import { ProductDot, ProductMark } from "../product"
@@ -64,7 +64,7 @@ function WeekGrid({ monday, people, events, openId, onOpen, onSlot }: WeekProps)
   const top = (minutes: number) => (minutes / 60 - from) * HOUR
   const now = minutesOf(new Date().toISOString())
   return (
-    <div className="overflow-x-auto rounded-2xl border bg-card">
+    <ScrollArea horizontal className="max-w-full rounded-2xl border bg-card">
       <div
         className="grid min-w-[640px]"
         style={{ gridTemplateColumns: `52px repeat(${days.length}, minmax(0, 1fr))` }}
@@ -183,7 +183,7 @@ function WeekGrid({ monday, people, events, openId, onOpen, onSlot }: WeekProps)
           )
         })}
       </div>
-    </div>
+    </ScrollArea>
   )
 }
 
