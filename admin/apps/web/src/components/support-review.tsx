@@ -135,9 +135,9 @@ export function SupportCaseReview({
   const pending = review.status === "pendiente"
 
   return (
-    <section aria-label="Revisión de cobro" className="flex flex-col gap-2.5 rounded-xl border px-3 py-2.5 text-sm">
+    <section aria-label="Revisión de cobro" className="flex flex-col gap-2.5 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-bold">Revisión de cobro</h3>
+        <h3 className="font-semibold">El cobro que pide revisar</h3>
         {pending && review.answerBy ? (
           <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-bold">Responder antes del {day(review.answerBy)}</span>
         ) : pending ? (

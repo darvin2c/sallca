@@ -54,9 +54,12 @@ test("guardar un plan en la administración no recarga la página", async ({ own
   await fixtureDb.insert(adminSessionVerification).values({ userId: user.id, sessionId: current!.id, factorId, method: "totp", expiresAt: new Date(Date.now() + 86_400_000) })
 
   await page.setViewportSize({ width: 1366, height: 860 })
-  await gotoHydrated(page, hostUrl("admin", "/billing"))
-  const row = page.getByRole("listitem").filter({ hasText: plan!.code })
-  await row.getByRole("button", { name: "Editar" }).click()
+  await gotoHydrated(page, hostUrl("admin", "/billing?ver=planes"))
+  const list = page.getByRole("list", { name: "Planes" })
+  const row = list.getByRole("listitem").filter({ hasText: `Guardar ${tag}` })
+  // El plan se abre al lado de la lista, y «Editar» lleva a su formulario.
+  await row.getByRole("button").click()
+  await page.getByRole("button", { name: "Editar", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Editar plan" })).toBeVisible()
   await expect(page.getByRole("region", { name: "Comprobación antes de guardar" }).getByRole("row").filter({ hasText: "Gestiona" })).toBeVisible()
   await shot("cajon-escritorio")
@@ -66,9 +69,9 @@ test("guardar un plan en la administración no recarga la página", async ({ own
     ;(window as { sinRecargar?: boolean }).sinRecargar = true
   })
   await page.locator("#plan-name").fill(`Guardado ${tag}`)
-  await page.getByRole("button", { name: "Guardar" }).click()
+  await page.getByRole("button", { name: "Guardar", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Editar plan" })).toHaveCount(0)
-  await expect(row).toContainText(`Guardado ${tag}`)
+  await expect(list.getByRole("listitem").filter({ hasText: `Guardado ${tag}` })).toBeVisible()
   expect(await page.evaluate(() => (window as { sinRecargar?: boolean }).sinRecargar)).toBe(true)
   const [saved] = await fixtureDb.select({ name: saasPlan.name }).from(saasPlan).where(eq(saasPlan.id, plan!.id))
   expect(saved?.name).toBe(`Guardado ${tag}`)
@@ -76,7 +79,9 @@ test("guardar un plan en la administración no recarga la página", async ({ own
 
   // En el teléfono el mismo cajón es la hoja de abajo, una columna.
   await page.setViewportSize({ width: 390, height: 844 })
-  await row.getByRole("button", { name: "Editar" }).click()
+  await gotoHydrated(page, hostUrl("admin", "/billing?ver=planes"))
+  await list.getByRole("listitem").filter({ hasText: `Guardado ${tag}` }).getByRole("button").click()
+  await page.getByRole("button", { name: "Editar", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Editar plan" })).toBeVisible()
   await shot("cajon-telefono")
 })

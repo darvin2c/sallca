@@ -1,4 +1,3 @@
-import { CLINICAL_PRODUCTS } from "@clinics/clinical"
 import { Input, Label, RadioGroup, RadioGroupItem } from "@shared/ui"
 import { type FieldControl, LoadingState, submitErrorMessage } from "@shared/ui-patterns"
 import { useQuery } from "@tanstack/react-query"
@@ -9,7 +8,7 @@ import { ProductMark } from "../product"
 
 const pickedSchema = z.object({
   items: z.array(
-    z.object({ id: z.string(), name: z.string(), product: z.enum(CLINICAL_PRODUCTS) }),
+    z.object({ id: z.string(), name: z.string(), product: z.string() }),
   ),
 })
 

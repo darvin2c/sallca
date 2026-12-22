@@ -1,18 +1,16 @@
 /**
- * El producto de cada clínica en la administración (lienzo «Administración en
- * negro»): la administración es neutra y el color solo dice de qué app es cada
- * clínica, odentIA en celeste, latidIA en lila y vistIA en verde. Va como un punto con su nombre,
- * nunca como pastilla, para no confundirse con los estados.
+ * La app de cada cliente en la administración (ADR 0264): cualquiera de las de Sallca, esté o no en
+ * este repositorio. La administración es neutra y el color solo dice de qué app se habla: odentIA en
+ * celeste, latidIA en lila y vistIA en verde; las demás, con un aro negro. Va como un punto con su
+ * nombre, nunca como pastilla, para no confundirse con los estados.
  */
-import { CLINICAL_PRODUCTS, type ClinicalProduct, isClinicalProduct, productWords } from "@clinics/clinical"
-import { cn } from "@shared/ui"
-import { ToggleGroup, ToggleGroupItem } from "@shared/ui/components/toggle-group"
+import { type ClinicalProduct, isClinicalProduct, productWords } from "@clinics/clinical"
+import { cn, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@shared/ui"
 import { useQuery } from "@tanstack/react-query"
+import type { ReactNode } from "react"
 import { z } from "zod"
 import { api } from "../lib/api"
-
-/** «Todos» o un producto. */
-export type ProductChoice = ClinicalProduct | "todos"
+import { useRole } from "../lib/session"
 
 const DOT: Record<ClinicalProduct, string> = {
   dental: "bg-[var(--product-dental)]",
@@ -31,50 +29,78 @@ const KIND: Record<ClinicalProduct, string> = {
   optical: "óptica",
 }
 
-/** El punto de color de un producto. */
-export function ProductDot({ product, className }: { product: ClinicalProduct; className?: string }) {
-  return <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", DOT[product], className)} />
+export const appsSchema = z.array(z.object({ key: z.string(), name: z.string() }))
+export const appsKey = ["admin", "apps"] as const
+
+/** Las apps de Sallca, de la base: agregar una no toca el código. */
+export function useApps() {
+  const partner = useRole() === "partner"
+  return useQuery({
+    queryKey: appsKey,
+    queryFn: async () =>
+      appsSchema.parse(await api<unknown>(partner ? "/api/admin/partner/apps" : "/api/admin/apps")),
+    staleTime: 5 * 60_000,
+  })
+}
+
+/** El punto de color de una app. */
+export function ProductDot({ product, className }: { product: string; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-block size-2 shrink-0 rounded-full",
+        isClinicalProduct(product) ? DOT[product] : "border border-foreground",
+        className,
+      )}
+    />
+  )
+}
+
+/** El nombre de una app por su clave; mientras llega la lista, el de las que conocemos. */
+export function useAppName(): (key: string) => string {
+  const apps = useApps().data
+  return (key) =>
+    isClinicalProduct(key)
+      ? productWords(key).name
+      : (apps?.find((app) => app.key === key)?.name ?? (key === "gestoria" ? "gestorIA" : key))
 }
 
 /** «● odentIA», o con `kind` «● latidIA · consultorio médico». */
-export function ProductMark({ product, kind = false, className }: { product: ClinicalProduct | "gestoria"; kind?: boolean; className?: string }) {
-  // gestorIA no es una clínica: va con el trazo de las apps que son otro sistema.
-  if (product === "gestoria") return <AppMark app="gestoria" {...(className ? { className } : {})} />
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold", INK[product], className)}>
-      <ProductDot product={product} />
-      {productWords(product).name}
-      {kind ? ` · ${KIND[product]}` : null}
-    </span>
-  )
-}
-
-/** El nombre de cada app que es otro sistema, como lo ve el equipo. */
-export const APP_NAMES: Record<string, string> = { gestoria: "gestorIA" }
-
-/** «● gestorIA»: la app de una cuenta que no es una clínica, con el mismo trazo que el producto. */
-export function AppMark({ app, className = "" }: { app: string; className?: string }) {
+export function ProductMark({
+  product,
+  kind = false,
+  className,
+}: {
+  product: string
+  kind?: boolean
+  className?: string
+}) {
+  const nameOf = useAppName()
+  const clinical = isClinicalProduct(product) ? product : null
   return (
     <span
-      className={`inline-flex items-center gap-1.5 text-xs font-semibold text-foreground ${className}`}
+      className={cn(
+        "inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap",
+        clinical ? INK[clinical] : "text-foreground",
+        className,
+      )}
     >
-      <span
-        aria-hidden
-        className="inline-block size-2 shrink-0 rounded-full border border-foreground"
-      />
-      {APP_NAMES[app] ?? app}
+      <ProductDot product={product} />
+      {nameOf(product)}
+      {kind && clinical ? ` · ${KIND[clinical]}` : null}
     </span>
   )
 }
 
-/**
- * La app a la que escribieron un correo: «● odentIA» por su producto o «● gestorIA» si es otro
- * sistema. Una que esta pantalla no conoce no se dice.
- */
+/** «● gestorIA»: la app de una cuenta, con el mismo trazo que las demás. */
+export function AppMark({ app, className }: { app: string; className?: string }) {
+  return <ProductMark product={app} {...(className ? { className } : {})} />
+}
+
+/** La app a la que escribieron un correo; si no se sabe, no se dice. */
 export function MailAppMark({ app, className }: { app: string | null; className?: string }) {
-  if (isClinicalProduct(app)) return <ProductMark product={app} {...(className ? { className } : {})} />
-  if (app && APP_NAMES[app]) return <AppMark app={app} {...(className ? { className } : {})} />
-  return null
+  return app ? <ProductMark product={app} {...(className ? { className } : {})} /> : null
 }
 
 /** El producto de cada clínica, para marcar y filtrar las filas que solo traen su id. */
@@ -87,77 +113,78 @@ export function useOrgProducts({ enabled = true }: { enabled?: boolean } = {}) {
   })
 }
 
-/** ¿Esta fila entra con lo elegido? Sin saber su producto, solo entra en «Todos». */
-export function matchesProduct(choice: ProductChoice, product: ClinicalProduct | undefined): boolean {
-  return choice === "todos" || product === choice
-}
-
-/** Cuántas filas hay de cada producto, para el filtro. */
-export function countByProduct<T>(rows: readonly T[], productOf: (row: T) => ClinicalProduct | undefined) {
-  const counts = {
-    todos: rows.length,
-    ...(Object.fromEntries(CLINICAL_PRODUCTS.map((product) => [product, 0])) as Record<ClinicalProduct, number>),
-  } satisfies Record<ProductChoice, number>
-  for (const row of rows) {
-    const product = productOf(row)
-    if (product) counts[product] += 1
-  }
-  return counts
-}
-
-/** Todos, odentIA o latidIA, con cuántas hay de cada uno. Empieza en «Todos». */
-export function ProductFilter<T extends ProductChoice | "gestoria" = ProductChoice>({
+/** Una opción de una lista, como pastilla: lo que está elegido se lee en el mismo botón. */
+export function PickFilter({
+  label,
   value,
   onChange,
-  counts,
+  options,
+  all,
   className,
-  withGestoria = false,
 }: {
-  value: T
-  onChange: (value: T) => void
-  counts?: Partial<Record<T, number>>
+  /** Nombre accesible. */
+  label: string
+  value: string | undefined
+  onChange: (value: string | undefined) => void
+  options: ReadonlyArray<{ value: string; label: string }>
+  /** Lo que dice sin filtrar: «Todas las apps». */
+  all: string
   className?: string
-  /** Suma «gestorIA» (otro sistema): solo donde la lista también tiene cosas de esa app, como las demos. */
-  withGestoria?: boolean
 }) {
-  const options = ["todos", ...CLINICAL_PRODUCTS, ...(withGestoria ? ["gestoria"] : [])] as T[]
+  const items = { "": all, ...Object.fromEntries(options.map((one) => [one.value, one.label])) }
   return (
-    <ToggleGroup
-      aria-label="Producto"
-      value={[value]}
-      onValueChange={(next: unknown[]) => {
-        const picked = next[0]
-        // Tocar otra vez lo elegido no deja el filtro vacío.
-        if (picked === "todos" || isClinicalProduct(picked) || (withGestoria && picked === "gestoria"))
-          onChange(picked as T)
-      }}
-      spacing={1}
-      className={cn("flex-wrap rounded-3xl border bg-muted p-1", className)}
+    <Select
+      items={items}
+      value={value ?? ""}
+      onValueChange={(next) => onChange((next as string) || undefined)}
     >
-      {options.map((option) => (
-        <ToggleGroupItem
-          key={option}
-          value={option}
-          className="h-auto min-h-9 gap-1.5 rounded-3xl px-3.5 py-1.5 font-semibold text-foreground hover:bg-background/60 aria-pressed:bg-background aria-pressed:shadow-xs aria-pressed:hover:bg-background"
-        >
-          {option === "todos" ? "Todos" : option === "gestoria" ? (
-            <>
-              <span aria-hidden className="inline-block size-2 shrink-0 rounded-full border border-foreground" />
-              {APP_NAMES.gestoria}
-            </>
-          ) : (
-            <>
-              <ProductDot product={option as ClinicalProduct} />
-              {productWords(option as ClinicalProduct).name}
-            </>
-          )}
-          {counts?.[option] !== undefined ? <span className="font-medium text-muted-foreground tabular-nums">{counts[option]}</span> : null}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+      <SelectTrigger aria-label={label} className={cn("bg-background max-md:h-11!", className)}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {Object.entries(items).map(([key, text]) => (
+          <SelectItem key={key} value={key}>
+            {text}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
+/** Los filtros de una lista, en una fila; en el celular se corre con el dedo. */
+export function FilterRow({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2 max-md:-mx-4 max-md:basis-[calc(100%+2rem)] max-md:overflow-x-auto max-md:px-4 max-md:py-0.5 max-md:[scrollbar-width:none] md:flex-1 md:flex-wrap [&>*]:shrink-0">
+      {children}
+    </div>
+  )
+}
+
+/** «Todas las apps» o una: el mismo filtro en todas las pantallas. */
+export function AppFilter({
+  value,
+  onChange,
+  only,
+}: {
+  value: string | undefined
+  onChange: (value: string | undefined) => void
+  /** Las que tienen sentido en esa pantalla (Demos). Sin decirlo, todas. */
+  only?: readonly string[]
+}) {
+  const apps = useApps().data ?? []
+  return (
+    <PickFilter
+      label="App"
+      all="Todas las apps"
+      value={value}
+      onChange={onChange}
+      options={apps
+        .filter((app) => !only || only.includes(app.key))
+        .map((app) => ({ value: app.key, label: app.name }))}
+    />
+  )
+}
 /** Cómo se supo de qué app es una conversación (lo dice el servidor, `saas_chat.product_source`). */
 export const CHAT_APP_SOURCES = ["anuncio", "enlace", "lo_dijo", "persona", "cliente"] as const
 export type ChatAppSource = (typeof CHAT_APP_SOURCES)[number]
@@ -191,7 +218,7 @@ export type ChatApp = z.infer<typeof chatAppSchema>
  * «de su ficha».
  */
 export function ChatAppMark({ app, className }: { app: ChatApp; className?: string }) {
-  if (!app || !isClinicalProduct(app.product))
+  if (!app)
     return <span className={cn("text-xs font-semibold text-muted-foreground", className)}>App por saber</span>
   return (
     <span className={cn("inline-flex items-center gap-1 text-xs", className)}>

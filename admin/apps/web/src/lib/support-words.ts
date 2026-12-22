@@ -33,7 +33,7 @@ export function agoWords(iso: string, now: Date = new Date()): string {
 }
 
 /** Días enteros desde `iso`. */
-export const daysSince = (iso: string, now: Date = new Date()): number =>
+const daysSince = (iso: string, now: Date = new Date()): number =>
   Math.floor((now.getTime() - new Date(iso).getTime()) / 86_400_000)
 
 /** «Responder hasta hoy, mié 11 nov» o «Responder hasta el vie 13 nov»; `urgent` si es hoy o ya pasó. */
@@ -72,7 +72,7 @@ const END_WORDS: Record<string, string> = {
   reemplazado: "Lo reemplazó otro acceso",
   vencido: "Venció",
   caso_resuelto: "Se cerró al resolver el caso",
-  sin_quien_lo_dio: "Se cerró: quien lo dio ya no administra la clínica",
+  sin_quien_lo_dio: "Se cerró: quien lo dio ya no administra la cuenta",
 }
 
 /**
@@ -109,3 +109,38 @@ export const SUPPORT_KIND_LABEL = {
   acceso: "Entrar a su cuenta",
   cobro: "Cobro",
 } as const
+
+/** Desde cuántos días esperando al cliente se sugiere cerrar (lo cierra una persona). */
+const CLOSE_HINT_DAYS = 7
+
+/** Dónde está la espera de un caso, en una línea: la misma en la lista, en su detalle y en la ficha. */
+export function caseLine(
+  item: {
+    status: string
+    waitingOnUs: boolean
+    waitingSince: string | null
+    answerBy: string | null
+    accessUntil: string | null
+    lastStaffReplyAt: string | null
+    updatedAt: string
+  },
+  now: Date = new Date(),
+): { text: string; urgent: boolean } {
+  if (item.waitingOnUs && item.waitingSince)
+    return supportWaitWords(
+      { waitingSince: item.waitingSince, answerBy: item.answerBy, accessUntil: item.accessUntil },
+      now,
+    )
+  if (item.status === "resuelto")
+    return { text: `Resuelto ${agoWords(item.updatedAt, now)}`, urgent: false }
+  const since = item.lastStaffReplyAt ?? item.updatedAt
+  const hint = daysSince(since, now) >= CLOSE_HINT_DAYS ? " · ¿Lo cerramos?" : ""
+  return { text: `Espera al cliente desde ${agoWords(since, now)}${hint}`, urgent: false }
+}
+
+/** «42 min», «3 h 20 min»: cuánto se tarda en promedio en la primera respuesta. */
+export function minutesWords(minutes: number): string {
+  const total = Math.round(minutes)
+  if (total < 60) return `${total} min`
+  return `${Math.floor(total / 60)} h${total % 60 ? ` ${total % 60} min` : ""}`
+}

@@ -411,12 +411,20 @@ describe("la cola de soporte", () => {
 
     const queue = await listSupportCasesForStaff(ownerDb, staff, { organizationId: FILTERS })
     expect(queue.items.map((item) => item.id)).toEqual([oldest.id, newer.id, answered.id, asked.id])
-    expect(queue.resolvedCount).toBe(1)
+    expect(queue.counts).toEqual({ te_toca: 3, espera: 1, resuelto: 1 })
     expect(queue.items.map((item) => item.waitingOnUs)).toEqual([true, true, true, false])
     const home = (await supportHomeRows(ownerDb, staff)).filter((row) => row.organizationId === FILTERS)
     expect(home.map((row) => row.id)).toEqual([oldest.id, newer.id, answered.id])
-    const resolved = await listSupportCasesForStaff(ownerDb, staff, { organizationId: FILTERS, status: "resuelto" })
+    const resolved = await listSupportCasesForStaff(ownerDb, staff, { organizationId: FILTERS, view: "resuelto" })
     expect(resolved.items.map((item) => item.id)).toEqual([solved.id])
+    const view = async (filters: { view?: "te_toca" | "espera"; app?: string }) =>
+      (await listSupportCasesForStaff(ownerDb, staff, { organizationId: FILTERS, ...filters })).items.map((item) => item.id)
+    expect(await view({ view: "te_toca" })).toEqual([oldest.id, newer.id, answered.id])
+    expect(await view({ view: "espera" })).toEqual([asked.id])
+    // La app de la cuenta: la suya las trae todas; otra, ninguna.
+    expect(queue.items[0]?.product).toBe("dental")
+    expect(await view({ app: "dental" })).toHaveLength(4)
+    expect(await view({ app: "gestoria" })).toEqual([])
 
     // Los filtros: los míos, sin responsable y uno por id.
     await assignSupportCase(ownerDb, staff, newer.id, STAFF_ID)
@@ -537,7 +545,7 @@ describe("falta en la guía", () => {
     await markGuideGap(ownerDb, staff, kase.id)
     await markGuideGap(ownerDb, staff, kase.id)
     const listed = (await listGuideGaps(ownerDb, staff)).filter((item) => item.caseId === kase.id)
-    expect(listed).toEqual([{ caseId: kase.id, question: kase.question, kind: "problema", topic: "Agenda", markedAt: expect.any(String) }])
+    expect(listed).toEqual([{ caseId: kase.id, question: kase.question, kind: "problema", topic: "Agenda", markedAt: expect.any(String), markedByName: "Soporte" }])
     expect((await getSupportCaseForStaff(ownerDb, staff, kase.id)).guideGapMarkedAt).toBe(listed[0]?.markedAt)
     await unmarkGuideGap(ownerDb, staff, kase.id)
     expect((await listGuideGaps(ownerDb, staff)).map((item) => item.caseId)).not.toContain(kase.id)

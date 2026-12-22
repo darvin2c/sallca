@@ -1,7 +1,6 @@
 import {
   CLINICAL_PRODUCTS,
   type ClinicalProduct,
-  isClinicalProduct,
   productWords,
 } from "@clinics/clinical"
 import {
@@ -44,7 +43,7 @@ import { ProductMark } from "./product"
  */
 
 /** El producto de una demo: una clínica, o una tienda de gestorIA (otro sistema, sin tamaño ni historia). */
-const DEMO_PRODUCTS = [...CLINICAL_PRODUCTS, "gestoria"] as const
+export const DEMO_PRODUCTS = [...CLINICAL_PRODUCTS, "gestoria"] as const
 export type DemoProduct = (typeof DEMO_PRODUCTS)[number]
 export const isDemoProduct = (value: unknown): value is DemoProduct =>
   typeof value === "string" && (DEMO_PRODUCTS as readonly string[]).includes(value)

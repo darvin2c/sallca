@@ -3,14 +3,15 @@
  * interruptor general de Kairós cuando vende por WhatsApp, Instagram y
  * Messenger a quien todavía no tiene su app. Solo Administración lo ve y lo
  * cambia (el servidor también lo exige); guarda al momento. Apagado, Kairós
- * vuelve a solo preparar y esas conversaciones esperan a una persona en Hoy.
+ * vuelve a solo preparar y esas conversaciones esperan a una persona en la Bandeja.
  */
-import { FieldDescription, FieldLabel, toast } from "@shared/ui"
+import { toast } from "@shared/ui"
 import { Switch } from "@shared/ui/components/switch"
-import { AgentMark, AgentSurface, submitErrorMessage } from "@shared/ui-patterns"
+import { submitErrorMessage } from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { z } from "zod"
 import { api } from "../../lib/api"
+import { useIsAdmin } from "../../lib/session"
 import { supportDayTime } from "../../lib/support-words"
 
 export const kairosSellsSchema = z.object({
@@ -31,6 +32,7 @@ export function kairosSellsStateWords(sells: KairosSells): string {
 
 export function KairosSellsSwitch() {
   const queryClient = useQueryClient()
+  const isAdmin = useIsAdmin()
   const sells = useQuery({
     queryKey: kairosSellsKey,
     queryFn: async () => kairosSellsSchema.parse(await api<unknown>("/api/admin/kairos/sells")),
@@ -50,44 +52,40 @@ export function KairosSellsSwitch() {
       toast.success(
         next.enabled
           ? "Kairós responde solo en los chats de quien todavía no tiene su app"
-          : "Kairós ya no responde solo: esas conversaciones esperan a una persona en Hoy",
+          : "Kairós ya no responde solo: esas conversaciones esperan a una persona en la Bandeja",
       )
     },
     onError: (error) => toast.error(submitErrorMessage(error)),
   })
   const enabled = change.isPending ? (change.variables ?? false) : (sells.data?.enabled ?? false)
   return (
-    <AgentSurface aria-labelledby="kairos-vende" className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-3">
-        <AgentMark size="sm" />
-        <FieldLabel
-          htmlFor="kairos-vende-switch"
-          id="kairos-vende"
-          className="min-w-0 flex-1 text-base"
-        >
-          Kairós responde solo en los chats
-        </FieldLabel>
+    <div className="flex items-center gap-4">
+      <div className="min-w-0 flex-1 text-sm">
+        <p id="kairos-vende" className="font-semibold">
+          Nuestro vendedor: responde solo en los chats y agenda presentaciones
+        </p>
+        <p id="kairos-vende-explica" className="text-muted-foreground">
+          {enabled || !sells.data
+            ? "Atiende por WhatsApp, Instagram y Messenger a quien todavía no tiene su app. Nunca ofrece descuentos: eso te lo pasa."
+            : "Quien escribe por WhatsApp, Instagram o Messenger espera a una persona. Se prende después de medirlo."}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {sells.isError
+            ? `No pude leer cómo está: ${submitErrorMessage(sells.error)}`
+            : sells.data
+              ? kairosSellsStateWords(sells.data)
+              : "Leyendo cómo está…"}
+        </p>
+      </div>
+      {isAdmin ? (
         <Switch
-          id="kairos-vende-switch"
-          className="ml-auto"
           checked={enabled}
           disabled={!sells.data || change.isPending}
+          aria-labelledby="kairos-vende"
           aria-describedby="kairos-vende-explica"
           onCheckedChange={(on) => change.mutate(on)}
         />
-      </div>
-      <FieldDescription id="kairos-vende-explica">
-        Por WhatsApp, Instagram y Messenger, a quien todavía no tiene su app. Responde lo de las
-        webs y los precios, y agenda presentaciones. Nunca ofrece descuentos. Se prende después de
-        medirlo.
-      </FieldDescription>
-      <p className="text-xs text-muted-foreground">
-        {sells.isError
-          ? `No pude leer cómo está: ${submitErrorMessage(sells.error)}`
-          : sells.data
-            ? `${kairosSellsStateWords(sells.data)}. En cada conversación, «Lo atiendo yo» lo pausa solo ahí.`
-            : "Leyendo cómo está…"}
-      </p>
-    </AgentSurface>
+      ) : null}
+    </div>
   )
 }

@@ -26,6 +26,8 @@ export const CLIENT_TAB_NAMES: Record<ClientTab, string> = {
 export interface ClientTabRules {
   phase: ClientPhase
   hasAccount: boolean
+  /** De una app de las clínicas. En las demás, el alta, el uso y el plan se ven en su cuenta (Cobros). */
+  clinical: boolean
   isAdmin: boolean
   /** Casos de soporte sin resolver: con alguno, Soporte va a la vista. */
   openSupportCases: number
@@ -46,20 +48,20 @@ export function phaseTab(phase: ClientPhase): PhaseTab {
 }
 
 export function clientTabsFor(rules: ClientTabRules): ClientTabLayout {
-  const own = phaseTab(rules.phase)
+  const own = rules.clinical ? phaseTab(rules.phase) : "venta"
   const supportVisible = rules.hasAccount && rules.openSupportCases > 0
   const tabs: ClientTab[] = [
     "resumen",
     ...(rules.isAdmin ? (["conversaciones"] as const) : []),
     "historial",
     own,
-    ...(rules.isAdmin && rules.hasAccount ? (["pagos"] as const) : []),
+    ...(rules.isAdmin && rules.hasAccount && rules.clinical ? (["pagos"] as const) : []),
     ...(supportVisible ? (["soporte"] as const) : []),
     "documentos",
   ]
   const phases: PhaseTab[] = ["venta", "alta", "uso"]
   const more: ClientTab[] = [
-    ...phases.filter((tab) => tab !== own && (tab === "venta" || rules.hasAccount)),
+    ...phases.filter((tab) => tab !== own && (tab === "venta" || (rules.hasAccount && rules.clinical))),
     ...(rules.hasAccount && !supportVisible ? (["soporte"] as const) : []),
   ]
   return { tabs, more }

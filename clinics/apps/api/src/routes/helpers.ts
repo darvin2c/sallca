@@ -1,5 +1,5 @@
 import type { Db } from "@clinics/db"
-import { issueFields, ServiceError, type Storage } from "@clinics/services"
+import { ClientDuplicateError, issueFields, ServiceError, type Storage } from "@clinics/services"
 import type { Context } from "hono"
 import type { ZodIssue } from "zod"
 import { errorBody } from "../lib/error.js"
@@ -44,9 +44,8 @@ export async function runService<T>(c: Context, status: 200 | 201, fn: () => Pro
   try {
     return c.json({ data: await fn() }, status)
   } catch (e) {
-    if (e instanceof ServiceError) {
-      return c.json(errorBody(c, e.code, e.message, e.fields), e.status)
-    }
+    const response = serviceErrorResponse(c, e)
+    if (response) return response
     throw e
   }
 }
@@ -54,7 +53,11 @@ export async function runService<T>(c: Context, status: 200 | 201, fn: () => Pro
 /** Mapea ServiceError a respuesta HTTP; resto de errores suben al onError (500). */
 export function serviceErrorResponse(c: Context, e: unknown): Response | null {
   if (e instanceof ServiceError) {
-    return c.json(errorBody(c, e.code, e.message, e.fields), e.status)
+    const body = errorBody(c, e.code, e.message, e.fields)
+    // «¿Es la misma?»: la pantalla necesita ver a cuáles se parece.
+    return e instanceof ClientDuplicateError
+      ? c.json({ error: { ...body.error, duplicates: e.duplicates } }, 409)
+      : c.json(body, e.status)
   }
   return null
 }

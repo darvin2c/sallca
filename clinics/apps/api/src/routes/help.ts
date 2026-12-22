@@ -79,7 +79,10 @@ type HelpRouteDeps = CrmDeps & { appVersion?: string | null; llm: PlatformLlm; d
  * solo lo que reconocen las palabras. Una clave que Jev rechaza se avisa a
  * Soporte como en las corridas (`reportDecisionOutage`).
  */
-async function helpDecider(deps: HelpRouteDeps, orgId: string): Promise<HelpDecider | null> {
+export async function helpDecider(
+  deps: Pick<HelpRouteDeps, "db" | "llm" | "decisions" | "ownerDb">,
+  orgId: string,
+): Promise<HelpDecider | null> {
   if (deps.llm.fake) return asAdminDecider(createFakeDecisionModel())
   const { decisionProvider } = await withOrgContext(deps.db, orgId, (tx) => getAgentConfig(tx, orgId))
   if (decisionProvider !== "jev" || !deps.decisions?.jev) return null

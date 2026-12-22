@@ -163,7 +163,7 @@ export const settleConversation = (kind: "chat" | "correo", id: string) =>
 export const unsettleConversation = (kind: "chat" | "correo", id: string) =>
   api("/api/admin/inbox/unsettle", { method: "POST", body: JSON.stringify({ kind, id }) })
 
-/** «Lo atiendo yo» en el hilo de un correo (en un chat es la pausa de Kairós). */
+/** «Lo atiendo yo» en un correo, para que nadie más lo conteste a la vez; `on` falso lo suelta. */
 export const attendEmailThread = (emailId: string, on: boolean) =>
   api(`/api/admin/inbox/correo/${enc(emailId)}/attend`, {
     method: "POST",

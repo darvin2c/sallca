@@ -13,6 +13,7 @@ import { user } from "@clinics/db/schema/auth"
 import { auditEvent } from "@clinics/db/schema/org"
 import { saasAction, saasPlan, saasSubscription } from "@clinics/db/schema/saas-billing"
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm"
+import { clientForAppAccount } from "./admin-clients.js"
 import { openSupportCaseFromHelp } from "./admin-support.js"
 import { type ExternalAccount, externalAccountOf, toExternalAccount } from "./app-accounts.js"
 import { applyTeamChanged } from "./app-places.js"
@@ -252,6 +253,8 @@ async function applyAccountOpened(
     .values({ id, app, externalRef: ref, name, country, ownerUserId, syncedAt: at })
   const plan = await defaultAppPlan(tx, app)
   if (plan) await startAppTrial(tx, id, plan, now)
+  // También es un cliente: el que se le vendía, o uno nuevo (ADR 0264).
+  await clientForAppAccount(tx, { id, app, name, country, ownerUserId }, now)
   return id
 }
 

@@ -1191,6 +1191,13 @@
       "when": 1796756430649,
       "tag": "0169_plan_de_partners",
       "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1797890458107,
+      "tag": "0170_agenda_y_apps",
+      "breakpoints": true
     }
   ]
 }

@@ -25,7 +25,7 @@ function totpNow(base32: string): string {
   return String((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0")
 }
 
-test("la administración distingue el producto de cada clínica y filtra por él", async ({ owner, createOwner, fixtureDb }, testInfo) => {
+test("la administración distingue la app de cada cliente y filtra por ella", async ({ owner, createOwner, fixtureDb }, testInfo) => {
   const { page, user } = owner
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true })
   await page.setViewportSize({ width: 1366, height: 860 })
@@ -48,15 +48,15 @@ test("la administración distingue el producto de cada clínica y filtra por él
   await expect(page.locator("html")).toHaveAttribute("data-brand", "admin")
   await page.goto(ADMIN)
   await expect(page.getByRole("heading", { level: 1, name: "Hoy" })).toBeVisible()
-  await expect(page.getByRole("group", { name: "Producto" })).toBeVisible()
+  await expect(page.getByRole("combobox", { name: "App" })).toBeVisible()
   await shot("hoy-claro")
 
-  // Clientes, en «Todos»: cada clínica es una fila que dice su producto y lleva a su ficha.
+  // Clientes: cada clínica es una fila que dice su app y se abre al lado.
   // La misma persona lleva las dos clínicas: buscarla por su correo deja solo las de esta prueba.
   const contact = { name: "Ana Pruebas", email: `productos-${randomUUID()}@test.dev` }
   for (const [org, product] of [[medical.org, "medical"], [owner.org, "dental"]] as const)
     await accountClient(fixtureDb, { org, product, contact })
-  await page.goto(`${ADMIN}/clients?vista=todos&q=${encodeURIComponent(contact.email)}`)
+  await page.goto(`${ADMIN}/clients?vista=en_alta&q=${encodeURIComponent(contact.email)}`)
   await expect(page.getByRole("heading", { level: 1, name: "Clientes" })).toBeVisible()
   const medicalRow = page.getByRole("row").filter({ hasText: medical.org.name })
   const dentalRow = page.getByRole("row").filter({ hasText: owner.org.name })
@@ -64,16 +64,17 @@ test("la administración distingue el producto de cada clínica y filtra por él
   await expect(dentalRow).toContainText("odentIA")
 
   // El filtro: solo latidIA deja el consultorio y quita la clínica dental.
-  const filter = page.getByRole("group", { name: "Producto" })
-  const latidia = filter.getByRole("button", { name: /latidIA/ })
-  await latidia.click()
-  await expect(latidia).toHaveAttribute("aria-pressed", "true")
+  const filter = page.getByRole("combobox", { name: "App" })
+  await filter.click()
+  await page.getByRole("option", { name: "latidIA", exact: true }).click()
+  await expect(filter).toContainText("latidIA")
   await expect(page).toHaveURL(/producto=medical/)
   await expect(medicalRow).toBeVisible()
   await expect(dentalRow).toHaveCount(0)
 
   // La ficha dice qué es y abre en el dominio de su producto.
   await medicalRow.click()
+  await page.getByRole("link", { name: "Abrir ficha" }).click()
   await expect(page.getByRole("heading", { level: 1, name: medical.org.name })).toBeVisible()
   await expect(page.getByText("latidIA · consultorio médico")).toBeVisible()
   await expect(page.getByRole("link", { name: new RegExp(`Abrir en ${medical.org.slug}\\.`) })).toBeVisible()
@@ -90,7 +91,8 @@ test("la administración distingue el producto de cada clínica y filtra por él
   // Las demás pantallas toman el tema neutro solas: se miran en claro y en oscuro.
   await page.setViewportSize({ width: 1366, height: 860 })
   for (const [path, title] of [
-    ["/users", "Usuarios"],
+    ["/agenda", "Agenda"],
+    ["/billing", "Cobros"],
     ["/commissions", "Comisiones"],
     ["/support", "Soporte"],
     ["/complaints", "Libro de Reclamaciones"],

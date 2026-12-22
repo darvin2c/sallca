@@ -84,39 +84,3 @@ export function RowSkeleton({ value = false, actions = [] }: { value?: boolean; 
     </li>
   )
 }
-
-/** `KpiCard` con su título real y la cifra por llegar. */
-export function KpiSkeleton({ title, description = false }: { title: string; description?: boolean }) {
-  return (
-    <div className="elevated h-full rounded-xl border bg-card p-5">
-      <span className="block truncate text-sm font-medium text-muted-foreground">{title}</span>
-      <Skeleton className="mt-3 h-[30px] w-16" />
-      {description ? <TextXs className="mt-2.5 w-3/4" /> : null}
-    </div>
-  )
-}
-
-/**
- * El filtro «Producto» mientras llega la pantalla: mismas medidas y mismos
- * nombres, sin interacción. Empieza en «Todos», como el de verdad.
- */
-export function ProductFilterSkeleton() {
-  const item = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-3xl px-3.5 py-1.5 text-sm font-semibold text-foreground"
-  return (
-    <div aria-hidden className="flex w-fit flex-row flex-wrap items-center gap-1 rounded-3xl border bg-muted p-1">
-      <span className={cn(item, "bg-background shadow-xs")}>Todos</span>
-      <span className={item}>
-        <span className="inline-block size-2 shrink-0 rounded-full bg-[var(--product-dental)]" />
-        odentIA
-      </span>
-      <span className={item}>
-        <span className="inline-block size-2 shrink-0 rounded-full bg-[var(--product-medical)]" />
-        latidIA
-      </span>
-      <span className={item}>
-        <span className="inline-block size-2 shrink-0 rounded-full bg-[var(--product-optical)]" />
-        vistIA
-      </span>
-    </div>
-  )
-}

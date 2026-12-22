@@ -243,6 +243,8 @@ beforeAll(async () => {
   // El código de hoy escribe lo que trajo el plan de partners (0169): mientras se arman los
   // datos de antes se pone con su misma migración, y se quita antes de desplegar la 0152.
   await ownerDb.execute(sql.raw(readFileSync(join(FOLDER, "0169_plan_de_partners.sql"), "utf8").replaceAll("--> statement-breakpoint", "")))
+  // Y la sala del partner (0170), la única columna suya que se escribe aquí.
+  await ownerDb.execute(sql`alter table admin.saas_seller add column meeting_url text`)
 
   // Lo de la administración: un plan en soles, uno en dólares con Informa, su forma de pago y un vendedor.
   await ownerDb
@@ -378,7 +380,8 @@ beforeAll(async () => {
   await ownerDb.execute(sql.raw(`
     DROP TABLE admin.saas_reward_achievement, admin.saas_reward_level, admin.saas_partner_plan;
     ALTER TABLE admin.saas_seller DROP CONSTRAINT saas_seller_parent_fkey, DROP CONSTRAINT saas_seller_invite_code_uidx,
-      DROP CONSTRAINT saas_seller_parent_check, DROP COLUMN parent_seller_id, DROP COLUMN invite_code, DROP COLUMN pending_since;
+      DROP CONSTRAINT saas_seller_parent_check, DROP COLUMN parent_seller_id, DROP COLUMN invite_code, DROP COLUMN pending_since,
+      DROP COLUMN meeting_url;
     ALTER TABLE admin.saas_seller_commission DROP CONSTRAINT saas_seller_commission_payment_tier_uidx,
       DROP CONSTRAINT saas_seller_commission_tier_check, DROP COLUMN tier, DROP COLUMN first_payment,
       ADD CONSTRAINT saas_seller_commission_payment_uidx UNIQUE (payment_id);

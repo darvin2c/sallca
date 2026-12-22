@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SecurityRouteImport } from './routes/security'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppAgendaRouteImport } from './routes/_app/agenda'
 import { Route as AppBillingRouteImport } from './routes/_app/billing'
 import { Route as AppClientsRouteImport } from './routes/_app/clients'
 import { Route as AppCommissionsRouteImport } from './routes/_app/commissions'
@@ -50,6 +51,11 @@ const SecurityRoute = SecurityRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAgendaRoute = AppAgendaRouteImport.update({
+  id: '/agenda',
+  path: '/agenda',
   getParentRoute: () => AppRoute,
 } as any)
 const AppBillingRoute = AppBillingRouteImport.update({
@@ -153,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/security': typeof SecurityRoute
+  '/agenda': typeof AppAgendaRoute
   '/billing': typeof AppBillingRoute
   '/clients': typeof AppClientsRoute
   '/commissions': typeof AppCommissionsRoute
@@ -176,6 +183,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/security': typeof SecurityRoute
+  '/agenda': typeof AppAgendaRoute
   '/billing': typeof AppBillingRoute
   '/clients': typeof AppClientsRoute
   '/commissions': typeof AppCommissionsRoute
@@ -202,6 +210,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/security': typeof SecurityRoute
+  '/_app/agenda': typeof AppAgendaRoute
   '/_app/billing': typeof AppBillingRoute
   '/_app/clients': typeof AppClientsRoute
   '/_app/commissions': typeof AppCommissionsRoute
@@ -229,6 +238,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/security'
+    | '/agenda'
     | '/billing'
     | '/clients'
     | '/commissions'
@@ -252,6 +262,7 @@ export interface FileRouteTypes {
   to:
     | '/login'
     | '/security'
+    | '/agenda'
     | '/billing'
     | '/clients'
     | '/commissions'
@@ -277,6 +288,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/login'
     | '/security'
+    | '/_app/agenda'
     | '/_app/billing'
     | '/_app/clients'
     | '/_app/commissions'
@@ -334,6 +346,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/agenda': {
+      id: '/_app/agenda'
+      path: '/agenda'
+      fullPath: '/agenda'
+      preLoaderRoute: typeof AppAgendaRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/billing': {
@@ -473,6 +492,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppAgendaRoute: typeof AppAgendaRoute
   AppBillingRoute: typeof AppBillingRoute
   AppClientsRoute: typeof AppClientsRoute
   AppCommissionsRoute: typeof AppCommissionsRoute
@@ -495,6 +515,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAgendaRoute: AppAgendaRoute,
   AppBillingRoute: AppBillingRoute,
   AppClientsRoute: AppClientsRoute,
   AppCommissionsRoute: AppCommissionsRoute,

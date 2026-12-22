@@ -11,16 +11,14 @@ import {
   PageShell,
   SkeletonRegion,
   submitErrorMessage,
-  submitForm,
-  useAppForm,
-  useFormSubmitError,
 } from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useState } from "react"
 import { z } from "zod"
-import { ACCOUNT_STATUS, AppMark } from "../../components/app-accounts"
+import { ACCOUNT_STATUS } from "../../components/app-accounts"
 import { AppRequestDrawer, AppRequestList, appRequestSchema } from "../../components/app-requests"
+import { PauseDialog, PlanAssign } from "../../components/billing-account"
 import {
   ManualPaymentDrawer,
   money,
@@ -29,7 +27,7 @@ import {
   usePaymentMethods,
 } from "../../components/billing-payments"
 import type { AdminPlan } from "../../components/plan-drawer"
-import { ReasonDialog } from "../../components/reason-dialog"
+import { AppMark, useAppName } from "../../components/product"
 import { api } from "../../lib/api"
 import { gestoriaStoreUrl } from "../../lib/host"
 import { requireAdminRole } from "../../lib/session"
@@ -137,73 +135,6 @@ const LEVEL_WORDS: Record<string, string> = {
   limite: "al límite",
 }
 
-/**
- * Asignar o cambiar el plan de la cuenta: el plan es un campo requerido. Sin
- * elegir, «Asignar el plan» lo dice en el campo; si el servidor rechaza, también.
- */
-function PlanAssign({
-  accountId,
-  plans,
-  hasPlan,
-  canceled,
-  onAssigned,
-}: {
-  accountId: string
-  plans: AdminPlan[]
-  hasPlan: boolean
-  /** Canceló su plan desde la app: asignar uno es volver, con un mes nuevo desde hoy. */
-  canceled: boolean
-  onAssigned: () => void
-}) {
-  const assign = useMutation({
-    mutationFn: (code: string) =>
-      api(`/api/admin/billing/accounts/${accountId}/plan`, {
-        method: "POST",
-        body: JSON.stringify({ planCode: code }),
-      }),
-    onSuccess: () => {
-      toast.success("Plan asignado.")
-      onAssigned()
-    },
-  })
-  const form = useAppForm({
-    defaultValues: { planCode: "" },
-    validators: { onSubmit: z.object({ planCode: z.string().min(1, "Elige un plan") }) },
-    onSubmit: async ({ value, formApi }) => {
-      await assign.mutateAsync(value.planCode)
-      formApi.reset()
-    },
-  })
-  const error = useFormSubmitError(form)
-  return (
-    <>
-      <form.AppField name="planCode">
-        {(field) => (
-          <field.SelectField
-            label="Plan de la cuenta"
-            hideLabel
-            placeholder={plans.length ? "Elige un plan de su app" : "Su app no tiene planes"}
-            triggerClassName="sm:w-64"
-            className="w-auto"
-            options={plans.map((plan) => ({
-              value: plan.code,
-              label: `${plan.name} · ${money(plan.priceCents, plan.currency)}`,
-            }))}
-          />
-        )}
-      </form.AppField>
-      <Button size="sm" disabled={assign.isPending} onClick={() => void submitForm(form)}>
-        {canceled ? "Volver con este plan" : hasPlan ? "Cambiar el plan" : "Asignar el plan"}
-      </Button>
-      {error ? (
-        <p role="alert" className="basis-full text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </>
-  )
-}
-
 function AccountPage() {
   const { accountId } = Route.useParams()
   const queryClient = useQueryClient()
@@ -217,6 +148,7 @@ function AccountPage() {
     queryFn: () => api<AdminPlan[]>("/api/admin/billing/plans?includeInactive=1"),
   })
   const methods = usePaymentMethods()
+  const nameOf = useAppName()
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["admin", "billing"] })
   const payments = usePaymentActions({ onChanged: refresh, noun: "cuenta" })
   const [manualOpen, setManualOpen] = useState(false)
@@ -263,7 +195,7 @@ function AccountPage() {
     <PageShell className="flex flex-col gap-6">
       <PageHeader
         title={name}
-        subtitle={`Cuenta de ${account.app === "gestoria" ? "gestorIA" : account.app} · abierta el ${day(account.createdAt)}`}
+        subtitle={`Cuenta de ${nameOf(account.app)} · abierta el ${day(account.createdAt)}`}
       />
       <section aria-labelledby="cuenta" className="flex flex-col gap-1 text-sm">
         <h2 id="cuenta" className="sr-only">
@@ -308,10 +240,15 @@ function AccountPage() {
         ) : null}
         <div className="flex flex-wrap items-start gap-2">
           <PlanAssign
-            accountId={accountId}
+            path={`/api/admin/billing/accounts/${accountId}/plan`}
             plans={ownPlans}
-            hasPlan={Boolean(state.plan)}
-            canceled={subscription?.status === "cancelada"}
+            label={
+              subscription?.status === "cancelada"
+                ? "Volver con este plan"
+                : state.plan
+                  ? "Cambiar el plan"
+                  : "Asignar el plan"
+            }
             onAssigned={refresh}
           />
           {subscription?.status === "pausada" ? (
@@ -523,21 +460,10 @@ function AccountPage() {
           onSaved={refresh}
         />
       ) : null}
-      <ReasonDialog
+      <PauseDialog
+        account={{ id: accountId, name }}
         open={pauseOpen}
-        id="account-pause-reason"
-        title={`Pausar ${name}`}
-        description="La app deja de dejarla operar hasta reanudar: puede leer, pagar y pedir ayuda."
-        confirmLabel="Pausar"
-        placeholder="Por qué se pausa"
-        onConfirm={async (reason) => {
-          await api(`/api/admin/billing/subscriptions/${accountId}/pause`, {
-            method: "POST",
-            body: JSON.stringify({ pauseReason: reason }),
-          })
-          toast.success("Pausada.")
-          refresh()
-        }}
+        onDone={refresh}
         onClose={() => setPauseOpen(false)}
       />
     </PageShell>

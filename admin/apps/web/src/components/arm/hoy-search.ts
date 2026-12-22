@@ -1,10 +1,11 @@
 import { type ClinicalProduct, isClinicalProduct } from "@clinics/clinical"
+import { appKeyOf } from "../../lib/list-search"
 
 /*
- * Lo que Hoy, Kairós, Reportes y Demos leen de la dirección. Como en
+ * Lo que Hoy, la Agenda, Reportes y Demos leen de la dirección. Como en
  * `lib/list-search.ts`, cada clave va siempre, con `undefined` si su valor no
  * sirve: el router junta la búsqueda cruda con la de la ruta y una clave
- * omitida dejaría pasar el valor crudo («?tareas=cualquiera») hasta la API.
+ * omitida dejaría pasar el valor crudo («?ver=cualquiera») hasta la API.
  * Lo que es el valor de siempre también va como `undefined`, para que la
  * dirección quede limpia.
  */
@@ -17,38 +18,25 @@ const productOf = (value: unknown): ClinicalProduct | undefined =>
   isClinicalProduct(value) ? value : undefined
 
 export interface TodaySearch {
-  /** Sin valor: «Mías». */
-  tareas?: "todas" | undefined
-  producto?: ClinicalProduct | undefined
+  /** Sin valor: todo lo que espera. */
+  ver?: "mias" | "kairos" | undefined
+  app?: string | undefined
 }
 
 export function todaySearchOf(search: Record<string, unknown>): TodaySearch {
   return {
-    tareas: oneOf(["todas"] as const, search.tareas),
-    producto: productOf(search.producto),
+    ver: oneOf(["mias", "kairos"] as const, search.ver),
+    app: appKeyOf(search.app),
   }
 }
 
-export interface KairosSearch {
-  /** Sin valor: «Espera tu sí». */
-  vista?: "hizo" | undefined
-  producto?: ClinicalProduct | undefined
-}
-
-export function kairosSearchOf(search: Record<string, unknown>): KairosSearch {
-  return {
-    vista: oneOf(["hizo"] as const, search.vista),
-    producto: productOf(search.producto),
-  }
-}
-
-/** Cuántos meses mira el embudo; 6 es el de siempre (`FUNNEL_DEFAULT_MONTHS`). */
+/** Cuántos meses mira Ventas; 6 es el de siempre (`FUNNEL_DEFAULT_MONTHS`). */
 export const REPORT_MONTHS = [3, 6, 12, 24] as const
 export type ReportMonths = (typeof REPORT_MONTHS)[number]
 export const DEFAULT_REPORT_MONTHS: ReportMonths = 6
 
 export interface ReportsSearch {
-  /** Sin valor: «Embudo». */
+  /** Sin valor: «Ventas». */
   pestana?: "alta" | "ingresos" | "prevision" | undefined
   /** Sin valor: 6 meses. */
   meses?: Exclude<ReportMonths, 6> | undefined
@@ -76,5 +64,30 @@ export function demosSearchOf(search: Record<string, unknown>): DemosSearch {
   return {
     producto: search.producto === "gestoria" ? "gestoria" : productOf(search.producto),
     demo: typeof search.demo === "string" && search.demo ? search.demo : undefined,
+  }
+}
+
+export interface AgendaSearch extends DemosSearch {
+  /** Sin valor: las presentaciones. */
+  ver?: "demos" | undefined
+  /** Un día de la semana que se mira; sin él, esta semana. */
+  dia?: string | undefined
+  /** Quién presenta. */
+  quien?: string | undefined
+  app?: string | undefined
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+export function agendaSearchOf(search: Record<string, unknown>): AgendaSearch {
+  return {
+    ...demosSearchOf(search),
+    ver: oneOf(["demos"] as const, search.ver),
+    dia:
+      typeof search.dia === "string" && DAY.test(search.dia) && !Number.isNaN(Date.parse(search.dia))
+        ? search.dia
+        : undefined,
+    quien: typeof search.quien === "string" && search.quien ? search.quien : undefined,
+    app: appKeyOf(search.app),
   }
 }

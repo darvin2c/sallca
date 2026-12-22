@@ -434,14 +434,20 @@ export async function ingestInboundEmail(
   }
   // Un remitente sin verificar no se liga solo: su From puede ser falso. Primero el hilo, si el
   // correo entró en él (la regla de la Bandeja). Lo que llegó a una app que es otro sistema
-  // (gestorIA) no se liga nunca: los clientes de la administración son de las clínicas.
-  const linkable = input.senderVerified && inboundEmailHasClients(input.product)
+  // (gestorIA) se liga solo si ese cliente es de esa app: con otra, lo decide una persona.
+  const linkable = input.senderVerified
   const threadClient = linkable ? await clientByThread(tx, created.id, thread) : null
-  const match: { clientId: string; matchedBy: SaasInboundMatch } | null = threadClient
+  const found: { clientId: string; matchedBy: SaasInboundMatch } | null = threadClient
     ? { clientId: threadClient, matchedBy: "hilo" }
     : linkable
       ? await matchInboundClient(tx, input.from)
       : null
+  const match =
+    found &&
+    !isClinicalProduct(input.product) &&
+    !(await clientIsOfApp(tx, found.clientId, input.product))
+      ? null
+      : found
   let fileIds: string[] = []
   if (match) {
     const attached = await attachToClient(
@@ -494,13 +500,13 @@ export async function ingestInboundEmail(
   }
 }
 
-/**
- * Si un correo puede ser de un cliente de la administración: solo lo que llegó a una app de
- * clínicas. Lo de gestorIA (otro sistema) queda sin cliente hasta que el ARM tenga clientes de
- * otras apps (ADR 0220): ni se liga solo, ni se sugiere, ni se liga a mano.
- */
-export function inboundEmailHasClients(product: string): boolean {
-  return isClinicalProduct(product)
+async function clientIsOfApp(tx: Db, clientId: string, app: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ product: saasClient.product })
+    .from(saasClient)
+    .where(eq(saasClient.id, clientId))
+    .limit(1)
+  return row?.product === app
 }
 
 /** Los correos son de Administración (ADR 0196): Soporte, 403. */
@@ -535,13 +541,6 @@ export async function assignInboundEmail(
   if (!email) throw notFound("Correo")
   if (email.clientId === clientId) return { id: email.id, clientId, fileIds: [] }
   if (email.clientId) throw new ServiceError("CONFLICT", 409, "Ese correo ya es de otro cliente")
-  if (!inboundEmailHasClients(email.product))
-    throw new ServiceError(
-      "VALIDATION",
-      400,
-      "Lo que llegó a gestorIA no se liga a un cliente de las clínicas",
-      { clientId: "Lo que llegó a gestorIA no se liga a un cliente de las clínicas" },
-    )
   const [client] = await tx
     .select({ id: saasClient.id })
     .from(saasClient)

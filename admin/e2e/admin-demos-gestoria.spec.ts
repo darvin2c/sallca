@@ -191,7 +191,7 @@ test("la administración crea la demo de una tienda de gestorIA, ve su avance y 
   // leer hasta que ya no está.
   await expect(async () => {
     await page.reload()
-    await expect(page.getByRole("heading", { level: 1, name: "Demos" })).toBeVisible()
+    await expect(page.getByRole("tab", { name: "Demos", selected: true })).toBeVisible()
     await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0, {
       timeout: 3_000,
     })

@@ -436,6 +436,7 @@ describe("Kairós vende en los chats", () => {
         assigneeUserId: ana.userId,
         contactId: contact?.id ?? null,
         channelChatId: chatId,
+        notifyClient: true,
         byKairos: true,
         createdAt: old,
         updatedAt: old,
@@ -597,6 +598,7 @@ describe("Kairós vende: no actúa después de su tiempo ni cuenta un aviso como
         assigneeUserId: ana.userId,
         contactId: contact?.id ?? null,
         channelChatId: chatId,
+        notifyClient: true,
         byKairos: true,
         needsNewTimeAt: at,
         createdAt: old,
@@ -615,7 +617,7 @@ describe("Kairós vende: no actúa después de su tiempo ni cuenta un aviso como
     const last = (await replies(chatId)).at(-1)
     expect(last?.purpose).toBe("aviso")
     expect(last?.body).toContain(
-      "Cambió tu presentación: ahora es el jueves, 12 de noviembre a las 10:00",
+      "Cambió tu presentación de odentIA: ahora es el jueves, 12 de noviembre a las 10:00",
     )
   })
 
@@ -726,6 +728,7 @@ describe("Kairós vende: no actúa después de su tiempo ni cuenta un aviso como
         assigneeUserId: ana.userId,
         contactId: contact?.id ?? null,
         channelChatId: chatId,
+        notifyClient: true,
         byKairos: true,
         createdAt: old,
         updatedAt: old,

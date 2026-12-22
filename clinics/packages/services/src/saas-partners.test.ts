@@ -14,6 +14,7 @@ import {
   assignSaasSeller,
   createSaasCharge,
   createSaasPlan,
+  listSaasSellers,
   registerManualSaasPayment,
   reverseSaasPayment,
   startSaasTrial,
@@ -252,4 +253,16 @@ it("un cliente que ya pagaba sin vendedor no estrena «primer pago» al recibir 
   const [own, up] = await commissionsOf(later.id)
   expect([own?.sellerId, own?.commissionCents, own?.firstPayment]).toEqual([ana.id, 2000, false])
   expect([up?.sellerId, up?.commissionCents]).toEqual([luis.id, 1000])
+})
+
+it("la lista de partners dice cuántas cuentas siguen con cada quien, sin las demos ni las que se fueron", async () => {
+  const { ana, luis } = await chain("cuenta")
+  await clientOf("partner-cuenta-1", ana.id)
+  await clientOf("partner-cuenta-2", ana.id)
+  await clientOf("partner-cuenta-3", ana.id)
+  await ownerDb.update(saasSubscription).set({ status: "cancelada" }).where(eq(saasSubscription.organizationId, "partner-cuenta-2"))
+  await ownerDb.update(saasSubscription).set({ isDemo: true }).where(eq(saasSubscription.organizationId, "partner-cuenta-3"))
+  const rows = await listSaasSellers(ownerDb)
+  expect(rows.find((row) => row.id === ana.id)?.clients).toBe(1)
+  expect(rows.find((row) => row.id === luis.id)?.clients).toBe(0)
 })

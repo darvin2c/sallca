@@ -20,6 +20,9 @@ it("el guard deja pasar al partner solo a su sesión, Mis ganancias y los casos 
     "/api/admin/access/mfa/status",
     "/api/admin/access/challenge/verify",
     "/api/admin/partner/summary",
+    "/api/admin/partner/agenda",
+    "/api/admin/partner/clients",
+    "/api/admin/partner/me/schedule",
     "/api/admin/support/cases",
     "/api/admin/support/cases/abc/messages",
   ]) {
@@ -36,6 +39,10 @@ it("el guard deja pasar al partner solo a su sesión, Mis ganancias y los casos 
     "/api/admin/support/messages/many",
     "/api/admin/support/grants/revoke",
     "/api/admin/clients",
+    "/api/admin/agenda",
+    "/api/admin/agenda/presenters",
+    "/api/admin/apps",
+    "/api/admin/demos",
     "/api/admin/overview",
     "/api/admin/partnerx",
     "/api/admin/support/casesx",
@@ -66,7 +73,7 @@ function supportAs(actor: Record<string, unknown>) {
   })
   app.route(
     "/api/admin/support",
-    createAdminSupportRoute({ ownerDb: untouchable(touched), storage: {} as Storage, clinicUrlOf: () => "" }),
+    createAdminSupportRoute({ db: untouchable(touched), ownerDb: untouchable(touched), storage: {} as Storage, clinicUrlOf: () => "" }),
   )
   const post = (path: string, body: unknown) =>
     app.request(`/api/admin/support${path}`, {
@@ -93,7 +100,7 @@ it("el partner no reparte casos a otros, no marca la guía ni responde a varios 
   expect(many.status).toBe(403)
 })
 
-it("«Mis ganancias» es solo del partner", async () => {
+it("lo del partner es solo de un partner", async () => {
   const touched: string[] = []
   const app = new Hono()
   app.use("*", async (c: Context, next: Next) => {
@@ -101,7 +108,9 @@ it("«Mis ganancias» es solo del partner", async () => {
     await next()
   })
   app.route("/api/admin/partner", createPartnerRoute({ ownerDb: untouchable(touched) }))
-  const res = await app.request("/api/admin/partner/summary")
-  expect(res.status).toBe(403)
+  for (const path of ["summary", "agenda", "clients", "apps", "me/schedule"]) {
+    const res = await app.request(`/api/admin/partner/${path}`)
+    expect(res.status, path).toBe(403)
+  }
   expect(touched).toEqual([])
 })

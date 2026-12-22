@@ -2,7 +2,6 @@ import { fakeKairosWriter, type KairosWriter } from "@clinics/agent"
 import {
   kairosAiUsage,
   kairosItem,
-  kairosWeekly,
   saasChat,
   saasClient,
   saasClientContact,
@@ -56,10 +55,6 @@ function countingWriter(overrides: Partial<KairosWriter> = {}) {
     draftReply: async (input) => {
       calls.push("respuesta")
       return (overrides.draftReply ?? fakeKairosWriter.draftReply)(input)
-    },
-    weeklySummary: async (input) => {
-      calls.push("semana")
-      return (overrides.weeklySummary ?? fakeKairosWriter.weeklySummary)(input)
     },
     improveText: async (input) => {
       calls.push("mejorar")
@@ -175,13 +170,12 @@ describe("runKairosTick", () => {
     expect(deleted).toEqual([`clients/${clientId}/vencido.xlsx`])
   })
 
-  it("desde las 07:00 renueva los resúmenes con sus fuentes y escribe la semana, una sola vez por día", async () => {
-    const { writer, calls } = countingWriter()
+  it("desde las 07:00 renueva los resúmenes con sus fuentes, una sola vez por día", async () => {
+    const { writer } = countingWriter()
     const result = await runKairosTick({ ownerDb, writer, storage, now: monday })
     expect(result.errors).toEqual([])
     expect(result.day).toBe("2026-11-16")
     expect(result.summaries).toBeGreaterThanOrEqual(1)
-    expect(result.weekly).toBe("2026-11-16")
     const [client] = await ownerDb.select().from(saasClient).where(eq(saasClient.id, clientId))
     expect(client?.summary).toContain("Le interesa la agenda por WhatsApp")
     // Lo solo de administración no entra en lo que también ve Soporte.
@@ -199,9 +193,6 @@ describe("runKairosTick", () => {
         /^(cliente|solicitud|contacto|actividad|tarea|propuesta|venta):/,
       )
     expect(client?.summaryAt?.toISOString()).toBe(monday.toISOString())
-    const weeks = await ownerDb.select().from(kairosWeekly)
-    expect(weeks.map((week) => week.weekStart)).toEqual(["2026-11-16"])
-    expect(calls.filter((call) => call === "semana")).toHaveLength(1)
     const claims = await ownerDb
       .select()
       .from(adminAudit)
@@ -218,7 +209,6 @@ describe("runKairosTick", () => {
     })
     expect(second.day).toBeNull()
     expect(second.summaries).toBe(0)
-    expect(second.weekly).toBeNull()
     expect(again.calls).toEqual([])
     // El archivo vigente sigue: solo se borra lo vencido.
     expect(deleted).toEqual([`clients/${clientId}/vencido.xlsx`])
@@ -246,7 +236,6 @@ describe("runKairosTick", () => {
     expect(result.errors.some((error) => error.includes("el proveedor no respondió"))).toBe(true)
     expect(calls.filter((call) => call === "resumen")).toHaveLength(1)
     // La semana ya estaba escrita: no se vuelve a pedir.
-    expect(calls).not.toContain("semana")
     const [client] = await ownerDb.select().from(saasClient).where(eq(saasClient.id, clientId))
     expect(client?.summaryAt?.toISOString()).toBe(monday.toISOString())
   })
