@@ -1184,7 +1184,8 @@ export async function noticeRoute(
   const [chat] = task.channel_chat_id
     ? await tx.select().from(saasChat).where(eq(saasChat.id, task.channel_chat_id)).limit(1)
     : []
-  const contactId = chat?.contactId ?? task.contact_id
+  // La conversación de otro cliente no cuenta, ni su contacto.
+  const contactId = (chat?.clientId === task.client_id && chat.contactId) || task.contact_id
   const [contact] = contactId
     ? await tx.select().from(saasClientContact).where(eq(saasClientContact.id, contactId)).limit(1)
     : []

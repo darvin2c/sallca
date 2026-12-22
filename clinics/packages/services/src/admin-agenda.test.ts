@@ -515,6 +515,12 @@ it("un día lejano también trae sus horas; a un partner, solo las suyas", async
       .map((person) => person.name)
   expect(await freeOn(ada)).toEqual(["Ada"])
   expect(await freeOn(marco)).toEqual(["Marco Partner"])
+  // Y se puede agendar: en su agenda, sí; con alguien de Sallca, solo dentro de los catorce días.
+  const far = { startsAt: at("2027-02-01", "09:00"), notify: false }
+  expect((await book(marco, far)).taskId).toBeTruthy()
+  await expect(book(marco, { ...far, presenterUserId: "ag-ada" })).rejects.toMatchObject({
+    fields: { startsAt: expect.stringContaining("14 días") },
+  })
 })
 
 describe("lo que se promete es lo que sale", () => {
@@ -550,6 +556,48 @@ describe("lo que se promete es lo que sale", () => {
     expect(inChat.text).toContain("Quedó agendada tu presentación de gestorIA")
     // A un partner no se le dice que ese número ya está aquí.
     expect(await preview(marco, "+51900000882", chat!.id)).toMatchObject({ via: "whatsapp" })
+  })
+
+  it("la presentación o la conversación de otro cliente no cambia lo que se muestra", async () => {
+    const own = await book(marco, {
+      newClient: business({ phone: "+51900000884" }),
+      startsAt: at("2027-01-26", "09:00"),
+    })
+    const team = await book(ada, {
+      newClient: business({ phone: "+51900000886" }),
+      startsAt: at("2027-01-25", "10:00"),
+    })
+    // Su contacto solo tiene correo: si se mirara, el aviso saldría por otro lado.
+    const [other] = await ownerDb
+      .insert(saasClientContact)
+      .values({ clientId: team.clientId, name: "Otra persona", email: "otra@example.test" })
+      .returning()
+    const [chat] = await ownerDb
+      .insert(saasChat)
+      .values({
+        channel: "whatsapp",
+        address: "+51900000885",
+        lastInboundAt: NOW,
+        clientId: team.clientId,
+        contactId: other!.id,
+      })
+      .returning()
+    await ownerDb.update(saasTask).set({ channelChatId: chat!.id }).where(eq(saasTask.id, team.taskId))
+    const shown = (extra: { taskId?: string; chatId?: string } = {}) =>
+      previewAgendaNotice(
+        ownerDb,
+        marco,
+        {
+          clientId: own.clientId,
+          startsAt: at("2027-01-26", "09:00"),
+          presenterUserId: "ag-marco",
+          ...extra,
+        },
+        NOW,
+      )
+    const plain = await shown()
+    expect(await shown({ taskId: team.taskId })).toEqual(plain)
+    expect(await shown({ chatId: chat!.id })).toEqual(plain)
   })
 
   it("cancelar sin haber escrito en 24 horas ni tener correo: no hay por dónde, y se dice", async () => {
