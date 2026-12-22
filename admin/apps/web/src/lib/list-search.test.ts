@@ -16,40 +16,17 @@ const merged = (
   parse: (search: Record<string, unknown>) => object,
 ) => ({ ...raw, ...parse(raw) })
 
-describe("lo que la cola de soporte lee de la dirección", () => {
+describe("lo que Soporte lee de la dirección", () => {
   it("un valor que no sirve se ignora: no llega a la API ni al selector", () => {
-    const search = merged(
-      { estado: "todos", tipo: "xyz", quien: "xyz", pestana: "xyz" },
-      supportSearchOf,
-    )
-    expect(search).toEqual({
-      caso: undefined,
-      clinica: undefined,
-      estado: undefined,
-      tipo: undefined,
-      quien: undefined,
-      pestana: undefined,
-    })
+    const search = merged({ estado: "abierto", app: "¡no!", quien: "xyz", pestana: "metricas" }, supportSearchOf)
+    expect(search).toMatchObject({ estado: undefined, app: undefined, quien: undefined, pestana: undefined })
   })
 
-  it("lo que sirve queda como estaba", () => {
-    expect(
-      supportSearchOf({
-        estado: "resuelto",
-        tipo: "problema",
-        quien: "mios",
-        pestana: "metricas",
-        caso: "c1",
-        clinica: "org",
-      }),
-    ).toEqual({
-      estado: "resuelto",
-      tipo: "problema",
-      quien: "mios",
-      pestana: "metricas",
-      caso: "c1",
-      clinica: "org",
-    })
+  it("lo que sirve queda como estaba, y «Conocimiento» lleva a Ariadna", () => {
+    const search = { estado: "resuelto", quien: "mios", pestana: "usuarios", caso: "c1", clinica: "org", app: "vetia" }
+    expect(supportSearchOf(search)).toMatchObject(search)
+    expect(supportSearchOf({ pestana: "conocimiento" }).pestana).toBe("ariadna")
+    expect(supportSearchOf({ q: 987654321 }).q).toBe("987654321")
   })
 })
 

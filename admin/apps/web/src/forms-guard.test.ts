@@ -39,13 +39,6 @@ const EXCEPTIONS: Record<string, { rule: Rule; why: string }[]> = {
       why: "El cajón de lectura del correo: «Responder» solo cambia de pantalla, no guarda nada.",
     },
   ],
-  "routes/_app/users.tsx": [
-    {
-      rule: "form",
-      why: "El buscador de la lista (correo o nombre): filtra, no guarda datos ni tiene rechazo del servidor.",
-    },
-    { rule: "onSubmit", why: "El mismo buscador: su envío fija el texto buscado." },
-  ],
 }
 
 function tsxFiles(dir: string): string[] {

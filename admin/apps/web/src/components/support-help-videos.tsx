@@ -1,5 +1,5 @@
 /**
- * «Videos de la Ayuda» en Soporte › Conocimiento (ADR 0178): lo que el trabajo
+ * «Videos de la Ayuda» en Soporte › Ariadna (ADR 0178): lo que el trabajo
  * diario leyó de YouTube y a qué respuesta de la guía quedó unido cada video.
  * Aquí no se une nada a mano: se copia la etiqueta de una respuesta para
  * ponerla en la descripción del video, y se dice «Sigue valiendo» cuando la
@@ -7,13 +7,13 @@
  */
 import { CLINICAL_PRODUCTS, type ClinicalProduct, productWords } from "@clinics/clinical"
 import { Button, FieldLabel, Input, toast } from "@shared/ui"
-import { EmptyState, ErrorState, SkeletonRegion, submitErrorMessage } from "@shared/ui-patterns"
+import { DetailDrawer, ErrorState, SkeletonRegion, submitErrorMessage } from "@shared/ui-patterns"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { z } from "zod"
 import { api } from "../lib/api"
 import { ProductDot, ProductMark } from "./product"
-import { SupportKnowledgeSkeleton } from "./skeletons/support"
+import { HomeSkeleton } from "./skeletons/home"
 
 const videoLink = z.object({
   target: z.string(),
@@ -56,16 +56,24 @@ function startWords(seconds: number | null): string {
 }
 
 export function SupportHelpVideos() {
+  const [tags, setTags] = useState(false)
   return (
-    <section aria-label="Videos de la Ayuda" className="flex flex-col gap-3">
-      <h2 className="font-heading text-base font-semibold">Videos de la Ayuda</h2>
-      <p className="text-sm text-muted-foreground">
-        Una vez al día se lee la lista de reproducción de YouTube de cada producto. Cada video se une a una respuesta
-        de la guía por la etiqueta que lleva en su descripción, y Ariadna lo muestra debajo de esa respuesta. Aquí no
-        se une a mano: quien sube el video pone la etiqueta, y el cambio se ve tras la lectura siguiente.
-      </p>
+    <section aria-label="Videos de la Ayuda" className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-heading text-base font-semibold">Videos de la Ayuda</h2>
+        <Button type="button" variant="ghost" className="max-md:h-11" onClick={() => setTags(true)}>
+          Etiquetas para YouTube
+        </Button>
+      </div>
       <VideoList />
-      <TagFinder />
+      <DetailDrawer
+        open={tags}
+        onClose={() => setTags(false)}
+        title="Etiquetas para YouTube"
+        description="Pega la etiqueta en la descripción del video: al día siguiente Ariadna lo muestra con esa respuesta."
+      >
+        <TagFinder />
+      </DetailDrawer>
     </section>
   )
 }
@@ -91,23 +99,21 @@ function VideoList() {
   })
 
   return (
-    <div className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">Videos leídos</h3>
+    <>
       {videos.isPending ? (
         <SkeletonRegion message="Cargando los videos de la Ayuda…">
-          <SupportKnowledgeSkeleton />
+          <HomeSkeleton rows={2} />
         </SkeletonRegion>
       ) : videos.isError ? (
         <ErrorState message="No pude cargar los videos de la Ayuda." onRetry={() => void videos.refetch()} />
       ) : videos.data.length === 0 ? (
-        <EmptyState
-          title="Aún no hay videos leídos"
-          description="Hace falta la clave de YouTube y la lista de reproducción de cada producto: las configura quien despliega. Con eso puesto, los videos aparecen aquí tras la lectura del día."
-        />
+        <p className="text-sm text-muted-foreground">
+          Aún no hay videos. Se leen una vez al día de la lista de YouTube de cada app.
+        </p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="divide-y rounded-2xl border bg-card">
           {videos.data.map((video) => (
-            <li key={video.id} className="flex min-w-0 flex-col gap-1.5 rounded-xl border px-3 py-2.5 text-sm">
+            <li key={video.id} className="flex min-w-0 flex-col gap-1.5 px-3.5 py-2.5 text-sm">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <ProductMark product={video.product} />
                 <span className="text-xs text-muted-foreground">{dateWords.format(new Date(video.publishedAt))}</span>
@@ -172,7 +178,7 @@ function VideoList() {
           ))}
         </ul>
       )}
-    </div>
+    </>
   )
 }
 
@@ -208,11 +214,9 @@ function TagFinder() {
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">Buscar una etiqueta para copiar</h3>
+    <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Pega la etiqueta en la descripción del video en YouTube. Para que empiece en un momento del video, añade al
-        final el segundo: <code className="font-mono text-xs">@90</code> o{" "}
+        Para que empiece en un momento del video, añade al final el segundo: <code className="font-mono text-xs">@90</code> o{" "}
         <code className="font-mono text-xs">@1m30s</code>.
       </p>
       <div role="group" aria-label="Producto de la etiqueta" className="flex flex-wrap gap-2">
@@ -239,14 +243,14 @@ function TagFinder() {
             <Input
               id="soporte-etiqueta-buscar"
               type="search"
-              className="w-full sm:w-96"
+              className="w-full"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
           {tags.isPending ? (
             <SkeletonRegion message="Cargando las etiquetas…">
-              <SupportKnowledgeSkeleton />
+              <HomeSkeleton rows={2} />
             </SkeletonRegion>
           ) : tags.isError ? (
             <ErrorState message="No pude cargar las etiquetas." onRetry={() => void tags.refetch()} />
@@ -260,11 +264,11 @@ function TagFinder() {
                     : `${found.length} ${found.length === 1 ? "etiqueta" : "etiquetas"}.`}
               </p>
               {shown.length > 0 ? (
-                <ul className="flex flex-col gap-2">
+                <ul className="divide-y">
                   {shown.map((row) => (
                     <li
                       key={row.tag}
-                      className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl border px-3 py-2.5 text-sm"
+                      className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5 text-sm"
                     >
                       <div className="flex min-w-0 flex-col gap-0.5">
                         <span className="font-semibold [overflow-wrap:anywhere]">{row.label}</span>

@@ -44,14 +44,6 @@ export function stageWords(client: { stage: string; phase: string }): string {
     return CLIENT_PHASE_WORDS[client.phase]
   return wordOf(STAGE_WORDS, client.stage, "Contacto")
 }
-/** Las etapas de la venta, antes de decidir: lo que está «por vender». */
-export const SELLING_STAGES: readonly ClientStageName[] = [
-  "contacto",
-  "presentacion_agendada",
-  "presentacion_hecha",
-  "propuesta",
-]
-
 export const VIEW_WORDS: Record<ClientListView, string> = {
   por_vender: "Por vender",
   en_alta: "En alta",

@@ -16,7 +16,7 @@ import {
   timeOf,
   weekdayOf,
 } from "./agenda-api"
-import { addDays, cap, limaDay, limaInstant, limaTime, longDay, shortDay } from "./agenda-words"
+import { addDays, cap, limaDay, limaTime, longDay, shortDay } from "./agenda-words"
 
 const HOUR = 62
 /** Lo que dura una presentación, en minutos: el alto de su cuadro. */
@@ -291,6 +291,3 @@ export function EventRow({
 export function WeekSkeleton() {
   return <Skeleton className="h-[560px] w-full rounded-2xl" />
 }
-
-/** La hora escrita a mano, como instante de Lima. */
-export const slotAt = (day: string, time: string) => limaInstant(day, time)

@@ -6,20 +6,21 @@
  * la pantalla lo mandaba a la API, que respondía 400.
  */
 
-export const SUPPORT_STATUSES = ["abierto", "en_atencion", "esperando_clinica", "resuelto"] as const
-export type SupportStatusFilter = (typeof SUPPORT_STATUSES)[number]
-export const SUPPORT_KINDS = ["pregunta", "problema", "acceso", "cobro"] as const
-export type SupportKindFilter = (typeof SUPPORT_KINDS)[number]
-
 export interface SupportSearch {
   /** El caso abierto: lo usa también el enlace del aviso por correo. */
   caso?: string | undefined
+  /** Los de una sola cuenta. */
   clinica?: string | undefined
-  tipo?: SupportKindFilter | undefined
+  app?: string | undefined
   quien?: "mios" | "sin" | undefined
-  /** Sin estado: los que no están resueltos. */
-  estado?: SupportStatusFilter | undefined
-  pestana?: "conocimiento" | "metricas" | undefined
+  /** Sin valor: los que nos toca responder. */
+  estado?: "espera" | "resuelto" | undefined
+  /** Sin valor: los casos. */
+  pestana?: "ariadna" | "usuarios" | undefined
+  /** Usuarios: lo que se busca, el estado de la cuenta y quién está abierto. */
+  q?: string | undefined
+  cuenta?: "activos" | "sin_verificar" | "bloqueados" | undefined
+  usuario?: string | undefined
 }
 
 const oneOf = <T extends string>(values: readonly T[], value: unknown): T | undefined =>
@@ -36,10 +37,18 @@ export function supportSearchOf(search: Record<string, unknown>): SupportSearch 
   return {
     caso: text(search.caso),
     clinica: text(search.clinica),
-    tipo: oneOf(SUPPORT_KINDS, search.tipo),
+    app: appKeyOf(search.app),
     quien: oneOf(["mios", "sin"] as const, search.quien),
-    estado: oneOf(SUPPORT_STATUSES, search.estado),
-    pestana: oneOf(["conocimiento", "metricas"] as const, search.pestana),
+    estado: oneOf(["espera", "resuelto"] as const, search.estado),
+    // «Conocimiento» es el nombre de antes de la pestaña de Ariadna.
+    pestana:
+      search.pestana === "conocimiento"
+        ? "ariadna"
+        : oneOf(["ariadna", "usuarios"] as const, search.pestana),
+    // El navegador lee «?q=987» como número: se busca como texto.
+    q: typeof search.q === "number" ? String(search.q) : text(search.q),
+    cuenta: oneOf(["activos", "sin_verificar", "bloqueados"] as const, search.cuenta),
+    usuario: text(search.usuario),
   }
 }
 

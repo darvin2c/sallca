@@ -73,7 +73,7 @@ function supportAs(actor: Record<string, unknown>) {
   })
   app.route(
     "/api/admin/support",
-    createAdminSupportRoute({ ownerDb: untouchable(touched), storage: {} as Storage, clinicUrlOf: () => "" }),
+    createAdminSupportRoute({ db: untouchable(touched), ownerDb: untouchable(touched), storage: {} as Storage, clinicUrlOf: () => "" }),
   )
   const post = (path: string, body: unknown) =>
     app.request(`/api/admin/support${path}`, {

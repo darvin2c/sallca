@@ -5,12 +5,13 @@ import { type Db, withOrgContext } from "@clinics/db"
 import { scheduleRoom } from "@clinics/db/schema/agenda"
 import { professionalSchedule } from "@clinics/db/schema/availability"
 import { serviceCatalog } from "@clinics/db/schema/clinical"
-import { organization } from "@clinics/db/schema/auth"
+import { member, organization, user } from "@clinics/db/schema/auth"
 import { agentConfig, channelConnection } from "@clinics/db/schema/crm"
 import { type HELP_ASK_VERDICTS, type HELP_ASK_VIA, helpAsk } from "@clinics/db/schema/workspace"
 import { and, count, eq, gte, sql } from "drizzle-orm"
 import { getAdminSettings } from "./agent-admin.js"
-import { openSupportCaseFromHelp, type SupportCaseListItem } from "./admin-support.js"
+import type { AdminActor } from "./admin-core.js"
+import { openSupportCaseFromHelp, requireStaffCaseFor, type SupportCaseListItem } from "./admin-support.js"
 import { invalidField, notFound, ServiceError } from "./errors.js"
 import {
   HELP_DATA_CONFIDENT,
@@ -824,6 +825,50 @@ export async function sendHelpRequest(
     appVersion: input.appVersion ?? null,
     dedupeKey: helpDedupeKeyOf(question),
   })
+}
+
+/** Con quién decide y redacta Ariadna; cada quien lo mide a su manera (origen «ayuda»). */
+export type WithHelpModels = <T>(
+  orgId: string,
+  run: (models: { decider: HelpDecider | null; writer: HelpWriter | null }) => Promise<T>,
+) => Promise<T>
+
+/**
+ * La respuesta que Ariadna deja lista en un caso de Soporte (ADR 0263): la de la guía, para que una
+ * persona la lea, la cambie y la envíe. Nula si no está segura, si ya le respondimos, si no es una
+ * pregunta o si la app trae su guía aparte (gestorIA la manda con cada pregunta).
+ */
+export async function draftSupportAnswer(
+  ownerDb: Db,
+  actor: AdminActor,
+  caseId: string,
+  withModels: WithHelpModels,
+): Promise<string | null> {
+  const kase = await requireStaffCaseFor(ownerDb, actor, caseId)
+  const orgId = kase.organizationId
+  if (!orgId || !kase.openedBy || kase.kind !== "pregunta" || kase.status === "resuelto" || kase.lastPublicMessageAt)
+    return null
+  const [asker] = await ownerDb
+    .select({ name: user.name, role: member.role })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(and(eq(member.organizationId, orgId), eq(member.userId, kase.openedBy)))
+    .limit(1)
+  if (!asker) return null
+  const { can } = helpAskerOf(kase.openedBy, asker.role, await orgProduct(ownerDb, orgId))
+  const topics = helpGuideFor(await productHelpTopics(ownerDb, orgId), can)
+  const texts = await productAgentTexts(ownerDb, orgId)
+  const exact = exactHelpOption(kase.question, topics)
+  const forModel = withoutPersonData(kase.question)
+  let answer = exact ? helpAnswerText(exact) : null
+  if (!answer && forModel) {
+    const { via, selection, written } = await withModels(orgId, ({ decider, writer }) =>
+      decideHelp(forModel, helpScreenName(kase.screen, topics), topics, texts, decider, writer),
+    )
+    // El respaldo por palabras acierta menos: a una persona del equipo no se le propone.
+    if (via === "jev" && selection.verdict === "seguro") answer = written ?? selection.shown.map((option) => helpAnswerText(option)).join("\n\n")
+  }
+  return answer ? `Hola, ${asker.name.split(" ")[0]}:\n\n${answer}` : null
 }
 
 /** Lo que de una pregunta viaja a un modelo: sin cifras ni correos, o nulo si no viaja (para las mediciones). */

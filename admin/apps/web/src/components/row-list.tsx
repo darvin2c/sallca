@@ -16,6 +16,7 @@ export function RowList({ label, children }: { label?: string; children: ReactNo
 
 export function ListRow({
   title,
+  leading,
   app,
   line,
   side,
@@ -24,6 +25,8 @@ export function ListRow({
   onOpen,
 }: {
   title: string
+  /** Lo que va antes del nombre: la casilla para elegir varios. */
+  leading?: ReactNode
   app?: string | null | undefined
   line?: ReactNode
   /** Lo que se lee a la derecha: un monto, una fecha. */
@@ -35,6 +38,7 @@ export function ListRow({
 }) {
   return (
     <li className={cn("flex flex-wrap items-center gap-x-3 px-3.5", selected && "bg-muted")}>
+      {leading}
       <button
         type="button"
         onClick={onOpen}

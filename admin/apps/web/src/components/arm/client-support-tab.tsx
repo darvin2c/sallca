@@ -9,65 +9,28 @@ import { Badge, Button } from "@shared/ui"
 import { EmptyState, ErrorState, SkeletonRegion, submitErrorMessage } from "@shared/ui-patterns"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { z } from "zod"
 import { api } from "../../lib/api"
-import { agoWords, SUPPORT_KIND_LABEL, supportDay, supportWaitWords } from "../../lib/support-words"
+import { caseLine, SUPPORT_KIND_LABEL, supportDay } from "../../lib/support-words"
 import { ClientSupportSkeleton } from "../skeletons/client-account"
+import { type CaseStatus, casesPayload } from "../support/support-api"
 import type { ClientTabProps } from "./account-tabs"
 
-const STATUSES = ["abierto", "en_atencion", "esperando_clinica", "resuelto"] as const
-const STATUS_LABEL: Record<(typeof STATUSES)[number], string> = {
+const STATUS_LABEL: Record<CaseStatus, string> = {
   abierto: "Abierto",
   en_atencion: "En atención",
-  esperando_clinica: "Esperando a la clínica",
+  esperando_clinica: "Espera al cliente",
   resuelto: "Resuelto",
 }
 
-const caseSchema = z.object({
-  id: z.string(),
-  organizationId: z.string().nullable(),
-  organizationName: z.string().nullable(),
-  kind: z.enum(["pregunta", "problema", "acceso", "cobro"]),
-  question: z.string(),
-  status: z.enum(STATUSES),
-  assigneeStaffId: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-  waitingOnUs: z.boolean(),
-  waitingSince: z.string().nullable(),
-  answerBy: z.string().nullable(),
-  lastStaffReplyAt: z.string().nullable(),
-  accessUntil: z.string().nullable(),
-})
-type SupportCase = z.infer<typeof caseSchema>
-const casesSchema = z.object({
-  items: z.array(caseSchema),
-  total: z.number(),
-  resolvedCount: z.number(),
-})
-
 const PAGE = 20
-
-/** Dónde está la espera, en una línea: la misma frase que la cola. */
-function waitLine(item: SupportCase, now: Date): { text: string; urgent: boolean } {
-  if (item.waitingOnUs && item.waitingSince)
-    return supportWaitWords(
-      { waitingSince: item.waitingSince, answerBy: item.answerBy, accessUntil: item.accessUntil },
-      now,
-    )
-  const since = item.lastStaffReplyAt ?? item.updatedAt
-  if (item.status === "esperando_clinica")
-    return { text: `Espera a la clínica desde ${agoWords(since, now)}`, urgent: false }
-  return { text: `Ya respondimos, ${agoWords(since, now)}`, urgent: false }
-}
 
 export function ClientSupportTab({ organizationId, isAdmin }: ClientTabProps) {
   const cases = useQuery({
-    // La misma clave que la cola de Soporte con «sin resolver» y esta clínica.
-    queryKey: ["admin-support-cases", "sin_resolver", null, null, organizationId, 0],
+    // El mismo prefijo que la lista de Soporte: lo que se responde allí se ve aquí al volver.
+    queryKey: ["admin-support-cases", "ficha", organizationId],
     enabled: organizationId !== null,
     queryFn: async () =>
-      casesSchema.parse(
+      casesPayload.parse(
         await api<unknown>(
           `/api/admin/support/cases?${new URLSearchParams({ limit: String(PAGE), offset: "0", organizationId: organizationId ?? "" }).toString()}`,
         ),
@@ -98,7 +61,8 @@ export function ClientSupportTab({ organizationId, isAdmin }: ClientTabProps) {
 
   const now = new Date()
   const items = cases.data.items.filter((item) => isAdmin || item.kind !== "cobro")
-  const resolved = cases.data.resolvedCount
+  const resolved = cases.data.counts.resuelto
+  const open = cases.data.counts.te_toca + cases.data.counts.espera
   return (
     <section aria-labelledby="soporte-clinica" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -125,7 +89,7 @@ export function ClientSupportTab({ organizationId, isAdmin }: ClientTabProps) {
       ) : (
         <ul className="flex flex-col gap-2">
           {items.map((item) => {
-            const wait = waitLine(item, now)
+            const wait = caseLine(item, now)
             return (
               <li key={item.id}>
                 <Link
@@ -167,9 +131,9 @@ export function ClientSupportTab({ organizationId, isAdmin }: ClientTabProps) {
           })}
         </ul>
       )}
-      {cases.data.total > cases.data.items.length ? (
+      {open > cases.data.items.length ? (
         <p className="text-sm text-muted-foreground">
-          Hay {cases.data.total} sin resolver; aquí van los {PAGE} primeros. Los demás, en la cola.
+          Hay {open} sin resolver; aquí van los {PAGE} primeros. Los demás, en la cola.
         </p>
       ) : null}
       {resolved > 0 ? (
