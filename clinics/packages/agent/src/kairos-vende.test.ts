@@ -210,6 +210,26 @@ describe("Kairós vende: la comprobación antes de enviar", () => {
     }
   })
 
+  it("al reescribir no pasa al equipo lo que ya podía responder", async () => {
+    const again = "¿Cómo se llama tu clínica?"
+    const { model } = scripted([{ text: again }, { tool: "pasar_al_equipo", args: { motivo: "no sé" } }])
+    const t = tools()
+    const result = await seller(model).seller.answer(input(), t.tools)
+    expect(result).toMatchObject({ kind: "respondio", text: again })
+  })
+
+  it("si al reescribir propuso una hora y no llegó a decirla, no sale la pregunta de antes", async () => {
+    // Con esa hora esperando su sí, un «sí» a la pregunta de antes agendaría lo que no vio.
+    const { model } = scripted([
+      { text: "¿Cómo se llama tu clínica?" },
+      { tool: "ver_horarios", args: { desde: null, hasta: null } },
+      { tool: "proponer_hora", args: { referencia: "h1" } },
+      { text: "" },
+    ])
+    const result = await seller(model).seller.answer(input(), tools().tools)
+    expect(result.kind).toBe("fallo")
+  })
+
   it("askedAgain: solo lo que ya está guardado", () => {
     const rosa = { name: "Rosa", hasPhone: true, hasEmail: false }
     const known = { client: { name: "Sonríe" }, contact: rosa }
@@ -224,7 +244,22 @@ describe("Kairós vende: la comprobación antes de enviar", () => {
     const contact = "¿Me compartes tu WhatsApp con código de país o tu correo para avisarte?"
     expect(askedAgain(contact, known)).toEqual(["contacto"])
     expect(askedAgain(contact, { ...known, contact: null })).toEqual([])
-    expect(askedAgain("Queda a nombre de tu clínica. Te aviso por tu WhatsApp.", known)).toEqual([])
+    for (const text of [
+      "También confírmame el nombre de tu clínica y tu correo para avisarte.",
+      "Dime cómo se llama tu clínica y tu número de WhatsApp.",
+    ])
+      expect(askedAgain(text, known), text).toEqual(["clinica", "contacto"])
+    // Decirlo no es preguntarlo.
+    for (const text of [
+      "Queda a nombre de tu clínica. Te aviso por tu WhatsApp.",
+      "La confirmación te llega a tu correo.",
+      "Te confirmo que te escribiremos a tu WhatsApp. ¿Te acomoda?",
+      "Mañana te pasaremos el enlace a tu correo.",
+      "¿Te lo envío a tu correo?",
+      "Tus pacientes reciben recordatorios con el nombre de tu clínica.",
+      "Dime, ¿cuál es tu número de sillones?",
+    ])
+      expect(askedAgain(text, known), text).toEqual([])
   })
 
   it("las horas que devolvió ver_horarios sí salen", async () => {

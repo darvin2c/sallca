@@ -796,11 +796,11 @@ export function checkSellReply(
   return { ok: unsupported.length === 0, unsupported }
 }
 
-/** Pide el nombre de su clínica, o su WhatsApp o correo (sobre el texto de `plain`). */
-const ASKS_CLINIC =
-  /como se llama (?:tu|su|la) (?:clinica|optica|consultorio|negocio)|(?<!\ba )nombre de (?:tu|su|la) (?:clinica|optica|consultorio|negocio)|de que (?:clinica|optica|consultorio)\b[^.?!]{0,20}(?:eres|escribes)/u
-const ASKS_CONTACT =
-  /(?:compart|confirm|pasa|dame|dime|necesito|cual es)[^.?!]{0,90}\btu (?:whatsapp|correo|numero)\b/u
+/** Una frase que pregunta o pide algo (sobre el texto de `plain`): decirlo no es preguntarlo. */
+const ASKS = /[?¿]|\b(?:comparte|confirma|pasa|da|di|indica|cuenta|escribe)(?:me|nos)\b|\bnecesito\b/u
+const CLINIC_NAME =
+  /como se llama (?:tu|su|la) (?:clinica|optica|consultorio|negocio)|(?<!\b(?:a|con el) )nombre de (?:tu|su|la) (?:clinica|optica|consultorio|negocio)|de que (?:clinica|optica|consultorio)\b[^.?!]{0,20}(?:eres|escribes)/u
+const THEIR_CONTACT = /(?<!\b(?:a|por|en|de|con) )tu (?:numero de )?(?:whatsapp|correo)\b/u
 
 /**
  * Lo que vuelve a preguntar aunque ya está guardado. No es falso, solo molesta: por eso se reescribe
@@ -811,10 +811,15 @@ export function askedAgain(
   text: string,
   known: Pick<KairosSellInput, "client" | "contact">,
 ): Array<"clinica" | "contacto"> {
-  const said = plain(text)
+  const asks = plain(text)
+    .split(/(?<=[.!?])\s+|\n+/)
+    .filter((sentence) => ASKS.test(sentence))
   const out: Array<"clinica" | "contacto"> = []
-  if (known.client && ASKS_CLINIC.test(said)) out.push("clinica")
-  if ((known.contact?.hasPhone || known.contact?.hasEmail) && ASKS_CONTACT.test(said))
+  if (known.client && asks.some((sentence) => CLINIC_NAME.test(sentence))) out.push("clinica")
+  if (
+    (known.contact?.hasPhone || known.contact?.hasEmail) &&
+    asks.some((sentence) => THEIR_CONTACT.test(sentence))
+  )
     out.push("contacto")
   return out
 }
@@ -1023,12 +1028,13 @@ function actedOf(input: KairosSellInput, state: TurnState): KairosSellResult | n
 
 /**
  * El aviso fijo, salvo que ya haya hecho algo en este turno (su confirmación) o que lo que escribió
- * solo tuviera una pregunta de más (`asking`).
+ * solo tuviera una pregunta de más (`asking`). Esa pregunta no sale si después propuso una hora: un
+ * «sí» agendaría una que la persona no vio.
  */
 function failedTurn(input: KairosSellInput, state: TurnState, why: string): KairosSellResult {
   const acted = actedOf(input, state)
   if (acted) return acted
-  if (state.asking)
+  if (state.asking && !state.proposed)
     return { kind: "respondio", text: state.asking, booked: null, basis: basisOf(state, state.asking) }
   return { kind: "fallo", text: KAIROS_SELL_FALLBACK, why }
 }
@@ -1127,6 +1133,9 @@ async function runTurn(
     }
     for (const call of calls) {
       if (state.signal.aborted) return failedTurn(input, state, "El modelo tardó demasiado")
+      // Ya tenía una respuesta que podía salir: quitarle una pregunta no es motivo para pasarla.
+      if (state.asking && call.name === "pasar_al_equipo")
+        return failedTurn(input, state, "Al reescribir quiso pasarla al equipo")
       const content = await runTool(call.name, call.args, input, tools, state)
       messages.push(
         new ToolMessage({ content, tool_call_id: call.id ?? call.name, name: call.name }),
