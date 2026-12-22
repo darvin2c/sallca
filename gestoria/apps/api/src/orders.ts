@@ -3688,6 +3688,7 @@ export async function noticePreview(
           back || input.deliverOn
             ? missedNotice(order, currency, {
                 back,
+                pickup: await pickupKindIn(tx, order),
                 courierName: await courierNameOf(tx, storeId, order.courierId),
                 tripCents: trip.shownCents,
                 deliverOn: input.deliverOn ?? null,
@@ -4923,6 +4924,7 @@ export async function markMissed(
       const { currency } = await storeRow(tx, storeId)
       const text = missedNotice(order, currency, {
         back,
+        pickup: await pickupKindIn(tx, order),
         courierName: await courierNameOf(tx, storeId, order.courierId),
         tripCents: shownCents,
         deliverOn: input.deliverOn ?? null,
@@ -4981,6 +4983,16 @@ async function courierNameOf(tx: Db, storeId: string, courierId: string | null) 
   return courierId ? ((await courierNamesIn(tx, storeId)).get(courierId) ?? null) : null
 }
 
+/** Si en esta parada se recoge algo de la clienta (un cambio o una devolución con recojo); null si no. */
+async function pickupKindIn(tx: Db, order: { id: string; exchangeOfId: string | null }) {
+  if (!order.exchangeOfId) return null
+  const [kase] = await tx
+    .select({ kind: returnCase.kind })
+    .from(returnCase)
+    .where(and(eq(returnCase.exchangeOrderId, order.id), eq(returnCase.way, "pickup")))
+  return kase?.kind ?? null
+}
+
 /**
  * Lo que dice el aviso de «No se entregó»: el que se escribe y el que se ve antes de confirmar. Si
  * vuelve a la tienda, le pregunta si lo quiere otro día; si no estaba, le dice cuándo va. Con el
@@ -4991,6 +5003,8 @@ function missedNotice(
   currency: string,
   m: {
     back: boolean
+    /** En un recojo no se le dejaba (solo) un pedido: se le habla de lo que devuelve o cambia. */
+    pickup: "exchange" | "return" | null
     courierName: string | null
     tripCents: number
     deliverOn: string | null
@@ -5002,9 +5016,17 @@ function missedNotice(
     m.tripCents > 0
       ? ` El viaje de hoy (${formatMoney(m.tripCents, currency)}) se suma a lo que pagas, como dice la regla de la tienda.`
       : ""
-  return m.back || !m.deliverOn
-    ? `${n}, ${m.courierName ?? "nuestro repartidor"} no pudo dejarte tu pedido ${order.code} y vuelve a la tienda. ¿Lo quieres otro día? Dime cuándo y te lo llevamos.${trip}`
-    : `No te encontramos, ${n}. Te llevamos tu pedido ${order.code} ${dayWords(m.deliverOn, m.today)}.${trip}`
+  const again = m.back || !m.deliverOn
+  const who = m.courierName ?? "nuestro repartidor"
+  if (m.pickup) {
+    const isReturn = m.pickup === "return"
+    if (!again)
+      return `No te encontramos, ${n}. Pasamos otra vez ${dayWords(m.deliverOn!, m.today)} ${isReturn ? "por lo que devuelves" : "para hacer tu cambio"}.${trip}`
+    return `${n}, ${who} no pudo ${isReturn ? "recoger lo que devuelves" : "hacer tu cambio"}. ¿Quieres que pasemos otro día? Dime cuándo.${trip}`
+  }
+  return again
+    ? `${n}, ${who} no pudo dejarte tu pedido ${order.code} y vuelve a la tienda. ¿Lo quieres otro día? Dime cuándo y te lo llevamos.${trip}`
+    : `No te encontramos, ${n}. Te llevamos tu pedido ${order.code} ${dayWords(m.deliverOn!, m.today)}.${trip}`
 }
 
 /**

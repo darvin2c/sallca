@@ -446,7 +446,8 @@ List<Choice> missedChoices(Order order) => [
       ? (short: 'Pasas otra vez mañana.', long: '${carried}Pasas otra vez mañana. Sofi le avisa a $name.')
       : (
           short: carried.isEmpty ? 'No recoges nada.' : 'Lo traes de vuelta.',
-          long: '${carried.isEmpty ? 'No recoges nada. ' : carried}Sofi le escribe a $name.',
+          long:
+              '${carried.isEmpty ? 'No recoges nada. ' : carried}Sofi le pregunta a $name si pasas otro día.',
         );
 }
 

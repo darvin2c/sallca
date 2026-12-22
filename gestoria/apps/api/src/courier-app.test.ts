@@ -726,6 +726,36 @@ describe("«Hoy»: solo lo asignado, de cada tienda por separado", () => {
     })
   })
 
+  it("«No se pudo recoger»: queda hecho en su lista, y a la clienta se le habla de su devolución", async () => {
+    const said = async (id: string) =>
+      (
+        await db.ownerDb
+          .select({ text: sql<string>`${orderEvent.detail}->>'text'` })
+          .from(orderEvent)
+          .where(and(eq(orderEvent.orderId, id), eq(orderEvent.action, "notice")))
+      ).map((e) => e.text)
+    const refused = (await pickupTrip("Nadia Luna")).trip
+    const url = (id: string) => `${courierBase}/orders/${id}/not-delivered`
+    const no = await call("kevin", "POST", url(refused), { key: randomUUID(), motive: "no_quiso" })
+    expect(no.json).toEqual({ ok: true, already: false })
+    expect(await kevinOrder(refused)).toMatchObject({
+      step: "returning",
+      pickup: { kind: "return", done: false },
+      missed: { reason: "No quiso recibirlo", back: true },
+    })
+    expect(await said(refused)).toContainEqual(
+      expect.stringMatching(/^Nadia, .+ no pudo recoger lo que devuelves\. ¿Quieres que pasemos/),
+    )
+    const away = (await pickupTrip("Olga Paz")).trip
+    await call("kevin", "POST", url(away), { key: randomUUID(), motive: "no_estaba" })
+    expect(await kevinOrder(away)).toMatchObject({ step: "returning", missed: { back: false } })
+    expect(await said(away)).toContainEqual(
+      expect.stringMatching(
+        /^No te encontramos, Olga\. Pasamos otra vez .+ por lo que devuelves\./,
+      ),
+    )
+  })
+
   it("«No se entregó»: no pagó en la puerta, vuelve con él; si la regla cobra el viaje, la pantalla lo dice y queda el cargo", async () => {
     await db.ownerDb.update(store).set({ failedTrip: "customer" }).where(eq(store.id, storeId))
     try {

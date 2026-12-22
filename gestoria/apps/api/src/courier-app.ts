@@ -49,7 +49,7 @@ import { COPY_TYPE } from "./images.js"
 import { courierPhotoFolder, orderPhotoFolder, photoFile } from "./keys.js"
 import { copyKey, MediaOff, storePhoto } from "./media.js"
 import { changeOf, doorCentsOf } from "./on-delivery.js"
-import { stepSql } from "./order-steps.js"
+import { backSql, stepSql } from "./order-steps.js"
 import {
   addReceipt,
   firstPhotosIn,
@@ -783,12 +783,22 @@ export async function courierDayIn(
       deliveryListCents: saleOrder.deliveryListCents,
       exchangeOfId: saleOrder.exchangeOfId,
       step: sql<CourierStep>`${stepSql("sale_order", today)}`,
+      back: sql<"returning" | "at_store" | null>`${backSql("sale_order")}`,
     })
     .from(saleOrder)
     .where(eq(saleOrder.storeId, storeId))
     .orderBy(sql`${saleOrder.slotStart} asc nulls last`, asc(saleOrder.number))
-  // Lo que hoy anotó como «No estaba» ya pasó a otro día, pero sigue en su lista de hoy como hecho.
-  const later = rows.filter((row) => row.day !== null && row.day > today).map((row) => row.id)
+  // Lo que hoy anotó como «No estaba» ya pasó a otro día, pero sigue en su lista de hoy como hecho,
+  // mientras no se lo den otra vez. Por agencia no hay «No se entregó».
+  const later = rows
+    .filter(
+      (row) =>
+        row.day !== null &&
+        row.day > today &&
+        row.type !== "ParcelService" &&
+        (row.step === "not_delivered" || row.step === "to_pick_up"),
+    )
+    .map((row) => row.id)
   const missedToday = new Set(
     later.length
       ? (
@@ -998,7 +1008,12 @@ export async function courierDayIn(
               /^entre (.+) y (.+)$/,
               "$1 a $2",
             ),
-      step: missedToday.has(row.id) ? "returning" : row.step,
+      // El viaje de una devolución sigue «Por recoger» en la tienda; para él, ya fue y no se pudo.
+      step: missedToday.has(row.id)
+        ? "returning"
+        : row.step === "to_pick_up"
+          ? (row.back ?? row.step)
+          : row.step,
       atDoor: row.collection === "on_delivery" && !byAgency,
       totalCents: row.totalCents,
       doorCents: door,

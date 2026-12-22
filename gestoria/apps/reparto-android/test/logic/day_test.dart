@@ -348,7 +348,10 @@ void main() {
         (refused(order('3')), refused(back), refused(swap)),
         ('No quiso recibirlo', 'No quiso entregarlo', 'No quiso hacer el cambio'),
       );
-      expect(missedNext(back, away: false).long, 'No recoges nada. Sofi le escribe a Rocío.');
+      expect(
+        missedNext(back, away: false).long,
+        'No recoges nada. Sofi le pregunta a Rocío si pasas otro día.',
+      );
       expect(missedNext(swap, away: true).long, startsWith('Lo que le llevabas vuelve contigo a la tienda.'));
       // Ya enviado, el servidor devuelve el motivo de siempre: se sigue diciendo como recojo.
       final sent = order('1', {
