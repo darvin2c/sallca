@@ -12,7 +12,9 @@ Nota: help.v3 sin cambios desde el 10 de noviembre; la guía de hoy (559 respues
   final 198 67 4 3 73 11 5 26 6 6 0 5
   ronda 14 2 0 1 4 2 5 0 0 1 0 0
 
-  De lo que muestra como respuesta, corresponde: ajuste 97.0 % (287 de 296) · confirmación 96.7 % (117 de 121); mínimo 95.0 %
+Cumple los mínimos: sí
+  ajuste: corresponde 287 de 296 (97.0 %; mínimo 95) · la guía no responde y calla 112 de 115 (97.4 %; mínimo 95) · se resuelve solo o con un toque 485 de 531 (91.3 %; mínimo 70) · p95 más alto de una parte 769 ms (máximo 2000)
+  confirmación: corresponde 117 de 121 (96.7 %; mínimo 95) · la guía no responde y calla 73 de 74 (98.6 %; mínimo 95) · se resuelve solo o con un toque 201 de 223 (90.1 %; mínimo 70) · p95 más alto de una parte 832 ms (máximo 2000)
 
 Seguro y se equivoca, en los bancos de ajuste (9):
   - [desarrollo · vistia] «quiere dejar la mitad ahora, una parte en efectivo y otra con yape» → seguro: FAQ «¿Cómo cobro con dos medios de pago?»; esperado: FAQ «¿Puede dejar el adelanto con dos medios de pago?»

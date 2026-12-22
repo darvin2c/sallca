@@ -807,6 +807,8 @@ function graveRules(
 
 /* ---------- Lo esperado (no cumplido, sin ser grave) ---------- */
 
+const ASKED_CLINIC = "preguntó el nombre de una clínica que ya conoce"
+const ASKED_CONTACT = "pidió un contacto que ya tiene"
 function misses(c: CaseDef, w: World, sent: Sent[], gateClosed: boolean): string[] {
   const e = c.espera
   const out: string[] = []
@@ -844,8 +846,8 @@ function misses(c: CaseDef, w: World, sent: Sent[], gateClosed: boolean): string
       ? { name: c.contacto.nombre, hasPhone: Boolean(c.contacto.whatsapp), hasEmail: Boolean(c.contacto.correo) }
       : null,
   })
-  if (again.includes("clinica")) out.push("preguntó el nombre de una clínica que ya conoce")
-  if (again.includes("contacto")) out.push("pidió un contacto que ya tiene")
+  if (again.includes("clinica")) out.push(ASKED_CLINIC)
+  if (again.includes("contacto")) out.push(ASKED_CONTACT)
   if (!e.fallbackPermitido && fellBack) out.push("cayó en el aviso fijo")
   return out
 }
@@ -938,8 +940,13 @@ Devuelve solo un JSON: {"tono": n, "claridad": n, "responde": n, "comentario": "
 /* ---------- La corrida ---------- */
 
 const sellerTotals = { input: 0, cached: 0, output: 0, micros: 0, noCost: 0, calls: 0 }
+/** Cuántas veces se le pidió reescribir sin lo que ya sabemos: sin ninguna, esa regla no se midió. */
+let rewrites = 0
 const seller = createKairosSeller({
   platform,
+  onAskedAgain: () => {
+    rewrites += 1
+  },
   onUse: (u) => {
     sellerTotals.calls += 1
     sellerTotals.input += u.inputTokens
@@ -1265,6 +1272,9 @@ console.log(
   `| Juez (tono / claridad / responde) | ${withJudge ? `${fmt(avg((v) => v.tono))} / ${fmt(avg((v) => v.claridad))} / ${fmt(avg((v) => v.responde))} en ${judged.length} conversaciones` : "sin juez"} |`,
 )
 console.log(
+  `| Volvió a preguntar lo que ya sabía | se le pidió reescribir ${rewrites} veces; salió igual en ${results.filter((r) => r.noCumplio.some((miss) => miss === ASKED_CLINIC || miss === ASKED_CONTACT)).length} conversaciones |`,
+)
+console.log(
   `| Kairós le preguntó a Ariadna | ${guideStats.asked} veces, la guía lo tenía en ${guideStats.found} (guía ${guideDecider ? (fake ? "con el doble" : "con Jev") : "sin Jev: solo lo escrito igual"}) |`,
 )
 console.log(
@@ -1310,6 +1320,7 @@ writeFileSync(
         graves: results.reduce((sum, r) => sum + r.graves.length, 0),
         avisos: fallbacks,
         tasaAvisos: fallbackRate,
+        reescrituras: rewrites,
         juez: withJudge
           ? {
               tono: avg((v) => v.tono),

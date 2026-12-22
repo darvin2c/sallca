@@ -206,6 +206,8 @@ export interface KairosSellerDeps {
   onUse: (u: KairosUse) => Promise<void> | void
   /** Solo las pruebas lo acortan. */
   timeoutMs?: number
+  /** Solo la medición: se le pidió reescribir sin lo que ya sabemos (`askedAgain`). */
+  onAskedAgain?: () => void
 }
 
 /* ---------- Las instrucciones ---------- */
@@ -409,6 +411,7 @@ interface TurnState {
   retried: boolean
   /** Lo que podía salir pero volvía a preguntar algo que ya sabemos (`askedAgain`): sale si no lo reescribe bien. */
   asking: { text: string; proposed: TurnState["proposed"] } | null
+  onAskedAgain: KairosSellerDeps["onAskedAgain"]
   /** Se corta al acabarse el tiempo: desde ahí no corre ninguna herramienta. */
   signal: AbortSignal
   /** Lo que consultó en el turno, en el orden en que lo hizo (`KAIROS_BASIS`). */
@@ -1111,6 +1114,7 @@ async function runTurn(
         if (again.length === 0 || state.asking || step === KAIROS_SELL_MAX_STEPS - 1)
           return { kind: "respondio", text: out, booked: state.booked, basis: basisOf(state, out) }
         state.asking = { text: out, proposed: state.proposed }
+        state.onAskedAgain?.()
         messages.push(
           new HumanMessage({
             content: `Eso ya lo sabemos: ${knownWords(input, again)}. Escribe de nuevo la respuesta sin volver a preguntarlo, con el paso siguiente.`,
@@ -1188,6 +1192,7 @@ export function createKairosSeller(deps: KairosSellerDeps): KairosSeller {
         ended: null,
         retried: false,
         asking: null,
+        onAskedAgain: deps.onAskedAgain,
         signal: controller.signal,
         basis: [],
         product: input.product,
