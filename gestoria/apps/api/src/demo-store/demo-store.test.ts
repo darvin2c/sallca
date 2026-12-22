@@ -334,24 +334,30 @@ describe("armar y borrar una tienda de demo", () => {
 
   // Cualquier día se puede armar: domingo, el día en que «en 3 días» es domingo, la víspera de
   // Navidad, Navidad y el 15 de diciembre (a diez días, Navidad).
-  it.each(["2027-01-10", "2027-01-07", "2026-12-24", "2026-12-25", "2026-12-15"])(
-    "salon: se arma el %s y ninguna cita queda por vencer",
-    async (day) => {
-      vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${day}T15:00:00Z`) })
-      const account = randomUUID()
-      expect((await build(account, "salon")).body).toMatchObject({ status: "done" })
-      expect(await runDemoBuilds(db.ownerDb as unknown as Db, { files: null })).toEqual({
-        built: 1,
-        failed: 0,
-      })
-      const sales = await db.ownerDb
-        .select({ state: saleOrder.state, heldUntil: saleOrder.heldUntil })
-        .from(saleOrder)
-        .where(eq(saleOrder.storeId, account))
-      expect(sales.length).toBe(9)
-      expect(sales.filter((one) => one.state === "to_pay")).toEqual([])
-    },
-  )
+  // También de madrugada (1 a. m. de Lima) y de noche (11 p. m.).
+  it.each([
+    "2027-01-10T15:00Z",
+    "2027-01-07T15:00Z",
+    "2026-12-24T15:00Z",
+    "2026-12-25T15:00Z",
+    "2026-12-15T15:00Z",
+    "2027-01-12T06:00Z",
+    "2027-01-13T04:00Z",
+  ])("salon: se arma el %s y ninguna cita queda por vencer", async (now) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) })
+    const account = randomUUID()
+    expect((await build(account, "salon")).body).toMatchObject({ status: "done" })
+    expect(await runDemoBuilds(db.ownerDb as unknown as Db, { files: null })).toEqual({
+      built: 1,
+      failed: 0,
+    })
+    const sales = await db.ownerDb
+      .select({ state: saleOrder.state, heldUntil: saleOrder.heldUntil })
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, account))
+    expect(sales.length).toBe(9)
+    expect(sales.filter((one) => one.state === "to_pay")).toEqual([])
+  })
 
   it("una tienda de verdad no se arma encima ni se borra", async () => {
     const account = randomUUID()
