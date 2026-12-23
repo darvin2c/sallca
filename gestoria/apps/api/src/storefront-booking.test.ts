@@ -47,8 +47,12 @@ let db: TestDb
 let app: ReturnType<typeof createApp>
 let token = ""
 const ids = { yape: "", efectivo: "", corte: "", tinte: "" }
-/** Un día a una semana de hoy: las horas libres piden margen y no miran el pasado. */
-const day = dayIn(ZONE, new Date(Date.now() + 7 * 86_400_000))
+/**
+ * El primer lunes desde una semana de hoy: las horas libres piden margen, y así ninguno de los días
+ * que siguen (`day + 2` a `day + 4`) cae en domingo, que está cerrado.
+ */
+const soon = dayIn(ZONE, new Date(Date.now() + 7 * 86_400_000))
+const day = addDays(soon, (8 - new Date(`${soon}T12:00:00Z`).getUTCDay()) % 7)
 const holiday = addDays(day, 1)
 
 async function call(method: string, path: string, body?: unknown, bearer = token) {
