@@ -352,6 +352,8 @@ export interface CustomerDetail {
     currency: string | null
     state: OrderState
     step: OrderStep
+    /** Su cita quedó «No vino»: lo que falta no suma en lo que debe. */
+    noShow: boolean
     paymentCollection: PaymentCollection
     channel: OrderChannel
     totalCents: number

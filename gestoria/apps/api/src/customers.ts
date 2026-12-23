@@ -552,6 +552,9 @@ export async function customerDetail(
         state: saleOrder.state,
         /** El paso que se ve (`order-steps.ts`): el mismo de Pedidos. */
         step: sql<OrderStep>`${stepSql("sale_order", today)}`,
+        /** Su cita quedó «No vino»: lo que falta no suma en lo que debe (`expectedToPaySql`). */
+        noShow: sql<boolean>`exists (
+          select 1 from appointment a where a.order_id = sale_order.id and a.state = 'no_show')`,
         channel: saleOrder.channel,
         paymentCollection: saleOrder.paymentCollection,
         totalCents: saleOrder.totalCents,
@@ -768,6 +771,7 @@ export async function customerDetail(
         currency: o.currency,
         state: o.state as OrderState,
         step: o.step,
+        noShow: o.noShow,
         paymentCollection: o.paymentCollection as PaymentCollection,
         channel: o.channel,
         totalCents: o.totalCents,

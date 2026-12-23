@@ -606,10 +606,14 @@ describe("lo que corrigió la revisión", () => {
       const due = (report.json.report ?? report.json).pending.due as Json
       expect((home.json.home ?? home.json).figures.due).toEqual(due)
       const customer = (list.json.customers as Json[]).find((c) => c.name === customerName)!
-      return { ...due, customer: customer.dueCents } as Json
+      const record = await call("rosa", "GET", `${base}/customers/${customer.id}`)
+      const sale = ((record.json.customer ?? record.json).orders as Json[]).find(
+        (o) => o.id === a.orderId,
+      )!
+      return { ...due, customer: customer.dueCents, noShow: sale.noShow } as Json
     }
     const before = await owed()
-    expect(before.customer).toBe(4000)
+    expect(before).toMatchObject({ customer: 4000, noShow: false })
     // La cita ya pasó: hace dos horas.
     const past = Date.now() - 7_200_000
     await db.ownerDb
@@ -627,6 +631,7 @@ describe("lo que corrigió la revisión", () => {
       orders: before.orders - 1,
       cents: before.cents - 4000,
       customer: 0,
+      noShow: true,
     })
     const moved = await call("lucia", "POST", `${base}/appointments/${a.id}/move`, {
       startsAt: a.startsAt,
