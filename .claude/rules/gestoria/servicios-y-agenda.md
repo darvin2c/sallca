@@ -19,6 +19,8 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - Un servicio es un producto sin stock y la cita es la venta con hora: una venta, una cita. «Cita» es la
   hora reservada; «venta» es lo que se cobra. La base impide el cruce de dos citas de una persona
   (`appointment_no_overlap`); no se revisa a mano en el código.
+- «No vino» no suma en los totales de lo que falta cobrar (Bandeja, Reportes y «Debe» de Clientes:
+  `expectedToPaySql`). El saldo de la venta no cambia: sigue abierta y, con otra hora, vuelve a sumar.
 - Dónde se atiende (`placeOf`): con varios lugares se elige. A domicilio, Sofi y la vitrina exigen la
   dirección; el equipo puede dejarla para después («Falta la dirección», «Cambiar la dirección»). El
   lugar va en la propuesta que la clienta confirma. No hay tiempo de traslado, zonas ni recargo.

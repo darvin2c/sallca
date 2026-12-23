@@ -16,7 +16,7 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql } fr
 import { z } from "zod"
 import type { Person } from "./account.js"
 import { customerCampaignsIn } from "./argos-view.js"
-import { balancesIn, unpaidBalance } from "./balance.js"
+import { balancesIn, expectedToPaySql, unpaidBalance } from "./balance.js"
 import { CHANNEL_ACTOR, UNNAMED_PREFIX } from "./chat-customer.js"
 import {
   compareBy,
@@ -272,7 +272,7 @@ export interface CustomerSummary {
   since: Date
   /**
    * Lo que debe: la suma de lo que falta cobrar de cada compra, tal como lo dice el saldo único
-   * (`order_balance`). Aquí solo se suma, nunca se recalcula.
+   * (`order_balance`). Aquí solo se suma, nunca se recalcula. Una cita «No vino» no suma.
    */
   dueCents: number
   /** Todo lo que debe se cobra al entregar (contra entrega). */
@@ -354,11 +354,12 @@ async function summariesOf(
       (select coalesce(sum(b.due_cents), 0) from sale_order o
         join groups g on g.id = o.customer_id
         join order_balance b on b.order_id = o.id
-        where g.root = r.id and o.test = false) as due_cents,
+        where g.root = r.id and o.test = false and ${expectedToPaySql}) as due_cents,
       (select bool_and(o.payment_collection = 'on_delivery') from sale_order o
         join groups g on g.id = o.customer_id
         join order_balance b on b.order_id = o.id
-        where g.root = r.id and o.test = false and b.due_cents > 0) as due_on_delivery
+        where g.root = r.id and o.test = false and b.due_cents > 0
+          and ${expectedToPaySql}) as due_on_delivery
     from found f
     join customer r on r.id = f.root
     left join lateral (

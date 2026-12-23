@@ -1,5 +1,5 @@
 import { type Db, orderBalance } from "@gestoria/db"
-import { inArray } from "drizzle-orm"
+import { inArray, sql } from "drizzle-orm"
 
 /**
  * El saldo de un pedido (ADR 0222): una sola cifra, la misma en el pedido, las listas, Reportes,
@@ -31,6 +31,13 @@ export interface Balance {
   /** Lo que la pasarela está devolviendo, o no se sabe si devolvió (ni falta ni se devolvió). */
   refundingCents: number
 }
+
+/**
+ * La venta `o` se espera cobrar: la de una cita marcada «No vino» no suma en lo que falta cobrar.
+ * Su saldo no cambia: si se le da otra hora, vuelve a sumar.
+ */
+export const expectedToPaySql = sql`not exists (
+  select 1 from appointment a where a.order_id = o.id and a.state = 'no_show')`
 
 /** El saldo de un pedido sin pagos (o que no se pudo leer): debe su total. */
 export const unpaidBalance = (totalCents: number): Balance => ({
