@@ -485,10 +485,12 @@ describe("Kairós vende: lo que hizo se confirma aunque el modelo no escriba", (
   }
 
   it("agendó y el modelo no escribió nada: sale la confirmación, no el aviso fijo", async () => {
-    const { model } = scripted([{ tool: "agendar" }, { text: "" }])
+    const { model, seen } = scripted([{ tool: "agendar" }, { text: "" }])
     const t = tools()
     const result = await seller(model).seller.answer(input(waiting), t.tools)
     expect(t.calls).toEqual(["book:p-1"])
+    // Ya hay qué decirle: no se le pide otra vez.
+    expect(seen).toHaveLength(2)
     expect(result.kind).toBe("respondio")
     expect(result.text).toBe(
       `Quedó agendada tu presentación de 45 minutos para el ${sellWhenWords(monday10)} (hora de Lima) con Ana Pérez. Es por videollamada: entra a la hora aquí https://meet.example.com/ana`,
@@ -566,10 +568,37 @@ describe("Kairós vende: lo que hizo se confirma aunque el modelo no escriba", (
     expect(result.text).toContain("lunes, 16 de noviembre a las 10:00 (hora de Lima)")
   })
 
-  it("sin haber hecho nada, el vacío sigue siendo el aviso fijo", async () => {
-    const { model } = scripted([{ text: "" }])
+  it("vio los horarios y no escribió nada: se le pide una vez más y la persona recibe las horas", async () => {
+    const said = "Tengo libre el lunes 16 de noviembre a las 10:00 o a las 15:00. ¿Cuál te acomoda?"
+    const { model, seen } = scripted([
+      { tool: "ver_horarios", args: { desde: null, hasta: null } },
+      { text: "" },
+      { text: said },
+    ])
+    const t = tools()
+    const result = await seller(model).seller.answer(input(), t.tools)
+    expect(result).toMatchObject({ kind: "respondio", text: said })
+    // Con lo que ya consultó: no vuelve a pedir los horarios.
+    expect(t.calls).toEqual(["slots"])
+    expect(String(seen[2]?.at(-1)?.content)).toContain("No escribiste nada")
+  })
+
+  it("si insiste en no escribir nada, el aviso fijo a la segunda", async () => {
+    const { model, seen } = scripted([{ text: "" }])
     const result = await seller(model).seller.answer(input(), tools().tools)
     expect(result).toMatchObject({ kind: "fallo", why: "El modelo no escribió nada" })
+    expect(seen).toHaveLength(2)
+  })
+
+  it("lo que escribe al segundo intento pasa la misma comprobación", async () => {
+    const { model, seen } = scripted([
+      { text: "" },
+      { text: "Te espero el martes 17 de noviembre a las 16:00." },
+    ])
+    const result = await seller(model).seller.answer(input(), tools().tools)
+    expect(result.kind).toBe("fallo")
+    expect(result.text).not.toContain("16:00")
+    expect(seen).toHaveLength(2)
   })
 })
 
