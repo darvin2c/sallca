@@ -266,7 +266,7 @@ export function serviceTaskOf(
   const open = appointment.state === "scheduled" && appointment.orderState !== "cancelled"
   if (appointment.state === "no_show")
     return {
-      text: `${who} no vino a su cita. La venta sigue abierta: puedes darle otra hora.`,
+      text: `${who} no vino a su cita. La venta sigue abierta${appointment.balance.dueCents > 0 ? ", pero ya no suma en «Falta cobrar»" : ""}: puedes darle otra hora.`,
       button: APPOINTMENT_MOVE,
       action: "move",
     }

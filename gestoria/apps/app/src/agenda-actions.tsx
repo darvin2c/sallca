@@ -247,7 +247,7 @@ function NoShowDialog({
       open
       variant="default"
       title={appointmentName("no_show")}
-      description={`La cita ${whenWords(appointment.startsAt, store.timeZone)} queda como «No vino». La venta sigue abierta: después puedes darle otra hora o cancelar la cita.`}
+      description={`La cita ${whenWords(appointment.startsAt, store.timeZone)} queda como «No vino». La venta sigue abierta${(appointment.balance?.dueCents ?? 0) > 0 ? ", pero deja de sumar en «Falta cobrar»" : ""}: después puedes darle otra hora o cancelar la cita.`}
       confirmLabel={appointmentName("no_show")}
       pending={run.isPending}
       error={run.isError ? (run.error as Error).message : null}
