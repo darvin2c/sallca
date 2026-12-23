@@ -1082,7 +1082,8 @@ async function runTurn(
       if (!text) {
         // Una vez más, salvo que ya haya qué decirle: lo hecho en el turno o la respuesta de antes.
         const failed = failedTurn(input, state, "El modelo no escribió nada")
-        if (failed.kind !== "fallo" || state.retried) return failed
+        if (failed.kind !== "fallo" || state.retried || step === KAIROS_SELL_MAX_STEPS - 1)
+          return failed
         state.retried = true
         messages.pop()
         messages.push(

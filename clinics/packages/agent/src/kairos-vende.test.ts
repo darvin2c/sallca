@@ -581,6 +581,27 @@ describe("Kairós vende: lo que hizo se confirma aunque el modelo no escriba", (
     // Con lo que ya consultó: no vuelve a pedir los horarios.
     expect(t.calls).toEqual(["slots"])
     expect(String(seen[2]?.at(-1)?.content)).toContain("No escribiste nada")
+    // El mensaje vacío no se le devuelve: solo se suma el pedido.
+    expect(seen[2]).toHaveLength((seen[1]?.length ?? 0) + 1)
+  })
+
+  it("propuso una hora y no escribió nada: al segundo intento se la dice", async () => {
+    const said = "Te propongo el lunes 16 de noviembre a las 10:00 con Ana. ¿Te la confirmo?"
+    const { model } = scripted([
+      { tool: "ver_horarios", args: { desde: null, hasta: null } },
+      { tool: "proponer_hora", args: { referencia: "h1" } },
+      { text: "" },
+      { text: said },
+    ])
+    const result = await seller(model).seller.answer(input(), tools().tools)
+    expect(result).toMatchObject({ kind: "respondio", text: said })
+  })
+
+  it("vacío en el último paso: el equipo lee el motivo verdadero", async () => {
+    const look = { tool: "ver_horarios", args: { desde: null, hasta: null } }
+    const { model } = scripted([look, look, look, look, look, { text: "" }])
+    const result = await seller(model).seller.answer(input(), tools().tools)
+    expect(result).toMatchObject({ kind: "fallo", why: "El modelo no escribió nada" })
   })
 
   it("si insiste en no escribir nada, el aviso fijo a la segunda", async () => {
