@@ -407,7 +407,7 @@ interface TurnState {
   /** La presentación que canceló en este turno. */
   cancelled: { startsAt: Date } | null
   ended: Exclude<KairosSellResult, { kind: "respondio" }> | null
-  /** Ya se le pidió una vez reescribir lo que no pasó la comprobación. */
+  /** Ya se le pidió una vez escribir de nuevo: no pasó la comprobación o no escribió nada. */
   retried: boolean
   /** Lo que podía salir pero volvía a preguntar algo que ya sabemos (`askedAgain`): sale si no lo reescribe bien. */
   asking: { text: string; proposed: TurnState["proposed"] } | null
@@ -1079,7 +1079,20 @@ async function runTurn(
     const calls = reply.tool_calls ?? []
     if (calls.length === 0) {
       const text = textOf(reply)
-      if (!text) return failedTurn(input, state, "El modelo no escribió nada")
+      if (!text) {
+        // Una vez más, salvo que ya haya qué decirle: lo hecho en el turno o la respuesta de antes.
+        const failed = failedTurn(input, state, "El modelo no escribió nada")
+        if (failed.kind !== "fallo" || state.retried) return failed
+        state.retried = true
+        messages.pop()
+        messages.push(
+          new HumanMessage({
+            content:
+              "No escribiste nada. Escribe la respuesta para la persona con lo que ya tienes en este turno.",
+          }),
+        )
+        continue
+      }
       const out = finalText(input, state, text)
       if (out.length > REPLY_MAX + (state.booked?.confirmation.length ?? 0))
         return failedTurn(input, state, "La respuesta salía demasiado larga")
