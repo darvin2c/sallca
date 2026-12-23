@@ -38,13 +38,24 @@ jobs:
       VERSION: ${{ inputs.version_code }}
       NOTES: ${{ inputs.notes }}
       FOLDER: gestoria/releases/android
-      WRANGLER: wrangler@4.148.0
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Instalar wrangler, el fijado en el repositorio
+        run: pnpm install --frozen-lockfile --filter @gestoria/web
       - name: Traer el APK firmado en main
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$VERSION" =~ ^[1-9][0-9]{0,8}$ && "$RUN_ID" =~ ^[0-9]+$ ]]
+          # El servidor no lee un aviso de más de 2000: dejaría a los celulares sin versión ni ubicación.
+          jq -ne --arg notes "$NOTES" '$notes | length > 0 and length <= 1000' > /dev/null ||
+            { echo "::error::Lo que lee el repartidor debe tener entre 1 y 1000 letras."; exit 1; }
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '[.path, .head_branch, .event, .conclusion] | join(" ")')
           [[ "$run" == ".github/workflows/courier-android.yml main workflow_dispatch success" ]] ||
             { echo "::error::Esa ejecución no firmó un APK en main: $run"; exit 1; }
@@ -65,12 +76,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          r2() { npx --yes "$WRANGLER" r2 object "$@" --remote; }
+          r2() { gestoria/apps/web/node_modules/.bin/wrangler r2 object "$@" --remote; }
           r2 get "$FOLDER/current.json" --file before.json
           # `minimum` se conserva: subirlo obliga a actualizar y se decide aparte.
-          jq -e --argjson version "$VERSION" '.latest < $version' before.json ||
-            { echo "::error::Ya hay una versión igual o mayor publicada."; exit 1; }
           sha=$(sha256sum "reparto-$VERSION.apk" | cut -d' ' -f1)
+          # La misma versión con el mismo archivo se puede repetir, por si falló la última comprobación.
+          jq -e --argjson version "$VERSION" --arg sha256 "$sha" \
+            '.latest < $version or (.latest == $version and .sha256 == $sha256)' before.json > /dev/null ||
+            { echo "::error::Ya hay una versión mayor, u otro archivo con ese número."; exit 1; }
           jq --argjson latest "$VERSION" --arg sha256 "$sha" --arg notes "$NOTES" \
             '{latest: $latest, minimum, sha256: $sha256, notes: $notes}' before.json > current.json
           r2 put "$FOLDER/reparto-$VERSION.apk" --file "reparto-$VERSION.apk" --content-type application/vnd.android.package-archive
