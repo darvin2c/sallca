@@ -22,7 +22,7 @@ La 0191 hizo del WhatsApp, Instagram y Messenger de Sallca un segundo canal de a
 
 ## Consecuencias
 
-- Lo que no pasa la comprobación antes de enviar (una hora, un precio, algo dado por hecho) ya no va directo al aviso fijo: el modelo recibe una vez lo que no pudo salir y lo reescribe, como `verifyReply` de Sofi; a la segunda, el aviso fijo. Medido el 16 nov: 0 avisos fijos en 124 turnos (antes de este cambio, 2 por elegir una hora ofrecida en el mensaje anterior).
+- Lo que no pasa la comprobación antes de enviar (una hora, un precio, algo dado por hecho) ya no va directo al aviso fijo: el modelo recibe una vez lo que no pudo salir y lo reescribe, como `verifyReply` de Sofi; a la segunda, el aviso fijo. Medido el 16 nov: 0 avisos fijos en 124 turnos (antes de este cambio, 2 por elegir una hora ofrecida en el mensaje anterior). Desde el 23 dic 2026 vale también si no escribió nada: se le pide una vez más, y es la misma única vez; sin medir con el modelo real.
 - Lo que pregunta quien compra viaja a Jev (con el filtro de la Ayuda); su costo entra en el gasto de Kairós (`vende`).
 - La guía está escrita para quien usa la app: Kairós la traduce a venta y puede quedarse corto; se mide con `eval:kairos-vende`.
 
