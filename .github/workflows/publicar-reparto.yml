@@ -1,0 +1,108 @@
+name: Publicar Reparto
+
+# Ofrece a los repartidores un APK que «APK de prueba de Reparto» ya firmó en main y que alguien ya
+# probó: es ese mismo archivo, no una compilación nueva. El dueño da el sí cada vez.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Número de la ejecución que firmó el APK (está en su dirección)"
+        type: string
+        required: true
+      version_code:
+        description: "Número de versión de ese APK"
+        type: string
+        required: true
+      notes:
+        description: "Lo que lee el repartidor al actualizar"
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: publicar-reparto
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    environment: android-distribution
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUN_ID: ${{ inputs.run_id }}
+      VERSION: ${{ inputs.version_code }}
+      NOTES: ${{ inputs.notes }}
+      FOLDER: gestoria/releases/android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Instalar wrangler, el fijado en el repositorio
+        run: pnpm install --frozen-lockfile --filter @gestoria/web
+      - name: Traer el APK firmado en main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$VERSION" =~ ^[1-9][0-9]{0,8}$ && "$RUN_ID" =~ ^[0-9]+$ ]]
+          # El servidor no lee un aviso de más de 2000: dejaría a los celulares sin versión ni ubicación.
+          jq -ne --arg notes "$NOTES" '$notes | length > 0 and length <= 1000' > /dev/null ||
+            { echo "::error::Lo que lee el repartidor debe tener entre 1 y 1000 letras."; exit 1; }
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '[.path, .head_branch, .event, .conclusion] | join(" ")')
+          [[ "$run" == ".github/workflows/courier-android.yml main workflow_dispatch success" ]] ||
+            { echo "::error::Esa ejecución no firmó un APK en main: $run"; exit 1; }
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq ".artifacts[] | select(.name == \"reparto-$VERSION.apk\" and (.expired | not)) | .id")
+          [[ -n "$id" ]] || { echo "::error::No está reparto-$VERSION.apk en esa ejecución, o ya venció."; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "reparto-$VERSION.apk"
+      - name: Comprobar la firma, el paquete y la versión
+        env:
+          CERT_DIGEST: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          certs=$("$tools/apksigner" verify --print-certs "reparto-$VERSION.apk")
+          grep -qi "certificate SHA-256 digest: $CERT_DIGEST\$" <<< "$certs"
+          info=$("$tools/aapt" dump badging "reparto-$VERSION.apk")
+          [[ "$info" == "package: name='com.gestoria24.reparto' versionCode='$VERSION' "* ]]
+      - name: Subir el APK y después el aviso de versión
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          r2() { gestoria/apps/web/node_modules/.bin/wrangler r2 object "$@" --remote; }
+          r2 get "$FOLDER/current.json" --file before.json
+          # `minimum` se conserva: subirlo obliga a actualizar y se decide aparte.
+          sha=$(sha256sum "reparto-$VERSION.apk" | cut -d' ' -f1)
+          # La misma versión con el mismo archivo se puede repetir, por si falló la última comprobación.
+          jq -e --argjson version "$VERSION" --arg sha256 "$sha" \
+            '.latest < $version or (.latest == $version and .sha256 == $sha256)' before.json > /dev/null ||
+            { echo "::error::Ya hay una versión mayor, u otro archivo con ese número."; exit 1; }
+          jq --argjson latest "$VERSION" --arg sha256 "$sha" --arg notes "$NOTES" \
+            '{latest: $latest, minimum, sha256: $sha256, notes: $notes}' before.json > current.json
+          r2 put "$FOLDER/reparto-$VERSION.apk" --file "reparto-$VERSION.apk" --content-type application/vnd.android.package-archive
+          r2 get "$FOLDER/reparto-$VERSION.apk" --file subido.apk
+          cmp "reparto-$VERSION.apk" subido.apk
+          r2 put "$FOLDER/current.json" --file current.json --content-type application/json
+      - name: Descargarla como un celular
+        env:
+          API: ${{ vars.GESTORIA_API_URL }}
+        run: |
+          # El servidor recuerda la versión anterior hasta 30 segundos.
+          for attempt in {1..12}; do
+            curl -fsS "$API/api/courier/app-version" > publico.json || true
+            if jq -e --argjson version "$VERSION" '.latest == $version' publico.json > /dev/null; then
+              curl -fsS "$(jq -r .url publico.json)" -o publico.apk
+              cmp "reparto-$VERSION.apk" publico.apk
+              echo "Reparto $VERSION publicada: $(jq -r .sha256 publico.json)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::El servidor todavía no ofrece la versión $VERSION."; exit 1

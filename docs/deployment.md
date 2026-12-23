@@ -384,7 +384,8 @@ Configurar en GitHub, antes de unir:
 - Variable `CLOUDFLARE_ACCOUNT_ID`: el id de la cuenta de Cloudflare de las zonas.
   Sin ella el job solo comprueba, también en main.
 - Secreto `CLOUDFLARE_API_TOKEN`: un token con la plantilla «Edit Cloudflare Workers»,
-  limitado a esa cuenta. Solo publica los Workers: los dominios se agregan a mano.
+  limitado a esa cuenta. Publica los Workers y, con «Workers R2 Storage: Edit», la app de
+  Reparto (`publicar-reparto.yml`): los dominios se agregan a mano.
 - En Cloudflare, Workers › Overview: el subdominio `workers.dev` de la cuenta, si
   nunca se eligió; sin él el primer despliegue falla.
 
@@ -454,7 +455,7 @@ sin ninguna zona no se llama a Cloudflare y el arranque lo dice:
 - `CLOUDFLARE_WAF_TOKEN`: token de Cloudflare (My Profile › API Tokens › Create Custom Token)
   con el permiso «Zone › Zone WAF › Edit» (si no aparece, «Zone › Firewall Services › Edit») y,
   en Zone Resources, «Include › Specific zone» solo `odentia32.com` y `latidia72.com`. Es otro
-  que el `CLOUDFLARE_API_TOKEN` del CI, que solo publica Workers.
+  que el `CLOUDFLARE_API_TOKEN` del CI, que no toca las zonas.
 - `CLOUDFLARE_ZONE_ID`: el id de la zona de `odentia32.com` (Overview de la zona, «Zone ID»).
 - `MEDICAL_CLOUDFLARE_ZONE_ID`: el de `latidia72.com`.
 - `OPTICAL_CLOUDFLARE_ZONE_ID`: el de `vistia20.com`, cuando su dominio esté en Cloudflare; con
