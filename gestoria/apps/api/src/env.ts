@@ -94,7 +94,7 @@ const schema = z.object({
   GESTORIA_META_APP_SECRET: z.string().trim().default(""),
   GESTORIA_META_VERIFY_TOKEN: z.string().trim().default(""),
   /**
-   * La configuración de «Conectar WhatsApp» (registro insertado de WhatsApp) de la aplicación
+   * La configuración de «Conectar WhatsApp» (registro insertado) de la aplicación
    * de gestorIA en Meta: «Facebook Login for Business › Configuraciones». Vacía: no se ofrece el
    * botón y solo se conecta pegando los datos (la tienda demo).
    */

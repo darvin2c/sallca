@@ -568,7 +568,7 @@ const goneError = () =>
   new StoreError(
     410,
     "EXPIRED",
-    "Pasaron más de 10 minutos o ya elegiste. Vuelve a conectar con Facebook.",
+    "Pasaron más de 10 minutos o ya elegiste. Vuelve a tocar «Conectar Messenger».",
   )
 
 /** La selección de la persona en esa tienda, vigente (sin tomarla). */
