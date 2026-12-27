@@ -254,3 +254,49 @@ test("un error de consulta permite reintentar sin inventar una caída", async ({
   })
   await expect(page.getByText("Se cayó", { exact: true })).toHaveCount(0)
 })
+
+test("cada chat se conecta con un botón que lleva su nombre; Facebook solo se avisa debajo", async ({
+  page,
+}) => {
+  await fetch(`${ACCOUNT}/__como/rosa`, { method: "POST" })
+  // La ventana de Meta no se abre aquí: nada sale a la red.
+  await page.route("https://connect.facebook.net/**", (route) => route.abort())
+  let on = true
+  await page.route(/\/api\/stores\/[^/]+\/whatsapp$/, (route) =>
+    route.fulfill({
+      json: {
+        available: true,
+        pilotAvailable: true,
+        pilot: null,
+        facebook: on ? { appId: "1", configId: "2", graphVersion: "v25.0" } : null,
+        pasteAllowed: false,
+        connected: null,
+        lost: null,
+        revoked: false,
+      },
+    }),
+  )
+  await page.route(/\/api\/stores\/[^/]+\/social-channels$/, (route) =>
+    route.fulfill({
+      json: { buttons: { instagram: on, messenger: on, messengerPublish: false }, lines: [] },
+    }),
+  )
+  for (const enabled of [true, false]) {
+    on = enabled
+    for (const [path, name] of [
+      ["whatsapp", "WhatsApp"],
+      ["instagram", "Instagram"],
+      ["messenger", "Messenger"],
+    ] as const) {
+      await page.goto(`${BASE}/integrations/${path}`)
+      const button = page.getByRole("button", { name: `Conectar ${name}`, exact: true })
+      await expect(button).toBeVisible()
+      await expect(button).toBeEnabled({ enabled })
+      await expect(page.getByRole("button", { name: /Facebook/ })).toHaveCount(0)
+      // Con «Muy pronto» no se abre ninguna ventana: no se anuncia.
+      await expect(page.getByText(`Facebook, porque ${name} es de Meta`)).toHaveCount(
+        enabled ? 1 : 0,
+      )
+    }
+  }
+})
