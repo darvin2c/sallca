@@ -353,7 +353,7 @@ export function OrderRow({
           {money(o.totalCents, o.currency ?? store.currency)}
         </span>
       )}
-      {/* Lo que falta de una cita «No vino» no suma en «Debe»: la fila dice por qué, igual que en Ventas. */}
+      {/* Lo que falta de una cita «No vino» no suma en «Debe»: la fila dice por qué. */}
       {o.noShow && o.balance.dueCents > 0 && o.balance.pendingCents === 0 ? (
         <Badge variant="warning">No vino</Badge>
       ) : (
