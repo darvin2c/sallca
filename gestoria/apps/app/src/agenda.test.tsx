@@ -159,7 +159,10 @@ afterEach(() => {
 describe("la Agenda de una tienda de servicios", () => {
   it("pide la semana de la tienda y pinta las citas de cada persona que atiende", async () => {
     renderAgenda()
-    await waitFor(() => expect(screen.getByRole("button", { name: /Diego Flores/ })).toBeTruthy())
+    // La primera pinta la pantalla en frío: con el CI cargado pasaba el segundo que se espera por defecto.
+    await waitFor(() => expect(screen.getByRole("button", { name: /Diego Flores/ })).toBeTruthy(), {
+      timeout: 5000,
+    })
     expect(mocks.api).toHaveBeenCalledWith("/api/stores/s1/agenda?day=2026-12-21&view=week")
     expect(screen.getByRole("button", { name: /Carla Mendoza/ })).toBeTruthy()
     // Sus columnas: una por persona que atiende.
