@@ -1511,7 +1511,7 @@ function Step({
         <h2 className="flex min-w-0 items-start gap-2 text-sm font-semibold">
           <span
             aria-hidden
-            className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs ${done ? "bg-success text-success-foreground" : "bg-muted"}`}
+            className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs ${done ? "bg-success text-white dark:bg-success/50" : "bg-muted"}`}
           >
             {done ? <Check className="size-3.5" /> : n}
           </span>
