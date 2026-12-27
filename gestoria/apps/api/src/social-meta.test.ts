@@ -821,8 +821,10 @@ describe("con la app propia de la tienda", () => {
     const OWN_IG = "17841400000000111"
     const OWN_KEY = `EAApropia${"k".repeat(40)}`
     const MESSAGES = [
-      "pages_messaging",
+      "pages_show_list",
+      "pages_read_engagement",
       "pages_manage_metadata",
+      "pages_messaging",
       "instagram_basic",
       "instagram_manage_messages",
     ]
@@ -840,8 +842,11 @@ describe("con la app propia de la tienda", () => {
     /** Como Meta: `/me` es el usuario del sistema, y cada dirección solo acepta su clave. */
     function systemMeta(scopes: string[], pages: unknown[] = [ownPage]) {
       meta.set(`GET ${FB}/v25.0/app`, () => json({ id: "5550000011112222" }))
-      meta.set(`GET ${FB}/v25.0/debug_token`, () =>
-        json({ data: { is_valid: true, type: "SYSTEM_USER", expires_at: 0, scopes } }),
+      // La clave de una página, pegada o sacada de `me/accounts`, no dice los permisos de anuncios.
+      meta.set(`GET ${FB}/v25.0/debug_token`, (url) =>
+        url.searchParams.get("input_token") === SYSTEM
+          ? json({ data: { is_valid: true, type: "SYSTEM_USER", expires_at: 0, scopes } })
+          : json({ data: { is_valid: true, type: "PAGE", expires_at: 0, scopes: MESSAGES } }),
       )
       meta.set(`GET ${FB}/v25.0/me`, denied)
       meta.set(`GET ${FB}/v25.0/me/accounts`, (_url, init) =>
@@ -910,6 +915,7 @@ describe("con la app propia de la tienda", () => {
         ownPage,
         { id: PAGE, name: "La de otra tienda", access_token: PAGE_TOKEN },
       ])
+      const before = asked.length
       const which = await paste("messenger")
       expect(which.json).toEqual({
         connected: false,
@@ -922,22 +928,53 @@ describe("con la app propia de la tienda", () => {
       const taken = await paste("messenger", { pageId: PAGE })
       expect(taken.status).toBe(409)
       expect(taken.json.error.code).toBe("TAKEN")
+      // No se tocó la página de la otra tienda en Meta.
+      expect(
+        asked
+          .slice(before)
+          .filter((a) => a.method === "POST" && a.url.pathname.includes(`/${PAGE}/`)),
+      ).toEqual([])
       expect((await paste("messenger", { pageId: "999" })).status).toBe(404)
       expect((await paste("messenger", { pageId: OWN_PAGE })).json).toEqual({ connected: true })
     })
 
     it("dice qué le falta a la clave: un permiso, o la página", async () => {
-      systemMeta(["pages_messaging"])
-      const permission = await paste("messenger")
-      expect(permission.status).toBe(400)
-      expect(permission.json.error.code).toBe("MISSING_PERMISSION")
-      expect(permission.json.error.message).toContain("pages_manage_metadata")
-      expect(permission.json.error.message).not.toContain("pages_messaging")
+      for (const absent of ["pages_show_list", "pages_manage_metadata"]) {
+        systemMeta(MESSAGES.filter((scope) => scope !== absent))
+        const permission = await paste("messenger")
+        expect(permission.status).toBe(400)
+        expect(permission.json.error.code).toBe("MISSING_PERMISSION")
+        expect(permission.json.error.message).toContain(absent)
+        expect(permission.json.error.message).not.toContain("pages_messaging")
+      }
       systemMeta(MESSAGES, [])
       const page = await paste("messenger")
       expect(page.status).toBe(400)
       expect(page.json.error.code).toBe("NO_PAGES")
       expect(await linesOf()).toEqual([])
+    })
+
+    it("con otro chat conectado antes con una clave de página, los anuncios usan la clave que sirve", async () => {
+      systemMeta([...MESSAGES, "ads_management", "ads_read"])
+      // Instagram, con la clave de su página pegada a mano.
+      meta.set(`GET ${FB}/v25.0/me`, () =>
+        json({ id: OWN_PAGE, instagram_business_account: { id: OWN_IG } }),
+      )
+      const old = await call("rosa", "POST", `${keys}/social-channels/instagram`, {
+        accessToken: OWN_KEY,
+      })
+      expect(old.json).toEqual({ connected: true })
+      expect((await paste("messenger")).json).toEqual({ connected: true })
+      expect((await call("rosa", "GET", `${keys}/meta/ad-accounts`)).json).toMatchObject([
+        { id: "act_77" },
+      ])
+      expect(
+        (await call("rosa", "PUT", `${keys}/meta/ad-account`, { adAccountId: "act_77" })).status,
+      ).toBe(200)
+      const byChannel = Object.fromEntries(
+        (await linesOf()).map((line) => [line.channel, line.permissions.ads]),
+      )
+      expect(byChannel).toEqual({ instagram: false, messenger: true })
     })
 
     it.each(["messenger", "instagram"] as const)(

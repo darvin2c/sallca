@@ -518,8 +518,20 @@ describe("anunciar", () => {
     expect(new Set(posted("/media_publish").map((c) => c.key))).toEqual(
       new Set(["clave-de-ejemplo-instagram"]),
     )
-    const ads = calls.filter((c) => c.path === "me/adaccounts" || c.path.startsWith("act_42/"))
-    expect(ads.length).toBeGreaterThan(4)
+    // Pausar a mano, leer el balance y pausar solo al terminar también van con esa clave.
+    const ad = `${metaPath(item.id)}/ads/${made.json.ad.id}`
+    expect((await call("POST", `${ad}/toggle`, { action: "pause" })).status).toBe(200)
+    expect((await call("POST", `${ad}/toggle`, { action: "resume" })).status).toBe(200)
+    expect((await call("GET", `${ad}/days`)).status).toBe(200)
+    await runPromotionMetaRound(db.ownerDb, meta, new Date(clock.getTime() + 4 * DAY))
+    const ads = calls.filter(
+      (c) =>
+        c.path === "me/adaccounts" || c.path.startsWith("act_42/") || /^50[0-3](\/|$)/.test(c.path),
+    )
+    expect(
+      ads.filter((c) => c.path === "500" && c.body?.status === "PAUSED").length,
+    ).toBeGreaterThan(1)
+    expect(ads.some((c) => c.path === "500/insights")).toBe(true)
     expect(new Set(ads.map((c) => c.key))).toEqual(new Set(["clave-del-sistema"]))
     // El anuncio de una publicación de Instagram lleva la cuenta de Instagram, no la página.
     expect(posted("/adcreatives")[0]!.body).toMatchObject({ instagram_user_id: INSTAGRAM })

@@ -170,6 +170,19 @@ function probeOf(row: Row, c: ReturnType<typeof config>, deps: WhatsAppDeps) {
 }
 
 /**
+ * Las conexiones por una página de Facebook, con sus claves abiertas. Primero la que sirve para
+ * anunciar: que no esté caída y que tenga la clave del usuario del sistema.
+ */
+function pageLines(rows: Row[], key: Buffer) {
+  const useful = (line: { row: Row; c: ReturnType<typeof pageConfig> }) =>
+    (line.row.lostAt ? 0 : 2) + (line.c.userKey ? 1 : 0)
+  return rows
+    .filter((row) => row.via === "facebook")
+    .map((row) => ({ row, c: pageConfig(row, key) }))
+    .sort((a, b) => useful(b) - useful(a))
+}
+
+/**
  * Vuelve a leer en Meta qué permisos tiene la clave de cada conexión (y de su cuenta de anuncios,
  * si la tienda la dio) y lo guarda. Si Meta no responde, no se guarda nada: lo que había sigue
  * igual y se dice que no se pudo revisar. `adAccountId`: undefined no la cambia; null la quita.
@@ -195,11 +208,11 @@ export async function refreshMetaPermissions(
   let account =
     adAccountId === undefined ? (rows.find((r) => r.adAccountId)?.adAccountId ?? null) : adAccountId
   try {
+    const lines = pageLines(rows, key)
     if (adAccountId) {
-      const first = rows[0]!
       const listed = await listMetaAdAccounts({
         fetch: deps.fetch,
-        token: pageConfig(first, key).adsAccessToken,
+        token: lines[0]!.c.adsAccessToken,
       })
       if (!listed.some((a) => a.id === adAccountId && a.canAdvertise))
         throw new StoreError(
@@ -209,9 +222,9 @@ export async function refreshMetaPermissions(
         )
       account = adAccountId
     }
+    const withUserKey = lines.some((line) => line.c.userKey)
     const checked = await Promise.all(
-      rows.map(async (row) => {
-        const c = pageConfig(row, key)
+      lines.map(async ({ row, c }) => {
         // La clave de la app con la que se conectó: la de gestorIA (botón) o la propia.
         const app = row.connectedWith === "button" ? deps.app : meta.app
         const result = await readFacebookPermissions(
@@ -223,7 +236,12 @@ export async function refreshMetaPermissions(
             ...(account && { adAccountId: account }),
           },
         )
-        return { row, granted: result.granted }
+        // Si una conexión tiene la clave del usuario, se anuncia con ella: la de una página no llega.
+        const granted =
+          withUserKey && !c.userKey
+            ? result.granted.filter((scope) => !scope.startsWith("ads_"))
+            : result.granted
+        return { row, granted }
       }),
     )
     await inStore(db, person, storeId, "settings", async (tx) => {
@@ -254,13 +272,12 @@ export async function listAdAccounts(db: Db, person: Person, storeId: string, de
   const rows = await inStore(db, person, storeId, "settings", (tx) =>
     tx.select().from(socialConnection).where(eq(socialConnection.storeId, storeId)),
   )
-  const first = rows.find((row) => row.via === "facebook" && !row.lostAt)
-  if (!first || !deps.secretsKey)
+  if (!deps.secretsKey || !rows.some((row) => row.via === "facebook" && !row.lostAt))
     throw new StoreError(409, "META_SETUP", "Conecta primero Messenger o Instagram con tu página")
   try {
     const listed = await listMetaAdAccounts({
       fetch: deps.fetch,
-      token: pageConfig(first, deps.secretsKey).adsAccessToken,
+      token: pageLines(rows, deps.secretsKey)[0]!.c.adsAccessToken,
     })
     return listed.map((a) => ({
       id: a.id,
@@ -272,7 +289,7 @@ export async function listAdAccounts(db: Db, person: Person, storeId: string, de
     throw new StoreError(
       502,
       "META_UNAVAILABLE",
-      "No se pudieron leer tus cuentas de anuncios en Meta. Prueba de nuevo en un momento.",
+      "No se pudieron leer tus cuentas de anuncios en Meta. Prueba de nuevo; si sigue igual, revisa que tu conexión tenga ads_management y ads_read.",
     )
   }
 }
@@ -285,6 +302,37 @@ export async function disconnectSocial(db: Db, person: Person, storeId: string, 
       .where(and(eq(socialConnection.storeId, storeId), eq(socialConnection.channel, channel)))
   })
 }
+
+/** Los que la guía pide marcar para los mensajes. `pages_messaging` va también en Instagram: sin él
+ * Meta no deja suscribir la página al campo `messages`.
+ * https://developers.facebook.com/docs/graph-api/webhooks/getting-started/webhooks-for-pages */
+const PAGE_PERMISSIONS = [
+  "pages_show_list",
+  "pages_read_engagement",
+  "pages_manage_metadata",
+  ...metaFeaturePermissions.pageMessages,
+]
+const MESSAGE_PERMISSIONS: Record<Channel, string[]> = {
+  messenger: PAGE_PERMISSIONS,
+  instagram: [...PAGE_PERMISSIONS, ...metaFeaturePermissions.instagramMessages],
+}
+
+/** Cuáles de esas cuentas ya están conectadas en otra tienda. */
+async function takenElsewhere(owner: Db, storeId: string, channel: Channel, accountIds: string[]) {
+  const others = await owner
+    .select({ accountId: socialConnection.accountId })
+    .from(socialConnection)
+    .where(
+      and(
+        eq(socialConnection.channel, channel),
+        ne(socialConnection.storeId, storeId),
+        inArray(socialConnection.accountId, accountIds),
+      ),
+    )
+  return new Set(others.map((other) => other.accountId))
+}
+const takenError = () =>
+  new StoreError(409, "TAKEN", "Esa página ya está conectada en otra tienda.")
 
 /**
  * La página que se conecta con la clave pegada. La de una página es ella misma. La de un usuario del
@@ -322,15 +370,12 @@ async function pageOfKey(
     if (!accountId) throw noInstagram()
     return { accountId, credentials: { pageId: page.id, pageAccessToken: input.accessToken } }
   }
-  const missing = [
-    ...metaFeaturePermissions[channel === "messenger" ? "pageMessages" : "instagramMessages"],
-    "pages_manage_metadata",
-  ].filter((permission) => !token.scopes.includes(permission))
+  const missing = MESSAGE_PERMISSIONS[channel].filter((p) => !token.scopes.includes(p))
   if (missing.length > 0)
     throw new StoreError(
       400,
       "MISSING_PERMISSION",
-      `Falta marcar ${missing.join(" y ")} al generar tu clave. Genera otra en Meta.`,
+      `Falta marcar ${missing.join(", ")} al generar tu clave. Genera otra en Meta.`,
     )
   const all = await listSharedPages(app, input.accessToken, deps)
   if (all.length === 0)
@@ -352,24 +397,17 @@ async function pageOfKey(
   if (page === undefined)
     throw new StoreError(404, "NOT_FOUND", "Esa página no está entre las que ve tu clave.")
   if (page === null) {
-    const others = await owner
-      .select({ accountId: socialConnection.accountId })
-      .from(socialConnection)
-      .where(
-        and(
-          eq(socialConnection.channel, channel),
-          ne(socialConnection.storeId, storeId),
-          inArray(
-            socialConnection.accountId,
-            pages.map((p) => p.accountId),
-          ),
-        ),
-      )
+    const taken = await takenElsewhere(
+      owner,
+      storeId,
+      channel,
+      pages.map((p) => p.accountId),
+    )
     return {
       pages: pages.map((p) => ({
         id: p.id,
         name: p.name,
-        takenByOtherStore: others.some((o) => o.accountId === p.accountId),
+        takenByOtherStore: taken.has(p.accountId),
       })),
     }
   }
@@ -418,7 +456,7 @@ export async function connectSocial(
     throw new StoreError(
       400,
       "META_CONNECT",
-      "No se pudo verificar la cuenta y su suscripción en Meta. Revisa la aplicación y la clave de página.",
+      "No se pudo verificar la cuenta y su suscripción en Meta. Revisa la aplicación y la clave.",
     )
   }
   if (token.expiresAt) throw tokenExpiresError(token.expiresAt)
@@ -427,6 +465,8 @@ export async function connectSocial(
     const found = await pageOfKey(app, owner, storeId, channel, token, input, deps)
     if ("pages" in found) return { connected: false as const, pages: found.pages }
     const { accountId, credentials } = found
+    // Antes de tocar la página en Meta: la de otra tienda no se suscribe.
+    if ((await takenElsewhere(owner, storeId, channel, [accountId])).size > 0) throw takenError()
     const account = await adapters[channel].validateConnection(
       { ...credentials, instagramId: accountId },
       deps,
@@ -470,8 +510,7 @@ export async function connectSocial(
     })
   } catch (error) {
     if (error instanceof StoreError) throw error
-    if (uniqueViolation(error, "social_connection_account_key"))
-      throw new StoreError(409, "TAKEN", "Esa página ya está conectada en otra tienda.")
+    if (uniqueViolation(error, "social_connection_account_key")) throw takenError()
     throw new StoreError(
       400,
       "META_CONNECT",
@@ -528,6 +567,7 @@ function pageConfig(row: Row, key: Buffer) {
     pageAccessToken: c.accessToken,
     /** La que lee los permisos y anuncia: la del usuario del sistema o, sin ella, la de la página. */
     adsAccessToken: c.userAccessToken ?? c.accessToken,
+    userKey: Boolean(c.userAccessToken),
     instagramId: row.accountId,
     appId: row.appId,
   }
