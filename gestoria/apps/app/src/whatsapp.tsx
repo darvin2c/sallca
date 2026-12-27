@@ -39,7 +39,7 @@ import { StoreHeader, useStoreContext } from "./stores"
 export interface WhatsAppStatus {
   revoked?: boolean
   available: boolean
-  /** La ventana de Meta de «Conectar con Facebook»; null si gestorIA aún no la tiene. */
+  /** La ventana de Meta de «Conectar WhatsApp»; null si gestorIA aún no la tiene. */
   facebook?: { appId: string; configId: string; graphVersion: string } | null
   connected: {
     displayNumber: string
@@ -168,7 +168,7 @@ function NotConnected({
   const [number, setNumber] = useState<SignupNumber>(wasNew ? "new" : "phone_app")
   const ownApp = status.connected?.connectedWith === "keys"
   const reconnect = Boolean(lost)
-  const label = reconnect ? "Volver a conectar" : "Conectar con Facebook"
+  const label = reconnect ? "Volver a conectar" : "Conectar WhatsApp"
   return (
     <div className="flex flex-col gap-4 text-sm">
       {lost ? (
@@ -435,7 +435,7 @@ function SubLine({
   )
 }
 
-/* ----------------------------------------------------------- «Conectar con Facebook» */
+/* ----------------------------------------------------------- «Conectar WhatsApp» */
 
 const SDK_URL = "https://connect.facebook.net/en_US/sdk.js"
 const SDK_SCRIPT_ID = "gestoria-facebook-sdk"
@@ -498,7 +498,7 @@ const NOTHING = "No se conectó nada."
 const AGAIN = "Puedes volver a intentarlo cuando quieras."
 
 /**
- * «Conectar con Facebook» (registro insertado de Meta, v5). Con `phone_app` la ventana conserva la
+ * «Conectar WhatsApp» (registro insertado de Meta, v5). Con `phone_app` la ventana conserva la
  * app WhatsApp Business del celular (coexistencia); con `new` es el registro normal de un número
  * nuevo (`signupExtras`). La ventana es de Meta: gestorIA nunca ve la contraseña ni escribe la
  * ruta dentro de la app, porque la dice Meta. Al terminar envía lo que devolvió la ventana y la
@@ -736,7 +736,7 @@ function FacebookConnect({
       </div>
       {phase === "idle" && !problem && variant !== "outline" ? (
         <p className="text-muted-foreground">
-          Se abre la ventana de Meta encima de gestorIA. Al terminar, sigues aquí.
+          Se abrirá una ventana de Facebook, porque WhatsApp es de Meta. Al terminar, sigues aquí.
         </p>
       ) : null}
       <p

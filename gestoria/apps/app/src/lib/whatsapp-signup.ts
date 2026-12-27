@@ -1,5 +1,5 @@
 /**
- * Lo que la ventana de Meta de «Conectar con Facebook» le avisa a la página que la abrió, leído sin
+ * Lo que la ventana de Meta de «Conectar WhatsApp» le avisa a la página que la abrió, leído sin
  * React para poder probarlo. Es la misma lectura que usan las clínicas
  * (`apps/panel/src/lib/whatsapp-signup-events.ts`), copiada porque gestorIA no importa nada de las
  * clínicas (pendiente: moverla a `shared/` en su propio cambio).

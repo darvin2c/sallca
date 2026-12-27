@@ -4387,7 +4387,7 @@ export const storeWhatsapp = pgTable(
     connectedBy: text("connected_by").notNull(),
     connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
     /**
-     * Cómo se conectó: con «Conectar con Facebook» (la ventana de Meta) o pegando los datos (solo
+     * Cómo se conectó: con «Conectar WhatsApp» (la ventana de Meta) o pegando los datos (solo
      * la tienda demo con el número de prueba de Meta, y soporte).
      */
     connectedWith: text("connected_with").$type<WhatsappConnectedWith>().notNull().default("keys"),

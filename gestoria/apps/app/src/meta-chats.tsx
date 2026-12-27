@@ -520,6 +520,7 @@ function NotConnectedSocial({
   busy: boolean
   onConnect: () => void
 }) {
+  const label = channel === "instagram" ? "Conectar Instagram" : "Conectar Messenger"
   return (
     <div className="flex flex-col gap-4 text-sm">
       {channel === "instagram" ? (
@@ -557,17 +558,17 @@ function NotConnectedSocial({
       {!canEdit ? (
         <p className="text-muted-foreground">Lo conecta el Dueño o un Administrador.</p>
       ) : buttonOn ? (
-        <Button className="min-h-11 w-full sm:w-fit" disabled={busy} onClick={onConnect}>
-          {busy
-            ? "Abriendo…"
-            : channel === "instagram"
-              ? "Conectar con Instagram"
-              : "Conectar con Facebook"}
-        </Button>
+        <div className="flex flex-col gap-2">
+          <Button className="min-h-11 w-full sm:w-fit" disabled={busy} onClick={onConnect}>
+            {busy ? "Abriendo…" : label}
+          </Button>
+          <p className="text-muted-foreground">
+            Se abrirá Facebook, porque {CHANNEL_NAMES[channel]} es de Meta. Al terminar, vuelves
+            aquí.
+          </p>
+        </div>
       ) : (
-        <SoonButton
-          label={channel === "instagram" ? "Conectar con Instagram" : "Conectar con Facebook"}
-        />
+        <SoonButton label={label} />
       )}
       {channel === "messenger" ? (
         <details className="rounded-lg border px-4 py-3">

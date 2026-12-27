@@ -1507,7 +1507,7 @@ export function createApp(deps: AppDeps) {
       "x-content-type-options": "nosniff",
     })
   })
-  // Las vueltas de Meta de «Conectar con Instagram» y de Messenger: sin sesión, con el `state`
+  // Las vueltas de Meta de «Conectar Instagram» y de Messenger: sin sesión, con el `state`
   // firmado y de un solo uso; vuelven a la app con el resultado, sin secretos en la dirección.
   app.get("/oauth/:kind{instagram|facebook-pages}/callback", async (c) => {
     const query = new URL(c.req.url).searchParams
@@ -3790,7 +3790,7 @@ export function createApp(deps: AppDeps) {
       await whatsappStatus(deps.appDb, c.get("person"), c.req.param("id"), whatsapp, deps.ownerDb),
     ),
   )
-  // «Conectar con Facebook»: lo que devolvió la ventana de Meta (lienzo «WhatsApp: lo que nos falta»).
+  // «Conectar WhatsApp»: lo que devolvió la ventana de Meta (lienzo «WhatsApp: lo que nos falta»).
   app.post("/api/stores/:id/whatsapp/signup", async (c) => {
     const input = await bodyOf(c, whatsappSignupInput)
     c.header("Cache-Control", "no-store")
@@ -3855,7 +3855,7 @@ export function createApp(deps: AppDeps) {
       await socialStatus(deps.appDb, deps.ownerDb, c.get("person"), c.req.param("id"), whatsapp),
     ),
   )
-  // «Conectar con Instagram» y «Conectar con Facebook» (Messenger): la ventana de Meta.
+  // «Conectar Instagram» y «Conectar Messenger»: la ventana de Meta.
   app.post("/api/stores/:id/social-channels/:channel/login", async (c) => {
     const channel = socialChannel.safeParse(c.req.param("channel"))
     if (!channel.success) return c.body(null, 404)

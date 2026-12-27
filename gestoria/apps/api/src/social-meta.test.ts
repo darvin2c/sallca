@@ -1,6 +1,6 @@
 /**
  * Lienzo «Conectar WhatsApp, Instagram y Messenger», contra una base real y con Meta simulado
- * (nunca la red): «Conectar con Instagram» (Instagram Login), «Conectar con Facebook» de Messenger
+ * (nunca la red): «Conectar Instagram» (Instagram Login), «Conectar Messenger»
  * con la elección de la página, la app propia, «Se cayó» por código, el freno por ritmo y la
  * renovación de la clave de Instagram.
  *

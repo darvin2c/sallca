@@ -639,7 +639,7 @@ export const HELP_SCREENS = {
     path: "/settings/integrations/whatsapp",
     opens: "settings",
     purpose:
-      "Conectar el número de WhatsApp de la tienda con «Conectar con Facebook»: el WhatsApp Business del celular o «Un número nuevo»; o con tu propia app de Meta. Ver si está conectado o se cayó, volver a conectarlo, cambiar de número, encender o pausar a Sofi, o desconectarlo, y ver sus mensajes de los últimos 7 días.",
+      "Conectar el número de WhatsApp de la tienda con «Conectar WhatsApp»: el WhatsApp Business del celular o «Un número nuevo»; o con tu propia app de Meta. Ver si está conectado o se cayó, volver a conectarlo, cambiar de número, encender o pausar a Sofi, o desconectarlo, y ver sus mensajes de los últimos 7 días.",
     terms: [
       "WhatsApp",
       "número",
@@ -659,7 +659,7 @@ export const HELP_SCREENS = {
     path: "/settings/integrations/instagram",
     opens: "settings",
     purpose:
-      "Conectar el Instagram de la tienda con «Conectar con Instagram», sin página de Facebook; ver si está conectado o se cayó, volver a conectarlo, permitir publicar, encender o pausar a Sofi, o desconectarlo. También con tu propia app de Meta.",
+      "Conectar el Instagram de la tienda con «Conectar Instagram», sin página de Facebook; ver si está conectado o se cayó, volver a conectarlo, permitir publicar, encender o pausar a Sofi, o desconectarlo. También con tu propia app de Meta.",
     terms: [
       "Instagram",
       "conectar con Instagram",
@@ -676,7 +676,7 @@ export const HELP_SCREENS = {
     path: "/settings/integrations/messenger",
     opens: "settings",
     purpose:
-      "Conectar la página de Facebook de la tienda con «Conectar con Facebook», elegir cuál es la página, cambiarla, permitir publicar, elegir la cuenta de anuncios, ver si se cayó y volver a conectarla, o desconectarla. También con tu propia app de Meta.",
+      "Conectar la página de Facebook de la tienda con «Conectar Messenger», elegir cuál es la página, cambiarla, permitir publicar, elegir la cuenta de anuncios, ver si se cayó y volver a conectarla, o desconectarla. También con tu propia app de Meta.",
     terms: [
       "Messenger",
       "página de Facebook",
@@ -2317,7 +2317,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo conecto el WhatsApp de mi tienda?",
         a: [
           "En Ajustes, en Integraciones, abre WhatsApp. Primero eliges qué número conectas: el WhatsApp Business de tu celular (viene marcado) o «Un número nuevo», un chip o un fijo que no usa WhatsApp, al que le llega un código por SMS o llamada. Con el celular, en «Lo que cambia en tu celular» ves que sigues usando tu app con el mismo número, que lo que escribas ahí también se ve en la Bandeja y que tus chats de antes se quedan en tu celular. Si tu número está en el WhatsApp normal, pásalo antes a WhatsApp Business.",
-          "Toca «Conectar con Facebook»: se abre la ventana de Meta encima de gestorIA. Entras con tu Facebook, eliges tu negocio y el número de tu tienda, y Meta te guía con lo que sigue. Si cierras la ventana sin querer, «Abrir la ventana otra vez». Al terminar, la página pasa sola a «Conectado» y dice cómo probarlo: escríbele a tu número desde otro celular. gestorIA nunca ve tu contraseña.",
+          "Toca «Conectar WhatsApp»: se abre una ventana de Facebook, porque WhatsApp es de Meta. Entras con tu cuenta, eliges tu negocio y el número de tu tienda, y Meta te guía con lo que sigue. Si cierras la ventana sin querer, «Abrir la ventana otra vez». Al terminar, la página pasa sola a «Conectado» y dice cómo probarlo: escríbele a tu número desde otro celular. gestorIA nunca ve tu contraseña.",
           "Si el botón dice «Muy pronto», Meta aún no lo habilita: usa «Conectar con tu propia app de Meta», abajo.",
           "Conectado, la página dice si Sofi está encendida (se enciende para toda la tienda y responde también a tus clientas de siempre) y «Pausar Sofi» o «Encender Sofi» lo cambia ahí mismo. Pasadas las 24 horas, Meta cobra cada aviso del pedido y pide un medio de pago.",
           "Si Sofi está encendida, responde desde tu número; si no, la conversación espera a una persona. Mientras prepara su respuesta, tu clienta ve que le están escribiendo. Solo escribe dentro de las 24 horas del último mensaje de la clienta: después salen los avisos del pedido aprobados o eliges un mensaje aprobado en la Bandeja.",
@@ -2331,7 +2331,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo conecto el Instagram de mi tienda?",
         a: [
           "En Ajustes, en Integraciones, abre Instagram. No necesitas página de Facebook. Antes del botón, revisa en tu Instagram que la cuenta sea profesional (de empresa o de creador; si es personal, se cambia gratis en Configuración › Tipo de cuenta) y que esté encendido «Permitir acceso a los mensajes» (Configuración › Mensajes y respuestas a historias › Controles de mensajes › Herramientas conectadas). Si falta, Instagram conecta pero no manda los mensajes.",
-          "Toca «Conectar con Instagram», entra con tu Facebook o tu Instagram, marca solo la cuenta de Instagram de la tienda y permite lo que te pide. Vuelves a la misma página, ya conectada, con cómo probarlo: escríbele desde otra cuenta de Instagram. La conexión no vence. Si algo no se pudo, la página lo dice con el motivo y el siguiente paso.",
+          "Toca «Conectar Instagram», entra con tu Facebook o tu Instagram, marca solo la cuenta de Instagram de la tienda y permite lo que te pide. Vuelves a la misma página, ya conectada, con cómo probarlo: escríbele desde otra cuenta de Instagram. La conexión no vence. Si algo no se pudo, la página lo dice con el motivo y el siguiente paso.",
           "Si el botón dice «Muy pronto», Meta aún no lo habilita: usa «Conectar con tu propia app de Meta», abajo.",
           "Conectada, también ves quién la conectó y cuándo, si Sofi responde por Instagram («Pausar Sofi» o «Encender Sofi») y «Desconectar», que pide confirmación: lo que ya llegó se queda y puedes volver a conectarla. Si se cae, arriba dice qué pasó y «Volver a conectar».",
         ],
@@ -2342,7 +2342,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "messenger",
         q: "¿Cómo conecto la página de Facebook de mi tienda (Messenger)?",
         a: [
-          "En Ajustes, en Integraciones, abre Messenger. Tienes que ser administradora de la página. Toca «Conectar con Facebook», marca la página de tu tienda y acepta todo lo que te pide: si quitas un permiso, Facebook no conecta nada. ¿No tienes página? No hace falta crearla: puedes vender por WhatsApp e Instagram.",
+          "En Ajustes, en Integraciones, abre Messenger. Tienes que ser administradora de la página. Toca «Conectar Messenger», marca la página de tu tienda y acepta todo lo que te pide: si quitas un permiso, Facebook no conecta nada. ¿No tienes página? No hace falta crearla: puedes vender por WhatsApp e Instagram.",
           "Si el botón dice «Muy pronto», Meta aún no lo habilita: usa «Conectar con tu propia app de Meta», abajo.",
           "Al volver, eliges «¿Cuál es la página de tu tienda?»: una tienda tiene una sola página. Una página que ya está en otra tienda se ve pero no se puede elegir. Si la página tiene un Instagram unido y aún no conectaste el tuyo, viene marcado «Conectar también» con «Recomendado» y puedes desmarcarlo. Toca «Conectar esta página».",
           "Conectada, en «Lo que dejaste hacer a gestorIA» ves qué permisos tiene: recibir mensajes, publicar tus promociones («Permitir publicar» lo pide aparte, y si dices que no, los mensajes siguen igual) y anunciar, donde eliges la cuenta de anuncios de una lista. «Cambiar de página» vuelve a abrir Facebook y «Desconectar» pide confirmación.",

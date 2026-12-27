@@ -121,19 +121,19 @@ export interface WhatsAppDeps {
   /** Su id, su clave secreta (firma los avisos) y la versión del Graph (`v25.0`). Null: apagado. */
   app: { appId: string; appSecret: string; graphVersion: string } | null
   /**
-   * La configuración de «Conectar con Facebook» de la aplicación (`GESTORIA_META_CONFIG_ID`): la
+   * La configuración de «Conectar WhatsApp» de la aplicación (`GESTORIA_META_CONFIG_ID`): la
    * ventana de Meta del registro insertado. Sin ella, el botón no se ofrece.
    */
   signupConfigId?: string | null
   /**
    * La app de Instagram del caso de uso de Instagram de la app de gestorIA (Instagram Login):
    * su id y su clave secreta, distintos de los de Facebook. Firma los avisos de esas cuentas.
-   * Sin ella, «Conectar con Instagram» no se ofrece.
+   * Sin ella, «Conectar Instagram» no se ofrece.
    */
   instagramApp?: { appId: string; appSecret: string } | null
   /**
    * La configuración del inicio de sesión unificado de Instagram (Facebook Login for Business con la
-   * cuenta de Instagram como activo). Con ella, «Conectar con Instagram» va por la app de gestorIA,
+   * cuenta de Instagram como activo). Con ella, «Conectar Instagram» va por la app de gestorIA,
    * sin página y sin la app de Instagram.
    */
   instagramConfigId?: string | null
@@ -329,7 +329,7 @@ export const whatsappConnectInput = z.object({
  */
 export const DEMO_STORE = "6a1d6b52-6f73-4a5c-9b3a-5c0a1d0e2401"
 
-/** La ventana de Meta de «Conectar con Facebook», si gestorIA la tiene configurada. */
+/** La ventana de Meta de «Conectar WhatsApp», si gestorIA la tiene configurada. */
 export function facebookSignupOf(deps: WhatsAppDeps) {
   return deps.app && deps.signupConfigId && deps.secretsKey
     ? { appId: deps.app.appId, configId: deps.signupConfigId, graphVersion: deps.app.graphVersion }
@@ -344,7 +344,7 @@ export function inReview(deps: WhatsAppDeps, channel: "whatsapp" | "instagram" |
 /**
  * Pegar los datos del número queda solo para una tienda demo (el número de prueba de Meta,
  * decisiones 2 y 18): la de la semilla y las que arma la administración (`store_demo_build`), y
- * para cuando gestorIA todavía no tiene «Conectar con Facebook» (desarrollo y pruebas).
+ * para cuando gestorIA todavía no tiene «Conectar WhatsApp» (desarrollo y pruebas).
  */
 export async function pasteAllowed(ownerDb: Db, storeId: string, deps: WhatsAppDeps) {
   if (!facebookSignupOf(deps)) return true
@@ -532,7 +532,7 @@ export async function connectWhatsApp(
     throw new StoreError(
       403,
       "USE_FACEBOOK",
-      "Conecta tu WhatsApp con «Conectar con Facebook» o con tu propia app de Meta.",
+      "Toca «Conectar WhatsApp» o conéctalo con tu propia app de Meta.",
     )
   if (pilot && !pilot.verifiedAt)
     throw new StoreError(
@@ -672,7 +672,7 @@ const signupError = (code: string, message: string, status: 400 | 409 | 502 = 40
 const NOTHING = "No se conectó nada: vuelve a intentarlo."
 
 /**
- * «Conectar con Facebook» (registro insertado de Meta, decisión 2): la tienda conecta su número
+ * «Conectar WhatsApp» (registro insertado de Meta, decisión 2): la tienda conecta su número
  * en la ventana de Meta y conserva su app WhatsApp Business (decisión 3). Aquí se canjea lo que
  * devolvió la ventana por la clave de la cuenta, se lee el número, se suscribe la aplicación de
  * gestorIA a sus avisos y se guarda, igual que al pegar los datos. Los chats de antes no se traen
