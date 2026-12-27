@@ -77,8 +77,8 @@ export function readSessionEvent(raw: unknown): SessionEvent | null {
 /** Dónde dejó la ventana, en palabras; solo de los pasos que Meta documenta. */
 export function stepWords(step: string | null): string {
   return step === "PHONE_NUMBER_SETUP"
-    ? "Saliste de la ventana de Meta cuando elegías tu número."
-    : "Saliste de la ventana de Meta antes de terminar."
+    ? "Saliste de la ventana de Facebook cuando elegías tu número."
+    : "Saliste de la ventana de Facebook antes de terminar."
 }
 
 /** Por qué se cayó, en palabras de la tienda (`store_whatsapp.lost_reason`). */

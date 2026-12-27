@@ -164,7 +164,7 @@ describe("Embedded Signup v5", () => {
     })
     expect(event).toEqual({ kind: "cancelled", step: "PHONE_NUMBER_SETUP" })
     expect(stepWords("PHONE_NUMBER_SETUP")).toBe(
-      "Saliste de la ventana de Meta cuando elegías tu número.",
+      "Saliste de la ventana de Facebook cuando elegías tu número.",
     )
     expect(stepWords(null)).toContain("antes de terminar")
   })
