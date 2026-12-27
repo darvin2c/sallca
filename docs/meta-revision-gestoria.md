@@ -87,8 +87,9 @@ Profile Access»: gestorIA no le pide a Meta el nombre ni la foto de quien escri
   aunque sigan en `GESTORIA_META_IN_REVIEW`; las demás tiendas los ven con «Muy pronto». Al
   aprobarse, se quitan las dos.
 - Una página de Facebook y un Instagram profesional de prueba, nunca los de una tienda real.
-- Sin la aprobación solo llegan los mensajes de cuentas con rol en la app: quien escribe en el
-  video acepta antes su invitación de «Evaluador» o de «Evaluador de Instagram».
+- Quien escribe en el video acepta antes su invitación de «Evaluador» o de «Evaluador de
+  Instagram». Sin la aprobación, a un Instagram con rol en la app también le llegaron mensajes de
+  personas sin rol; en Messenger, y para responderles, no está comprobado.
 
 ### Texto por permiso
 
@@ -172,8 +173,15 @@ Profile Access»: gestorIA no le pide a Meta el nombre ni la foto de quien escri
 
 ### Videos (uno por botón, 1 a 2 minutos)
 
-Se graba la pantalla entera, con subtítulos en inglés, porque la ventana de Facebook se abre aparte
-y se tienen que ver los permisos que pide.
+Se graba la pantalla entera, sin cortes, porque la ventana de Facebook se abre aparte y se tienen
+que ver los permisos que pide. Meta rechaza el video en el que no se ve cada una de estas cosas:
+
+- El inicio de sesión de Facebook completo, y la página o la cuenta elegida, con su nombre.
+- La respuesta escrita y enviada desde gestorIA, y ese mismo mensaje llegando a Messenger o a
+  Instagram, con las dos ventanas a la vista.
+- Para `pages_manage_metadata`: el momento en que gestorIA se suscribe a los avisos de la página
+  («Conectar esta página») y un mensaje que entra después, de esa misma página.
+- Subtítulos en inglés que digan qué hace cada botón, porque la app está en español.
 
 1. **Messenger** (los cuatro permisos `pages_*`): Ajustes › Integraciones › Messenger › «Conectar
    Messenger» → la ventana de Facebook con sus permisos → de vuelta, elegir la página, desmarcar
