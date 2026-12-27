@@ -647,6 +647,11 @@ function ConnectedSocial({
           storeId={storeId}
           channel={channel}
           line={line}
+          // Los anuncios salen por la página: van en Messenger o, si no está, en su Instagram.
+          showAds={
+            channel === "messenger" ||
+            (line.via === "facebook" && !lines.some((item) => item.channel === "messenger"))
+          }
           canEdit={canEdit}
           publishOn={publishOn}
           busy={busy}
@@ -676,11 +681,12 @@ function ConnectedSocial({
   )
 }
 
-/** Lo que dejó hacer a gestorIA en Meta: mensajes, publicar y (Messenger) anunciar. */
+/** Lo que dejó hacer a gestorIA en Meta: mensajes, publicar y anunciar. */
 function PermissionsBox({
   storeId,
   channel,
   line,
+  showAds,
   canEdit,
   publishOn,
   busy,
@@ -689,6 +695,7 @@ function PermissionsBox({
   storeId: string
   channel: SocialChannel
   line: SocialLine
+  showAds: boolean
   canEdit: boolean
   /** Se puede pedir el permiso de publicar: por el login de Messenger con su configuración. */
   publishOn: boolean
@@ -742,7 +749,7 @@ function PermissionsBox({
             ) : undefined
           }
         />
-        {channel === "messenger" ? (
+        {showAds ? (
           <PermissionRow
             title="Anunciar y ver cuánto gastas"
             detail={
@@ -774,7 +781,16 @@ function PermissionsBox({
             Revisar permisos
           </Button>
           <p className="mt-1 text-muted-foreground">
-            Con tu app, los permisos los das en Meta. Si los cambiaste, revísalos aquí.
+            Con tu app, los permisos van en la clave. Para dar uno que falta, genera otra clave en
+            Meta y{" "}
+            <Link
+              className="text-primary underline"
+              to={`/s/$id/settings/integrations/${channel}/own-app`}
+              params={{ id: storeId }}
+            >
+              pégala en la guía
+            </Link>
+            .
           </p>
         </div>
       ) : null}
@@ -1143,33 +1159,34 @@ const whatsappShape = z.object({
   phoneNumberId: z.string().trim().regex(/^\d+$/, "Solo números."),
   wabaId: z.string().trim().regex(/^\d+$/, "Solo números."),
   accessToken: z.string().trim().min(20, "Pega la clave que no vence."),
+  pageId: z.string(),
 })
 
 const pageShape = z.object({
   phoneNumberId: z.string(),
   wabaId: z.string(),
-  accessToken: z.string().trim().min(20, "Pega la clave de la página."),
+  accessToken: z.string().trim().min(20, "Pega tu clave."),
+  pageId: z.string(),
 })
 
 const OPEN_META = "https://developers.facebook.com/apps/"
 
-const HOW_TO: Record<MetaChannel, { webhook: string; step4: string }> = {
+const HOW_TO: Record<MetaChannel, { webhook: string; permissions: string }> = {
   whatsapp: {
     webhook:
       "En tu app: WhatsApp › Configuración › Webhook › Editar. Pega los dos, toca «Verificar y guardar» y activa «messages».",
-    step4: "",
+    permissions: "",
   },
   messenger: {
     webhook:
       "En tu app: Messenger › Configuración › Webhooks › Agregar. Pega los dos, toca «Verificar y guardar» y suscribe tu página a «messages».",
-    step4:
-      "Es la clave de tu página, de las que no vencen: en Configuración del negocio › Usuarios del sistema, con tu página asignada. Genera la clave, elige tu app y «Nunca».",
+    permissions: "pages_show_list, pages_read_engagement, pages_manage_metadata y pages_messaging",
   },
   instagram: {
     webhook:
       "En tu app: Instagram › Configuración › Webhooks › Agregar. Pega los dos, toca «Verificar y guardar» y activa «messages».",
-    step4:
-      "Con tu propia app, Instagram usa la página unida a tu Instagram. Pega la clave de esa página, de las que no vencen: Configuración del negocio › Usuarios del sistema, con tu página asignada. Genera la clave, elige tu app y «Nunca».",
+    permissions:
+      "pages_show_list, pages_read_engagement, pages_manage_metadata, instagram_basic e instagram_manage_messages",
   },
 }
 
@@ -1239,7 +1256,11 @@ export function OwnAppPage({ channel }: { channel: MetaChannel }) {
       </PageNotice>
       <StoreHeader
         title="Con tu propia app de Meta"
-        subtitle={`${name}: tu app, tu cuenta y tus claves. gestorIA solo recibe y responde los mensajes.`}
+        subtitle={
+          channel === "whatsapp"
+            ? `${name}: tu app, tu cuenta y tus claves. gestorIA solo recibe y responde los mensajes.`
+            : `${name}: tu app, tu cuenta y tus claves. gestorIA recibe y responde los mensajes y, si le das el permiso, publica y anuncia.`
+        }
       />
       {!canEdit ? (
         <p className="text-sm text-muted-foreground">Lo conecta el Dueño o un Administrador.</p>
@@ -1272,10 +1293,13 @@ export function OwnAppPage({ channel }: { channel: MetaChannel }) {
               .
             </p>
             {channel !== "whatsapp" ? (
-              <p className="rounded-lg bg-muted px-3 py-2">
-                Tu app tiene que estar <b>publicada</b>: mientras está «en desarrollo», solo llegan
-                los mensajes de personas con un rol en tu app.
-              </p>
+              <>
+                <p>Si también vas a anunciar desde gestorIA, agrega la API de marketing.</p>
+                <p className="rounded-lg bg-muted px-3 py-2">
+                  Tu app tiene que estar <b>publicada</b>: mientras está «en desarrollo», solo
+                  llegan los mensajes de personas con un rol en tu app.
+                </p>
+              </>
             ) : null}
             <Where>
               Entra en developers.facebook.com › Mis apps › Crear app. Meta puede cambiar los
@@ -1331,7 +1355,7 @@ export function OwnAppPage({ channel }: { channel: MetaChannel }) {
                 <CopyRow label="Código de verificación" value={data.verifyToken} />
                 <p role="status" className="text-muted-foreground">
                   {data.state === "verified"
-                    ? "Meta confirmó la dirección."
+                    ? `Meta confirmó la dirección. Cada chat la lleva aparte: revisa que también esté en ${name}, con «messages» activo.`
                     : "Esperando que Meta confirme la dirección. Esta parte cambia sola cuando toques «Verificar y guardar» en Meta."}
                 </p>
               </>
@@ -1346,7 +1370,7 @@ export function OwnAppPage({ channel }: { channel: MetaChannel }) {
             title={
               channel === "whatsapp"
                 ? "Pega los datos de tu número y conecta"
-                : "Pega la clave de la página y conecta"
+                : "Pega tu clave y conecta"
             }
             action={
               <Button className="min-h-11" onClick={() => setEditing("channel")}>
@@ -1368,9 +1392,33 @@ export function OwnAppPage({ channel }: { channel: MetaChannel }) {
               </>
             ) : (
               <>
-                <Where>{HOW_TO[channel].step4}</Where>
+                <p>
+                  {channel === "instagram"
+                    ? "Es la clave de un usuario del sistema que tenga asignada la página unida a tu Instagram. Al generarla, marca:"
+                    : "Es la clave de un usuario del sistema que tenga asignada tu página. Al generarla, marca:"}
+                </p>
+                <ul className="flex flex-col gap-2">
+                  <li>
+                    <b>Para los mensajes:</b>{" "}
+                    <span className="break-words">{HOW_TO[channel].permissions}</span>.
+                  </li>
+                  <li>
+                    <b>Para publicar, anunciar y ver cómo va, si quieres:</b>{" "}
+                    <span className="break-words">
+                      {channel === "instagram"
+                        ? "instagram_content_publish, instagram_manage_insights"
+                        : "pages_manage_posts, read_insights"}
+                      , ads_management y ads_read
+                    </span>
+                    . Asígnale también tu cuenta de anuncios.
+                  </li>
+                </ul>
+                <Where>
+                  Configuración del negocio › Usuarios del sistema › Asignar activos, y después
+                  Generar clave: elige tu app y «Nunca».
+                </Where>
                 <p className="text-muted-foreground">
-                  Si la clave vence, gestorIA lo dice antes de guardar.
+                  Si a la clave le falta algo o vence, gestorIA lo dice antes de guardar.
                 </p>
               </>
             )}
@@ -1573,6 +1621,13 @@ function AppDrawer({
 }
 
 /** El último paso: los datos del número (WhatsApp) o la clave de la página (Messenger e Instagram). */
+/** Una página que ve la clave pegada, para elegir cuál es la de la tienda. */
+interface KeyPage {
+  id: string
+  name: string
+  takenByOtherStore: boolean
+}
+
 function ChannelKeysDrawer({
   storeId,
   channel,
@@ -1586,18 +1641,32 @@ function ChannelKeysDrawer({
 }) {
   const queryClient = useQueryClient()
   const whatsapp = channel === "whatsapp"
+  // La clave ve varias páginas: se elige aquí mismo, sin volver a pegarla.
+  const [pages, setPages] = useState<KeyPage[]>([])
   const save = useMutation({
     mutationFn: (body: Record<string, string>) =>
-      api(whatsapp ? `/api/stores/${storeId}/whatsapp` : BASE(storeId, channel), {
-        method: "POST",
-        body,
-      }),
+      api<{ connected?: boolean; pages?: KeyPage[] }>(
+        whatsapp ? `/api/stores/${storeId}/whatsapp` : BASE(storeId, channel),
+        { method: "POST", body },
+      ),
   })
   const form = useAppForm({
-    defaultValues: { phoneNumberId: "", wabaId: "", accessToken: "" },
-    validators: { onSubmit: whatsapp ? whatsappShape : pageShape },
-    onSubmit: async ({ value }) => {
-      await save.mutateAsync(whatsapp ? value : { accessToken: value.accessToken })
+    defaultValues: { phoneNumberId: "", wabaId: "", accessToken: "", pageId: "" },
+    validators: {
+      onSubmit: whatsapp
+        ? whatsappShape
+        : pages.length > 0
+          ? pageShape.extend({ pageId: z.string().min(1, "Elige la página de tu tienda.") })
+          : pageShape,
+    },
+    onSubmit: async ({ value: { pageId, ...value } }) => {
+      const done = await save.mutateAsync(
+        whatsapp ? value : { accessToken: value.accessToken, ...(pageId && { pageId }) },
+      )
+      if (done.pages) {
+        setPages(done.pages)
+        return
+      }
       await queryClient.invalidateQueries({
         queryKey: whatsapp ? WHATSAPP_KEY(storeId) : SOCIAL_KEY(storeId),
       })
@@ -1611,10 +1680,16 @@ function ChannelKeysDrawer({
       className="[&_input]:min-h-11 [&_button]:min-h-11 [&_button]:min-w-11"
       {...surface}
       open
-      title={whatsapp ? "Los datos de tu número" : "La clave de tu página"}
+      title={whatsapp ? "Los datos de tu número" : "Tu clave de Meta"}
       description="Se revisa todo con Meta antes de guardar; la clave se guarda cifrada y no se vuelve a mostrar."
       onClose={onClose}
-      submitLabel={save.isPending ? "Revisando con Meta…" : "Comprobar y conectar"}
+      submitLabel={
+        save.isPending
+          ? "Revisando con Meta…"
+          : pages.length > 0
+            ? "Conectar esta página"
+            : "Comprobar y conectar"
+      }
     >
       <FieldGroup className="gap-5">
         {whatsapp ? (
@@ -1641,10 +1716,20 @@ function ChannelKeysDrawer({
             </form.AppField>
           </>
         ) : null}
-        <form.AppField name="accessToken">
+        <form.AppField
+          name="accessToken"
+          listeners={{
+            // Otra clave ve otras páginas: la elección empieza de nuevo.
+            onChange: () => {
+              if (pages.length === 0) return
+              setPages([])
+              form.setFieldValue("pageId", "")
+            },
+          }}
+        >
           {(field) => (
             <field.TextField
-              label={whatsapp ? "Clave que no vence" : "Clave de la página que no vence"}
+              label="Clave que no vence"
               type="password"
               autoComplete="new-password"
               spellCheck={false}
@@ -1653,6 +1738,22 @@ function ChannelKeysDrawer({
             />
           )}
         </form.AppField>
+        {pages.length > 0 ? (
+          <form.AppField name="pageId">
+            {(field) => (
+              <field.SelectField
+                label="¿Cuál es la página de tu tienda?"
+                options={pages.map((page) => ({
+                  value: page.id,
+                  label: page.takenByOtherStore
+                    ? `${page.name} · ya está en otra tienda`
+                    : page.name,
+                  disabled: page.takenByOtherStore,
+                }))}
+              />
+            )}
+          </form.AppField>
+        ) : null}
       </FieldGroup>
     </FormDrawer>
   )

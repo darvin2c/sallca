@@ -951,7 +951,10 @@ describe("con la app propia de la tienda", () => {
           adAccountId: "act_77",
         })
         expect(chosen.status, JSON.stringify(chosen.json)).toBe(200)
-        expect((await linesOf())[0]!.permissions).toMatchObject({ ads: true, adAccountId: "act_77" })
+        expect((await linesOf())[0]!.permissions).toMatchObject({
+          ads: true,
+          adAccountId: "act_77",
+        })
       },
     )
   })

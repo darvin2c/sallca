@@ -713,7 +713,7 @@ export const HELP_SCREENS = {
     path: "/settings/integrations/instagram/own-app",
     opens: "settings",
     purpose:
-      "La guía de cuatro pasos para conectar Instagram con tu propia app de Meta: crear la app, pegar su identificador y su clave secreta, copiar la dirección de avisos y el código de verificación, y pegar la clave de la página.",
+      "La guía de cuatro pasos para conectar Instagram con tu propia app de Meta: crear la app, pegar su identificador y su clave secreta, copiar la dirección de avisos y el código de verificación, y pegar tu clave. La misma clave sirve para publicar y anunciar.",
     terms: [
       "Instagram",
       "propia app de Meta",
@@ -731,7 +731,7 @@ export const HELP_SCREENS = {
     path: "/settings/integrations/messenger/own-app",
     opens: "settings",
     purpose:
-      "La guía de cuatro pasos para conectar Messenger con tu propia app de Meta: crear la app, pegar su identificador y su clave secreta, copiar la dirección de avisos y el código de verificación, y pegar la clave de la página.",
+      "La guía de cuatro pasos para conectar Messenger con tu propia app de Meta: crear la app, pegar su identificador y su clave secreta, copiar la dirección de avisos y el código de verificación, y pegar tu clave. La misma clave sirve para publicar y anunciar.",
     terms: [
       "Messenger",
       "página de Facebook",
@@ -2374,7 +2374,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "app-propia-instagram",
         q: "¿Qué es conectar Instagram con mi propia app de Meta?",
         a: [
-          "Es otro camino para conectar Instagram, aparte del botón: usas tu propia app de Meta, tu cuenta y tus claves, y gestorIA solo recibe y responde los mensajes. Sirve si ya tienes tu app o no puedes esperar a que el botón esté listo. Se llega desde la página de Instagram, abajo, con «Conectar con tu propia app de Meta».",
+          "Es otro camino para conectar Instagram, aparte del botón: usas tu propia app de Meta, tu cuenta y tus claves. gestorIA recibe y responde los mensajes y, si le das el permiso, publica tus promociones y maneja sus anuncios. Sirve si ya tienes tu app o no puedes esperar a que el botón esté listo. Se llega desde la página de Instagram, abajo, con «Conectar con tu propia app de Meta».",
           "Si es tu primera vez en Meta para desarrolladores, Soporte te ayuda a armarla, paso a paso: «Pedir ayuda a Soporte» abre un correo. El dueño o un administrador lo hace. Para que lleguen los mensajes de tus clientas, tu app tiene que estar publicada: mientras está en desarrollo, solo llegan los de personas con un rol en tu app.",
         ],
         needs: "settings",
@@ -2384,17 +2384,28 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "app-propia-instagram-pasos",
         q: "¿Cuáles son los pasos para conectar Instagram con mi app?",
         a: [
-          "Son cuatro, en orden, y cada uno dice «¿Dónde lo encuentro?». 1. Creas tu app en Meta. 2. Pegas el identificador y la clave secreta de tu app (32 letras y números). 3. Copias la dirección de avisos y el código de verificación en tu app y tocas «Verificar y guardar» en Meta: la página se pone al día sola. 4. Pegas la clave de la página unida a tu Instagram, de las que no vencen: con tu propia app, Instagram usa esa página.",
+          "Son cuatro, en orden, y cada uno dice «¿Dónde lo encuentro?». 1. Creas tu app en Meta. 2. Pegas el identificador y la clave secreta de tu app (32 letras y números). 3. Copias la dirección de avisos y el código de verificación en tu app y tocas «Verificar y guardar» en Meta: la página se pone al día sola. 4. Pegas la clave de un usuario del sistema, de las que no vencen, que tenga asignada la página unida a tu Instagram. La guía dice qué permisos marcar. Si la clave ve varias páginas, eliges cuál es la de tu tienda.",
           "Si la clave vence, gestorIA lo dice antes de guardar, con la fecha: genera otra con «Nunca». Un paso guardado queda en verde, y el paso 3 confirma con Meta. «Volver al botón» te devuelve a la página de Instagram.",
         ],
         needs: "settings",
         screen: "ownAppInstagram",
       },
       {
+        id: "app-propia-anuncios",
+        q: "¿Puedo manejar mis anuncios de Meta con mi propia app?",
+        a: [
+          "Sí, con la misma clave de Messenger o de Instagram. En Meta, agrega la API de marketing a tu app, asigna tu cuenta de anuncios al usuario del sistema y, al generar la clave, marca los permisos de publicar y de anunciar que dice la guía.",
+          "Ya conectada, entra a Messenger en Integraciones (o a Instagram, si no conectaste Messenger) y, en «Lo que dejaste hacer a gestorIA», toca «Elegir cuenta de anuncios». Desde ahí creas los anuncios en Anuncios. Si tu clave no tenía el permiso, genera otra y pégala en la guía.",
+          "Meta limita cuántas consultas puede hacer tu app sobre tus anuncios. Si un anuncio no responde, espera un rato y vuelve a intentarlo.",
+        ],
+        needs: "settings",
+        screen: "ownAppMessenger",
+      },
+      {
         id: "app-propia-messenger",
         q: "¿Qué es conectar Messenger con mi propia app de Meta?",
         a: [
-          "Es otro camino para conectar Messenger, aparte del botón: usas tu propia app de Meta, tu cuenta y tus claves, y gestorIA solo recibe y responde los mensajes. Sirve si ya tienes tu app o no puedes esperar a que el botón esté listo. Se llega desde la página de Messenger, abajo, con «Conectar con tu propia app de Meta».",
+          "Es otro camino para conectar Messenger, aparte del botón: usas tu propia app de Meta, tu cuenta y tus claves. gestorIA recibe y responde los mensajes y, si le das el permiso, publica tus promociones y maneja sus anuncios. Sirve si ya tienes tu app o no puedes esperar a que el botón esté listo. Se llega desde la página de Messenger, abajo, con «Conectar con tu propia app de Meta».",
           "Si es tu primera vez en Meta para desarrolladores, Soporte te ayuda a armarla, paso a paso: «Pedir ayuda a Soporte» abre un correo. El dueño o un administrador lo hace. Para que lleguen los mensajes de tus clientas, tu app tiene que estar publicada: mientras está en desarrollo, solo llegan los de personas con un rol en tu app.",
         ],
         needs: "settings",
@@ -2404,7 +2415,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "app-propia-messenger-pasos",
         q: "¿Cuáles son los pasos para conectar Messenger con mi app?",
         a: [
-          "Son cuatro, en orden, y cada uno dice «¿Dónde lo encuentro?». 1. Creas tu app en Meta. 2. Pegas el identificador y la clave secreta de tu app (32 letras y números). 3. Copias la dirección de avisos y el código de verificación en tu app y tocas «Verificar y guardar» en Meta: la página se pone al día sola. 4. Pegas la clave de tu página, de las que no vencen.",
+          "Son cuatro, en orden, y cada uno dice «¿Dónde lo encuentro?». 1. Creas tu app en Meta. 2. Pegas el identificador y la clave secreta de tu app (32 letras y números). 3. Copias la dirección de avisos y el código de verificación en tu app y tocas «Verificar y guardar» en Meta: la página se pone al día sola. 4. Pegas la clave de un usuario del sistema, de las que no vencen, que tenga asignada tu página. La guía dice qué permisos marcar. Si la clave ve varias páginas, eliges cuál es la de tu tienda.",
           "Si la clave vence, gestorIA lo dice antes de guardar, con la fecha: genera otra con «Nunca». Un paso guardado queda en verde, y el paso 3 confirma con Meta. «Volver al botón» te devuelve a la página de Messenger.",
         ],
         needs: "settings",
@@ -2668,7 +2679,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "promocion-meta-apagado",
         q: "¿Por qué la promoción dice «Apagado» y no me deja publicar?",
         a: [
-          "Publicar y anunciar se encienden según los permisos que le diste a gestorIA al conectar tu página, no con un interruptor. Si tu conexión es solo para mensajes, la promoción lo dice. Entra a Integraciones, a Messenger o Instagram: en «Lo que dejaste hacer a gestorIA» ves qué permisos tiene, «Permitir publicar» lo da aparte y la cuenta de anuncios (en Messenger) se elige de una lista con «Guardar la cuenta».",
+          "Publicar y anunciar se encienden según los permisos que le diste a gestorIA al conectar tu página, no con un interruptor. Si tu conexión es solo para mensajes, la promoción lo dice. Entra a Integraciones, a Messenger o Instagram: en «Lo que dejaste hacer a gestorIA» ves qué permisos tiene, «Permitir publicar» lo da aparte y la cuenta de anuncios (en Messenger o, si no lo conectaste, en Instagram) se elige de una lista con «Guardar la cuenta».",
           "Mientras tanto, «Copiar el texto» y «Descargar la imagen» sirven siempre: publicas tú y el link de la promoción igual cuenta quién entra y compra.",
         ],
         needs: "settings",
