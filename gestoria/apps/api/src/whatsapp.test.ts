@@ -81,6 +81,10 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   return reply(url, init)
 }) as typeof fetch
 
+/** La clave de una página: solo con ella `/me` es la página. */
+const pageKey = () =>
+  json({ data: { is_valid: true, type: "PAGE", expires_at: 0, scopes: ["pages_messaging"] } })
+
 function metaAsUsual() {
   meta.clear()
   meta.set("GET /v25.0/app", () => json({ id: APP_ID }))
@@ -793,6 +797,7 @@ describe("lo que llega por WhatsApp", () => {
       const pageId = "172001"
       const igId = "172002"
       const accountId = channel === "instagram" ? igId : pageId
+      meta.set("GET /v25.0/debug_token", pageKey)
       meta.set("GET /v25.0/me", () =>
         json({ id: pageId, instagram_business_account: { id: igId } }),
       )
@@ -853,6 +858,7 @@ describe("lo que llega por WhatsApp", () => {
   it("los atajos de la Bandeja sirven por Instagram: enlace y pago salen por su canal, la ubicación no", async () => {
     const pageId = "172001"
     const igId = "172002"
+    meta.set("GET /v25.0/debug_token", pageKey)
     meta.set("GET /v25.0/me", () => json({ id: pageId, instagram_business_account: { id: igId } }))
     meta.set(`GET /v25.0/${igId}`, () => json({ id: igId, name: "Calzados", username: "calzados" }))
     meta.set(`POST /v25.0/${pageId}/subscribed_apps`, () => json({ success: true }))

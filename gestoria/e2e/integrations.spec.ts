@@ -300,3 +300,111 @@ test("cada chat se conecta con un botón que lleva su nombre; Facebook solo se a
     }
   }
 })
+
+test("con tu propia app: la guía dice qué permisos marcar, la clave deja elegir la página y la cuenta de anuncios", async ({
+  page,
+}) => {
+  await fetch(`${ACCOUNT}/__como/rosa`, { method: "POST" })
+  await page.route(/\/api\/stores\/[^/]+\/meta-app$/, (route) =>
+    route.fulfill({
+      json: {
+        state: "verified",
+        appId: "5550000011112222",
+        webhookUrl: "https://api.gestoria24.com/webhooks/meta/ejemplo",
+        verifyToken: "codigo-de-ejemplo",
+      },
+    }),
+  )
+  const sent: Record<string, string>[] = []
+  let connected: "messenger" | "instagram" | null = null
+  await page.route(/\/api\/stores\/[^/]+\/social-channels$/, (route) =>
+    route.fulfill({
+      json: {
+        buttons: { instagram: false, messenger: false, messengerPublish: false },
+        lines: connected
+          ? [
+              {
+                channel: connected,
+                name: connected === "messenger" ? "Calzados Rosa" : "@calzadosrosa",
+                accountId: "100200300",
+                via: "facebook",
+                connectedWith: "own_app",
+                connectedAt: "2026-12-20T15:00:00.000Z",
+                connectedByName: "Rosa",
+                verified: true,
+                lost: null,
+                permissions: {
+                  facebookPublish: true,
+                  instagramPublish: true,
+                  facebookInsights: true,
+                  instagramInsights: true,
+                  ads: false,
+                  adAccountId: null,
+                },
+              },
+            ]
+          : [],
+      },
+    }),
+  )
+  await page.route(/\/api\/stores\/[^/]+\/social-channels\/(messenger|instagram)$/, (route) => {
+    const body = route.request().postDataJSON() as Record<string, string>
+    sent.push(body)
+    if (!body.pageId)
+      return route.fulfill({
+        json: {
+          connected: false,
+          pages: [
+            { id: "100200300", name: "Calzados Rosa", takenByOtherStore: false },
+            { id: "100200301", name: "Otra página", takenByOtherStore: true },
+          ],
+        },
+      })
+    connected = route.request().url().endsWith("instagram") ? "instagram" : "messenger"
+    return route.fulfill({ json: { connected: true } })
+  })
+  await page.route(/\/api\/stores\/[^/]+\/meta\/ad-accounts$/, (route) =>
+    route.fulfill({
+      json: [{ id: "act_42", name: "Anuncios Rosa", currency: "PEN", canAdvertise: true }],
+    }),
+  )
+  for (const [width, channel] of [
+    [1440, "messenger"],
+    [390, "instagram"],
+  ] as const) {
+    connected = null
+    sent.length = 0
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`${BASE}/integrations/${channel}/own-app`)
+    const step = page.getByRole("listitem").filter({ hasText: "Pega tu clave y conecta" })
+    for (const permission of ["pages_manage_metadata", "ads_management", "ads_read"])
+      await expect(step.getByText(permission, { exact: true })).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath(`guia-${width}.png`), fullPage: true })
+    await page.getByRole("button", { name: "Pegar la clave" }).click()
+    await expect(page.getByRole("heading", { name: "Tu clave de Meta" })).toBeVisible()
+    await page.getByLabel("Clave que no vence").fill("clave-de-ejemplo-del-usuario-del-sistema")
+    await page.getByRole("button", { name: "Comprobar y conectar" }).click()
+    await page.getByRole("button", { name: "Conectar esta página" }).click()
+    await expect(page.getByText("Elige la página de tu tienda.")).toBeVisible()
+    await expect(page.getByRole("radio", { name: /Otra página/ })).toBeDisabled()
+    await page.getByRole("radio", { name: "Calzados Rosa" }).click()
+    await page.screenshot({ path: test.info().outputPath(`clave-${width}.png`) })
+    await page.getByRole("button", { name: "Conectar esta página" }).click()
+    // Sin Messenger, la cuenta de anuncios se elige desde Instagram.
+    const allowed = page.getByTestId(`meta-permissions-${channel}`)
+    await expect(allowed).toBeVisible()
+    expect(sent.map((body) => body.pageId)).toEqual([undefined, "100200300"])
+    // Falta elegir la cuenta, no un permiso: no manda a generar otra clave.
+    await expect(allowed.getByText("Falta la cuenta")).toBeVisible()
+    await expect(allowed.getByText("Sin permiso")).toHaveCount(0)
+    await expect(allowed.getByRole("link", { name: "pégala en la guía" })).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath(`permisos-${width}.png`), fullPage: true })
+    await allowed.getByRole("button", { name: "Elegir cuenta de anuncios" }).click()
+    await page.getByRole("combobox", { name: "Cuenta de anuncios" }).click()
+    await expect(page.getByRole("option", { name: /Anuncios Rosa · PEN/ })).toBeVisible()
+    await page.keyboard.press("Escape")
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true)
+  }
+})

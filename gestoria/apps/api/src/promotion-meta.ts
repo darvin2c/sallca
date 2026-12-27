@@ -96,12 +96,13 @@ export async function featuresIn(db: Db, storeId: string) {
   return { rows, features: metaFeatures(rows), pick: pickConnections(rows) }
 }
 
-/** La clave y la página de una conexión, ya abiertas. */
+/** La página de una conexión y sus claves, ya abiertas: la de la página y la de los anuncios. */
 export function connectionOf(row: SocialRow, deps: MetaDeps) {
   if (!deps.secretsKey) throw new Failure("gestorIA no puede abrir la conexión con Meta ahora")
   const config = socialConfig(row, deps.secretsKey, row.channel)
   const connection: MetaConnection = { fetch: deps.fetch, token: config.pageAccessToken }
-  return { connection, pageId: config.pageId, instagramId: row.accountId }
+  const adsConnection: MetaConnection = { fetch: deps.fetch, token: config.adsAccessToken }
+  return { connection, adsConnection, pageId: config.pageId, instagramId: row.accountId }
 }
 
 export async function promotionOf(db: Db, storeId: string, promotionId: string) {
