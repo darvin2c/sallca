@@ -197,7 +197,7 @@ export async function createAd(
   // La moneda la dice la cuenta de anuncios (Meta): el presupuesto va en ella, sin convertir.
   let currency: string
   try {
-    const { connection } = connectionOf(context.row, deps)
+    const { adsConnection: connection } = connectionOf(context.row, deps)
     const account = (await listMetaAdAccounts(connection)).find((a) => a.id === context.adAccountId)
     if (!account?.canAdvertise)
       throw new StoreError(409, "AD_ACCOUNT", "Tu cuenta de anuncios no puede anunciar ahora")
@@ -331,14 +331,15 @@ export async function sendAd(owner: Db, deps: MetaDeps, storeId: string, adId: s
     throw new Stop("unknown", unknownWords(what))
   }
   try {
-    const { pick } = await featuresIn(owner, storeId)
+    const { pick, rows } = await featuresIn(owner, storeId)
     const row = pick.ads
+    const instagram = rows.find((r) => r.channel === "instagram")
     const [post] = ad.postId
       ? await owner.select().from(promotionPost).where(eq(promotionPost.id, ad.postId))
       : []
-    if (!row || !post?.externalId)
+    if (!row || !post?.externalId || (post.network === "instagram" && !instagram))
       throw new Stop("draft", "Anunciar ya no está disponible: revisa Integraciones.")
-    const { connection, pageId } = connectionOf(row, deps)
+    const { adsConnection: connection, pageId } = connectionOf(row, deps)
     const account = { id: ad.adAccountId, currency: ad.currency }
     const listed = (await listMetaAdAccounts(connection)).find((a) => a.id === account.id)
     if (!listed?.canAdvertise || listed.currency !== ad.currency)
@@ -404,7 +405,7 @@ export async function sendAd(owner: Db, deps: MetaDeps, storeId: string, adId: s
           `gestorIA ${ad.id.slice(0, 8)}`,
           post.network === "facebook"
             ? { pagePostId: post.externalId! }
-            : { instagramMediaId: post.externalId!, instagramUserId: row.accountId, pageId },
+            : { instagramMediaId: post.externalId!, instagramUserId: instagram!.accountId, pageId },
           `ad:${ad.id}:creative`,
           goal === "whatsapp"
             ? { kind: "whatsapp" }
@@ -482,7 +483,7 @@ export async function toggleAd(
     }
     return { ad, row: pick.ads }
   })
-  const { connection } = connectionOf(row, deps)
+  const { adsConnection: connection } = connectionOf(row, deps)
   const result = await setMetaAdStatus(
     connection,
     { id: ad.adAccountId, currency: ad.currency },
@@ -617,7 +618,7 @@ export async function adDays(
     return { ad, row: pick.ads, zone: zoneOr(shop?.timeZone) }
   })
   if (!row || !ad.campaignId) throw metaUnavailable("El balance por día")
-  const { connection } = connectionOf(row, deps)
+  const { adsConnection: connection } = connectionOf(row, deps)
   try {
     const now = nowOf(deps)
     const days = await readDailyAdInsights(

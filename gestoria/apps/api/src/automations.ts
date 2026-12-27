@@ -1107,7 +1107,7 @@ export async function runPromotionMetaRound(
     try {
       const { pick } = await featuresIn(ownerDb, ad.storeId)
       if (!pick.ads) continue
-      const { connection } = connectionOf(pick.ads, deps)
+      const { adsConnection: connection } = connectionOf(pick.ads, deps)
       const account = { id: ad.adAccountId, currency: ad.currency }
       let current = ad
       const reason = await stopReason(ownerDb, ad.storeId, promo, now)
