@@ -271,6 +271,31 @@ describe("el panel de la clienta: una lista de ítems que se abren en el mismo p
     expect(screen.getByRole("button", { name: "Editar" })).toBeTruthy()
   })
 
+  it("la venta de una cita «No vino» lo dice, salvo que haya un pago por confirmar", async () => {
+    const sale = (id: string, over: Partial<Balance>) => ({
+      id,
+      number: id,
+      step: "to_confirm",
+      noShow: true,
+      totalCents: 12000,
+      currency: "PEN",
+      balance: { ...balance, dueCents: 12000, ...over },
+      createdAt: "2026-11-01T10:00:00Z",
+    })
+    mocks.customer = customerOf({
+      purchases: 2,
+      orders: [
+        sale("CR-1", { pendingCents: 0 }),
+        sale("CR-2", { dueCents: 8000, pendingCents: 4000 }),
+      ] as unknown as CustomerDetail["orders"],
+    })
+    renderPanel([])
+    await screen.findByText(/clienta desde/)
+    await userEvent.click(screen.getByRole("button", { name: /Todas sus compras/ }))
+    expect(screen.getByText("CR-1").closest("li")?.textContent).toContain("No vino")
+    expect(screen.getByText("CR-2").closest("li")?.textContent).toContain("Pago por confirmar")
+  })
+
   it("al cambiar de chat el panel vuelve a la lista", async () => {
     mocks.customer = customerOf()
     const { again } = renderPanel([])
