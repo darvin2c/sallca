@@ -61,13 +61,14 @@ type Json = Record<string, any>
 
 type Reply = (url: URL, init: RequestInit) => Response | Promise<Response>
 const meta = new Map<string, Reply>()
-const asked: { method: string; url: URL; body: string | null }[] = []
+const asked: { method: string; url: URL; body: string | null; key: string }[] = []
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url)
   const method = init.method ?? "GET"
-  asked.push({ method, url, body: typeof init.body === "string" ? init.body : null })
+  const key = new Headers(init.headers).get("authorization")?.replace("Bearer ", "") ?? ""
+  asked.push({ method, url, body: typeof init.body === "string" ? init.body : null, key })
   const reply = meta.get(`${method} ${url.host}${url.pathname}`)
   if (!reply) throw new Error(`Meta simulado no sabe ${method} ${url.host}${url.pathname}`)
   return reply(url, init)
@@ -811,6 +812,148 @@ describe("con la app propia de la tienda", () => {
     expect(sent.json.error.code).toBe("TOKEN_EXPIRES")
     expect(sent.json.error.message).toContain("vence el 2 de febrero")
     expect(sent.json.error.fields.expiresAt).toBe(new Date(at * 1000).toISOString())
+  })
+
+  describe("con la clave de un usuario del sistema, la que pide la guía", () => {
+    const SYSTEM = `EAAsistema${"s".repeat(40)}`
+    const OWN_PAGE = "104000000000011"
+    const OWN_PAGE_TWO = "104000000000012"
+    const OWN_IG = "17841400000000111"
+    const OWN_KEY = `EAApropia${"k".repeat(40)}`
+    const MESSAGES = [
+      "pages_messaging",
+      "pages_manage_metadata",
+      "instagram_basic",
+      "instagram_manage_messages",
+    ]
+    const ownPage = {
+      id: OWN_PAGE,
+      name: "Página propia",
+      access_token: OWN_KEY,
+      instagram_business_account: { id: OWN_IG, username: "propia.tienda" },
+    }
+    const keyOf = (init: RequestInit) =>
+      new Headers(init.headers).get("authorization")?.replace("Bearer ", "")
+    const denied = () =>
+      json({ error: { code: 100, message: "(#100) Tried accessing nonexisting field" } }, 400)
+
+    /** Como Meta: `/me` es el usuario del sistema, y cada dirección solo acepta su clave. */
+    function systemMeta(scopes: string[], pages: unknown[] = [ownPage]) {
+      meta.set(`GET ${FB}/v25.0/app`, () => json({ id: "5550000011112222" }))
+      meta.set(`GET ${FB}/v25.0/debug_token`, () =>
+        json({ data: { is_valid: true, type: "SYSTEM_USER", expires_at: 0, scopes } }),
+      )
+      meta.set(`GET ${FB}/v25.0/me`, denied)
+      meta.set(`GET ${FB}/v25.0/me/accounts`, (_url, init) =>
+        keyOf(init) === SYSTEM ? json({ data: pages }) : denied(),
+      )
+      meta.set(`GET ${FB}/v25.0/me/adaccounts`, (_url, init) =>
+        keyOf(init) === SYSTEM
+          ? json({
+              data: [
+                {
+                  id: "act_77",
+                  name: "Anuncios propios",
+                  currency: "PEN",
+                  account_status: 1,
+                  user_tasks: ["ADVERTISE"],
+                },
+              ],
+            })
+          : denied(),
+      )
+      const page = (body: unknown) => (_url: URL, init: RequestInit) =>
+        keyOf(init) === OWN_KEY ? json(body) : denied()
+      meta.set(`GET ${FB}/v25.0/${OWN_PAGE}`, page({ id: OWN_PAGE, name: "Página propia" }))
+      meta.set(
+        `GET ${FB}/v25.0/${OWN_IG}`,
+        page({ id: OWN_IG, name: "Propia", username: "propia.tienda" }),
+      )
+      meta.set(`POST ${FB}/v25.0/${OWN_PAGE}/subscribed_apps`, page({ success: true }))
+    }
+    const paste = (channel: "instagram" | "messenger", more: Json = {}) =>
+      call("rosa", "POST", `${keys}/social-channels/${channel}`, { accessToken: SYSTEM, ...more })
+    const linesOf = async () =>
+      (await call("rosa", "GET", `${keys}/social-channels`)).json.lines as Json[]
+
+    beforeEach(async () => {
+      await db.ownerDb.delete(socialConnection).where(eq(socialConnection.storeId, keysStore))
+    })
+
+    it("conecta la página que tiene asignada, y le habla con la clave de la página", async () => {
+      systemMeta(MESSAGES)
+      const before = asked.length
+      const made = await paste("messenger")
+      expect(made.json).toEqual({ connected: true })
+      const joined = asked
+        .slice(before)
+        .filter((a) => a.url.pathname === `/v25.0/${OWN_PAGE}/subscribed_apps`)
+      expect(joined.map((a) => a.key)).toEqual([OWN_KEY])
+      expect(await linesOf()).toMatchObject([
+        { channel: "messenger", accountId: OWN_PAGE, connectedWith: "own_app", verified: true },
+      ])
+    })
+
+    it("conecta el Instagram unido a esa página", async () => {
+      systemMeta(MESSAGES, [
+        { id: OWN_PAGE_TWO, name: "Sin Instagram", access_token: `${OWN_KEY}2` },
+        ownPage,
+      ])
+      expect((await paste("instagram")).json).toEqual({ connected: true })
+      expect(await linesOf()).toMatchObject([
+        { channel: "instagram", accountId: OWN_IG, connectedWith: "own_app", verified: true },
+      ])
+    })
+
+    it("con varias páginas pregunta cuál, sin mandar sus claves ni conectar ninguna", async () => {
+      systemMeta(MESSAGES, [
+        ownPage,
+        { id: PAGE, name: "La de otra tienda", access_token: PAGE_TOKEN },
+      ])
+      const which = await paste("messenger")
+      expect(which.json).toEqual({
+        connected: false,
+        pages: [
+          { id: OWN_PAGE, name: "Página propia", takenByOtherStore: false },
+          { id: PAGE, name: "La de otra tienda", takenByOtherStore: true },
+        ],
+      })
+      expect(await linesOf()).toEqual([])
+      const taken = await paste("messenger", { pageId: PAGE })
+      expect(taken.status).toBe(409)
+      expect(taken.json.error.code).toBe("TAKEN")
+      expect((await paste("messenger", { pageId: "999" })).status).toBe(404)
+      expect((await paste("messenger", { pageId: OWN_PAGE })).json).toEqual({ connected: true })
+    })
+
+    it("dice qué le falta a la clave: un permiso, o la página", async () => {
+      systemMeta(["pages_messaging"])
+      const permission = await paste("messenger")
+      expect(permission.status).toBe(400)
+      expect(permission.json.error.code).toBe("MISSING_PERMISSION")
+      expect(permission.json.error.message).toContain("pages_manage_metadata")
+      expect(permission.json.error.message).not.toContain("pages_messaging")
+      systemMeta(MESSAGES, [])
+      const page = await paste("messenger")
+      expect(page.status).toBe(400)
+      expect(page.json.error.code).toBe("NO_PAGES")
+      expect(await linesOf()).toEqual([])
+    })
+
+    it.each(["messenger", "instagram"] as const)(
+      "con %s conectado, la misma clave deja elegir la cuenta de anuncios y anunciar",
+      async (channel) => {
+        systemMeta([...MESSAGES, "ads_management", "ads_read"])
+        expect((await paste(channel)).json).toEqual({ connected: true })
+        const listed = await call("rosa", "GET", `${keys}/meta/ad-accounts`)
+        expect(listed.json).toMatchObject([{ id: "act_77", canAdvertise: true }])
+        const chosen = await call("rosa", "PUT", `${keys}/meta/ad-account`, {
+          adAccountId: "act_77",
+        })
+        expect(chosen.status, JSON.stringify(chosen.json)).toBe(200)
+        expect((await linesOf())[0]!.permissions).toMatchObject({ ads: true, adAccountId: "act_77" })
+      },
+    )
   })
 
   it("las líneas del botón no impiden crear ni quitar la app propia", async () => {
