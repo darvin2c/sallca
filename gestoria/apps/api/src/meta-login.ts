@@ -25,7 +25,7 @@ import { inStore, StoreError } from "./stores.js"
 import { uniqueViolation, type WhatsAppDeps } from "./whatsapp.js"
 
 /**
- * «Conectar con Instagram» (Instagram Login, sin página) y «Conectar con Facebook» de Messenger
+ * «Conectar Instagram» (Instagram Login, sin página) y «Conectar Messenger»
  * (Facebook Login for Business con `config_id`), por redirección como Mercado Pago. La pantalla pide
  * la ventana (`startSocialLogin`), Meta vuelve a la API (`/oauth/...`) sin sesión: la tienda y la
  * persona están guardadas con un `nonce` de un solo uso que vence en 10 minutos, y la dirección lleva
@@ -568,7 +568,7 @@ const goneError = () =>
   new StoreError(
     410,
     "EXPIRED",
-    "Pasaron más de 10 minutos o ya elegiste. Vuelve a conectar con Facebook.",
+    "Pasaron más de 10 minutos o ya elegiste. Vuelve a tocar «Conectar Messenger».",
   )
 
 /** La selección de la persona en esa tienda, vigente (sin tomarla). */

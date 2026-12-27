@@ -16,7 +16,7 @@ const RENEW_BEFORE_MS = 30 * 24 * 3_600_000
 
 /**
  * La vuelta de las claves que vencen (cada hora, un servidor a la vez): la de Instagram Login (60
- * días, se renueva con ella misma) y la de WhatsApp de «Conectar con Facebook» si Meta dijo que
+ * días, se renueva con ella misma) y la de «Conectar WhatsApp» si Meta dijo que
  * vence. Si Meta ya no acepta la de Instagram, se cayó; si la de WhatsApp no se renueva y ya
  * venció, también. Lo que Meta no contesta se reintenta en la vuelta siguiente (renovar no tiene
  * efecto para la clienta: repetirlo no duplica nada).

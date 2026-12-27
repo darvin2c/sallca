@@ -2,7 +2,7 @@ import { type Db, socialConnection } from "@gestoria/db"
 
 /**
  * La demo de Instagram y Messenger (lienzo «Conectar WhatsApp, Instagram y Messenger»): Instagram
- * conectado con «Conectar con Instagram» y Messenger caído porque Facebook pidió volver a entrar.
+ * conectado con «Conectar Instagram» y Messenger caído porque Facebook pidió volver a entrar.
  * Cuentas de ficción y sin clave: lo guardado no abre (no es un secreto cifrado) y nada sale a un
  * canal. La pantalla no le pregunta a Meta por una tienda demo. Nunca corre en producción.
  */

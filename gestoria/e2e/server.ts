@@ -205,7 +205,7 @@ const SECRETS_KEY = randomBytes(32)
 /**
  * Meta simulado para WhatsApp, solo con `E2E_DEMO=1` (la demo local de la QA): responde lo que pide
  * la pantalla de un número conectado (el número, los mensajes aprobados, el perfil y los envíos).
- * Nunca la red. «Conectar con Facebook» se ve, pero su ventana es de Meta y aquí no se abre.
+ * Nunca la red. «Conectar WhatsApp» se ve, pero su ventana es de Meta y aquí no se abre.
  */
 const fakeMeta = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url)

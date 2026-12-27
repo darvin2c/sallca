@@ -30,8 +30,8 @@ import { StoreHeader, useStoreContext } from "./stores"
 
 /**
  * Ajustes › Integraciones › WhatsApp (lienzo «Conectar WhatsApp, Instagram y Messenger»,
- * tablero 04): primero se dice qué número se conecta y después un solo botón, «Conectar con
- * Facebook»; lo demás se elige en la ventana de Meta. Con tu propia app de Meta es otro camino
+ * tablero 04): primero se dice qué número se conecta y después un solo botón, «Conectar
+ * WhatsApp»; lo demás se elige en la ventana de Meta. Con tu propia app de Meta es otro camino
  * (`OwnAppPage`). La clave se guarda cifrada y no vuelve. Lo cambia quien tiene `settings` (Dueño y
  * Administrador).
  */
@@ -39,7 +39,7 @@ import { StoreHeader, useStoreContext } from "./stores"
 export interface WhatsAppStatus {
   revoked?: boolean
   available: boolean
-  /** La ventana de Meta de «Conectar con Facebook»; null si gestorIA aún no la tiene. */
+  /** La ventana de Meta de «Conectar WhatsApp»; null si gestorIA aún no la tiene. */
   facebook?: { appId: string; configId: string; graphVersion: string } | null
   connected: {
     displayNumber: string
@@ -168,7 +168,7 @@ function NotConnected({
   const [number, setNumber] = useState<SignupNumber>(wasNew ? "new" : "phone_app")
   const ownApp = status.connected?.connectedWith === "keys"
   const reconnect = Boolean(lost)
-  const label = reconnect ? "Volver a conectar" : "Conectar con Facebook"
+  const label = reconnect ? "Volver a conectar" : "Conectar WhatsApp"
   return (
     <div className="flex flex-col gap-4 text-sm">
       {lost ? (
@@ -435,7 +435,7 @@ function SubLine({
   )
 }
 
-/* ----------------------------------------------------------- «Conectar con Facebook» */
+/* ----------------------------------------------------------- «Conectar WhatsApp» */
 
 const SDK_URL = "https://connect.facebook.net/en_US/sdk.js"
 const SDK_SCRIPT_ID = "gestoria-facebook-sdk"
@@ -498,7 +498,7 @@ const NOTHING = "No se conectó nada."
 const AGAIN = "Puedes volver a intentarlo cuando quieras."
 
 /**
- * «Conectar con Facebook» (registro insertado de Meta, v5). Con `phone_app` la ventana conserva la
+ * «Conectar WhatsApp» (registro insertado de Meta, v5). Con `phone_app` la ventana conserva la
  * app WhatsApp Business del celular (coexistencia); con `new` es el registro normal de un número
  * nuevo (`signupExtras`). La ventana es de Meta: gestorIA nunca ve la contraseña ni escribe la
  * ruta dentro de la app, porque la dice Meta. Al terminar envía lo que devolvió la ventana y la
@@ -639,15 +639,15 @@ function FacebookConnect({
           const blocked = Date.now() - openedAt < POPUP_BLOCKED_MS
           return fail(
             blocked
-              ? `${NOTHING} Si la ventana de Meta no llegó a abrirse, permite las ventanas emergentes de esta página.`
-              : `${NOTHING} Saliste de la ventana de Meta antes de terminar. ${AGAIN}`,
+              ? `${NOTHING} Si la ventana de Facebook no llegó a abrirse, permite las ventanas emergentes de esta página.`
+              : `${NOTHING} Saliste de la ventana de Facebook antes de terminar. ${AGAIN}`,
           )
         }
         session.current.code = code
         session.current.timer = window.setTimeout(() => {
           if (attempt.current !== mine) return
           fail(
-            "Meta no dijo qué número elegiste. Vuelve a intentarlo y termina la ventana de Meta.",
+            "Meta no dijo qué número elegiste. Vuelve a intentarlo y termina la ventana de Facebook.",
           )
         }, WAIT_FOR_NUMBER_MS)
         settle()
@@ -678,7 +678,7 @@ function FacebookConnect({
       .catch(() => {
         if (attempt.current !== mine) return
         fail(
-          `No pudimos abrir la ventana de Meta. Revisa tu conexión o si tu navegador bloquea facebook.com. ${AGAIN}`,
+          `No pudimos abrir la ventana de Facebook. Revisa tu conexión o si tu navegador bloquea facebook.com. ${AGAIN}`,
         )
       })
   }
@@ -688,7 +688,7 @@ function FacebookConnect({
     <div className="flex flex-col gap-3 text-sm">
       {phase === "window" ? (
         <div className="rounded-lg border px-4 py-3">
-          <p className="font-semibold">Conectando… Sigue los pasos en la ventana de Meta</p>
+          <p className="font-semibold">Conectando… Sigue los pasos en la ventana de Facebook</p>
           <ol className="mt-2 flex flex-col gap-1.5">
             <li>
               <b>1. Entra con Facebook.</b> Elige o crea tu negocio y escribe el número de tu
@@ -730,13 +730,17 @@ function FacebookConnect({
           </>
         ) : (
           <Button className="min-h-11 w-fit" variant={variant} disabled={busy} onClick={start}>
-            {phase === "ready" ? "Abrir la ventana de Meta" : problem ? "Volver a intentar" : label}
+            {phase === "ready"
+              ? "Abrir la ventana de Facebook"
+              : problem
+                ? "Volver a intentar"
+                : label}
           </Button>
         )}
       </div>
       {phase === "idle" && !problem && variant !== "outline" ? (
         <p className="text-muted-foreground">
-          Se abre la ventana de Meta encima de gestorIA. Al terminar, sigues aquí.
+          Se abrirá una ventana de Facebook, porque WhatsApp es de Meta. Al terminar, sigues aquí.
         </p>
       ) : null}
       <p
@@ -745,11 +749,11 @@ function FacebookConnect({
         className={busy || phase === "ready" ? "text-muted-foreground" : "sr-only"}
       >
         {phase === "loading"
-          ? "Abriendo la ventana de Meta…"
+          ? "Abriendo la ventana de Facebook…"
           : phase === "ready"
-            ? "La ventana de Meta está lista. Pulsa otra vez para abrirla."
+            ? "La ventana de Facebook está lista. Pulsa otra vez para abrirla."
             : phase === "window"
-              ? "Sigue en la ventana de Meta. Esta página espera a que termines."
+              ? "Sigue en la ventana de Facebook. Esta página espera a que termines."
               : phase === "saving"
                 ? "Terminando de conectar…"
                 : ""}

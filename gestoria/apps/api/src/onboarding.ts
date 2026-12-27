@@ -36,7 +36,7 @@ import { inStore, StoreError } from "./stores.js"
  *   vender, un medio con que se cobra un pedido con entrega, una forma de entrega, un chat que no se
  *   cayó y Sofi encendida. Si deja de funcionar, vuelve a faltar.
  * - Lo que no aplica a toda tienda se salta («No la uso»): vender sin Sofi o trabajar sin equipo.
- * - El paso del chat no se muestra ni cuenta mientras gestorIA no tenga «Conectar con Facebook» (la
+ * - El paso del chat no se muestra ni cuenta mientras gestorIA no tenga «Conectar WhatsApp» (la
  *   aplicación de Meta y su configuración en el servidor): una tienda no podría hacerlo sola.
  */
 
@@ -48,7 +48,7 @@ const NOT_SELLING_STEPS: readonly SetupStep[] = ["team"]
 
 /**
  * Si ya se pueden conectar los chats (lienzo «WhatsApp: lo que nos falta»): sí cuando el servidor
- * tiene «Conectar con Facebook» (`GESTORIA_META_APP_ID`, `_APP_SECRET`, `_CONFIG_ID` y la llave de
+ * tiene «Conectar WhatsApp» (`GESTORIA_META_APP_ID`, `_APP_SECRET`, `_CONFIG_ID` y la llave de
  * las credenciales); lo dice `index.ts` al arrancar. Sin eso el paso no se muestra ni cuenta.
  */
 export let CHATS_READY = false

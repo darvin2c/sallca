@@ -37,12 +37,12 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 
 ## WhatsApp conectado
 
-- Se conecta con «Conectar con Facebook» (registro insertado, `connectWhatsAppWithFacebook`) en el
+- Se conecta con «Conectar WhatsApp» (registro insertado, `connectWhatsAppWithFacebook`) en el
   modo que conserva la app WhatsApp Business del celular; pegar los datos (`connectWhatsApp`) queda
   solo para una tienda demo (`DEMO_STORE` y las de `store_demo_build`, con el número de prueba de
   Meta) y cuando el servidor no tiene `GESTORIA_META_CONFIG_ID`.
   gestorIA no escribe la ruta dentro de la app: «Meta te dice dónde tocar en tu app». No trae los
-  chats de antes. El paso «Conecta tu WhatsApp» cuenta solo con «Conectar con Facebook» en el
+  chats de antes. El paso «Conecta tu WhatsApp» cuenta solo con «Conectar WhatsApp» en el
   servidor (`configureChats`).
 - «Se cayó» es `store_whatsapp.lost_at` con su motivo: lo anota el sistema por `account_update` o
   por una clave que Meta ya no acepta; volver a conectar lo limpia. Con el número caído no sale

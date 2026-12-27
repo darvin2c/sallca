@@ -187,7 +187,7 @@ export function loginErrorWords(rawCode: string, channel: SocialChannel): string
         ? `${NOTHING} Tocaste «Cancelar» en Instagram. Puedes volver a intentarlo cuando quieras.`
         : `${NOTHING} Saliste antes de terminar. Puedes volver a intentarlo cuando quieras.`
     case "personal_account":
-      return "Tu cuenta es personal. Cámbiala a profesional en tu Instagram (es gratis y no pierdes nada) y vuelve a tocar «Conectar con Instagram»."
+      return "Tu cuenta es personal. Cámbiala a profesional en tu Instagram (es gratis y no pierdes nada) y vuelve a tocar «Conectar Instagram»."
     case "taken":
       return channel === "instagram"
         ? "Esa cuenta de Instagram ya está conectada en otra tienda de gestorIA."

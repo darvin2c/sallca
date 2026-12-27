@@ -1,5 +1,5 @@
 /**
- * Lo que la ventana de Meta de «Conectar con Facebook» le avisa a la página que la abrió, leído sin
+ * Lo que la ventana de Meta de «Conectar WhatsApp» le avisa a la página que la abrió, leído sin
  * React para poder probarlo. Es la misma lectura que usan las clínicas
  * (`apps/panel/src/lib/whatsapp-signup-events.ts`), copiada porque gestorIA no importa nada de las
  * clínicas (pendiente: moverla a `shared/` en su propio cambio).
@@ -77,8 +77,8 @@ export function readSessionEvent(raw: unknown): SessionEvent | null {
 /** Dónde dejó la ventana, en palabras; solo de los pasos que Meta documenta. */
 export function stepWords(step: string | null): string {
   return step === "PHONE_NUMBER_SETUP"
-    ? "Saliste de la ventana de Meta cuando elegías tu número."
-    : "Saliste de la ventana de Meta antes de terminar."
+    ? "Saliste de la ventana de Facebook cuando elegías tu número."
+    : "Saliste de la ventana de Facebook antes de terminar."
 }
 
 /** Por qué se cayó, en palabras de la tienda (`store_whatsapp.lost_reason`). */

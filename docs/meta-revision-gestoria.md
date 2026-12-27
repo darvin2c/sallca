@@ -1,6 +1,6 @@
 # Revisión de la app gestorIA ante Meta (WhatsApp)
 
-Lo que se envía para que «Conectar con Facebook» de WhatsApp sirva a cualquier tienda, no solo a
+Lo que se envía para que «Conectar WhatsApp» sirva a cualquier tienda, no solo a
 las cuentas con rol en la app (`1470990151803975`). Meta revisa en inglés: los textos van en
 inglés, listos para pegar. Messenger e Instagram van en una solicitud aparte, cuando Instagram
 funcione (los permisos de esa segunda están al final).
@@ -12,7 +12,7 @@ funcione (los permisos de esa segunda están al final).
   datos (instrucciones en la página de privacidad), categoría «Negocios y páginas», dominio
   `gestoria24.com`. Negocio verificado.
 - Avisos: `https://api.gestoria24.com/webhooks/whatsapp`, verificados, campo `messages` suscrito.
-- Configuración de «Conectar con Facebook» (registro insertado, token de 60 días que el servidor
+- Configuración de «Conectar WhatsApp» (registro insertado, token de 60 días que el servidor
   renueva): `GESTORIA_META_CONFIG_ID` en OpenShip. SDK de JavaScript permitido en
   `https://app.gestoria24.com/`.
 - Cada permiso necesita al menos una llamada a la API en los últimos 30 días (columna «Llamadas a
@@ -56,7 +56,7 @@ usa. Si Meta exige `business_management` para el registro insertado, se agrega c
 
 1. Go to `https://app.gestoria24.com` and sign in with the test account provided.
 2. Open Settings › Integrations › WhatsApp, choose «Un número nuevo» (a new number) and click
-   «Conectar con Facebook» (Connect with Facebook). Complete Meta's window with a phone number
+   «Conectar WhatsApp» (Connect WhatsApp). Complete Meta's window with a phone number
    you control.
 3. You return to gestorIA with the number connected. Send a WhatsApp message to that number from
    another phone: it appears in «Bandeja» (Inbox). Reply from gestorIA: the reply arrives in
@@ -64,7 +64,7 @@ usa. Si Meta exige `business_management` para el registro insertado, se agrega c
 
 ## Video (uno, 2–3 minutos, pantalla completa, sin cortes que oculten pasos)
 
-1. gestorIA › Configuración › Integraciones › WhatsApp → «Conectar con Facebook».
+1. gestorIA › Configuración › Integraciones › WhatsApp → «Conectar WhatsApp».
 2. La ventana de Meta: entrar, elegir el negocio, crear la cuenta de WhatsApp Business, el número
    y su código, aceptar los permisos (se tienen que ver los dos).
 3. De vuelta en gestorIA: «Conectado» con el número.

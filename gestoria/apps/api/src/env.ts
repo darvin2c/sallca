@@ -94,7 +94,7 @@ const schema = z.object({
   GESTORIA_META_APP_SECRET: z.string().trim().default(""),
   GESTORIA_META_VERIFY_TOKEN: z.string().trim().default(""),
   /**
-   * La configuración de «Conectar con Facebook» (registro insertado de WhatsApp) de la aplicación
+   * La configuración de «Conectar WhatsApp» (registro insertado) de la aplicación
    * de gestorIA en Meta: «Facebook Login for Business › Configuraciones». Vacía: no se ofrece el
    * botón y solo se conecta pegando los datos (la tienda demo).
    */
@@ -104,7 +104,7 @@ const schema = z.object({
     .default("")
     .refine((value) => value === "" || /^\d{5,30}$/.test(value), "Son solo números"),
   /**
-   * «Conectar con Instagram» (Instagram Login, sin página): la app de Instagram del caso de uso de
+   * «Conectar Instagram» (Instagram Login, sin página): la app de Instagram del caso de uso de
    * Instagram de la aplicación de gestorIA en Meta, con su propio id y su clave secreta (firma los
    * avisos de esas cuentas). La vuelta es `<GESTORIA_API_URL>/oauth/instagram/callback`. Vacías:
    * el botón no se ofrece y Instagram se conecta por Messenger o con la app propia.
@@ -112,7 +112,7 @@ const schema = z.object({
   GESTORIA_INSTAGRAM_APP_ID: z.string().trim().default(""),
   GESTORIA_INSTAGRAM_APP_SECRET: z.string().trim().default(""),
   /**
-   * «Conectar con Facebook» de Messenger: la configuración de Facebook Login for Business de
+   * «Conectar Messenger»: la configuración de Facebook Login for Business de
    * páginas (y la que además pide publicar, opcional). La vuelta es
    * `<GESTORIA_API_URL>/oauth/facebook-pages/callback`. Vacía: el botón no se ofrece.
    */
@@ -122,7 +122,7 @@ const schema = z.object({
     .default("")
     .refine((value) => value === "" || /^\d{5,30}$/.test(value), "Son solo números"),
   /**
-   * «Conectar con Instagram» con el inicio de sesión unificado: la configuración de Facebook Login
+   * «Conectar Instagram» con el inicio de sesión unificado: la configuración de Facebook Login
    * for Business con la cuenta de Instagram como activo. La vuelta es
    * `<GESTORIA_API_URL>/oauth/instagram/callback`. Si está, se usa en lugar de la app de Instagram.
    */
