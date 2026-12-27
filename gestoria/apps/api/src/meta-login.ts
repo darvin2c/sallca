@@ -96,7 +96,7 @@ export async function startSocialLogin(
       "Este botón todavía no está disponible. Conéctalo con tu propia app de Meta.",
     )
   const key = deps.secretsKey
-  if (!socialButtons(deps)[channel] || !key) throw off()
+  if (!socialButtons(deps, storeId)[channel] || !key) throw off()
   const publish = input.publish === true
   // Instagram va por el inicio de sesión unificado si el servidor tiene su configuración.
   const unified = channel === "instagram" && Boolean(deps.app && deps.instagramConfigId)

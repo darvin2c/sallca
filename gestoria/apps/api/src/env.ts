@@ -153,6 +153,8 @@ const schema = z.object({
         .filter(Boolean),
     )
     .pipe(z.array(z.enum(["whatsapp", "instagram", "messenger"]))),
+  /** La tienda con la que Meta revisa esos botones: los usa aunque estén en la lista. Vacía: ninguna. */
+  GESTORIA_META_REVIEW_STORE: z.union([z.literal(""), z.uuid()]).default(""),
   GESTORIA_META_GRAPH_VERSION: z
     .string()
     .trim()
