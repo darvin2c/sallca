@@ -100,7 +100,7 @@ Profile Access»: gestorIA no le pide a Meta el nombre ni la foto de quien escri
 > list the Pages the store authorized, so the store chooses which one to connect. Value for the
 > user: a store with no technical knowledge picks its Page by name instead of copying IDs or tokens.
 > Without this permission the store could not choose its Page. We do not use the data for
-> advertising and do not sell or share it.
+> advertising or sell it.
 
 - **pages_read_engagement:**
 
@@ -121,14 +121,16 @@ Profile Access»: gestorIA no le pide a Meta el nombre ni la foto de quien escri
 - **pages_messaging:**
 
 > gestorIA is a sales and order-management app for small online stores. We use pages_messaging to
-> receive the messages customers send to the store's Page and to send the replies written by the
-> store's team, or by the store's AI assistant under the team's control, from gestorIA's inbox. The
-> team sees every conversation, can take it over at any time, and the assistant hands it to a person
-> when needed. Replies are sent only within 24 hours of the customer's last message; after that
-> gestorIA does not send them. Value for the user: the store answers all its customers from one
-> place and turns the conversation into an order. We do not use messages for advertising, do not sell
-> or share them, and tokens are stored encrypted. The store can disconnect at any time from
-> Settings > Integrations > Messenger.
+> receive the messages customers send to the store's Page and to send, from gestorIA's inbox, the
+> replies written by the store's team or by the store's AI assistant under the team's control, and
+> updates about the customer's own order. The team sees every conversation, can take it over at any
+> time, and the assistant hands it to a person when needed. Messages are sent only within 24 hours
+> of the customer's last message; after that gestorIA does not send them. Value for the user: the
+> store answers all its customers from one place and turns the conversation into an order. We do not
+> use messages for advertising and do not sell them. We share them only with the service providers
+> that run gestorIA, such as hosting and OpenAI, whose model powers the assistant, as listed in our
+> privacy policy. Tokens are stored encrypted. The store can disconnect at any time from Settings >
+> Integrations > Messenger.
 
 - **instagram_basic:**
 
@@ -141,27 +143,31 @@ Profile Access»: gestorIA no le pide a Meta el nombre ni la foto de quien escri
 
 > gestorIA is a sales and order-management app for small online stores. We use
 > instagram_manage_messages to receive the direct messages customers send to the store's Instagram
-> professional account and to send the replies written by the store's team, or by the store's AI
-> assistant under the team's control, from gestorIA's inbox. The team sees every conversation, can
-> take it over at any time, and the assistant hands it to a person when needed. Replies are sent only
-> within 24 hours of the customer's last message. Value for the user: the store answers Instagram,
-> Messenger and WhatsApp from one place. We do not use messages for advertising, do not sell or share
-> them, and tokens are stored encrypted. The store can disconnect at any time from Settings >
+> professional account and to send, from gestorIA's inbox, the replies written by the store's team or
+> by the store's AI assistant under the team's control, and updates about the customer's own order.
+> The team sees every conversation, can take it over at any time, and the assistant hands it to a
+> person when needed. Messages are sent only within 24 hours of the customer's last message. Value
+> for the user: the store answers Instagram, Messenger and WhatsApp from one place. We do not use
+> messages for advertising and do not sell them. We share them only with the service providers that
+> run gestorIA, such as hosting and OpenAI, whose model powers the assistant, as listed in our
+> privacy policy. Tokens are stored encrypted. The store can disconnect at any time from Settings >
 > Integrations > Instagram.
 
 ### Pasos para el revisor
 
 1. Go to `https://app.gestoria24.com` and sign in with the test account provided. The app is in
    Spanish; the button names below are given in both languages.
-2. Open Configuración > Integraciones > Messenger (Settings > Integrations > Messenger) and click
+2. Open Ajustes > Integraciones > Messenger (Settings > Integrations > Messenger) and click
    «Conectar Messenger» (Connect Messenger). In Facebook's window, select a Page and accept the
    permissions.
-3. You return to gestorIA and the Page is shown as connected. From another Facebook account, send a
-   message to that Page: it appears in «Bandeja» (Inbox). Reply from gestorIA: the reply arrives in
-   Messenger.
-4. Open Configuración > Integraciones > Instagram and click «Conectar Instagram» (Connect
-   Instagram). Select an Instagram professional account and accept.
-5. From another Instagram account, send a direct message to that account: it appears in «Bandeja».
+3. You return to gestorIA, which asks «¿Cuál es la página de tu tienda?» (Which is your store's
+   Page?). Choose it, uncheck «Conectar también @…» (Also connect its Instagram) if it appears, to
+   try Instagram on its own in step 5, and click «Conectar esta página» (Connect this Page).
+4. From another Facebook account, send a message to that Page: it appears in «Bandeja» (Inbox).
+   Reply from gestorIA: the reply arrives in Messenger.
+5. Open Ajustes > Integraciones > Instagram and click «Conectar Instagram» (Connect Instagram).
+   Select an Instagram professional account and accept.
+6. From another Instagram account, send a direct message to that account: it appears in «Bandeja».
    Reply from gestorIA: the reply arrives in Instagram.
 
 ### Videos (uno por botón, 1 a 2 minutos)
@@ -169,9 +175,10 @@ Profile Access»: gestorIA no le pide a Meta el nombre ni la foto de quien escri
 Se graba la pantalla entera, con subtítulos en inglés, porque la ventana de Facebook se abre aparte
 y se tienen que ver los permisos que pide.
 
-1. **Messenger** (los cuatro permisos `pages_*`): Integraciones › Messenger › «Conectar Messenger» →
-   la ventana de Facebook con sus permisos → elegir la página → de vuelta, conectada con su nombre →
-   un mensaje desde otra cuenta → aparece en la Bandeja → responder → llega a Messenger.
-2. **Instagram** (los dos permisos `instagram_*`): Integraciones › Instagram › «Conectar Instagram» →
-   la ventana de Facebook → elegir la cuenta → de vuelta, conectada con su usuario → un mensaje
-   directo desde otra cuenta → aparece en la Bandeja → responder → llega a Instagram.
+1. **Messenger** (los cuatro permisos `pages_*`): Ajustes › Integraciones › Messenger › «Conectar
+   Messenger» → la ventana de Facebook con sus permisos → de vuelta, elegir la página, desmarcar
+   «Conectar también @…» y «Conectar esta página» → un mensaje desde otra cuenta → aparece en la
+   Bandeja → responder → llega a Messenger.
+2. **Instagram** (los dos permisos `instagram_*`): Ajustes › Integraciones › Instagram › «Conectar
+   Instagram» → la ventana de Facebook → elegir la cuenta → de vuelta, conectada con su usuario → un
+   mensaje directo desde otra cuenta → aparece en la Bandeja → responder → llega a Instagram.
