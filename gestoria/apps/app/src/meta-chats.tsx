@@ -188,10 +188,9 @@ export function SofiLine({ where, canEdit }: { where: string; canEdit: boolean }
   )
 }
 
-/** El otro camino, siempre abajo y aparte: tu propia app de Meta. */
 /**
- * El botón de Meta que Meta todavía no habilita para gestorIA: se ve en su lugar, apagado y con
- * «Muy pronto», para que la tienda sepa que viene; mientras tanto conecta con su propia app.
+ * El botón de WhatsApp mientras Meta no lo habilita para gestorIA: se ve en su lugar, apagado y con
+ * «Muy pronto». Instagram y Messenger no lo usan: su botón abre la guía de la app propia.
  */
 export function SoonButton({ label }: { label: string }) {
   const id = useId()
@@ -210,6 +209,7 @@ export function SoonButton({ label }: { label: string }) {
   )
 }
 
+/** El otro camino, abajo y aparte del botón que abre Facebook: tu propia app de Meta. */
 export function OwnAppLink({ channel }: { channel: MetaChannel }) {
   const { store } = useStoreContext()
   return (
@@ -378,40 +378,30 @@ export function SocialChannelPage({ channel }: { channel: SocialChannel }) {
 
   const reconnect =
     line && canEdit && canReconnect(lost?.reason) ? (
-      line.connectedWith === "own_app" ? (
-        <Button
-          className="min-h-11"
-          render={
-            <Link to={`/s/$id/settings/integrations/${channel}/own-app`} params={{ id: storeId }} />
-          }
-        >
-          Volver a conectar
-        </Button>
-      ) : buttonOn ? (
+      line.connectedWith === "own_app" || !buttonOn ? (
+        <>
+          <Button
+            className="min-h-11"
+            render={
+              <Link
+                to={`/s/$id/settings/integrations/${channel}/own-app`}
+                params={{ id: storeId }}
+              />
+            }
+          >
+            Volver a conectar
+          </Button>
+          {/* Se conectó con Facebook y ese botón ya no está: queda la app propia, y se dice. */}
+          {line.connectedWith === "own_app" ? null : (
+            <p className="w-full text-muted-foreground">
+              Se abre la guía para conectarlo con tu propia app de Meta. Soporte te ayuda.
+            </p>
+          )}
+        </>
+      ) : (
         <Button className="min-h-11" disabled={login.isPending} onClick={() => login.mutate(false)}>
           Volver a conectar
         </Button>
-      ) : (
-        // Sin el botón de Meta no hay cómo volver a conectar desde aquí: queda la app propia.
-        <div className="flex flex-col gap-2">
-          <p className="text-muted-foreground">
-            Meta todavía no habilita este botón. Mientras tanto, vuelve a conectar con tu propia app
-            de Meta: Soporte te ayuda.
-          </p>
-          <div>
-            <Button
-              className="min-h-11"
-              render={
-                <Link
-                  to={`/s/$id/settings/integrations/${channel}/own-app`}
-                  params={{ id: storeId }}
-                />
-              }
-            >
-              Volver a conectar con tu propia app de Meta
-            </Button>
-          </div>
-        </div>
       )
     ) : null
 
@@ -481,6 +471,7 @@ export function SocialChannelPage({ channel }: { channel: SocialChannel }) {
           />
         ) : (
           <NotConnectedSocial
+            storeId={storeId}
             channel={channel}
             canEdit={canEdit}
             buttonOn={buttonOn}
@@ -510,12 +501,14 @@ export function SocialChannelPage({ channel }: { channel: SocialChannel }) {
 }
 
 function NotConnectedSocial({
+  storeId,
   channel,
   canEdit,
   buttonOn,
   busy,
   onConnect,
 }: {
+  storeId: string
   channel: SocialChannel
   canEdit: boolean
   buttonOn: boolean
@@ -553,9 +546,13 @@ function NotConnectedSocial({
       ) : null}
       <p className="rounded-lg bg-muted px-4 py-3">
         <b>Ten a la mano:</b>{" "}
-        {channel === "instagram"
-          ? "tu Facebook, o el correo y la contraseña del Instagram de tu tienda. Meta te mostrará tus cuentas de Instagram: marca solo la de tu tienda y acepta lo que te pide."
-          : "tu Facebook. Tienes que ser administradora de la página de tu tienda. Facebook te mostrará tus páginas: marca la de tu tienda y acepta todo lo que te pide. Si quitas un permiso, Facebook no conecta nada."}
+        {!buttonOn
+          ? channel === "instagram"
+            ? "el Facebook con el que administras la página de tu tienda. Tu Instagram tiene que estar unido a esa página."
+            : "el Facebook con el que administras la página de tu tienda."
+          : channel === "instagram"
+            ? "tu Facebook, o el correo y la contraseña del Instagram de tu tienda. No necesitas página de Facebook. Meta te mostrará tus cuentas de Instagram: marca solo la de tu tienda y acepta lo que te pide."
+            : "tu Facebook. Tienes que ser administradora de la página de tu tienda. Facebook te mostrará tus páginas: marca la de tu tienda y acepta todo lo que te pide. Si quitas un permiso, Facebook no conecta nada."}
       </p>
       {!canEdit ? (
         <p className="text-muted-foreground">Lo conecta el Dueño o un Administrador.</p>
@@ -570,20 +567,38 @@ function NotConnectedSocial({
           </p>
         </div>
       ) : (
-        <SoonButton label={label} />
+        // Meta aún no aprueba la ventana de gestorIA: el botón lleva a lo que ya funciona.
+        <div className="flex flex-col gap-2">
+          <Button
+            className="min-h-11 w-full sm:w-fit"
+            render={
+              <Link
+                to={`/s/$id/settings/integrations/${channel}/own-app`}
+                params={{ id: storeId }}
+              />
+            }
+          >
+            {label}
+          </Button>
+          <p className="text-muted-foreground">
+            Vas a crear tu propia app en Meta y a pegar sus claves aquí. La guía te lleva en cuatro
+            pasos, y Soporte te ayuda.
+          </p>
+        </div>
       )}
-      {channel === "messenger" ? (
+      {channel === "messenger" || !buttonOn ? (
         <details className="rounded-lg border px-4 py-3">
           <summary className="min-h-11 cursor-pointer py-2 font-medium sm:min-h-0 sm:py-0">
             No tengo página de Facebook
           </summary>
           <p className="mt-2 text-muted-foreground">
-            No hace falta crearla: puedes vender por WhatsApp e Instagram. Si más adelante creas
-            una, la conectas aquí.
+            {channel === "messenger"
+              ? "No hace falta crearla: puedes vender por WhatsApp. Si más adelante creas una, la conectas aquí."
+              : "Para conectar Instagram hace falta una. Créala en Facebook y une tu Instagram a ella. Mientras tanto, puedes vender por WhatsApp."}
           </p>
         </details>
       ) : null}
-      {canEdit ? <OwnAppLink channel={channel} /> : null}
+      {canEdit && buttonOn ? <OwnAppLink channel={channel} /> : null}
     </div>
   )
 }
@@ -1451,7 +1466,7 @@ export function OwnAppPage({ channel }: { channel: MetaChannel }) {
           className="min-h-11"
           render={<Link to={`/s/$id/settings/integrations/${channel}`} params={{ id: storeId }} />}
         >
-          Volver al botón
+          Volver a {name}
         </Button>
       </div>
       {editing === "app" ? (

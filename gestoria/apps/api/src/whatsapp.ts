@@ -137,7 +137,7 @@ export interface WhatsAppDeps {
    * sin página y sin la app de Instagram.
    */
   instagramConfigId?: string | null
-  /** Los chats cuyo botón Meta todavía no aprueba (`GESTORIA_META_IN_REVIEW`): «Muy pronto». */
+  /** Los chats cuyo botón Meta todavía no aprueba (`GESTORIA_META_IN_REVIEW`): no se ofrece. */
   inReview?: readonly ("whatsapp" | "instagram" | "messenger")[]
   /** La tienda con la que Meta revisa la app (`GESTORIA_META_REVIEW_STORE`): usa los botones igual. */
   reviewStore?: string | null
@@ -339,8 +339,8 @@ export function facebookSignupOf(deps: WhatsAppDeps) {
 }
 
 /**
- * Meta todavía no aprueba el botón de ese chat: se ve con «Muy pronto» y no se usa, salvo en la
- * tienda con la que Meta lo revisa.
+ * Meta todavía no aprueba el botón de ese chat: no abre Facebook, salvo en la tienda con la que
+ * Meta lo revisa. Las demás conectan con su propia app.
  */
 export function inReview(
   deps: WhatsAppDeps,
@@ -698,7 +698,8 @@ export async function connectWhatsAppWithFacebook(
   await inStore(appDb, person, storeId, "settings", async () => {})
   const app = deps.app
   const key = deps.secretsKey
-  if (!app || !key || !facebookSignupOf(deps) || inReview(deps, "whatsapp", storeId)) throw unavailable()
+  if (!app || !key || !facebookSignupOf(deps) || inReview(deps, "whatsapp", storeId))
+    throw unavailable()
   // El número de la app del celular llega con la coexistencia (decisión 3); un número nuevo lo
   // registra gestorIA (decisión del dueño del 3 dic).
   const fresh = input.number === "new"

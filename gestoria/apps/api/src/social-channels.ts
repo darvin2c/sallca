@@ -75,7 +75,7 @@ const graphVersionOf = (deps: WhatsAppDeps) =>
 
 /**
  * Los botones que el servidor puede ofrecer: cada uno con su configuración en Meta y ya aprobado
- * por Meta (`inReview`). Uno apagado se ve con «Muy pronto».
+ * por Meta (`inReview`). Con uno apagado, «Conectar …» abre la guía de la app propia.
  */
 export function socialButtons(deps: WhatsAppDeps, storeId: string) {
   const ready = Boolean(deps.secretsKey && deps.apiURL)

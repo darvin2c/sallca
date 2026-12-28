@@ -51,7 +51,9 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - Con la app propia de la tienda, Instagram y Messenger se conectan con la clave de un usuario del
   sistema (`connectSocial`): `/me` no es la página, así que la página y su clave salen de
   `me/accounts`. Se guardan las dos: con la de la página van los mensajes y las publicaciones, y con
-  la del usuario, las cuentas de anuncios y los anuncios (`adsConnection`).
+  la del usuario, las cuentas de anuncios y los anuncios (`adsConnection`). Mientras Meta no aprueba
+  el botón de uno de esos dos (`GESTORIA_META_IN_REVIEW`), «Conectar …» abre esa guía: la tienda ve
+  lo que ya puede hacer, nunca «Muy pronto».
 - El perfil y las frases para empezar son de cada tienda (`store_whatsapp_profile`; nulo: las
   sugeridas, vacío: ninguna) y se cambian en Integraciones › WhatsApp, no en Sofi. Si Meta no deja
   escribirlos, se dice y nada falla.
