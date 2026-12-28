@@ -84,8 +84,8 @@ Profile Access»: gestorIA no le pide a Meta el nombre ni la foto de quien escri
 ### Antes de enviar
 
 - La tienda con la que Meta revisa: su id en `GESTORIA_META_REVIEW_STORE`. Usa los dos botones
-  aunque sigan en `GESTORIA_META_IN_REVIEW`; las demás tiendas los ven con «Muy pronto». Al
-  aprobarse, se quitan las dos.
+  aunque sigan en `GESTORIA_META_IN_REVIEW`; en las demás tiendas abren la guía de su propia app.
+  Al aprobarse, se quitan las dos.
 - Una página de Facebook y un Instagram profesional de prueba, nunca los de una tienda real.
 - Quien escribe en el video acepta antes su invitación de «Evaluador» o de «Evaluador de
   Instagram». Sin la aprobación, a un Instagram con rol en la app también le llegaron mensajes de

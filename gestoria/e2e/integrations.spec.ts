@@ -289,11 +289,26 @@ test("cada chat se conecta con un botón que lleva su nombre; Facebook solo se a
       ["messenger", "Messenger"],
     ] as const) {
       await page.goto(`${BASE}/integrations/${path}`)
-      const button = page.getByRole("button", { name: `Conectar ${name}`, exact: true })
-      await expect(button).toBeVisible()
-      await expect(button).toBeEnabled({ enabled })
+      const guide = page.getByRole("link", { name: `Conectar ${name}`, exact: true })
+      const ownApp = page.getByRole("link", { name: "Conectar con tu propia app de Meta" })
+      if (enabled || path === "whatsapp") {
+        const button = page.getByRole("button", { name: `Conectar ${name}`, exact: true })
+        await expect(button).toBeVisible()
+        await expect(button).toBeEnabled({ enabled })
+        await expect(guide).toHaveCount(0)
+        await expect(ownApp).toBeVisible()
+      } else {
+        // Sin el botón de Meta, el mismo botón abre la guía que ya funciona, y no se ofrece dos veces.
+        await expect(guide).toBeVisible()
+        await expect(page.getByText("Muy pronto")).toHaveCount(0)
+        await expect(ownApp).toHaveCount(0)
+        await guide.click()
+        await expect(page).toHaveURL(new RegExp(`${BASE}/integrations/${path}/own-app$`))
+        await page.getByRole("link", { name: `Volver a ${name}` }).click()
+        await expect(guide).toBeVisible()
+      }
       await expect(page.getByRole("button", { name: /Facebook/ })).toHaveCount(0)
-      // Con «Muy pronto» no se abre ninguna ventana: no se anuncia.
+      // Sin el botón de Meta no se abre ninguna ventana: no se anuncia.
       await expect(page.getByText(`Facebook, porque ${name} es de Meta`)).toHaveCount(
         enabled ? 1 : 0,
       )

@@ -2330,9 +2330,9 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "instagram",
         q: "¿Cómo conecto el Instagram de mi tienda?",
         a: [
-          "En Ajustes, en Integraciones, abre Instagram. No necesitas página de Facebook. Antes del botón, revisa en tu Instagram que la cuenta sea profesional (de empresa o de creador; si es personal, se cambia gratis en Configuración › Tipo de cuenta) y que esté encendido «Permitir acceso a los mensajes» (Configuración › Mensajes y respuestas a historias › Controles de mensajes › Herramientas conectadas). Si falta, Instagram conecta pero no manda los mensajes.",
+          "En Ajustes, en Integraciones, abre Instagram. Antes del botón, revisa en tu Instagram que la cuenta sea profesional (de empresa o de creador; si es personal, se cambia gratis en Configuración › Tipo de cuenta) y que esté encendido «Permitir acceso a los mensajes» (Configuración › Mensajes y respuestas a historias › Controles de mensajes › Herramientas conectadas). Si falta, Instagram conecta pero no manda los mensajes.",
           "Toca «Conectar Instagram», entra con tu Facebook o tu Instagram, marca solo la cuenta de Instagram de la tienda y permite lo que te pide. Vuelves a la misma página, ya conectada, con cómo probarlo: escríbele desde otra cuenta de Instagram. La conexión no vence. Si algo no se pudo, la página lo dice con el motivo y el siguiente paso.",
-          "Si el botón dice «Muy pronto», Meta aún no lo habilita: usa «Conectar con tu propia app de Meta», abajo.",
+          "Si «Conectar Instagram» abre la guía «Con tu propia app de Meta», sigue sus cuatro pasos: así no esperas a que Meta apruebe la conexión de gestorIA con Facebook. Por ahí, tu Instagram tiene que estar unido a una página de Facebook. Soporte te ayuda a armar tu app.",
           "Conectada, también ves quién la conectó y cuándo, si Sofi responde por Instagram («Pausar Sofi» o «Encender Sofi») y «Desconectar», que pide confirmación: lo que ya llegó se queda y puedes volver a conectarla. Si se cae, arriba dice qué pasó y «Volver a conectar».",
         ],
         needs: "settings",
@@ -2342,8 +2342,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "messenger",
         q: "¿Cómo conecto la página de Facebook de mi tienda (Messenger)?",
         a: [
-          "En Ajustes, en Integraciones, abre Messenger. Tienes que ser administradora de la página. Toca «Conectar Messenger», marca la página de tu tienda y acepta todo lo que te pide: si quitas un permiso, Facebook no conecta nada. ¿No tienes página? No hace falta crearla: puedes vender por WhatsApp e Instagram.",
-          "Si el botón dice «Muy pronto», Meta aún no lo habilita: usa «Conectar con tu propia app de Meta», abajo.",
+          "En Ajustes, en Integraciones, abre Messenger. Tienes que ser administradora de la página. Toca «Conectar Messenger», marca la página de tu tienda y acepta todo lo que te pide: si quitas un permiso, Facebook no conecta nada. ¿No tienes página? No hace falta crearla: puedes vender por WhatsApp.",
+          "Si «Conectar Messenger» abre la guía «Con tu propia app de Meta», sigue sus cuatro pasos: así no esperas a que Meta apruebe la conexión de gestorIA con Facebook. Soporte te ayuda a armar tu app.",
           "Al volver, eliges «¿Cuál es la página de tu tienda?»: una tienda tiene una sola página. Una página que ya está en otra tienda se ve pero no se puede elegir. Si la página tiene un Instagram unido y aún no conectaste el tuyo, viene marcado «Conectar también» con «Recomendado» y puedes desmarcarlo. Toca «Conectar esta página».",
           "Conectada, en «Lo que dejaste hacer a gestorIA» ves qué permisos tiene: recibir mensajes, publicar tus promociones («Permitir publicar» lo pide aparte, y si dices que no, los mensajes siguen igual) y anunciar, donde eliges la cuenta de anuncios de una lista. «Cambiar de página» vuelve a abrir Facebook y «Desconectar» pide confirmación.",
         ],
@@ -2365,7 +2365,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cuáles son los pasos para conectar WhatsApp con mi app?",
         a: [
           "Son cuatro, en orden, y cada uno dice «¿Dónde lo encuentro?». 1. Creas tu app en Meta. 2. Pegas el identificador y la clave secreta de tu app (32 letras y números). 3. Copias la dirección de avisos y el código de verificación en tu app y tocas «Verificar y guardar» en Meta: la página se pone al día sola. 4. Pegas el identificador del número, el de la cuenta de WhatsApp Business y una clave que no vence.",
-          "Si la clave vence, gestorIA lo dice antes de guardar, con la fecha: genera otra con «Nunca». Un paso guardado queda en verde, y el paso 3 confirma con Meta. «Volver al botón» te devuelve a la página de WhatsApp.",
+          "Si la clave vence, gestorIA lo dice antes de guardar, con la fecha: genera otra con «Nunca». Un paso guardado queda en verde, y el paso 3 confirma con Meta. El botón de abajo te devuelve a la página de WhatsApp.",
         ],
         needs: "settings",
         screen: "ownAppWhatsApp",
@@ -2374,7 +2374,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "app-propia-instagram",
         q: "¿Qué es conectar Instagram con mi propia app de Meta?",
         a: [
-          "Es otro camino para conectar Instagram, aparte del botón: usas tu propia app de Meta, tu cuenta y tus claves. gestorIA recibe y responde los mensajes y, si le das el permiso, publica tus promociones y maneja sus anuncios. Sirve si ya tienes tu app o no puedes esperar a que el botón esté listo. Se llega desde la página de Instagram, abajo, con «Conectar con tu propia app de Meta».",
+          "Es una forma de conectar Instagram sin esperar a que Meta apruebe la de gestorIA: usas tu propia app de Meta, tu cuenta y tus claves. gestorIA recibe y responde los mensajes y, si le das el permiso, publica tus promociones y maneja sus anuncios. Se llega desde la página de Instagram, con «Conectar Instagram»; si ese botón abre Facebook, con «Conectar con tu propia app de Meta», abajo.",
           "Si es tu primera vez en Meta para desarrolladores, Soporte te ayuda a armarla, paso a paso: «Pedir ayuda a Soporte» abre un correo. El dueño o un administrador lo hace. Para que lleguen los mensajes de tus clientas, tu app tiene que estar publicada: mientras está en desarrollo, solo llegan los de personas con un rol en tu app. Al conectar, pide a alguien sin rol en tu app que te escriba: si no llega, Meta te pide revisar tu app y Soporte te ayuda.",
         ],
         needs: "settings",
@@ -2385,7 +2385,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cuáles son los pasos para conectar Instagram con mi app?",
         a: [
           "Son cuatro, en orden, y cada uno dice «¿Dónde lo encuentro?». 1. Creas tu app en Meta. 2. Pegas el identificador y la clave secreta de tu app (32 letras y números). 3. Copias la dirección de avisos y el código de verificación en tu app y tocas «Verificar y guardar» en Meta: la página se pone al día sola. 4. Pegas la clave de un usuario del sistema, de las que no vencen, que tenga asignada la página unida a tu Instagram. La guía dice qué permisos marcar. Si la clave ve varias páginas, eliges cuál es la de tu tienda.",
-          "Si la clave vence, gestorIA lo dice antes de guardar, con la fecha: genera otra con «Nunca». Un paso guardado queda en verde, y el paso 3 confirma con Meta. «Volver al botón» te devuelve a la página de Instagram.",
+          "Si la clave vence, gestorIA lo dice antes de guardar, con la fecha: genera otra con «Nunca». Un paso guardado queda en verde, y el paso 3 confirma con Meta. El botón de abajo te devuelve a la página de Instagram.",
         ],
         needs: "settings",
         screen: "ownAppInstagram",
@@ -2405,7 +2405,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "app-propia-messenger",
         q: "¿Qué es conectar Messenger con mi propia app de Meta?",
         a: [
-          "Es otro camino para conectar Messenger, aparte del botón: usas tu propia app de Meta, tu cuenta y tus claves. gestorIA recibe y responde los mensajes y, si le das el permiso, publica tus promociones y maneja sus anuncios. Sirve si ya tienes tu app o no puedes esperar a que el botón esté listo. Se llega desde la página de Messenger, abajo, con «Conectar con tu propia app de Meta».",
+          "Es una forma de conectar Messenger sin esperar a que Meta apruebe la de gestorIA: usas tu propia app de Meta, tu cuenta y tus claves. gestorIA recibe y responde los mensajes y, si le das el permiso, publica tus promociones y maneja sus anuncios. Se llega desde la página de Messenger, con «Conectar Messenger»; si ese botón abre Facebook, con «Conectar con tu propia app de Meta», abajo.",
           "Si es tu primera vez en Meta para desarrolladores, Soporte te ayuda a armarla, paso a paso: «Pedir ayuda a Soporte» abre un correo. El dueño o un administrador lo hace. Para que lleguen los mensajes de tus clientas, tu app tiene que estar publicada: mientras está en desarrollo, solo llegan los de personas con un rol en tu app. Al conectar, pide a alguien sin rol en tu app que te escriba: si no llega, Meta te pide revisar tu app y Soporte te ayuda.",
         ],
         needs: "settings",
@@ -2416,7 +2416,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cuáles son los pasos para conectar Messenger con mi app?",
         a: [
           "Son cuatro, en orden, y cada uno dice «¿Dónde lo encuentro?». 1. Creas tu app en Meta. 2. Pegas el identificador y la clave secreta de tu app (32 letras y números). 3. Copias la dirección de avisos y el código de verificación en tu app y tocas «Verificar y guardar» en Meta: la página se pone al día sola. 4. Pegas la clave de un usuario del sistema, de las que no vencen, que tenga asignada tu página. La guía dice qué permisos marcar. Si la clave ve varias páginas, eliges cuál es la de tu tienda.",
-          "Si la clave vence, gestorIA lo dice antes de guardar, con la fecha: genera otra con «Nunca». Un paso guardado queda en verde, y el paso 3 confirma con Meta. «Volver al botón» te devuelve a la página de Messenger.",
+          "Si la clave vence, gestorIA lo dice antes de guardar, con la fecha: genera otra con «Nunca». Un paso guardado queda en verde, y el paso 3 confirma con Meta. El botón de abajo te devuelve a la página de Messenger.",
         ],
         needs: "settings",
         screen: "ownAppMessenger",

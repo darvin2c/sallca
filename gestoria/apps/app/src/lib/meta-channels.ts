@@ -20,7 +20,7 @@ export const CHANNEL_NAMES: Record<MetaChannel, string> = {
 /** Lo que cada chat hace, en la fila de Integraciones y arriba de su página. */
 export const CHANNEL_PURPOSE: Record<MetaChannel, string> = {
   whatsapp: "Los mensajes a tu número llegan a la Bandeja.",
-  instagram: "Los mensajes directos de tu cuenta. No necesitas página de Facebook.",
+  instagram: "Los mensajes directos de tu cuenta.",
   messenger: "Los mensajes de tu página de Facebook.",
 }
 

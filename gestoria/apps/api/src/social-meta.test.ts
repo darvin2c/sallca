@@ -266,7 +266,7 @@ describe("conectar con Instagram", () => {
     })
   })
 
-  it("mientras Meta revisa un botón, se ve con «Muy pronto»: no se ofrece ni se abre", async () => {
+  it("mientras Meta revisa un botón, no se ofrece ni se abre", async () => {
     const review = createApp({
       appDb: db.appDb,
       ownerDb: db.ownerDb,
