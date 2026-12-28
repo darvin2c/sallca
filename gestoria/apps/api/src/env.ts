@@ -139,8 +139,9 @@ const schema = z.object({
   /**
    * Los botones de Meta que Meta todavía no aprueba para gestorIA (`whatsapp,messenger,instagram`):
    * mientras tanto, «Conectar Instagram» y «Conectar Messenger» abren la guía de la app propia de
-   * la tienda, y el de WhatsApp se ve con «Muy pronto». Al aprobarse un permiso se quita su chat de la lista, sin desplegar. No toca lo
-   * demás: el paso «Conecta tu WhatsApp» y la Bandeja siguen igual. Vacía: ninguno.
+   * la tienda, y el de WhatsApp se ve con «Muy pronto». Al aprobarse un permiso se quita su chat de
+   * la lista, sin desplegar. No toca lo demás: el paso «Conecta tu WhatsApp» y la Bandeja siguen
+   * igual. Vacía: ninguno.
    */
   GESTORIA_META_IN_REVIEW: z
     .string()

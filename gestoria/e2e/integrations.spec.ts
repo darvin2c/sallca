@@ -262,6 +262,7 @@ test("cada chat se conecta con un botón que lleva su nombre; Facebook solo se a
   // La ventana de Meta no se abre aquí: nada sale a la red.
   await page.route("https://connect.facebook.net/**", (route) => route.abort())
   let on = true
+  let lines: Record<string, unknown>[] = []
   await page.route(/\/api\/stores\/[^/]+\/whatsapp$/, (route) =>
     route.fulfill({
       json: {
@@ -278,7 +279,7 @@ test("cada chat se conecta con un botón que lleva su nombre; Facebook solo se a
   )
   await page.route(/\/api\/stores\/[^/]+\/social-channels$/, (route) =>
     route.fulfill({
-      json: { buttons: { instagram: on, messenger: on, messengerPublish: false }, lines: [] },
+      json: { buttons: { instagram: on, messenger: on, messengerPublish: false }, lines },
     }),
   )
   for (const enabled of [true, false]) {
@@ -297,11 +298,14 @@ test("cada chat se conecta con un botón que lleva su nombre; Facebook solo se a
         await expect(button).toBeEnabled({ enabled })
         await expect(guide).toHaveCount(0)
         await expect(ownApp).toBeVisible()
+        await expect(page.getByText("Muy pronto")).toHaveCount(enabled ? 0 : 1)
       } else {
         // Sin el botón de Meta, el mismo botón abre la guía que ya funciona, y no se ofrece dos veces.
         await expect(guide).toBeVisible()
         await expect(page.getByText("Muy pronto")).toHaveCount(0)
         await expect(ownApp).toHaveCount(0)
+        await expect(page.getByText("Vas a crear tu propia app en Meta")).toBeVisible()
+        await expect(page.getByText("No tengo página de Facebook")).toBeVisible()
         await guide.click()
         await expect(page).toHaveURL(new RegExp(`${BASE}/integrations/${path}/own-app$`))
         await page.getByRole("link", { name: `Volver a ${name}` }).click()
@@ -314,6 +318,34 @@ test("cada chat se conecta con un botón que lleva su nombre; Facebook solo se a
       )
     }
   }
+  // Se conectó con Facebook, se cayó y ese botón ya no está: vuelve por la guía, y se dice.
+  lines = [
+    {
+      channel: "messenger",
+      name: "Calzados Rosa",
+      accountId: "100200300",
+      via: "facebook",
+      connectedWith: "button",
+      connectedAt: "2026-11-20T15:00:00.000Z",
+      connectedByName: "Rosa",
+      verified: true,
+      lost: { at: "2026-12-01T16:21:00.000Z", reason: "password_changed" },
+      permissions: {
+        facebookPublish: false,
+        instagramPublish: false,
+        facebookInsights: false,
+        instagramInsights: false,
+        ads: false,
+        adAccountId: null,
+      },
+    },
+  ]
+  await page.goto(`${BASE}/integrations/messenger`)
+  await expect(page.getByRole("link", { name: "Volver a conectar", exact: true })).toHaveAttribute(
+    "href",
+    `${BASE}/integrations/messenger/own-app`,
+  )
+  await expect(page.getByText(/Se abre la guía para conectarlo con tu propia app/)).toBeVisible()
 })
 
 test("con tu propia app: la guía dice qué permisos marcar, la clave deja elegir la página y la cuenta de anuncios", async ({

@@ -659,7 +659,7 @@ export const HELP_SCREENS = {
     path: "/settings/integrations/instagram",
     opens: "settings",
     purpose:
-      "Conectar el Instagram de la tienda con «Conectar Instagram», sin página de Facebook; ver si está conectado o se cayó, volver a conectarlo, permitir publicar, encender o pausar a Sofi, o desconectarlo. También con tu propia app de Meta.",
+      "Conectar el Instagram de la tienda con «Conectar Instagram»; ver si está conectado o se cayó, volver a conectarlo, permitir publicar, encender o pausar a Sofi, o desconectarlo. También con tu propia app de Meta.",
     terms: [
       "Instagram",
       "conectar con Instagram",
@@ -2238,7 +2238,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "integraciones",
         q: "¿Dónde veo las cuentas conectadas de mi tienda?",
         a: [
-          "En Ajustes, en Integraciones. Arriba, «Tus chats con clientas»: WhatsApp, Instagram y Messenger siempre a la vista, cada uno con su estado y un solo botón («Conectar», «Ver» o «Volver a conectar») que lleva a su página. Debajo, la pasarela con que cobras en línea. «Agregar conexión» abre las pasarelas (Mercado Pago, Culqi, Izipay y Niubiz), cada una con los países donde cobra. Instagram se conecta sin página de Facebook. El dueño o un administrador conecta y cambia.",
+          "En Ajustes, en Integraciones. Arriba, «Tus chats con clientas»: WhatsApp, Instagram y Messenger siempre a la vista, cada uno con su estado y un solo botón («Conectar», «Ver» o «Volver a conectar») que lleva a su página. Debajo, la pasarela con que cobras en línea. «Agregar conexión» abre las pasarelas (Mercado Pago, Culqi, Izipay y Niubiz), cada una con los países donde cobra. El dueño o un administrador conecta y cambia.",
           "El estado viene de la conexión: Falta un paso (falta el pago de prueba), Modo prueba, Conectado, Revisar conexión o Se cayó. Si no se pudo consultar, reintenta: eso no significa que se haya caído. Las agencias siguen en Entregas y Entregas.",
         ],
         needs: "settings",
@@ -2331,8 +2331,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo conecto el Instagram de mi tienda?",
         a: [
           "En Ajustes, en Integraciones, abre Instagram. Antes del botón, revisa en tu Instagram que la cuenta sea profesional (de empresa o de creador; si es personal, se cambia gratis en Configuración › Tipo de cuenta) y que esté encendido «Permitir acceso a los mensajes» (Configuración › Mensajes y respuestas a historias › Controles de mensajes › Herramientas conectadas). Si falta, Instagram conecta pero no manda los mensajes.",
-          "Toca «Conectar Instagram», entra con tu Facebook o tu Instagram, marca solo la cuenta de Instagram de la tienda y permite lo que te pide. Vuelves a la misma página, ya conectada, con cómo probarlo: escríbele desde otra cuenta de Instagram. La conexión no vence. Si algo no se pudo, la página lo dice con el motivo y el siguiente paso.",
-          "Si «Conectar Instagram» abre la guía «Con tu propia app de Meta», sigue sus cuatro pasos: así no esperas a que Meta apruebe la conexión de gestorIA con Facebook. Por ahí, tu Instagram tiene que estar unido a una página de Facebook. Soporte te ayuda a armar tu app.",
+          "Toca «Conectar Instagram». Si se abre la guía «Con tu propia app de Meta», sigue sus cuatro pasos: así no esperas a que Meta apruebe la conexión de gestorIA con Facebook. Por ahí, tu Instagram tiene que estar unido a una página de Facebook; si no tienes, créala en Facebook. Soporte te ayuda a armar tu app.",
+          "Si se abre Facebook, entra con tu Facebook o tu Instagram, marca solo la cuenta de Instagram de la tienda y permite lo que te pide. No necesitas página de Facebook. Vuelves a la misma página, ya conectada, con cómo probarlo: escríbele desde otra cuenta de Instagram. La conexión no vence. Si algo no se pudo, la página lo dice con el motivo y el siguiente paso.",
           "Conectada, también ves quién la conectó y cuándo, si Sofi responde por Instagram («Pausar Sofi» o «Encender Sofi») y «Desconectar», que pide confirmación: lo que ya llegó se queda y puedes volver a conectarla. Si se cae, arriba dice qué pasó y «Volver a conectar».",
         ],
         needs: "settings",
@@ -2342,10 +2342,10 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "messenger",
         q: "¿Cómo conecto la página de Facebook de mi tienda (Messenger)?",
         a: [
-          "En Ajustes, en Integraciones, abre Messenger. Tienes que ser administradora de la página. Toca «Conectar Messenger», marca la página de tu tienda y acepta todo lo que te pide: si quitas un permiso, Facebook no conecta nada. ¿No tienes página? No hace falta crearla: puedes vender por WhatsApp.",
-          "Si «Conectar Messenger» abre la guía «Con tu propia app de Meta», sigue sus cuatro pasos: así no esperas a que Meta apruebe la conexión de gestorIA con Facebook. Soporte te ayuda a armar tu app.",
-          "Al volver, eliges «¿Cuál es la página de tu tienda?»: una tienda tiene una sola página. Una página que ya está en otra tienda se ve pero no se puede elegir. Si la página tiene un Instagram unido y aún no conectaste el tuyo, viene marcado «Conectar también» con «Recomendado» y puedes desmarcarlo. Toca «Conectar esta página».",
-          "Conectada, en «Lo que dejaste hacer a gestorIA» ves qué permisos tiene: recibir mensajes, publicar tus promociones («Permitir publicar» lo pide aparte, y si dices que no, los mensajes siguen igual) y anunciar, donde eliges la cuenta de anuncios de una lista. «Cambiar de página» vuelve a abrir Facebook y «Desconectar» pide confirmación.",
+          "En Ajustes, en Integraciones, abre Messenger. Tienes que ser administradora de la página. ¿No tienes página? No hace falta crearla: puedes vender por WhatsApp.",
+          "Toca «Conectar Messenger». Si se abre la guía «Con tu propia app de Meta», sigue sus cuatro pasos: así no esperas a que Meta apruebe la conexión de gestorIA con Facebook. Soporte te ayuda a armar tu app.",
+          "Si se abre Facebook, marca la página de tu tienda y acepta todo lo que te pide: si quitas un permiso, Facebook no conecta nada. Al volver, eliges «¿Cuál es la página de tu tienda?»: una tienda tiene una sola página. Una página que ya está en otra tienda se ve pero no se puede elegir. Si la página tiene un Instagram unido y aún no conectaste el tuyo, viene marcado «Conectar también» con «Recomendado» y puedes desmarcarlo. Toca «Conectar esta página».",
+          "Conectada, en «Lo que dejaste hacer a gestorIA» ves qué permisos tiene: recibir mensajes, publicar tus promociones («Permitir publicar» lo pide aparte, y si dices que no, los mensajes siguen igual) y anunciar, donde eliges la cuenta de anuncios de una lista. Si conectaste con Facebook, «Cambiar de página» lo vuelve a abrir. «Desconectar» pide confirmación.",
         ],
         needs: "settings",
         screen: "messenger",

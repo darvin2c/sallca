@@ -379,15 +379,25 @@ export function SocialChannelPage({ channel }: { channel: SocialChannel }) {
   const reconnect =
     line && canEdit && canReconnect(lost?.reason) ? (
       line.connectedWith === "own_app" || !buttonOn ? (
-        // Sin el botón de Meta no hay cómo volver a conectar desde aquí: queda la app propia.
-        <Button
-          className="min-h-11"
-          render={
-            <Link to={`/s/$id/settings/integrations/${channel}/own-app`} params={{ id: storeId }} />
-          }
-        >
-          Volver a conectar
-        </Button>
+        <>
+          <Button
+            className="min-h-11"
+            render={
+              <Link
+                to={`/s/$id/settings/integrations/${channel}/own-app`}
+                params={{ id: storeId }}
+              />
+            }
+          >
+            Volver a conectar
+          </Button>
+          {/* Se conectó con Facebook y ese botón ya no está: queda la app propia, y se dice. */}
+          {line.connectedWith === "own_app" ? null : (
+            <p className="w-full text-muted-foreground">
+              Se abre la guía para conectarlo con tu propia app de Meta. Soporte te ayuda.
+            </p>
+          )}
+        </>
       ) : (
         <Button className="min-h-11" disabled={login.isPending} onClick={() => login.mutate(false)}>
           Volver a conectar
@@ -571,19 +581,20 @@ function NotConnectedSocial({
             {label}
           </Button>
           <p className="text-muted-foreground">
-            Lo conectas con tu propia app de Meta. Se abre la guía: son cuatro pasos, y Soporte te
-            ayuda.
+            Vas a crear tu propia app en Meta y a pegar sus claves aquí. La guía te lleva en cuatro
+            pasos, y Soporte te ayuda.
           </p>
         </div>
       )}
-      {channel === "messenger" ? (
+      {channel === "messenger" || !buttonOn ? (
         <details className="rounded-lg border px-4 py-3">
           <summary className="min-h-11 cursor-pointer py-2 font-medium sm:min-h-0 sm:py-0">
             No tengo página de Facebook
           </summary>
           <p className="mt-2 text-muted-foreground">
-            No hace falta crearla: puedes vender por WhatsApp. Si más adelante creas una, la
-            conectas aquí.
+            {channel === "messenger"
+              ? "No hace falta crearla: puedes vender por WhatsApp. Si más adelante creas una, la conectas aquí."
+              : "Para conectar Instagram hace falta una. Créala en Facebook y une tu Instagram a ella. Mientras tanto, puedes vender por WhatsApp."}
           </p>
         </details>
       ) : null}
