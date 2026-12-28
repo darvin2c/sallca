@@ -293,6 +293,23 @@ describe("conectar con Instagram", () => {
     expect(
       (await call("rosa", "GET", `${base}/social-channels`, undefined, one)).json.buttons,
     ).toEqual({ instagram: true, messenger: true, messengerPublish: true })
+    // La tienda con la que Meta revisa la app los usa igual; las demás, no.
+    const reviewing = (reviewStore: string) =>
+      createApp({
+        appDb: db.appDb,
+        ownerDb: db.ownerDb,
+        account: { url: ACCOUNT, eventsSecret: "", keys },
+        webURL: WEB,
+        whatsapp: { ...deps, inReview: ["instagram", "messenger"], reviewStore },
+      })
+    const login = `${base}/social-channels/messenger/login`
+    const mine = reviewing(storeId)
+    expect(
+      (await call("rosa", "GET", `${base}/social-channels`, undefined, mine)).json.buttons,
+    ).toEqual({ instagram: true, messenger: true, messengerPublish: true })
+    expect((await call("rosa", "POST", login, {}, mine)).status).toBe(200)
+    const other = reviewing("00000000-0000-4000-8000-000000000000")
+    expect((await call("rosa", "POST", login, {}, other)).json.error.code).toBe("BUTTON_OFF")
   })
 
   it("la ventana de Instagram vuelve con la cuenta conectada, sin secretos en la dirección", async () => {

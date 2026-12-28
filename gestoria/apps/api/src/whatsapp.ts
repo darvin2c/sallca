@@ -139,6 +139,8 @@ export interface WhatsAppDeps {
   instagramConfigId?: string | null
   /** Los chats cuyo botón Meta todavía no aprueba (`GESTORIA_META_IN_REVIEW`): «Muy pronto». */
   inReview?: readonly ("whatsapp" | "instagram" | "messenger")[]
+  /** La tienda con la que Meta revisa la app (`GESTORIA_META_REVIEW_STORE`): usa los botones igual. */
+  reviewStore?: string | null
   /** La configuración de Facebook Login for Business para Messenger (páginas). Sin ella, no hay botón. */
   pagesConfigId?: string | null
   /** La configuración que además pide publicar en la página. Sin ella, no se pide publicar. */
@@ -336,9 +338,16 @@ export function facebookSignupOf(deps: WhatsAppDeps) {
     : null
 }
 
-/** Meta todavía no aprueba el botón de ese chat: se ve con «Muy pronto» y no se usa. */
-export function inReview(deps: WhatsAppDeps, channel: "whatsapp" | "instagram" | "messenger") {
-  return deps.inReview?.includes(channel) ?? false
+/**
+ * Meta todavía no aprueba el botón de ese chat: se ve con «Muy pronto» y no se usa, salvo en la
+ * tienda con la que Meta lo revisa.
+ */
+export function inReview(
+  deps: WhatsAppDeps,
+  channel: "whatsapp" | "instagram" | "messenger",
+  storeId: string,
+) {
+  return storeId !== deps.reviewStore && (deps.inReview?.includes(channel) ?? false)
 }
 
 /**
@@ -380,7 +389,7 @@ export async function whatsappStatus(
 ) {
   // En revisión de Meta la pantalla no recibe la ventana: muestra el botón con «Muy pronto». Pegar
   // los datos sigue mirando la configuración, no la revisión.
-  const facebook = inReview(deps, "whatsapp") ? null : facebookSignupOf(deps)
+  const facebook = inReview(deps, "whatsapp", storeId) ? null : facebookSignupOf(deps)
   // Sin la base del sistema, solo la tienda de la semilla.
   const paste = ownerDb
     ? await pasteAllowed(ownerDb, storeId, deps)
@@ -689,7 +698,7 @@ export async function connectWhatsAppWithFacebook(
   await inStore(appDb, person, storeId, "settings", async () => {})
   const app = deps.app
   const key = deps.secretsKey
-  if (!app || !key || !facebookSignupOf(deps) || inReview(deps, "whatsapp")) throw unavailable()
+  if (!app || !key || !facebookSignupOf(deps) || inReview(deps, "whatsapp", storeId)) throw unavailable()
   // El número de la app del celular llega con la coexistencia (decisión 3); un número nuevo lo
   // registra gestorIA (decisión del dueño del 3 dic).
   const fresh = input.number === "new"

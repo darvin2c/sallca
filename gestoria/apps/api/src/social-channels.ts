@@ -77,14 +77,14 @@ const graphVersionOf = (deps: WhatsAppDeps) =>
  * Los botones que el servidor puede ofrecer: cada uno con su configuración en Meta y ya aprobado
  * por Meta (`inReview`). Uno apagado se ve con «Muy pronto».
  */
-export function socialButtons(deps: WhatsAppDeps) {
+export function socialButtons(deps: WhatsAppDeps, storeId: string) {
   const ready = Boolean(deps.secretsKey && deps.apiURL)
-  const messenger = ready && Boolean(deps.app) && !inReview(deps, "messenger")
+  const messenger = ready && Boolean(deps.app) && !inReview(deps, "messenger", storeId)
   return {
     instagram:
       ready &&
       Boolean(deps.instagramApp || (deps.app && deps.instagramConfigId)) &&
-      !inReview(deps, "instagram"),
+      !inReview(deps, "instagram", storeId),
     messenger: messenger && Boolean(deps.pagesConfigId),
     messengerPublish: messenger && Boolean(deps.publishConfigId),
   }
@@ -147,7 +147,7 @@ export async function socialStatus(
       }
     }),
   )
-  return { buttons: socialButtons(deps), lines }
+  return { buttons: socialButtons(deps, storeId), lines }
 }
 
 /** A dónde preguntar si la línea sigue viva, con su clave. */

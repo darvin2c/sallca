@@ -142,7 +142,7 @@ it("lo aceptado y el control vencido, en una fila y una cita; quién indicó el 
   expect(forCashier.steps[0]?.detail).toMatch(/la cita la reserva recepción$/)
   expect(steps[0]?.detail ?? "").not.toContain("la reserva recepción")
   expect((await f.run((tx) => getPlanNextSteps(tx, "org_a", f.patient.id, all))).steps[0]?.text).toMatch(
-    /^Aceptó todo: aún no va en su cita del \d{1,2} \S+$/,
+    /^Aceptó todo: aún no va en su cita del \d{1,2} \S+( \d{4})?$/,
   )
 })
 
