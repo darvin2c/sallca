@@ -11,13 +11,15 @@ import {
   inspectOwnAppToken,
   instagramAdapter,
   listMetaAdAccounts,
+  listSharedPages,
   messengerAdapter,
+  metaFeaturePermissions,
   ProviderRejectedError,
   ProviderThrottledError,
   readFacebookPermissions,
   subscribeAppToPage,
 } from "@shared/channels"
-import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm"
+import { and, asc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "./account.js"
 import { outboundContext, sendContent, withDeliveryLock } from "./channel-outbox.js"
@@ -37,6 +39,7 @@ import {
   pasteAllowed,
   SERVICE_WINDOW_MS,
   tokenExpiresError,
+  uniqueViolation,
   type WhatsAppDeps,
 } from "./whatsapp.js"
 import { staleNoticeReason } from "./whatsapp-notices.js"
@@ -44,14 +47,25 @@ import { staleNoticeReason } from "./whatsapp-notices.js"
 export const socialChannel = z.enum(["instagram", "messenger"])
 type Channel = z.infer<typeof socialChannel>
 type Row = typeof socialConnection.$inferSelect
-export const socialInput = z.object({ accessToken: z.string().trim().min(20).max(2000) })
+export const socialInput = z.object({
+  accessToken: z.string().trim().min(20).max(2000),
+  /** Cuál, cuando la clave ve varias páginas. */
+  pageId: z.string().regex(/^\d+$/).optional(),
+})
 const adapters = { instagram: instagramAdapter, messenger: messengerAdapter }
 const pageShape = z.object({
   id: z.string().regex(/^\d+$/),
   instagram_business_account: z.object({ id: z.string().regex(/^\d+$/) }).optional(),
 })
-/** Lo que se guarda cifrado: la página y su clave, o la clave de Instagram Login. */
-const storedPage = z.object({ pageId: z.string(), pageAccessToken: z.string() })
+/**
+ * Lo que se guarda cifrado: la página y su clave, o la clave de Instagram Login. Con la app propia,
+ * también la del usuario del sistema: la de la página no llega a la cuenta de anuncios.
+ */
+const storedPage = z.object({
+  pageId: z.string(),
+  pageAccessToken: z.string(),
+  userAccessToken: z.string().optional(),
+})
 const storedInstagram = z.object({ accessToken: z.string() })
 export const socialContext = (storeId: string, channel: Channel) =>
   `${storeId}:meta:${channel}:page`
@@ -156,6 +170,19 @@ function probeOf(row: Row, c: ReturnType<typeof config>, deps: WhatsAppDeps) {
 }
 
 /**
+ * Las conexiones por una página de Facebook, con sus claves abiertas. Primero la que sirve para
+ * anunciar: que no esté caída y que tenga la clave del usuario del sistema.
+ */
+function pageLines(rows: Row[], key: Buffer) {
+  const useful = (line: { row: Row; c: ReturnType<typeof pageConfig> }) =>
+    (line.row.lostAt ? 0 : 2) + (line.c.userKey ? 1 : 0)
+  return rows
+    .filter((row) => row.via === "facebook")
+    .map((row) => ({ row, c: pageConfig(row, key) }))
+    .sort((a, b) => useful(b) - useful(a))
+}
+
+/**
  * Vuelve a leer en Meta qué permisos tiene la clave de cada conexión (y de su cuenta de anuncios,
  * si la tienda la dio) y lo guarda. Si Meta no responde, no se guarda nada: lo que había sigue
  * igual y se dice que no se pudo revisar. `adAccountId`: undefined no la cambia; null la quita.
@@ -181,11 +208,11 @@ export async function refreshMetaPermissions(
   let account =
     adAccountId === undefined ? (rows.find((r) => r.adAccountId)?.adAccountId ?? null) : adAccountId
   try {
+    const lines = pageLines(rows, key)
     if (adAccountId) {
-      const first = rows[0]!
       const listed = await listMetaAdAccounts({
         fetch: deps.fetch,
-        token: pageConfig(first, key).pageAccessToken,
+        token: lines[0]!.c.adsAccessToken,
       })
       if (!listed.some((a) => a.id === adAccountId && a.canAdvertise))
         throw new StoreError(
@@ -195,21 +222,26 @@ export async function refreshMetaPermissions(
         )
       account = adAccountId
     }
+    const withUserKey = lines.some((line) => line.c.userKey)
     const checked = await Promise.all(
-      rows.map(async (row) => {
-        const c = pageConfig(row, key)
+      lines.map(async ({ row, c }) => {
         // La clave de la app con la que se conectó: la de gestorIA (botón) o la propia.
         const app = row.connectedWith === "button" ? deps.app : meta.app
         const result = await readFacebookPermissions(
           { fetch: deps.fetch, token: `${app!.appId}|${app!.appSecret}` },
-          c.pageAccessToken,
+          c.adsAccessToken,
           {
             pageId: c.pageId,
             ...(row.channel === "instagram" && { instagramId: row.accountId }),
             ...(account && { adAccountId: account }),
           },
         )
-        return { row, granted: result.granted }
+        // Si una conexión tiene la clave del usuario, se anuncia con ella: la de una página no llega.
+        const granted =
+          withUserKey && !c.userKey
+            ? result.granted.filter((scope) => !scope.startsWith("ads_"))
+            : result.granted
+        return { row, granted }
       }),
     )
     await inStore(db, person, storeId, "settings", async (tx) => {
@@ -240,13 +272,12 @@ export async function listAdAccounts(db: Db, person: Person, storeId: string, de
   const rows = await inStore(db, person, storeId, "settings", (tx) =>
     tx.select().from(socialConnection).where(eq(socialConnection.storeId, storeId)),
   )
-  const first = rows.find((row) => row.via === "facebook" && !row.lostAt)
-  if (!first || !deps.secretsKey)
+  if (!deps.secretsKey || !rows.some((row) => row.via === "facebook" && !row.lostAt))
     throw new StoreError(409, "META_SETUP", "Conecta primero Messenger o Instagram con tu página")
   try {
     const listed = await listMetaAdAccounts({
       fetch: deps.fetch,
-      token: pageConfig(first, deps.secretsKey).pageAccessToken,
+      token: pageLines(rows, deps.secretsKey)[0]!.c.adsAccessToken,
     })
     return listed.map((a) => ({
       id: a.id,
@@ -258,7 +289,7 @@ export async function listAdAccounts(db: Db, person: Person, storeId: string, de
     throw new StoreError(
       502,
       "META_UNAVAILABLE",
-      "No se pudieron leer tus cuentas de anuncios en Meta. Prueba de nuevo en un momento.",
+      "No se pudieron leer tus cuentas de anuncios en Meta. Prueba de nuevo; si sigue igual, revisa que tu conexión tenga ads_management y ads_read.",
     )
   }
 }
@@ -270,6 +301,124 @@ export async function disconnectSocial(db: Db, person: Person, storeId: string, 
       .delete(socialConnection)
       .where(and(eq(socialConnection.storeId, storeId), eq(socialConnection.channel, channel)))
   })
+}
+
+/** Los que la guía pide marcar para los mensajes. `pages_messaging` va también en Instagram: sin él
+ * Meta no deja suscribir la página al campo `messages`.
+ * https://developers.facebook.com/docs/graph-api/webhooks/getting-started/webhooks-for-pages */
+const PAGE_PERMISSIONS = [
+  "pages_show_list",
+  "pages_read_engagement",
+  "pages_manage_metadata",
+  ...metaFeaturePermissions.pageMessages,
+]
+const MESSAGE_PERMISSIONS: Record<Channel, string[]> = {
+  messenger: PAGE_PERMISSIONS,
+  instagram: [...PAGE_PERMISSIONS, ...metaFeaturePermissions.instagramMessages],
+}
+
+/** Cuáles de esas cuentas ya están conectadas en otra tienda. */
+async function takenElsewhere(owner: Db, storeId: string, channel: Channel, accountIds: string[]) {
+  const others = await owner
+    .select({ accountId: socialConnection.accountId })
+    .from(socialConnection)
+    .where(
+      and(
+        eq(socialConnection.channel, channel),
+        ne(socialConnection.storeId, storeId),
+        inArray(socialConnection.accountId, accountIds),
+      ),
+    )
+  return new Set(others.map((other) => other.accountId))
+}
+const takenError = () =>
+  new StoreError(409, "TAKEN", "Esa página ya está conectada en otra tienda.")
+
+/**
+ * La página que se conecta con la clave pegada. La de una página es ella misma. La de un usuario del
+ * sistema (la que pide la guía) ve las que le asignaron, cada una con su clave: `/me` no es la página.
+ * https://developers.facebook.com/docs/marketing-api/businessmanager/systemuser/api-calls
+ * Si hay varias y no dijo cuál, devuelve la lista para elegir, sin sus claves.
+ */
+async function pageOfKey(
+  app: NonNullable<WhatsAppDeps["app"]>,
+  owner: Db,
+  storeId: string,
+  channel: Channel,
+  token: Awaited<ReturnType<typeof inspectOwnAppToken>>,
+  input: z.infer<typeof socialInput>,
+  deps: WhatsAppDeps,
+) {
+  const noInstagram = () =>
+    new StoreError(
+      400,
+      "NO_INSTAGRAM",
+      "La página no tiene una cuenta profesional de Instagram vinculada",
+    )
+  if (token.type !== "SYSTEM_USER" && token.type !== "USER") {
+    const me = await deps.fetch(
+      `https://graph.facebook.com/${app.graphVersion}/me?fields=id,instagram_business_account`,
+      {
+        headers: { Authorization: "Bearer " + input.accessToken },
+        redirect: "error",
+        signal: AbortSignal.timeout(12000),
+      },
+    )
+    if (!me.ok) throw new Error()
+    const page = pageShape.parse(await me.json())
+    const accountId = channel === "messenger" ? page.id : page.instagram_business_account?.id
+    if (!accountId) throw noInstagram()
+    return { accountId, credentials: { pageId: page.id, pageAccessToken: input.accessToken } }
+  }
+  const missing = MESSAGE_PERMISSIONS[channel].filter((p) => !token.scopes.includes(p))
+  if (missing.length > 0)
+    throw new StoreError(
+      400,
+      "MISSING_PERMISSION",
+      `Falta marcar ${missing.join(", ")} al generar tu clave. Genera otra en Meta.`,
+    )
+  const all = await listSharedPages(app, input.accessToken, deps)
+  if (all.length === 0)
+    throw new StoreError(
+      400,
+      "NO_PAGES",
+      "Tu clave no ve ninguna página. En Meta, asigna tu página al usuario del sistema y genera otra clave.",
+    )
+  const pages = all.flatMap((page) => {
+    const accountId = channel === "messenger" ? page.id : page.instagram?.id
+    return accountId ? [{ ...page, accountId }] : []
+  })
+  if (pages.length === 0) throw noInstagram()
+  const page = input.pageId
+    ? pages.find((p) => p.id === input.pageId)
+    : pages.length === 1
+      ? pages[0]
+      : null
+  if (page === undefined)
+    throw new StoreError(404, "NOT_FOUND", "Esa página no está entre las que ve tu clave.")
+  if (page === null) {
+    const taken = await takenElsewhere(
+      owner,
+      storeId,
+      channel,
+      pages.map((p) => p.accountId),
+    )
+    return {
+      pages: pages.map((p) => ({
+        id: p.id,
+        name: p.name,
+        takenByOtherStore: taken.has(p.accountId),
+      })),
+    }
+  }
+  return {
+    accountId: page.accountId,
+    credentials: {
+      pageId: page.id,
+      pageAccessToken: page.accessToken,
+      userAccessToken: input.accessToken,
+    },
+  }
 }
 
 /**
@@ -307,36 +456,23 @@ export async function connectSocial(
     throw new StoreError(
       400,
       "META_CONNECT",
-      "No se pudo verificar la cuenta y su suscripción en Meta. Revisa la aplicación y la clave de página.",
+      "No se pudo verificar la cuenta y su suscripción en Meta. Revisa la aplicación y la clave.",
     )
   }
   if (token.expiresAt) throw tokenExpiresError(token.expiresAt)
   try {
     if (token.appId !== app.appId) throw new Error()
-    const me = await deps.fetch(
-      `https://graph.facebook.com/${app.graphVersion}/me?fields=id,instagram_business_account`,
-      {
-        headers: { Authorization: "Bearer " + input.accessToken },
-        redirect: "error",
-        signal: AbortSignal.timeout(12000),
-      },
-    )
-    if (!me.ok) throw new Error()
-    const page = pageShape.parse(await me.json())
-    const accountId = channel === "messenger" ? page.id : page.instagram_business_account?.id
-    if (!accountId)
-      throw new StoreError(
-        400,
-        "NO_INSTAGRAM",
-        "La página no tiene una cuenta profesional de Instagram vinculada",
-      )
-    const credentials = { pageId: page.id, pageAccessToken: input.accessToken }
+    const found = await pageOfKey(app, owner, storeId, channel, token, input, deps)
+    if ("pages" in found) return { connected: false as const, pages: found.pages }
+    const { accountId, credentials } = found
+    // Antes de tocar la página en Meta: la de otra tienda no se suscribe.
+    if ((await takenElsewhere(owner, storeId, channel, [accountId])).size > 0) throw takenError()
     const account = await adapters[channel].validateConnection(
       { ...credentials, instagramId: accountId },
       deps,
     )
     if (account.externalId !== accountId) throw new Error()
-    await subscribeAppToPage(app, page.id, input.accessToken, deps)
+    await subscribeAppToPage(app, credentials.pageId, credentials.pageAccessToken, deps)
     // Los permisos que la tienda dio con esa clave: de ellos depende publicar y anunciar. Si Meta
     // no los dice, quedan en blanco (apagado): nunca se suponen.
     const [previous] = await owner
@@ -347,7 +483,7 @@ export async function connectSocial(
       { fetch: deps.fetch, token: `${app.appId}|${app.appSecret}` },
       input.accessToken,
       {
-        pageId: page.id,
+        pageId: credentials.pageId,
         ...(channel === "instagram" && { instagramId: accountId }),
         ...(previous?.adAccountId && { adAccountId: previous.adAccountId }),
       },
@@ -374,13 +510,14 @@ export async function connectSocial(
     })
   } catch (error) {
     if (error instanceof StoreError) throw error
+    if (uniqueViolation(error, "social_connection_account_key")) throw takenError()
     throw new StoreError(
       400,
       "META_CONNECT",
-      "No se pudo verificar la cuenta y su suscripción en Meta. Revisa la aplicación y la clave de página.",
+      "No se pudo verificar la cuenta y su suscripción en Meta. Revisa la aplicación y la clave.",
     )
   }
-  return { connected: true }
+  return { connected: true as const }
 }
 
 /**
@@ -428,6 +565,9 @@ function pageConfig(row: Row, key: Buffer) {
   return {
     pageId: c.pageId!,
     pageAccessToken: c.accessToken,
+    /** La que lee los permisos y anuncia: la del usuario del sistema o, sin ella, la de la página. */
+    adsAccessToken: c.userAccessToken ?? c.accessToken,
+    userKey: Boolean(c.userAccessToken),
     instagramId: row.accountId,
     appId: row.appId,
   }
@@ -449,6 +589,7 @@ function config(row: Row, key: Buffer, channel: Channel) {
       accessToken,
       appId: row.appId,
       pageId: null as string | null,
+      userAccessToken: undefined,
       ...(row.via === "unified" && { via: "unified" as const }),
     }
   }

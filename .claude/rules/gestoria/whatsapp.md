@@ -48,6 +48,10 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   por una clave que Meta ya no acepta; volver a conectar lo limpia. Con el número caído no sale
   nada: queda esperando. Avisa al celular de quien tiene `settings` (`whatsapp` de
   `PUSH_KIND_INFO`) y la Bandeja lo dice a todo el equipo.
+- Con la app propia de la tienda, Instagram y Messenger se conectan con la clave de un usuario del
+  sistema (`connectSocial`): `/me` no es la página, así que la página y su clave salen de
+  `me/accounts`. Se guardan las dos: con la de la página van los mensajes y las publicaciones, y con
+  la del usuario, las cuentas de anuncios y los anuncios (`adsConnection`).
 - El perfil y las frases para empezar son de cada tienda (`store_whatsapp_profile`; nulo: las
   sugeridas, vacío: ninguna) y se cambian en Integraciones › WhatsApp, no en Sofi. Si Meta no deja
   escribirlos, se dice y nada falla.

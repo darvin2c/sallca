@@ -67,6 +67,7 @@ interface Call {
   method: string
   path: string
   body?: Json
+  key: string
 }
 let calls: Call[] = []
 /** Los pedidos a Meta que cuyo camino cumpla esto no responden (503). */
@@ -78,7 +79,8 @@ async function fakeMeta(input: string | URL, init?: RequestInit) {
   const path = url.pathname.replace(/^\/v[\d.]+\//, "")
   const method = init?.method ?? "GET"
   const body = init?.body ? (JSON.parse(String(init.body)) as Json) : undefined
-  calls.push({ method, path, body })
+  const key = new Headers(init?.headers).get("authorization")?.replace("Bearer ", "") ?? ""
+  calls.push({ method, path, body, key })
   const ok = (json: unknown) => Response.json(json)
   if (method === "POST" && silent?.test(path)) return new Response("{}", { status: 503 })
   if (method === "POST") {
@@ -149,6 +151,8 @@ async function connect(scopes: {
   messenger?: readonly string[]
   instagram?: readonly string[]
   ad?: boolean
+  /** La clave de la persona o del usuario del sistema, si la conexión la guardó. */
+  userKey?: string
 }) {
   await db.ownerDb.delete(socialConnection).where(eq(socialConnection.storeId, storeId))
   const rows = [
@@ -166,7 +170,11 @@ async function connect(scopes: {
         accessTokenEnc: sealSecret(
           KEY,
           `${storeId}:meta:${channel}:page`,
-          JSON.stringify({ pageId: PAGE, pageAccessToken: "clave-de-ejemplo-" + channel }),
+          JSON.stringify({
+            pageId: PAGE,
+            pageAccessToken: "clave-de-ejemplo-" + channel,
+            ...(scopes.userKey && { userAccessToken: scopes.userKey }),
+          }),
         ),
         connectedBy: "u-rosa",
         scopes: [...list],
@@ -498,6 +506,35 @@ describe("anunciar", () => {
     // Una promoción, un anuncio abierto.
     const second = await call("POST", `${metaPath(item.id)}/ads`, adBody(post.id))
     expect(second.status).toBe(409)
+  })
+
+  it("con la app propia: publica con la clave de la página y anuncia con la del usuario del sistema", async () => {
+    await connect({ ...FULL, userKey: "clave-del-sistema" })
+    const item = await promo("Con su app")
+    const post = await published(item.id, "instagram", [item.photoId])
+    const made = await call("POST", `${metaPath(item.id)}/ads`, adBody(post.id))
+    expect(made.status, JSON.stringify(made.json)).toBe(201)
+    await call("POST", `${metaPath(item.id)}/ads/${made.json.ad.id}/submit`)
+    expect(new Set(posted("/media_publish").map((c) => c.key))).toEqual(
+      new Set(["clave-de-ejemplo-instagram"]),
+    )
+    // Pausar a mano, leer el balance y pausar solo al terminar también van con esa clave.
+    const ad = `${metaPath(item.id)}/ads/${made.json.ad.id}`
+    expect((await call("POST", `${ad}/toggle`, { action: "pause" })).status).toBe(200)
+    expect((await call("POST", `${ad}/toggle`, { action: "resume" })).status).toBe(200)
+    expect((await call("GET", `${ad}/days`)).status).toBe(200)
+    await runPromotionMetaRound(db.ownerDb, meta, new Date(clock.getTime() + 4 * DAY))
+    const ads = calls.filter(
+      (c) =>
+        c.path === "me/adaccounts" || c.path.startsWith("act_42/") || /^50[0-3](\/|$)/.test(c.path),
+    )
+    expect(
+      ads.filter((c) => c.path === "500" && c.body?.status === "PAUSED").length,
+    ).toBeGreaterThan(1)
+    expect(ads.some((c) => c.path === "500/insights")).toBe(true)
+    expect(new Set(ads.map((c) => c.key))).toEqual(new Set(["clave-del-sistema"]))
+    // El anuncio de una publicación de Instagram lleva la cuenta de Instagram, no la página.
+    expect(posted("/adcreatives")[0]!.body).toMatchObject({ instagram_user_id: INSTAGRAM })
   })
 
   it("no dura más que la promoción y exige una publicación que ya salió", async () => {
