@@ -571,8 +571,8 @@ function NotConnectedSocial({
             {label}
           </Button>
           <p className="text-muted-foreground">
-            Lo conectas con tu propia app de Meta. Se abre la guía: son cuatro pasos y Soporte te
-            ayuda a armarla.
+            Lo conectas con tu propia app de Meta. Se abre la guía: son cuatro pasos, y Soporte te
+            ayuda.
           </p>
         </div>
       )}
