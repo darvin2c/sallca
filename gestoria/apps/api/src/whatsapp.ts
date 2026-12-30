@@ -727,13 +727,17 @@ export async function connectWhatsAppWithFacebook(
   let phoneNumberId = input.phoneNumberId ?? ""
   if (!phoneNumberId || input.wabaIds.length > 1) {
     const found: { wabaId: string; phoneNumberId: string }[] = []
-    try {
-      for (const account of input.wabaIds)
-        for (const id of await listAccountNumbers(app, account, token, meta))
-          if (!phoneNumberId || id === phoneNumberId)
-            found.push({ wabaId: account, phoneNumberId: id })
-    } catch {
-      throw metaDown()
+    for (const account of input.wabaIds) {
+      const numbers = await listAccountNumbers(app, account, token, meta).catch(
+        (error: unknown) => {
+          // Una cuenta que Meta no deja leer no es la de este número; la otra puede serlo.
+          if (error instanceof MetaSignupError && !error.transient) return []
+          throw metaDown()
+        },
+      )
+      for (const id of numbers)
+        if (!phoneNumberId || id === phoneNumberId)
+          found.push({ wabaId: account, phoneNumberId: id })
     }
     // Con más de un número no se adivina cuál es el de la tienda.
     if (found.length === 0 || (!phoneNumberId && found.length > 1))
@@ -1041,6 +1045,21 @@ function textOf(content: InboundContent): { text: string; mediaId: string | null
 }
 
 /**
+ * El historial de la app del celular no entra (decisión 4). Sus archivos llegan con la forma de una
+ * respuesta escrita hoy desde el celular: leerlos le quitaría a Sofi los chats de esas personas.
+ */
+function withoutHistory(rawBody: string): string {
+  try {
+    const body = JSON.parse(rawBody)
+    for (const entry of body.entry)
+      entry.changes = entry.changes.filter((c: { field?: string }) => c.field !== "history")
+    return JSON.stringify(body)
+  } catch {
+    return rawBody
+  }
+}
+
+/**
  * Un aviso de Meta: se lee solo si la firma es de la aplicación de gestorIA. Cada mensaje entra a
  * la conversación de esa persona en la tienda del número, una sola vez; lo que Meta dice que no
  * se pudo entregar queda en el envío. Devuelve lo que falta hacer, para después de contestar.
@@ -1061,7 +1080,7 @@ export async function receiveWhatsApp(
   if (!signed) return { status: 401, pending }
   // Un mensaje que llegó desde un anuncio de «clic a WhatsApp» trae cuál (`referral.source_id`).
   const adSources = adSourcesOf(input.rawBody)
-  for (const delivery of splitWhatsAppWebhook(input.rawBody)) {
+  for (const delivery of splitWhatsAppWebhook(withoutHistory(input.rawBody))) {
     if (delivery.kind === "account") {
       await accountEventsIn(ownerDb, deps, delivery.accountId, delivery.accountEvents)
       continue

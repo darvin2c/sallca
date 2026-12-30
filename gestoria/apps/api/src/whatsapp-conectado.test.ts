@@ -416,7 +416,10 @@ describe("conectar con Facebook", () => {
 
   it("con varias cuentas se queda con la que tiene el número; si ninguna lo tiene, no conecta", async () => {
     const other = "2200330044005500"
-    meta.set(`GET /v25.0/${other}/phone_numbers`, () => json({ data: [{ id: "99999" }] }))
+    // Ni una cuenta que Meta no deja leer ni un no al sincronizar el celular impiden conectar.
+    const no = () => json({ error: { code: 200, message: "Permissions error" } }, 403)
+    meta.set(`GET /v25.0/${other}/phone_numbers`, no)
+    meta.set(`POST /v25.0/${NUMBER_ID}/smb_app_data`, no)
     const sent = await signup("rosa", { wabaIds: [other, WABA_ID], phoneNumberId: NUMBER_ID })
     expect(sent.status).toBe(200)
     await settle()
@@ -424,10 +427,36 @@ describe("conectar con Facebook", () => {
       .select()
       .from(storeWhatsapp)
       .where(eq(storeWhatsapp.storeId, storeId))
-    expect(row).toMatchObject({ wabaId: WABA_ID, phoneNumberId: NUMBER_ID })
+    expect(row).toMatchObject({ wabaId: WABA_ID, phoneNumberId: NUMBER_ID, lostAt: null })
     meta.set(`GET /v25.0/${WABA_ID}/phone_numbers`, () => json({ data: [] }))
     const none = await signup("rosa", { wabaIds: [other, WABA_ID], phoneNumberId: NUMBER_ID })
     expect(none.json.error.code).toBe("SIGNUP_NO_NUMBER")
+  })
+
+  it("los archivos del historial del celular no entran a la Bandeja ni le quitan el chat a Sofi", async () => {
+    const before = await db.ownerDb.select().from(conversationMessage)
+    const res = await webhook([
+      {
+        field: "history",
+        value: {
+          messaging_product: "whatsapp",
+          metadata: { display_phone_number: "51987654321", phone_number_id: NUMBER_ID },
+          message_echoes: [
+            {
+              from: "51987654321",
+              to: CUSTOMER,
+              id: "wamid.historial-1",
+              timestamp: "1790000000",
+              type: "image",
+              image: { id: "777", mime_type: "image/jpeg", caption: "El botín negro" },
+            },
+          ],
+        },
+      },
+    ])
+    expect(res.status).toBe(200)
+    await settle()
+    expect(await db.ownerDb.select().from(conversationMessage)).toHaveLength(before.length)
   })
 
   it("un número nuevo se registra con un PIN de 6 dígitos que queda guardado cifrado", async () => {
