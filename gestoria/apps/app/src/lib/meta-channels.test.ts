@@ -188,6 +188,37 @@ describe("Embedded Signup v5", () => {
     ).toMatchObject({ kind: "finished", businessApp: true })
   })
 
+  it("lee la cuenta como la manda la versión 5: `messaging_account_ids`, sin `waba_id`", () => {
+    const finish = (event: string, data: Record<string, unknown>) =>
+      readSessionEvent({ type: "WA_EMBEDDED_SIGNUP", event, data })
+    // El ejemplo de Meta: developers.facebook.com/…/embedded-signup/version-5
+    const v5 = {
+      phone_number_id: "1",
+      is_on_biz_app: false,
+      messaging_account_ids: ["2"],
+      primary_waac_ids: [],
+      page_ids: [],
+      catalog_ids: [],
+      dataset_ids: [],
+      business_id: "3",
+      instagram_account_ids: [],
+    }
+    expect(finish("FINISH", v5)).toEqual({
+      kind: "finished",
+      wabaId: "2",
+      phoneNumberId: "1",
+      businessApp: false,
+    })
+    expect(
+      finish("FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING", { ...v5, is_on_biz_app: true }),
+    ).toEqual({ kind: "finished", wabaId: "2", phoneNumberId: "1", businessApp: true })
+    // Con varias cuentas no se adivina cuál es la del número.
+    expect(finish("FINISH", { ...v5, messaging_account_ids: ["2", "4"] })).toEqual({
+      kind: "no-number",
+    })
+    expect(finish("FINISH", { ...v5, messaging_account_ids: [] })).toEqual({ kind: "no-number" })
+  })
+
   it("lee el error con su mensaje y descarta lo que no es de la ventana", () => {
     expect(
       readSessionEvent({
