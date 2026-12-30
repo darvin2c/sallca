@@ -33,6 +33,7 @@ import {
   type ProviderTemplate,
   ProviderThrottledError,
   registerPhoneNumber,
+  requestBusinessAppSync,
   sendWhatsAppInteractive,
   splitWhatsAppWebhook,
   subscribeAppToAccount,
@@ -657,22 +658,25 @@ export async function connectWhatsApp(
 export const whatsappSignupInput = z.object({
   /** Lo que devuelve la ventana de Meta: vive 30 segundos y sirve una vez. */
   code: z.string().trim().min(10).max(2000),
-  wabaId: z
-    .string()
-    .trim()
-    .regex(/^\d{5,30}$/),
+  wabaIds: z
+    .array(
+      z
+        .string()
+        .trim()
+        .regex(/^\d{5,30}$/),
+    )
+    .min(1)
+    .max(20),
   phoneNumberId: z
     .string()
     .trim()
     .regex(/^\d{5,30}$/)
     .optional(),
-  /** El número sigue en la app WhatsApp Business del celular (coexistencia). */
-  businessApp: z.boolean().optional(),
   /**
-   * «phone_app»: el número de la app WhatsApp Business del celular (coexistencia). «new»: un número
-   * nuevo, que gestorIA registra en la Cloud API con un PIN de 6 dígitos.
+   * Lo dice Meta, no lo que se marcó antes de abrir la ventana: el número sigue en la app WhatsApp
+   * Business del celular (coexistencia) o es un número nuevo, que gestorIA registra con un PIN.
    */
-  number: z.enum(["phone_app", "new"]).default("phone_app"),
+  businessApp: z.boolean(),
 })
 
 const signupError = (code: string, message: string, status: 400 | 409 | 502 = 400) =>
@@ -700,14 +704,7 @@ export async function connectWhatsAppWithFacebook(
   const key = deps.secretsKey
   if (!app || !key || !facebookSignupOf(deps) || inReview(deps, "whatsapp", storeId))
     throw unavailable()
-  // El número de la app del celular llega con la coexistencia (decisión 3); un número nuevo lo
-  // registra gestorIA (decisión del dueño del 3 dic).
-  const fresh = input.number === "new"
-  if (!fresh && input.businessApp !== true)
-    throw signupError(
-      "SIGNUP_NOT_BUSINESS_APP",
-      `Ese número no está en la app WhatsApp Business de tu celular. Si es un número nuevo, elige «Un número nuevo». ${NOTHING}`,
-    )
+  const fresh = !input.businessApp
   const now = deps.now?.() ?? new Date()
   tryBudget(storeId, now.getTime())
   const meta = { fetch: deps.fetch }
@@ -726,25 +723,29 @@ export async function connectWhatsAppWithFacebook(
       )
     throw metaDown()
   }
+  let wabaId = input.wabaIds[0]!
   let phoneNumberId = input.phoneNumberId ?? ""
-  if (!phoneNumberId) {
-    let numbers: string[]
+  if (!phoneNumberId || input.wabaIds.length > 1) {
+    const found: { wabaId: string; phoneNumberId: string }[] = []
     try {
-      numbers = await listAccountNumbers(app, input.wabaId, token, meta)
+      for (const account of input.wabaIds)
+        for (const id of await listAccountNumbers(app, account, token, meta))
+          if (!phoneNumberId || id === phoneNumberId)
+            found.push({ wabaId: account, phoneNumberId: id })
     } catch {
       throw metaDown()
     }
-    // Con más de uno no se adivina cuál es el de la tienda.
-    if (numbers.length !== 1)
+    // Con más de un número no se adivina cuál es el de la tienda.
+    if (found.length === 0 || (!phoneNumberId && found.length > 1))
       throw signupError(
         "SIGNUP_NO_NUMBER",
-        numbers.length === 0
+        found.length === 0
           ? `Meta no dijo qué número conectaste. ${NOTHING}`
           : `La cuenta tiene varios números y Meta no dijo cuál elegiste. ${NOTHING}`,
       )
-    phoneNumberId = numbers[0]!
+    ;({ wabaId, phoneNumberId } = found[0]!)
   }
-  const config = { phoneNumberId, wabaId: input.wabaId, accessToken: token, templates: [] }
+  const config = { phoneNumberId, wabaId, accessToken: token, templates: [] }
   let number: { displayName: string; account?: { name: string | null; number: string | null } }
   try {
     number = await whatsappCloudApiAdapter.validateConnection(config, meta)
@@ -761,7 +762,7 @@ export async function connectWhatsAppWithFacebook(
   if (taken && taken.storeId !== storeId)
     throw signupError("NUMBER_TAKEN", "Ese número ya está conectado a otra tienda.", 409)
   try {
-    await subscribeAppToAccount(app, input.wabaId, token, meta)
+    await subscribeAppToAccount(app, wabaId, token, meta)
   } catch {
     throw signupError(
       "SIGNUP_SUBSCRIBE",
@@ -773,7 +774,7 @@ export async function connectWhatsAppWithFacebook(
   const verifiedName = number.account?.name?.slice(0, 200) || null
   const row = {
     phoneNumberId,
-    wabaId: input.wabaId,
+    wabaId,
     displayNumber,
     verifiedName,
     accessTokenEnc: sealSecret(key, storeId, token),
@@ -781,7 +782,7 @@ export async function connectWhatsAppWithFacebook(
     connectedBy: person.userId,
     connectedAt: now,
     connectedWith: "facebook" as const,
-    businessApp: !fresh && input.businessApp === true,
+    businessApp: input.businessApp,
     tokenExpiresAt,
     lostAt: null as Date | null,
     lostReason: null as WhatsappLostReason | null,
@@ -835,8 +836,40 @@ export async function connectWhatsAppWithFacebook(
     throw error
   }
   if (!registered) return { displayNumber, verifiedName, registered }
+  if (input.businessApp) {
+    const work = syncPhoneApp(app, phoneNumberId, token, meta)
+    deps.track?.(work)
+  }
   startSetup(ownerDb, storeId, deps)
   return { displayNumber, verifiedName, registered }
+}
+
+/**
+ * Con el número en la app del celular, Meta exige pedir la agenda y el historial dentro de las 24
+ * horas o hay que conectar de nuevo. gestorIA los pide y no los guarda (decisión 4). Cada uno se
+ * acepta una sola vez, así que repetirlo tras un corte no duplica nada.
+ * https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users
+ */
+async function syncPhoneApp(
+  app: NonNullable<WhatsAppDeps["app"]>,
+  phoneNumberId: string,
+  token: string,
+  meta: Pick<WhatsAppDeps, "fetch">,
+) {
+  for (const kind of ["smb_app_state_sync", "history"] as const) {
+    const ask = () => requestBusinessAppSync(app, phoneNumberId, token, kind, meta)
+    await ask()
+      .catch((error: unknown) => {
+        if (error instanceof MetaSignupError && error.transient) return ask()
+        throw error
+      })
+      .catch((error: unknown) =>
+        console.warn(
+          `gestoria-api: Meta no aceptó sincronizar la app del celular (${kind})`,
+          error instanceof Error ? error.message : error,
+        ),
+      )
+  }
 }
 
 /**

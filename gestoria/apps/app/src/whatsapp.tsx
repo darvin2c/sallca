@@ -325,8 +325,8 @@ function Connected({
           </Button>
         }
       >
-        Responder a tus clientas dentro de las 24 horas es gratis. Para mandar un aviso del pedido
-        después de ese plazo, Meta cobra por mensaje y te pide un medio de pago en tu cuenta.
+        Meta pide un medio de pago en tu cuenta antes de dejarte enviar mensajes. Responder a tus
+        clientas dentro de las 24 horas es gratis; cobra por cada aviso del pedido que sale después.
       </PageNotice>
       {week ? (
         <div className="flex flex-col gap-1.5 rounded-lg border px-4 py-3">
@@ -531,10 +531,9 @@ function FacebookConnect({
   const save = useMutation({
     mutationFn: (body: {
       code: string
-      wabaId: string
+      wabaIds: string[]
       phoneNumberId?: string
       businessApp: boolean
-      number: SignupNumber
     }) =>
       api<{ displayNumber: string }>(`/api/stores/${storeId}/whatsapp/signup`, {
         method: "POST",
@@ -581,10 +580,9 @@ function FacebookConnect({
     saveRef
       .current({
         code,
-        wabaId: event.wabaId,
+        wabaIds: event.wabaIds,
         ...(event.phoneNumberId ? { phoneNumberId: event.phoneNumberId } : {}),
         businessApp: event.businessApp,
-        number,
       })
       .then(async (saved) => {
         if (attempt.current !== mine) return
@@ -601,7 +599,7 @@ function FacebookConnect({
             : "No pudimos terminar de conectar. Vuelve a intentarlo.",
         )
       })
-  }, [fail, stopWaiting, queryClient, storeId, number])
+  }, [fail, stopWaiting, queryClient, storeId])
 
   useEffect(() => {
     if (phase !== "window") return
@@ -639,7 +637,7 @@ function FacebookConnect({
           // Cerrar con la X en la última pantalla crea la cuenta en Meta, pero sin el permiso.
           if (session.current.event)
             return fail(
-              "Meta creó tu cuenta, pero cerraste la ventana sin tocar el último botón y gestorIA quedó sin permiso. Vuelve a intentarlo, elige la misma cuenta y el mismo número, y termina con el botón azul.",
+              "Cerraste la ventana de Facebook en la última pantalla y gestorIA quedó sin permiso. Vuelve a intentarlo con la misma cuenta y el mismo número, y al final toca el botón azul en vez de cerrarla.",
             )
           const blocked = Date.now() - openedAt < POPUP_BLOCKED_MS
           return fail(

@@ -178,7 +178,7 @@ describe("Embedded Signup v5", () => {
           data: { waba_id: "2", phone_number_id: "1" },
         }),
       ),
-    ).toEqual({ kind: "finished", wabaId: "2", phoneNumberId: "1", businessApp: false })
+    ).toEqual({ kind: "finished", wabaIds: ["2"], phoneNumberId: "1", businessApp: false })
     expect(
       readSessionEvent({
         type: "WA_EMBEDDED_SIGNUP",
@@ -205,16 +205,16 @@ describe("Embedded Signup v5", () => {
     }
     expect(finish("FINISH", v5)).toEqual({
       kind: "finished",
-      wabaId: "2",
+      wabaIds: ["2"],
       phoneNumberId: "1",
       businessApp: false,
     })
     expect(
       finish("FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING", { ...v5, is_on_biz_app: true }),
-    ).toEqual({ kind: "finished", wabaId: "2", phoneNumberId: "1", businessApp: true })
-    // Con varias cuentas no se adivina cuál es la del número.
-    expect(finish("FINISH", { ...v5, messaging_account_ids: ["2", "4"] })).toEqual({
-      kind: "no-number",
+    ).toEqual({ kind: "finished", wabaIds: ["2"], phoneNumberId: "1", businessApp: true })
+    // Con varias cuentas van todas: el servidor busca cuál tiene el número.
+    expect(finish("FINISH", { ...v5, messaging_account_ids: ["2", "4"] })).toMatchObject({
+      wabaIds: ["2", "4"],
     })
     expect(finish("FINISH", { ...v5, messaging_account_ids: [] })).toEqual({ kind: "no-number" })
   })

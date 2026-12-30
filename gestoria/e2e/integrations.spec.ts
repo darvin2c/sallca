@@ -418,17 +418,16 @@ test("«Conectar WhatsApp»: lo que devuelve la ventana de Meta llega al servido
   await page.goto(`${BASE}/integrations/whatsapp`)
   await page.getByRole("radio", { name: /Un número nuevo/ }).click()
   await page.getByRole("button", { name: "Conectar WhatsApp", exact: true }).click()
-  await expect(page.getByRole("alert")).toContainText("cerraste la ventana sin tocar el último")
+  await expect(page.getByRole("alert")).toContainText("quedó sin permiso")
   expect(sent).toHaveLength(0)
   await page.getByRole("button", { name: "Volver a intentar" }).click()
   await expect(page.getByText("+51 987 654 321 quedó conectado")).toBeVisible()
   expect(sent).toEqual([
     {
       code: "codigo-de-la-ventana",
-      wabaId: "2200330044005500",
+      wabaIds: ["2200330044005500"],
       phoneNumberId: "1379498931910941",
       businessApp: false,
-      number: "new",
     },
   ])
 })

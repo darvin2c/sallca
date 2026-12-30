@@ -25,7 +25,7 @@ export function fromFacebook(origin: string): boolean {
 
 export type SessionEvent =
   /** `businessApp`: el número sigue en la app WhatsApp Business del celular (coexistencia). */
-  | { kind: "finished"; wabaId: string; phoneNumberId: string | null; businessApp: boolean }
+  | { kind: "finished"; wabaIds: string[]; phoneNumberId: string | null; businessApp: boolean }
   | { kind: "no-number" }
   /** `step`: el paso de la ventana donde quedó (`current_step`), si Meta lo dijo. */
   | { kind: "cancelled"; step: string | null }
@@ -66,13 +66,14 @@ export function readSessionEvent(raw: unknown): SessionEvent | null {
   if (event === "ERROR") return { kind: "error", message: text(data.error_message) }
   if (event === "FINISH_ONLY_WABA") return { kind: "no-number" }
   if (event.startsWith("FINISH")) {
-    // Con varias cuentas Meta no dice cuál es la del número: no se adivina.
-    const accounts = Array.isArray(data.messaging_account_ids) ? data.messaging_account_ids : []
-    const wabaId = accounts.length === 1 ? id(accounts[0]) : id(data.waba_id)
+    const accounts = Array.isArray(data.messaging_account_ids)
+      ? data.messaging_account_ids
+      : [data.waba_id]
+    const wabaIds = accounts.map(id).filter((account) => account !== null)
     const phoneNumberId = id(data.phone_number_id)
     const businessApp = event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"
-    if (!wabaId || (!phoneNumberId && !businessApp)) return { kind: "no-number" }
-    return { kind: "finished", wabaId, phoneNumberId, businessApp }
+    if (!wabaIds.length || (!phoneNumberId && !businessApp)) return { kind: "no-number" }
+    return { kind: "finished", wabaIds, phoneNumberId, businessApp }
   }
   return null
 }
