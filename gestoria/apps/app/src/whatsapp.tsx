@@ -636,6 +636,11 @@ function FacebookConnect({
         const code = response.authResponse?.code ?? null
         if (!code) {
           if (session.current.event && session.current.event.kind !== "finished") return settle()
+          // Cerrar con la X en la última pantalla crea la cuenta en Meta, pero sin el permiso.
+          if (session.current.event)
+            return fail(
+              "Meta creó tu cuenta, pero cerraste la ventana sin tocar el último botón y gestorIA quedó sin permiso. Vuelve a intentarlo, elige la misma cuenta y el mismo número, y termina con el botón azul.",
+            )
           const blocked = Date.now() - openedAt < POPUP_BLOCKED_MS
           return fail(
             blocked

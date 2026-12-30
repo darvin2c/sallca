@@ -5,8 +5,9 @@
  * clínicas (pendiente: moverla a `shared/` en su propio cambio).
  * https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/implementation
  *
- * Las formas son las que publica Meta para Embedded Signup v5 (los avisos son los mismos que en v4,
- * con la sesión fija); la ventana real no se ha visto todavía.
+ * gestorIA abre la v5 (`signupExtras`), que manda la cuenta en `messaging_account_ids`; la v4, la de
+ * las clínicas, la manda en `waba_id`. Es el mismo id.
+ * https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/version-5
  */
 
 /** Solo se escucha a Meta: `facebook.com` o uno de sus subdominios, por https. */
@@ -65,7 +66,9 @@ export function readSessionEvent(raw: unknown): SessionEvent | null {
   if (event === "ERROR") return { kind: "error", message: text(data.error_message) }
   if (event === "FINISH_ONLY_WABA") return { kind: "no-number" }
   if (event.startsWith("FINISH")) {
-    const wabaId = id(data.waba_id)
+    // Con varias cuentas Meta no dice cuál es la del número: no se adivina.
+    const accounts = Array.isArray(data.messaging_account_ids) ? data.messaging_account_ids : []
+    const wabaId = accounts.length === 1 ? id(accounts[0]) : id(data.waba_id)
     const phoneNumberId = id(data.phone_number_id)
     const businessApp = event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"
     if (!wabaId || (!phoneNumberId && !businessApp)) return { kind: "no-number" }

@@ -706,7 +706,7 @@ export async function connectWhatsAppWithFacebook(
   if (!fresh && input.businessApp !== true)
     throw signupError(
       "SIGNUP_NOT_BUSINESS_APP",
-      `Conecta el número que usas en tu app WhatsApp Business del celular. ${NOTHING}`,
+      `Ese número no está en la app WhatsApp Business de tu celular. Si es un número nuevo, elige «Un número nuevo». ${NOTHING}`,
     )
   const now = deps.now?.() ?? new Date()
   tryBudget(storeId, now.getTime())
