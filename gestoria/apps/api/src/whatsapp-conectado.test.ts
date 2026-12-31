@@ -1438,6 +1438,28 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
     expect(JSON.stringify(sent())).not.toContain("2 a 6")
   })
 
+  it("si el modelo copia mal el final del código de lo que eligió, igual se cotiza", async () => {
+    const [home] = await db.ownerDb.select().from(storeDeliveryMethod)
+    const quote = (variant_id: string) => ({
+      content: "",
+      toolCalls: [
+        {
+          name: "quote",
+          args: { lines: [{ variant_id, quantity: 1 }], delivery_id: home!.id },
+        },
+      ],
+    })
+    const last = variantId.endsWith("0") ? "1" : "0"
+    script.push(quote(variantId.slice(0, -1) + last), { content: "Te lo cotizo." })
+    await writes("Quiero el Botín Lima")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
+    // Uno que no se parece a ninguno no se adivina.
+    const other = variantId.startsWith("0") ? "1" : "0"
+    script.push(quote(other + variantId.slice(1)), { content: "Lo reviso." })
+    await writes("¿Y cuánto es?")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: false })
+  })
+
   it("no anota que quiere avisos si no los pidió ni se le preguntó", async () => {
     const yes = {
       content: "",

@@ -419,6 +419,8 @@ const OBJECTIONS = [
   /\blo (pienso|pensare|veo|consulto)\b|\b(voy a|dejame|tengo que|lo voy a) pensar(lo)?\b|\bpensarlo\b/,
   /otra tienda|otro lado|otro sitio|en otra (tienda|parte|web)|me sale mas barat|esta mas barat|encontre .*(barat|menos)/,
   /\bno me alcanza\b|\bmi presupuesto\b/,
+  // «Te doy 80», «80 o nada»: pone su precio.
+  /\bte (doy|ofrezco) (\w{1,2}\/ ?)?\d|\d+( soles)? o nada\b/,
 ]
 
 export const isObjection = (text: string) => {
@@ -1266,6 +1268,26 @@ async function collectionOf(tx: Db, storeId: string, paymentMethodId: string) {
   return method?.collection ?? null
 }
 
+/**
+ * El código de una variante que el modelo copió mal al final: la única de la tienda que empieza igual.
+ * Sin esto se le dice «ya no está en el catálogo» de algo que sí hay. Lo que se cotiza le sale a ella
+ * con su nombre y su precio antes de anotarse.
+ */
+async function variantIdOf(tx: Db, storeId: string, id: string) {
+  if (!z.uuid().safeParse(id).success) return id
+  const close = await tx
+    .select({ id: productVariant.id })
+    .from(productVariant)
+    .where(
+      and(
+        eq(productVariant.storeId, storeId),
+        sql`${productVariant.id}::text like ${`${id.slice(0, 8).toLowerCase()}%`}`,
+      ),
+    )
+    .limit(2)
+  return close.length === 1 ? close[0]!.id : id
+}
+
 async function toOrderInput(
   tx: Db,
   ctx: SofiToolContext,
@@ -1278,12 +1300,14 @@ async function toOrderInput(
     channel: ctx.channel,
     address: customer.address ?? "",
     notes: customer.notes ?? "",
-    lines: args.lines.map((line) => ({
-      variantId: line.variant_id,
-      quantity: line.quantity,
-      unitCents: centsOf(line.unit_price, ctx.currency),
-      gift: line.gift ?? false,
-    })),
+    lines: await Promise.all(
+      args.lines.map(async (line) => ({
+        variantId: await variantIdOf(tx, ctx.storeId, line.variant_id),
+        quantity: line.quantity,
+        unitCents: centsOf(line.unit_price, ctx.currency),
+        gift: line.gift ?? false,
+      })),
+    ),
     deliveryMethodId: args.delivery_id,
     zone: args.zone ?? null,
     district:

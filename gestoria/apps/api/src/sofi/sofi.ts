@@ -1232,17 +1232,20 @@ const cartOf = (deps: SofiDeps, storeId: string, conversationId: string) =>
 const phoneLike = (text: string) =>
   (text.match(/\d[\d\s-]{5,}\d/g) ?? []).map((n) => n.replace(/\D/g, ""))
 
-/** «No uso Yape ni transferencias», «no tengo tarjeta»: con los nombres que puso la tienda. */
+/**
+ * «No uso Yape ni transferencias», «no tengo tarjeta»: con los nombres que puso la tienda. Si en el mismo
+ * mensaje dice con cuál sí («no tengo tarjeta, ¿puedo pagar por Yape?»), ya contestó.
+ */
 export function cannotPayWith(text: string, names: string[]): boolean {
-  const after =
-    /\bno (?:uso|tengo|manejo|utilizo|cuento con|puedo (?:usar|pagar (?:con|por)))\b([^.?!\n]*)/.exec(
+  const no =
+    /\bno (?:uso|tengo|manejo|utilizo|cuento con|puedo (?:usar|pagar (?:con|por)))\b(.*?)(?=[.?!¿\n]|\b(?:pero|puedo|podria|prefiero|mejor|solo|sino)\b|$)/.exec(
       plain(text),
-    )?.[1]
-  if (!after) return false
-  return (
-    /\b(transferencias?|tarjetas?|billeteras?|cuentas?|bancos?|apps?|aplicaci\w+)\b/.test(after) ||
-    names.some((name) => after.includes(plain(name)))
-  )
+    )
+  if (!no?.[1]) return false
+  const named = (part: string) =>
+    /\b(transferencias?|tarjetas?|billeteras?|cuentas?|bancos?|apps?|aplicaci\w+)\b/.test(part) ||
+    names.some((name) => part.includes(plain(name)))
+  return named(no[1]) && !named(plain(text).slice(no.index + no[0].length))
 }
 
 /** «¿Me lo separas?», «guárdame uno»: no «aparte», ni lo que guarda o cómo se guarda el producto. */

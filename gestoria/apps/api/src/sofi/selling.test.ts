@@ -542,6 +542,12 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
     expect(cannotPayWith("no tengo tarjeta", [])).toBe(true)
     expect(cannotPayWith("No tengo sencillo", ["Yape"])).toBe(false)
     expect(cannotPayWith("¿Aceptan Yape?", ["Yape"])).toBe(false)
+    expect(cannotPayWith("No tengo tarjeta ni Yape, solo Plin", ["Yape"])).toBe(true)
+    // Ya dice con cuál sí: no se le pregunta otra vez.
+    expect(cannotPayWith("No tengo tarjeta, ¿puedo pagar por Yape?", ["Yape"])).toBe(false)
+    expect(cannotPayWith("no uso yape pero te hago transferencia", ["Yape", "Transferencia"])).toBe(
+      false,
+    )
   })
 
   it("no le habla a la clienta del sistema ni de sus herramientas", () => {
