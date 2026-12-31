@@ -353,6 +353,27 @@ describe("el permiso", () => {
     expect((await consents(id)).map((c) => c.state)).toEqual(["yes"])
   })
 
+  it("«les aviso apenas pague» no contesta que sí a los avisos: quien avisa es ella", async () => {
+    const id = await newConversation()
+    await write(id, "Listo, ese", say("¿Quieres que te avise cuando llegue algo nuevo?"))
+    for (const text of [
+      "Aún no pagué. Les aviso apenas haga el Yape",
+      "Les avisaré cuando llegue a mi casa",
+    ])
+      await write(id, text, use("record_consent", { answer: "yes", quote: text }), (r) => {
+        expect(lastTool(r), text).toMatchObject({ ok: false })
+        return { content: "¿Quieres que te avise cuando llegue algo nuevo?" }
+      })
+    expect(await consents(id)).toEqual([])
+    await write(
+      id,
+      "Sí. Les aviso apenas pague",
+      use("record_consent", { answer: "yes", quote: "Sí. Les aviso apenas pague" }),
+      say("¡Listo!"),
+    )
+    expect((await consents(id)).map((c) => c.state)).toEqual(["yes"])
+  })
+
   it("después de la baja, vuelve a aceptar solo con un mensaje suyo nuevo", async () => {
     const id = await newConversation()
     await write(

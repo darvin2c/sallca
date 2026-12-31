@@ -1899,7 +1899,7 @@ describe("Sofi con la ficha del producto (lienzo «La ficha del producto», PR 6
     await write(
       id,
       "Sí, confirmo",
-      use("build_order", () => ({ ...args, name: "Carla" })),
+      use("build_order", () => ({ ...args, name: "Carla", address: "Av. Arequipa 2450" })),
       (r) => {
         expect(lastTool(r).ok).toBe(true)
         return { content: `¡Listo! Tu pedido quedó anotado: ${lastTool(r).total}.` }

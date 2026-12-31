@@ -1009,6 +1009,21 @@ async function districtCode(tx: Db, storeId: string, words: string): Promise<str
   return found.code
 }
 
+/** Si la dirección dice algo más que el distrito, la zona o la ciudad: solo con eso nadie llega. */
+async function hasStreetIn(
+  tx: Db,
+  storeId: string,
+  address: string,
+  places: (string | undefined)[],
+) {
+  const words = (text: string) => plain(text).match(/[a-z0-9]+/g) ?? []
+  const city = await storeCityIn(tx, storeId)
+  const known = new Set(
+    words(["distrito de del la el en ciudad", city?.home?.name ?? "", ...places].join(" ")),
+  )
+  return words(address).some((word) => !known.has(word))
+}
+
 type DeliveryRow = typeof storeDeliveryMethod.$inferSelect
 
 /** Una forma de entrega de la tienda, por su id (la que eligió Sofi). */
@@ -1318,7 +1333,8 @@ async function sameOrderIn(
   tx: Db,
   orders: (typeof saleOrder.$inferSelect)[],
   input: OrderInput,
-  quote: Quote,
+  /** Con la zona que salió del distrito: el pedido guarda su nombre, no lo que escribió el modelo. */
+  quote: Quote & { zone: string | null },
   talk: SofiToolContext["talk"],
 ) {
   if (!orders[0]) return null
@@ -1330,7 +1346,7 @@ async function sameOrderIn(
       o.totalCents + o.creditCents === quote.totalCents &&
       o.deliveryCents === quote.deliveryCents &&
       o.deliveryMethodId === input.deliveryMethodId &&
-      (o.deliveryZone ?? null) === (input.zone ?? null) &&
+      o.deliveryZone === quote.zone &&
       (o.paymentMethodId === input.paymentMethodId ||
         (collection !== "on_delivery" && o.paymentCollection !== "on_delivery")) &&
       sameAddress(o, input.address, talk),
@@ -1959,10 +1975,27 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
       const open = await notChosenIn(tx, ctx, line.variantId)
       if (open) return { ok: false, problems: [open] }
     }
+    if (
+      method?.type === "DeliveryModeOwnFleet" &&
+      !ctx.talk?.some((m) => m.location) &&
+      !(await hasStreetIn(tx, ctx.storeId, input.address, [args.district, priced.zone?.name]))
+    )
+      return {
+        ok: false,
+        problems: [
+          "Falta su dirección exacta para el reparto: el distrito no basta. Pídesela antes de anotarlo y no le des todavía a dónde pagar",
+        ],
+      }
     const mine = chatOrders.filter((o) => o.createdBy === SOFI_ACTOR)
     // El mismo pedido otra vez (la clienta preguntó por tarjeta o por el link y el modelo lo
     // volvió a armar): sigue el que ya está, con su número; no se anula ni se anota otro.
-    const same = await sameOrderIn(tx, mine, input, priced.quote, ctx.talk)
+    const same = await sameOrderIn(
+      tx,
+      mine,
+      input,
+      { ...priced.quote, zone: priced.zone?.name ?? null },
+      ctx.talk,
+    )
     if (same) {
       ctx.trace.amounts.add(same.totalCents)
       return {
@@ -2397,6 +2430,9 @@ async function orders(ctx: SofiToolContext) {
 }
 
 /** Si lo último que escribió Sofi hablaba de los avisos o los preguntaba, y lo que ella escribió después. */
+/** Lo que ella escribió, sin su «les aviso apenas pague»: ahí quien avisa es ella. */
+const withoutHerNotice = (text: string) => plain(text).replace(/\bavis(o|are)\b/g, " ")
+
 function noticeAsked(talk: NonNullable<SofiToolContext["talk"]>) {
   const from = talk.findLastIndex((m) => m.author !== "customer")
   const before = talk[from]?.text ?? ""
@@ -2412,7 +2448,7 @@ function agreesToNotice(ctx: SofiToolContext, topic: RegExp) {
   if (!ctx.talk) return true
   const { asked, after } = noticeAsked(ctx.talk)
   return after.some((m) => {
-    const said = plain(m.text)
+    const said = withoutHerNotice(m.text)
     // Preguntarle no basta: «ahorita hago el pago» no contesta que sí.
     const agrees =
       /\b(si|claro|ok|okay|dale|bueno|obvio|avis\w+|de acuerdo|me (gustaria|encantaria|interesa))\b/.test(
@@ -3331,7 +3367,7 @@ async function noteConsent(ctx: SofiToolContext, state: ConsentState, quote: str
       const { named, after } = noticeAsked(ctx.talk)
       if (
         !named &&
-        !after.some((m) => /\b(avis|promo|ofertas?|novedad|mensaj)/.test(plain(m.text)))
+        !after.some((m) => /\b(avis|promo|ofertas?|novedad|mensaj)/.test(withoutHerNotice(m.text)))
       )
         throw new ToolProblem(
           "No le preguntaste por los avisos y ella no habló de eso: no se anotó. Contéstale lo que dijo",

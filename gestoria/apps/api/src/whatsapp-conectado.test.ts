@@ -1263,6 +1263,48 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
     await db.ownerDb.update(product).set({ status: "discontinued" }).where(eq(product.id, made!.id))
   })
 
+  it("con envío por zona, pide la dirección antes de anotarlo y no lo anota dos veces", async () => {
+    const created = await call("rosa", "POST", `/api/stores/${storeId}/delivery-methods`, {
+      name: "Reparto por zona",
+      type: "DeliveryModeOwnFleet",
+      cost: "by_zone",
+      zones: [{ name: "Centro", priceCents: 1000, districts: ["150116"] }],
+    })
+    expect(created.status).toBe(201)
+    const zones = created.json.method.id as string
+    const args = {
+      lines: [{ variant_id: variantId, quantity: 1 }],
+      delivery_id: zones,
+      district: "Lince",
+    }
+    const use = (name: string, more: Json = {}) => ({
+      content: "",
+      toolCalls: [{ name, args: { ...args, ...more } }],
+    })
+    const orders = async () =>
+      db.ownerDb
+        .select()
+        .from(saleOrder)
+        .where(eq(saleOrder.conversationId, (await herChat()).id))
+    script.push(use("quote"), { content: "Son S/ 199 con el envío. ¿Lo confirmas?" })
+    await writes("Quiero el Botín Lima, a Lince")
+    // Con solo el distrito nadie sabría a dónde llevarlo.
+    script.push(use("build_order", { name: "Eva", address: "Distrito de Lince" }), {
+      content: "¿Cuál es tu dirección exacta?",
+    })
+    await writes("Sí, soy Eva")
+    expect(toolResults.at(-1)).toContain("dirección exacta")
+    expect(await orders()).toEqual([])
+    const order = use("build_order", { name: "Eva", address: "Av. Arequipa 2450" })
+    script.push(order, { content: "Listo, quedó anotado." })
+    await writes("Av. Arequipa 2450")
+    script.push(order, { content: "Quedo atenta a tu captura." })
+    await writes("Gracias, ahora hago el pago")
+    expect(toolResults.at(-1)).toContain("Ya estaba anotado así")
+    expect(await orders()).toMatchObject([{ state: "to_pay", deliveryZone: "Centro" }])
+    await call("rosa", "DELETE", `/api/stores/${storeId}/delivery-methods/${zones}`)
+  })
+
   it("con el link enviado, si pide pagar al recibir se rehace una vez; nunca salen dos", async () => {
     const [cash] = await db.ownerDb
       .select()

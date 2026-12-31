@@ -1114,10 +1114,16 @@ export function asksOnDelivery(text: string): boolean {
     .split(/[.;!?¿\n]/)
     .some((part) => {
       // «Ya te pagué, ¿cuándo llega?», «no tengo efectivo»: habla de pagar, pero no lo pide.
-      const said = part.replace(
-        /\bno (tengo|quiero|uso|puedo|pago|pagare|voy a pagar)( pago| pagar)? (en |con )?(efectivo|contra ?entrega)|\bsi (te |lo |les )?(pago|cancelo|yapeo|deposito|transfiero|abono) (hoy|ahora|ahorita|ya|adelantado|antes|(por |con |mediante )?(el |tu |la |un )?(yape|plin|link|transferencia))\b/g,
-        " ",
-      )
+      // «¿El envío se paga al recibir?» pregunta solo por el envío.
+      const said = part
+        .replace(
+          /\b(reparto|envio|flete|despacho|delivery)( (se|lo|la|te|le))* (pag|cancel|abon|cobr)\w+|\b(pag|cancel|abon)\w+ (el |su |tu )?(reparto|envio|flete|despacho|delivery)\b(?! y\b)/g,
+          "envio",
+        )
+        .replace(
+          /\bno (tengo|quiero|uso|puedo|pago|pagare|voy a pagar)( pago| pagar)? (en |con )?(efectivo|contra ?entrega)|\bsi (te |lo |les )?(pago|cancelo|yapeo|deposito|transfiero|abono) (hoy|ahora|ahorita|ya|adelantado|antes|(por |con |mediante )?(el |tu |la |un )?(yape|plin|link|transferencia))\b/g,
+          " ",
+        )
       if (
         /\bya (te |les |lo )?(pague|cancele|abone|yapee|deposite)\b/.test(said) &&
         !/\b(resto|saldo)\b/.test(said)

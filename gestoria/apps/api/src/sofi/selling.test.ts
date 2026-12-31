@@ -274,6 +274,9 @@ describe("primero se paga: al recibir, solo a pedido de la clienta", () => {
     "¿puedo pagarle al delivery?",
     "al recibir nomás",
     "no tengo efectivo ahora, te pago cuando llegue",
+    "¿el envío es contra entrega?",
+    "pago el envío y el vestido al recibir",
+    "Le pago los S/ 129 al repartidor cuando me lo entregue",
   ])("lo pide: %s", (text) => expect(asksOnDelivery(text)).toBe(true))
 
   it.each([
@@ -290,6 +293,9 @@ describe("primero se paga: al recibir, solo a pedido de la clienta", () => {
     "si pago hoy cuándo me llega",
     "¿si te pago por yape, me lo dejan en mi casa?",
     "no pago en efectivo, pago con yape",
+    "¿Me confirmas si el reparto se paga al recibir o también se incluye en la transferencia?",
+    "envío se paga al recibir?",
+    "¿pago el flete cuando me lo entreguen?",
   ])("no lo pide: %s", (text) => expect(asksOnDelivery(text)).toBe(false))
 
   it("no dice que no hay otra forma de pagar si la tienda también cobra al recibir", () => {
