@@ -16,7 +16,7 @@ import {
 } from "@gestoria/db"
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 import { z } from "zod"
-import { STOREFRONT_ACTOR, withAgent } from "./agent.js"
+import { actingAs, SOFI_ACTOR, STOREFRONT_ACTOR, withAgent } from "./agent.js"
 import { balanceIn } from "./balance.js"
 import { holidaysIn, openDaysOf, opensOn } from "./courier-availability.js"
 import { checkSlotIn, slotInput, storeSlotsIn } from "./couriers.js"
@@ -356,7 +356,10 @@ async function abandonBlockIn(
   now: Date,
 ): Promise<StoreError | null> {
   // El que armó Sofi se cambia en el chat; si ya no alcanza, se deja también desde aquí.
-  if (order.createdBy !== STOREFRONT_ACTOR && (await soldOutIn(tx, order)).length === 0)
+  if (
+    order.createdBy !== STOREFRONT_ACTOR &&
+    !(order.createdBy === SOFI_ACTOR && (await soldOutIn(tx, order)).length > 0)
+  )
     return new StoreError(
       409,
       "ORDER_FROM_STORE",
@@ -1288,18 +1291,24 @@ export async function abandonCartOrder(
     const now = deps.now?.() ?? new Date()
     const early = await abandonBlockIn(tx, found, now)
     if (early) throw early
+    // El que anotó Sofi se deja como ella: la base no deja a la web cambiarlo.
+    const author = found.createdBy === SOFI_ACTOR ? SOFI_ACTOR : STOREFRONT_ACTOR
     // Con el pedido tomado se mira otra vez: un pago pudo empezar entre medio.
-    const order = await lockOrder(tx, storeId, found.id).catch((error) => {
-      throw error instanceof StoreError && error.code === "NOT_FOUND" ? cartChanged() : error
-    })
+    const order = await actingAs(tx, author, () => lockOrder(tx, storeId, found.id)).catch(
+      (error) => {
+        throw error instanceof StoreError && error.code === "NOT_FOUND" ? cartChanged() : error
+      },
+    )
     // Venció y gestorIA lo anuló entre medio: ya quedó como pedía.
     if (order.state === "cancelled") return viewIn(access, tx, storeId, cart)
     const blocked = await abandonBlockIn(tx, order, now)
     if (blocked) throw blocked
-    await cancelOrderIn(tx, storeId, STOREFRONT_ACTOR, order.id, "Lo dejó desde la web", {
-      mayCancelPaid: false,
-      notify: false,
-    })
+    await actingAs(tx, author, () =>
+      cancelOrderIn(tx, storeId, author, order.id, "Lo dejó desde la web", {
+        mayCancelPaid: false,
+        notify: false,
+      }),
+    )
     return viewIn(access, tx, storeId, await saveIn(tx, cart, {}))
   })
 }

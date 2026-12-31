@@ -176,6 +176,7 @@ import {
   holdsSql,
   holdUntil,
   missingIn,
+  movementOfSql,
   mustBeAvailable,
   paidBeforeIn,
   paidBeforeSql,
@@ -233,11 +234,7 @@ const lacksStockSql = (o: string) => {
         where l.order_id = ${a}.id group by l.variant_id
       union all
       select m.variant_id, sum(m.quantity)::int from stock_movement m
-        where m.store_id = ${a}.store_id and m.kind in ('sale', 'cancellation')
-          and (m.reference = (case when ${a}.test then 'Prueba ' else 'Pedido ' end)
-              || lpad(${a}.number::text, 4, '0')
-            or m.reference like (case when ${a}.test then 'Prueba ' else 'Pedido ' end)
-              || lpad(${a}.number::text, 4, '0') || ' · %')
+        where m.kind in ('sale', 'cancellation') and ${movementOfSql(a)}
         group by m.variant_id
     ) d join product_variant v on v.id = d.variant_id join product p on p.id = v.product_id
     where ${a}.payment_collection <> 'on_delivery' or p.status is null or p.status not in (${sql.join(

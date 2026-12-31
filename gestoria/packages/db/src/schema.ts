@@ -1859,6 +1859,10 @@ export const stockMovement = pgTable(
     }).onDelete("cascade"),
     index("stock_movement_variant_idx").on(table.variantId, table.createdAt),
     // Un pedido descuenta una sola vez y se devuelve una sola vez: repetirlo no duplica.
+    // Lo de un pedido en el kardex, en todas sus referencias («Pedido 0012», «Pedido 0012 · 2»).
+    index("stock_movement_order_idx")
+      .on(table.storeId, sql`split_part(${table.reference}, ' · ', 1)`)
+      .where(sql`${table.reference} is not null`),
     uniqueIndex("stock_movement_reference_uidx")
       .on(table.storeId, table.variantId, table.reference, table.kind)
       .where(sql`reference is not null`),

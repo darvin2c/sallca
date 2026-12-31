@@ -63,6 +63,8 @@ interface Due {
   lastCustomerAt: Date | null
   /** El botón que abre lo suyo en la tienda en línea (`storeLinkDetail`). */
   storeLink?: StoreLinkDetail
+  /** De qué producto habla y cuántas quedaban, para mirarlo otra vez al enviarlo. */
+  stock?: { variantId: string; left?: number }
 }
 
 async function dueIn(tx: Db, storeId: string, now: Date) {
@@ -189,12 +191,14 @@ async function dueIn(tx: Db, storeId: string, now: Date) {
         ref: row.request.id,
         text: `Hola${firstName(row.conv.name)}. ¡Volvió ${row.product.name}${variant ? ` en ${variant}` : ""}!${price ? ` Cuesta ${money(price)}.` : ""} ¿Te lo anoto?`,
         lastCustomerAt: row.conv.lastCustomerAt,
+        stock: { variantId: row.variant.id },
       })
     }
     // Lo que se acaba, a quien ya lo eligió. El botón abre su carrito o su pedido para pagarlo.
     for (const item of await watchedIn(tx, storeId, now, mayWrite))
       due.push({
         ...item,
+        stock: { variantId: item.ref, left: item.left },
         ...(item.kind === "last_unit" ? { storeLink: { cart: true, checkout: true } } : {}),
       })
   }
@@ -240,43 +244,51 @@ export async function runArgos(
     }
   }
   for (const { storeId } of stores) {
-    written += await withAgent(appDb, ARGOS_ACTOR, storeId, async (tx) => {
-      let n = 0
-      // Las campañas primero: «Lo que combina» reemplaza al «¿Te llegó bien?» de su pedido.
-      campaigns += (await runCampaignsIn(tx, storeId, now)).written
-      for (const item of await dueIn(tx, storeId, now)) {
-        const inserted = await tx
-          .insert(conversationMessage)
-          .values({
-            storeId,
-            conversationId: item.conversationId,
-            author: "sofi",
-            text: item.text,
-            delivery: "unsent",
-            needsTemplate:
-              !item.lastCustomerAt ||
-              now.getTime() - new Date(item.lastCustomerAt).getTime() > SERVICE_WINDOW_MS,
-            followUp: item.kind,
-            followUpRef: item.ref,
-            detail: {
-              brief: "argos",
-              ...(item.storeLink ? { storeLink: item.storeLink } : {}),
-            },
-            actorUserId: ARGOS_ACTOR,
-          })
-          // Ya escrito (otra vuelta de Argos): el índice único lo deja una sola vez.
-          .onConflictDoNothing()
-          .returning({ id: conversationMessage.id })
-        if (inserted.length === 0) continue
-        n += 1
-        if (item.kind === "back_in_stock")
-          await tx
-            .update(stockRequest)
-            .set({ notifiedAt: now })
-            .where(eq(stockRequest.id, item.ref))
-      }
-      return n
-    })
+    try {
+      written += await withAgent(appDb, ARGOS_ACTOR, storeId, async (tx) => {
+        let n = 0
+        // Las campañas primero: «Lo que combina» reemplaza al «¿Te llegó bien?» de su pedido.
+        campaigns += (await runCampaignsIn(tx, storeId, now)).written
+        for (const item of await dueIn(tx, storeId, now)) {
+          const inserted = await tx
+            .insert(conversationMessage)
+            .values({
+              storeId,
+              conversationId: item.conversationId,
+              author: "sofi",
+              text: item.text,
+              delivery: "unsent",
+              needsTemplate:
+                !item.lastCustomerAt ||
+                now.getTime() - new Date(item.lastCustomerAt).getTime() > SERVICE_WINDOW_MS,
+              followUp: item.kind,
+              followUpRef: item.ref,
+              detail: {
+                brief: "argos",
+                ...(item.storeLink ? { storeLink: item.storeLink } : {}),
+                ...(item.stock ? { stock: item.stock } : {}),
+              },
+              actorUserId: ARGOS_ACTOR,
+            })
+            // Ya escrito (otra vuelta de Argos): el índice único lo deja una sola vez.
+            .onConflictDoNothing()
+            .returning({ id: conversationMessage.id })
+          if (inserted.length === 0) continue
+          n += 1
+          if (item.kind === "back_in_stock")
+            await tx
+              .update(stockRequest)
+              .set({ notifiedAt: now })
+              .where(eq(stockRequest.id, item.ref))
+        }
+        return n
+      })
+    } catch (error) {
+      console.error(
+        `gestoria-api: Argos no pudo con los seguimientos de la tienda ${storeId}`,
+        error,
+      )
+    }
   }
   // El perfil de las clientas, en todas las tiendas (con Sofi o sin ella). Lo de una tienda que
   // falla no detiene a las demás ni a los seguimientos.

@@ -1,5 +1,5 @@
-import { type Db, stockMovement, store } from "@gestoria/db"
-import { eq, type SQL, sql } from "drizzle-orm"
+import { type Db, productVariant, stockMovement, store } from "@gestoria/db"
+import { and, eq, type SQL, sql } from "drizzle-orm"
 import { SELLS_WITHOUT_STOCK } from "./catalog.js"
 import { DEFAULT_HOLD_HOURS } from "./store-rules.js"
 import { StoreError } from "./stores.js"
@@ -41,11 +41,20 @@ export function holdUntil(now: Date, hours: number, priceExpiresAt: Date | null)
   return priceExpiresAt && priceExpiresAt < limit ? priceExpiresAt : limit
 }
 
-/** Si un pedido (`o`) ya bajó del stock lo suyo: tiene su venta en el kardex. */
-const outSql = (a: SQL) => sql`exists (
-        select 1 from stock_movement m where m.store_id = ${a}.store_id and m.kind = 'sale'
-          and (m.reference = 'Pedido ' || (case when ${a}.number < 10000 then lpad(${a}.number::text, 4, '0') else ${a}.number::text end)
-            or m.reference like 'Pedido ' || (case when ${a}.number < 10000 then lpad(${a}.number::text, 4, '0') else ${a}.number::text end) || ' · %'))`
+/**
+ * Si el movimiento `m` es del pedido (`o`), en cualquiera de sus referencias (`stockReference`, y la misma
+ * con « · 2» si se vendió otra vez). Escrito como el índice `stock_movement_order_idx`.
+ */
+export const movementOfSql = (a: SQL) => sql`(m.store_id = ${a}.store_id and m.reference is not null
+    and split_part(m.reference, ' · ', 1) = (case when ${a}.test then 'Prueba ' else 'Pedido ' end)
+      || lpad(${a}.number::text, greatest(4, length(${a}.number::text)), '0'))`
+
+/**
+ * Si lo que lleva un pedido (`o`) está fuera del stock: lo que vendió menos lo que volvió. Uno que se
+ * confirmó y se deshizo tiene su venta en el kardex, pero ya no tiene nada fuera.
+ */
+const outSql = (a: SQL) => sql`0 > (select coalesce(sum(m.quantity), 0) from stock_movement m
+    where m.kind in ('sale', 'cancellation') and ${movementOfSql(a)})`
 
 /**
  * Si lo que lleva un pedido (`o`, el alias de `sale_order`) ya está pagado y todavía no bajó del stock:
@@ -111,6 +120,16 @@ export async function heldIn(
 
 /** Lo que se puede vender de una variante: su stock menos lo ya pagado, nunca menos de 0. */
 export const availableOf = (stock: number, held: number) => Math.max(0, stock - held)
+
+/** Lo que se puede vender ahora de una variante. */
+export async function leftIn(tx: Db, storeId: string, variantId: string): Promise<number> {
+  const [row] = await tx
+    .select({ stock: productVariant.stock })
+    .from(productVariant)
+    .where(and(eq(productVariant.storeId, storeId), eq(productVariant.id, variantId)))
+  const held = await heldIn(tx, storeId, { variantIds: [variantId] })
+  return availableOf(row?.stock ?? 0, held.get(variantId) ?? 0)
+}
 
 /** Lo que otros pagaron antes que este pedido, por cada variante que lleva: eso no lo puede tomar. */
 export async function paidBeforeIn(tx: Db, orderId: string): Promise<Map<string, number>> {

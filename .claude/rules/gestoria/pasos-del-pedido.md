@@ -40,8 +40,13 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - Lo que se acaba se avisa desde `stock-watch.ts`, una vez y solo si bajó después de que ella lo eligió. El
   pedido por pagar, en la vuelta de pedidos (`tellSoldOutIn`, de 8 a 21 h, también sin Sofi); si el aviso
   no le llegó, «Te toca» (`untoldSoldOutIn`). El carrito y «queda una» los encarga Argos (`watchedIn`), con
-  `follow_restock` y en el horario de la tienda para escribir primero. Un texto nuevo que nombre un aviso
+  `follow_restock` y en el horario de la tienda para escribir primero; al enviarlo se mira el stock otra
+  vez (`outboundContext`). Un texto nuevo que nombre un aviso
   futuro solo promete uno de estos.
+- Lo de un pedido en el kardex se busca siempre con `movementOfSql` (su índice y sus números de cinco
+  cifras): lo que tiene fuera es lo vendido menos lo que volvió.
+- La base solo deja a cada agente cambiar los pedidos que anotó: la vitrina deja uno de Sofi, y Sofi
+  reemplaza uno de la vitrina, con `actingAs` y solo si ya no alcanza.
 - `held_until` es solo el plazo para pagar: las horas de su tienda (`store.hold_hours`, de 1 a 72, 24 de
   entrada; Datos de la tienda), o lo que vale su precio negociado si vence antes (el mismo vencimiento
   de su link). Pedidos y el plazo de lo que ofrece Sofi usan `holdUntil`; cambiarlas no mueve los

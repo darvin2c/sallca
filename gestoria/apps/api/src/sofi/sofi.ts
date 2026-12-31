@@ -750,14 +750,15 @@ async function load(
       "",
       "AVISOS QUE SALEN SOLOS por este chat (solo en las 24 horas desde su último mensaje; no hay otros):",
       ...(conv.channel === "web"
-        ? ["(ninguno: por la web no se le puede escribir)"]
+        ? ["(ninguno: por la web no se le puede escribir; no ofrezcas avisarle cuando vuelva)"]
         : [
             "- Si se acaba lo de un pedido suyo por pagar, que no lo pague.",
             ...(agent?.followRestock
               ? [
                   "- Si queda uno solo de lo que tiene en su carrito o en su pedido por pagar, o si se acaba lo de su carrito.",
+                  "- Si vuelve algo agotado que pidió (notify_when_back).",
                 ]
-              : []),
+              : ["(la tienda apagó los demás: no ofrezcas avisarle cuando vuelva algo agotado)"]),
           ]),
       "",
       "CUÁNDO LE DEJAS ALGO A UNA PERSONA, además de lo de siempre (lo eligió la tienda):",
@@ -1799,6 +1800,7 @@ async function turn(
           break
         }
         const found = checkReply(draft, {
+          services: loaded.sells === "services",
           currency: loaded.currency,
           amounts: new Set([...trace.amounts, ...loaded.factAmounts, ...said]),
           percents: new Set([...trace.percents, ...loaded.factPercents]),

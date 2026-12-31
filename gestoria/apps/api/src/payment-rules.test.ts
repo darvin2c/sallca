@@ -12,7 +12,9 @@ import { randomBytes, randomUUID } from "node:crypto"
 import {
   argosSettings,
   conversation,
+  conversationCustomerLink,
   conversationMessage,
+  customer,
   customerConsent,
   type Db,
   orderEvent,
@@ -671,6 +673,41 @@ describe("la última es de quien la paga primero (ADR 0265)", () => {
     expect(await stockOf(shoe)).toBe(1)
   })
 
+  it("un pago confirmado, deshecho y rechazado deja el pedido por pagar: si se vende, se sabe", async () => {
+    const shoe = await stocked("Botín vuelto", 1)
+    const lines = [{ variantId: shoe, quantity: 1 }]
+    const back = await create({ customerName: "Jana Vuelta", lines })
+    await receipt(back.id, back.totalCents)
+    await confirmAll(back.id)
+    expect(await stockOf(shoe)).toBe(0)
+    const [payment] = (await detail(back.id)).payments as Json[]
+    const path = `${base}/orders/${back.id}/payments/${payment.id}`
+    const undone = await call("rosa", "POST", `${path}/undo`, { reason: "Me equivoqué de pedido" })
+    expect(undone.status, JSON.stringify(undone.json)).toBe(200)
+    await call("lucia", "POST", `${path}/review`, { decision: "mismatch", reason: "No llegó" })
+    expect(await detail(back.id)).toMatchObject({ state: "to_pay", soldOut: [] })
+    const quick = await create({ customerName: "Kira Rápida", lines })
+    await online(quick)
+    expect(await stockOf(shoe)).toBe(0)
+    expect((await detail(back.id)).soldOut).toEqual(["Botín vuelto"])
+  })
+
+  it("un pedido con número de cinco cifras encuentra lo suyo en el kardex", async () => {
+    const shoe = await stocked("Botín doce mil", 1)
+    const made = await create({
+      customerName: "Luz Doce",
+      lines: [{ variantId: shoe, quantity: 1 }],
+    })
+    const [was] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, made.id))
+    await db.ownerDb.update(saleOrder).set({ number: 12345 }).where(eq(saleOrder.id, made.id))
+    await receipt(made.id, made.totalCents)
+    await confirmAll(made.id)
+    expect(await stockOf(shoe)).toBe(0)
+    expect((await detail(made.id)).stockPending).toBe(false)
+    // Los que siguen no parten de ese número.
+    await db.ownerDb.update(saleOrder).set({ number: was!.number }).where(eq(saleOrder.id, made.id))
+  })
+
   it("quien ya había pagado puede subir su captura aunque se haya vendido, y la tienda lo ve", async () => {
     const shoe = await stocked("Bota de lluvia", 1)
     const lines = [{ variantId: shoe, quantity: 1 }]
@@ -818,6 +855,98 @@ describe("Argos y la vuelta de pedidos avisan lo que se acaba", () => {
     await runArgos(db.ownerDb, db.appDb, noon)
     for (const id of [known, late, person, off, talking])
       expect((await told(id)).filter((m) => m.kind)).toEqual([])
+  })
+
+  it("un carrito de hace días, o uno que ya se pidió y se anuló, no recibe avisos", async () => {
+    const shoe = await single("Botín viejo", 2)
+    const old = await chat("Hace Mucho")
+    await cart(old, shoe, 1, ago(24 * 5))
+    const gave = await chat("Ya Lo Pidió")
+    await cart(gave, shoe, 1, ago(3))
+    const made = await create({
+      customerName: "Ya Lo Pidió",
+      lines: [{ variantId: shoe, quantity: 1 }],
+    })
+    await db.ownerDb
+      .update(saleOrder)
+      .set({ conversationId: gave, createdAt: ago(2), state: "cancelled", cancelReason: "Venció" })
+      .where(eq(saleOrder.id, made.id))
+    await taken(shoe, 2)
+    await runArgos(db.ownerDb, db.appDb, noon)
+    for (const id of [old, gave]) expect(await told(id)).toEqual([])
+  })
+
+  it("con dos productos en el carrito, el segundo también se avisa, al día siguiente", async () => {
+    const [a, b] = [await single("Media corta", 2), await single("Media larga", 2)]
+    const two = await chat("Dos Cosas")
+    await db.ownerDb.insert(storefrontCart).values({
+      storeId,
+      keyHash: randomBytes(32).toString("hex"),
+      conversationId: two,
+      lines: [a, b].map((variantId) => ({ variantId, quantity: 1 })),
+      createdAt: ago(3),
+      updatedAt: ago(3),
+    })
+    for (const id of [a, b]) await taken(id, 1)
+    await runArgos(db.ownerDb, db.appDb, noon)
+    await runArgos(db.ownerDb, db.appDb, noon)
+    expect(await told(two)).toHaveLength(1)
+    const later = new Date(noon.getTime() + 25 * HOUR)
+    await db.ownerDb
+      .update(conversation)
+      .set({ lastCustomerAt: ago(2, later) })
+      .where(eq(conversation.id, two))
+    // Lo que se escribió «ahora» para la base queda antes de esas 24 horas.
+    await db.ownerDb
+      .update(conversationMessage)
+      .set({ createdAt: noon })
+      .where(eq(conversationMessage.conversationId, two))
+    await runArgos(db.ownerDb, db.appDb, later)
+    const names = (await told(two)).map((m) => (/corta/.test(m.text) ? "corta" : "larga")).sort()
+    expect(names).toEqual(["corta", "larga"])
+  })
+
+  it("la baja que pidió en otro chat también vale; y lo que cambió antes de salir no sale", async () => {
+    const shoe = await single("Zueco", 2)
+    const [her] = await db.ownerDb
+      .insert(customer)
+      .values({ storeId, name: "Una Sola", createdBy: "u-rosa" })
+      .returning({ id: customer.id })
+    const [here, there] = [await chat("Una Sola"), await chat("Una Sola", ago(50))]
+    await db.ownerDb
+      .insert(conversationCustomerLink)
+      .values({ storeId, conversationId: here, customerId: her!.id, verifiedBy: "u-rosa" })
+    const [bye] = await db.ownerDb
+      .insert(conversationMessage)
+      .values({
+        storeId,
+        conversationId: there,
+        author: "customer",
+        text: "no me manden más mensajes",
+        actorUserId: "canal",
+      })
+      .returning({ id: conversationMessage.id })
+    await db.ownerDb.insert(customerConsent).values({
+      storeId,
+      customerId: her!.id,
+      conversationId: there,
+      messageId: bye!.id,
+      state: "unsubscribed",
+      channel: "whatsapp",
+      quote: "no me manden más mensajes",
+      actorUserId: SOFI_ACTOR,
+    })
+    await cart(here, shoe)
+    const other = await chat("Otra Más")
+    await cart(other, shoe)
+    await taken(shoe, 1)
+    await runArgos(db.ownerDb, db.appDb, noon)
+    expect(await told(here)).toEqual([])
+    const [message] = await told(other)
+    expect(message).toMatchObject({ kind: "last_unit" })
+    expect((await outboundContext(db.ownerDb, storeId, message!.id))?.blocked).toBeNull()
+    await taken(shoe, 1)
+    expect((await outboundContext(db.ownerDb, storeId, message!.id))?.blocked).toMatch(/stock/)
   })
 
   it("espera al horario de la tienda para escribir primero, salvo a quien escribió hace menos de una hora", async () => {

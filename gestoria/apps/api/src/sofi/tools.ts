@@ -17,12 +17,13 @@ import {
   saleOrder,
   saleOrderLine,
   stockRequest,
+  storeAgent,
   storeDeliveryMethod,
   storePaymentMethod,
 } from "@gestoria/db"
 import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 import { z } from "zod"
-import { SOFI_ACTOR, STOREFRONT_ACTOR, withAgent } from "../agent.js"
+import { actingAs, SOFI_ACTOR, STOREFRONT_ACTOR, withAgent } from "../agent.js"
 import { type Balance, balanceIn, balancesIn } from "../balance.js"
 import { countConversation } from "../contract.js"
 import { searchHistoryIn } from "../conversation-history.js"
@@ -2018,7 +2019,7 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
     // link de pago ya enviado no, salvo para pagar al recibir: el cliente podría pagarlo después.
     const chatOrders = await conversationOrders(tx, ctx)
     // Lo que ella pidió en la web de este chat no se anula ni se duplica desde aquí.
-    // Uno que ya no alcanza no se puede pagar: no traba llevar otra cosa, y vence solo.
+    // Uno que ya no alcanza no se puede pagar: no traba llevar otra cosa, y el nuevo lo reemplaza.
     const unpayable = new Set<string>()
     for (const o of chatOrders)
       if ((await soldOutIn(tx, o)).length > 0 && !(await payingNowIn(tx, o, ctx.now)))
@@ -2141,23 +2142,24 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
         "Ese pedido ya tiene un link de pago enviado: no lo rehagas. Si solo cambió con qué paga (billetera o transferencia), es el mismo pedido y lo resuelves tú, sin pasarlo a una persona: dale los datos de ese medio y pídele la captura; cuando pague, record_payment en ese pedido. Solo si cambia lo que lleva o la dirección, pásalo a una persona",
         "TIENE_LINK",
       )
-    for (const old of open) {
+    // También el de la web que ya no alcanza: si entrara stock, quedarían dos para pagar.
+    const replaced = [
+      ...open,
+      ...chatOrders.filter((o) => o.createdBy === STOREFRONT_ACTOR && unpayable.has(o.id)),
+    ]
+    for (const old of replaced) {
       const [paid] = await tx
         .select({ id: orderPayment.id })
         .from(orderPayment)
         .where(eq(orderPayment.orderId, old.id))
         .limit(1)
       if (paid) continue
-      await cancelOrderIn(
-        tx,
-        ctx.storeId,
-        SOFI_ACTOR,
-        old.id,
-        "Se anotó de nuevo en la conversación",
-        {
+      const author = old.createdBy === STOREFRONT_ACTOR ? STOREFRONT_ACTOR : SOFI_ACTOR
+      await actingAs(tx, author, () =>
+        cancelOrderIn(tx, ctx.storeId, author, old.id, "Se anotó de nuevo en la conversación", {
           mayCancelPaid: false,
           notify: false,
-        },
+        }),
       )
     }
     const created = await createOrderIn(tx, ctx.storeId, SOFI_ACTOR, input, {
@@ -2212,7 +2214,7 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
             saldo_a_favor: `Se descontó ${formatMoney(created.creditCents, ctx.currency)} de su saldo a favor: paga ${formatMoney(created.totalCents, ctx.currency)}${created.totalCents === 0 ? " (nada más que pagar)" : ""}`,
           }
         : {}),
-      ...(open.length ? { reemplaza: open.map((o) => o.code) } : {}),
+      ...(replaced.length ? { reemplaza: replaced.map((o) => o.code) } : {}),
       ...(created.priceExpiresAt
         ? {
             deadline: `El precio negociado vale si lo paga hasta ${momentWords(ctx.timeZone, created.priceExpiresAt, ctx.now)}`,
@@ -2568,6 +2570,18 @@ async function notifyBack(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.not
         conversationId: ctx.conversationId,
       })
       .onConflictDoNothing()
+    const [reach] = await tx
+      .select({ follow: storeAgent.followRestock, channel: conversation.channel })
+      .from(conversation)
+      .innerJoin(storeAgent, eq(storeAgent.storeId, conversation.storeId))
+      .where(and(eq(conversation.id, ctx.conversationId), eq(conversation.storeId, ctx.storeId)))
+    // Queda para que la tienda sepa qué reponer, pero a ella no le va a llegar nada.
+    if (!reach?.follow || reach.channel === "web")
+      return {
+        ok: false,
+        problem:
+          "La tienda ya sabe que lo pidió, pero aquí no sale ningún aviso cuando vuelve: no le digas que le avisas. Ofrécele algo parecido que sí hay",
+      }
     return {
       ok: true,
       note: "Anotado: si vuelve en las 24 horas desde su último mensaje, se le avisa por aquí; si tarda más, WhatsApp no deja escribirle y se le avisa apenas vuelva a escribir. Díselo así, sin prometer un día",

@@ -2,7 +2,8 @@ import type { Db } from "@gestoria/db"
 import { type SQL, sql } from "drizzle-orm"
 import { SOFI_ACTOR } from "./agent.js"
 import { SELLS_WITHOUT_STOCK } from "./catalog.js"
-import { lastConsentIn } from "./customer-profile.js"
+import { familyIn, lastConsentIn } from "./customer-profile.js"
+import { conversationRecordsIn } from "./customers.js"
 import { firstName } from "./order-steps.js"
 import { lockOrder, notifyCustomer, storeRow } from "./orders.js"
 import { availableOf, heldIn, missingIn } from "./stock-holds.js"
@@ -28,6 +29,8 @@ const HOUR = 3_600_000
 const WINDOW_MS = 24 * HOUR
 /** Si acaba de escribir, Sofi le está respondiendo y ya ve el stock: no se le escribe encima. */
 const TALKING_MS = 10 * 60_000
+/** Un carrito más viejo que el plazo más largo para pagar (72 horas) ya no es una compra en marcha. */
+const CART_MS = 72 * HOUR
 /** El aviso de su pedido no espera el horario de las campañas, pero de noche tampoco sale. */
 const DAY_HOURS = { from: 8, until: 21 }
 
@@ -118,6 +121,8 @@ export interface Watched {
   kind: "last_unit" | "sold_out"
   /** La variante: cada aviso sale una vez por producto en esa conversación. */
   ref: string
+  /** Cuántas quedaban al escribirlo: si cambió antes de salir, no sale (`outboundContext`). */
+  left: number
   text: string
   lastCustomerAt: Date
 }
@@ -145,10 +150,13 @@ export async function watchedIn(
       wanted: number
       name: string
       stock: number
+      /** Ya se le avisó que quedaba una de esta. */
+      told: boolean
     }>(sql`
     with carts as (
       select distinct on (c.conversation_id) c.* from storefront_cart c
       where c.store_id = ${storeId} and c.conversation_id is not null
+        and c.updated_at > ${new Date(now.getTime() - CART_MS).toISOString()}::timestamptz
       order by c.conversation_id, c.updated_at desc
     ), chosen as (
       select o.conversation_id, o.id as order_id, o.code, l.variant_id,
@@ -159,18 +167,20 @@ export async function watchedIn(
         and (o.held_until is null or o.held_until > ${at}::timestamptz)
       group by o.id, l.variant_id
       union all
-      -- Un carrito cuyo pedido ya se anotó no cuenta: manda el pedido.
+      -- Un carrito cuyo pedido ya se anotó no cuenta, aunque se haya anulado: ya se le habló de eso.
       select c.conversation_id, null, null, (x->>'variantId')::uuid, (x->>'quantity')::int, c.updated_at
       from carts c cross join lateral jsonb_array_elements(c.lines) x
       where not exists (
         select 1 from sale_order o
           left join storefront_cart_order k on k.order_id = o.id and k.cart_id = c.id
-        where o.store_id = c.store_id and o.test = false and o.state <> 'cancelled'
+        where o.store_id = c.store_id and o.test = false
           and (k.cart_version = c.version - 1 or (o.conversation_id = c.conversation_id
             and (o.state = 'to_pay' or o.created_at > c.updated_at))))
     )
     select h.conversation_id, v.customer_name, v.last_customer_at as last, h.order_id, h.code,
       h.variant_id, h.wanted, t.stock,
+      exists (select 1 from conversation_message m where m.conversation_id = h.conversation_id
+        and m.follow_up = 'last_unit' and m.follow_up_ref = h.variant_id::text) as told,
       p.name || case when cardinality(t.option_values) > 0
         then ' ' || array_to_string(t.option_values, ' ') else '' end as name
     from chosen h join conversation v on v.id = h.conversation_id
@@ -201,7 +211,7 @@ export async function watchedIn(
       availableOf(Number(r.stock), held.get(r.variant_id) ?? 0)
     // Lo que ya no alcanza de un pedido lo dice `tellSoldOutIn`; aquí, lo del carrito.
     const gone = mine.find((r) => !r.order_id && left(r) < Number(r.wanted))
-    const one = gone ? null : mine.find((r) => left(r) === 1 && Number(r.wanted) === 1)
+    const one = gone ? null : mine.find((r) => !r.told && left(r) === 1 && Number(r.wanted) === 1)
     const pick = gone ?? one
     if (!pick) continue
     if (one) {
@@ -212,14 +222,17 @@ export async function watchedIn(
       if (one.order_id && (await payingNowIn(tx, { id: one.order_id, storeId }, now))) continue
     }
     // Pidió que no le escriban: solo se le avisa de su pedido, y eso no pasa por aquí.
-    const consent = await lastConsentIn(tx, storeId, [], { conversationId, skipTest: true })
-    if (consent?.state === "unsubscribed") continue
+    const records = await conversationRecordsIn(tx, storeId, conversationId)
+    const family = records && !records.mixed ? await familyIn(tx, storeId, records.root) : []
+    const consent = await lastConsentIn(tx, storeId, family, { conversationId, skipTest: true })
+    if (records?.mixed || consent?.state === "unsubscribed") continue
     const hello = `Hola${pick.customer_name ? `, ${firstName(pick.customer_name)}` : ""}.`
     const n = left(pick)
     out.push({
       conversationId,
       kind: gone ? "sold_out" : "last_unit",
       ref: pick.variant_id,
+      left: n,
       text: gone
         ? `${hello} ${n > 0 ? `De ${pick.name}, que tenías en tu carrito, ${n === 1 ? "queda 1" : `quedan ${n}`} y elegiste ${pick.wanted}. ¿Lo cambio, o te muestro algo parecido?` : `Ya no queda ${pick.name}, que tenías en tu carrito. ¿Te muestro algo parecido?`}`
         : `${hello} Queda 1 ${pick.name} de ${pick.code ? `tu pedido ${pick.code}` : "tu carrito"}. No lo separamos: es de quien lo paga primero.`,

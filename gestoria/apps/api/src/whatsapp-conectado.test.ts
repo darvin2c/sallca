@@ -1476,6 +1476,31 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
     )
   })
 
+  it("con ese aviso apagado en Argos, Sofi no promete avisar cuando vuelva", async () => {
+    const [before] = await db.ownerDb
+      .select()
+      .from(productVariant)
+      .where(eq(productVariant.id, variantId))
+    const stock = (n: number) =>
+      db.ownerDb.update(productVariant).set({ stock: n }).where(eq(productVariant.id, variantId))
+    const follow = (on: boolean) =>
+      db.ownerDb
+        .update(storeAgent)
+        .set({ followRestock: on })
+        .where(eq(storeAgent.storeId, storeId))
+    await stock(0)
+    await follow(false)
+    script.push(
+      { content: "", toolCalls: [{ name: "notify_when_back", args: { variant_id: variantId } }] },
+      { content: "Se acabó. ¿Te muestro algo parecido?" },
+    )
+    await writes("¿Me avisas cuando vuelva el Botín Lima?")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: false })
+    expect(String(readByModel.at(-1)![1]!.content)).toMatch(/no ofrezcas avisarle cuando vuelva/)
+    await follow(true)
+    await stock(before!.stock)
+  })
+
   it("no anota que quiere avisos si no los pidió ni se le preguntó", async () => {
     const yes = {
       content: "",
@@ -1733,6 +1758,9 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
     )
     await writes("Sí, confirmo")
     expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
+    // Y no quedan dos que se puedan pagar cuando vuelva a haber.
+    const [dead] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, made.id))
+    expect(dead!.state).toBe("cancelled")
     await db.ownerDb
       .update(productVariant)
       .set({ stock: before!.stock })

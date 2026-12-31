@@ -29,6 +29,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { SOFI_ACTOR, STOREFRONT_ACTOR, withAgent } from "./agent.js"
 import { createApp } from "./app.js"
 import { memoryBuckets } from "./files.js"
+import { createOrderIn, orderInput } from "./orders.js"
 import { defaultLinkAdapters } from "./payment-link.js"
 import { availableOf, heldIn, mustBeAvailable, soldOutIn } from "./stock-holds.js"
 import { createConversationCartIn, OPEN_WEB_ORDERS } from "./storefront-cart.js"
@@ -468,6 +469,58 @@ describe("«Ya no lo quiero»", () => {
     expect(freed.json.cart.order).toBeNull()
     expect(freed.json.cart.lines).toMatchObject([{ variantId, quantity: 2 }])
     expect((await cartRow(cart.id)).lines).toEqual([{ variantId, quantity: 2 }])
+  })
+})
+
+describe("dejar uno que anotó Sofi", () => {
+  it("si ya no alcanza se deja desde la web; si todavía hay, se cambia en el chat", async () => {
+    const sizes = await product("Botín de Sofi", { "38": 1 })
+    const variantId = sizes["38"]!
+    const [chat] = await db.ownerDb
+      .insert(conversation)
+      .values({
+        storeId,
+        channel: "whatsapp",
+        externalThreadId: "wa:51900000078",
+        createdBy: "channel:whatsapp",
+      })
+      .returning()
+    const linked = await withAgent(db.appDb, SOFI_ACTOR, storeId, (tx) =>
+      createConversationCartIn(tx, storeId, chat!.id),
+    )
+    const made = await withAgent(db.appDb, SOFI_ACTOR, storeId, (tx) =>
+      createOrderIn(
+        tx,
+        storeId,
+        SOFI_ACTOR,
+        orderInput.parse({
+          channel: "whatsapp",
+          customerName: "Ana",
+          customerPhone: "987654321",
+          address: "Av. Larco 1",
+          deliveryMethodId,
+          paymentMethodId,
+          lines: [{ variantId, quantity: 1 }],
+        }),
+        { conversationId: chat!.id },
+      ),
+    )
+    const abandon = () =>
+      call(
+        "POST",
+        `/public/stores/calzadosrosa/carts/${linked.id}/abandon`,
+        { orderId: made.id },
+        linked.key,
+      )
+    expect((await abandon()).json.error.code).toBe("ORDER_FROM_STORE")
+    await db.ownerDb
+      .update(productVariant)
+      .set({ stock: 0 })
+      .where(eq(productVariant.id, variantId))
+    const left = await abandon()
+    expect(left.status, JSON.stringify(left.json)).toBe(200)
+    const [row] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, made.id))
+    expect(row!.state).toBe("cancelled")
   })
 })
 
