@@ -151,7 +151,13 @@ describe("la dirección como la guarda el pedido", () => {
     expect(safePoint(back.pin)).toEqual(facts.point)
     expect(withPoint(back.text, back.pin)).toBe(saved)
     expect(withPoint("x".repeat(300), moved.pin)).toHaveLength(300)
-    expect(withPoint("Av. Primavera 120", chosen(street, "").pin)).toBe("Av. Primavera 120")
+    // Sin punto seguro va su distrito, una sola vez.
+    const { pin } = chosen(street, "")
+    expect(withPoint("Av. Primavera 120", pin)).toBe("Av. Primavera 120, Santiago de Surco")
+    expect(withPoint("Av. Primavera 120, santiago de surco", pin)).toBe(
+      "Av. Primavera 120, santiago de surco",
+    )
+    expect(withPoint("Av. Primavera 120", null)).toBe("Av. Primavera 120")
   })
 
   it("un enlace que no dice su punto se queda como lo escribieron", () => {

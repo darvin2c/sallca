@@ -148,11 +148,19 @@ const linkOf = ([lng, lat]: LngLat) =>
 /** Lo más que guarda la base en la dirección de un pedido. */
 const ADDRESS_MAX = 300
 
-/** La dirección como la guarda el pedido: lo escrito y, al final, su punto. */
+/**
+ * La dirección como la guarda el pedido: lo escrito y, al final, su punto. Si el punto no es seguro,
+ * va el distrito que se encontró: sin él, quien reparte buscaría esa calle en toda la ciudad.
+ */
 export function withPoint(text: string, pin: Pin | null): string {
   const point = safePoint(pin)
   const written = text.trim()
-  if (!point || linkIn(written)) return written.slice(0, ADDRESS_MAX)
+  if (!point) {
+    const district = tellsPlace(pin) ? pin.district?.name : null
+    const named = district && written && !plain(written).includes(plain(district))
+    return (named ? `${written}, ${district}` : written).slice(0, ADDRESS_MAX)
+  }
+  if (linkIn(written)) return written.slice(0, ADDRESS_MAX)
   const link = linkOf(point)
   const cut = written.slice(0, ADDRESS_MAX - link.length - 3).trim()
   return cut ? `${cut} · ${link}` : link

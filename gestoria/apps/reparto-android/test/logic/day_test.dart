@@ -165,6 +165,9 @@ void main() {
         mapUrl(order('1')),
         'https://www.google.com/maps/search/?api=1&query=Av.%20Los%20Ruise%C3%B1ores%20312',
       );
+      const point = 'https://www.google.com/maps/search/?api=1&query=-12.04310,-76.97120';
+      final sent = order('1', {'address': 'Av. Lima 1 · https://x.test', 'place': 'Av. Lima 1', 'mapUrl': point});
+      expect([sent.address, mapUrl(sent)], ['Av. Lima 1', point]);
       expect(telUrl('+51 987-654-321'), 'tel:+51987654321');
     });
   });
