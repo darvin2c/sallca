@@ -10,8 +10,8 @@ import { dateWords, statusWords, valueText } from "./product-sheet.js"
 import { checkReply, claimsInvented, offersOnDelivery } from "./review.js"
 import {
   asksCatalog,
-  asksOnDelivery,
   asksForOther,
+  asksOnDelivery,
   asksOthers,
   asksToHold,
   asksToPay,
