@@ -12,6 +12,7 @@ import {
   conversationMessage,
   orderEvent,
   orderPayment,
+  paymentAttempt,
   product,
   productPhoto,
   productVariant,
@@ -28,7 +29,7 @@ import {
   whatsappSend,
 } from "@gestoria/db"
 import { startTestDb, type TestDb } from "@gestoria/db/testing"
-import { and, desc, eq, inArray, like } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, like } from "drizzle-orm"
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from "jose"
 import sharp from "sharp"
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
@@ -1210,6 +1211,226 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
     expect(JSON.stringify(sent().at(-1))).toContain("Sí, puedes pagar al recibir.")
   })
 
+  it("no pone en el carrito lo que ella no eligió, y repetirlo no lo duplica", async () => {
+    const [made] = await db.ownerDb
+      .insert(product)
+      .values({ storeId, name: "Labial Barranco", listPriceCents: 3500, minPriceCents: 3500 })
+      .returning()
+    const tones = await db.ownerDb
+      .insert(productVariant)
+      .values(
+        ["nude", "rojo carmín"].map((tone) => ({
+          storeId,
+          productId: made!.id,
+          optionValues: [tone],
+          sku: `tono-${tone.slice(0, 4)}`,
+          stock: 5,
+        })),
+      )
+      .returning()
+    const add = (tone: string) => ({
+      content: "",
+      toolCalls: [
+        {
+          name: "add_to_cart",
+          args: { variant_id: tones.find((v) => v.optionValues[0] === tone)!.id },
+        },
+      ],
+    })
+    const cart = async () => {
+      const [row] = await db.ownerDb
+        .select()
+        .from(storefrontCart)
+        .where(eq(storefrontCart.conversationId, (await herChat()).id))
+      return row?.lines ?? []
+    }
+    script.push(add("nude"), { content: "¿Qué tono quieres: nude o rojo carmín?" })
+    await writes("Quiero un labial")
+    expect(toolResults.at(-1)).toContain("Ella no eligió «nude»")
+    expect(await cart()).toEqual([])
+    script.push(add("rojo carmín"), { content: "Listo." })
+    await writes("El rojo")
+    script.push(add("rojo carmín"), { content: "Sigue ahí." })
+    await writes("¿Quedó?")
+    expect(await cart()).toMatchObject([{ quantity: 1 }])
+    // Lo que Sofi le propuso solo y ella aceptó también es elegir.
+    customer = `5190000${String(++n).padStart(4, "0")}`
+    script.push({ content: "Me queda en nude. ¿Te lo agrego?" })
+    await writes("¿Tienes labiales?")
+    script.push(add("nude"), { content: "Listo." })
+    await writes("Sí, porfa")
+    expect(await cart()).toMatchObject([{ quantity: 1 }])
+    await db.ownerDb.update(product).set({ status: "discontinued" }).where(eq(product.id, made!.id))
+  })
+
+  it("con el link enviado, si pide pagar al recibir se rehace una vez; nunca salen dos", async () => {
+    const [cash] = await db.ownerDb
+      .select()
+      .from(storePaymentMethod)
+      .where(
+        and(
+          eq(storePaymentMethod.storeId, storeId),
+          eq(storePaymentMethod.collection, "on_delivery"),
+        ),
+      )
+    const [yape] = await db.ownerDb
+      .select()
+      .from(storePaymentMethod)
+      .where(
+        and(eq(storePaymentMethod.storeId, storeId), eq(storePaymentMethod.collection, "proof")),
+      )
+    const [home] = await db.ownerDb
+      .select()
+      .from(storeDeliveryMethod)
+      .where(
+        and(
+          eq(storeDeliveryMethod.storeId, storeId),
+          eq(storeDeliveryMethod.type, "DeliveryModeOwnFleet"),
+        ),
+      )
+    const lines = [{ variant_id: variantId, quantity: 1 }]
+    const quote = (payment: string) => ({
+      content: "",
+      toolCalls: [{ name: "quote", args: { lines, delivery_id: home!.id, payment_id: payment } }],
+    })
+    const build = (payment: string, more: Json = {}) => ({
+      content: "",
+      toolCalls: [
+        {
+          name: "build_order",
+          args: {
+            lines,
+            delivery_id: home!.id,
+            payment_id: payment,
+            name: "Ana Flores",
+            address: "Av. Costanera 2210",
+            ...more,
+          },
+        },
+      ],
+    })
+    const orders = async () =>
+      db.ownerDb
+        .select()
+        .from(saleOrder)
+        .where(eq(saleOrder.conversationId, (await herChat()).id))
+        .orderBy(asc(saleOrder.number))
+    script.push(quote(yape!.id), { content: "Son S/ 199 con el envío. ¿Lo confirmas?" })
+    await writes("Quiero el Botín Lima, a Av. Costanera 2210. Soy Ana Flores")
+    script.push(build(yape!.id), { content: "Listo, son S/ 199." })
+    await writes("Sí, confirmo")
+    const [first] = await orders()
+    expect(first).toMatchObject({ state: "to_pay" })
+    await db.ownerDb
+      .update(saleOrder)
+      .set({ linkUrl: "https://pagos.prueba.test/uno", linkCents: first!.totalCents })
+      .where(eq(saleOrder.id, first!.id))
+
+    // Mientras lo está pagando, no se rehace.
+    const [attempt] = await db.ownerDb
+      .insert(paymentAttempt)
+      .values({
+        storeId,
+        orderId: first!.id,
+        provider: "mercadopago",
+        amountCents: first!.totalCents,
+        currency: "PEN",
+        status: "open",
+      })
+      .returning()
+    script.push(quote(cash!.id), build(cash!.id, { pays_with: 200 }), {
+      content: "Son S/ 199. ¿Con cuánto vas a pagar?",
+    })
+    await writes("Mejor pago contra entrega")
+    expect(await orders()).toHaveLength(1)
+    await db.ownerDb.delete(paymentAttempt).where(eq(paymentAttempt.id, attempt!.id))
+
+    script.push(build(cash!.id, { pays_with: 200 }), { content: "Listo, pagas al recibir." })
+    await writes("Con 200")
+    expect((await orders()).map((o) => o.state)).toEqual(["cancelled", "to_ship"])
+
+    // Cambió de idea con el vuelto: el pedido ya va a salir y no se anota otro.
+    script.push(
+      quote(cash!.id),
+      build(cash!.id, { pays_with: 220, address: "Av. Costanera 2212" }),
+      {
+        content: "Eso te lo confirma una persona del equipo por aquí.",
+      },
+    )
+    await writes("Perdón, es el 2212 y pago con 220")
+    expect(toolResults.at(-1)).toContain("no anotes otro")
+    expect(await orders()).toHaveLength(2)
+  })
+
+  it("no anota que quiere avisos si no los pidió ni se le preguntó", async () => {
+    const yes = {
+      content: "",
+      toolCalls: [{ name: "record_consent", args: { answer: "yes", quote: "Gracias" } }],
+    }
+    script.push(yes, { content: "De nada." })
+    await writes("Gracias, pago en un rato")
+    expect(toolResults.at(-1)).toContain("no se anotó")
+    script.push({ content: "¿Quieres que te avise cuando llegue algo nuevo?" })
+    await writes("Ya pagué")
+    script.push(yes, { content: "¡Listo!" })
+    await writes("Sí, Gracias")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
+  })
+
+  it("con una rebaja en pie se cierra por el chat: el carrito de la web cobra el precio de siempre", async () => {
+    script.push({
+      content: "",
+      toolCalls: [{ name: "add_to_cart", args: { variant_id: variantId } }],
+    })
+    script.push({ content: "Va en tu carrito." })
+    await writes("Quiero el Botín Lima")
+    expect(button()?.display_text).toBe("Ver lo que llevas")
+    await db.ownerDb
+      .update(conversationMessage)
+      .set({
+        detail: {
+          offer: { cededCents: 500, expiresAt: new Date(Date.now() + 3_600_000).toISOString() },
+        },
+      })
+      .where(
+        and(
+          eq(conversationMessage.conversationId, (await herChat()).id),
+          eq(conversationMessage.author, "sofi"),
+        ),
+      )
+    asked.length = 0
+    script.push({ content: "Puedes pagar con Yape. ¿En qué distrito estás?" })
+    await writes("¿Cómo pago?")
+    expect(JSON.stringify(readByModel.at(-1))).toContain("TIENE UN PRECIO NEGOCIADO")
+    expect(button()).toBeUndefined()
+  })
+
+  it("si prefiere el chat, no la manda a la web ni le nombra el botón", async () => {
+    script.push(
+      { content: "", toolCalls: [{ name: "add_to_cart", args: { variant_id: variantId } }] },
+      { content: "Toca «Completar mi pedido»." },
+      { content: "¿En qué distrito estás?" },
+    )
+    await writes("Quiero el Botín Lima, pero mejor por aquí")
+    expect(JSON.stringify(readByModel[0])).toContain("PREFIERE COMPRAR POR ESTE CHAT")
+    expect(JSON.stringify(sent().at(-1))).toContain("¿En qué distrito estás?")
+    expect(button()?.display_text).not.toBe("Completar mi pedido")
+  })
+
+  it("«¿me muestras otros?» escrito vale como el botón: no repite lo que ya vio", async () => {
+    const show = {
+      content: "",
+      toolCalls: [{ name: "show_products", args: { product_ids: [productId] } }],
+    }
+    script.push(show, { content: "¡Mira!" })
+    await writes("¿Qué botines tienes?")
+    asked.length = 0
+    script.push(show, { content: "De botines es lo que hay hoy. ¿Qué más buscas?" })
+    await writes("¿Me muestras otros?")
+    expect(toolResults.at(-1)).toContain("Esos ya los vio")
+    expect(button()?.display_text).toBe("Ver catálogo")
+  })
+
   it("«Ver en la tienda» sale la primera vez que habla del producto, no en cada respuesta", async () => {
     const search = {
       content: "",
@@ -1434,7 +1655,11 @@ describe("los avisos del pedido", () => {
   }
 
   it("pasadas 24 horas sale el aviso aprobado con su botón a la página del pedido", async () => {
-    const [order] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.storeId, storeId))
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, storeId))
+      .orderBy(asc(saleOrder.number))
     templates = [
       approved(
         "gestoria_recordar_pago",
@@ -1465,7 +1690,11 @@ describe("los avisos del pedido", () => {
   })
 
   it("un aviso que la tienda apagó no sale, y los demás siguen", async () => {
-    const [order] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.storeId, storeId))
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, storeId))
+      .orderBy(asc(saleOrder.number))
     templates = [
       approved(
         "gestoria_recordar_pago",
@@ -1503,7 +1732,11 @@ describe("los avisos del pedido", () => {
   })
 
   it("antes de enviar se revisa el pedido de ahora: lo que ya no corresponde no sale y queda dicho", async () => {
-    const [order] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.storeId, storeId))
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, storeId))
+      .orderBy(asc(saleOrder.number))
     templates = [
       approved(
         "gestoria_salio_envio",
@@ -1531,7 +1764,11 @@ describe("los avisos del pedido", () => {
   })
 
   it("de un pedido anulado sí sale la devolución (y que se anuló, y su comprobante)", async () => {
-    const [order] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.storeId, storeId))
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, storeId))
+      .orderBy(asc(saleOrder.number))
     const before = order!.state
     await db.ownerDb
       .update(saleOrder)
@@ -1565,7 +1802,11 @@ describe("los avisos del pedido", () => {
   })
 
   it("pasadas 24 horas, un aviso sin mensaje aprobado no espera y queda en la historia del pedido", async () => {
-    const [order] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.storeId, storeId))
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, storeId))
+      .orderBy(asc(saleOrder.number))
     const messageId = await lateNotice("changed", order!.id)
     await sendWhatsApp(db.ownerDb, deps)
     const [send] = await db.ownerDb
@@ -1577,7 +1818,11 @@ describe("los avisos del pedido", () => {
   })
 
   it("«Esperando un mensaje aprobado» vence a las 72 horas", async () => {
-    const [order] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.storeId, storeId))
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, storeId))
+      .orderBy(asc(saleOrder.number))
     templates = []
     const fresh = await lateNotice("reminder", order!.id)
     const old = await lateNotice("reminder", order!.id)

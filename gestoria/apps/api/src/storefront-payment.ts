@@ -6,6 +6,7 @@ import {
   paymentAttempt,
   product,
   productVariant,
+  type saleOrder,
   saleOrderLine,
   store,
   storeDeliveryMethod,
@@ -13,7 +14,7 @@ import {
   storeLink,
   storePaymentLink,
 } from "@gestoria/db"
-import { and, asc, eq, inArray, isNotNull, isNull, like, sql } from "drizzle-orm"
+import { and, asc, eq, gt, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "./account.js"
 import { balanceIn } from "./balance.js"
@@ -65,6 +66,34 @@ async function orderLinkParts(tx: Db, storeId: string, orderId: string) {
     where l.store_id = ${storeId} and l.current
   `)
   return link
+}
+
+const RECENT_PAYMENT_MS = 10 * 60_000
+
+/**
+ * Si abrió «Pagar ahora» hace un momento, que quizá se está pagando: ese pedido no se deja ni se
+ * rehace. Uno viejo o vencido no traba a la clienta: si igual llegara a pagarse, entra como pagado de
+ * un pedido anulado y la tienda lo devuelve (nunca se da por pagado otro pedido).
+ */
+export async function payingNowIn(
+  tx: Db,
+  order: Pick<typeof saleOrder.$inferSelect, "id" | "storeId">,
+  now: Date,
+) {
+  const [recent] = await tx
+    .select({ id: paymentAttempt.id })
+    .from(paymentAttempt)
+    .where(
+      and(
+        eq(paymentAttempt.storeId, order.storeId),
+        eq(paymentAttempt.orderId, order.id),
+        inArray(paymentAttempt.status, ["open", "unknown"]),
+        gt(paymentAttempt.updatedAt, new Date(now.getTime() - RECENT_PAYMENT_MS)),
+        or(isNull(paymentAttempt.expiresAt), gt(paymentAttempt.expiresAt, now)),
+      ),
+    )
+    .limit(1)
+  return Boolean(recent)
 }
 
 /** Si la tienda tiene web (su link vigente de Tu marca). */

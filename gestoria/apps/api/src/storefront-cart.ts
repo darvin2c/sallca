@@ -2,7 +2,6 @@ import { createHash, randomBytes } from "node:crypto"
 import {
   conversation,
   type Db,
-  paymentAttempt,
   product,
   productVariant,
   promotionPost,
@@ -43,6 +42,7 @@ import { agencyOf, documentOf, pickupLine } from "./sofi/tools.js"
 import { holdHoursIn, soldOutIn } from "./stock-holds.js"
 import { FEW, flashEndsText, storefrontPaymentsIn } from "./storefront.js"
 import { sessionChat } from "./storefront-chat.js"
+import { payingNowIn } from "./storefront-payment.js"
 import { StoreError } from "./stores.js"
 import { addDays, momentWords, storeClockIn } from "./time.js"
 
@@ -66,8 +66,6 @@ import { addDays, momentWords, storeClockIn } from "./time.js"
 /** Lo más que lleva una línea y un carrito. */
 export const MAX_QUANTITY = 20
 export const MAX_LINES = 10
-/** Cuánto frena «Ya no lo quiero» un «Pagar ahora» recién tocado. */
-const RECENT_PAYMENT_MS = 10 * 60_000
 /** Cuántos pedidos de la web por pagar puede tener una tienda a la vez. */
 export const OPEN_WEB_ORDERS = 100
 
@@ -376,23 +374,7 @@ async function abandonBlockIn(
       "PAYMENT_PENDING",
       "Ese pedido tiene un pago en marcha: escríbele a la tienda antes de cambiarlo.",
     )
-  // Solo frena un «Pagar ahora» de hace un momento, que quizá se está pagando. Uno viejo o vencido
-  // no traba a la clienta: si igual llegara a pagarse, entra como pagado de un pedido anulado y la
-  // tienda lo devuelve (nunca se da por pagado otro pedido).
-  const [recent] = await tx
-    .select({ id: paymentAttempt.id })
-    .from(paymentAttempt)
-    .where(
-      and(
-        eq(paymentAttempt.storeId, order.storeId),
-        eq(paymentAttempt.orderId, order.id),
-        inArray(paymentAttempt.status, ["open", "unknown"]),
-        gt(paymentAttempt.updatedAt, new Date(now.getTime() - RECENT_PAYMENT_MS)),
-        or(isNull(paymentAttempt.expiresAt), gt(paymentAttempt.expiresAt, now)),
-      ),
-    )
-    .limit(1)
-  if (recent)
+  if (await payingNowIn(tx, order, now))
     return new StoreError(
       409,
       "PAYMENT_PENDING",

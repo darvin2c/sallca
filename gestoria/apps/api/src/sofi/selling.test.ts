@@ -10,13 +10,24 @@ import { checkReply, claimsInvented, offersOnDelivery } from "./review.js"
 import {
   asksCatalog,
   asksOnDelivery,
+  asksOthers,
   asksToPay,
+  cannotPayWith,
   customerStory,
   offerOf,
   productLinkOf,
+  staysInChat,
   withoutEcho,
 } from "./sofi.js"
-import { cutAtSentence, offeredIn, offerProblem, sellingParts, usedIn, withoutOf } from "./tools.js"
+import {
+  cutAtSentence,
+  offeredIn,
+  offerProblem,
+  saysPaid,
+  sellingParts,
+  usedIn,
+  withoutOf,
+} from "./tools.js"
 
 const now = new Date("2026-11-26T20:00:00Z")
 const tomorrow = new Date(now.getTime() + 86_400_000)
@@ -275,6 +286,26 @@ describe("primero se paga: al recibir, solo a pedido de la clienta", () => {
     "¿el pago es seguro? quiero verlo en la tienda",
   ])("no lo pide: %s", (text) => expect(asksOnDelivery(text)).toBe(false))
 
+  it("no dice que no hay otra forma de pagar si la tienda también cobra al recibir", () => {
+    const known = {
+      currency: "PEN",
+      amounts: new Set<number>(),
+      percents: new Set<number>(),
+      paid: false,
+    }
+    for (const text of [
+      "Solo puedo ofrecerte transferencia.",
+      "No tenemos otro medio de pago.",
+      "Por ahora solo aceptamos link.",
+    ]) {
+      expect(checkReply(text, { ...known, moreWays: true }), text).toHaveLength(1)
+      expect(checkReply(text, known), text).toEqual([])
+    }
+    expect(
+      checkReply("Solo me falta tu dirección para pasarte el pago.", { ...known, moreWays: true }),
+    ).toEqual([])
+  })
+
   it("un mensaje que lo ofrece sin que lo pida no sale; el flete de la agencia no es eso", () => {
     const known = {
       currency: "PEN",
@@ -313,6 +344,61 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
       "estoy sin efectivo",
     ])
       expect(withoutOf(said), said).toEqual([])
+  })
+
+  it("reconoce que pide ver otros y que prefiere seguir por el chat", () => {
+    for (const text of [
+      "¿Me muestras otros?",
+      "tienes más modelos?",
+      "Hay otras porfa",
+      "otros modelos",
+    ])
+      expect(asksOthers(text), text).toBe(true)
+    for (const text of ["¿Tienes otra talla?", "Quiero otro par igual", "¿Hay más stock de la 38?"])
+      expect(asksOthers(text), text).toBe(false)
+    expect(staysInChat(["Hola", "mejor por aquí"])).toBe(true)
+    expect(staysInChat(["no abro webs"])).toBe(true)
+    expect(staysInChat(["mejor por aquí", "ya, pásame la página"])).toBe(false)
+    expect(staysInChat(["¿Hacen envíos?"])).toBe(false)
+  })
+
+  it("«pago por Yape» todavía no es un pago; una foto, su operación o «ya pagué» sí", () => {
+    const hers = (text: string, photo = false) => [{ author: "customer", text, photo }]
+    for (const text of ["Pago por Yape al 987 654 321", "Cuando pague te aviso", "¿Cómo te pago?"])
+      expect(saysPaid(hers(text)), text).toBe(false)
+    for (const text of [
+      "Ya pagué",
+      "te yapee 80 de adelanto",
+      "Hice la transferencia",
+      "ya está pagado",
+    ])
+      expect(saysPaid(hers(text)), text).toBe(true)
+    expect(saysPaid(hers("Listo, es la 0482113"), "0482113")).toBe(true)
+    expect(saysPaid(hers("Aquí está"), "0482113")).toBe(false)
+    expect(saysPaid(hers("", true))).toBe(true)
+    expect(saysPaid([{ author: "sofi", text: "Cuando pagues, ya pagué" }])).toBe(false)
+  })
+
+  it("reconoce que no usa los medios de la tienda, con el nombre que ella les puso", () => {
+    expect(cannotPayWith("No uso Yape ni transferencias", ["Yape"])).toBe(true)
+    expect(cannotPayWith("no tengo tarjeta", [])).toBe(true)
+    expect(cannotPayWith("No tengo sencillo", ["Yape"])).toBe(false)
+    expect(cannotPayWith("¿Aceptan Yape?", ["Yape"])).toBe(false)
+  })
+
+  it("no le habla a la clienta del sistema ni de sus herramientas", () => {
+    const known = {
+      currency: "PEN",
+      amounts: new Set<number>(),
+      percents: new Set<number>(),
+      paid: false,
+    }
+    expect(checkReply("El sistema no me deja cotizarlo.", known)).toHaveLength(1)
+    expect(checkReply("Eso no lo puedo bajar.", known)).toEqual([])
+  })
+
+  it("los asteriscos dobles no salen: el chat no los dibuja", () => {
+    expect(withoutEcho("El total es **S/ 99**.")).toBe("El total es S/ 99.")
   })
 
   it("una línea repetida sale una vez; dos distintas, las dos", () => {

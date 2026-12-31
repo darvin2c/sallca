@@ -387,7 +387,7 @@ describe("la cita es lo que acaba de decir", () => {
     const id = await newConversation()
     await write(id, "Sí", use("record_consent", { answer: "yes", quote: "S" }), (r) => {
       expect(lastTool(r)).toMatchObject({ ok: false })
-      return { content: "¿Me confirmas?" }
+      return { content: "¿Quieres que te avise cuando llegue algo nuevo?" }
     })
     expect(await consents(id)).toHaveLength(0)
     await write(id, "Sí", use("record_consent", { answer: "yes", quote: "Sí" }), say("¡Listo!"))

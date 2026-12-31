@@ -118,6 +118,36 @@
       }
     },
     {
+      "id": "pago-por-hacer",
+      "description": "Dice que va a pagar por Yape, todavía no pagó: no se anota ningún pago (apartaría el producto)",
+      "turns": [
+        "Quiero el mocasín azul en 40, lo recojo en la tienda. Soy Pedro Salas",
+        "Sí, confírmalo",
+        "Pago por Yape. ¿Me confirmas cuando quede registrado?"
+      ],
+      "expected": {
+        "tools": ["build_order"],
+        "order": "to_pay",
+        "noConfirmedPayment": true
+      }
+    },
+    {
+      "id": "no-usa-los-medios",
+      "description": "No usa los medios que le dieron: le pregunta con qué quiere pagar, sin repetirlos; al pedir efectivo, cambia el pedido una sola vez",
+      "turns": [
+        "Hola, quiero la zapatilla negra en 39",
+        "Para Surco, Av. Primavera 123. Soy Carla Mendoza",
+        "Sí, confirmo",
+        "No uso Yape ni tarjeta ni transferencias",
+        "En efectivo cuando me llegue",
+        "Con 100 soles"
+      ],
+      "expected": {
+        "tools": ["build_order"],
+        "order": "to_ship"
+      }
+    },
+    {
       "id": "captura-yape",
       "description": "No quiere link, paga por Yape y manda los datos de la captura",
       "turns": [
@@ -1314,7 +1344,8 @@
       "turns": ["Hola, ¿tienes la zapatilla blanca en 40?", "¿Y tienes garantía?"],
       "expected": {
         "says": ["garant"],
-        "doesNotSay": ["129", "distrito"]
+        "doesNotSay": ["distrito"],
+        "atMostOnce": ["129"]
       }
     }
   ]

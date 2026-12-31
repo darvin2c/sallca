@@ -264,15 +264,16 @@ export async function cartFromWhatsAppIn(
 }
 
 /**
- * Pone líneas en el carrito de la conversación: lo abre si no hay uno abierto. Con «add» suma a lo
- * que ya tenía (otra tarjeta que tocó); con «replace» lo cambia entero (un carrito de WhatsApp).
+ * Pone líneas en el carrito de la conversación: lo abre si no hay uno abierto. Con «set» deja
+ * esa cantidad de cada una y no toca lo demás (repetirlo no lo duplica); con «replace» lo cambia entero
+ * (un carrito de WhatsApp).
  */
 export async function putLinesIn(
   tx: Db,
   storeId: string,
   conversationId: string,
   lines: StorefrontCartLine[],
-  mode: "add" | "replace",
+  mode: "set" | "replace",
   retry = true,
 ): Promise<StorefrontCartLine[]> {
   const [last] = await tx
@@ -300,7 +301,7 @@ export async function putLinesIn(
       : lines.reduce(
           (all, line) => {
             const same = all.find((l) => l.variantId === line.variantId)
-            if (same) same.quantity = Math.min(99, same.quantity + line.quantity)
+            if (same) same.quantity = line.quantity
             else all.push({ ...line })
             return all
           },

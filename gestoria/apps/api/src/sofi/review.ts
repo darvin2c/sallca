@@ -143,6 +143,12 @@ export function offersOnDelivery(text: string): boolean {
     )
 }
 
+/** «Solo aceptamos transferencia», «no tenemos otro medio de pago». */
+export const saysNoOtherWay = (text: string) =>
+  /\bno (hay|tenemos|tengo|contamos con|manejamos|aceptamos) (otr[oa]s?|mas) (medios?|formas?|opcion(es)?|metodos?|maneras?)\b|\b(solo|solamente|unicamente) (aceptamos|cobramos|recibimos|manejamos|(puedo|podemos) (ofrecerte|cobrarte|recibir|aceptar)|(puedes|se puede) pagar)\b|\b(pagar|pagarlo|pagos?|cobramos|aceptamos) (solo|solamente|unicamente)\b/i.test(
+    text.normalize("NFD").replace(/\p{M}/gu, ""),
+  )
+
 export interface KnownFacts {
   currency: string
   /** Los importes que se pueden decir, en la unidad menor. */
@@ -152,6 +158,8 @@ export interface KnownFacts {
   paid: boolean
   /** La tienda cobra antes y ella no pidió pagar al recibir: no se le ofrece. */
   payFirst?: boolean
+  /** La tienda también cobra al recibir, aunque ella no lo pidió: no se dice que no hay otra forma. */
+  moreWays?: boolean
 }
 
 /** Lo que no pasa de una respuesta, en palabras para que el modelo lo corrija. */
@@ -176,6 +184,14 @@ export function checkReply(text: string, known: KnownFacts): string[] {
   if (known.payFirst && offersOnDelivery(text))
     problems.push(
       "No ofrezcas pagar al recibir ni en efectivo: ella no lo pidió. Dile solo cómo pagar ahora, con los medios de MEDIOS DE PAGO.",
+    )
+  if (/\b(?:el|mi|nuestro) sistema\b|\bmis? herramientas?\b|\bno me deja cotizar/i.test(text))
+    problems.push(
+      "No le hables del sistema ni de tus herramientas: dile con naturalidad lo que sí puedes ofrecerle.",
+    )
+  if (known.moreWays && saysNoOtherWay(text))
+    problems.push(
+      "No digas que son las únicas formas de pagar: hay más si ella las pide. Pregúntale con qué le gustaría pagar, sin nombrarlas.",
     )
   if (claimsInvented(text))
     problems.push(

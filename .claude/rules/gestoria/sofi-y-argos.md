@@ -37,7 +37,8 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   1. Saluda una vez y responde primero lo último que ella preguntó.
   2. Muestra: el catálogo entero si lo pide, o lo que calza con lo que busca. Nunca lo que dijo que no
      quiere, ni otra vez lo que ya vio.
-  3. Lo que falta elegir se pregunta de a una cosa, solo con lo que hay, y no se da por elegido.
+  3. Lo que falta elegir se pregunta de a una cosa, solo con lo que hay, y no se da por elegido
+     (`notChosenIn`: el carrito y el pedido no reciben una opción que ella no dijo ni aceptó).
   4. Lo que elige va a su pedido, y puede seguir mirando.
   5. La entrega: a dónde, cuánto cuesta y qué día llega.
   6. Primero se paga (abajo). El pedido armado dice su total y cómo se paga; no se separa.
@@ -51,7 +52,17 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - Primero se paga, siempre: el pago al recibir es solo a pedido de la clienta (`payFirst` de `load`,
   `asksOnDelivery`). Mientras no lo pida y la tienda cobre de otra forma, Sofi no lo lee en sus datos,
   no lo cotiza ni lo arma, y un mensaje que lo ofrece no sale (`offersOnDelivery`). Decir que no tiene
-  un medio no es pedirlo. En servicios no aplica.
+  un medio no es pedirlo: Sofi le pregunta con qué quiere pagar, sin repetirle los mismos ni decir que no
+  hay más (`cannotPayWith`, `saysNoOtherWay`). Si lo pide con el pedido ya armado, lo cambia Sofi, una
+  sola vez y salvo que lo esté pagando en ese momento (`payingNowIn`). En servicios no aplica.
+- Una venta es un solo pedido: uno al recibir ya va a salir y Sofi no lo anula ni anota otro con lo mismo
+  (`goingWithIn`); el vuelto se pregunta antes de anotarlo. Cambiar entre medios que se pagan antes no
+  rehace el pedido ni le cambia el número.
+- Un pago se anota cuando ella dice que ya pagó o manda la prueba (`saysPaid`), no cuando dice con qué va a
+  pagar: anotarlo aparta el producto. Un aviso se anota solo si lo pide o contesta que sí
+  (`agreesToNotice`).
+- «Completar mi pedido» abre el carrito de la web, que cobra el precio de siempre: con una rebaja en pie, o
+  si ella prefiere el chat (`staysInChat`), el pedido se toma en el chat y Sofi no nombra ese botón.
 - Sofi nunca dice que separa, guarda o reserva un producto (`HOLDS` de `review.ts`, ADR 0265).
 - `answer` lee la conversación en su orden: solo lo que quedó al final sin respuesta está por responder.
   Si ella siguió escribiendo mientras Sofi pensaba y el turno no dejó nada hecho (`LEAVES_NOTHING`), esa
