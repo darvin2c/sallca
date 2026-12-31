@@ -25,6 +25,9 @@ se usaba en la tienda en línea, que la volvía a pedir, y ninguno de los dos la
   decide quien atiende.
 - **La tienda en línea nunca muestra ni el punto ni la calle que mandó por WhatsApp**, solo el
   distrito: el enlace personal pudo abrirlo otra persona.
+- **Un anillo de km se cuenta desde la cuadra del local** (`ringKm`), no desde su puerta: la tienda en
+  línea dice la zona de cualquier lugar, y el local puede ser una casa. Es la misma cuenta en el chat y en
+  «Vender», para que el precio sea uno; el borde de una zona se mueve hasta 400 m.
 - **El punto va al final del texto de la dirección**, como ya lo guardaba el pedido. Sin migración.
 - **Reparto recibe la dirección limpia y lo que abre «Mapa»** (`place`, `mapUrl`) al lado de `address`,
   que se queda para los teléfonos que no actualizaron.
@@ -39,8 +42,8 @@ se usaba en la tienda en línea, que la volvía a pedir, y ninguno de los dos la
 
 ## Consecuencias
 
-- La calle que se escribe sale hacia Geoapify, sin nombre, teléfono ni pedido. El texto de privacidad
-  debe nombrarlo.
+- La calle que se escribe sale hacia Geoapify, sin nombre, teléfono ni pedido. La política de
+  privacidad lo nombra.
 - El tope diario se cuenta en la memoria del servidor: con varios servidores hay que pasarlo a la base.
 - Si en una ciudad Geoapify encuentra pocas calles, se cambia el proveedor en `address-finder.ts`.
 
