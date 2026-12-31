@@ -10,8 +10,7 @@ import { fractionDigits } from "../money.js"
  * - Nunca dice que un pago está confirmado o recibido si ningún pedido de la conversación tiene
  *   dinero confirmado: una captura queda por confirmar (tablero 8).
  * - Nunca dice que hizo algo que no hizo para vender (tablero 21): «hablé con la tienda», «le
- *   pregunté al dueño», ni que separa el producto si ningún pedido de la conversación lo separa (se
- *   separa al armar el pedido, las horas que eligió la tienda).
+ *   pregunté al dueño», ni que separa el producto: nada se separa sin pagar (ADR 0265).
  *
  * Si algo no pasa, Sofi lo corrige una vez; si vuelve a fallar, no sale y la conversación pasa
  * a una persona (`sofi.ts`).
@@ -114,32 +113,34 @@ const INVENTED = [
   ),
   new RegExp(String.raw`\b${PEOPLE}\s+(?:me\s+)?(?:autoriz[oó]|aprob[oó]|acept[oó])`, "iu"),
 ]
-/**
- * Separar el producto: lo hace armar el pedido (`stock-holds.ts`). Antes de armarlo, Sofi no lo
- * promete; con un pedido por pagar en la conversación, sí puede decirlo.
- */
+/** Prometer que guarda el producto: nada se separa sin pagar (ADR 0265). «No te lo separo» sí vale. */
 const HOLDS =
-  /\b(?:te\s+(?:lo|la|los|las)\s+(?:separo|reservo|guardo|aparto)|(?:queda|est[aá]|va)\s+separad[oa]s?\s+para\s+ti)/iu
+  /(?<!\bno\s+)\b(?:te\s+(?:lo|la|los|las)\s+(?:separ|reserv|guard|apart)(?:o|amos|[eé]|aré|aremos)\b|(?:queda|est[aá]|va|sigue)n?\s+(?:separad|reservad|guardad|apartad)[oa]s?\b)/iu
 
-/**
- * Si el texto dice que habló con alguien de la tienda o, sin un pedido que lo separe (`held`), que
- * separa el producto.
- */
-export function claimsInvented(text: string, held = false): boolean {
-  return [...INVENTED, ...(held ? [] : [HOLDS])].some((pattern) => pattern.test(text))
+/** Si el texto dice que habló con alguien de la tienda o que separa el producto. */
+export function claimsInvented(text: string): boolean {
+  return [...INVENTED, HOLDS].some((pattern) => pattern.test(text))
 }
 
-/** Ofrecer pagar al recibir o al recoger. El flete que se paga en la agencia no es eso. */
+/**
+ * Ofrecer pagar al recibir o al recoger: el momento va pegado al pago («pagas S/ 370 al recibir»), no
+ * solo en la misma frase («haz el pago y te aviso cuando llegue»). Lo que se paga en la agencia (el
+ * flete) no es eso, ni decir que la tienda no lo acepta.
+ */
 const AT_THE_DOOR =
-  /contra\s?entrega|\bpag\w*\b[^.!?\n]{0,45}\b(?:al (?:recib|recog|entreg)|cuando (?:lo |la |los |las |te )*(?:recib|recoj|lleg))|\ben efectivo\b/
+  /contra\s?entrega|\bpag\w*(?: (?:lo|la|los|las|todo|el|tu|total|resto|pedido|saldo|en|con|efectivo|tarjeta|pos|o|tambien|recien|directamente|s\/|[\d.,]+))*,? (?:al (?:recib|recog|entreg)|cuando (?:lo |la |los |las |te )*(?:recib|recoj|lleg))|\ben efectivo\b/
 
 export function offersOnDelivery(text: string): boolean {
   return text
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
-    .split(/[.!?\n]/)
-    .some((part) => AT_THE_DOOR.test(part) && !/\bflete\b/.test(part))
+    .split(/[!?;\n]|\.(?!\d)/)
+    .some(
+      (part) =>
+        AT_THE_DOOR.test(part) &&
+        !/\b(flete|agencia)\b|\bno (se )?(acept|ten|hay|manej|trabaj)/.test(part),
+    )
 }
 
 export interface KnownFacts {
@@ -149,8 +150,6 @@ export interface KnownFacts {
   percents: ReadonlySet<number>
   /** Algún pedido de la conversación ya tiene dinero confirmado. */
   paid: boolean
-  /** Algún pedido de la conversación separa lo suyo ahora: puede decir que está separado. */
-  held?: boolean
   /** La tienda cobra antes y ella no pidió pagar al recibir: no se le ofrece. */
   payFirst?: boolean
 }
@@ -178,11 +177,9 @@ export function checkReply(text: string, known: KnownFacts): string[] {
     problems.push(
       "No ofrezcas pagar al recibir ni en efectivo: ella no lo pidió. Dile solo cómo pagar ahora, con los medios de MEDIOS DE PAGO.",
     )
-  if (claimsInvented(text, known.held))
+  if (claimsInvented(text))
     problems.push(
-      known.held
-        ? "No digas que hablaste con la tienda o con alguien del equipo: eso no pasó. Di «te consigo» y el plazo para pagar."
-        : "No digas que hablaste con la tienda o con alguien del equipo, ni que separas el producto: se separa recién al armar el pedido. Di «te consigo» y el plazo para pagar.",
+      "No digas que hablaste con la tienda o con alguien del equipo, ni que separas o guardas el producto: la tienda no separa nada, es de quien lo paga primero. Di «te consigo» y que lo asegura al pagarlo.",
     )
   if (text.length > 900) problems.push("Es muy largo: escríbelo en menos de 900 caracteres.")
   return problems

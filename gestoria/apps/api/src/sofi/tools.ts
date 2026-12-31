@@ -138,8 +138,6 @@ const formatMoney = moneyText
 export interface TurnTrace {
   /** Las herramientas que corrieron, en orden, y cómo terminaron. */
   tools: { name: string; ok: boolean; code?: string }[]
-  /** Armó un pedido que separa lo que lleva: puede decir que lo separó. */
-  held?: boolean
   /** Los importes (en la unidad menor) y porcentajes que Sofi vio en este turno. */
   amounts: Set<number>
   percents: Set<number>
@@ -821,11 +819,11 @@ const DESCRIPTIONS: Record<SofiToolName, string> = {
   show_products:
     "Solo en WhatsApp. Manda con tu respuesta un carrusel: una tarjeta por producto con su foto, su precio de hoy y el botón «Lo quiero»; no la acompañes con send_photo. Úsala cuando pregunta por algo y hay 2 o más que le sirven; con uno solo sale su foto con «Lo quiero» y «Ver otros». Como mucho 6: si hay más, manda los que mejor calzan y pregunta algo para afinar. Lo agotado y lo que no tiene foto no entra. Tu texto va arriba, corto: no repitas los nombres ni los precios.",
   offer_choices:
-    "Solo en WhatsApp. Manda con tu respuesta las opciones para que elija con un toque: talla, color, zona. Hasta 10; si hay más, las más probables y «Otra». Con talla y color, primero la talla y después el color: no los mezcles en una lista. Con 2 o 3 cortas salen como botones. Escribir también vale: nunca es obligatorio tocar.",
+    "Solo en WhatsApp. Manda con tu respuesta las opciones para que elija con un toque: talla, color, zona. Hasta 10; si hay más, las más probables y «Otra». Si hay dos cosas por elegir (talla y color, tamaño y sabor), va una sola por lista: primero una y, con su respuesta, la otra. Con 2 o 3 cortas salen como botones. Escribir también vale: nunca es obligatorio tocar.",
   ask_location:
     "Solo en WhatsApp. Manda con tu respuesta el botón «Enviar ubicación». Úsala cuando el pedido va con reparto y no tienes su ubicación. Si prefiere escribir la dirección, vale igual: no insistas.",
   add_to_cart:
-    "Pone en su carrito lo que eligió con su talla o color (después de «Lo quiero» o cuando lo pide). No separa stock: se separa al pedir. Si un producto tiene tallas o colores, primero pregúntale cuál.",
+    "Pone en su carrito lo que eligió con su talla o color (después de «Lo quiero» o cuando lo pide). No separa nada: es suyo cuando lo paga. Si un producto tiene opciones por elegir, primero pregúntale cuál.",
   record_unsubscribe:
     "Anota que pidió que no le escriban más promociones, con sus palabras tal cual. Solo si lo pidió claro; si dudas, no la uses. Te devuelve la frase que le respondes.",
   ...RETURN_DESCRIPTIONS,
@@ -911,14 +909,25 @@ export function plain(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 }
 
+/** «Sin» que no nombra algo del producto: «sin falta», «sin problema», «sin tarjeta». */
+const NOT_A_TRAIT = new Set(
+  "falt dud problem compromis apur cost carg envi tarjet efectiv interes embarg querer saber respuest stock plat diner tiemp moned".split(
+    " ",
+  ),
+)
+
 /**
- * Lo que pide que no tenga («sin tacón»), para no buscarlo al revés. Es la raíz de la palabra: las
- * fichas dicen «tacón», «tacones» o «taco».
+ * Lo que pide que no tenga («sin tacón», «sin azúcar», «sin mangas»), para no buscarlo al revés. Es la
+ * raíz de la palabra: las fichas dicen «tacón», «tacones» o «taco». «Me quedé sin zapatos» no lo es.
  */
 export const withoutOf = (text: string): string[] =>
-  [...plain(text).matchAll(/\bsin ([a-z]{4,})/g)]
-    .map(([, word]) => word!.replace(/(es|s)$/, "").replace(/^tacon$/, "taco"))
-    .filter((word) => !STOP.has(word))
+  [
+    ...plain(text)
+      .replace(/\b(quede|quedo|quedamos|estoy|ando|estaba|sigo) sin [a-z]+/g, " ")
+      .matchAll(/\bsin (?:los |las |el |la |nada de )?([a-z]{4,})/g),
+  ]
+    .map(([, word]) => word!.replace(/(es|s)$/, "").replace(/on$/, "o"))
+    .filter((word) => !STOP.has(word) && !NOT_A_TRAIT.has(word.replace(/[aeo]$/, "")))
 
 /** Si la ficha nombra algo que pidió que no tenga; «sin plataforma» en la ficha no cuenta. */
 const hasAny = (sheet: string, unwanted: string[]) => {
@@ -1146,6 +1155,33 @@ async function paymentMethodFor(tx: Db, storeId: string, wanted: string | undefi
   if (!first)
     throw new ToolProblem("La tienda no tiene medios de pago encendidos: pásalo a una persona")
   return first.id
+}
+
+/**
+ * Su pedido de la web, por pagar, que ya lleva algo de esto: Sofi no lo cambia (`createOrder`), y una
+ * rebaja la decide una persona. Null si no hay.
+ */
+async function webOrderWith(tx: Db, ctx: SofiToolContext, input: OrderInput) {
+  const [found] = await tx
+    .select({ code: saleOrder.code })
+    .from(saleOrder)
+    .innerJoin(saleOrderLine, eq(saleOrderLine.orderId, saleOrder.id))
+    .where(
+      and(
+        eq(saleOrder.storeId, ctx.storeId),
+        eq(saleOrder.conversationId, ctx.conversationId),
+        eq(saleOrder.createdBy, STOREFRONT_ACTOR),
+        eq(saleOrder.state, "to_pay"),
+        inArray(
+          saleOrderLine.variantId,
+          input.lines.map((l) => l.variantId),
+        ),
+      ),
+    )
+    .limit(1)
+  return found
+    ? `Eso ya está en su pedido ${found.code}, que armó en la web: no lo rebajes ni armes otro. Dile su total y cómo pagarlo; si pide rebaja, deja esa parte a una persona con hand_off_to_person`
+    : null
 }
 
 /**
@@ -1450,7 +1486,7 @@ async function search(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.search_
     if (scored.length === 0)
       return {
         products: [],
-        note: "Todo lo de la tienda nombra en su ficha lo que ella no quiere: díselo y pregúntale qué más le serviría",
+        note: `Todas las fichas de la tienda nombran «${unwanted.join("», «")}». Si es lo que ella no quiere, díselo y pregúntale qué más le serviría; si habló de otra cosa, busca con otras palabras`,
       }
     const matched = scored.filter((s) => s.score > 0)
     const chosen = (matched.length > 0 ? matched : scored).slice(0, 6).map((s) => s.p)
@@ -1663,6 +1699,11 @@ async function quote(ctx: SofiToolContext, args: z.infer<typeof quoteSchema>) {
       byAgent: true,
     })
     if (!result.quote) return { ok: false, problems: problemsOf(result.fields, input) }
+    // Lo que ya pidió en la web no se cotiza más barato: esa rebaja la decide una persona.
+    if (result.quote.negotiated) {
+      const ordered = await webOrderWith(tx, ctx, input)
+      if (ordered) return { ok: false, problems: [ordered] }
+    }
     const early = await tooEarlyForDoor(tx, ctx, input.paymentMethodId)
     if (early) return { ok: false, problems: [early] }
     // Al recibir, solo si la regla de la tienda lo deja: si no, la regla y la otra forma de pagar.
@@ -1911,8 +1952,6 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
       ctx.trace.amounts.add(cents)
       return formatMoney(cents, ctx.currency)
     }
-    // Lo suyo quedó separado: ahora sí puede decirlo (`checkReply`).
-    if (created.heldUntil) ctx.trace.held = true
     ctx.trace.orders.push(created.id)
     return {
       ok: true,
@@ -1943,10 +1982,10 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
             deadline: `El precio negociado vale si lo paga hasta ${momentWords(ctx.timeZone, created.priceExpiresAt, ctx.now)}`,
           }
         : {}),
-      // Lo que lleva queda separado para ella: no se le vende a otra hasta esa hora.
+      // Nada se separa sin pagar (ADR 0265): el plazo es para pagar, no para guardarlo.
       ...(created.heldUntil
         ? {
-            separado: `Lo que lleva queda separado para ella hasta ${momentWords(ctx.timeZone, created.heldUntil, ctx.now)}; si no paga hasta entonces, se libera y el pedido se anula solo`,
+            plazo: `Puede pagarlo hasta ${momentWords(ctx.timeZone, created.heldUntil, ctx.now)}; después el pedido se anula solo. No está separado: es de quien lo paga primero, así que dile que lo asegura al pagarlo`,
           }
         : {}),
     }
@@ -2148,8 +2187,8 @@ async function notifyBack(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.not
       .from(productVariant)
       .where(and(eq(productVariant.id, args.variant_id), eq(productVariant.storeId, ctx.storeId)))
     if (!variant || variant.removedAt) throw new ToolProblem("Esa variante ya no se vende", "DATOS")
-    // Lo separado para otro pedido por pagar no está libre: se avisa cuando se libere o entre más.
-    const held = (await heldIn(tx, ctx.storeId, ctx.now, { variantIds: [args.variant_id] })).get(
+    // Lo que otra ya pagó y espera confirmación no está libre: se avisa si se libera o entra más.
+    const held = (await heldIn(tx, ctx.storeId, { variantIds: [args.variant_id] })).get(
       args.variant_id,
     )
     const free = availableOf(variant.stock, held ?? 0)
@@ -2189,6 +2228,8 @@ async function sellableProduct(tx: Db, ctx: SofiToolContext, productId: string) 
 async function sendMedia(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.send_photo>) {
   return withAgent(ctx.appDb, SOFI_ACTOR, ctx.storeId, async (tx) => {
     const found = await sellableProduct(tx, ctx, args.product_id)
+    if (found.id === ctx.notThis)
+      return { ok: false, problem: "Pidió ver otros productos, no este: no mandes su foto" }
     const media = await sofiMediaIn(tx, ctx.storage, ctx.storeId, found.id, args.color ?? null)
     const chosen = args.video ? media.video : media.photo
     if (!chosen)
@@ -2352,6 +2393,35 @@ async function showProducts(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.s
 }
 
 /** Las opciones para elegir con un toque (tablero 04, momentos 4 y 5). */
+/**
+ * Una lista que junta dos opciones («37 · negra») y no alcanza para todo lo que hay: WhatsApp muestra
+ * diez y lo demás se perdía sin decirlo. Dice qué preguntar primero. Null si cabe todo.
+ */
+async function mixedChoicesIn(ctx: SofiToolContext, titles: string[]): Promise<string | null> {
+  const inStock = await withAgent(ctx.appDb, SOFI_ACTOR, ctx.storeId, async (tx) =>
+    (await variantPrices(tx, ctx.storeId, ctx.today, undefined, undefined, { now: ctx.now })).filter(
+      (v) =>
+        v.optionValues.length > 1 &&
+        !v.removedAt &&
+        v.status !== "discontinued" &&
+        (v.stock > 0 || v.sellsWithoutStock),
+    ),
+  )
+  const words = (text: string) => ` ${plain(text).replace(/[^a-z0-9]+/g, " ")} `
+  const names = (title: string, v: { optionValues: string[] }) =>
+    v.optionValues.every((value) => words(title).includes(words(value)))
+  for (const own of Map.groupBy(inStock, (v) => v.productId).values()) {
+    const shown = own.filter((v) => titles.some((title) => names(title, v)))
+    // Con dos que calzan ya se sabe de qué producto habla; con todas a la vista, no falta nada.
+    if (shown.length < 2 || shown.length === own.length) continue
+    const axes = own[0]!.optionValues.map((_, i) => [
+      ...new Set(own.map((v) => v.optionValues[i] ?? "")),
+    ])
+    return `De ${own[0]!.productName} hay ${own.length} y en tu lista van ${shown.length}: quedan fuera ${own.length - shown.length}. Pregunta una sola cosa primero (${axes.map((values) => values.join(", ")).join(" — o — ")}) y con su respuesta la otra`
+  }
+  return null
+}
+
 async function offerChoices(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.offer_choices>) {
   onlyWhatsApp(ctx)
   const seen = new Set<string>()
@@ -2361,6 +2431,8 @@ async function offerChoices(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.o
     seen.add(key)
     return true
   })
+  const left = await mixedChoicesIn(ctx, options.map((o) => plain(o.title)))
+  if (left) return { ok: false, problem: left }
   ctx.trace.whatsapp = {
     type: "choices",
     button: args.button,
@@ -2382,7 +2454,7 @@ async function askLocation(ctx: SofiToolContext) {
 
 /**
  * Pone lo que eligió en su carrito, el mismo de la vitrina, atado a esta conversación (decisión
- * 11). No separa stock: se separa al pedir.
+ * 11). No separa stock: nada se separa sin pagar.
  */
 async function addToCart(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.add_to_cart>) {
   if (ctx.test || ctx.web)
@@ -2420,7 +2492,7 @@ async function addToCart(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.add_
       ok: true,
       added: `${args.quantity} × ${variant.productName} ${variant.optionValues.join(" ")}`.trim(),
       in_cart: lines.length,
-      note: "No separa stock. Cuando diga que es todo, cotiza y arma el pedido como siempre",
+      note: "No separa nada: es suyo cuando lo paga. Cuando diga que es todo, cotiza y arma el pedido como siempre",
     }
   })
 }

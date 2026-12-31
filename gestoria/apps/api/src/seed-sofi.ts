@@ -326,7 +326,7 @@ export async function seedDemoSofi(
       "¡Qué pena, Luis! Lo de la suela lo ve una persona del equipo y te responde por aquí. ¿Te ayudo con algo más mientras?",
     ],
     ["customer", "Sí, ¿el botín negro lo tienen en 42?"],
-    ["sofi", "Sí, el botín negro está en 42 a S/ 189. ¿Te lo separo?"],
+    ["sofi", "Sí, el botín negro está en 42 a S/ 189. ¿Lo quieres?"],
   ])
   await markForPerson(tx, storeId, luis, "Un reclamo: el botín llegó con la suela despegada")
 }

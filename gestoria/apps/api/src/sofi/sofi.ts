@@ -18,7 +18,7 @@ import {
   withSessionLock,
 } from "@gestoria/db"
 import { and, asc, desc, eq, gt, inArray, isNull, or, type SQL, sql } from "drizzle-orm"
-import { SOFI_ACTOR, WEB_CHANNEL_ACTOR, withAgent } from "../agent.js"
+import { SOFI_ACTOR, WEB_CHANNEL_ACTOR, withAgent, STOREFRONT_ACTOR } from "../agent.js"
 import { balancesIn } from "../balance.js"
 import { type AgentStop, agentStopIn, countConversation } from "../contract.js"
 import { linkedChatsIn } from "../conversation-history.js"
@@ -30,12 +30,12 @@ import { chargingPaymentsIn } from "../onboarding.js"
 import type { LinkDeps } from "../orders.js"
 import { NEGOTIATED_PRICE_MS } from "../pricing.js"
 import { COLLECTION_RANK } from "../settings.js"
-import { holdUntil } from "../stock-holds.js"
+import { holdUntil, soldOutIn } from "../stock-holds.js"
 import { creditForOrderIn } from "../store-credit.js"
 import { contactLinks, type StoreContact, TAX_COUNTRY } from "../store-rules.js"
 import { conversationCartIn, conversationCartLinesIn } from "../storefront-cart.js"
 import { storeLinkIn } from "../storefront-chat.js"
-import { hasStoreLinkIn } from "../storefront-payment.js"
+import { hasStoreLinkIn, publicStoreUrlIn } from "../storefront-payment.js"
 import { momentWords, storeClockIn } from "../time.js"
 import { extraOf, orderButtonOf, productNameIn } from "../whatsapp-chat.js"
 import { type OpenBrief, openBriefIn } from "./assignment.js"
@@ -62,7 +62,7 @@ import {
 } from "./options.js"
 import { lookAtPhotos, type PhotoDeps, photoNotesIn } from "./photos.js"
 import { topicsFactsIn } from "./return-tools.js"
-import { amountsIn, checkReply, percentsIn } from "./review.js"
+import { amountsIn, checkReply, offersOnDelivery, percentsIn } from "./review.js"
 import { SOFI_SERVICE_RULES, saysHour, serviceFactsIn } from "./services.js"
 import {
   bargainOf,
@@ -171,6 +171,8 @@ export const SOFI_MAX_STEPS = 8
 export const SOFI_TIMEOUT_MS = 45_000
 /** Cuántas respuestas ya escritas se descartan, como mucho, porque la clienta siguió escribiendo. */
 const MAX_REDONE = 2
+/** Cuántas veces seguidas responde lo que le escriben mientras responde. */
+const MAX_ROUNDS = 4
 /** Lo que solo mira o prepara la respuesta: si no salió, no quedó nada hecho. */
 const LEAVES_NOTHING = new Set([
   "search_history",
@@ -184,6 +186,8 @@ const LEAVES_NOTHING = new Set([
   "show_products",
   "offer_choices",
   "ask_location",
+  "view_free_hours",
+  "view_appointments",
 ])
 /** Cuántos mensajes de la conversación lee. */
 const HISTORY = 30
@@ -229,7 +233,8 @@ NEGOCIAR (vender es lo principal, y en una tienda chica la confianza es lo que v
   · Sin margen (margin_left en cero o un producto ya en promoción): no hay rebaja. «Ya está en su mejor precio», y le ofreces anotarlo ya.
 - Todo lo que cedes (rebaja, envío gratis, un regalo o el segundo producto con rebaja) sale de un solo margen, sumando lo que ya cediste en ese pedido. Prueba cada opción con quote antes de decirla: si quote dice que no, no la ofreces. Nunca dices cuál es el precio mínimo ni cuánto margen te queda.
 - Siempre a cambio de pagar dentro del plazo, con la hora exacta que te da quote (deadline): «si lo pagas hasta mañana a las 6:40 p. m.». Con pago al recibir no hay rebaja, porque es a cambio de pagar ya: si lo elige, vuelves a usar quote a su precio normal. Vencido el plazo, no la renuevas: cotizas a su precio normal.
-- Dices «te consigo», nunca «hablé con la tienda» ni «le pregunté al dueño»: no dices que hiciste algo que no hiciste. Lo que lleva queda separado solo desde que armas su pedido, hasta la hora que dice build_order (o PEDIDOS, «separado para ella hasta…»): antes de armarlo no prometes separarlo. Tampoco dices «solo por hoy» o «últimas unidades» si no es verdad.
+- Dices «te consigo», nunca «hablé con la tienda» ni «le pregunté al dueño»: no dices que hiciste algo que no hiciste. La tienda no separa ni reserva nada: el producto es de quien lo paga primero, también con el pedido ya armado. Si pide que se lo guardes, se lo dices con amabilidad y la ayudas a pagarlo ya. Tampoco dices «solo por hoy» o «últimas unidades» si no es verdad.
+- Si pide rebaja de un pedido que ya armó en la web (PEDIDOS, «armado en la web»), tú no lo cambias ni armas otro por lo mismo. Con hand_off_to_person dejas esa parte a una persona y, en la misma respuesta, le dices su total y con qué puede pagarlo, por si quiere asegurarlo ya.
 - Las promociones y el precio por cantidad ya vienen aplicados y no se suman entre sí.
 - Para vender más, puedes ofrecer lo que combina, a su precio. Si además lo rebajas, esa es tu oferta.
 
@@ -363,12 +368,10 @@ interface Loaded {
   /** La nota de cada foto de la clienta, por mensaje (`photos.ts`). */
   photoNotes: Map<string, string>
   paid: boolean
-  /** Algún pedido de la conversación tiene lo suyo separado ahora (está por pagar). */
-  held: boolean
   /** Qué día es en la tienda, con su hora. */
   today: string
   timeZone: string
-  /** Las horas que separa la tienda un pedido por pagar: lo que ofrezca no promete más. */
+  /** Las horas que da la tienda para pagar un pedido: lo que ofrezca no promete más. */
   holdHours: number
   /** La oferta que Sofi ya hizo en esta conversación desde su última compra. */
   offer: SofiOffer | null
@@ -530,7 +533,12 @@ async function load(
       sells !== "services" &&
       charging.some((p) => p.collection !== "on_delivery") &&
       !orders.some((o) => o.paymentCollection === "on_delivery") &&
-      !history.some((m) => m.author === "customer" && asksOnDelivery(m.text))
+      // Lo pidió ella, o se lo ofreció una persona del equipo.
+      !history.some(
+        (m) =>
+          (m.author === "customer" && asksOnDelivery(m.text)) ||
+          (m.author === "person" && offersOnDelivery(m.text)),
+      )
     const payments = payFirst ? charging.filter((p) => p.collection !== "on_delivery") : charging
     const confirmed = orders.length
       ? await tx
@@ -652,6 +660,9 @@ async function load(
     )
     // El saldo de cada pedido, el mismo que ve el equipo: si pagó una parte, cuánto falta.
     // Una prueba anotada antes de cambiar la moneda ya no se nombra.
+    // Lo que otra ya pagó: ese pedido no se cobra (ADR 0265).
+    const gone = new Map<string, string[]>()
+    for (const o of orders) gone.set(o.id, await soldOutIn(tx, o))
     const orderLines = orders
       .filter((o) => o.currency === currency)
       .map((o) => {
@@ -660,10 +671,10 @@ async function load(
           balance && balance.dueCents > 0 && balance.dueCents < o.totalCents
             ? ` · falta pagar ${say(balance.dueCents)}`
             : ""
-        // Lo separado (hasta su hora) y el link vigente, por si lo pide otra vez.
+        // El plazo para pagar y el link vigente, por si lo pide otra vez.
         const held =
           o.state === "to_pay" && o.heldUntil && o.heldUntil > now
-            ? ` · separado para ella hasta ${momentWords(timeZone, o.heldUntil, now)}`
+            ? ` · puede pagarlo hasta ${momentWords(timeZone, o.heldUntil, now)}`
             : ""
         const link =
           o.linkUrl &&
@@ -672,7 +683,9 @@ async function load(
           balance.dueCents > 0
             ? ` · su link${o.linkCents && o.linkCents < o.totalCents ? " por lo que falta" : ""}: ${o.linkUrl}`
             : ""
-        return `- ${o.code} · ${stateWords(o, balance)} · ${say(o.totalCents)}${part} · ${o.paymentName}${held}${link}`
+        const sold = gone.get(o.id) ?? []
+        const web = o.createdBy === STOREFRONT_ACTOR ? " · armado en la web" : ""
+        return `- ${o.code}${web} · ${stateWords(o, balance)} · ${say(o.totalCents)}${part} · ${o.paymentName}${sold.length ? ` · YA SE VENDIÓ ${sold.join(" y ")}: no le pidas que lo pague; díselo y ofrécele otra opción o algo parecido` : `${held}${link}`}`
       })
     const productFacts = [
       `LA TIENDA: ${shopName}. Moneda: ${currency}. Hoy: ${today}.`,
@@ -810,13 +823,6 @@ async function load(
         history.filter((m) => m.author === "customer").map((m) => m.id),
       ),
       paid: confirmed.length > 0,
-      // Separa uno por pagar que no venció, o uno que espera que confirmen su captura.
-      held: orders.some(
-        (o) =>
-          !o.test &&
-          o.heldUntil !== null &&
-          (o.state === "to_confirm" || (o.state === "to_pay" && o.heldUntil > now)),
-      ),
       today,
       timeZone,
       holdHours: shop!.holdHours,
@@ -895,7 +901,7 @@ async function arrivalIn(
     if (found)
       lines.push(
         "",
-        `TOCÓ «LO QUIERO» EN: «${found.name}» (product_id ${found.id}). Revisa su precio y stock de hoy; si queda más de una talla o color, pregúntale cuál con offer_choices; si queda una sola, dile cuál es y ponla ya en su carrito con add_to_cart, sin pedirle permiso.`,
+        `TOCÓ «LO QUIERO» EN: «${found.name}» (product_id ${found.id}). Revisa su precio y stock de hoy; si queda más de una opción (talla, color, tamaño, sabor…), pregúntale cuál con offer_choices; si queda una sola, dile cuál es y ponla ya en su carrito con add_to_cart, sin pedirle permiso.`,
       )
   }
   const others = mine.at(-1)?.detail.othersThanProductId
@@ -1045,13 +1051,19 @@ export const withoutEcho = (text: string) =>
     .filter((line, i, all) => !line.trim() || line.trim() !== all[i - 1]?.trim())
     .join("\n")
 
-/** Pidió el catálogo, no un producto («¿tienes catálogo?», «mándame todos los modelos»). */
-export const asksCatalog = (text: string) =>
-  /\bcatalogos?\b|\btodos (los|sus|tus) (modelos|productos)\b/.test(plain(text))
+/** Pidió el catálogo, no un producto ni un dato («¿todos los modelos tienen garantía?»). */
+export function asksCatalog(text: string): boolean {
+  const said = plain(text)
+  return (
+    /\bcatalogos?\b/.test(said) ||
+    (/\btodos (los|sus|tus) (modelos|productos)\b/.test(said) &&
+      !/garant|cuesta|precio|envio|descuento|talla|stock/.test(said))
+  )
+}
 
-/** Pregunta cómo pagar o dice que quiere hacerlo; no que ya pagó. */
+/** Pregunta cómo pagar lo que lleva o a dónde; no que ya pagó ni que busca comprar algo. */
 export const asksToPay = (text: string) =>
-  /\b(como|donde|a donde|puedo|quiero|para) (te |les |lo |los |la |las )?(pago|pagar|pagarte|compro|comprar|pagarlo|pagarlos|comprarlo|comprarlos)\b|\b(link|medios|formas?|metodos?) de pago\b/.test(
+  /\b(como|donde|a donde|puedo|quiero|para) (se |te |les |lo |los |la |las )?(pago|paga|pagar|pagarte|pagarlo|pagarlos|comprarlo|comprarlos|yapeo|yapear)\b|\b(link|medios?|formas?|metodos?) de pago\b|\bcomo (es|seria) el pago\b|\ba que (numero|cuenta)\b|\b(tu|su) (yape|plin|numero de cuenta)\b/.test(
     plain(text),
   )
 
@@ -1060,20 +1072,28 @@ export const asksToPay = (text: string) =>
  * «el resto al recibir»). Que no tenga un medio no lo es: hay otros para pagar antes.
  */
 export function asksOnDelivery(text: string): boolean {
-  const said = plain(text)
-  const door =
-    "(al (recib|recog|entreg)|cuando (me |lo |la |los |las |te )*(recib|recoj|lleg|entreg|traig)|en (la |mi |tu |su )?(puerta|casa|tienda)|al (repartidor|motorizado)|en persona)"
-  const pay = "(pag|cancel|abon|resto|saldo|falta)"
-  return (
-    /\bcontra ?(entrega|reembolso)\b|\befectivo\b|\b(con|tienen?|traen?|llevan?) (el )?pos\b/.test(
-      said,
-    ) ||
-    new RegExp(`\\b${pay}.{0,40}\\b${door}|\\b${door}.{0,40}\\b${pay}`).test(said) ||
-    /^\W*(mejor |prefiero |quiero )?(al recibir|al recoger|cuando (me |lo )?(llegue|reciba))\W*$/.test(
-      said,
-    )
-  )
+  return plain(text)
+    .split(/[.;!?¿\n]/)
+    .some((part) => {
+      // «Ya te pagué, ¿cuándo llega?», «no tengo efectivo»: habla de pagar, pero no lo pide.
+      const said = part.replace(
+        /\bno (tengo|quiero|uso|puedo)( pago| pagar)? (en |con )?(efectivo|contra ?entrega)/g,
+        " ",
+      )
+      if (/\bya (te |les |lo )?(pague|cancele|abone|yapee|deposite)\b/.test(said) && !/\b(resto|saldo)\b/.test(said))
+        return false
+      return (
+        /\bcontra ?(la )?(entrega|reembolso)\b|\befectivo\b|\b(con|tienen?|traen?|llevan?) (el )?pos\b/.test(said) ||
+        PAY_AT_DOOR.test(said) ||
+        /^\W*(mejor |prefiero |quiero )?(al recibir|al recoger|cuando (me |lo )?(llegue|reciba))( nomas)?\W*$/.test(said)
+      )
+    })
 }
+
+const DOOR =
+  "(al (recib|recog|entreg|repartidor|motorizado|delivery)|(a|en|contra) la entrega|momento de la entrega|cuando (me |lo |la |los |las |te )*(recib|recoj|lleg|entreg|traig)|en (la |mi |tu |su )?(puerta|casa|tienda|destino)|en persona)"
+const PAY = "(pag|cancel|abon|cobr|resto|saldo|contado)"
+const PAY_AT_DOOR = new RegExp(`\\b${PAY}.{0,40}\\b${DOOR}|\\b${DOOR}.{0,40}\\b${PAY}`)
 
 /** Las fotos que ya vio en un mensaje de Sofi: las sueltas y las de las tarjetas. */
 function photosSentIn(message: typeof conversationMessage.$inferSelect): string[] {
@@ -1121,7 +1141,7 @@ const cartOf = (deps: SofiDeps, storeId: string, conversationId: string) =>
 
 /** Una duda sobre lo que ya mira: se responde sin mandarla otra vez a la tienda. */
 export const isDoubt = (text: string) =>
-  /garant|devol|devuel|\bcambi(o|os|ar)\b|\benvi(o|os|an|as)\b|delivery|demora|tarda|\bllega|calza|horma|material|cuero|tacon|medida|plantilla/.test(
+  /garant|devol|devuel|\bcambi(o|os|ar)\b|\benvi(o|os|an|as)\b|delivery|demora|tarda|\bcuando (me )?llega\b|calza|horma/.test(
     plain(text),
   )
 
@@ -1151,43 +1171,99 @@ export function productLinkOf(
 }
 
 /**
- * La talla con la que Sofi da por hecho que siguen («¿seguimos con la talla 38?») sin que ella la
- * haya dicho ni esté en lo que lleva. Null si no supone ninguna.
+ * Lo que Sofi da por elegido («¿seguimos con la talla 38?», «¿seguimos con el de vainilla?») sin que
+ * ella lo haya dicho, esté en lo que lleva ni sea lo único que queda de ese producto. Vale para
+ * cualquier opción de la tienda. Null si no supone nada.
  */
-async function unsaidSizeIn(
+async function unsaidChoiceIn(
   deps: SofiDeps,
   storeId: string,
   conversationId: string,
   history: Loaded["history"],
   text: string,
 ) {
-  const size = /\b(?:seguimos|seguir|continuamos|continuar)\b[^.?!]*\btalla (\w+)/.exec(
-    plain(text),
-  )?.[1]
-  if (!size) return null
-  const named = (said: string) =>
-    plain(said)
-      .split(/[^a-z0-9]+/)
-      .includes(size)
-  if (history.some((m) => m.author === "customer" && named(m.text))) return null
-  const kept = await withAgent(deps.appDb, SOFI_ACTOR, storeId, async (tx) => {
+  const next = /\b(?:seguimos|seguir|continuamos|continuar)\b([^.?!]*)/.exec(plain(text))?.[1]
+  if (!next) return null
+  return withAgent(deps.appDb, SOFI_ACTOR, storeId, async (tx) => {
+    const variants = await tx
+      .select({
+        id: productVariant.id,
+        productId: productVariant.productId,
+        product: product.name,
+        values: productVariant.optionValues,
+        stock: productVariant.stock,
+      })
+      .from(productVariant)
+      .innerJoin(product, eq(product.id, productVariant.productId))
+      .where(and(eq(productVariant.storeId, storeId), isNull(productVariant.removedAt)))
+    const customerSaid = history.filter((m) => m.author === "customer").map((m) => m.text)
+    // También una talla que la tienda ni tiene: el modelo la sacó de la nada.
+    const size = /\btalla (\d{1,2})\b/.exec(next)?.[1]
+    const values = new Set([...variants.flatMap((v) => v.values), ...(size ? [size] : [])])
+    const guessed = [...values].find(
+      (value) => namesValue(next, value) && !customerSaid.some((said) => namesValue(said, value)),
+    )
+    if (!guessed) return null
     const cart = await conversationCartLinesIn(tx, storeId, conversationId)
     const inOrders = await tx
       .select({ id: saleOrderLine.variantId })
       .from(saleOrderLine)
       .innerJoin(saleOrder, eq(saleOrder.id, saleOrderLine.orderId))
       .where(and(eq(saleOrder.storeId, storeId), eq(saleOrder.conversationId, conversationId)))
-    const ids = [...cart.map((l) => l.variantId), ...inOrders.map((l) => l.id)].filter(
-      (id): id is string => id !== null,
+    const kept = new Set([...cart.map((l) => l.variantId), ...inOrders.map((l) => l.id)])
+    const has = (v: { values: string[] }) => v.values.includes(guessed)
+    if (variants.some((v) => kept.has(v.id) && has(v))) return null
+    // Lo único que queda de un producto del que hablan no se elige: «solo queda la 38, ¿seguimos?».
+    const talk = plain([...history.map((m) => m.text), text].join("\n"))
+    const left = Map.groupBy(
+      variants.filter((v) => v.stock > 0 && talk.includes(plain(v.product))),
+      (v) => v.productId,
     )
-    return ids.length
-      ? tx
-          .select({ values: productVariant.optionValues })
-          .from(productVariant)
-          .where(inArray(productVariant.id, ids))
-      : []
+    return [...left.values()].some((own) => own.every(has)) ? null : guessed
   })
-  return kept.some((v) => v.values.some(named)) ? null : size
+}
+
+/** Si el texto nombra ese valor de una opción; «rojo» y «roja» son el mismo, y un número va entero. */
+function namesValue(text: string, value: string): boolean {
+  const stem = plain(value)
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+  if (!stem) return false
+  const said = ` ${plain(text).replace(/[^a-z0-9]+/g, " ")} `
+  // Un número suelto puede ser una cantidad («los 2»): cuenta si lo nombra como opción.
+  if (/^\d+$/.test(stem)) return new RegExp(` (?!los |las |son )[a-z]* ?${stem} `).test(said)
+  return stem.length > 3 && /[aeo]$/.test(stem)
+    ? new RegExp(` ${stem.slice(0, -1)}(?:a|o|e)s? `).test(said)
+    : said.includes(` ${stem} `)
+}
+
+/**
+ * Un chat que esperaba a una persona solo porque Sofi estaba apagada: encendida y con un mensaje
+ * nuevo, vuelve a ella. Nunca uno que tomó alguien.
+ */
+async function takesBackIn(
+  deps: SofiDeps,
+  storeId: string,
+  { conv, agent }: Loaded,
+  notice?: StoreNotice,
+): Promise<boolean> {
+  if (notice || !agent?.enabled || conv.waitingReason !== SOFI_OFF || conv.assignedUserId)
+    return false
+  const back = await withAgent(deps.appDb, SOFI_ACTOR, storeId, (tx) =>
+    tx
+      .update(conversation)
+      .set({ handler: "sofi", waitingReason: null, updatedAt: new Date() })
+      .where(
+        and(
+          eq(conversation.id, conv.id),
+          eq(conversation.storeId, storeId),
+          eq(conversation.waitingReason, SOFI_OFF),
+          isNull(conversation.assignedUserId),
+        ),
+      )
+      .returning({ id: conversation.id }),
+  )
+  return back.length > 0
 }
 
 /** Si la clienta escribió algo después de lo último que leyó este turno. */
@@ -1236,7 +1312,7 @@ export async function answer(
     async () => {
       let last: AnswerResult = { status: "nothing" }
       // Lo último del cliente que ya se respondió. Si escribió mientras Sofi respondía, su mensaje
-      // quedó antes de esa respuesta: se responde otra vez (como mucho una), con lo nuevo al final.
+      // quedó antes de esa respuesta: se responde otra vez, con lo nuevo al final.
       let answered = -1
       let redone = 0
       let discarded = { usage: NO_USAGE as Usage, jevCalls: 0 }
@@ -1259,7 +1335,7 @@ export async function answer(
         last = said
         if (last.status !== "replied" || last.handoff) return last
       }
-      for (let round = notice ? 1 : 0; round < 2; round++) {
+      for (let round = notice ? 1 : 0; round < MAX_ROUNDS; round++) {
         const loaded = await load(
           deps.appDb,
           storeId,
@@ -1358,7 +1434,8 @@ async function turn(
   },
 ): Promise<AnswerResult | { status: "superseded"; usage: Usage; jevCalls: number }> {
   const { conv } = loaded
-  if (conv.handler === "person") return { status: "person" }
+  if (conv.handler === "person" && !(await takesBackIn(deps, storeId, loaded, notice)))
+    return { status: "person" }
   const test = conv.channel === "test"
   const web = answersOnWeb(conv.channel, unanswered)
   const handoffFor = web ? webHandoffText : handoffText
@@ -1403,7 +1480,7 @@ async function turn(
   }
   const now = deps.now?.() ?? new Date()
   // Lo que ofrezca ahora vale hasta el plazo de su oferta anterior o, desde ahora, lo que dura el
-  // precio negociado sin pasar de lo que la tienda separa: así no promete una hora en la que el
+  // precio negociado sin pasar de las horas que da la tienda para pagar: así no promete una hora en la que el
   // pedido ya se anuló. Con un encargo, nunca pasa de su plazo.
   const usual =
     loaded.offer?.expiresAt ??
@@ -1425,6 +1502,11 @@ async function turn(
     onWhatsApp &&
     asked.some(asksCatalog) &&
     (await withAgent(deps.appDb, SOFI_ACTOR, storeId, (tx) => hasStoreLinkIn(tx, storeId)))
+  // En Instagram y Messenger no hay ese botón: va la dirección escrita.
+  const catalogUrl =
+    !onWhatsApp && !test && !web && loaded.sells !== "services" && asked.some(asksCatalog)
+      ? await withAgent(deps.appDb, SOFI_ACTOR, storeId, (tx) => publicStoreUrlIn(tx, storeId))
+      : null
   const paysNow =
     onWhatsApp && asked.some(asksToPay) && (await cartOf(deps, storeId, conv.id)).length > 0
   const problems: string[][] = []
@@ -1501,6 +1583,14 @@ async function turn(
         return note ? [asChat(m), { role: "system", content: note }] : [asChat(m)]
       }),
       ...(wantsCatalog ? [{ role: "system" as const, content: CATALOG_NOTE }] : []),
+      ...(catalogUrl
+        ? [
+            {
+              role: "system" as const,
+              content: `PIDIÓ EL CATÁLOGO: mándale esta dirección tal cual, donde están todos los productos: ${catalogUrl}. Con una frase corta, y pregúntale qué busca.`,
+            },
+          ]
+        : []),
       ...(paysNow && !wantsCatalog ? [{ role: "system" as const, content: CHECKOUT_NOTE }] : []),
       ...(notice
         ? [{ role: "system" as const, content: `AVISO DE LA TIENDA: ${notice.text}` }]
@@ -1508,10 +1598,13 @@ async function turn(
     ]
     const abort = AbortSignal.timeout(deps.timeoutMs ?? SOFI_TIMEOUT_MS)
     try {
-      for (let step = 0; step < SOFI_MAX_STEPS && text === null; step++) {
+      // Gastados los pasos de buscar, quedan dos para escribir (la respuesta y su corrección): buscar
+      // de más no puede dejar a la clienta sin respuesta.
+      for (let step = 0; step < SOFI_MAX_STEPS + 2 && text === null; step++) {
         const reply = await deps.model.complete({
           messages,
           tools: toolsOf(loaded.sells),
+          ...(step >= SOFI_MAX_STEPS ? { toolChoice: "none" as const } : {}),
           temperature: 0,
           signal: abort,
         })
@@ -1541,11 +1634,10 @@ async function turn(
           amounts: new Set([...trace.amounts, ...loaded.factAmounts, ...said]),
           percents: new Set([...trace.percents, ...loaded.factPercents]),
           paid: loaded.paid,
-          held: loaded.held || trace.held === true,
           payFirst: loaded.payFirst,
         })
-        const size = await unsaidSizeIn(deps, storeId, conv.id, loaded.history, draft)
-        if (size) found.push(`Ella no dijo la talla ${size}: no la supongas. Pregúntale cuál usa.`)
+        const size = await unsaidChoiceIn(deps, storeId, conv.id, loaded.history, draft)
+        if (size) found.push(`Ella no eligió «${size}»: no lo supongas. Pregúntale cuál quiere.`)
         if (found.length === 0) {
           text = draft
           break
@@ -1689,7 +1781,8 @@ async function turn(
   // turno no dejó nada hecho, no sale, y la siguiente vuelta responde todo junto.
   if (
     redo.mayRedo &&
-    onWhatsApp &&
+    !test &&
+    !web &&
     text !== null &&
     trace.tools.every((tool) => LEAVES_NOTHING.has(tool.name)) &&
     (await wroteMoreIn(deps, storeId, conv.id, Math.max(...unanswered.map((m) => m.seq))))

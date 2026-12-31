@@ -583,7 +583,7 @@ function entryOf(
               },
               deadlineAt: week,
               dont: ["Sin descuento: va al precio de hoy."],
-              text: `Hola, ${name}. ¿Te llegó bien tu ${lower(item.productName)}? Va muy bien con ${lower(offered)} (${money(variant.autoCents)}). ¿Te lo separo?`,
+              text: `Hola, ${name}. ¿Te llegó bien tu ${lower(item.productName)}? Va muy bien con ${lower(offered)} (${money(variant.autoCents)}). ¿Lo quieres?`,
               writeOn: input.today,
             }
           }
@@ -707,7 +707,7 @@ function entryOf(
             },
             deadlineAt: endOfDay(input, tomorrow),
             dont: ["Sin rebaja extra: el precio de la promoción ya es el más bajo."],
-            text: `Hola, ${name}. Por ser de nuestras mejores clientas, «${promo.name}» empieza para ti un día antes: ${lower(offered)} a ${money(price)} en vez de ${money(variant.autoCents)}. ¿Te lo separo?`,
+            text: `Hola, ${name}. Por ser de nuestras mejores clientas, «${promo.name}» empieza para ti un día antes: ${lower(offered)} a ${money(price)} en vez de ${money(variant.autoCents)}. ¿Lo quieres?`,
             writeOn: input.today,
           }
         }
@@ -778,7 +778,7 @@ function entryOf(
             },
             deadlineAt: ends.getTime() < week.getTime() ? ends : week,
             dont: ["Sin rebaja extra: el precio de la promoción ya es el más bajo."],
-            text: `Hola, ${name}. Empezó «${promo.name}»: ${lower(offered)} a ${money(variant.autoCents)} (antes ${money(variant.listCents)}). ¿Te lo separo?`,
+            text: `Hola, ${name}. Empezó «${promo.name}»: ${lower(offered)} a ${money(variant.autoCents)} (antes ${money(variant.listCents)}). ¿Lo quieres?`,
             writeOn: input.today,
           }
         }

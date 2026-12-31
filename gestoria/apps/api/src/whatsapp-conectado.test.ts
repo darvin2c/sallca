@@ -10,6 +10,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto"
 import {
   conversation,
   conversationMessage,
+  orderEvent,
   orderPayment,
   product,
   productPhoto,
@@ -17,20 +18,25 @@ import {
   saleOrder,
   store,
   storeAgent,
+  storeDeliveryMethod,
   storefrontCart,
   storeLink,
   storeMember,
+  storePaymentMethod,
   storeWhatsapp,
   storeWhatsappNotice,
   whatsappSend,
 } from "@gestoria/db"
 import { startTestDb, type TestDb } from "@gestoria/db/testing"
-import { and, desc, eq, inArray } from "drizzle-orm"
+import { and, desc, eq, inArray, like } from "drizzle-orm"
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from "jose"
 import sharp from "sharp"
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { STOREFRONT_ACTOR, withAgent } from "./agent.js"
 import { createApp } from "./app.js"
+import { createOrderIn, orderInput } from "./orders.js"
 import { DEMO_STORE_ID } from "./seed.js"
+import { SOFI_MAX_STEPS } from "./sofi/sofi.js"
 import { DEMO_STORE, retryRegistrations, sendWhatsApp, type WhatsAppDeps } from "./whatsapp.js"
 
 const ACCOUNT = "https://api.gestoria.test"
@@ -136,10 +142,15 @@ const toolResults: string[] = []
 /** Lo que leyó el modelo en cada llamada, y lo que pasa mientras piensa. */
 const readByModel: { role: string; content?: unknown }[][] = []
 let whileThinking: (() => Promise<unknown>) | null = null
+let toolChoice: string | undefined
 const model = {
   name: "gpt-6-luna",
-  async complete(input: { messages: { role: string; content?: unknown }[] }) {
+  async complete(input: {
+    messages: { role: string; content?: unknown }[]
+    toolChoice?: string
+  }) {
     readByModel.push(input.messages)
+    toolChoice = input.toolChoice
     const meanwhile = whileThinking
     whileThinking = null
     await meanwhile?.()
@@ -1232,6 +1243,120 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
     expect(JSON.stringify(sent()[1])).toContain("talla 38")
   })
 
+  it("lo que da por elegido vale para cualquier opción, no solo la talla", async () => {
+    await db.ownerDb.insert(productVariant).values(
+      ["vainilla", "chocolate"].map((flavor) => ({
+        storeId,
+        productId,
+        optionValues: [flavor],
+        sku: `sabor-${flavor}`,
+      })),
+    )
+    script.push({ content: "¿Seguimos con el de vainilla?" }, { content: "¿Qué sabor quieres?" })
+    await writes("¿Hacen envíos?")
+    expect(JSON.stringify(sent()[0])).toContain("¿Qué sabor quieres?")
+    script.push({ content: "¿Seguimos con el de vainilla?" })
+    await writes("Vainilla")
+    expect(JSON.stringify(sent()[1])).toContain("de vainilla")
+    await db.ownerDb.delete(productVariant).where(like(productVariant.sku, "sabor-%"))
+  })
+
+  it("si gasta sus pasos buscando, igual responde", async () => {
+    for (let i = 0; i < SOFI_MAX_STEPS; i++)
+      script.push({
+        content: "",
+        toolCalls: [{ name: "search_products", args: { text: `botín ${i}` } }],
+      })
+    script.push({ content: "Ese es su precio. ¿Te ayudo a pagarlo?" })
+    await writes("¿Me haces un descuento?")
+    expect(toolChoice).toBe("none")
+    expect(sent()).toHaveLength(1)
+    expect(JSON.stringify(sent()[0])).toContain("¿Te ayudo a pagarlo?")
+  })
+
+  it("una lista que no alcanza para todo lo que hay no sale: pregunta una cosa primero", async () => {
+    const [made] = await db.ownerDb
+      .insert(product)
+      .values({ storeId, name: "Polo Ancón", listPriceCents: 5000, minPriceCents: 4000 })
+      .returning()
+    const all = ["negro", "blanco", "gris"].flatMap((color) =>
+      ["S", "M", "L", "XL"].map((size) => ({ color, size })),
+    )
+    await db.ownerDb.insert(productVariant).values(
+      all.map(({ color, size }) => ({
+        storeId,
+        productId: made!.id,
+        optionValues: [color, size],
+        sku: `polo-${color}-${size}`,
+        stock: 1,
+      })),
+    )
+    const offer = (options: { title: string }[]) => ({
+      content: "",
+      toolCalls: [{ name: "offer_choices", args: { button: "Elegir", options } }],
+    })
+    script.push(
+      offer(all.slice(0, 10).map(({ color, size }) => ({ title: `${size} · ${color}` }))),
+      offer(["S", "M", "L", "XL"].map((title) => ({ title }))),
+      { content: "¿Qué talla usas?" },
+    )
+    await writes("Quiero el polo")
+    expect(toolResults.at(-2)).toContain("hay 12 y en tu lista van 10")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
+    await db.ownerDb.update(product).set({ status: "discontinued" }).where(eq(product.id, made!.id))
+  })
+
+  it("lo que pidió en la web y ya se vendió no se cobra; y su aviso dice cómo pagarlo", async () => {
+    await writes("Hola")
+    const { id } = await herChat()
+    const [yape] = await db.ownerDb
+      .select()
+      .from(storePaymentMethod)
+      .where(eq(storePaymentMethod.collection, "proof"))
+    const [home] = await db.ownerDb.select().from(storeDeliveryMethod)
+    const made = await withAgent(db.appDb, STOREFRONT_ACTOR, storeId, (tx) =>
+      createOrderIn(
+        tx,
+        storeId,
+        STOREFRONT_ACTOR,
+        orderInput.parse({
+          channel: "other",
+          customerName: "Ana",
+          customerPhone: "987654321",
+          address: "Av. Larco 1",
+          deliveryMethodId: home!.id,
+          paymentMethodId: yape!.id,
+          lines: [{ variantId, quantity: 1 }],
+        }),
+        { conversationId: id },
+      ),
+    )
+    const [notice] = await db.ownerDb
+      .select()
+      .from(orderEvent)
+      .where(and(eq(orderEvent.orderId, made.id), eq(orderEvent.action, "notice")))
+    expect(notice!.detail.text).toContain(`págalo por ${yape!.name}: ${yape!.details}`)
+    expect(notice!.detail.text).not.toMatch(/separa/)
+    const facts = () => String(readByModel.at(-1)![1]!.content)
+    await writes("¿Me haces un descuento?")
+    expect(facts()).toMatch(/armado en la web · por pagar/)
+    expect(facts()).toContain("puede pagarlo hasta")
+    const [before] = await db.ownerDb
+      .select()
+      .from(productVariant)
+      .where(eq(productVariant.id, variantId))
+    await db.ownerDb
+      .update(productVariant)
+      .set({ stock: 0 })
+      .where(eq(productVariant.id, variantId))
+    await writes("Ya voy a pagar")
+    expect(facts()).toContain("YA SE VENDIÓ Botín Lima")
+    await db.ownerDb
+      .update(productVariant)
+      .set({ stock: before!.stock })
+      .where(eq(productVariant.id, variantId))
+  })
+
   it("«sin tacón» no trae lo que tiene tacón", async () => {
     await db.ownerDb
       .update(product)
@@ -1263,6 +1388,16 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
     expect(sent()).toHaveLength(1)
 
     const { id } = await herChat()
+    // Uno que quedó esperando por estar apagada vuelve a ella cuando la clienta escribe otra vez.
+    await db.ownerDb
+      .update(conversation)
+      .set({ handler: "person", waitingReason: "Sofi está apagada" })
+      .where(eq(conversation.id, id))
+    script.push({ content: "Sí, sigo aquí." })
+    await writes("¿Siguen ahí?")
+    expect(await herChat()).toMatchObject({ handler: "sofi", waitingReason: null })
+    expect(JSON.stringify(sent().at(-1))).toContain("Sí, sigo aquí.")
+    asked.length = 0
     // Lo que atiende una persona sigue con ella; si se lo devuelve a Sofi, contesta lo pendiente.
     await call("rosa", "POST", `${base}/inbox/${id}`, { action: "take" })
     await writes("¿Sigues ahí?")

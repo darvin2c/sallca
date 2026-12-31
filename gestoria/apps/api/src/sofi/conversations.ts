@@ -249,18 +249,27 @@ export async function saveAgentSettings(
   })
 }
 
-/** De estos chats, los que escribieron en las últimas 24 horas: a los demás el canal no deja responder. */
-export async function recentChats(db: Db, storeId: string, ids: string[]): Promise<string[]> {
+const lastDay = () => gt(conversation.lastCustomerAt, new Date(Date.now() - 86_400_000))
+
+/** Si Sofi contesta ahora en esta tienda: encendida y, si no vende sola, dentro del horario. */
+async function attendsNow(tx: Db, storeId: string): Promise<boolean> {
+  const [agent] = await tx.select().from(storeAgent).where(eq(storeAgent.storeId, storeId))
+  if (!agent?.enabled) return false
+  const choices = choicesOf(agent)
+  const { timeZone } = await storeClockIn(tx, storeId)
+  return choices.afterHoursSells || teamNow(choices.teamHours, timeZone, new Date()).open
+}
+
+/**
+ * De estos chats, los que Sofi puede contestar ahora: escribieron en las últimas 24 horas (a los demás
+ * el canal no deja responder) y ella está atendiendo.
+ */
+export async function chatsToResume(db: Db, storeId: string, ids: string[]): Promise<string[]> {
+  if (!(await attendsNow(db, storeId))) return []
   const rows = await db
     .select({ id: conversation.id })
     .from(conversation)
-    .where(
-      and(
-        eq(conversation.storeId, storeId),
-        inArray(conversation.id, ids),
-        gt(conversation.lastCustomerAt, new Date(Date.now() - 86_400_000)),
-      ),
-    )
+    .where(and(eq(conversation.storeId, storeId), inArray(conversation.id, ids), lastDay()))
   return rows.map((c) => c.id)
 }
 
@@ -269,7 +278,8 @@ export async function recentChats(db: Db, storeId: string, ids: string[]): Promi
  * pestaña con las opciones abiertas puede guardar después). Queda en el registro de la tienda.
  *
  * Al encenderla vuelve a ella lo que esperaba solo porque estaba apagada, nunca lo que tomó una
- * persona. `resumed`: los chats que volvieron a ella.
+ * persona. `resumed`: los que volvieron, porque puede contestarlos ahora. Los demás siguen a la vista
+ * del equipo y vuelven a Sofi cuando la clienta escriba (`takesBackIn`).
  */
 export async function setAgentEnabled(
   appDb: Db,
@@ -303,7 +313,7 @@ export async function setAgentEnabled(
       subject: "Sofi",
       detail: { enabled: input.enabled },
     })
-    const back = input.enabled
+    const back = input.enabled && (await attendsNow(tx, storeId))
       ? await tx
           .update(conversation)
           .set({ handler: "sofi", waitingReason: null, updatedAt: new Date() })
@@ -314,6 +324,7 @@ export async function setAgentEnabled(
               eq(conversation.waitingReason, SOFI_OFF),
               isNull(conversation.assignedUserId),
               isNull(conversation.closedAt),
+              lastDay(),
             ),
           )
           .returning({ id: conversation.id })

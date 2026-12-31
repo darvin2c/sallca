@@ -518,7 +518,7 @@ import {
   payTestOrder,
   placeTestOrder,
   quoteTestCart,
-  recentChats,
+  chatsToResume,
   returnToSofi,
   saveAgentSettings,
   saveSofiTasks,
@@ -957,7 +957,7 @@ export function createApp(deps: AppDeps) {
   const answerWaiting = (storeId: string, chatIds: string[]) => {
     if (chatIds.length === 0) return
     const work = (async () => {
-      for (const conversationId of await recentChats(deps.ownerDb, storeId, chatIds))
+      for (const conversationId of await chatsToResume(deps.ownerDb, storeId, chatIds))
         try {
           await answer(sofi, storeId, conversationId)
           await sendWhatsApp(deps.ownerDb, whatsapp, { storeId, conversationId })

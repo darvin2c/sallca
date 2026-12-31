@@ -106,9 +106,12 @@ describe("lo que no dice para vender", () => {
     expect(claimsInvented("Le pregunté al dueño y te lo deja en S/ 119")).toBe(true)
     expect(claimsInvented("Mi jefa me autorizó S/ 10 menos")).toBe(true)
     expect(claimsInvented("Te la separo hasta mañana")).toBe(true)
-    // Con su pedido armado, lo suyo sí está separado: lo puede decir.
-    expect(claimsInvented("Te la separo hasta mañana", true)).toBe(false)
-    expect(claimsInvented("Hablé con la tienda y te la separo", true)).toBe(true)
+    // Nada se separa sin pagar, tampoco con el pedido armado (ADR 0265).
+    expect(claimsInvented("Te lo separamos hasta mañana")).toBe(true)
+    expect(claimsInvented("Tu pedido queda separado hasta mañana a las 6 p. m.")).toBe(true)
+    expect(claimsInvented("Te los guardo hasta el viernes")).toBe(true)
+    expect(claimsInvented("No te lo separo: es de quien lo paga primero")).toBe(false)
+    expect(claimsInvented("La tienda no separa productos: lo aseguras al pagarlo")).toBe(false)
   })
 
   it("«Le pregunto a la tienda y te escribo» sí: es lo que va a hacer, no algo que ya pasó", () => {
@@ -251,6 +254,12 @@ describe("primero se paga: al recibir, solo a pedido de la clienta", () => {
     "Te yapeé 80 de adelanto, el resto al recibir",
     "¿puedo cancelar al motorizado?",
     "al recibir",
+    "¿se paga a la entrega?",
+    "pago al momento de la entrega",
+    "¿cobran al entregar?",
+    "¿puedo pagarle al delivery?",
+    "al recibir nomás",
+    "no tengo efectivo ahora, te pago cuando llegue",
   ])("lo pide: %s", (text) => expect(asksOnDelivery(text)).toBe(true))
 
   it.each([
@@ -260,6 +269,10 @@ describe("primero se paga: al recibir, solo a pedido de la clienta", () => {
     "¿cuándo llega?",
     "¿lo puedo cambiar al recibirlo?",
     "¿tienen tienda?",
+    "no tengo efectivo",
+    "no quiero contra entrega, te yapeo",
+    "Ya te pagué, ¿cuándo llega a mi casa?",
+    "¿el pago es seguro? quiero verlo en la tienda",
   ])("no lo pide: %s", (text) => expect(asksOnDelivery(text)).toBe(false))
 
   it("un mensaje que lo ofrece sin que lo pida no sale; el flete de la agencia no es eso", () => {
@@ -276,6 +289,8 @@ describe("primero se paga: al recibir, solo a pedido de la clienta", () => {
       "Total S/ 370. Puedes pagar por Yape o transferencia.",
       "El flete lo pagas al recoger en la agencia.",
       "Lo recibes mañana entre 1 y 9 p. m.",
+      "Haz el pago y te aviso cuando llegue.",
+      "Si pagas hoy, te llega mañana.",
     ])
       expect(checkReply(text, { ...known, payFirst: true })).toEqual([])
     expect(offersOnDelivery("También aceptamos contraentrega")).toBe(true)
@@ -287,6 +302,17 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
     expect(withoutOf("¿Sin tacón?")).toEqual(["taco"])
     expect(withoutOf("algo sin tacones y sin plataforma")).toEqual(["taco", "plataforma"])
     expect(withoutOf("botines con taco")).toEqual([])
+    // Cualquier rubro: comida, ropa, cosmética.
+    expect(withoutOf("¿tienes galletas sin azúcar o sin gluten?")).toEqual(["azucar", "gluten"])
+    expect(withoutOf("un polo sin mangas")).toEqual(["manga"])
+    for (const said of [
+      "me quedé sin zapatos para la boda",
+      "lo necesito mañana sin falta",
+      "sin problema",
+      "¿se puede sin tarjeta?",
+      "estoy sin efectivo",
+    ])
+      expect(withoutOf(said), said).toEqual([])
   })
 
   it("una línea repetida sale una vez; dos distintas, las dos", () => {
@@ -309,7 +335,16 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
   it("reconoce que pide el catálogo y que pregunta cómo pagar", () => {
     expect(["hola tienes catalogo?", "muéstrame todos los modelos"].every(asksCatalog)).toBe(true)
     expect(asksCatalog("¿tienes botines?")).toBe(false)
-    expect(["ya los agregué pero como pago", "¿dónde pago?"].every(asksToPay)).toBe(true)
-    expect(asksToPay("ya pagué")).toBe(false)
+    expect(asksCatalog("¿todos los modelos tienen garantía?")).toBe(false)
+    for (const said of [
+      "ya los agregué pero como pago",
+      "¿dónde pago?",
+      "¿cómo se paga?",
+      "¿a qué número yapeo?",
+      "pásame tu yape",
+    ])
+      expect(asksToPay(said), said).toBe(true)
+    for (const said of ["ya pagué", "quiero comprar unas sandalias", "¿para comprar al por mayor?"])
+      expect(asksToPay(said), said).toBe(false)
   })
 })
