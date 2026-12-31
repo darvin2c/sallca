@@ -660,7 +660,12 @@ describe("anotar al recibir fuera de la regla", () => {
       await runTool(
         sofi({ shownQuotes: new Set(run.trace.quotes.keys()) }),
         "build_order",
-        JSON.stringify({ ...quoteArgs(), name: "Rocío Vega", pays_with: 200 }),
+        JSON.stringify({
+          ...quoteArgs(),
+          name: "Rocío Vega",
+          address: "Av. Arequipa 2450",
+          pays_with: 200,
+        }),
       ),
     )
     expect(made).toMatchObject({ ok: true })

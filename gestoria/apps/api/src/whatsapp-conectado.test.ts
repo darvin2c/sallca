@@ -1389,11 +1389,17 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
       })
       .returning()
     script.push(quote(cash!.id), build(cash!.id, { pays_with: 200 }), {
-      content: "Son S/ 199. ¿Con cuánto vas a pagar?",
+      content: "Son S/ 199 al recibir.",
     })
     await writes("Mejor pago contra entrega")
     expect(await orders()).toHaveLength(1)
     await db.ownerDb.delete(paymentAttempt).where(eq(paymentAttempt.id, attempt!.id))
+
+    // El modelo puso el total exacto y ella no lo dijo: primero se le pregunta.
+    script.push(build(cash!.id, { pays_with: 199 }), { content: "¿Con cuánto vas a pagar?" })
+    await writes("En efectivo, por favor")
+    expect(toolResults.at(-1)).toContain("antes de anotarlo pregúntale")
+    expect(await orders()).toHaveLength(1)
 
     script.push(build(cash!.id, { pays_with: 200 }), { content: "Listo, pagas al recibir." })
     await writes("Con 200")

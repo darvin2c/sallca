@@ -2032,17 +2032,18 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
         "YA_ANOTADO",
       )
     // El vuelto que lleva el repartidor sale de lo que ella dijo, no de un billete supuesto.
+    const saidAmount = ctx.talk?.some(
+      (m) =>
+        m.author === "customer" &&
+        (m.text.match(/\d+(?:[.,]\d{1,2})?/g) ?? []).some(
+          (n) => centsOf(Number(n.replace(",", ".")), ctx.currency) === input.paysWithCents,
+        ),
+    )
     if (
       input.paysWithCents &&
       input.paysWithCents !== priced.quote.totalCents &&
       ctx.talk &&
-      !ctx.talk.some(
-        (m) =>
-          m.author === "customer" &&
-          (m.text.match(/\d+(?:[.,]\d{1,2})?/g) ?? []).some(
-            (n) => centsOf(Number(n.replace(",", ".")), ctx.currency) === input.paysWithCents,
-          ),
-      )
+      !saidAmount
     )
       return {
         ok: false,
@@ -2050,9 +2051,10 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
           "Ella no dijo con cuánto va a pagar: no lo supongas. Pregúntale con qué billete o monto paga, para llevar su vuelto",
         ],
       }
-    // El vuelto se pregunta antes de anotarlo: después el pedido ya no se cambia.
+    // El vuelto se pregunta antes de anotarlo: después el pedido ya no se cambia. Que el modelo ponga el
+    // total exacto no es que ella lo dijera.
     if (
-      !input.paysWithCents &&
+      !saidAmount &&
       (await isDoorCash(tx, ctx.storeId, input.paymentMethodId)) &&
       ctx.talk &&
       !ctx.talk.some((m) => m.author !== "customer" && /con cuanto/.test(plain(m.text)))
