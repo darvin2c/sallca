@@ -1019,7 +1019,9 @@ describe("Argos y la vuelta de pedidos avisan lo que se acaba", () => {
       .update(orderEvent)
       .set({ createdAt: ago(1, new Date()) })
       .where(eq(orderEvent.autoKey, "sold_out"))
-    expect(await mine()).toMatchObject([{ kind: "stock", when: "now", unpaid: true }])
+    expect(await mine()).toMatchObject([
+      { kind: "stock", when: "now", unpaid: true, soldOut: ["Taco alto"] },
+    ])
     await call("rosa", "POST", `${base}/variants/${shoe}/movements`, { kind: "entry", quantity: 1 })
     expect(await mine()).toEqual([])
   })

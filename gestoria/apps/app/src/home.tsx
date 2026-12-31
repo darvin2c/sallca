@@ -29,6 +29,7 @@ import {
   type CardToDo,
   HOME_KEY,
   isCard,
+  isStoreLevel,
   type StoreHome,
   sameText,
   type ToDoItem,
@@ -203,9 +204,8 @@ function ToDo({
   })
   // Lo de un pedido y los reclamos van en tarjetas de dos filas que abren su cajón; lo demás, en su
   // línea.
-  // En «Tu tienda» (`cards` falso) lo de un pedido va en la fila de su clienta; los reclamos se
-  // quedan aquí.
-  const orders = items.filter(isCard).filter((item) => cards || storeLevel(item))
+  // En «Tu tienda» (`cards` falso) lo de un pedido va en la fila de su clienta, salvo `isStoreLevel`.
+  const orders = items.filter(isCard).filter((item) => cards || isStoreLevel(item))
   const groups = byWhen(items.filter((item) => !isCard(item)))
   if (argos.length > 0 && !groups.some((group) => group.when === "today")) {
     const at = groups.findIndex((group) => group.when === "no_rush")
@@ -548,7 +548,7 @@ function ArgosToDoLine({ line }: { line: ArgosLine }) {
  * Lo de la tienda que no es de una sola clienta (lienzo de la Bandeja: «Tu tienda»): el efectivo
  * por recibir, reponer, lo que Sofi no supo, una clienta repetida, lo que Argos espera y los
  * comprobantes por revisar. Es lo mismo que mostraba Inicio, del mismo servidor (`/home`); lo de un
- * pedido no se repite: va en la fila de su clienta.
+ * pedido no se repite: va en la fila de su clienta, salvo lo que puede no tenerla (`isStoreLevel`).
  */
 export function useStorePending() {
   const { store } = useStoreContext()
@@ -567,17 +567,11 @@ export function useStorePending() {
   })
   const argos = argosLines(home.data?.waiting.argos)
   const count =
-    (home.data?.toDo.filter((item) => !isCard(item) || storeLevel(item)).length ?? 0) +
+    (home.data?.toDo.filter((item) => !isCard(item) || isStoreLevel(item)).length ?? 0) +
     argos.length +
     (tax.data?.items.length ?? 0)
   return { home, argos, count }
 }
-
-/** Un reclamo que no es de un pedido: no tiene fila de clienta en la Bandeja. */
-// Un reclamo se queda en «Tu tienda» aunque tenga pedido: su chat puede no estar en la lista (lo
-// lleva Sofi o ya se cerró) y no debe perderse.
-// Lo que Sofi no supo, no: se responde en su chat, que ya está en la lista.
-const storeLevel = (item: CardToDo) => item.kind === "topic" && !item.question
 
 /** Un día sin nada que contar: sin pendientes, sin cobros ni salidas. */
 function quietDay(data: StoreHome, argos: unknown[]) {

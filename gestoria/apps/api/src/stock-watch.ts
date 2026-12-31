@@ -107,10 +107,12 @@ export async function untoldSoldOutIn(tx: Db, storeId: string, now = new Date())
       -- El envío corre aparte: recién escrito todavía puede salir.
       and e.created_at < ${new Date(now.getTime() - TALKING_MS).toISOString()}::timestamptz
     order by o.number`)
-  const out: { orderId: string; number: string; customer: string }[] = []
-  for (const row of rows)
-    if ((await missingIn(tx, row.id)).length > 0)
-      out.push({ orderId: row.id, number: row.code, customer: row.customer_name })
+  const out: { orderId: string; number: string; customer: string; soldOut: string[] }[] = []
+  for (const row of rows) {
+    const soldOut = await missingIn(tx, row.id)
+    if (soldOut.length > 0)
+      out.push({ orderId: row.id, number: row.code, customer: row.customer_name, soldOut })
+  }
   return out
 }
 

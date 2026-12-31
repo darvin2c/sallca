@@ -5,6 +5,7 @@ import {
   byWhen,
   firstName,
   greeting,
+  isStoreLevel,
   listText,
   longDay,
   sameText,
@@ -100,5 +101,13 @@ describe("lo de Argos en «Te toca»", () => {
     expect(argosWaitingText({ kind: "argos_si", campaigns: 1, briefs: 1 })).toBe(
       "1 campaña espera tu sí · 1 clienta. Lo demás sale solo.",
     )
+  })
+})
+
+describe("lo de un pedido que se queda en «Tu tienda» de la Bandeja", () => {
+  it("el agotado sin avisar, porque puede no tener chat; lo demás va en la fila de su clienta", () => {
+    const stock = { kind: "stock", orderId: "o-1", number: "0170", customer: "Ana" } as const
+    expect(isStoreLevel({ ...stock, when: "now", unpaid: true })).toBe(true)
+    expect(isStoreLevel({ ...stock, when: "today" })).toBe(false)
   })
 })

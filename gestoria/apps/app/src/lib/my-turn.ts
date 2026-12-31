@@ -215,7 +215,7 @@ export function taskOf(item: CardToDo, money: (cents: number) => string, today: 
     case "stock":
       if (item.unpaid)
         return {
-          text: "Ya no queda lo que iba a pagar y el aviso no le llegó: escríbele antes de que pague, o cámbialo por otro.",
+          text: `Ya no alcanza el stock: ${(item.soldOut ?? []).join(" y ")}. El aviso no le llegó a ${first(item.customer)}: escríbele antes de que pague, o cámbialo por otro.`,
           button: actionName("change"),
           action: "change",
         }

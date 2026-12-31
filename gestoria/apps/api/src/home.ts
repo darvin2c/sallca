@@ -160,6 +160,8 @@ export type ToDoItem =
       number: string
       customer: string
       unpaid?: true
+      /** Con `unpaid`: lo que ya no alcanza, con cuántas quedan. */
+      soldOut?: string[]
     }
   /**
    * «Empacar» (lienzo de Pedidos, tablero 6): está «Preparando», sale hoy (o ya debía salir) y se
