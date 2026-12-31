@@ -72,7 +72,7 @@ export interface PendingOrder {
   /** Si se paga con «Pagar ahora» (pidió con el link o adelanta con él). */
   paysOnline: boolean
   heldUntil: string | null
-  /** Lo que otra persona pagó antes: este pedido ya no se puede pagar. */
+  /** Lo que lleva y ya no alcanza: este pedido no se puede pagar. */
   soldOut?: string[]
   heldUntilText: string | null
   lines: {

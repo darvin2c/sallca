@@ -404,7 +404,7 @@ export async function publicOrder(db: Db, link: string, token: string) {
       paymentName: order.paymentName,
       paymentCollection: order.paymentCollection,
       heldUntil: order.heldUntil,
-      /** Lo que otra clienta pagó antes: este pedido ya no se puede pagar. */
+      /** Lo que lleva y ya no alcanza: este pedido no se puede pagar. */
       soldOut,
       heldUntilText: order.heldUntil ? momentWords(zoneOr(shop!.timeZone), order.heldUntil) : null,
       paid: balance.paid && order.state !== "cancelled",

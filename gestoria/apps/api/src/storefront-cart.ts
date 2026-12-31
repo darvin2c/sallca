@@ -814,7 +814,7 @@ async function viewIn(deps: CartAccess, tx: Db, storeId: string, cart: CartRow) 
       // «Pagar ahora» va solo si se pidió con el link o hay un adelanto por pagar con él.
       paysOnline: o.paymentCollection === "link" || o.advanceCents > 0,
       heldUntil: o.heldUntil,
-      /** Lo que otra clienta pagó antes: este pedido ya no se puede pagar. */
+      /** Lo que lleva y ya no alcanza: este pedido no se puede pagar. */
       soldOut: await soldOutIn(tx, o),
       heldUntilText: o.heldUntil ? momentWords(timeZone, o.heldUntil, now) : null,
       lines: orderLines.map((l) => ({ ...l })),

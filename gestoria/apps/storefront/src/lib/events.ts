@@ -106,7 +106,7 @@ export interface CartLiveDetail {
   cartOpen: boolean
   heldUntil: string | null
   heldUntilText: string | null
-  /** Otra persona pagó antes lo que lleva su pedido: ya no se puede pagar. */
+  /** Ya no alcanza lo que lleva su pedido: no se puede pagar. */
   soldOut: boolean
   customerName: string | null
   orderCode: string | null

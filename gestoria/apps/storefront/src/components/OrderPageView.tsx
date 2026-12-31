@@ -106,7 +106,7 @@ export interface PublicOrderSummary {
   paymentName?: string | null
   paymentCollection?: string
   heldUntil: string | null
-  /** Lo que otra persona pagó antes: este pedido ya no se puede pagar. */
+  /** Lo que lleva y ya no alcanza: este pedido no se puede pagar. */
   soldOut?: string[]
   heldUntilText: string | null
   paid: boolean
@@ -153,6 +153,7 @@ function ManualPay({
   isAdvance,
   currency,
   again,
+  paidAlready = false,
   onUploaded,
 }: {
   token: string
@@ -163,6 +164,8 @@ function ManualPay({
   currency: string
   /** El anterior no llegó: se sube otro. */
   again: boolean
+  /** Ya pagó y lo suyo se vendió: solo sube su comprobante, sin decirle a dónde pagar. */
+  paidAlready?: boolean
   onUploaded: (proofs: PublicOrderProof[], looksLess: boolean) => void
 }) {
   const [selectedId, setSelectedId] = useState(
@@ -215,7 +218,10 @@ function ManualPay({
   return (
     <div className="sh-form" aria-busy={uploading || undefined}>
       {methods.length > 1 ? (
-        <fieldset className="sh-pay-ways" aria-label="Forma de pago">
+        <fieldset
+          className="sh-pay-ways"
+          aria-label={paidAlready ? "Por dónde pagaste" : "Forma de pago"}
+        >
           {methods.map((item) => {
             const on = item.id === chosen.id
             return (
@@ -239,15 +245,17 @@ function ManualPay({
         </fieldset>
       ) : null}
 
-      <div className="sh-total">
-        <span>
-          {isAdvance ? "Adelanto" : "Monto exacto"}
-          {methods.length > 1 ? "" : ` por ${chosen.name}`}
-        </span>
-        <b>{money(amountCents, currency)}</b>
-      </div>
+      {paidAlready ? null : (
+        <div className="sh-total">
+          <span>
+            {isAdvance ? "Adelanto" : "Monto exacto"}
+            {methods.length > 1 ? "" : ` por ${chosen.name}`}
+          </span>
+          <b>{money(amountCents, currency)}</b>
+        </div>
+      )}
 
-      {chosen.accountNumber || chosen.cci || chosen.phone || chosen.alias ? (
+      {paidAlready ? null : chosen.accountNumber || chosen.cci || chosen.phone || chosen.alias ? (
         <p>
           <b>
             {isBank
@@ -272,7 +280,7 @@ function ManualPay({
         <p className="sh-plain">{chosen.details}</p>
       ) : null}
 
-      {copyTarget ? (
+      {copyTarget && !paidAlready ? (
         <button
           type="button"
           className="sh-alt"
@@ -738,6 +746,13 @@ export function OrderPageView({
   const online = payable && summary.canPayOnline
   const preferProof = manual && (proofRejected || !online || summary.paymentCollection === "proof")
   const showManual = manual && (preferProof || manualOpenId !== null)
+  const uploaded = (nextProofs: PublicOrderProof[], looksLess: boolean) => {
+    setProofs(nextProofs)
+    setLessWarning(looksLess)
+    setManualOpenId(null)
+    window.scrollTo(0, 0)
+    heading.current?.focus({ preventScroll: true })
+  }
   const actions = () => {
     const onlineButton = online ? (
       <form method="post" className="sf-online" onSubmit={handlePaySubmit}>
@@ -756,13 +771,7 @@ export function OrderPageView({
         isAdvance={isAdvance}
         currency={summary.shop.currency}
         again={proofRejected}
-        onUploaded={(nextProofs, looksLess) => {
-          setProofs(nextProofs)
-          setLessWarning(looksLess)
-          setManualOpenId(null)
-          window.scrollTo(0, 0)
-          heading.current?.focus({ preventScroll: true })
-        }}
+        onUploaded={uploaded}
       />
     ) : (
       <button type="button" className="sh-alt" onClick={() => setManualOpenId(manual.id)}>
@@ -848,10 +857,37 @@ export function OrderPageView({
               turn: "Ya se vendió",
               pick: (
                 <>
-                  <p>Otra persona pagó antes: {soldOut}. Este pedido ya no se puede pagar.</p>
+                  <p>Ya no alcanza: {soldOut}. No pagues este pedido.</p>
                   <a className="sh-main" href="/">
                     Ver otras opciones
                   </a>
+                  {!manualMethods[0] ? null : manualOpenId === null ? (
+                    <button
+                      type="button"
+                      className="sh-alt"
+                      onClick={() => setManualOpenId(manualMethods[0]?.id ?? null)}
+                    >
+                      Ya pagué, subir comprobante
+                    </button>
+                  ) : (
+                    <>
+                      <p className="sh-plain">
+                        Sube tu comprobante: la tienda lo cambia por otra opción o te devuelve tu
+                        dinero.
+                      </p>
+                      <ManualPay
+                        token={token}
+                        methods={manualMethods}
+                        initialMethodId={manualOpenId}
+                        amountCents={summary.payNowCents}
+                        isAdvance={isAdvance}
+                        currency={summary.shop.currency}
+                        again={proofRejected}
+                        paidAlready
+                        onUploaded={uploaded}
+                      />
+                    </>
+                  )}
                 </>
               ),
             }

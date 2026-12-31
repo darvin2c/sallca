@@ -107,14 +107,25 @@ const order = {
   ],
 } as unknown as OrderDetail
 
-function show() {
+function show(shown: OrderDetail = order) {
   const client = new QueryClient()
   return render(
     <QueryClientProvider client={client}>
-      <ConfirmPayment order={order} />
+      <ConfirmPayment order={shown} />
     </QueryClientProvider>,
   )
 }
+
+describe("Ver y confirmar un pago de algo que ya no queda", () => {
+  it("dice qué ya no alcanza antes de confirmar, y nada si alcanza", () => {
+    const paid = { ...order, state: "to_confirm", flashExpired: false } as OrderDetail
+    show({ ...paid, soldOut: ["Mocasín negro 39"] })
+    expect(screen.getByText(/Ya no alcanza el stock: Mocasín negro 39/)).toBeTruthy()
+    cleanup()
+    show({ ...paid, soldOut: [] })
+    expect(screen.queryByText(/Ya no alcanza el stock/)).toBeNull()
+  })
+})
 
 describe("Ver y confirmar un pago de un pedido vencido", () => {
   it("«Devolver»: lo que el servidor rechaza se dice junto a los botones, no se pierde", async () => {

@@ -198,6 +198,12 @@ function Evidence({
           </>
         )}
       </p>
+      {order.soldOut?.length ? (
+        <p className="text-sm text-warning">
+          Ya no alcanza el stock: {order.soldOut.join(" y ")}. Si el dinero llegó, confírmalo: a{" "}
+          {first} se le pregunta si lo cambia por otra opción o le devuelves su dinero.
+        </p>
+      ) : null}
       {payment.overIfConfirmedCents > 0 ? (
         <p className="text-sm text-warning">
           Con este pago se cobra {m(payment.overIfConfirmedCents)} más que el total: si lo
