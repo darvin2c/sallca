@@ -686,15 +686,18 @@ describe("lo que llega por WhatsApp", () => {
     const path = base + "/inbox/" + chat.id
     expect((await call("lucia", "POST", path, reply)).status).toBe(200)
     expect((await call("lucia", "POST", path, reply)).status).toBe(200)
-    replies.push("Esta respuesta queda sin usar.")
+    replies.push("¡A ti!")
     await notice({ id: "wamid.humano", type: "text", text: { body: "Gracias, Lucía" } })
     await settle()
     expect(replies).toHaveLength(1)
     const outs = asked.filter((a) => a.url.pathname.endsWith("/messages"))
     expect(outs).toHaveLength(1)
     expect(outs[0]?.body).toMatchObject({ text: { body: reply.text } })
+    // Al devolvérselo a Sofi, contesta lo que quedó sin responder: no espera otro mensaje.
     expect((await call("lucia", "POST", path, { action: "return" })).status).toBe(200)
+    await settle()
     expect((await theConversation()).handler).toBe("sofi")
+    expect(replies).toHaveLength(0)
   })
 
   it("responder un mensaje marcado sale citándolo, lo desmarca a él solo y Sofi sigue", async () => {

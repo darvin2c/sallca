@@ -6,9 +6,17 @@
 import { describe, expect, it } from "vitest"
 import { questionKey } from "../questions.js"
 import { dateWords, statusWords, valueText } from "./product-sheet.js"
-import { claimsInvented } from "./review.js"
-import { customerStory, offerOf } from "./sofi.js"
-import { cutAtSentence, offeredIn, offerProblem, sellingParts, usedIn } from "./tools.js"
+import { checkReply, claimsInvented, offersOnDelivery } from "./review.js"
+import {
+  asksCatalog,
+  asksOnDelivery,
+  asksToPay,
+  customerStory,
+  offerOf,
+  productLinkOf,
+  withoutEcho,
+} from "./sofi.js"
+import { cutAtSentence, offeredIn, offerProblem, sellingParts, usedIn, withoutOf } from "./tools.js"
 
 const now = new Date("2026-11-26T20:00:00Z")
 const tomorrow = new Date(now.getTime() + 86_400_000)
@@ -231,5 +239,77 @@ describe("la ficha que vende, como la lee Sofi (lienzo «La ficha que vende», D
     expect(cutAtSentence("Llévalo hoy con *oferta limitada de temporada*", 34)).toBe(
       "Llévalo hoy con oferta limitada…",
     )
+  })
+})
+
+describe("primero se paga: al recibir, solo a pedido de la clienta", () => {
+  it.each([
+    "¿Puedo pagar contra entrega?",
+    "te pago cuando llegue",
+    "Cuando me llegue te pago",
+    "quiero pagar en efectivo",
+    "Te yapeé 80 de adelanto, el resto al recibir",
+    "¿puedo cancelar al motorizado?",
+    "al recibir",
+  ])("lo pide: %s", (text) => expect(asksOnDelivery(text)).toBe(true))
+
+  it.each([
+    "ya los agregué pero cómo pago",
+    "no tengo Yape",
+    "no quiero pagar por adelantado",
+    "¿cuándo llega?",
+    "¿lo puedo cambiar al recibirlo?",
+    "¿tienen tienda?",
+  ])("no lo pide: %s", (text) => expect(asksOnDelivery(text)).toBe(false))
+
+  it("un mensaje que lo ofrece sin que lo pida no sale; el flete de la agencia no es eso", () => {
+    const known = {
+      currency: "PEN",
+      amounts: new Set([37000]),
+      percents: new Set<number>(),
+      paid: false,
+    }
+    const offer = "El total es S/ 370 y puedes pagar en efectivo al recibir."
+    expect(checkReply(offer, { ...known, payFirst: true })).toHaveLength(1)
+    expect(checkReply(offer, known)).toEqual([])
+    for (const text of [
+      "Total S/ 370. Puedes pagar por Yape o transferencia.",
+      "El flete lo pagas al recoger en la agencia.",
+      "Lo recibes mañana entre 1 y 9 p. m.",
+    ])
+      expect(checkReply(text, { ...known, payFirst: true })).toEqual([])
+    expect(offersOnDelivery("También aceptamos contraentrega")).toBe(true)
+  })
+})
+
+describe("lo que entiende y lo que manda con su respuesta", () => {
+  it("«sin tacón» es lo que no quiere, con cualquier forma de decirlo", () => {
+    expect(withoutOf("¿Sin tacón?")).toEqual(["taco"])
+    expect(withoutOf("algo sin tacones y sin plataforma")).toEqual(["taco", "plataforma"])
+    expect(withoutOf("botines con taco")).toEqual([])
+  })
+
+  it("una línea repetida sale una vez; dos distintas, las dos", () => {
+    expect(withoutEcho("¡Hola! Soy Sofi\n¡Hola! Soy Sofi")).toBe("¡Hola! Soy Sofi")
+    expect(withoutEcho("Hola\n\n¿Qué buscas?")).toBe("Hola\n\n¿Qué buscas?")
+  })
+
+  it("«Ver en la tienda» sale una vez por producto y nunca al responder una duda", () => {
+    const link = { productId: "11111111-1111-4111-8111-111111111111" }
+    const at = (createdAt: Date) => [{ author: "sofi", detail: { storeLink: link }, createdAt }]
+    const sent = at(new Date())
+    expect(productLinkOf(link, [], ["¿Tienes botines?"])).toEqual(link)
+    expect(productLinkOf(link, sent, ["¿Tienes botines?"])).toBeNull()
+    expect(productLinkOf(link, [], ["¿Y tienes garantía?"])).toBeNull()
+    expect(productLinkOf(link, sent, ["¿Me pasas otra vez el link?"])).toEqual(link)
+    expect(productLinkOf(link, at(new Date(Date.now() - 90_000_000)), ["Hola"])).toEqual(link)
+    expect(productLinkOf({ cart: true }, sent, ["¿Y el envío?"])).toEqual({ cart: true })
+  })
+
+  it("reconoce que pide el catálogo y que pregunta cómo pagar", () => {
+    expect(["hola tienes catalogo?", "muéstrame todos los modelos"].every(asksCatalog)).toBe(true)
+    expect(asksCatalog("¿tienes botines?")).toBe(false)
+    expect(["ya los agregué pero como pago", "¿dónde pago?"].every(asksToPay)).toBe(true)
+    expect(asksToPay("ya pagué")).toBe(false)
   })
 })

@@ -25,7 +25,7 @@ import {
   whatsappSend,
 } from "@gestoria/db"
 import { startTestDb, type TestDb } from "@gestoria/db/testing"
-import { and, eq, inArray } from "drizzle-orm"
+import { and, desc, eq, inArray } from "drizzle-orm"
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from "jose"
 import sharp from "sharp"
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
@@ -133,9 +133,16 @@ function metaAsUsual() {
 /** El modelo controlado: lo que cada prueba le pone, o un saludo. */
 const script: { content: string; toolCalls?: { name: string; args: Json }[] }[] = []
 const toolResults: string[] = []
+/** Lo que leyó el modelo en cada llamada, y lo que pasa mientras piensa. */
+const readByModel: { role: string; content?: unknown }[][] = []
+let whileThinking: (() => Promise<unknown>) | null = null
 const model = {
   name: "gpt-6-luna",
   async complete(input: { messages: { role: string; content?: unknown }[] }) {
+    readByModel.push(input.messages)
+    const meanwhile = whileThinking
+    whileThinking = null
+    await meanwhile?.()
     const last = input.messages.at(-1)
     if (last?.role === "tool") toolResults.push(String(last.content))
     const next = script.shift()
@@ -974,6 +981,301 @@ describe("el carrusel de Sofi, de punta a punta", () => {
       "Lo quiero",
       "Ver otros",
     ])
+  })
+})
+
+describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
+  let n = 0
+  let customer = ""
+  const writes = async (body: string) => {
+    await fromCustomer({ id: `wamid.vende${++n}`, from: customer, type: "text", text: { body } })
+    await settle()
+  }
+  const taps = async (id: string, title: string) => {
+    await fromCustomer({
+      id: `wamid.toca${++n}`,
+      from: customer,
+      type: "interactive",
+      interactive: { type: "button_reply", button_reply: { id, title } },
+    })
+    await settle()
+  }
+  const sent = () =>
+    asked
+      .filter((a) => a.url.pathname.endsWith("/messages") && a.body?.status !== "read")
+      .map((a) => a.body!)
+  const button = () =>
+    sent().find((b) => b.interactive?.type === "cta_url")?.interactive.action.parameters as
+      | { display_text: string; url: string }
+      | undefined
+  const talk = (messages: { role: string; content?: unknown }[]) =>
+    messages
+      .filter((m) => (m.role === "user" || m.role === "assistant") && m.content)
+      .map((m) => `${m.role}: ${m.content}`)
+  const herChat = async () => {
+    const [chat] = await db.ownerDb
+      .select()
+      .from(conversation)
+      .where(eq(conversation.externalThreadId, `wa:${customer}`))
+    return chat!
+  }
+  /** Cada prueba, con una clienta que nunca escribió: su chat, su carrito y nada de otra prueba. */
+  beforeEach(async () => {
+    if (!(await call("rosa", "GET", `${base}/whatsapp`)).json.connected) await signup()
+    customer = `5190000${String(++n).padStart(4, "0")}`
+    script.length = 0
+    toolResults.length = 0
+    readByModel.length = 0
+    asked.length = 0
+  })
+
+  it("lee la conversación en su orden: solo lo último queda por responder", async () => {
+    script.push(
+      { content: "¿Qué buscas?" },
+      { content: "¿Qué talla usas?" },
+      { content: "Sí hay." },
+    )
+    await writes("Hola, soy nueva")
+    await writes("¿Tienen botines negros?")
+    await writes("37")
+    expect(talk(readByModel.at(-1)!).slice(-5)).toEqual([
+      "user: Hola, soy nueva",
+      "assistant: ¿Qué buscas?",
+      "user: ¿Tienen botines negros?",
+      "assistant: ¿Qué talla usas?",
+      "user: 37",
+    ])
+  })
+
+  it("si sigue escribiendo mientras Sofi piensa, sale una sola respuesta con todo", async () => {
+    whileThinking = async () =>
+      db.ownerDb.insert(conversationMessage).values({
+        storeId,
+        conversationId: (await herChat()).id,
+        author: "customer",
+        text: "¿Qué zapatos tienes?",
+        actorUserId: "canal:whatsapp",
+      })
+    script.push({ content: "¡Claro! ¿Qué buscas?" }, { content: "Tengo el Botín Lima." })
+    await writes("¿Me ayudas con unos zapatos?")
+    expect(sent()).toHaveLength(1)
+    expect(JSON.stringify(sent()[0])).toContain("Tengo el Botín Lima.")
+    expect(talk(readByModel.at(-1)!).slice(-2)).toEqual([
+      "user: ¿Me ayudas con unos zapatos?",
+      "user: ¿Qué zapatos tienes?",
+    ])
+  })
+
+  it("una foto que ya vio no se manda otra vez, salvo que la pida", async () => {
+    await db.ownerDb
+      .update(productPhoto)
+      .set({ objectKey: `stores/${storeId}/photos/${photoId}` })
+      .where(eq(productPhoto.id, photoId))
+    const photo = (again?: true) => ({
+      content: "",
+      toolCalls: [
+        { name: "send_photo", args: { product_id: productId, ...(again ? { again } : {}) } },
+      ],
+    })
+    script.push(photo(), { content: "Mira el Botín Lima." })
+    await writes("¿Me mandas una foto?")
+    script.push(photo(), { content: "Es de cuero." })
+    await writes("¿De qué es?")
+    expect(toolResults.at(-1)).toContain("ya la vio")
+    script.push(photo(true), { content: "Aquí va otra vez." })
+    await writes("Mándamela otra vez")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
+  })
+
+  it("con las tarjetas no quedan anotadas fotos sueltas, y el precio va con el símbolo de la tienda", async () => {
+    script.push(
+      {
+        content: "",
+        toolCalls: [
+          { name: "send_photo", args: { product_id: productId } },
+          { name: "show_products", args: { product_ids: [productId] } },
+        ],
+      },
+      { content: "¡Mira!" },
+    )
+    await writes("¿Qué botines tienes?")
+    const [last] = await db.ownerDb
+      .select()
+      .from(conversationMessage)
+      .where(eq(conversationMessage.conversationId, (await herChat()).id))
+      .orderBy(desc(conversationMessage.seq))
+      .limit(1)
+    expect(last?.detail.media).toBeUndefined()
+    expect(sent()).toHaveLength(1)
+    expect(sent()[0]?.interactive.body.text).toMatch(/S\/\s189/)
+  })
+
+  it("«Ver otros» pide otros: ese producto no vuelve a salir", async () => {
+    script.push(
+      { content: "", toolCalls: [{ name: "show_products", args: { product_ids: [productId] } }] },
+      { content: "Por ahora es lo que queda." },
+    )
+    await taps(`more:${productId}`, "Ver otros")
+    const facts = readByModel[0]!.filter((m) => m.role === "system").map((m) => String(m.content))
+    expect(facts.join("\n")).toContain("TOCÓ «VER OTROS» EN: «Botín Lima»")
+    expect(facts.join("\n")).not.toContain("LLEGÓ DESDE EL LINK DE")
+    expect(toolResults.at(-1)).toContain("pidió ver otros")
+  })
+
+  it("si pide el catálogo sale el botón a la tienda entera, no unas tarjetas", async () => {
+    script.push(
+      { content: "", toolCalls: [{ name: "show_products", args: { product_ids: [productId] } }] },
+      { content: "Aquí lo ves completo. ¿Qué buscas?" },
+    )
+    await writes("Hola, ¿tienes catálogo?")
+    expect(toolResults.at(-1)).toContain("Ver catálogo")
+    expect(button()?.display_text).toBe("Ver catálogo")
+    expect(button()?.url).toMatch(/^https:\/\/calzadosrosa\.gestoria24\.com\/#/)
+  })
+
+  it("si pregunta cómo pagar lo que lleva, sale el botón para poner su entrega y pagar", async () => {
+    script.push(
+      { content: "", toolCalls: [{ name: "add_to_cart", args: { variant_id: variantId } }] },
+      { content: "Listo, el Botín Lima está en tu pedido." },
+    )
+    await taps(`want:${productId}`, "Lo quiero")
+    expect(button()?.display_text).toBe("Ver lo que llevas")
+    asked.length = 0
+    script.push({ content: "Puedes pagar con Yape. Toca el botón y completa tu entrega." })
+    await writes("ya los agregué pero como pago")
+    expect(String(readByModel.at(-1)!.at(-1)!.content)).toContain("QUIERE PAGAR LO QUE LLEVA")
+    expect(button()?.display_text).toBe("Completar mi pedido")
+    expect(button()?.url).toContain("/?cart=1#")
+  })
+
+  it("primero se paga: al recibir ni se lee, ni se cotiza, ni sale, hasta que ella lo pide", async () => {
+    const id = async (path: string, body: Json) =>
+      (await call("rosa", "POST", `${base}/${path}`, body)).json.method.id as string
+    const yape = await id("payment-methods", {
+      name: "Yape",
+      typeCode: "68",
+      collection: "proof",
+      details: "Yape al 987 654 321",
+    })
+    const cash = await id("payment-methods", {
+      name: "Efectivo al recibir",
+      typeCode: "10",
+      collection: "on_delivery",
+    })
+    const home = await id("delivery-methods", {
+      name: "Reparto",
+      type: "DeliveryModeOwnFleet",
+      cost: "fixed",
+      priceCents: 1000,
+      acceptsPayOnDelivery: true,
+    })
+    const quote = {
+      content: "",
+      toolCalls: [
+        {
+          name: "quote",
+          args: {
+            lines: [{ variant_id: variantId, quantity: 1 }],
+            delivery_id: home,
+            payment_id: cash,
+          },
+        },
+      ],
+    }
+    const facts = () => String(readByModel.at(-1)![1]!.content)
+    script.push(
+      quote,
+      { content: "Puedes pagar en efectivo al recibir." },
+      { content: "Puedes pagar con Yape." },
+    )
+    await writes("Es para la avenida Costanera 2210. ¿Cuándo llega?")
+    expect(facts()).toContain("Yape")
+    expect(facts()).not.toMatch(/al recibir/i)
+    expect(sent()).toHaveLength(1)
+    expect(JSON.stringify(sent()[0])).toContain("Puedes pagar con Yape.")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: false })
+    expect(toolResults.at(-1)).toContain(yape)
+    script.push(quote, { content: "Sí, puedes pagar al recibir." })
+    await writes("¿Puedo pagar contra entrega?")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
+    expect(facts()).toContain("Efectivo al recibir")
+    expect(JSON.stringify(sent().at(-1))).toContain("Sí, puedes pagar al recibir.")
+  })
+
+  it("«Ver en la tienda» sale la primera vez que habla del producto, no en cada respuesta", async () => {
+    const search = {
+      content: "",
+      toolCalls: [{ name: "search_products", args: { text: "botín" } }],
+    }
+    script.push(search, { content: "Tenemos el Botín Lima." })
+    await writes("¿Tienes botines?")
+    expect(button()?.display_text).toBe("Ver en la tienda")
+    asked.length = 0
+    script.push(search, { content: "El Botín Lima es de cuero." })
+    await writes("¿Me cuentas más?")
+    script.push(search, { content: "El Botín Lima tiene 3 meses." })
+    await writes("¿Y tienes garantía?")
+    expect(sent()).toHaveLength(2)
+    expect(button()).toBeUndefined()
+  })
+
+  it("no sigue con una talla que ella no dijo", async () => {
+    script.push(
+      { content: "Tiene 3 meses. ¿Seguimos con la talla 38?" },
+      { content: "Tiene 3 meses. ¿Qué talla usas?" },
+    )
+    await writes("¿Tiene garantía?")
+    expect(sent()).toHaveLength(1)
+    expect(JSON.stringify(sent()[0])).toContain("¿Qué talla usas?")
+    script.push({ content: "¿Seguimos con la talla 38?" })
+    await writes("Uso 38")
+    expect(JSON.stringify(sent()[1])).toContain("talla 38")
+  })
+
+  it("«sin tacón» no trae lo que tiene tacón", async () => {
+    await db.ownerDb
+      .update(product)
+      .set({ description: "Botín de cuero con tacón de bloque" })
+      .where(eq(product.id, productId))
+    script.push(
+      {
+        content: "",
+        toolCalls: [{ name: "search_products", args: { text: "zapatos sin tacón" } }],
+      },
+      { content: "", toolCalls: [{ name: "show_products", args: { product_ids: [productId] } }] },
+      { content: "Déjame ver qué te sirve." },
+    )
+    await writes("¿Sin tacón?")
+    expect(toolResults.at(-2)).not.toContain("Botín Lima")
+    expect(toolResults.at(-1)).toContain("pidió que no tenga")
+  })
+
+  it("al encender a Sofi, contesta lo que esperaba por estar apagada; no lo que tomó una persona", async () => {
+    const status = (enabled: boolean) => call("rosa", "PATCH", `${base}/sofi/status`, { enabled })
+    await status(false)
+    await writes("Hola, ¿están?")
+    expect((await herChat()).waitingReason).toBe("Sofi está apagada")
+    expect(sent()).toHaveLength(0)
+    script.push({ content: "¡Hola! Sí, dime." })
+    expect((await status(true)).status).toBe(200)
+    await settle()
+    expect(await herChat()).toMatchObject({ handler: "sofi", waitingReason: null })
+    expect(sent()).toHaveLength(1)
+
+    const { id } = await herChat()
+    // Lo que atiende una persona sigue con ella; si se lo devuelve a Sofi, contesta lo pendiente.
+    await call("rosa", "POST", `${base}/inbox/${id}`, { action: "take" })
+    await writes("¿Sigues ahí?")
+    await status(false)
+    asked.length = 0
+    await status(true)
+    await settle()
+    expect((await herChat()).handler).toBe("person")
+    expect(sent()).toHaveLength(0)
+    script.push({ content: "Sí, aquí sigo." })
+    await call("rosa", "POST", `${base}/inbox/${id}`, { action: "return" })
+    await settle()
+    expect(sent()).toHaveLength(1)
   })
 })
 
