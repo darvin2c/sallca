@@ -438,7 +438,7 @@ export function bargainOf(history: { author: string; text: string }[], currency:
   return { pricesSaid, objection }
 }
 
-export type Withheld = "no_price" | "no_objection" | "half_margin"
+export type Withheld = "no_price" | "no_objection" | "half_margin" | "too_small"
 
 /**
  * Lo que la herramienta frena aunque el modelo lo intente («Sofi no regala el precio»), además de
@@ -446,7 +446,8 @@ export type Withheld = "no_price" | "no_objection" | "half_margin"
  * - nada se cede antes de que Sofi le haya dicho el precio completo de lo que lleva;
  * - nada se cede a quien no dudó ni pidió rebaja después de oír el precio;
  * - la primera oferta de la conversación cede como mucho la mitad del margen sobre los mínimos.
- *   Lo demás no se usa después: la oferta es una sola y no se mejora.
+ *   Lo demás no se usa después: la oferta es una sola y no se mejora;
+ * - no se ofrecen céntimos: menos del 1 % de lo que lleva suena a burla y gasta la única oferta.
  */
 export function bargainProblem(
   bargain: Bargain,
@@ -485,6 +486,15 @@ export function bargainProblem(
       reason: "half_margin",
       words:
         "Es tu primera oferta en esta conversación: cede como mucho la mitad de lo que se puede ceder (first_offer_up_to). Ofrece algo más chico.",
+    }
+  if (
+    priced.marginUsedCents * 100 <
+    sold.reduce((sum, line) => sum + line.autoUnitCents * line.quantity, 0)
+  )
+    return {
+      reason: "too_small",
+      words:
+        "Esa rebaja es de céntimos: no la ofrezcas. Si no puedes ceder más, dile con amabilidad que ya está en su mejor precio y sigue con el pedido.",
     }
   return null
 }

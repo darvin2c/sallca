@@ -48,7 +48,8 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
      le toca decidirlo, lo deja a una persona y se lo dice.
   Una corrección de Sofi sirve para todas las tiendas: ni sus reglas ni sus patrones nombran un producto,
   un material o una opción de un solo rubro como si fuera el único.
-- Arma un pedido solo con una cotización que el cliente ya vio. Nunca confirma un pago.
+- Arma un pedido solo con una cotización que el cliente ya vio y, si es reparto, con su dirección exacta (el
+  distrito no basta, `hasStreetIn`). Lo anota antes de decir a dónde pagar. Nunca confirma un pago.
 - Primero se paga, siempre: el pago al recibir es solo a pedido de la clienta (`payFirst` de `load`,
   `asksOnDelivery`). Mientras no lo pida y la tienda cobre de otra forma, Sofi no lo lee en sus datos,
   no lo cotiza ni lo arma, y un mensaje que lo ofrece no sale (`offersOnDelivery`). Decir que no tiene

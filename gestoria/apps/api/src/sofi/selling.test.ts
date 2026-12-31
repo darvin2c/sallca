@@ -21,6 +21,7 @@ import {
   withoutEcho,
 } from "./sofi.js"
 import {
+  bargainProblem,
   cutAtSentence,
   namesValue,
   offeredIn,
@@ -401,6 +402,25 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
     expect(saysPaid(hers("Aquí está"), "0482113")).toBe(false)
     expect(saysPaid(hers("", true))).toBe(true)
     expect(saysPaid([{ author: "sofi", text: "Cuando pagues, ya pagué" }])).toBe(false)
+  })
+
+  it("no ofrece una rebaja de céntimos", () => {
+    const line = {
+      listUnitCents: 13900,
+      autoUnitCents: 12510,
+      quantity: 1,
+      gift: false,
+    }
+    const cede = (marginUsedCents: number) =>
+      bargainProblem({ pricesSaid: [12510], objection: "¿Un descuentito?" }, null, {
+        negotiated: true,
+        // biome-ignore lint/suspicious/noExplicitAny: solo lo que mira la regla
+        lines: [line as any],
+        marginCents: marginUsedCents * 2,
+        marginUsedCents,
+      })?.reason ?? null
+    expect(cede(5)).toBe("too_small")
+    expect(cede(300)).toBeNull()
   })
 
   it("la misma dirección escrita de otra forma no hace otro pedido; una que ella cambió, sí", () => {

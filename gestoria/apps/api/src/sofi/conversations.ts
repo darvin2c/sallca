@@ -461,6 +461,7 @@ const HELD_WORDS: Record<Withheld, string> = {
   no_objection: "No ofreció nada: la clienta no dudó ni pidió rebaja después de oír el precio.",
   half_margin:
     "Quiso ceder más de la mitad de lo que hay sobre tu mínimo en su primera oferta, y no la dejó.",
+  too_small: "No ofreció nada: lo que podía bajar eran céntimos.",
 }
 
 const strings = (value: unknown) =>
