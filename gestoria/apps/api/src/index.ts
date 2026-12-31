@@ -258,13 +258,14 @@ async function orders() {
       run &&
       (run.prepared ||
         run.cancelled ||
+        run.soldOut ||
         run.reminded ||
         run.appointments ||
         run.collected ||
         run.exchanges)
     )
       console.log(
-        `gestoria-api: pedidos, ${run.prepared} a Preparando (${run.assigned} con repartidor), ${run.cancelled} anulado(s) por vencer, ${run.reminded} recordatorio(s), ${run.appointments} recordatorio(s) de citas, ${run.collected} cobro(s) de lo que falta, ${run.exchanges} cambio(s) que aprobó Sofi`,
+        `gestoria-api: pedidos, ${run.prepared} a Preparando (${run.assigned} con repartidor), ${run.cancelled} anulado(s) por vencer, ${run.soldOut} aviso(s) de que ya no alcanza, ${run.reminded} recordatorio(s), ${run.appointments} recordatorio(s) de citas, ${run.collected} cobro(s) de lo que falta, ${run.exchanges} cambio(s) que aprobó Sofi`,
       )
   } catch (error) {
     console.error("gestoria-api: la vuelta de los pedidos falló", error)
