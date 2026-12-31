@@ -81,7 +81,7 @@ export async function heldIn(
 export const availableOf = (stock: number, held: number) => Math.max(0, stock - held)
 
 /**
- * Lo que lleva un pedido por pagar y ya no alcanza, con su nombre: otra clienta lo pagó antes. Se dice
+ * Lo que lleva un pedido por pagar y ya no alcanza, con su nombre y cuántas quedan: otra clienta lo pagó antes. Se dice
  * antes de cobrar, en la página del pedido, por Sofi y al abrir cualquier pago. Vacío si se puede pagar.
  */
 export async function soldOutIn(
@@ -108,9 +108,12 @@ export async function soldOutIn(
     group by l.variant_id`)
   const lines = [...rows]
   const held = await heldIn(tx, order.storeId, { variantIds: lines.map((l) => l.variant_id) })
-  return lines
-    .filter((l) => availableOf(Number(l.stock), held.get(l.variant_id) ?? 0) < Number(l.wanted))
-    .map((l) => l.name)
+  return lines.flatMap((l) => {
+    const left = availableOf(Number(l.stock), held.get(l.variant_id) ?? 0)
+    if (left >= Number(l.wanted)) return []
+    // Pidió tres y quedan dos: se le dice, para que lleve las que hay.
+    return [left > 0 ? `${l.name} (${left === 1 ? "queda 1" : `quedan ${left}`})` : l.name]
+  })
 }
 
 /** Frena un cobro de algo que ya se vendió: nadie paga lo que no hay. */

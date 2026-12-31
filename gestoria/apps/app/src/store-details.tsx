@@ -1082,7 +1082,7 @@ function SectionDrawer({
                     label="Horas para pagar"
                     id={`${id}-holdHours`}
                     inputMode="numeric"
-                    maxLength={2}
+                    maxLength={3}
                     description={
                       profile.sells === "services"
                         ? `De ${MIN_HOLD_HOURS} a ${MAX_HOLD_HOURS}. Es lo que una cita que se paga antes le guarda la hora a tu clienta; si no paga, se cancela sola. Vale para las citas nuevas.`

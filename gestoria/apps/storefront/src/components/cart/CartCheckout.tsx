@@ -689,6 +689,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       cartOpen: open,
       heldUntil,
       heldUntilText: unsold?.heldUntilText ?? null,
+      soldOut: Boolean(data?.order?.soldOut?.length),
       customerName:
         data?.order?.customerName || data?.delivery?.customerName?.split(/\s+/)[0] || null,
       orderCode: data?.order?.code ?? null,

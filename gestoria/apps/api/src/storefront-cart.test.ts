@@ -8,7 +8,9 @@ import { randomBytes, randomUUID } from "node:crypto"
 import {
   conversation,
   paymentAttempt,
+  productVariant,
   saleOrder,
+  saleOrderLine,
   store,
   storeAgent,
   storefrontCart,
@@ -329,6 +331,16 @@ describe("nada se separa sin pagar (ADR 0265)", () => {
     })
     const [row] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, late.orderId))
     await expect(mustBeAvailable(db.ownerDb, row!)).rejects.toMatchObject({ code: "SOLD_OUT" })
+    // Si todavía hay, pero menos de lo que pidió, se le dice cuántas.
+    await db.ownerDb
+      .update(productVariant)
+      .set({ stock: 3 })
+      .where(eq(productVariant.id, variantId))
+    await db.ownerDb
+      .update(saleOrderLine)
+      .set({ quantity: 3 })
+      .where(eq(saleOrderLine.orderId, late.orderId))
+    expect((await page()).soldOut).toEqual([expect.stringContaining("(quedan 2)")])
     // La que ya pagó no se frena: lo suyo es suyo.
     const [paid] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, first.orderId))
     expect(await soldOutIn(db.ownerDb, paid!)).toEqual([])
