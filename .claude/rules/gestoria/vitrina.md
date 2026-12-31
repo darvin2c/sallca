@@ -1,5 +1,6 @@
 ---
 paths:
+  - "gestoria/apps/api/src/chat-location.ts"
   - "gestoria/apps/api/src/storefront*.ts"
   - "gestoria/apps/storefront/**"
   - "gestoria/apps/app/src/storefront/**"
