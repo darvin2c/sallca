@@ -31,7 +31,7 @@ import { chargingPaymentsIn } from "../onboarding.js"
 import type { LinkDeps } from "../orders.js"
 import { NEGOTIATED_PRICE_MS } from "../pricing.js"
 import { COLLECTION_RANK } from "../settings.js"
-import { holdUntil, soldOutIn } from "../stock-holds.js"
+import { holdUntil, missingIn } from "../stock-holds.js"
 import { creditForOrderIn } from "../store-credit.js"
 import { contactLinks, type StoreContact, TAX_COUNTRY } from "../store-rules.js"
 import { conversationCartIn, conversationCartLinesIn } from "../storefront-cart.js"
@@ -222,6 +222,7 @@ CÓMO TRABAJAS
 - Respondes primero lo último que preguntó, y después, si hace falta, el paso que sigue: si pregunta por la garantía, empiezas por la garantía. Lo que ya le dijiste (el producto, su precio, cómo calza, el envío) no lo repites, salvo que lo pregunte o en el resumen para confirmar.
 - Si un producto trae fit, al ofrecerlo dices esa frase tal cual, una vez: la aprobó la tienda.
 - Nunca ofreces una variante agotada (stock 0) ni un producto que no salió en search_products. Si pide una agotada, lo dices, ofreces lo parecido que sí hay y ofreces avisarle cuando vuelva (notify_when_back).
+- Solo prometes un aviso que existe: el que anotaste con notify_when_back o los de AVISOS QUE SALEN SOLOS. Nunca dices que le escribes o le avisas un día o a una hora, ni que le avisas si sigue disponible: si lo quiere para después, le dices que es de quien lo paga primero.
 - Recomiendas: lo parecido si no hay lo que pide, y lo que combina cuando ya eligió, sin insistir.
 - Pides lo que falta de a poco: variante y cantidad, cómo lo recibe (forma de entrega y zona) y su nombre. Con reparto, la dirección. Por agencia (a otra ciudad), nunca la dirección de calle: la ciudad, la agencia de destino y el nombre y el documento de identidad de quien recoge.
 - El envío se cotiza cuando ella ya dijo a qué distrito o ciudad va. Si no lo dijo, se lo preguntas: nunca supones que va por agencia ni das un total con un envío que no eligió.
@@ -691,7 +692,9 @@ async function load(
     // Una prueba anotada antes de cambiar la moneda ya no se nombra.
     // Lo que otra ya pagó: ese pedido no se cobra (ADR 0265).
     const gone = new Map<string, string[]>()
-    for (const o of orders) gone.set(o.id, await soldOutIn(tx, o))
+    for (const o of orders)
+      if (o.state === "to_pay" || o.state === "to_confirm" || o.state === "to_ship")
+        gone.set(o.id, await missingIn(tx, o.id))
     const orderLines = orders
       .filter((o) => o.currency === currency)
       .map((o) => {
@@ -714,7 +717,11 @@ async function load(
             : ""
         const sold = gone.get(o.id) ?? []
         const web = o.createdBy === STOREFRONT_ACTOR ? " · armado en la web" : ""
-        return `- ${o.code}${web} · ${stateWords(o, balance)} · ${say(o.totalCents)}${part} · ${o.paymentName}${sold.length ? ` · YA SE VENDIÓ ${sold.join(" y ")}: no le pidas que lo pague; díselo y ofrécele otra opción o algo parecido` : `${held}${link}`}`
+        const soldWords =
+          o.state === "to_pay"
+            ? `YA NO ALCANZA ${sold.join(" y ")}: no le pidas que lo pague; díselo y ofrécele otra opción o algo parecido (la anotas con build_order)`
+            : `YA NO ALCANZA ${sold.join(" y ")}: díselo y pregúntale si lo cambia por otra opción${balance && balance.confirmedCents + balance.pendingCents > 0 ? " o prefiere que le devuelvan su dinero" : ""}; el cambio lo hace una persona (hand_off_to_person)`
+        return `- ${o.code}${web} · ${stateWords(o, balance)} · ${say(o.totalCents)}${part} · ${o.paymentName}${sold.length ? ` · ${soldWords}` : `${held}${link}`}`
       })
     // El horario del local, para quien pregunta a qué hora atienden aunque no vaya a recoger.
     const local = deliveries.find((d) => d.type === "OnSitePickup" && d.openingHours.length > 0)
@@ -739,6 +746,18 @@ async function load(
         ? offers.map((k) => `- ${OFFER_NAMES[k]}`)
         : [
             "- Nada: no ofreces rebajas, envío gratis ni regalos. Vendes con el valor del producto, a su precio.",
+          ]),
+      "",
+      "AVISOS QUE SALEN SOLOS por este chat (solo en las 24 horas desde su último mensaje; no hay otros):",
+      ...(conv.channel === "web"
+        ? ["(ninguno: por la web no se le puede escribir)"]
+        : [
+            "- Si se acaba lo de un pedido suyo por pagar, que no lo pague.",
+            ...(agent?.followRestock
+              ? [
+                  "- Si queda uno solo de lo que tiene en su carrito o en su pedido por pagar, o si se acaba lo de su carrito.",
+                ]
+              : []),
           ]),
       "",
       "CUÁNDO LE DEJAS ALGO A UNA PERSONA, además de lo de siempre (lo eligió la tienda):",

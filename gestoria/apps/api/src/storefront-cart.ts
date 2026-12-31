@@ -355,7 +355,8 @@ async function abandonBlockIn(
   order: typeof saleOrder.$inferSelect,
   now: Date,
 ): Promise<StoreError | null> {
-  if (order.createdBy !== STOREFRONT_ACTOR)
+  // El que armó Sofi se cambia en el chat; si ya no alcanza, se deja también desde aquí.
+  if (order.createdBy !== STOREFRONT_ACTOR && (await soldOutIn(tx, order)).length === 0)
     return new StoreError(
       409,
       "ORDER_FROM_STORE",

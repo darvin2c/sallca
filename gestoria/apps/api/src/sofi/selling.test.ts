@@ -129,6 +129,10 @@ describe("lo que no dice para vender", () => {
     expect(claimsInvented("Tu pedido queda separado hasta mañana a las 6 p. m.")).toBe(true)
     expect(claimsInvented("Te los guardo hasta el viernes")).toBe(true)
     expect(claimsInvented("No te lo separo: es de quien lo paga primero")).toBe(false)
+    expect(claimsInvented("Lo tengo reservado para ti")).toBe(true)
+    expect(claimsInvented("Te guardo uno hasta el sábado")).toBe(true)
+    expect(claimsInvented("No lo tengo separado, linda")).toBe(false)
+    expect(claimsInvented("Te lo dejé en el carrito")).toBe(false)
     expect(claimsInvented("La tienda no separa productos: lo aseguras al pagarlo")).toBe(false)
   })
 

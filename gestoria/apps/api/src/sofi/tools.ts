@@ -72,7 +72,7 @@ import { LINK_REVOKED } from "../payment-link.js"
 import { autoUnitCents, floorOf, type PricedVariant, type Quote } from "../pricing.js"
 import { addQuestionIn } from "../questions.js"
 import { COLLECTION_RANK } from "../settings.js"
-import { availableOf, heldIn } from "../stock-holds.js"
+import { availableOf, heldIn, soldOutIn } from "../stock-holds.js"
 import { conversationCartLinesIn } from "../storefront-cart.js"
 import { personalChatUrlIn, type StoreLinkDetail } from "../storefront-chat.js"
 import { payingNowIn } from "../storefront-payment.js"
@@ -2018,7 +2018,14 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
     // link de pago ya enviado no, salvo para pagar al recibir: el cliente podría pagarlo después.
     const chatOrders = await conversationOrders(tx, ctx)
     // Lo que ella pidió en la web de este chat no se anula ni se duplica desde aquí.
-    const web = chatOrders.find((o) => o.createdBy === STOREFRONT_ACTOR && o.state === "to_pay")
+    // Uno que ya no alcanza no se puede pagar: no traba llevar otra cosa, y vence solo.
+    const unpayable = new Set<string>()
+    for (const o of chatOrders)
+      if ((await soldOutIn(tx, o)).length > 0 && !(await payingNowIn(tx, o, ctx.now)))
+        unpayable.add(o.id)
+    const web = chatOrders.find(
+      (o) => o.createdBy === STOREFRONT_ACTOR && o.state === "to_pay" && !unpayable.has(o.id),
+    )
     if (web)
       throw new ToolProblem(
         `Ya tiene el pedido ${web.code} por pagar, que armó en la web: no anotes otro. Si quiere cambiarlo, que lo deje desde la web o déjaselo a una persona (hand_off_to_person)`,
@@ -2123,7 +2130,12 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
       !(await Promise.all(open.map((o) => payingNowIn(tx, o, ctx.now)))).some(Boolean)
     if (
       !toDoor &&
-      open.some((o) => o.linkUrl && (!o.linkExpiresAt || o.linkExpiresAt.getTime() > Date.now()))
+      open.some(
+        (o) =>
+          !unpayable.has(o.id) &&
+          o.linkUrl &&
+          (!o.linkExpiresAt || o.linkExpiresAt.getTime() > Date.now()),
+      )
     )
       throw new ToolProblem(
         "Ese pedido ya tiene un link de pago enviado: no lo rehagas. Si solo cambió con qué paga (billetera o transferencia), es el mismo pedido y lo resuelves tú, sin pasarlo a una persona: dale los datos de ese medio y pídele la captura; cuando pague, record_payment en ese pedido. Solo si cambia lo que lleva o la dirección, pásalo a una persona",
@@ -2537,7 +2549,11 @@ async function notifyBack(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.not
       args.variant_id,
     )
     const free = availableOf(variant.stock, held ?? 0)
-    if (free > 0) return { ok: true, note: `Sí hay: quedan ${free}` }
+    if (free > 0)
+      return {
+        ok: false,
+        problem: `Sí hay (${free === 1 ? "queda 1" : `quedan ${free}`}): no hay nada que esperar y no quedó anotado ningún aviso. No le digas que le avisas otro día: cuéntale que es de quien lo paga primero y ofrécele pedirlo ahora`,
+      }
     if (!agreesToNotice(ctx, /\b(avis|cuando (vuelv|llegu|hay|teng|entr))/))
       return {
         ok: false,
@@ -2552,7 +2568,10 @@ async function notifyBack(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.not
         conversationId: ctx.conversationId,
       })
       .onConflictDoNothing()
-    return { ok: true, note: "Anotado: cuando vuelva, se le avisa por aquí" }
+    return {
+      ok: true,
+      note: "Anotado: si vuelve en las 24 horas desde su último mensaje, se le avisa por aquí; si tarda más, WhatsApp no deja escribirle y se le avisa apenas vuelva a escribir. Díselo así, sin prometer un día",
+    }
   })
 }
 

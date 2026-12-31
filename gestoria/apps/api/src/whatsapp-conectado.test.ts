@@ -17,6 +17,8 @@ import {
   productPhoto,
   productVariant,
   saleOrder,
+  saleOrderLine,
+  stockRequest,
   store,
   storeAgent,
   storeDeliveryMethod,
@@ -1460,6 +1462,20 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
     expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: false })
   })
 
+  it("si todavía hay, no anota «te aviso»: lee que no quedó ningún aviso y cuáles salen solos", async () => {
+    script.push(
+      { content: "", toolCalls: [{ name: "notify_when_back", args: { variant_id: variantId } }] },
+      { content: "Es de quien lo paga primero. ¿Lo pedimos?" },
+    )
+    await writes("¿Me avisas si el sábado sigue disponible el Botín Lima?")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: false })
+    expect(toolResults.at(-1)).toContain("no quedó anotado ningún aviso")
+    expect(await db.ownerDb.select().from(stockRequest)).toEqual([])
+    expect(String(readByModel.at(-1)![1]!.content)).toMatch(
+      /AVISOS QUE SALEN SOLOS[\s\S]*Si queda uno solo de lo que tiene en su carrito/,
+    )
+  })
+
   it("no anota que quiere avisos si no los pidió ni se le preguntó", async () => {
     const yes = {
       content: "",
@@ -1679,7 +1695,44 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
       .set({ stock: 0 })
       .where(eq(productVariant.id, variantId))
     await writes("Ya voy a pagar")
-    expect(facts()).toContain("YA SE VENDIÓ Botín Lima")
+    expect(facts()).toContain("YA NO ALCANZA Botín Lima")
+    // Pidió más de las que quedan: ese pedido no se puede pagar y no traba anotar otro que sí alcanza.
+    await db.ownerDb
+      .update(productVariant)
+      .set({ stock: 1 })
+      .where(eq(productVariant.id, variantId))
+    await db.ownerDb
+      .update(saleOrderLine)
+      .set({ quantity: 5 })
+      .where(eq(saleOrderLine.orderId, made.id))
+    const lines = [{ variant_id: variantId, quantity: 1 }]
+    const quote = {
+      content: "",
+      toolCalls: [{ name: "quote", args: { lines, delivery_id: home!.id, payment_id: yape!.id } }],
+    }
+    script.push(quote, { content: "Uno son S/ 199 con el envío. ¿Lo confirmas?" })
+    await writes("Entonces quiero un Botín Lima, a Av. Larco 100. Soy Ana Flores")
+    script.push(
+      quote,
+      {
+        content: "",
+        toolCalls: [
+          {
+            name: "build_order",
+            args: {
+              lines,
+              delivery_id: home!.id,
+              payment_id: yape!.id,
+              name: "Ana Flores",
+              address: "Av. Larco 100",
+            },
+          },
+        ],
+      },
+      { content: "Listo, son S/ 199." },
+    )
+    await writes("Sí, confirmo")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
     await db.ownerDb
       .update(productVariant)
       .set({ stock: before!.stock })

@@ -115,7 +115,7 @@ const INVENTED = [
 ]
 /** Prometer que guarda el producto: nada se separa sin pagar (ADR 0265). «No te lo separo» sí vale. */
 const HOLDS =
-  /(?<!\bno\s+)\b(?:te\s+(?:lo|la|los|las)\s+(?:separ|reserv|guard|apart)(?:o|amos|[eé]|aré|aremos)\b|(?:queda|est[aá]|va|sigue)n?\s+(?:separad|reservad|guardad|apartad)[oa]s?\b)/iu
+  /(?<!\bno\s+(?:te\s+)?(?:l[oa]s?\s+)?)\b(?:te\s+(?:lo|la|los|las)\s+(?:separ|reserv|guard|apart)(?:o|amos|[eé]|aré|aremos)\b|te\s+(?:separ|reserv|guard|apart)(?:o|amos|[eé]|aré|aremos)\s+(?:un[ao]?|el|la|los|las|tu|esos?|esas?|este|esta)\b|(?:queda|est[aá]|va|sigue|tengo|tenemos|dejo|dejé|dejamos)n?\s+(?:separad|reservad|guardad|apartad)[oa]s?\b)/iu
 
 /** Si el texto dice que habló con alguien de la tienda o que separa el producto. */
 export function claimsInvented(text: string): boolean {
