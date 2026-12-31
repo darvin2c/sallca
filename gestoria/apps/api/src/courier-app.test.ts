@@ -27,7 +27,7 @@ import { and, eq, sql } from "drizzle-orm"
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from "jose"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { createApp } from "./app.js"
-import { asCourier, courierCash } from "./courier-app.js"
+import { asCourier, courierCash, destinationOf } from "./courier-app.js"
 import { memoryBuckets } from "./files.js"
 import { faultDaysCopy, policyColumns, RECOMMENDED } from "./return-policy.js"
 import { addDays, dayIn } from "./time.js"
@@ -1078,6 +1078,32 @@ describe("su perfil, una vez para todas sus tiendas", () => {
     expect(member).toBeUndefined()
   })
 })
+it("«Mapa» abre el punto exacto y, sin él, busca la dirección con su distrito y su ciudad", async () => {
+  const LIMA: [number, number] = [-77.0311, -12.1225]
+  const search = (words: string) =>
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(words)}`
+  const link = "https://www.google.com/maps?q=-12.130800,-76.992500"
+  const at = "https://www.google.com/maps/search/?api=1&query=-12.13080,-76.99250"
+  expect(destinationOf(`Av. Primavera 820 · ${link}`, "Media", LIMA)).toEqual({
+    place: "Av. Primavera 820",
+    mapUrl: at,
+  })
+  expect(destinationOf(link, null, null)).toEqual({ place: "Ubicación en el mapa", mapUrl: at })
+  const short = "https://maps.app.goo.gl/k3Xy7"
+  expect(destinationOf(`Av. Primavera 820 · ${short}`, null, LIMA).mapUrl).toBe(short)
+  const inca = "Av. Caminos del Inca 1250"
+  expect(destinationOf(inca, "Santiago de Surco", LIMA).mapUrl).toBe(
+    search(`${inca}, Santiago de Surco, Lima`),
+  )
+  // «Cerca» es una zona, no el Cercado; y lo que ya está escrito no se repite.
+  expect(destinationOf(inca, "Cerca", LIMA).mapUrl).toBe(search(`${inca}, Lima`))
+  expect(destinationOf(`${inca}, Surco, Lima`, null, LIMA).mapUrl).toBe(
+    search(`${inca}, Surco, Lima`),
+  )
+  expect(destinationOf(inca, null, null)).toEqual({ place: inca, mapUrl: search(inca) })
+  expect(destinationOf("", null, LIMA)).toEqual({ place: "", mapUrl: null })
+})
+
 it("el token solo escribe el último punto y la clienta solo ve el nombre y la cercanía", async () => {
   await db.ownerDb.execute(
     sql`update store set time_zone=case when extract(hour from now() at time zone 'UTC')=23 then 'America/Lima' else 'UTC' end where id=${storeId}`,

@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { ArrowLeft, Check, PackageSearch, ScanBarcode, ShoppingCart, X } from "lucide-react"
 import { createContext, type RefObject, useEffect, useId, useMemo, useRef, useState } from "react"
+import { splitPoint, withPoint } from "./address/pin"
 import { refreshOrderViews } from "./deliveries"
 import { SELL } from "./lib/action-words"
 import { ApiError, api } from "./lib/api"
@@ -44,6 +45,7 @@ import { NOTICE_HELP, NOTICE_LABEL, NoticeText } from "./order/notice"
 import { Row } from "./order/parts"
 import { ORDERS_KEY, type OrderDraft } from "./orders"
 import {
+  AddressChange,
   billsFor,
   type CounterData,
   type CounterMethod,
@@ -187,6 +189,8 @@ function firstShip(use: CajaUse, today: string): ShipState {
     zone: "",
     deliveryCost: "",
     address: "",
+    pin: null,
+    located: false,
     channel: "whatsapp",
     deliverOn: today,
     deliveryCharged: "",
@@ -204,7 +208,7 @@ function firstShip(use: CajaUse, today: string): ShipState {
         !o.deliveryFreeByPolicy && o.deliveryCents !== o.deliveryListCents
           ? moneyInput(o.deliveryCents, o.currency)
           : "",
-      address: o.address ?? "",
+      ...writtenOf(o.address),
       deliverOn: o.deliverOn ?? "",
     }
   }
@@ -217,7 +221,7 @@ function firstShip(use: CajaUse, today: string): ShipState {
       ...base,
       deliveryId: d.deliveryMethodId ?? "",
       zone: d.zone ?? "",
-      address: d.address ?? "",
+      ...writtenOf(d.address),
       channel,
     }
   }
@@ -232,6 +236,12 @@ function firstShip(use: CajaUse, today: string): ShipState {
 export const OpenCajaContext = createContext<
   ((request: { draft: OrderDraft; onCreated: (orderId: string) => void }) => void) | null
 >(null)
+
+/** La dirección guardada, con su punto aparte. */
+const writtenOf = (address: string | null | undefined) => {
+  const { text, pin } = splitPoint(address ?? "")
+  return { address: text, pin }
+}
 
 const norm = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim()
 const BEST = "Lo más vendido"
@@ -419,9 +429,11 @@ export function Caja({
   const [note, setNote] = useState<string | null>(null)
   const [category, setCategory] = useState(BEST)
   const [open, setOpen] = useState<string | null>(null)
-  const [step, setStep] = useState<Step>("ticket")
+  // Mandó otra ubicación y falta decidir: se abre donde se decide, en la entrega.
+  const deciding = Boolean(editing?.addressChange)
+  const [step, setStep] = useState<Step>(deciding ? "pay" : "ticket")
   /** En el celular «La venta» se abre encima de las fotos. */
-  const [sheet, setSheet] = useState(false)
+  const [sheet, setSheet] = useState(deciding)
   const [done, setDone] = useState<Finished | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -522,7 +534,13 @@ export function Caja({
   const shipBody = {
     ...who,
     channel: shipState.channel,
-    address: delivery?.type === "OnSitePickup" ? "" : shipState.address,
+    address:
+      delivery?.type === "OnSitePickup"
+        ? ""
+        : withPoint(
+            shipState.address,
+            delivery?.type === "DeliveryModeOwnFleet" ? shipState.pin : null,
+          ),
     notes: shipState.notes,
     lines: linesBody,
     deliveryMethodId,
@@ -534,6 +552,7 @@ export function Caja({
     // Anotado desde un chat o su carrito de WhatsApp: queda ligado a ellos.
     conversationId: orderDraft?.conversationId ?? null,
     cartMessageId: orderDraft?.cartMessageId ?? null,
+    locationShown: shipState.located,
   }
   const changeBody = {
     lines: linesBody,
@@ -1252,6 +1271,17 @@ export function Caja({
       {ship ? (
         <div className="flex flex-col gap-3">
           {page ? <Customer who={draft} patch={patch} required /> : null}
+          {editing ? (
+            <AddressChange
+              order={editing}
+              state={shipState}
+              set={setShip}
+              onKept={() => {
+                // Sin nada más cambiado, ya terminó; si no, sigue con lo suyo.
+                if (!change?.changes.length) onClose?.()
+              }}
+            />
+          ) : null}
           <ShipFields
             deliveries={deliveries}
             delivery={delivery}
@@ -1265,6 +1295,7 @@ export function Caja({
             }}
             currency={cur}
             fixedChannel={fromChat}
+            location={orderDraft?.location}
             editing={Boolean(editing)}
             quotedDeliveryCents={q ? q.deliveryCents : null}
             cashAtDoor={cashAtDoor}
@@ -1462,7 +1493,10 @@ export function Caja({
   // En el celular: abajo, lo que lleva y el total; «Ver» abre la venta y el otro, el paso siguiente.
   const bottomBar =
     units > 0 && !sheet ? (
-      <div data-sale-footer="" className="fixed inset-x-0 bottom-0 z-[55] flex gap-2 border-t bg-surface p-3 lg:hidden">
+      <div
+        data-sale-footer=""
+        className="fixed inset-x-0 bottom-0 z-[55] flex gap-2 border-t bg-surface p-3 lg:hidden"
+      >
         <Button
           variant="outline"
           className="h-12 rounded-full px-5 text-base"
@@ -1527,7 +1561,7 @@ export function Caja({
           aria-label="La venta"
           className={cn(
             "flex-col overflow-hidden bg-surface lg:flex lg:w-[22rem] lg:shrink-0 lg:border-l lg:bg-surface-muted/40",
-            sheet ? "fixed inset-0 z-[60] flex" : "hidden",
+            sheet ? "flex max-lg:fixed max-lg:inset-0 max-lg:z-[60]" : "hidden",
           )}
         >
           {venta}

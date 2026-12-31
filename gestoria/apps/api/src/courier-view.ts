@@ -121,7 +121,12 @@ export interface CourierOrder {
   customerName: string
   /** Su celular, solo de hoy y mañana (la base no da los de otros días). */
   phone: string | null
+  /** Como está guardada, con el enlace de su punto: la leen las versiones de antes de `place`. */
   address: string
+  /** La dirección como se lee, sin el enlace. */
+  place: string
+  /** Lo que abre «Mapa»: su punto exacto o, sin él, la dirección con su ciudad. Null sin dirección. */
+  mapUrl: string | null
   /** El distrito de la entrega, si lo hay. */
   zone: string | null
   /** La referencia que dejó: «puerta verde». */

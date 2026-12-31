@@ -565,6 +565,9 @@ sede y 600 de pacientes) y, con `GEOAPIFY_DAILY_LIMIT` (3 000 por defecto, el pl
 gratis), la administración ve en su Inicio el día que se acabaron. Motivos y costos
 en la ADR 0077.
 
+En gestorIA `GESTORIA_GEOAPIFY_KEY` va vacía: el buscador de calles está apagado (ADR 0266) y se
+proponen solo los distritos, que son nuestros.
+
 ### Búsqueda con vectores del agente
 
 API y worker leen `EMBEDDINGS_MODEL`, `EMBEDDINGS_BASE_URL` y `EMBEDDINGS_API_KEY`

@@ -41,6 +41,9 @@ import {
 } from "lucide-react"
 import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { z } from "zod"
+import { AddressInput, AddressWords, storePlaces } from "../address/app-field"
+import { useAddress } from "../address/field"
+import type { Written } from "../address/pin"
 import { MoneyInput } from "../fields"
 import { ApiError, api } from "../lib/api"
 import { onDeliverySummaryLine } from "../lib/payment-methods"
@@ -121,8 +124,8 @@ export function isLarge(f: DistrictFeature | undefined): boolean {
 /* =================================================================== 1 · el punto */
 
 /**
- * «¿Desde dónde despachas?»: «Usar mi ubicación» (la del navegador), tocar el mapa o elegir el
- * distrito. El distrito del punto lo dice el servidor. Con zonas ya armadas se puede guardar solo
+ * «¿Desde dónde despachas?»: buscar la dirección o pegar su link, «Usar mi ubicación» o tocar el
+ * mapa (ADR 0266). El distrito del punto lo dice el servidor. Con zonas ya armadas se puede guardar solo
  * el punto, sin cambiar las zonas.
  */
 export function Start({
@@ -140,12 +143,9 @@ export function Start({
   const refresh = useRefresh(store.id)
   // «Guardar solo el punto» guarda en el servidor; «Proponer mis zonas» sigue al paso 2 sin guardar.
   const intent = useRef<"save" | "propose">("propose")
-  const [locating, setLocating] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
-  const [wantPeru, setWantPeru] = useState(false)
   const [noMap, setNoMap] = useState(false)
   // Sin mapa, no se pide tocarlo.
-  const byHand = noMap ? "elige tu distrito" : "toca el mapa o elige tu distrito"
+  const byHand = noMap ? "o busca tu dirección" : "busca tu dirección o toca el mapa"
   const form = useAppForm({
     defaultValues: { point: setup.point as LngLat | null },
     validators: {
@@ -168,16 +168,36 @@ export function Start({
   const pin = useStore(form.store, (state) => state.values.point)
   const setPin = (point: LngLat | null) => form.setFieldValue("point", point)
   const settled = useSettled(pin, 350)
-  const [frameAt, setFrameAt] = useState<LngLat | null>(setup.point)
+  const [frame, setFrame] = useState(setup.point ? box(setup.point, 0.03) : box(LIMA, 0.12))
   const error = useFormSubmitError(form)
   const send = (which: "save" | "propose") => {
     intent.current = which
     void submitForm(form, { fieldMap: () => "point" })
   }
-  const jump = (point: LngLat) => {
-    setPin(point)
-    setFrameAt(point)
-  }
+  // El buscador pone el punto; escribir otra cosa no quita el que ya estaba.
+  const [written, setWritten] = useState<Written>({ text: "", pin: null })
+  const mapBox = useRef<HTMLDivElement>(null)
+  const places = useMemo(() => storePlaces(store.id), [store.id])
+  const address = useAddress({
+    api: places,
+    written,
+    onChange: (next) => {
+      setWritten(next)
+      if (!next.pin || next.pin === written.pin) return
+      setPin(next.pin.point)
+      const near = { area: 0.03, rough: 0.03, street: 0.006 }[next.pin.from as string] ?? 0.004
+      setFrame(box(next.pin.point, near))
+    },
+    where: "store",
+    canMap: !noMap,
+    own: {
+      detail: "Toca el mapa para poner tu punto",
+      onPick: () => mapBox.current?.scrollIntoView({ block: "center" }),
+    },
+  })
+  /** Lo que todavía falta para que el punto sea exacto; con el pin movido a mano, nada. */
+  const unsure =
+    written.pin && ["street", "area", "rough"].includes(written.pin.from) ? written.pin : null
   // Lo que se revisa es la propuesta del punto que se ve: mientras se acomoda, no se propone.
   const ready = pin !== null && settled !== null && pin[0] === settled[0] && pin[1] === settled[1]
   const proposal = useQuery({
@@ -186,15 +206,6 @@ export function Start({
     placeholderData: (previous) => previous,
     queryFn: () =>
       api<Proposal>(PATHS.proposal(store.id), { method: "POST", body: { point: settled } }),
-  })
-  const peru = useQuery({
-    queryKey: ["geo", "peru"],
-    enabled: wantPeru,
-    staleTime: Number.POSITIVE_INFINITY,
-    queryFn: () =>
-      api<{
-        districts: { code: string; name: string; province: string; capital: LngLat | null }[]
-      }>(PATHS.peru()),
   })
   const provinces = drawnProvinces(proposal.data?.city ?? setup.city)
   const shapes = useShapes(provinces, setup.geo.version)
@@ -207,33 +218,7 @@ export function Start({
       onCancel?.()
     },
   })
-  const locate = () => {
-    if (!("geolocation" in navigator)) {
-      setProblem(`Este navegador no da tu ubicación: ${byHand}.`)
-      return
-    }
-    setLocating(true)
-    setProblem(null)
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setLocating(false)
-        jump([position.coords.longitude, position.coords.latitude])
-      },
-      (error) => {
-        setLocating(false)
-        setProblem(
-          error.code === error.PERMISSION_DENIED
-            ? `No diste permiso para ver tu ubicación: ${byHand}.`
-            : `No pudimos saber dónde estás: ${byHand}.`,
-        )
-      },
-      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
-    )
-  }
   const home = settled && pin ? proposal.data?.home : null
-  const items = (peru.data?.districts ?? [])
-    .filter((d) => d.capital)
-    .map((d) => ({ code: d.code, name: d.name, note: d.province }))
   return (
     <section
       aria-labelledby="desde-donde"
@@ -256,42 +241,48 @@ export function Start({
         </p>
       ) : null}
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button size="lg" className="min-h-11" disabled={locating} onClick={locate}>
-          <Crosshair aria-hidden />
-          {locating ? "Buscando dónde estás…" : "Usar mi ubicación"}
-        </Button>
-        <DistrictPicker
-          items={items}
-          label="O elige tu distrito"
-          placeholder="Escribe tu distrito"
-          onOpen={() => setWantPeru(true)}
-          onPick={(code) => {
-            const found = peru.data?.districts.find((d) => d.code === code)
-            if (found?.capital) jump(found.capital)
-          }}
+        <AddressInput
+          address={address}
+          value={written.text}
+          aria-label="Tu distrito o el link de Google Maps"
+          placeholder="Distrito o link de Google Maps"
+          maxLength={2000}
+          className="h-12!"
         />
+        <Button
+          variant="outline"
+          className="min-h-12 rounded-full"
+          disabled={address.busy}
+          onClick={() => void address.fromHere()}
+        >
+          <Crosshair aria-hidden />
+          Usar mi ubicación
+        </Button>
       </div>
-      {problem ? (
+      {address.problem ? (
         <p role="alert" className="text-sm text-danger">
-          {problem}
+          {address.problem}
         </p>
       ) : null}
       <form.AppField name="point">
         {(field) => (
           <field.Group legend={<span className="sr-only">Punto de despacho</span>}>
             {() => (
-              <>
+              <div ref={mapBox}>
                 <DeliveryMap
                   districts={shapes.data ?? EMPTY}
                   loadBackground={backgroundLoader(provinces, setup.geo.version)}
                   colors={{}}
                   pin={pin}
-                  onPin={setPin}
+                  onPin={(point) => {
+                    setPin(point)
+                    setWritten({ text: written.text, pin: null })
+                  }}
                   label="Mapa para poner tu punto de despacho"
                   gestures="cooperative"
-                  frame={frameAt ? box(frameAt, 0.03) : box(LIMA, 0.12)}
+                  frame={frame}
                   className="h-72 sm:h-96 lg:h-[28rem]"
-                  without="Elige tu distrito en el buscador o usa tu ubicación."
+                  without="Busca tu distrito arriba o usa tu ubicación."
                   onUnavailable={() => setNoMap(true)}
                 >
                   {!pin ? (
@@ -300,13 +291,15 @@ export function Start({
                     </p>
                   ) : null}
                 </DeliveryMap>
-              </>
+              </div>
             )}
           </field.Group>
         )}
       </form.AppField>
       <p className="min-h-5 text-sm" aria-live="polite">
-        {pin ? (
+        {pin && unsure ? (
+          <AddressWords address={address} />
+        ) : pin ? (
           <>
             <MapPin aria-hidden className="mr-1 inline size-4 text-primary" />
             {home ? (

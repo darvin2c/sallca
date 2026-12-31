@@ -8,6 +8,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto"
 import {
   conversation,
   conversationMessage,
+  conversationTopic,
   promotion,
   promotionAd,
   promotionItem,
@@ -25,6 +26,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose"
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { SOFI_ACTOR, withAgent } from "./agent.js"
 import { createApp } from "./app.js"
+import { addressText, addressWithLocation, locationForOrderIn } from "./chat-location.js"
 import { memoryBuckets } from "./files.js"
 import { defaultLinkAdapters } from "./payment-link.js"
 import type { ChatModel, ChatRequest, ToolCall } from "./sofi/model.js"
@@ -579,6 +581,375 @@ describe("el enlace lo abrió otra persona", () => {
   it("un texto que se registra no repite la clave del enlace", () => {
     const url = `https://calzadosrosa.gestoria24.com/zapatilla#${"k".repeat(43)}`
     expect(withoutPersonalLinks(`Invalid url: ${url}.`)).toBe("Invalid url: (tu enlace personal).")
+  })
+})
+
+/**
+ * Una sola dirección entre WhatsApp y la tienda en línea (ADR 0266): vale lo último que dio, el
+ * pedido lleva su punto y la tienda en línea nunca muestra dónde queda lo que mandó por WhatsApp.
+ */
+describe("una sola dirección", () => {
+  const SURCO = { latitude: -12.1308, longitude: -76.9925 }
+  const SURCO_2 = { latitude: -12.1351, longitude: -76.9902 }
+  const VILLA = { latitude: -12.2128, longitude: -76.9365 }
+  const linkOf = (p: { latitude: number; longitude: number }) =>
+    `https://www.google.com/maps?q=${p.latitude.toFixed(6)},${p.longitude.toFixed(6)}`
+  let zoned = ""
+
+  beforeAll(async () => {
+    zoned = (
+      await call("POST", `${base}/delivery-methods`, {
+        name: "Reparto por distrito",
+        type: "DeliveryModeOwnFleet",
+        cost: "by_zone",
+        zones: [
+          { name: "Media", priceCents: 1200, districts: ["150140"] },
+          { name: "Lejos", priceCents: 1500, districts: ["150142"] },
+        ],
+      })
+    ).json.method.id
+  })
+
+  const sendsLocation = async (phone: string, location: typeof SURCO) => {
+    steps.push("Gracias por tu ubicación.")
+    await says(phone, "", { type: "location", location })
+    steps.length = 0
+  }
+  /** Entra a la tienda desde su chat, con la zapatilla negra en el pedido. */
+  async function inShop(phone: string, before?: () => Promise<void>) {
+    const { url } = await asksForShoe(phone)
+    await before?.()
+    const web = await call("POST", `${shop}/carts`, { lines: [{ variantId: black, quantity: 1 }] })
+    const { session } = await opens(url, { id: web.json.cart.id, key: web.json.key })
+    const view = async () => (await call("GET", `${shop}/carts/chat`, undefined, session)).json.cart
+    const deliver = async (body: Json) =>
+      call(
+        "PUT",
+        `${shop}/carts/chat/delivery`,
+        {
+          version: (await view()).version,
+          deliveryMethodId: zoned,
+          address: "Av. Caminos del Inca 1250",
+          customerName: "Valeria Núñez",
+          customerPhone: phone,
+          ...body,
+        },
+        session,
+      )
+    const order = async () => {
+      const placed = await call(
+        "POST",
+        `${shop}/carts/chat/orders`,
+        { version: (await view()).version, paymentMethodId },
+        session,
+      )
+      expect(placed.status, JSON.stringify(placed.json)).toBe(201)
+      return orderRow(placed.json.cart.order.id)
+    }
+    return { session, view, deliver, order }
+  }
+  const orderRow = async (id: string) =>
+    (await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, id)))[0]!
+  const topicsOf = async (orderId: string) =>
+    db.ownerDb.select().from(conversationTopic).where(eq(conversationTopic.orderId, orderId))
+  const threadOf = async (conversationId: string) =>
+    (await call("GET", `${base}/conversations/${conversationId}`)).json.conversation as Json
+
+  it("la que mandó por WhatsApp sirve en la tienda: su distrito, su precio y, en el pedido, su punto", async () => {
+    const phone = "51900000071"
+    const { view, deliver, order, session } = await inShop(phone, () => sendsLocation(phone, SURCO))
+    const cart = await view()
+    expect(cart.chatPlace).toMatchObject({
+      district: { code: "150140", name: "Santiago de Surco" },
+      zones: { [zoned]: "Media" },
+      used: false,
+    })
+    // Su enlace lo podría abrir otra persona: ni el punto ni el enlace del mapa llegan a la página.
+    const hidden = /12\.13|76\.99|google\.com\/maps/
+    expect(JSON.stringify(cart)).not.toMatch(hidden)
+
+    // El distrito y la zona los pone el servidor aunque la página mande otros.
+    const saved = await deliver({ chatPlace: cart.chatPlace.id, district: "150142", zone: "Lejos" })
+    expect(saved.status, JSON.stringify(saved.json)).toBe(200)
+    expect(saved.json.cart).toMatchObject({
+      delivery: { district: "150140", zone: "Media", point: null },
+      quote: { deliveryCents: 1200 },
+      chatPlace: { used: true },
+      problem: null,
+    })
+    expect(JSON.stringify(saved.json)).not.toMatch(hidden)
+    // «Lo que hay ahí» tampoco la revela.
+    const start = await call("POST", `${shop}/carts/chat/places`, { start: null }, session)
+    expect(JSON.stringify(start.json)).not.toMatch(hidden)
+
+    const row = await order()
+    expect(row.address).toBe(`Av. Caminos del Inca 1250, Santiago de Surco · ${linkOf(SURCO)}`)
+    // La Bandeja dice en qué pedido quedó esa ubicación.
+    const chat = await threadOf(row.conversationId!)
+    const sentHere = (chat.messages as Json[]).find((m) => m.whatsapp?.kind === "location")!
+    expect(sentHere.orders).toEqual([row.id])
+  })
+
+  it("la Bandeja dice cuál ubicación se usará y cuál ya no", async () => {
+    const phone = "51900000079"
+    const { deliver } = await inShop(phone, () => sendsLocation(phone, SURCO))
+    const chat = await chatOf(phone)
+    const uses = async () =>
+      ((await threadOf(chat.id)).messages as Json[])
+        .filter((m) => m.whatsapp?.kind === "location")
+        .map((m) => m.locationUse)
+    expect(await uses()).toEqual([{ district: "Santiago de Surco" }])
+    await sendsLocation(phone, VILLA)
+    expect(await uses()).toEqual(["replaced", { district: "Villa El Salvador" }])
+    // En la tienda tocó «Cambiar» y escribió otra dirección, sin punto: Sofi no le suma la del chat.
+    const other = await deliver({ address: "Jr. Gamarra 650", district: "150140" })
+    expect(other.status, JSON.stringify(other.json)).toBe(200)
+    const link = await withAgent(db.appDb, SOFI_ACTOR, storeId, (tx) =>
+      locationForOrderIn(tx, storeId, chat.id, "Jr. Gamarra 650, Surco", new Date()),
+    )
+    expect(link).toBeNull()
+    // Tampoco si el pedido se anota con otra dirección: la ubicación del chat ya quedó atrás.
+    const reworded = await withAgent(db.appDb, SOFI_ACTOR, storeId, (tx) =>
+      locationForOrderIn(tx, storeId, chat.id, "Gamarra cuadra 6, La Victoria", new Date()),
+    )
+    expect(reworded).toBeNull()
+  })
+
+  it("si primero guardó su entrega en la tienda y después manda su ubicación, la tienda se la ofrece", async () => {
+    const phone = "51900000080"
+    const { view, deliver } = await inShop(phone)
+    expect((await deliver({ district: "150140" })).status).toBe(200)
+    await sendsLocation(phone, VILLA)
+    const now = await view()
+    expect(now).toMatchObject({
+      delivery: { address: "", district: null },
+      chatPlace: { another: true, used: false, zones: { [zoned]: "Lejos" } },
+    })
+    const saved = await deliver({ chatPlace: now.chatPlace.id, address: "Mz. B Lt. 12" })
+    expect(saved.json.cart).toMatchObject({ quote: { deliveryCents: 1500 }, problem: null })
+  })
+
+  it("si manda otra antes de pedir, vale la última: se pide otra vez la calle y sin eso no se pide", async () => {
+    const phone = "51900000072"
+    const { view, deliver, order, session } = await inShop(phone, () => sendsLocation(phone, SURCO))
+    const first = (await view()).chatPlace.id
+    expect((await deliver({ chatPlace: first })).status).toBe(200)
+    await sendsLocation(phone, VILLA)
+    const now = await view()
+    expect(now).toMatchObject({
+      delivery: { address: "", district: null, customerName: "Valeria Núñez" },
+      chatPlace: { another: true, used: false, zones: { [zoned]: "Lejos" } },
+      problem: "Mandaste otra ubicación por WhatsApp: escribe tu calle y número.",
+      quote: null,
+    })
+    const early = await call(
+      "POST",
+      `${shop}/carts/chat/orders`,
+      { version: now.version, paymentMethodId },
+      session,
+    )
+    expect(early.status).toBe(409)
+    // La que tenía a la vista antes ya no vale.
+    expect((await deliver({ chatPlace: first })).status).toBe(409)
+    const saved = await deliver({ chatPlace: now.chatPlace.id, address: "Mz. B Lt. 12" })
+    expect(saved.json.cart.quote.deliveryCents).toBe(1500)
+    expect((await order()).address).toBe(`Mz. B Lt. 12, Villa El Salvador · ${linkOf(VILLA)}`)
+  })
+
+  it("con el punto que marcó en la tienda, el distrito y el precio son los del punto", async () => {
+    const { deliver, order } = await inShop("51900000073")
+    const saved = await deliver({
+      point: [VILLA.longitude, VILLA.latitude],
+      district: "150140",
+      address: "Mz. B Lt. 12",
+    })
+    expect(saved.json.cart).toMatchObject({
+      delivery: { district: "150142", zone: "Lejos" },
+      quote: { deliveryCents: 1500 },
+    })
+    expect((await order()).address).toBe(`Mz. B Lt. 12, Villa El Salvador · ${linkOf(VILLA)}`)
+  })
+
+  it("donde la tienda no llega se dice, y sin punto se compra igual que siempre", async () => {
+    const { deliver, order } = await inShop("51900000074")
+    const far = await deliver({ point: [-77.0297, -12.1211] })
+    expect(far.status).toBe(400)
+    expect(far.json.error.message).toContain("Miraflores")
+    expect((await deliver({ district: "150140" })).status).toBe(200)
+    expect((await order()).address).toBe("Av. Caminos del Inca 1250, Santiago de Surco")
+  })
+
+  it("el punto de la tienda vale si el pedido lo anota Sofi con esa dirección", async () => {
+    const phone = "51900000075"
+    const { deliver } = await inShop(phone)
+    await deliver({ point: [SURCO.longitude, SURCO.latitude] })
+    const chat = await chatOf(phone)
+    const at = (address: string) =>
+      withAgent(db.appDb, SOFI_ACTOR, storeId, (tx) =>
+        locationForOrderIn(tx, storeId, chat.id, address, new Date()),
+      )
+    expect(await at("Av. Caminos del Inca 1250, Santiago de Surco")).toEqual({
+      messageId: null,
+      link: linkOf(SURCO),
+    })
+    expect((await at("Avenida Caminos del Inca 1250"))?.link).toBe(linkOf(SURCO))
+    expect(await at("Jr. Gamarra 650, La Victoria")).toBeNull()
+    expect(await at("Av. Caminos del Inca 12505")).toBeNull()
+    // Y si después manda otra por WhatsApp, vale esa y Sofi ya no lee la dirección vieja.
+    await sendsLocation(phone, VILLA)
+    expect((await at("Av. Caminos del Inca 1250"))?.link).toBe(linkOf(VILLA))
+    steps.push("¿Cuál es tu calle y número?")
+    await says(phone, "Mejor envíalo ahí")
+    expect(JSON.stringify(seen.at(-1)!.messages)).not.toContain("Caminos del Inca 1250")
+  })
+
+  it("con el pedido anotado: de la misma zona se cambia sola; de otra, decide quien atiende", async () => {
+    const phone = "51900000076"
+    const { view, deliver, order } = await inShop(phone, () => sendsLocation(phone, SURCO))
+    await deliver({ chatPlace: (await view()).chatPlace.id })
+    const { id, code } = await order()
+
+    await sendsLocation(phone, SURCO_2)
+    expect((await orderRow(id)).address).toBe(
+      `Av. Caminos del Inca 1250, Santiago de Surco · ${linkOf(SURCO_2)}`,
+    )
+    expect(await topicsOf(id)).toEqual([])
+
+    await sendsLocation(phone, VILLA)
+    expect((await orderRow(id)).address).toContain(linkOf(SURCO_2))
+    const text = `${code} va a Santiago de Surco y esta ubicación es de Villa El Salvador: el envío pasa de S/ 12 a S/ 15.`
+    const [topic, ...more] = await topicsOf(id)
+    expect(more).toEqual([])
+    expect(topic!.reason.replaceAll("\u00a0", " ")).toBe(`Cambio de dirección: ${text}`)
+    const detail = async () => (await call("GET", `${base}/orders/${id}`)).json.order as Json
+    expect((await detail()).addressChange).toMatchObject({
+      topicId: topic!.id,
+      link: linkOf(VILLA),
+    })
+    // Bajo cada ubicación: la primera la reemplazó la segunda; la que falta decidir no promete nada.
+    const chat = await chatOf(phone)
+    const strips = async () =>
+      ((await threadOf(chat.id)).messages as Json[])
+        .filter((m) => m.whatsapp?.kind === "location")
+        .map((m) => m.locationUse ?? m.orders?.[0])
+    expect(await strips()).toEqual(["replaced", id, undefined])
+    // Otra más de esa zona no suma otro aviso.
+    const last = { ...VILLA, latitude: -12.2131 }
+    await sendsLocation(phone, last)
+    expect(await topicsOf(id)).toHaveLength(1)
+
+    // Quien atiende cambia la dirección: el aviso se cierra solo.
+    const now = await detail()
+    const change = async (zone: string, address: string) => {
+      const changed = await call("POST", `${base}/orders/${id}/change`, {
+        lines: now.lines.map((l: Json) => ({
+          variantId: l.variantId,
+          quantity: l.quantity,
+          unitCents: null,
+          gift: false,
+        })),
+        deliveryMethodId: zoned,
+        zone,
+        address,
+        deliverOn: null,
+        notify: false,
+      })
+      expect(changed.status, JSON.stringify(changed.json)).toBe(200)
+    }
+    // Sumarle el departamento a la misma dirección no decide nada: el aviso sigue.
+    await change(
+      "Media",
+      `Av. Caminos del Inca 1250, Santiago de Surco, dpto 3 · ${linkOf(SURCO_2)}`,
+    )
+    expect((await topicsOf(id))[0]!.closedAt).toBeNull()
+    await change("Lejos", `Mz. B Lt. 12 · ${linkOf(last)}`)
+    expect((await topicsOf(id))[0]).toMatchObject({
+      closedBy: "u-rosa",
+      resolution: "Se cambió la dirección del pedido.",
+    })
+    expect((await detail()).addressChange).toBeNull()
+    expect(await strips()).toEqual(["replaced", "replaced", "replaced", id])
+  })
+
+  it("un punto que puso el equipo no se toca, y con el pedido en camino no hay nada que decidir", async () => {
+    const phone = "51900000077"
+    const { deliver, order } = await inShop(phone)
+    await deliver({ point: [SURCO.longitude, SURCO.latitude] })
+    const { id } = await order()
+    const team = `Av. Caminos del Inca 1250 · ${linkOf(SURCO_2)}`
+    await db.ownerDb.update(saleOrder).set({ address: team }).where(eq(saleOrder.id, id))
+    await sendsLocation(phone, VILLA)
+    expect((await orderRow(id)).address).toBe(team)
+    expect(await topicsOf(id)).toEqual([])
+
+    const other = "51900000078"
+    const hers = await inShop(other)
+    await hers.deliver({ point: [SURCO.longitude, SURCO.latitude] })
+    const placed = await hers.order()
+    await sendsLocation(other, VILLA)
+    const chat = await chatOf(other)
+    expect((await threadOf(chat.id)).topics).toHaveLength(1)
+    // La fila de la Bandeja cuenta lo mismo que muestra el chat.
+    const marks = async () =>
+      ((await call("GET", `${base}/inbox`)).json.chats.find((c: Json) => c.id === chat.id) as Json)
+        .marks
+    const waiting = await marks()
+    await db.ownerDb
+      .update(saleOrder)
+      .set({ state: "on_the_way" })
+      .where(eq(saleOrder.id, placed.id))
+    expect((await threadOf(chat.id)).topics).toHaveLength(0)
+    expect(await marks()).toBe(waiting - 1)
+  })
+
+  it("quien atiende deja la dirección como está: el pedido no cambia y la ubicación dice que no se usó", async () => {
+    const phone = "51900000081"
+    const { view, deliver, order } = await inShop(phone, () => sendsLocation(phone, SURCO))
+    await deliver({ chatPlace: (await view()).chatPlace.id })
+    const { id, address } = await order()
+    await sendsLocation(phone, VILLA)
+    const [topic] = await topicsOf(id)
+    const kept = await call("POST", `${base}/topics/${topic!.id}/close`, {
+      resolution: "Se dejó la dirección como estaba.",
+    })
+    expect(kept.status, JSON.stringify(kept.json)).toBe(200)
+    expect((await orderRow(id)).address).toBe(address)
+    const chat = await chatOf(phone)
+    const strips = ((await threadOf(chat.id)).messages as Json[])
+      .filter((m) => m.whatsapp?.kind === "location")
+      .map((m) => m.locationUse ?? m.orders?.[0])
+    expect(strips).toEqual([id, "declined"])
+  })
+
+  it("al anotarlo desde el chat vale la dirección que quedó en «Vender», aunque no lleve punto", async () => {
+    const phone = "51900000082"
+    steps.push("¡Hola!")
+    await says(phone, "Hola")
+    await sendsLocation(phone, SURCO)
+    const chat = await chatOf(phone)
+    const taken = async (more: Json) => {
+      const made = await call("POST", `${base}/orders`, {
+        customerName: "Valeria Núñez",
+        channel: "whatsapp",
+        address: "Jr. Gamarra 650, La Victoria",
+        deliveryMethodId: zoned,
+        zone: "Media",
+        paymentMethodId,
+        lines: [{ variantId: black, quantity: 1 }],
+        conversationId: chat.id,
+        ...more,
+      })
+      expect(made.status, JSON.stringify(made.json)).toBe(201)
+      return (await orderRow(made.json.order.id)).address
+    }
+    expect(await taken({ locationShown: true })).toBe("Jr. Gamarra 650, La Victoria")
+  })
+
+  it("una dirección larga se corta antes que el punto: la base guarda hasta 300", () => {
+    const full = addressWithLocation("Av. ".padEnd(300, "x"), linkOf(SURCO))!
+    expect(full).toHaveLength(300)
+    expect(full.endsWith(` · ${linkOf(SURCO)}`)).toBe(true)
+    expect(addressText(full)).not.toContain("http")
   })
 })
 

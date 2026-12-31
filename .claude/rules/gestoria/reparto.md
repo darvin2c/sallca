@@ -32,7 +32,8 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - Es la app del repartidor y es nativa de Android: `apps/reparto-android`
   (Flutter; lo del sistema, en Kotlin por el canal `phone.dart`), sin WebView ni pantallas web. Una
   sola app para todas sus tiendas. Usa la misma API (`/api/courier/*`). No puede importar los tipos
-  de `courier-view.ts`: al cambiarlos se rehace el ejemplo común (`courier-contract.test.ts` dice
+  de `courier-view.ts` (y un campo que ya leen los teléfonos instalados no cambia de sentido: se suma
+  otro, como `place` junto a `address`): al cambiarlos se rehace el ejemplo común (`courier-contract.test.ts` dice
   cómo) y se ajusta `models.dart`. Corre fuera de pnpm: `flutter analyze` y `flutter test`.
 - La descarga es `gestoria24.com/android` (`apps/web`), pública y sin cuenta: ofrece el archivo solo
   si el servidor encuentra en el bucket el manifiesto y su APK (`android-release.ts`). El CI no

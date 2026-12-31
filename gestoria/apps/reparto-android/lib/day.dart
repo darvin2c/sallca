@@ -267,9 +267,10 @@ enum StopAction { deliver, pickup, agency }
   );
 }
 
-/// El mapa de la dirección (Google Maps). Solo la dirección.
+/// Lo que abre «Mapa»: su punto exacto o la dirección con su ciudad, como lo manda la tienda. Un día
+/// guardado por una versión anterior no lo trae: se busca la dirección.
 String mapUrl(Order order) =>
-    'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(order.address)}';
+    order.mapUrl ?? 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(order.address)}';
 
 /// El celular para llamar: solo los dígitos y su «+».
 String telUrl(String phone) => 'tel:${phone.replaceAll(RegExp(r'[^\d+]'), '')}';

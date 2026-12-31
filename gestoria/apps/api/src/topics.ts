@@ -6,13 +6,14 @@ import {
   saleOrder,
   saleOrderLine,
 } from "@gestoria/db"
-import { NOT_KNOWN_PREFIX } from "./sofi/knowledge.js"
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "./account.js"
 import { agentName } from "./agent.js"
+import { ADDRESS_CHANGE, topicStillMatters } from "./chat-location.js"
 import { firstPhotosIn, logEvent, namesOf, pad } from "./orders.js"
 import { can, type StoreSeat } from "./permissions.js"
+import { NOT_KNOWN_PREFIX } from "./sofi/knowledge.js"
 import { inStore, StoreError } from "./stores.js"
 
 /**
@@ -149,6 +150,8 @@ export interface TopicToDo {
   conversationId: string
   /** «Sofi no lo sabe: …»: una pregunta que se responde (y se le enseña), no un reclamo. */
   question: boolean
+  /** Mandó una ubicación de otra zona: se decide en «Cambiar el pedido». */
+  address: boolean
   number: string | null
   customer: string | null
   reason: string
@@ -183,6 +186,7 @@ export async function topicsToDoIn(
       and(
         eq(conversationTopic.storeId, storeId),
         isNull(conversationTopic.closedAt),
+        topicStillMatters(),
         orderId ? eq(conversationTopic.orderId, orderId) : undefined,
       ),
     )
@@ -209,6 +213,7 @@ export async function topicsToDoIn(
       orderId: r.orderId,
       conversationId: r.conversationId,
       question: r.reason.startsWith(NOT_KNOWN_PREFIX),
+      address: r.reason.startsWith(ADDRESS_CHANGE),
       number: r.number,
       customer: r.orderCustomer ?? r.chatCustomer ?? null,
       reason: r.reason,

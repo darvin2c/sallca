@@ -146,10 +146,12 @@ describe("cada motor en su pedazo", () => {
       "courier-maplibre.ts",
       "delivery-maplibre.ts",
       "maplibre.ts",
+      "pin-maplibre.ts",
     ])
     expect(importers(/^\..*\/(courier-maplibre|delivery-maplibre|maplibre)$/)).toEqual([
       "courier-maplibre.ts",
       "delivery-maplibre.ts",
+      "pin-maplibre.ts",
     ])
   })
 

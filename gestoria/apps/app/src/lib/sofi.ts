@@ -202,6 +202,8 @@ export interface ConversationMessage {
    * su carrito de WhatsApp o donde quedó su ubicación. Debajo del mensaje, «Ver pedido».
    */
   orders?: string[]
+  /** De una ubicación: va al próximo pedido (con su distrito), mandó otra después o no se usó. */
+  locationUse?: "replaced" | "declined" | { district: string | null }
   /** Su carrito de WhatsApp se puede anotar como pedido desde aquí (lo decide el servidor). */
   canAnnotateCart?: true
   /**

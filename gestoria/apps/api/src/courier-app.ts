@@ -28,6 +28,7 @@ import { paymentOwnerOf } from "./attachments.js"
 import { balancesIn } from "./balance.js"
 import { CASH } from "./cash.js"
 import { imageType } from "./catalog.js"
+import { addressText } from "./chat-location.js"
 import type {
   CourierCash,
   CourierCashToday,
@@ -44,9 +45,12 @@ import type {
 } from "./courier-view.js"
 import { PICKUP_CONDITIONS } from "./courier-view.js"
 import { slotWords } from "./delivery.js"
+import { districtFromWords, plain } from "./districts.js"
 import type { Storage } from "./files.js"
+import { cityArea, type LngLat, provinceAt } from "./geo/geo.js"
 import { COPY_TYPE } from "./images.js"
 import { courierPhotoFolder, orderPhotoFolder, photoFile } from "./keys.js"
+import { googleMapsLink, isShortLink, mapsSearch, pointInText } from "./maps-link.js"
 import { copyKey, MediaOff, storePhoto } from "./media.js"
 import { changeOf, doorCentsOf } from "./on-delivery.js"
 import { backSql, stepSql } from "./order-steps.js"
@@ -739,6 +743,34 @@ function doorKindOf(method: {
   return null
 }
 
+/**
+ * A dónde va el repartidor: la dirección sin el enlace y lo que abre «Mapa». Con su punto, el punto;
+ * sin él, lo escrito con su distrito (si la zona lleva su nombre) y su ciudad, para que Google no lo
+ * busque en otra.
+ */
+export function destinationOf(
+  address: string,
+  zone: string | null,
+  shop: LngLat | null,
+): { place: string; mapUrl: string | null } {
+  const text = addressText(address)
+  const point = pointInText(address)
+  const short = address.match(/https:\/\/\S+/)?.[0]
+  const link = point ? googleMapsLink(point) : short && isShortLink(short) ? short : null
+  if (link) return { place: text || "Ubicación en el mapa", mapUrl: link }
+  if (!text) return { place: "", mapUrl: null }
+  const words = [text]
+  const add = (name: string | undefined) => {
+    if (name && !plain(words.join(" ")).includes(plain(name))) words.push(name)
+  }
+  if (shop) {
+    const district = zone ? districtFromWords(zone, cityArea(shop)) : null
+    if (district && plain(district.name) === plain(zone!)) add(district.name)
+    add(provinceAt(shop)?.name)
+  }
+  return { place: text, mapUrl: mapsSearch(words.join(", ")) }
+}
+
 /** Los pedidos que lleva o ya llevó; lo que todavía espera su pago (o se anuló) no sale. */
 const SHOWN: readonly string[] = ["to_ship", "on_the_way", "delivered"]
 
@@ -756,6 +788,11 @@ export async function courierDayIn(
   const storeId = courierStore.storeId
   const { timeZone, today } = await storeClockIn(tx, storeId, now)
   const tomorrow = addDays(today, 1)
+  const [from] = await tx
+    .select({ lat: store.shipFromLat, lng: store.shipFromLng })
+    .from(store)
+    .where(eq(store.id, storeId))
+  const shop: LngLat | null = from?.lat != null && from.lng != null ? [from.lng, from.lat] : null
   const rows = await tx
     .select({
       id: saleOrder.id,
@@ -994,6 +1031,7 @@ export async function courierDayIn(
       customerName: row.customerName,
       phone: row.phone,
       address: row.address,
+      ...destinationOf(row.address, row.zone, shop),
       zone: row.zone,
       notes: row.notes,
       trip: row.type === "ParcelService" ? "agency" : "route",

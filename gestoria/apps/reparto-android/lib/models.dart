@@ -112,7 +112,10 @@ class Order {
   String get number => _j['number'] as String;
   String get customerName => _j['customerName'] as String;
   String? get phone => _j['phone'] as String?;
-  String get address => _j['address'] as String? ?? '';
+
+  /// La dirección como se lee. Un día guardado por una versión anterior solo trae `address`.
+  String get address => (_j['place'] ?? _j['address']) as String? ?? '';
+  String? get mapUrl => _j['mapUrl'] as String?;
   String? get zone => _j['zone'] as String?;
   String get notes => _j['notes'] as String? ?? '';
   bool get byAgency => _j['trip'] == 'agency';

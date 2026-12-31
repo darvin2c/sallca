@@ -42,6 +42,16 @@ export interface CartDelivery {
   notes: string
   deliverOn?: string | null
   slot?: CartSlot | null
+  /** El punto de su puerta (longitud, latitud). */
+  point?: [number, number] | null
+  /** Va a la ubicación que mandó por WhatsApp: el `id` de `Cart.chatPlace`. */
+  chatPlace?: string | null
+}
+
+/** Dónde queda un lugar: su distrito y, por forma de entrega, su zona (null: no llega). */
+export interface PlaceSaid {
+  district: { code: string; name: string } | null
+  zones: Record<string, string | null>
 }
 
 export type OrderState =
@@ -125,6 +135,8 @@ export interface Cart {
   lines: CartLineView[]
   subtotalCents?: number | null
   delivery: CartDelivery | null
+  /** La última ubicación que mandó por WhatsApp: su distrito y su zona, nunca su punto. */
+  chatPlace?: (PlaceSaid & { id: string; used: boolean; another: boolean }) | null
   quote: {
     subtotalCents: number
     deliveryCents: number
@@ -362,6 +374,26 @@ export function freeNoteOf(
     return free ? { kind: "missing", ...free } : null
   }
   return storeFromCents ? { kind: "from", fromCents: storeFromCents } : null
+}
+
+/**
+ * El distrito o la zona que dice un lugar para esa forma de entrega. Vacío: el lugar no la decide y
+ * se elige en la lista. Donde no llega, ninguna.
+ */
+export function choiceAt(
+  place: PlaceSaid,
+  method: Pick<DeliveryOption, "id" | "zoneBy">,
+): { district?: string | null; zone?: string | null } {
+  const zone = place.zones[method.id]
+  if (zone === undefined || !method.zoneBy) return {}
+  if (zone === null) return { district: null, zone: null }
+  return method.zoneBy === "zone" ? { zone } : { district: place.district?.code ?? null }
+}
+
+/** La zona de la tienda donde cae un lugar; null si no llega y nada si el lugar no la decide. */
+export function zoneAt(place: PlaceSaid, method: Pick<DeliveryOption, "id" | "zones">) {
+  const name = place.zones[method.id]
+  return name ? method.zones.find((z) => z.name === name) : name === null ? null : undefined
 }
 
 /** «Gratis», «S/ 10» o «S/ 10 · aquí no hay envío gratis»: lo que pagaría en esa zona. */

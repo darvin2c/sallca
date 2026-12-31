@@ -1,3 +1,4 @@
+import { noNumber, type Pin, pinAt, safePoint, tellsPlace } from "@gestoria/app/address/pin"
 import { money } from "@gestoria/app/money"
 import { clockText, type FlashView, useFlashLeft } from "@gestoria/app/storefront/flash"
 import { coverPhoto, type Showcase, storeFreeFrom } from "@gestoria/app/storefront/lib"
@@ -23,6 +24,7 @@ import {
   cartAmounts,
   centsOf,
   changeVariant,
+  choiceAt,
   countOf,
   type DeliveryOption,
   dayFor,
@@ -39,6 +41,7 @@ import {
   setQuantity,
   together,
   UNPAID_WORDS,
+  zoneAt,
 } from "../../lib/cart"
 import {
   type AddDetail,
@@ -50,6 +53,7 @@ import {
 } from "../../lib/events"
 import { type InvoiceDraft, readInvoiceDraft, writeInvoiceDraft } from "../../lib/invoice"
 import { openWhatsApp, whatsappMessage } from "../useStorefront"
+import { CartAddress } from "./CartAddress"
 import { ChangeItemSheet, InvoiceSheet } from "./CartSheets"
 import {
   arrivalWords,
@@ -169,7 +173,14 @@ function useProducts(ids: string[]) {
   return pages
 }
 
-const EMPTY_DELIVERY: CartDelivery = {
+/** Lo que se está escribiendo: la entrega, con el pin de su dirección. */
+interface DeliveryForm extends CartDelivery {
+  pin: Pin | null
+  /** La ubicación que mandó por WhatsApp y si la entrega va ahí (por omisión, sí). */
+  sent: { id: string; use: boolean } | null
+}
+
+const EMPTY_DELIVERY: DeliveryForm = {
   deliveryMethodId: "",
   zone: null,
   district: null,
@@ -183,20 +194,29 @@ const EMPTY_DELIVERY: CartDelivery = {
   notes: "",
   deliverOn: null,
   slot: null,
+  pin: null,
+  sent: null,
 }
+
+/** La entrega guardada, otra vez en el formulario. */
+const formOf = (saved: CartDelivery): DeliveryForm => ({
+  ...EMPTY_DELIVERY,
+  ...saved,
+  pin: saved.point ? pinAt(saved.point, saved.address) : null,
+})
 
 const draftKey = (link: string) => `gestoria-cart-draft:${link}`
 
-function readDraft(link: string): CartDelivery | null {
+function readDraft(link: string): DeliveryForm | null {
   try {
     const saved = sessionStorage.getItem(draftKey(link))
-    return saved ? { ...EMPTY_DELIVERY, ...(JSON.parse(saved) as Partial<CartDelivery>) } : null
+    return saved ? { ...EMPTY_DELIVERY, ...(JSON.parse(saved) as Partial<DeliveryForm>) } : null
   } catch {
     return null
   }
 }
 
-function keepDraft(link: string, draft: CartDelivery | null) {
+function keepDraft(link: string, draft: DeliveryForm | null) {
   try {
     if (draft) sessionStorage.setItem(draftKey(link), JSON.stringify(draft))
     else sessionStorage.removeItem(draftKey(link))
@@ -206,8 +226,9 @@ function keepDraft(link: string, draft: CartDelivery | null) {
 }
 
 /** Sin otra persona, recoge en la agencia quien compra. */
-function payloadOf(form: CartDelivery, method: DeliveryOption): CartDelivery {
+function payloadOf(form: DeliveryForm, method: DeliveryOption): CartDelivery {
   const parcel = method.type === "ParcelService"
+  const toDoor = method.type === "DeliveryModeOwnFleet"
   const home = !parcel && method.type !== "OnSitePickup"
   const only = (on: boolean, value: string) => (on ? value.trim() : "")
   return {
@@ -224,6 +245,8 @@ function payloadOf(form: CartDelivery, method: DeliveryOption): CartDelivery {
     notes: form.notes.trim(),
     deliverOn: parcel ? null : (form.deliverOn ?? null),
     slot: parcel ? null : (form.slot ?? null),
+    point: toDoor && !form.sent?.use ? safePoint(form.pin) : null,
+    chatPlace: toDoor && form.sent?.use ? form.sent.id : null,
   }
 }
 
@@ -274,7 +297,7 @@ const stepOf = (field: MissingFieldKey): Step =>
 
 /** Lo primero que falta, en el orden en que se pregunta. */
 function firstMissingField(
-  form: CartDelivery,
+  form: DeliveryForm,
   method: DeliveryOption | undefined,
   otherPickup: boolean,
 ): MissingFieldKey | null {
@@ -285,7 +308,11 @@ function firstMissingField(
   if (parcel) {
     if (!form.destination.trim()) return "destination"
     if (!form.agency.trim()) return "agency"
-  } else if (method.type !== "OnSitePickup" && form.address.trim().length < 5) return "address"
+  } else if (
+    method.type !== "OnSitePickup" &&
+    (form.address.trim().length < 5 || noNumber(form.pin, form.address))
+  )
+    return "address"
   if (form.customerName.trim().length < 2) return "customerName"
   if (form.customerPhone.replace(/\D/g, "").length < 6) return "customerPhone"
   if (parcel) {
@@ -350,7 +377,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   const returnTo = useRef<{ scroll: number; element: HTMLElement | null } | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const [localDone, setLocalDone] = useState<{ code: string; path?: string } | null>(null)
-  const [form, setForm] = useState<CartDelivery>(EMPTY_DELIVERY)
+  const [form, setForm] = useState<DeliveryForm>(EMPTY_DELIVERY)
   const [previewQuote, setPreviewQuote] = useState<CartPreviewQuote | null>(null)
 
   const { add, clearProblem, quoteDelivery, refresh } = cart
@@ -467,20 +494,40 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   const deliveryOptionsKey = options
     ? `${options.deliveries.map((d) => d.id).join(",")}|${options.days?.map((d) => d.date).join(",") ?? ""}`
     : ""
+  const chatPlace = data?.chatPlace ?? null
   // biome-ignore lint/correctness/useExhaustiveDependencies: sincroniza solo al cambiar la entrega guardada o las opciones disponibles
   useEffect(() => {
-    if (!options || editingDelivery) return
+    if (!options || (editingDelivery && form.sent?.id === chatPlace?.id)) return
     const orderable = options.deliveries.filter((d) => d.orderable)
     const saved = data?.delivery
     const draft = readDraft(link)
     // Llegó desde su WhatsApp: su nombre y su número ya se saben; los puede cambiar.
-    const base = draft ??
-      saved ?? {
-        ...EMPTY_DELIVERY,
-        customerName: person?.name ?? "",
-        customerPhone: localPhone(person?.phone),
+    const kept: DeliveryForm =
+      draft ??
+      (saved
+        ? formOf(saved)
+        : {
+            ...EMPTY_DELIVERY,
+            customerName: person?.name ?? "",
+            customerPhone: localPhone(person?.phone),
+          })
+    const chosenMethod = orderable.find((d) => d.id === kept.deliveryMethodId) ?? orderable[0]
+    // Vale lo último que dio: si mandó otra ubicación, lo escrito era de la anterior.
+    const base: DeliveryForm = { ...kept, sent: null }
+    if (chatPlace) {
+      const toDoor = (id?: string) =>
+        orderable.find((d) => d.id === id)?.type === "DeliveryModeOwnFleet"
+      const said = draft?.sent?.id === chatPlace.id ? draft.sent.use : null
+      // Guardada para recoger o por agencia, no dice nada de su puerta: si cambia a reparto, vale esta.
+      const wrote = toDoor(saved?.deliveryMethodId) && !draft
+      const use = said ?? (!wrote || chatPlace.used || chatPlace.another)
+      base.sent = { id: chatPlace.id, use }
+      if (use) base.pin = null
+      if (use && chosenMethod && toDoor(chosenMethod.id)) {
+        if (said === null && (draft?.sent || draft?.pin)) base.address = ""
+        Object.assign(base, choiceAt(chatPlace, chosenMethod))
       }
-    const chosenMethod = orderable.find((d) => d.id === base.deliveryMethodId) ?? orderable[0]
+    }
     // El distrito o la zona los elige ella: sin elegir, no se cotiza ni se promete un envío.
     // Un borrador con un lugar que la tienda ya no tiene se vuelve a elegir.
     const defaultDistrict =
@@ -534,7 +581,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       deliverOn: defaultDay,
       slot: defaultSlot,
     })
-  }, [link, deliveryKey, deliveryOptionsKey, personKey])
+  }, [link, deliveryKey, deliveryOptionsKey, personKey, chatPlace?.id])
 
   // Pedir al servidor (`POST /api/cart/quote`) la cotización cuando cambia método, distrito o zona antes de guardar la entrega.
   const orderableDeliveries = options?.deliveries.filter((d) => d.orderable) ?? []
@@ -787,9 +834,12 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     }
   }, [review, paymentOpen, finishing, hasItems])
 
+  /** Mandó otra ubicación por WhatsApp después de guardar su entrega: falta su calle. */
+  const sentAnother = Boolean(data?.delivery && chatPlace?.another)
   // Al cerrar una hoja, el aviso del servidor puede quedar varias pantallas más arriba.
   const problem =
-    cart.problem?.message ?? (data?.delivery && !editingDelivery ? data.problem : null)
+    cart.problem?.message ??
+    (data?.delivery && (!editingDelivery || sentAnother) ? data.problem : null)
   const showProblem = !cancelOpen && !changingLine && !missingField
   useEffect(() => {
     if (open && showProblem && (notice || problem))
@@ -801,19 +851,23 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   const deliveryKept = Boolean(data?.delivery && !editingDelivery)
   const single = orderableDeliveries.length === 1
   const first: Step = single ? "address" : "shipping"
-  const wanted: Step = step ?? (deliveryKept ? "pay" : first)
+  const wanted: Step = step ?? (sentAnother ? "address" : deliveryKept ? "pay" : first)
   // Volver atrás hasta el pago deja la entrega como estaba guardada.
-  const stage: Step = wanted === "pay" && !data?.delivery ? first : wanted
+  const stage: Step =
+    wanted !== "pay" ? wanted : !data?.delivery ? first : sentAnother ? "address" : "pay"
   const restoring = open && stage === "pay" && editingDelivery && Boolean(data?.quote)
   useEffect(() => {
     if (!restoring || !data?.delivery) return
     keepDraft(link, null)
     setEditingDelivery(false)
-    setForm({ ...EMPTY_DELIVERY, ...data.delivery })
+    setForm({
+      ...formOf(data.delivery),
+      sent: chatPlace && { id: chatPlace.id, use: chatPlace.used },
+    })
     setOtherPickup(
       Boolean(data.delivery.pickupName && data.delivery.pickupName !== data.delivery.customerName),
     )
-  }, [restoring, data?.delivery, link])
+  }, [restoring, data?.delivery, link, chatPlace])
   useEffect(() => {
     if (!open || stage !== "pay" || !deliverySaved || review || changingLine || finishing) return
     if (cart.view && !cart.view.cart.order) setReview({ view: cart.view })
@@ -863,12 +917,14 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     pending?.customerName ||
     (form.customerName.trim() ? form.customerName.trim().split(/\s+/)[0] : "")
 
+  const placeGiven = form.sent?.use ? chatPlace : tellsPlace(form.pin) ? form.pin : null
+
   const busy = cart.busy !== null || finishing
   const days = daysOf(method, options)
   const slots = options?.slots ?? []
 
-  const updateForm = (patch: Partial<CartDelivery>) => {
-    const next: CartDelivery = {
+  const updateForm = (patch: Partial<DeliveryForm>) => {
+    const next: DeliveryForm = {
       ...form,
       deliveryMethodId: method?.id ?? form.deliveryMethodId,
       ...patch,
@@ -924,7 +980,16 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   }
 
   const fieldError = (key: MissingFieldKey) =>
-    missingField === key ? cart.problem?.fields[key] || FIELD_HINT[key] : undefined
+    missingField !== key
+      ? undefined
+      : cart.problem?.fields[key] ||
+        (key === "address" && noNumber(form.pin, form.address)
+          ? "Falta el número de tu puerta. Si no tiene, escribe «s/n»."
+          : FIELD_HINT[key])
+
+  /** Elige otro distrito o zona a mano: el punto era de otro lugar. */
+  const placeByHand = (patch: Pick<Partial<DeliveryForm>, "district" | "zone">) =>
+    updateForm({ ...patch, pin: null, sent: form.sent && { ...form.sent, use: false } })
 
   /** Un dato de la entrega: se escribe una vez y vale para WhatsApp y para la tienda. */
   const field = (
@@ -1433,6 +1498,8 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                     agency: d.agencies.length === 1 ? d.agencies[0]! : "",
                     district: null,
                     zone: null,
+                    // El lugar que ya dio dice la zona de esta otra forma de entrega.
+                    ...(placeGiven ? choiceAt(placeGiven, d) : {}),
                     deliverOn: dayFor(d, options, form.deliverOn),
                   })
                 goStep("address")
@@ -1486,7 +1553,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
               note={form.district && fee ? `Envío ${fee}` : undefined}
               error={fieldError("district")}
               value={form.district}
-              onChange={(district) => updateForm({ district })}
+              onChange={(district) => placeByHand({ district })}
               options={districts.map((d) => ({
                 value: d.code,
                 name: d.name,
@@ -1502,7 +1569,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
               note={form.zone && fee ? `Envío ${fee}` : undefined}
               error={fieldError("zone")}
               value={form.zone}
-              onChange={(zone) => updateForm({ zone })}
+              onChange={(zone) => placeByHand({ zone })}
               options={method.zones.map((z) => ({
                 value: z.name,
                 name: z.name,
@@ -1556,7 +1623,27 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                 </p>
               ) : null}
             </>
-          ) : pickup ? null : (
+          ) : pickup ? null : method?.type === "DeliveryModeOwnFleet" ? (
+            <CartAddress
+              method={method}
+              address={form.address}
+              pin={form.pin}
+              district={form.district}
+              sent={form.sent?.use ? chatPlace : null}
+              error={fieldError("address")}
+              priceOf={(place) => {
+                const zone = zoneAt(place, method)
+                return zone === null ? "No llegamos" : zone ? placePriceText(zone, m) : null
+              }}
+              onChange={(patch) => updateForm(patch)}
+              onOther={() =>
+                updateForm({
+                  sent: form.sent && { ...form.sent, use: false },
+                  ...(method.zoneBy ? { district: null, zone: null } : {}),
+                })
+              }
+            />
+          ) : (
             field("address", "Dirección", form.address, (address) => updateForm({ address }), {
               autoComplete: "street-address",
               maxLength: 240,

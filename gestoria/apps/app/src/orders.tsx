@@ -815,7 +815,7 @@ function TopicCard({
 }) {
   const { store } = useStoreContext()
   // Lo que Sofi no supo es una pregunta para responder en su chat, no un reclamo.
-  const kind = item.question ? "Pregunta" : "Reclamo"
+  const kind = item.question ? "Pregunta" : item.address ? "Dirección" : "Reclamo"
   const title = item.customer ?? kind
   return (
     <TaskCard
@@ -823,7 +823,12 @@ function TopicCard({
       reference={item.number ?? undefined}
       media={<Photo storeId={store.id} photoId={item.photoId} alt="" className="size-12" />}
       status={<Badge variant="warning">{kind}</Badge>}
-      details={[item.question ? item.reason.replace(/^Sofi no lo sabe:\s*/, "") : item.reason]}
+      // Lo de una dirección ya va entero en lo que toca: no se repite.
+      details={
+        item.address
+          ? []
+          : [item.question ? item.reason.replace(/^Sofi no lo sabe:\s*/, "") : item.reason]
+      }
       task={task.text}
       actionLabel={task.button}
       label={`${kind} de ${title}${item.number ? `, ${isServices(store) ? "venta" : "pedido"} ${item.number}` : ""}`}
@@ -861,6 +866,8 @@ export interface OrderDraft {
    * comprueba y lo deja en la historia del pedido; las líneas traen lo que pidió (`text`).
    */
   cartMessageId?: string
+  /** El enlace de la ubicación del chat que irá en este pedido (`locationUse`). */
+  location?: string
 }
 
 /** La clienta elegida: el pedido usa su ficha. «Cambiar» vuelve a buscarla o a escribirla. */

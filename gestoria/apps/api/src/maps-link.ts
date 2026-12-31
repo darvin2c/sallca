@@ -115,6 +115,10 @@ export async function pointFromLink(
   return { ok: false, reason: current ? "no_point" : "unreachable" }
 }
 
+/** Buscar una dirección escrita en Google Maps: solo un enlace, sin su API. */
+export const mapsSearch = (words: string) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(words)}`
+
 /** «Abrir en Google Maps»: solo un enlace, sin su API. */
 export function googleMapsLink([lng, lat]: LngLat): string {
   return `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(5)},${lng.toFixed(5)}`

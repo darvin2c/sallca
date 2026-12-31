@@ -29,7 +29,8 @@ export function policyDescription(
   const title = kind === "returns" ? "Cambios y devoluciones" : "Garantía"
   const line =
     returns?.headline ??
-    returns?.lines.find((l) => (kind === "warranty" ? l.key === "fault" : l.key !== "fault"))?.text ??
+    returns?.lines.find((l) => (kind === "warranty" ? l.key === "fault" : l.key !== "fault"))
+      ?.text ??
     ""
   return summary(`${title} en ${name}. ${line.replaceAll("**", "")}`)
 }

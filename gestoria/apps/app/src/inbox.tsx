@@ -86,6 +86,7 @@ import { fillHeight } from "./lib/fill-height"
 import { taskOf } from "./lib/my-turn"
 import { STEP, stepLabel } from "./lib/order-steps"
 import { dayName, storeToday } from "./lib/orders"
+import { addressChange } from "./lib/return-cases"
 import type { ConversationView } from "./lib/sofi"
 import { money } from "./lib/store"
 import { useOrderDrawer, useOrderDrawerInPage } from "./order/drawer"
@@ -529,19 +530,30 @@ function Inbox() {
             ? { onAnswer: () => replyTo(topic.messageId!) }
             : {}),
         }
-      : // Un reclamo: el mismo botón de su «Te toca», que abre su ventana (ahí se resuelve y se
-        // cierra). Para escribirle, la caja está debajo.
-        {
-          active: false,
-          openLabel: actionName("topic"),
-          onOpen: () => orderDrawer.openTopic(topic.id, topic.orderId),
-        }),
+      : addressChange(topic.reason) && topic.orderId
+        ? // Mandó una ubicación de otra zona: se decide en «Cambiar el pedido», como en «Te toca».
+          {
+            active: false,
+            openLabel: actionName("change"),
+            onOpen: () => orderDrawer.open(topic.orderId!, "change"),
+          }
+        : // Un reclamo: el mismo botón de su «Te toca», que abre su ventana (ahí se resuelve y se
+          // cierra). Para escribirle, la caja está debajo.
+          {
+            active: false,
+            openLabel: actionName("topic"),
+            onOpen: () => orderDrawer.openTopic(topic.id, topic.orderId),
+          }),
     text: (
       <>
         <b className="font-semibold">
-          {topic.reason.startsWith(NOT_KNOWN) ? "Pregunta para ti." : "Reclamo."}
+          {topic.reason.startsWith(NOT_KNOWN)
+            ? "Pregunta para ti."
+            : addressChange(topic.reason)
+              ? "Cambio de dirección."
+              : "Reclamo."}
         </b>{" "}
-        {sentence(topic.reason.replace(/^Sofi no lo sabe:\s*/, ""))}{" "}
+        {sentence(addressChange(topic.reason) ?? topic.reason.replace(/^Sofi no lo sabe:\s*/, ""))}{" "}
         {chat?.handler === "sofi" ? "Sofi sigue con lo demás." : "Este chat lo atiende el equipo."}
       </>
     ),
@@ -606,7 +618,9 @@ function Inbox() {
     ? (request: { draft: OrderDraft; onCreated: (orderId: string) => void }) => {
         setAnnotating(null)
         setSheet(false)
-        setOrdering({ ...request, threadId: chat.id })
+        const sent = messages.findLast((m) => typeof m.locationUse === "object")?.whatsapp
+        const location = sent?.kind === "location" ? sent.mapUrl : undefined
+        setOrdering({ ...request, draft: { ...request.draft, location }, threadId: chat.id })
       }
     : null
   // El «+» de la caja (lienzo de la Bandeja): lo que antes eran atajos sueltos, en un solo lugar.

@@ -44,6 +44,10 @@ void main() {
       [street.zone, street.slot, street.notes, street.link],
       ['Santa Anita', '2 a 6 p. m.', 'Puerta verde', 'https://pago.test/1'],
     );
+    expect(
+      [street.address, mapUrl(street)],
+      ['Av. Los Ruiseñores 312', 'https://www.google.com/maps/search/?api=1&query=-12.04310,-76.97120'],
+    );
     expect([street.missed?.reason, street.missed?.back, street.failedTripCents], ['No estaba', false, 800]);
     expect([street.pendingCents, street.confirmedCents, street.waitingStore], [0, 0, false]);
     final line = street.lines.single;

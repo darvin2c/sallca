@@ -16,13 +16,16 @@ import {
 } from "@gestoria/db"
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 import { z } from "zod"
+import type { AddressFinder } from "./address-finder.js"
 import { actingAs, SOFI_ACTOR, STOREFRONT_ACTOR, withAgent } from "./agent.js"
 import { balanceIn } from "./balance.js"
+import { earlierLocationIn, type OrderLocation, sentLater } from "./chat-location.js"
 import { holidaysIn, openDaysOf, opensOn } from "./courier-availability.js"
 import { checkSlotIn, slotInput, storeSlotsIn } from "./couriers.js"
 import { deliveryPriceOf, freeFromOf } from "./delivery.js"
-import { districtNameOf } from "./geo/geo.js"
+import { districtNameOf, isPoint } from "./geo/geo.js"
 import { issuesInvoicesIn } from "./invoices.js"
+import { mapsLink, pointInText } from "./maps-link.js"
 import { formatMoney } from "./money.js"
 import { onDeliveryCheckIn } from "./on-delivery.js"
 import {
@@ -37,6 +40,14 @@ import {
   todayIn,
   variantPrices,
 } from "./orders.js"
+import {
+  placeAt,
+  type placeAtInput,
+  placeFactsOf,
+  type placeSearchInput,
+  searchPlaces,
+  shopPlacesIn,
+} from "./places.js"
 import { autoUnit, autoUnitCents, freeByPolicy } from "./pricing.js"
 import { agencyOf, documentOf, pickupLine } from "./sofi/tools.js"
 import { holdHoursIn, soldOutIn } from "./stock-holds.js"
@@ -133,6 +144,14 @@ export const cartDeliveryInput = z.object({
     .nullable()
     .default(null),
   slot: slotInput.nullable().default(null),
+  /** El punto de su puerta, si lo marcó o lo dio su celular. */
+  point: z
+    .tuple([z.number(), z.number()])
+    .refine(isPoint, "Ese punto no existe")
+    .nullable()
+    .default(null),
+  /** Va a la ubicación que mandó por el chat: la que tenía a la vista (`chatPlace.id`). */
+  chatPlace: z.uuid().nullable().default(null),
 })
 export const cartOrderInput = z.object({
   version,
@@ -169,6 +188,8 @@ export interface StorefrontCartDeps {
   orderUrl?: (tx: Db, storeId: string, orderId: string) => Promise<string | null>
   /** La del pedido que anotó Sofi: solo para quien entró con la sesión de esa conversación. */
   chatOrderUrl?: (storeId: string, orderId: string) => Promise<string | null>
+  /** El buscador de direcciones; sin él queda el campo de siempre. */
+  finder?: AddressFinder | null
   now?: () => Date
 }
 
@@ -510,6 +531,27 @@ function lineProblemText(line: {
   return `${what} se acaba de agotar. Cámbialo o quítalo de tu pedido.`
 }
 
+const SENT_ANOTHER = "Mandaste otra ubicación por WhatsApp: escribe tu calle y número."
+
+/** La última ubicación que mandó por el chat de este carrito y todavía no es de ningún pedido. */
+const chatLocationIn = (tx: Db, storeId: string, cart: CartRow, now: Date) =>
+  cart.conversationId
+    ? earlierLocationIn(tx, storeId, cart.conversationId, now)
+    : Promise.resolve(null)
+
+/**
+ * Su entrega como vale ahora: si después mandó otra ubicación por el chat, a dónde iba ya no sirve y
+ * se pide otra vez; lo demás (su nombre, su número, cómo le llega) sigue.
+ */
+function currentDelivery(
+  delivery: StorefrontCartDelivery,
+  latest: { messageId: string } | null,
+): StorefrontCartDelivery {
+  return sentLater(delivery, latest)
+    ? { ...delivery, address: "", zone: null, district: null, point: null }
+    : delivery
+}
+
 /** La forma de entrega elegida, revisada contra la de hoy: su zona, fecha/franja y dirección. */
 async function resolveDeliveryIn(
   tx: Db,
@@ -673,6 +715,11 @@ async function previewQuoteIn(
 
 async function viewIn(deps: CartAccess, tx: Db, storeId: string, cart: CartRow) {
   const now = deps.now?.() ?? new Date()
+  const sent = await chatLocationIn(tx, storeId, cart, now)
+  const sentPoint = sent && pointInText(sent.link)
+  const sentFacts = sentPoint && placeFactsOf(await shopPlacesIn(tx, storeId), sentPoint)
+  const delivery = cart.delivery && currentDelivery(cart.delivery, sent)
+  const anotherSent = Boolean(cart.delivery && delivery !== cart.delivery)
   const { currency } = await storeRow(tx, storeId)
   const { today, timeZone } = await storeClockIn(tx, storeId, now)
   const { rows, pending, consumed } = await cartOrdersIn(tx, storeId, cart)
@@ -700,11 +747,12 @@ async function viewIn(deps: CartAccess, tx: Db, storeId: string, cart: CartRow) 
   if (!pending) {
     if (lines.length === 0) problem = "Tu pedido está vacío"
     else if (wrong) problem = lineProblemText(lines.find((l) => l.problem)!)
-    else if (!cart.delivery) problem = "Elige cómo te llega"
+    else if (!delivery) problem = "Elige cómo te llega"
+    else if (anotherSent) problem = SENT_ANOTHER
     else if (!payments[0]) problem = "La tienda todavía no recibe pedidos por la web: escríbele"
     else {
       try {
-        const resolved = await resolveDeliveryIn(tx, storeId, cart.delivery, today)
+        const resolved = await resolveDeliveryIn(tx, storeId, delivery, today)
         const result = await quoteOrderIn(
           tx,
           storeId,
@@ -848,7 +896,20 @@ async function viewIn(deps: CartAccess, tx: Db, storeId: string, cart: CartRow) 
       currency,
       lines,
       subtotalCents,
-      delivery: cart.delivery,
+      delivery: delivery && { ...delivery, chatLocation: undefined },
+      /**
+       * La ubicación que mandó por el chat, solo con su distrito y su zona: su enlace personal lo
+       * podría abrir otra persona, y ahí no se ven ni su calle ni su punto.
+       */
+      chatPlace: sent &&
+        sentFacts && {
+          id: sent.messageId,
+          district: sentFacts.district,
+          zones: sentFacts.zones,
+          used: Boolean(!anotherSent && cart.delivery?.chatLocation?.used),
+          /** La mandó después de guardar su entrega. */
+          another: anotherSent,
+        },
       quote,
       defaultQuote,
       problem,
@@ -1046,10 +1107,38 @@ export async function setCartDelivery(
   return inCart(deps, link, cartId, key, async (tx, storeId, cart, access) => {
     const { pending, consumed } = await cartOrdersIn(tx, storeId, cart)
     if (pending) throw orderOpen()
-    const { version: seen, ...delivery } = input
+    const { version: seen, chatPlace, ...written } = input
     if (seen !== cart.version) throw cartChanged()
-    const today = await todayIn(tx, storeId, deps.now?.() ?? new Date())
-    await resolveDeliveryIn(tx, storeId, delivery, today)
+    const now = deps.now?.() ?? new Date()
+    const today = await todayIn(tx, storeId, now)
+    const sent = await chatLocationIn(tx, storeId, cart, now)
+    if (chatPlace && chatPlace !== sent?.messageId) throw cartChanged(SENT_ANOTHER)
+    const delivery: StorefrontCartDelivery = {
+      ...written,
+      point: chatPlace ? null : written.point,
+      chatLocation: sent && { messageId: sent.messageId, used: Boolean(chatPlace) },
+    }
+    // Con un punto, el distrito y la zona (y con ellos el precio) son los del punto, no los que mande
+    // la página.
+    const point = chatPlace ? pointInText(sent!.link) : delivery.point
+    if (point) {
+      const at = placeFactsOf(await shopPlacesIn(tx, storeId), point)
+      const zone = at.zones[delivery.deliveryMethodId]
+      if (zone === null) {
+        const message = `No llegamos ${at.district ? `a ${at.district.name}` : "hasta ahí"} con esa forma de entrega: elige otra.`
+        throw new StoreError(400, "VALIDATION_ERROR", message, { deliveryMethodId: message })
+      }
+      if (zone) {
+        delivery.zone = zone
+        delivery.district = at.district?.code ?? delivery.district
+      }
+    }
+    const { method } = await resolveDeliveryIn(tx, storeId, delivery, today)
+    // El punto es del reparto propio: a recoger o por agencia no hay puerta.
+    if (method.type !== "DeliveryModeOwnFleet") {
+      delivery.point = null
+      delete delivery.chatLocation
+    }
     // Cambiar la entrega después de pedir no devuelve al carrito lo ya pedido.
     const saved = await saveIn(tx, cart, { delivery, ...(consumed ? { lines: [] } : {}) })
     return viewIn(access, tx, storeId, saved)
@@ -1167,6 +1256,27 @@ export async function quoteCart(
 }
 
 /**
+ * Busca una dirección o ubica un punto para esta compra. El buscador responde fuera de la
+ * transacción: el carrito no queda tomado mientras contesta. `allowed`: si entra en el tope; se
+ * cuenta recién con un carrito de verdad. Pasado, no se pide nada afuera: quedan los distritos.
+ */
+export async function cartPlaces(
+  deps: StorefrontCartDeps,
+  link: string,
+  cartId: string,
+  key: string,
+  input: z.infer<typeof placeSearchInput> | z.infer<typeof placeAtInput>,
+  allowed: () => boolean,
+) {
+  const shop = await inCart(deps, link, cartId, key, (tx, storeId) => shopPlacesIn(tx, storeId))
+  const ok = allowed()
+  const finder = ok ? (deps.finder ?? null) : null
+  return "text" in input
+    ? searchPlaces(finder, shop, input.text)
+    : placeAt(finder, shop, input, ok ? fetch : () => Promise.reject(new Error("tope")))
+}
+
+/**
  * Pide lo que hay en el carrito. Todo en una transacción y con el turno de la tienda tomado: lo
  * libre se cuenta sin que otro pedido se meta entre medio. Repetir el envío de la
  * misma versión devuelve lo que ya hay, sin armar otro.
@@ -1222,7 +1332,14 @@ export async function orderCart(
     })
     const first = Object.values(fields)[0]
     if (first) throw new StoreError(409, "CART_UNAVAILABLE", first, fields)
+    const sent = await chatLocationIn(tx, storeId, cart, now)
+    if (sentLater(cart.delivery, sent)) throw cartChanged(SENT_ANOTHER)
     const resolved = await resolveDeliveryIn(tx, storeId, cart.delivery, today)
+    const location: OrderLocation | null = cart.delivery.chatLocation?.used
+      ? sent
+      : cart.delivery.point
+        ? { messageId: null, link: mapsLink(cart.delivery.point[1], cart.delivery.point[0]) }
+        : null
     const payments = await storefrontPaymentsIn(tx, storeId, now)
     if (!payments.some((p) => p.id === input.paymentMethodId))
       throw cartChanged("Esa forma de pago ya no está disponible. Elige otra.")
@@ -1252,6 +1369,7 @@ export async function orderCart(
         conversationId: cart.conversationId,
         cartCustomerId: previous?.customerId,
         promotionPostId: cart.promotionPostId,
+        location,
       })
     } catch (error) {
       // La regla de la tienda para pagar al recibir se escribe para el equipo: aquí va en simple.
@@ -1350,9 +1468,13 @@ export async function conversationCartIn(
   const cart = await lastCartOf(tx, storeId, conversationId, hold)
   if (!cart) return { lines: [], delivery: null, pending: false }
   const { pending, consumed } = await cartOrdersIn(tx, storeId, cart)
-  return pending || consumed
-    ? { lines: [], delivery: null, pending: Boolean(pending) }
-    : { lines: cart.lines, delivery: cart.delivery, pending: false }
+  if (pending || consumed) return { lines: [], delivery: null, pending: Boolean(pending) }
+  const sent = cart.delivery && (await chatLocationIn(tx, storeId, cart, new Date()))
+  return {
+    lines: cart.lines,
+    delivery: cart.delivery && currentDelivery(cart.delivery, sent),
+    pending: false,
+  }
 }
 
 export const conversationCartLinesIn = async (tx: Db, storeId: string, conversationId: string) =>

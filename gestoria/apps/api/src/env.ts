@@ -50,6 +50,11 @@ const schema = z.object({
    */
   GESTORIA_EMITAY_TEST_KEY: z.string().optional(),
   GESTORIA_EMITAY_LIVE_KEY: z.string().optional(),
+  /**
+   * La clave de Geoapify, el buscador de calles (ADR 0266). Va vacía: está apagado, y se proponen solo
+   * distritos. Encenderlo pide sumarlo antes a la política de privacidad.
+   */
+  GESTORIA_GEOAPIFY_KEY: z.string().trim().default(""),
   GESTORIA_SECRETS_KEY: z
     .string()
     .trim()

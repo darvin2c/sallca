@@ -7,6 +7,9 @@ paths:
   - "gestoria/apps/api/src/districts.ts"
   - "gestoria/apps/api/src/maps-link*.ts"
   - "gestoria/apps/api/src/chat-location.ts"
+  - "gestoria/apps/api/src/places.ts"
+  - "gestoria/apps/api/src/address-finder*.ts"
+  - "gestoria/apps/app/src/address/**"
   - "gestoria/apps/app/src/delivery-settings/**"
   - "gestoria/apps/app/src/map/**"
   - "gestoria/apps/app/src/lib/zones.ts"
@@ -38,8 +41,9 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   anillos de km desde el punto (`maxKm`, sin distritos): lo decide gestorIA, no la tienda.
 - El precio de un envío sale solo de `deliveryPriceOf` (`apps/api/src/delivery.ts`), con el pago
   al recibir y el envío gratis por zona (`payOnDeliveryOf`, `freeFromOf`): pedidos, «Cambiar»,
-  cambios y Sofi la usan; nadie más calcula el envío. Con anillos, la zona sale de la distancia del
-  punto de la tienda al de la clienta. Cuándo llega se cuenta en la hora de la tienda.
+  cambios y Sofi la usan; nadie más calcula el envío. Con anillos, la zona sale de la distancia de
+  la cuadra de la tienda (`ringKm`, no su punto exacto: la tienda en línea dice la zona de cualquier
+  lugar) al punto de la clienta. Cuándo llega se cuenta en la hora de la tienda.
 - Lo que llega a un lugar (el reparto, el recojo con su horario, la agencia y el ajuste que produjo
   cada dato) es una sola cuenta, `placeFacts` de `delivery-facts.ts`: la usan `view_shipping`, «Probar una
   dirección» y «Así lo dice Sofi» (`delivery-preview.ts`). La vista previa de un cajón corre en el
@@ -52,6 +56,13 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   y los colores de zona; Despachos, los repartidores y sus paradas. Si también falla Leaflet, se
   avisa junto a la lista, que sigue disponible. Con MapLibre, Entregas pasa al fondo propio tras
   tres segundos sin OpenFreeMap. Google, solo por enlace.
+- Al escribir una dirección se proponen solo distritos, y los pone `places.ts` con su zona (ADR 0266). El
+  buscador de calles (`address-finder.ts`, Geoapify) está apagado, sin clave: el dueño lo descartó, y no
+  se enciende ni se promete en la Ayuda.
+- Un punto se guarda solo si es seguro (`safePoint`: puerta exacta, ubicación de hasta 100 m, link o pin
+  movido); si no, se guarda el texto con su distrito. El pin no es obligatorio y el número lo escribe la
+  persona. El campo es uno (`apps/app/src/address/`) para «Vender», el local, «Probar» y la tienda en
+  línea.
 - Las franjas de una zona son de las de la tienda (`store.delivery_slots`): no hay otra lista.
 - Quién paga el viaje fallido es `store.failed_trip`: Sofi lo dice antes de que pague y, si lo paga la
   clienta, «No se entregó» deja el cargo del viaje en el saldo del pedido (abajo, «El pago contra

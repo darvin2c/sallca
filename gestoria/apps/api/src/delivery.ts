@@ -242,6 +242,19 @@ export type DeliveryPrice =
   | { ok: true; listCents: number; zone: DeliveryZone | null }
   | { ok: false; field: string; message: string }
 
+/** Unos 500 m, en grados. */
+const RING_GRID = 0.005
+
+/**
+ * Los km que deciden un anillo: desde la cuadra del local, no desde su puerta (hasta 400 m). La
+ * tienda en línea dice la zona de cualquier punto, y con los km exactos se sabría dónde queda, que a
+ * veces es una casa. Todos usan esta cuenta: el precio es uno en el chat, la tienda y «Vender».
+ */
+export function ringKm([lng, lat]: LngLat, point: LngLat): number {
+  const near = (degrees: number) => Math.round(degrees / RING_GRID) * RING_GRID
+  return kmBetween([near(lng), near(lat)], point)
+}
+
 /** La zona de un anillo: la primera (la de menos km) que alcanza esa distancia. */
 export function ringZoneOf(zones: DeliveryZone[], km: number): DeliveryZone | null {
   return (
@@ -268,7 +281,7 @@ export function deliveryPriceOf(method: Method, choice: DeliveryChoice): Deliver
     case "by_zone": {
       const byKm = method.zones.some((z) => z.maxKm != null)
       if (byKm && choice.point && choice.origin) {
-        const km = kmBetween(choice.origin, choice.point)
+        const km = ringKm(choice.origin, choice.point)
         const zone = ringZoneOf(method.zones, km)
         if (!zone)
           return {
@@ -297,6 +310,21 @@ export function deliveryPriceOf(method: Method, choice: DeliveryChoice): Deliver
         return { ok: false, field: "deliveryListCents", message: "Escribe cuánto cuesta el envío" }
       return { ok: true, listCents: choice.listCents, zone: null }
   }
+}
+
+/**
+ * La zona donde cae un lugar con esa forma de entrega: null si ahí no llega; undefined si el lugar no
+ * lo decide (su precio no va por zona, o son zonas con un nombre que la tienda puso y elige la persona).
+ */
+export function zoneAt(
+  method: Pick<Method, "cost" | "zones">,
+  place: { district: string | null; point: LngLat; origin: LngLat | null },
+): DeliveryZone | null | undefined {
+  if (method.cost !== "by_zone") return undefined
+  if (method.zones.some((z) => z.maxKm != null))
+    return place.origin ? ringZoneOf(method.zones, ringKm(place.origin, place.point)) : undefined
+  if (!method.zones.some((z) => z.districts?.length)) return undefined
+  return method.zones.find((z) => place.district && z.districts?.includes(place.district)) ?? null
 }
 
 /** Si se puede pagar al recibir: por zona, lo de su zona; si no, lo de la forma de entrega. */

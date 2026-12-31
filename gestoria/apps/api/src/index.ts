@@ -2,6 +2,7 @@ import { createAppDb, createOwnerDb, withSessionLock } from "@gestoria/db"
 import { serve } from "@hono/node-server"
 import { configureMetaGraphVersion } from "@shared/channels"
 import { reviewAccountCopies } from "./account.js"
+import { geoapifyFinder } from "./address-finder.js"
 import { photosModelFromEnv } from "./ai-photos.js"
 import { RELEASE_FILES, urlSource } from "./android-updates.js"
 import { createApp } from "./app.js"
@@ -92,6 +93,8 @@ if (!model)
 const photosModel = photosModelFromEnv({ ...env, NODE_ENV: process.env.NODE_ENV })
 if (!photosModel)
   console.warn("gestoria-api: sin GESTORIA_OPENAI_API_KEY la IA de fotos no propone nada.")
+// El buscador de calles (ADR 0266), apagado por ahora: sin clave se proponen solo los distritos.
+const finder = env.GESTORIA_GEOAPIFY_KEY ? geoapifyFinder(env.GESTORIA_GEOAPIFY_KEY) : null
 // El acuerdo con la administración (B7): en la misma entrada de la cuenta, con su propio secreto.
 const contract = { url: env.GESTORIA_ACCOUNT_URL, secret: env.GESTORIA_CONTRACT_SECRET }
 // Los archivos (ADR 0236 y 0246): el bucket de la tienda y el de las clientas, privados.
@@ -195,6 +198,7 @@ const app = createApp({
   attachments,
   photosModel,
   photosCapPerDay: env.GESTORIA_FOTOS_TOPE_DIA,
+  finder,
 })
 serve({ fetch: app.fetch, port: env.GESTORIA_PORT }, (info) => {
   console.log(`gestoria-api: escuchando en el puerto ${info.port}`)

@@ -1,5 +1,6 @@
 import type { Context, Env, Hono } from "hono"
-import type { z } from "zod"
+import { z } from "zod"
+import { placeAtInput, placeSearchInput } from "./places.js"
 import { clientIp, createRateLimit } from "./rate-limit.js"
 import {
   bookFromCart,
@@ -14,6 +15,7 @@ import {
   cartDeliveryInput,
   cartLinesInput,
   cartOrderInput,
+  cartPlaces,
   cartQuoteInput,
   createCart,
   hashOf,
@@ -48,6 +50,11 @@ export function registerStorefrontCartRoutes<E extends Env>(
   const ordersByStore = createRateLimit({ max: 120, windowMs: 10 * MINUTE })
   // Las citas llevan el suyo: llenar la agenda no deja sin comprar a quien pide productos.
   const bookingsByStore = createRateLimit({ max: 60, windowMs: 10 * MINUTE })
+
+  // Cada búsqueda gasta de lo gratis de gestorIA: pasado el tope queda el campo de siempre.
+  const placesByIp = createRateLimit({ max: 80, windowMs: 10 * MINUTE })
+  const placesByCart = createRateLimit({ max: 80, windowMs: 10 * MINUTE })
+  const placesByStore = createRateLimit({ max: 800, windowMs: 24 * 60 * MINUTE })
 
   const hold = (...allowed: boolean[]) => {
     if (allowed.includes(false))
@@ -120,6 +127,17 @@ export function registerStorefrontCartRoutes<E extends Env>(
   app.post(`${base}/:cartId/quote`, async (c) =>
     c.json(await quoteCart(deps, ...of(c), await bodyOf(c, cartQuoteInput))),
   )
+  // Buscar una dirección o ubicar un punto: por POST, para que nunca vaya en la URL.
+  app.post(`${base}/:cartId/places`, async (c) => {
+    const input = await bodyOf(c, z.union([placeSearchInput, placeAtInput]))
+    const [link, cartId, key] = of(c)
+    // El de la tienda, al final: quien ya pasó el suyo no gasta el de todos.
+    const allowed = () =>
+      placesByIp.hit(clientIp(c.req.raw.headers, deps.storefrontKey)) &&
+      placesByCart.hit(cartId === CHAT_CART ? hashOf(key) : cartId) &&
+      placesByStore.hit(link)
+    return c.json(await cartPlaces(deps, link, cartId, key, input, allowed))
+  })
   app.post(`${base}/:cartId/orders`, async (c) => {
     const input = await bodyOf(c, cartOrderInput)
     const [link, cartId, key] = of(c)

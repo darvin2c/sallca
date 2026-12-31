@@ -1,7 +1,16 @@
 import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { expect, type Page, test } from "@playwright/test"
-import { ACCOUNT, choose, STORE_ID, surface, type Who, withoutWebGL2 } from "./environment"
+import {
+  ACCOUNT,
+  API_PORT,
+  choose,
+  STORE_ID,
+  surface,
+  WEB,
+  type Who,
+  withoutWebGL2,
+} from "./environment"
 
 /**
  * Entregas con el mapa real (lienzo «Entregas con un mapa real»), en un navegador contra su
@@ -13,6 +22,8 @@ import { ACCOUNT, choose, STORE_ID, surface, type Who, withoutWebGL2 } from "./e
  * - Con el teclado, llega al mapa y abre un distrito con Enter.
  * - Cambia el envío gratis en «Reglas» viendo «Así lo dirá Sofi» antes de guardar.
  * - Prueba una dirección con sus coordenadas y corrige el distrito.
+ * - Vende para enviar eligiendo la dirección de la lista: la zona se pone sola (ADR 0266). Con el
+ *   link de la clienta, el pedido guarda además su punto.
  * - Pregunta a Sofi por el envío gratis, abre «Por qué» y «Cambiar».
  * - En el teléfono, la lista primero y «Ver en el mapa» a pantalla completa.
  * En escritorio y a 390 px, sin desborde. Las capturas van a `gestoria/e2e/capturas/`.
@@ -40,6 +51,19 @@ async function noSideScroll(page: Page) {
 async function as(who: Who) {
   const response = await fetch(`${ACCOUNT}/__como/${who}`, { method: "POST" })
   expect(response.ok).toBe(true)
+}
+
+/** Lo que el recorrido arma o deja como estaba, por la API. */
+async function call(method: string, path: string, body?: unknown) {
+  const { token } = (await (await fetch(`${ACCOUNT}/api/auth/token`)).json()) as { token: string }
+  const response = await fetch(`http://127.0.0.1:${API_PORT}/api/stores/${STORE_ID}${path}`, {
+    method,
+    headers: { authorization: `Bearer ${token}`, origin: WEB, "content-type": "application/json" },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  const json = await response.json()
+  expect(response.ok, JSON.stringify(json)).toBe(true)
+  return json
 }
 
 test.describe.configure({ mode: "serial" })
@@ -136,8 +160,10 @@ test("Rosa pone su punto, confirma las zonas que propone gestorIA y las ajusta",
 
   // «Probar una dirección»: unas coordenadas en Miraflores, y corregir el distrito.
   const probe = page.getByRole("region", { name: "Probar una dirección" })
-  await probe.getByLabel("Link de Google Maps o coordenadas").fill("-12.1211, -77.0297")
-  await probe.getByRole("button", { name: "Probar" }).click()
+  await probe
+    .getByRole("combobox", { name: "Distrito de la clienta o su link de Google Maps" })
+    .fill("-12.1211, -77.0297")
+  // Lo pegado se prueba solo, sin tocar «Probar».
   await expect(probe).toContainText("Miraflores")
   await probe.getByRole("button", { name: "¿No es ese distrito?" }).click()
   await probe.getByRole("combobox", { name: "El distrito de verdad" }).fill("Surquillo")
@@ -161,6 +187,68 @@ test("Rosa pone su punto, confirma las zonas que propone gestorIA y las ajusta",
 
   await noSideScroll(page)
   await shot(page, "entregas-completo-escritorio")
+})
+
+test("«Vender» para enviar: la dirección se elige de la lista y la zona se pone sola", async ({
+  page,
+}) => {
+  await as("rosa")
+  await page.setViewportSize(DESKTOP)
+  const { method } = await call("POST", "/payment-methods", {
+    name: "Plin",
+    typeCode: "68",
+    collection: "proof",
+  })
+  const { product } = await call("POST", "/products", {
+    name: "Alpargata de la lista",
+    listPriceCents: 12900,
+  })
+  const found = await call("GET", `/products/${product.id}`)
+  await call("POST", `/variants/${found.product.variants[0].id}/movements`, {
+    kind: "entry",
+    quantity: 1,
+  })
+  await page.goto(`${BASE}/sell`)
+  await page.getByRole("radio", { name: "Para enviar" }).check()
+  await page.getByRole("button", { name: /^Alpargata de la lista, / }).click()
+  await page.getByRole("button", { name: "Siguiente: la entrega" }).click()
+  const sale = page.getByRole("complementary", { name: "La venta" })
+  await sale.getByLabel("Nombre").fill("Clienta de la lista")
+  await sale.getByRole("radio", { name: /^Reparto/ }).check()
+  await expect(
+    sale.getByRole("radio", { name: /^(Cerca|Media|Lejos)/, checked: true }),
+  ).toHaveCount(0)
+
+  const address = sale.getByRole("combobox", { name: "Dirección" })
+  // Las calles se escriben; de la lista sale su distrito, que pone la zona.
+  await address.fill("Av Caminos del Inca 1250, Surco")
+  await page.getByRole("option", { name: /^Santiago de Surco/ }).click()
+  await expect(address).toHaveValue(/^Av Caminos del Inca 1250, Surco/)
+  await expect(sale.getByText("Solo encontramos el distrito.")).toBeVisible()
+  const zone = sale.getByRole("radio", { name: /^(Cerca|Media|Lejos)/, checked: true })
+  await expect(zone).toHaveCount(1)
+  // Sin el fondo del mapa no hay calles que mirar: el mapa se quita y la dirección se escribe igual.
+  await expect(sale.getByRole("group", { name: /^Mapa:/ })).toHaveCount(0)
+  await shot(page, "vender-direccion-escritorio")
+
+  // Su link pone el punto: ese sí se guarda con el pedido.
+  await address.fill("Mz B Lt 12 https://www.google.com/maps?q=-12.219483,-76.924391")
+  await expect(address).toHaveValue(/^Mz B Lt 12/)
+  await expect(address).not.toHaveValue(/https/)
+  await expect(sale.getByText("Solo encontramos el distrito.")).toHaveCount(0)
+  await expect(zone).toHaveCount(1)
+  await sale.getByRole("button", { name: "Plin" }).click()
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/orders"),
+  )
+  await sale.getByRole("button", { name: /^Vender/ }).click()
+  const { order } = await (await saved).json()
+  expect(order.address).toBe("Mz B Lt 12 · https://www.google.com/maps?q=-12.219483,-76.924391")
+  await noSideScroll(page)
+  // Como estaba: los demás recorridos arman lo suyo.
+  await call("POST", `/orders/${order.id}/cancel`, { reason: "Fin del recorrido" })
+  await call("PATCH", `/payment-methods/${method.id}`, { isActive: false })
+  await call("PATCH", `/products/${product.id}`, { status: { kind: "discontinued" } })
 })
 
 test("en el teléfono: la lista primero y el mapa a pantalla completa", async ({ page }) => {

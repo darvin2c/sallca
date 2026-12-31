@@ -8,6 +8,7 @@ import {
   conversation,
   conversationCustomerLink,
   conversationMessage,
+  conversationTopic,
   orderEvent,
   orderPayment,
   productVariant,
@@ -22,9 +23,9 @@ import { and, desc, eq } from "drizzle-orm"
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from "jose"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { createApp } from "./app.js"
+import { locationOnOrderIn } from "./chat-location.js"
 import { DEMO_STORE_ID, seedDemoStore } from "./seed.js"
 import { heldIn } from "./stock-holds.js"
-import { locationOnOrderIn } from "./whatsapp.js"
 import { mapsLink } from "./whatsapp-chat.js"
 
 const ACCOUNT = "https://api.gestoria.test"
@@ -265,12 +266,12 @@ describe("la ubicación en la Bandeja", () => {
     expect(location.orders).toEqual([order!.id])
     expect(location.canAnnotateCart).toBeUndefined()
 
-    // Otra ubicación: la dirección ya trae su punto, no se toca ni se liga.
+    // Otra de otra zona no cambia el pedido ni se liga: queda en «Te toca» (ADR 0266).
     const placed = await locationOnOrderIn(
       db.ownerDb,
       DEMO_STORE_ID,
       carla,
-      mapsLink(-12.05, -77.04),
+      mapsLink(-12.2128, -76.9365),
     )
     expect(placed).toBeNull()
     const [same] = await db.ownerDb
@@ -278,6 +279,13 @@ describe("la ubicación en la Bandeja", () => {
       .from(saleOrder)
       .where(eq(saleOrder.id, order!.id))
     expect(same!.address).toBe(order!.address)
+    const topics = db.ownerDb
+      .delete(conversationTopic)
+      .where(eq(conversationTopic.orderId, order!.id))
+      .returning()
+    expect((await topics).map((t) => t.reason)).toEqual([
+      expect.stringMatching(/^Cambio de dirección: CR-\d+ va a .+ y esta ubicación es de Villa El/),
+    ])
   })
 
   it("los demás mensajes de la clienta no llevan pedido", async () => {

@@ -13,8 +13,9 @@ import {
 } from "@gestoria/db"
 import { and, asc, desc, eq, inArray } from "drizzle-orm"
 import { SOFI_ACTOR } from "./agent.js"
+import { locationOnOrderIn } from "./chat-location.js"
 import { createOrderIn, orderInput } from "./orders.js"
-import { locationOnOrderIn, WHATSAPP_ACTOR } from "./whatsapp.js"
+import { WHATSAPP_ACTOR } from "./whatsapp.js"
 import { mapsLink, type WhatsAppCartLine } from "./whatsapp-chat.js"
 
 /**

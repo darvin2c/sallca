@@ -15,7 +15,7 @@ Título: `tipo(scope): lo que cambia para la persona`. Cuerpo en palabras simple
 ```
 
 - **«Cómo se ve»** lleva las capturas de la etapa 7, una fila por pantalla con 1440 y 390 lado a lado. Si no cambia ninguna, dice «Sin pantallas nuevas ni cambiadas».
-- **«Cómo se probó»** dice lo ejecutado y lo que no, con el resumen de la pasada y lo que contestó la Ayuda sobre lo nuevo. Nada simulado cuenta como prueba de que funciona con un proveedor real, ni la QA como prueba de que una clínica o una tienda real lo encuentre fácil.
+- **«Cómo se probó»** dice lo ejecutado y lo que no, con el resumen de la pasada y lo que contestó la Ayuda sobre lo nuevo. Nada simulado cuenta como prueba de que funciona con un proveedor real, ni la QA como prueba de que una clínica o una tienda real lo encuentre fácil. Lo que halló `security-review` no se cuenta aquí, ni ya corregido: GitHub guarda cada edición del PR. Se le dice al usuario en el chat.
 - **«Al desplegar»** dice la migración y todo paso a mano.
 - El PR enlaza el lienzo, si lo hay y se puede abrir desde fuera.
 

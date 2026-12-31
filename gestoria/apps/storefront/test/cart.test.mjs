@@ -5,6 +5,7 @@ import {
   cartAmounts,
   centsOf,
   changeVariant,
+  choiceAt,
   dayFor,
   daysOf,
   freeDelivery,
@@ -18,6 +19,7 @@ import {
   samePayment,
   setQuantity,
   totalOf,
+  zoneAt,
 } from "../src/lib/cart.ts"
 
 const lines = [
@@ -33,6 +35,26 @@ test("el límite descuenta solo lo que ya lleva de esa variante, salvo al editar
   assert.equal(limitFor(lines)({ id: "b", left: null }), 1)
   assert.equal(limitFor(lines, "a")(last), 1)
   assert.equal(limitFor(lines, "a")({ id: "b", left: null }), 1)
+})
+
+test("un lugar llena el distrito o la zona de esa forma de entrega, y donde no llega ninguna", () => {
+  const place = {
+    district: { code: "150140", name: "Santiago de Surco" },
+    zones: { reparto: "Media", anillos: "Hasta 12 km", lejos: null },
+  }
+  const zones = [{ name: "Media", priceCents: 1200, districts: [] }]
+  assert.deepEqual(choiceAt(place, { id: "reparto", zoneBy: "district" }), { district: "150140" })
+  assert.deepEqual(choiceAt(place, { id: "anillos", zoneBy: "zone" }), { zone: "Hasta 12 km" })
+  assert.deepEqual(choiceAt(place, { id: "lejos", zoneBy: "district" }), {
+    district: null,
+    zone: null,
+  })
+  // El precio único y las zonas que solo tienen nombre no las decide el lugar.
+  assert.deepEqual(choiceAt(place, { id: "fijo", zoneBy: null }), {})
+  assert.deepEqual(choiceAt(place, { id: "nombres", zoneBy: "zone" }), {})
+  assert.equal(zoneAt(place, { id: "reparto", zones }).priceCents, 1200)
+  assert.equal(zoneAt(place, { id: "lejos", zones }), null)
+  assert.equal(zoneAt(place, { id: "fijo", zones }), undefined)
 })
 
 test("al cambiar el distrito, Sofi y el carrito muestran solo el envío de la nueva cotización", () => {

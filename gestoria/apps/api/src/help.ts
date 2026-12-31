@@ -894,8 +894,18 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "Debajo de un mensaje sale su acción. Si la foto de la clienta es la captura anotada en un pago de ese chat, sale el monto, el pedido y «por confirmar», con «Confirmar el pago» (si puedes confirmar pagos): abre la misma ventana que «Te toca» del pedido, con la captura, el medio, el monto, la operación, a nombre de quién está tu medio de pago y si coincide con lo que debe. Ahí confirmas o tocas «No coincide»; «Que Sofi le avise» viene marcada y muestra el aviso. Ya confirmado, sale en gris «Pago confirmado», quién y a qué hora, con «Ver pedido». Si Sofi anotó un pedido, sale en gris su número, su total y «Ver pedido».",
           "Bajo un carrito de WhatsApp que todavía no es pedido sale cuántos productos trae, con «Anotar este carrito»: abre la caja de «Vender» al lado del chat, con sus productos ya puestos en «La venta» y el canal del chat. Lo que no está en tu catálogo o ya no se puede vender queda arriba, marcado, para que toques el que es en las fotos. Al guardarlo, pasa a gris: el número del pedido, «anotado de este carrito» y «Ver pedido». El botón sale si la clienta tiene su ficha y si después no se anotó otro pedido en ese chat.",
-          "Cuando la clienta manda su ubicación, gestorIA la agrega a la dirección de su pedido con reparto que no salió, si no trae ya un punto del mapa. Si la mandó antes del pedido, se usa al anotarlo (con reparto propio y de la última semana). Debajo sale en gris «Ubicación guardada en» ese pedido, con «Ver pedido».",
+          "Cuando la clienta manda su ubicación, gestorIA la agrega a la dirección de su pedido con reparto que no salió, si no trae ya un punto del mapa. Si la mandó antes del pedido, se usa al anotarlo (con reparto propio y de la última semana). Debajo dice en gris en qué pedido quedó, con «Ver pedido».",
           "Solo se enlaza lo que ya está unido: la captura se reconoce porque es la misma imagen que se anotó en el pago, el pedido de un carrito porque se anotó desde ese carrito (queda en la historia del pedido) y la ubicación porque gestorIA la guardó en ese pedido; nunca por lo que dice el texto. La captura funciona igual en WhatsApp, Instagram y Messenger; el carrito y la ubicación son de WhatsApp.",
+        ],
+        needs: "sales.handle",
+        screen: "inbox",
+      },
+      {
+        id: "otra-ubicacion",
+        q: "¿Qué pasa si la clienta manda otra ubicación?",
+        a: [
+          "Debajo de cada ubicación dice en gris qué pasó con ella. Si está en un pedido: «Ubicación guardada en», con «Ver pedido». Si todavía no hay pedido: «Se usará en su pedido», con el distrito. Si después mandó otra: «Ya no se usa: mandó otra». Si dejaste la dirección como estaba: «No se usó».",
+          "Vale lo último que mandó o escribió, en el chat o en tu tienda en línea. Si le anotas el pedido con «Vender» desde el chat, su ubicación ya sale puesta. Si el pedido ya está anotado y manda otra ubicación de la misma zona, se cambia sola. Si es de otra zona, el envío puede costar distinto: sale en «Te toca» como «Cambio de dirección», con «Cambiar el pedido», y ahí eliges «Usar esa ubicación» o «Dejar la dirección como está».",
         ],
         needs: "sales.handle",
         screen: "inbox",
@@ -1188,7 +1198,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "vender-para-enviar",
         q: "¿Cómo anoto rápido un pedido para enviar?",
         a: [
-          "En «Vender», «Para enviar»: arma lo que lleva con las fotos y toca «Siguiente: la entrega»; ahí escribes su nombre, eliges cómo le llega (y la zona) y cómo paga, y tocas «Vender». Si todavía no tienes la dirección, se guarda igual y el pedido dice «Falta la dirección».",
+          "En «Vender», «Para enviar»: arma lo que lleva con las fotos y toca «Siguiente: la entrega»; ahí escribes su nombre, eliges cómo le llega (y la zona) y cómo paga, y tocas «Vender». Si pegas el link de Google Maps que te mandó, la zona se pone sola. También puedes escribir su dirección con el distrito y elegirlo de la lista, y mover el pin hasta su puerta. Si todavía no tienes la dirección, se guarda igual y el pedido dice «Falta la dirección».",
           "Al guardar ves cómo te paga (tu Yape o tu cuenta) y «Copiar el resumen» para pegárselo en el chat.",
         ],
         needs: "sales.handle",
@@ -1962,6 +1972,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "Mi clienta escribe por WhatsApp y después compra en la tienda en línea, ¿es la misma compra?",
         a: [
           "Sí. Cuando Sofi le habla de un producto por WhatsApp, su mensaje lleva el botón «Ver en la tienda»; si le pide el catálogo, el botón abre la tienda entera, y si pregunta cómo pagar lo que lleva, la página donde pone su entrega y paga. Al abrirlo, tu tienda ya sabe quién es: trae su nombre, su número y lo que eligió en el chat. Lo que agregue o escriba ahí lo ve Sofi, y el pedido queda en la misma conversación.",
+          "Si ya mandó su ubicación por WhatsApp, la tienda le ofrece usarla y calcula el envío: ahí ve solo el distrito. También puede escribir su dirección, tocar «Usar mi ubicación» o marcar su puerta en el mapa.",
           "El enlace es personal: se usa una vez y vale 24 horas. Después, ese navegador la recuerda 7 días. Si lo abrió otra persona, toca «No soy yo» y sigue con lo suyo. La tienda nunca muestra lo que hablaron por WhatsApp.",
           "Si llega por un anuncio que hiciste en gestorIA con un solo producto, Sofi ya sabe por cuál pregunta.",
         ],
@@ -2222,7 +2233,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "formas-de-entrega",
         q: "¿Cómo pongo el costo del envío por zona?",
         a: [
-          "En Ajustes, en Formas de entrega. Primero «¿Desde dónde despachas?»: «Usar mi ubicación», tocas el mapa o eliges tu distrito, y «Proponer mis zonas». gestorIA mide la distancia de tu punto a la plaza de cada distrito de tu ciudad y propone cuatro zonas (Cerca, Media, Lejos y Muy lejos) con precios de partida que cambias; lo que queda más lejos va en «No entrego ahí». Revisas y tocas «Confirmar mis zonas». Si en tu ciudad no tenemos los distritos, las zonas son por distancia (hasta cuántos km de tu tienda).",
+          "En Ajustes, en Formas de entrega. Primero «¿Desde dónde despachas?»: escribes tu distrito y lo eliges de la lista, pegas el link de Google Maps de tu local, tocas «Usar mi ubicación» o marcas tu local en el mapa, y «Proponer mis zonas». gestorIA mide la distancia de tu punto a la plaza de cada distrito de tu ciudad y propone cuatro zonas (Cerca, Media, Lejos y Muy lejos) con precios de partida que cambias; lo que queda más lejos va en «No entrego ahí». Revisas y tocas «Confirmar mis zonas». Si en tu ciudad no tenemos los distritos, las zonas son por distancia (hasta cuántos km de tu tienda).",
           "En un equipo antiguo verás un mapa sencillo con tus zonas por color. Si tampoco se puede mostrar, usa la lista de distritos. Después, un distrito se cambia de zona tocándolo en el mapa o en «Distritos» (con el buscador): eliges su zona y el botón dice el precio. Cada zona, tocándola en la lista: su precio, cuándo llega (hoy antes de una hora, al día siguiente o en días fijos) y sus franjas. En «Reglas», desde qué compra es gratis y en qué zonas vale, quién paga si la clienta no está y dónde se paga al recibir. «Ver en el mapa» pinta el mapa por precio, pago al recibir o envío gratis. Un distrito está en una sola zona; «Mover mi punto» vuelve a proponer.",
           "El recojo y la agencia van en sus tarjetas, cada una con «Editar» y su cajón: ahí la enciendes o la apagas. A una clienta de provincia, Sofi le nombra tus agencias, le dice lo que cobras por llevarlo y quién paga el flete, y le pide la ciudad, la agencia de destino y el nombre y DNI de quien recoge. Las franjas, en «Franjas de entrega», «Agregar franja» y en qué zonas vale cada una. Son opcionales: un pedido sin franja sale igual. Cada cajón dice «Así lo dirá Sofi» antes de guardar.",
         ],
@@ -2233,7 +2244,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "probar-direccion",
         q: "¿Cómo pruebo una dirección para saber cuánto cobrar el envío?",
         a: [
-          "En Ajustes, en Formas de entrega, «Probar una dirección»: pegas el link de Google Maps que te mandó la clienta (también los cortos) o sus coordenadas y tocas «Probar». Sale su distrito, la zona, el precio y cuándo llega, con su punto en el mapa: es la misma cuenta que usa Sofi. Si el distrito no es el que ella dice, «¿No es ese distrito?» lo corrige para esa prueba; los límites del mapa son referenciales. «Abrir en Google Maps» es solo un enlace.",
+          "En Ajustes, en Formas de entrega, «Probar una dirección»: escribes el distrito y lo eliges de la lista, o pegas el link de Google Maps que te mandó la clienta (también los cortos), y tocas «Probar». Sale su distrito, la zona, el precio y cuándo llega, con su punto en el mapa: es la misma cuenta que usa Sofi. Si el distrito no es el que ella dice, «¿No es ese distrito?» lo corrige para esa prueba; los límites del mapa son referenciales. «Abrir en Google Maps» es solo un enlace.",
           "En «Así lo dice Sofi» ves lo que respondería a ocho preguntas de entregas (el precio, cuándo llega, el envío gratis, el pago al recibir, si no está, el recojo, la agencia y donde no entregas), o a la que escribas. «Por qué» dice de qué ajuste sale y «Cambiar» lo abre ahí mismo. Es una vista previa: no se envía nada a nadie.",
         ],
         needs: "settings",
@@ -2486,7 +2497,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "Con él delante: en su app toca «Mostrar mi QR». Tú, en Ajustes, en Equipo y repartidores, «Agregar repartidor» y «Escanear con la cámara»; sin cámara, escribe el código que sale debajo de su QR. «Ver quién es» muestra su nombre y su foto, y «Agregar» lo suma: él no tiene que aceptar nada. El código vence en pocos minutos y sirve una vez; tras muchos intentos seguidos hay que esperar unos minutos. No se invita por correo, link ni WhatsApp.",
           "Si ya lo tenías anotado sin app, usa «Escanear su QR» en su fila, o elígelo en «¿Ya lo tenías anotado?»: queda con su pago y sus entregas. Le llega el aviso de que lo agregaste, si tiene los avisos activos, y puede salir de tu tienda desde su app. Si lo sacas, deja de ver lo de tu tienda al instante.",
-          "En su app ve solo lo que le asignas, de hoy y de mañana, y cada tienda por separado: ninguna sabe para qué otras reparte. Marca cuando sale, cobra en la puerta (con el link de la clienta, en efectivo, con el POS y la foto del voucher, o con una billetera al número de tu tienda, que confirmas en «Te toca» mientras él espera en la puerta) y entrega: sin pago confirmado no puede entregar. Es lo mismo que marcar en Entregas, a su nombre.",
+          "En su app ve solo lo que le asignas, de hoy y de mañana, y cada tienda por separado: ninguna sabe para qué otras reparte. «Mapa» abre en Google Maps el punto exacto si el pedido lo tiene; si no, busca su dirección. Marca cuando sale, cobra en la puerta (con el link de la clienta, en efectivo, con el POS y la foto del voucher, o con una billetera al número de tu tienda, que confirmas en «Te toca» mientras él espera en la puerta) y entrega: sin pago confirmado no puede entregar. Es lo mismo que marcar en Entregas, a su nombre.",
         ],
         needs: "team.manage",
         screen: "equipo",

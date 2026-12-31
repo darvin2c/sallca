@@ -70,7 +70,14 @@ import {
   tripNoteIn,
   waiveChargeIn,
 } from "./charges.js"
-import { addressWithLocation, earlierLocationIn } from "./chat-location.js"
+import {
+  addressChangeIn,
+  addressText,
+  addressWithLocation,
+  closeAddressChangeIn,
+  locationForOrderIn,
+  type OrderLocation,
+} from "./chat-location.js"
 import { holidaysIn } from "./courier-availability.js"
 import { NOT_SHIPPED, unassignCourierIn } from "./courier-unassign.js"
 import {
@@ -90,6 +97,7 @@ import { type Storage, sha256Of, storedBytes } from "./files.js"
 import { orderToDoIn, type ToDoItem, toDoIn } from "./home.js"
 import { invoiceViewIn, issuesInvoicesIn } from "./invoices.js"
 import { paymentReceiptKey } from "./keys.js"
+import { pointInText } from "./maps-link.js"
 import { MediaOff } from "./media.js"
 import { formatMoney } from "./money.js"
 import {
@@ -357,6 +365,11 @@ export const teamOrderInput = orderInput.extend({
    * de cada carrito: nunca por el texto.
    */
   cartMessageId: z.uuid("Ese carrito ya no está").nullable().default(null),
+  /**
+   * «Vender» ya mostró la ubicación que mandó por el chat: vale la dirección como quedó ahí. Sin
+   * esto, si quien atiende eligió otra calle, el pedido saldría con el punto de la que reemplazó.
+   */
+  locationShown: z.boolean().default(false),
 })
 export type TeamOrderInput = z.infer<typeof teamOrderInput>
 
@@ -1559,6 +1572,10 @@ export async function createOrderIn(
     promotionPostId?: string | null
     /** El mensaje con el carrito de WhatsApp de donde se anotó (ya comprobado: `createOrder`). */
     cartMessageId?: string | null
+    /** El punto que la clienta eligió en la tienda en línea; sin él, lo último que dio en el chat. */
+    location?: OrderLocation | null
+    /** Quien atiende ya vio la ubicación del chat al anotarlo (`teamOrderInput`). */
+    locationShown?: boolean
     /**
      * La venta en la tienda (`sellAtCounter`): la clienta está delante y paga en el mismo paso. Sin
      * nombre no abre ficha («Venta en tienda»), no aplica la regla del pago al recibir (el efectivo
@@ -1665,16 +1682,16 @@ export async function createOrderIn(
     state === "to_pay" && !options.test
       ? holdUntil(now, Math.min(holdHours, ...flashMinutes.map((n) => n / 60)), expiresAt)
       : null
-  // La ubicación que mandó por el chat antes de este pedido va a su dirección, si es con reparto
-  // propio y la dirección no trae ya un punto; la historia guarda de qué mensaje salió.
+  // El punto que dio (en el chat o en la tienda en línea) va a su dirección, si es con reparto propio
+  // y la dirección no trae ya uno; la historia guarda de qué mensaje salió.
   const location =
-    // La web no: ahí la clienta escribió su dirección.
-    options.conversationId &&
-    !options.test &&
-    actorUserId !== STOREFRONT_ACTOR &&
-    delivery.type === "DeliveryModeOwnFleet"
-      ? await earlierLocationIn(tx, storeId, options.conversationId, now)
-      : null
+    options.test || delivery.type !== "DeliveryModeOwnFleet"
+      ? null
+      : actorUserId === STOREFRONT_ACTOR
+        ? (options.location ?? null)
+        : options.conversationId && !options.locationShown
+          ? await locationForOrderIn(tx, storeId, options.conversationId, input.address, now)
+          : null
   const located = location ? addressWithLocation(input.address, location.link) : null
   const [order] = await tx
     .insert(saleOrder)
@@ -1767,7 +1784,7 @@ export async function createOrderIn(
   await logEvent(tx, storeId, order!.id, actorUserId, "created", {
     channel: input.channel,
     ...(options.cartMessageId ? { cartMessageId: options.cartMessageId } : {}),
-    ...(located && location ? { locationMessageId: location.messageId } : {}),
+    ...(located && location?.messageId ? { locationMessageId: location.messageId } : {}),
     ...(creditCents > 0 ? { storeCredit: creditCents } : {}),
     ...(advanceCents > 0 ? { advance: advanceCents } : {}),
     ...(input.paysWithCents ? { paysWith: input.paysWithCents } : {}),
@@ -1846,7 +1863,7 @@ export async function createOrder(
   appDb: Db,
   person: Person,
   storeId: string,
-  { conversationId, cartMessageId, ...input }: TeamOrderInput,
+  { conversationId, cartMessageId, locationShown, ...input }: TeamOrderInput,
   now = new Date(),
 ) {
   return inStore(appDb, person, storeId, "sales.handle", async (tx) => {
@@ -1873,6 +1890,7 @@ export async function createOrder(
       now,
       conversationId,
       cartMessageId,
+      locationShown,
     })
     // Al recibir fuera de la regla de la tienda: la regla, para avisarle a quien lo anotó.
     return {
@@ -2816,6 +2834,8 @@ export async function orderDetailIn(
     exchangeOf: from ?? null,
     /** «Cambio en el 0171»: los cambios que salieron de este pedido. */
     exchanges,
+    /** Mandó una ubicación de otra zona y falta decidir: la muestra «Cambiar el pedido». */
+    addressChange: await addressChangeIn(tx, storeId, orderId),
     /** Lo que vuelve en este cambio, con su motivo y cuándo llegó. */
     returns,
     /** Lo que todavía puede volver de este pedido entregado, por variante. */
@@ -4363,8 +4383,11 @@ export function describeChange(before: ChangeView, after: ChangeView, currency: 
     changes.push(
       `envío ${formatMoney(before.deliveryCents, currency)} → ${formatMoney(after.deliveryCents, currency)}`,
     )
-  if (before.address !== after.address)
-    changes.push(after.address ? `dirección: ${after.address}` : "sin dirección")
+  // La dirección se lee sin el enlace del mapa que lleva al final.
+  const text = addressText(after.address)
+  if (!after.address && before.address) changes.push("sin dirección")
+  else if (text && text !== addressText(before.address)) changes.push(`dirección: ${text}`)
+  else if (before.address !== after.address) changes.push("su punto en el mapa")
   if (before.deliverOn !== after.deliverOn)
     changes.push(`día: ${dayText(before.deliverOn)} → ${dayText(after.deliverOn)}`)
   // El precio acordado de lo que se queda también cuenta: otro descuento es un cambio.
@@ -4738,6 +4761,14 @@ export async function changeOrderIn(
       stockPending = true
     }
   }
+
+  // Se decidió qué hacer con la otra ubicación que mandó: el aviso se cierra solo. Sumarle un dato a la
+  // misma dirección («dpto 3») no lo decide.
+  if (
+    !addressText(input.address).startsWith(addressText(order.address)) ||
+    String(pointInText(input.address)) !== String(pointInText(order.address))
+  )
+    await closeAddressChangeIn(tx, orderId, actorUserId, "Se cambió la dirección del pedido.")
 
   const balance = await balanceIn(tx, { id: orderId, totalCents })
   if (wasBack && input.deliverOn && input.deliverOn !== order.deliverOn)

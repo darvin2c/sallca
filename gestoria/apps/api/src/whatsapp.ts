@@ -53,7 +53,7 @@ import { balanceIn } from "./balance.js"
 import { imageType } from "./catalog.js"
 import { outboundContext, sendContent, withDeliveryLock } from "./channel-outbox.js"
 import { customerForChatIn, UNNAMED_PREFIX } from "./chat-customer.js"
-import { POINT_IN_ADDRESS } from "./chat-location.js"
+import { locationOnOrderIn } from "./chat-location.js"
 import { recordBusinessReply } from "./conversation-history.js"
 import type { Storage } from "./files.js"
 import { matchingTemplate, usableTemplate } from "./inbox-templates.js"
@@ -1195,6 +1195,7 @@ export async function receiveWhatsApp(
                 storeId,
                 conversationId,
                 mapsLink(message.content.latitude, message.content.longitude),
+                saved.id,
               )
             : null
         if (web || placed)
@@ -1377,32 +1378,6 @@ async function saveWhatsAppCart(
       .where(eq(conversation.id, conversationId))
     return conversationId
   })
-}
-
-/**
- * La ubicación que mandó queda en su pedido con reparto que todavía no sale (el último de esa
- * conversación), al final de la dirección: Despachos y el repartidor la leen de ahí
- * (`pointInText`). Si la dirección ya trae un punto, no se toca. Lo hace el sistema (con el dueño
- * de la base, dentro de la transacción del mensaje). Devuelve el pedido donde quedó, o nulo.
- */
-export async function locationOnOrderIn(
-  ownerTx: Db,
-  storeId: string,
-  conversationId: string,
-  link: string,
-): Promise<string | null> {
-  const result = await ownerTx.execute(sql`
-    update sale_order set address = left(case when btrim(address) = '' then ${link}
-        else address || ' · ' || ${link} end, 500), updated_at = now()
-    where id = (select id from sale_order
-      where store_id = ${storeId} and conversation_id = ${conversationId} and not test
-        and delivery_type = 'DeliveryModeOwnFleet'
-        and state not in ('on_the_way', 'delivered', 'cancelled')
-        and address !~ ${POINT_IN_ADDRESS}
-      order by created_at desc limit 1)
-    returning id`)
-  const [row] = result as unknown as { id: string }[]
-  return row?.id ?? null
 }
 
 /** La conversación de esa persona en la tienda: la misma cada vez que escribe. */

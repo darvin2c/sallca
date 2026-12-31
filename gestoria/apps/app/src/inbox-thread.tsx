@@ -516,7 +516,7 @@ function NotedOrder({
  * (lienzo de la Bandeja, tablero «Enlace»). El carrito sin pedido lleva «Anotar este carrito» si el
  * servidor lo permite (`canAnnotateCart`) y el chat tiene su ficha; anotado, pasa a gris con su
  * pedido. La ubicación la pone sola en el pedido que todavía no sale: aquí solo se dice dónde
- * quedó. El vínculo lo guarda el servidor; aquí nunca se adivina.
+ * quedó, si se usará en el próximo o si ya no (`locationUse`, ADR 0266). El vínculo lo guarda el servidor; aquí nunca se adivina.
  */
 function CustomerStrip({
   message: m,
@@ -532,6 +532,25 @@ function CustomerStrip({
   const bit = m.whatsapp
   if (bit?.kind !== "cart" && bit?.kind !== "location") return null
   const order = m.orders?.length ? orders.find((o) => o.id === m.orders![0]) : undefined
+  const use = m.locationUse
+  if (use)
+    return (
+      <GreyStrip>
+        <MapPin className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <span>
+          {use === "replaced" ? (
+            "Ya no se usa: mandó otra"
+          ) : use === "declined" ? (
+            "No se usó: el pedido siguió con su dirección"
+          ) : (
+            <>
+              Se usará en su pedido{use.district ? ": " : ""}
+              <strong>{use.district}</strong>
+            </>
+          )}
+        </span>
+      </GreyStrip>
+    )
   if (order)
     return (
       <GreyStrip onOpen={() => drawer.open(order.id)} label={`Ver pedido ${order.number}`}>
@@ -589,22 +608,25 @@ function GreyStrip({
   label,
 }: {
   children: ReactNode
-  onOpen: () => void
-  label: string
+  /** Sin él solo se dice: todavía no hay un pedido que abrir. */
+  onOpen?: () => void
+  label?: string
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-muted/40 px-3 py-2 text-[13px] text-foreground">
       <p className="flex min-w-[12rem] flex-1 items-center gap-1.5 text-pretty [&_strong]:whitespace-nowrap">
         {children}
       </p>
-      <button
-        type="button"
-        aria-label={label}
-        onClick={onOpen}
-        className="inline-flex min-h-11 items-center rounded-md px-1 font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
-      >
-        Ver pedido ›
-      </button>
+      {onOpen ? (
+        <button
+          type="button"
+          aria-label={label}
+          onClick={onOpen}
+          className="inline-flex min-h-11 items-center rounded-md px-1 font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
+        >
+          Ver pedido ›
+        </button>
+      ) : null}
     </div>
   )
 }

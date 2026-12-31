@@ -1,5 +1,6 @@
 ---
 paths:
+  - "gestoria/apps/api/src/chat-location.ts"
   - "gestoria/apps/api/src/storefront*.ts"
   - "gestoria/apps/storefront/**"
   - "gestoria/apps/app/src/storefront/**"
@@ -30,6 +31,12 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - El pedido en curso, la persona y su entrega son los mismos en los dos lados: el carrito de su
   conversación. Lo que pone Sofi se ve en la tienda; lo que elige o escribe en la tienda lo lee Sofi.
   Un dato que falta (nombre, número, dirección) se pide una vez, donde ella esté.
+- La dirección es una sola (`chat-location.ts`, ADR 0266): vale lo último que dio, la ubicación del
+  chat o lo que puso en la tienda. La tienda dice solo el distrito de la que mandó por WhatsApp, nunca
+  su punto ni su calle, ni el punto del local. El distrito que elige o el del punto fija la zona y
+  el precio en el servidor (`setCartDelivery`), no en la página.
+- El equipo no lee el carrito de la tienda (`storefront_cart`, solo `agente:vitrina` y
+  `agente:sofi`): si ahí escribió otra dirección, la Bandeja no lo sabe hasta que hay pedido.
 - El botón a la tienda sale solo cuando da el siguiente paso, y lo dice: «Ver catálogo» si lo pide,
   «Ver en la tienda» la primera vez que Sofi habla de un producto, «Ver lo que llevas» al poner algo en
   el pedido y «Completar mi pedido» cuando pregunta cómo pagar. Al responder una duda no va ninguno
