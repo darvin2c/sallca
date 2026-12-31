@@ -34,6 +34,15 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   Nada sale sin `checkReply` (`review.ts`): importes, porcentajes y pagos. Si no pasa dos veces,
   sale el aviso fijo y la conversación pasa a una persona.
 - Arma un pedido solo con una cotización que el cliente ya vio. Nunca confirma un pago.
+- Primero se paga, siempre: el pago al recibir es solo a pedido de la clienta (`payFirst` de `load`,
+  `asksOnDelivery`). Mientras no lo pida y la tienda cobre de otra forma, Sofi no lo lee en sus datos,
+  no lo cotiza ni lo arma, y un mensaje que lo ofrece no sale (`offersOnDelivery`). Decir que no tiene
+  un medio no es pedirlo. En servicios no aplica.
+- `answer` lee la conversación en su orden: solo lo que quedó al final sin respuesta está por responder.
+  Si ella siguió escribiendo mientras Sofi pensaba y el turno no dejó nada hecho (`LEAVES_NOTHING`), esa
+  respuesta no sale y se contesta todo junto.
+- Encender a Sofi le devuelve los chats que esperaban por estar apagada, nunca los que tomó una persona;
+  al volver a ella, contesta lo pendiente de las últimas 24 horas (`answerWaiting`).
 - A Sofi se la configura eligiendo (ADR 0234): cada opción de `store_agent` (tono, trato, emojis,
   lo que ofrece, cuándo pasa el chat, el horario) tiene su frase fija en `sofi/options.ts`; nada
   que escriba la tienda va como instrucción. Lo que puede ofrecer lo frenan también cotizar y
