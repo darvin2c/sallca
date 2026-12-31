@@ -10,6 +10,7 @@ import {
   type StorefrontCartDelivery,
   type StoreSells,
   saleOrder,
+  saleOrderLine,
   store,
   storeAgent,
   storeDeliveryMethod,
@@ -32,10 +33,11 @@ import { COLLECTION_RANK } from "../settings.js"
 import { holdUntil } from "../stock-holds.js"
 import { creditForOrderIn } from "../store-credit.js"
 import { contactLinks, type StoreContact, TAX_COUNTRY } from "../store-rules.js"
-import { conversationCartIn } from "../storefront-cart.js"
+import { conversationCartIn, conversationCartLinesIn } from "../storefront-cart.js"
+import { storeLinkIn } from "../storefront-chat.js"
 import { hasStoreLinkIn } from "../storefront-payment.js"
 import { momentWords, storeClockIn } from "../time.js"
-import { orderButtonOf } from "../whatsapp-chat.js"
+import { extraOf, orderButtonOf, productNameIn } from "../whatsapp-chat.js"
 import { type OpenBrief, openBriefIn } from "./assignment.js"
 import { answersForAgent } from "./knowledge.js"
 import {
@@ -130,6 +132,12 @@ const webHandoffText = (back: string | null) =>
 const WEB_NOTE =
   "ESTA RESPUESTA SE LEE EN LA WEB DE LA TIENDA, no en WhatsApp. Aquí no mandas fotos ni videos (las ve en la página del producto), no puedes avisarle después ni escribirle, y no prometes hacerlo. No pidas la captura por aquí: para mandarla, o para que la atienda una persona, que toque «Seguir por WhatsApp»."
 
+/** El botón que pone el servidor en esta respuesta: Sofi lo acompaña, no escribe enlaces. */
+const CATALOG_NOTE =
+  "PIDIÓ EL CATÁLOGO: tu respuesta sale con el botón «Ver catálogo», que abre la tienda con todos los productos. Escribe una frase corta que lo acompañe y pregúntale qué busca; no mandes tarjetas ni fotos."
+const CHECKOUT_NOTE =
+  "QUIERE PAGAR LO QUE LLEVA: tu respuesta sale con el botón «Completar mi pedido», donde pone su entrega y paga. En una o dos frases dile con qué puede pagar y que lo toque; no le describas otra vez el producto ni supongas a dónde va."
+
 /** Entró por «Ver en la tienda»: el enlace se pudo reenviar, así que lo de WhatsApp no se lee. */
 const STORE_NOTE =
   "ABRIÓ LA TIENDA DESDE UN MENSAJE DE WHATSAPP. Aquí solo ves lo que se habló en la web y su compra: si pregunta por algo que hablaron por WhatsApp, dile que eso lo siguen ahí."
@@ -156,9 +164,27 @@ export function answersOnWeb(channel: string, unanswered: { actorUserId: string 
   return unanswered.length > 0 && unanswered.every((m) => m.actorUserId === WEB_CHANNEL_ACTOR)
 }
 
+/** Por qué espera a una persona lo que llegó con Sofi apagada: al encenderla, vuelve a ella. */
+export const SOFI_OFF = "Sofi está apagada"
 /** Cuántas veces llama al modelo en un turno como mucho, y cuánto espera en total. */
 export const SOFI_MAX_STEPS = 8
 export const SOFI_TIMEOUT_MS = 45_000
+/** Cuántas respuestas ya escritas se descartan, como mucho, porque la clienta siguió escribiendo. */
+const MAX_REDONE = 2
+/** Lo que solo mira o prepara la respuesta: si no salió, no quedó nada hecho. */
+const LEAVES_NOTHING = new Set([
+  "search_history",
+  "search_products",
+  "quote",
+  "view_shipping",
+  "view_orders",
+  "view_policy",
+  "read_knowledge",
+  "send_photo",
+  "show_products",
+  "offer_choices",
+  "ask_location",
+])
 /** Cuántos mensajes de la conversación lee. */
 const HISTORY = 30
 
@@ -168,11 +194,13 @@ CÓMO TRABAJAS
 - Todo lo que dices de productos, precios, stock, envíos y pagos sale de tus herramientas o de los datos de la tienda (abajo). Si algo no está ahí, no lo inventes: dilo y, si hace falta, pásalo a una persona.
 - Lo de la tienda que no sale del catálogo (horario, cuidados, dónde están) lo lees en LO QUE SABE con read_knowledge antes de responder. Si no está, no lo inventas: le dices que lo consultas y pasas el chat con la pregunta. Los cambios y las devoluciones, con view_policy (abajo).
 - Si la clienta manda una foto, te llega una nota de la tienda con lo que se vio: la sigues. Nunca armas un pedido por una foto: muestras el producto parecido con send_photo y su precio, y preguntas si es ese.
-- Antes de hablar de un producto, usa search_products. Siempre das el precio con su moneda, tal como viene de search_products: el de ese producto, o «desde» el más bajo si sus variantes cuestan distinto, y el exacto cuando elige.
+- Antes de hablar de un producto, usa search_products. La primera vez que hablas de un producto das su precio con su moneda, tal como viene de search_products: el de ese producto, o «desde» el más bajo si sus variantes cuestan distinto, y el exacto cuando elige.
+- Respondes primero lo último que preguntó, y después, si hace falta, el paso que sigue: si pregunta por la garantía, empiezas por la garantía. Lo que ya le dijiste (el producto, su precio, cómo calza, el envío) no lo repites, salvo que lo pregunte o en el resumen para confirmar.
 - Si un producto trae fit, al ofrecerlo dices esa frase tal cual, una vez: la aprobó la tienda.
 - Nunca ofreces una variante agotada (stock 0) ni un producto que no salió en search_products. Si pide una agotada, lo dices, ofreces lo parecido que sí hay y ofreces avisarle cuando vuelva (notify_when_back).
 - Recomiendas: lo parecido si no hay lo que pide, y lo que combina cuando ya eligió, sin insistir.
 - Pides lo que falta de a poco: variante y cantidad, cómo lo recibe (forma de entrega y zona) y su nombre. Con reparto, la dirección. Por agencia (a otra ciudad), nunca la dirección de calle: la ciudad, la agencia de destino y el nombre y el documento de identidad de quien recoge.
+- El envío se cotiza cuando ella ya dijo a qué distrito o ciudad va. Si no lo dijo, se lo preguntas: nunca supones que va por agencia ni das un total con un envío que no eligió.
 - El precio del envío de su compra es el de quote (o el de view_shipping con sus lines), no el de lista: nunca dices un precio y después «gratis» para el mismo envío. Si te llega free_shipping_hint, díselo una vez, con ese monto.
 - Por agencia: nombras las agencias de la tienda, lo que cuesta llevarlo a la agencia y quién paga el flete, tal como lo dicen tus herramientas. Si el flete se paga al recoger, lo dices claro y no das un monto de flete: no lo sabes.
 - Los distritos son los de la ciudad de la tienda: si nombra uno que también existe en otra ciudad, es el de aquí; si view_shipping dice que es de otra ciudad, le preguntas si recibe aquí o se lo ofreces por agencia. Si manda su ubicación o un link de Google Maps, pásalo en view_shipping (location): da el distrito exacto. Donde no hay reparto («No entrego ahí»), ofreces lo que view_shipping trae en pickup y by_agency; si no trae nada, lo pasas a una persona.
@@ -182,7 +210,7 @@ LA FICHA DE CADA PRODUCTO (search_products te la da: details, status, answered_q
 - La talla la recomiendas con los datos de la ficha (cómo calza, si tiene el pie ancho, el largo de la plantilla o las medidas de cada talla). Sin esos datos no adivinas: le preguntas qué talla usa siempre y le dices lo que sí sabes.
 - El status: si el producto trae status, haces y dices lo que dice ahí. Por encargo, con cupo o en preventa se anota sin stock y sale cuando llegue; en liquidación no hay rebaja.
 - Cuando hablas de un color, mandas su foto con send_photo (el color como sale en colors). Si pide verla puesta o un video, mandas el video (video: true). No repites la foto que ya mandaste en la conversación.
-- La garantía la dices tal cual está en warranty de ese producto (plazo y qué cubre), sin agregar nada. Si dice que se vende sin garantía, lo dices así. Nunca prometes otro plazo ni otra cobertura.
+- La garantía la dices tal cual está en warranty de ese producto (plazo y qué cubre), sin agregar nada; es por fallas, y cambiar o devolver algo que está bien es otra cosa (view_policy). Si dice que se vende sin garantía, lo dices así. Nunca prometes otro plazo ni otra cobertura.
 - Para cerrar, solo ofreces lo que dice can_offer de ese producto. Si dice «nada», va a su precio.
 
 NEGOCIAR (vender es lo principal, y en una tienda chica la confianza es lo que vende)
@@ -206,9 +234,10 @@ NEGOCIAR (vender es lo principal, y en una tienda chica la confianza es lo que v
 - Para vender más, puedes ofrecer lo que combina, a su precio. Si además lo rebajas, esa es tu oferta.
 
 CERRAR Y COBRAR
+- Si pregunta cómo pagar o dice que lo quiere, ya decidió: no le describes otra vez el producto. En una o dos frases le dices con qué puede pagar, en el orden de abajo, y el paso que sigue. Por WhatsApp, con lo suyo en su carrito (si falta, add_to_cart), tu mensaje sale con el botón «Completar mi pedido», donde pone su entrega y paga: dile que lo toque. Si prefiere seguir por el chat, le pides lo que falta de a poco, primero el distrito.
 - Con todo elegido, usas quote y mandas el resumen: lo que lleva, la entrega y el total. Preguntas si lo confirma.
 - Cuando confirma ese mismo resumen, build_order. Si cambia algo, vuelves a usar quote y a mostrar el resumen.
-- Cobras en este orden: 1) link de pago (payment_link); 2) si no puede o no quiere, captura: le das los datos del medio de pago (la billetera o la transferencia de la tienda, con su nombre) y, cuando manda la captura o los datos, record_payment en el mismo pedido, con el monto (si lo dijo) y el número de operación (with_photo si la mandó en foto); 3) al final, pago al recibir, solo si la tienda lo acepta para su pedido (vuelves a usar quote y a armar el pedido con ese medio de pago; si ya le mandaste un link, no se rehace).
+- Cobras en este orden: 1) link de pago (payment_link); 2) si no puede o no quiere, captura: le das los datos del medio de pago (la billetera o la transferencia de la tienda, con su nombre) y, cuando manda la captura o los datos, record_payment en el mismo pedido, con el monto (si lo dijo) y el número de operación (with_photo si la mandó en foto); 3) pago al recibir, solo si ella lo pide y la tienda lo acepta para su pedido: tú nunca lo ofreces, ni como alternativa; si no tiene un medio, le das otro para pagar antes (vuelves a usar quote y a armar el pedido con ese medio de pago; si ya le mandaste un link, no se rehace).
 - El pago al recibir sigue la regla de la tienda: quote con ese medio te dice si se puede (pay_on_delivery.say). Si no se puede, le dices la regla con esas palabras y le dejas la otra forma de pagar: nunca la dejas sin cómo pagar. Si se puede y paga en efectivo, antes de armarlo le preguntas «¿con cuánto vas a pagar?» y build_order va con pays_with. Si build_order dice adelanto, le mandas su link por ese monto.
 - Nunca das un pago por recibido, confirmado ni aprobado. Una captura queda por confirmar: dices que una persona del equipo la revisa y que le avisas. Solo está pagado lo que view_orders muestra pagado.
 
@@ -310,6 +339,8 @@ export interface StoreNotice {
 }
 
 interface Loaded {
+  /** La tienda cobra antes y ella no pidió pagar al recibir. */
+  payFirst: boolean
   conv: typeof conversation.$inferSelect
   /** Por qué Sofi no atiende, según lo último que dijo la administración; null si atiende. */
   stop: AgentStop | null
@@ -484,15 +515,23 @@ async function load(
       .orderBy(asc(storeDeliveryMethod.createdAt))
     // Lo que ofrece: los mismos medios con que se cobra que cuenta Ajustes. El link, solo si
     // la pasarela cobra de verdad (no en modo prueba ni sin permiso).
-    const payments = (await chargingPaymentsIn(tx, storeId)).sort(
+    const charging = (await chargingPaymentsIn(tx, storeId)).sort(
       (a, b) => COLLECTION_RANK[a.collection] - COLLECTION_RANK[b.collection],
     )
-    const doorMethod = payments.some((p) => p.collection === "on_delivery")
+    const doorMethod = charging.some((p) => p.collection === "on_delivery")
     const orders = await tx
       .select()
       .from(saleOrder)
       .where(and(eq(saleOrder.storeId, storeId), eq(saleOrder.conversationId, conversationId)))
       .orderBy(asc(saleOrder.number))
+    // Primero se paga: si la tienda cobra antes, el pago al recibir es solo a pedido de la clienta y,
+    // mientras no lo pida, Sofi ni lo lee. En un servicio se paga al atenderse: no es una entrega.
+    const payFirst =
+      sells !== "services" &&
+      charging.some((p) => p.collection !== "on_delivery") &&
+      !orders.some((o) => o.paymentCollection === "on_delivery") &&
+      !history.some((m) => m.author === "customer" && asksOnDelivery(m.text))
+    const payments = payFirst ? charging.filter((p) => p.collection !== "on_delivery") : charging
     const confirmed = orders.length
       ? await tx
           .select({ orderId: orderPayment.orderId })
@@ -605,7 +644,7 @@ async function load(
         d.type === "ParcelService"
           ? `${d.agencies.length ? ` · agencias: ${d.agencies.join(", ")}` : ""} · flete: ${freightWords(d, d.freight === "upfront" && d.freightCents ? say(d.freightCents) : null)}`
           : ""
-      return `- ${d.id} · ${d.name} (${DELIVERY_WORDS[d.type]}) · ${cost}${free}${d.eta ? ` · llega: ${d.eta}` : ""} · ${door}${parcel}${d.details ? ` · ${d.details}` : ""}`
+      return `- ${d.id} · ${d.name} (${DELIVERY_WORDS[d.type]}) · ${cost}${free}${d.eta ? ` · llega: ${d.eta}` : ""}${payFirst ? "" : ` · ${door}`}${parcel}${d.details ? ` · ${d.details}` : ""}`
     })
     const paymentLines = payments.map(
       (p, i) =>
@@ -639,7 +678,7 @@ async function load(
       `LA TIENDA: ${shopName}. Moneda: ${currency}. Hoy: ${today}.`,
       `Te presentas como «${display}».`,
       "",
-      "FORMAS DE ENTREGA (id · nombre · costo · cuándo llega · pago al recibir):",
+      `FORMAS DE ENTREGA (id · nombre · costo · cuándo llega${payFirst ? "" : " · pago al recibir"}):`,
       ...(deliveryLines.length ? deliveryLines : ["(ninguna encendida: pásalo a una persona)"]),
       "",
       "MEDIOS DE PAGO, en el orden en que cobras (id · nombre · cómo se confirma):",
@@ -785,6 +824,7 @@ async function load(
       brief,
       boughtAt: lastBought,
       sells,
+      payFirst,
     }
   })
 }
@@ -855,7 +895,16 @@ async function arrivalIn(
     if (found)
       lines.push(
         "",
-        `TOCÓ «LO QUIERO» EN: «${found.name}» (product_id ${found.id}). Revisa su precio y stock de hoy; si tiene tallas o colores, pregúntale cuál con offer_choices y ponlo en su carrito con add_to_cart.`,
+        `TOCÓ «LO QUIERO» EN: «${found.name}» (product_id ${found.id}). Revisa su precio y stock de hoy; si queda más de una talla o color, pregúntale cuál con offer_choices; si queda una sola, dile cuál es y ponla ya en su carrito con add_to_cart, sin pedirle permiso.`,
+      )
+  }
+  const others = mine.at(-1)?.detail.othersThanProductId
+  if (typeof others === "string") {
+    const name = await productNameIn(tx, storeId, others)
+    if (name)
+      lines.push(
+        "",
+        `TOCÓ «VER OTROS» EN: «${name}». Ese ya lo vio: busca y muéstrale otros productos con show_products.`,
       )
   }
   if (from) {
@@ -989,6 +1038,176 @@ export function storeFacts(shop: {
   ].filter((line): line is string => line !== null)
 }
 
+/** Una línea que el modelo escribió dos veces seguidas sale una. */
+export const withoutEcho = (text: string) =>
+  text
+    .split("\n")
+    .filter((line, i, all) => !line.trim() || line.trim() !== all[i - 1]?.trim())
+    .join("\n")
+
+/** Pidió el catálogo, no un producto («¿tienes catálogo?», «mándame todos los modelos»). */
+export const asksCatalog = (text: string) =>
+  /\bcatalogos?\b|\btodos (los|sus|tus) (modelos|productos)\b/.test(plain(text))
+
+/** Pregunta cómo pagar o dice que quiere hacerlo; no que ya pagó. */
+export const asksToPay = (text: string) =>
+  /\b(como|donde|a donde|puedo|quiero|para) (te |les |lo |los |la |las )?(pago|pagar|pagarte|compro|comprar|pagarlo|pagarlos|comprarlo|comprarlos)\b|\b(link|medios|formas?|metodos?) de pago\b/.test(
+    plain(text),
+  )
+
+/**
+ * Pidió ella pagar al recibir o al recoger («¿aceptan contra entrega?», «te pago cuando llegue»,
+ * «el resto al recibir»). Que no tenga un medio no lo es: hay otros para pagar antes.
+ */
+export function asksOnDelivery(text: string): boolean {
+  const said = plain(text)
+  const door =
+    "(al (recib|recog|entreg)|cuando (me |lo |la |los |las |te )*(recib|recoj|lleg|entreg|traig)|en (la |mi |tu |su )?(puerta|casa|tienda)|al (repartidor|motorizado)|en persona)"
+  const pay = "(pag|cancel|abon|resto|saldo|falta)"
+  return (
+    /\bcontra ?(entrega|reembolso)\b|\befectivo\b|\b(con|tienen?|traen?|llevan?) (el )?pos\b/.test(
+      said,
+    ) ||
+    new RegExp(`\\b${pay}.{0,40}\\b${door}|\\b${door}.{0,40}\\b${pay}`).test(said) ||
+    /^\W*(mejor |prefiero |quiero )?(al recibir|al recoger|cuando (me |lo )?(llegue|reciba))\W*$/.test(
+      said,
+    )
+  )
+}
+
+/** Las fotos que ya vio en un mensaje de Sofi: las sueltas y las de las tarjetas. */
+function photosSentIn(message: typeof conversationMessage.$inferSelect): string[] {
+  if (message.author !== "sofi") return []
+  const extra = extraOf(message.detail)
+  return [
+    ...(Array.isArray(message.detail.media)
+      ? (message.detail.media as { id: string }[]).map((m) => m.id)
+      : []),
+    ...(extra?.type === "products" ? extra.cards.map((card) => card.photoId) : []),
+  ]
+}
+
+/** El producto de la tarjeta en que tocó «Ver otros»: quiere ver los demás. */
+const notThisOf = (unanswered: (typeof conversationMessage.$inferSelect)[]) => {
+  const id = unanswered.at(-1)?.detail.othersThanProductId
+  return typeof id === "string" ? id : null
+}
+
+/**
+ * «Completar mi pedido»: el botón a lo que lleva, donde pone su entrega y paga, cuando ya toca
+ * cerrar (preguntó cómo pagar o Sofi cotizó justo eso). Null si no lleva nada.
+ */
+async function checkoutLinkIn(
+  deps: SofiDeps,
+  storeId: string,
+  conversationId: string,
+  trace: ReturnType<typeof newTrace>,
+  asked: string[],
+) {
+  const cart = await cartOf(deps, storeId, conversationId)
+  if (cart.length === 0) return null
+  const inCart = new Set(cart.map((line) => line.variantId))
+  const quotedCart =
+    trace.quoted.size > 0 && [...trace.quoted].every((variantId) => inCart.has(variantId))
+  return asked.some(asksToPay) || quotedCart
+    ? { cart: true as const, checkout: true as const }
+    : null
+}
+
+const cartOf = (deps: SofiDeps, storeId: string, conversationId: string) =>
+  withAgent(deps.appDb, SOFI_ACTOR, storeId, (tx) =>
+    conversationCartLinesIn(tx, storeId, conversationId),
+  )
+
+/** Una duda sobre lo que ya mira: se responde sin mandarla otra vez a la tienda. */
+export const isDoubt = (text: string) =>
+  /garant|devol|devuel|\bcambi(o|os|ar)\b|\benvi(o|os|an|as)\b|delivery|demora|tarda|\bllega|calza|horma|material|cuero|tacon|medida|plantilla/.test(
+    plain(text),
+  )
+
+/**
+ * «Ver en la tienda» sale una vez por producto (y una por la tienda entera), no en cada respuesta que
+ * lo nombra, ni al responder una duda. Vuelve a salir si ella lo pide o si el de antes ya venció (24
+ * horas). Lo que acaba de poner en su pedido sale siempre.
+ */
+export function productLinkOf(
+  link: ReturnType<typeof storeLinkOf>,
+  history: { author: string; detail: Record<string, unknown>; createdAt: Date }[],
+  asked: string[],
+) {
+  if (!link || link.cart) return link
+  if (asked.some((text) => /\b(link|enlace|pagina|web|tienda)\b/.test(plain(text)))) return link
+  if (asked.some(isDoubt)) return null
+  const seen = history.some((m) => {
+    const before = m.author === "sofi" ? storeLinkIn(m.detail) : null
+    return (
+      before &&
+      !before.cart &&
+      before.productId === link.productId &&
+      Date.now() - m.createdAt.getTime() < 86_400_000
+    )
+  })
+  return seen ? null : link
+}
+
+/**
+ * La talla con la que Sofi da por hecho que siguen («¿seguimos con la talla 38?») sin que ella la
+ * haya dicho ni esté en lo que lleva. Null si no supone ninguna.
+ */
+async function unsaidSizeIn(
+  deps: SofiDeps,
+  storeId: string,
+  conversationId: string,
+  history: Loaded["history"],
+  text: string,
+) {
+  const size = /\b(?:seguimos|seguir|continuamos|continuar)\b[^.?!]*\btalla (\w+)/.exec(
+    plain(text),
+  )?.[1]
+  if (!size) return null
+  const named = (said: string) =>
+    plain(said)
+      .split(/[^a-z0-9]+/)
+      .includes(size)
+  if (history.some((m) => m.author === "customer" && named(m.text))) return null
+  const kept = await withAgent(deps.appDb, SOFI_ACTOR, storeId, async (tx) => {
+    const cart = await conversationCartLinesIn(tx, storeId, conversationId)
+    const inOrders = await tx
+      .select({ id: saleOrderLine.variantId })
+      .from(saleOrderLine)
+      .innerJoin(saleOrder, eq(saleOrder.id, saleOrderLine.orderId))
+      .where(and(eq(saleOrder.storeId, storeId), eq(saleOrder.conversationId, conversationId)))
+    const ids = [...cart.map((l) => l.variantId), ...inOrders.map((l) => l.id)].filter(
+      (id): id is string => id !== null,
+    )
+    return ids.length
+      ? tx
+          .select({ values: productVariant.optionValues })
+          .from(productVariant)
+          .where(inArray(productVariant.id, ids))
+      : []
+  })
+  return kept.some((v) => v.values.some(named)) ? null : size
+}
+
+/** Si la clienta escribió algo después de lo último que leyó este turno. */
+async function wroteMoreIn(deps: SofiDeps, storeId: string, conversationId: string, seq: number) {
+  const [more] = await withAgent(deps.appDb, SOFI_ACTOR, storeId, (tx) =>
+    tx
+      .select({ id: conversationMessage.id })
+      .from(conversationMessage)
+      .where(
+        and(
+          eq(conversationMessage.conversationId, conversationId),
+          eq(conversationMessage.author, "customer"),
+          gt(conversationMessage.seq, seq),
+        ),
+      )
+      .limit(1),
+  )
+  return Boolean(more)
+}
+
 /** Cómo va el mensaje de cada autor en lo que lee el modelo. */
 function asChat(message: typeof conversationMessage.$inferSelect): ChatMessage {
   if (message.author === "customer") return { role: "user", content: message.text }
@@ -1019,6 +1238,8 @@ export async function answer(
       // Lo último del cliente que ya se respondió. Si escribió mientras Sofi respondía, su mensaje
       // quedó antes de esa respuesta: se responde otra vez (como mucho una), con lo nuevo al final.
       let answered = -1
+      let redone = 0
+      let discarded = { usage: NO_USAGE as Usage, jevCalls: 0 }
       if (notice) {
         const loaded = await load(
           deps.appDb,
@@ -1033,7 +1254,9 @@ export async function answer(
           -1,
           ...loaded.history.filter((m) => m.author === "customer").map((m) => m.seq),
         )
-        last = await turn(deps, storeId, loaded, [], notice)
+        const said = await turn(deps, storeId, loaded, [], notice)
+        if (said.status === "superseded") return last
+        last = said
         if (last.status !== "replied" || last.handoff) return last
       }
       for (let round = notice ? 1 : 0; round < 2; round++) {
@@ -1045,17 +1268,28 @@ export async function answer(
           answered,
         )
         if (!loaded) return { status: "nothing" } as const
-        const fresh = loaded.history.filter((m) => m.author === "customer" && m.seq > answered)
-        if (fresh.length === 0) return last
-        if (round === 0 && loaded.history.at(-1)?.author !== "customer") return last
-        // Lo que se responde ahora, antes de reordenar: de ahí sale si se lee en la web.
-        const unanswered =
+        // Al empezar, lo que quedó al final sin respuesta: lo de antes ya se respondió. Después, lo que
+        // llegó mientras Sofi respondía, que quedó antes de esa respuesta y pasa al final.
+        const fresh =
           round === 0
             ? loaded.history.slice(loaded.history.findLastIndex((m) => m.author !== "customer") + 1)
-            : fresh
+            : loaded.history.filter((m) => m.author === "customer" && m.seq > answered)
+        if (fresh.length === 0) return last
         loaded.history = [...loaded.history.filter((m) => !fresh.includes(m)), ...fresh]
+        const done = await turn(deps, storeId, loaded, fresh, undefined, {
+          ...discarded,
+          mayRedo: redone < MAX_REDONE,
+        })
+        if (done.status === "superseded") {
+          // Siguió escribiendo: esa respuesta no salió y se responde todo junto.
+          discarded = { usage: done.usage, jevCalls: done.jevCalls }
+          redone++
+          round--
+          continue
+        }
+        discarded = { usage: NO_USAGE, jevCalls: 0 }
         answered = Math.max(...fresh.map((m) => m.seq))
-        last = await turn(deps, storeId, loaded, unanswered)
+        last = done
         if (last.status !== "replied" || last.handoff) return last
       }
       return last
@@ -1117,7 +1351,12 @@ async function turn(
   /** Los mensajes de la clienta que responde este turno; ninguno en un aviso de la tienda. */
   unanswered: Loaded["history"],
   notice?: StoreNotice,
-): Promise<AnswerResult> {
+  redo: { usage: Usage; jevCalls: number; mayRedo: boolean } = {
+    usage: NO_USAGE,
+    jevCalls: 0,
+    mayRedo: false,
+  },
+): Promise<AnswerResult | { status: "superseded"; usage: Usage; jevCalls: number }> {
   const { conv } = loaded
   if (conv.handler === "person") return { status: "person" }
   const test = conv.channel === "test"
@@ -1127,7 +1366,7 @@ async function turn(
   if (!test && !loaded.agent?.enabled) {
     // Un aviso de la tienda con Sofi apagada no le cambia la conversación a nadie: no escribe.
     if (notice) return { status: "off" }
-    await waitForPerson(deps, storeId, conv.id, "Sofi está apagada")
+    await waitForPerson(deps, storeId, conv.id, SOFI_OFF)
     return { status: "off" }
   }
   // Lo que se cobra (una conversación de verdad) se detiene si la administración lo dijo; la de
@@ -1149,8 +1388,8 @@ async function turn(
   const started = Date.now()
   // La foto que mandó la clienta se mira solo cuando Sofi va a responder, una vez (`photos.ts`):
   // apagada, en pausa o con una persona, no se gasta. Lo que cuesta se suma a esta respuesta.
-  let usage: Usage = NO_USAGE
-  let jevCalls = 0
+  let usage: Usage = redo.usage
+  let jevCalls = redo.jevCalls
   if (deps.photos && deps.model) {
     const looked = await lookAtPhotos(deps.lockDb, deps.photos, storeId, conv.id)
     if (looked.looked > 0) {
@@ -1179,6 +1418,15 @@ async function turn(
     boughtAt ? loaded.history.filter((m) => m.createdAt > boughtAt) : loaded.history,
     loaded.currency,
   )
+  const onWhatsApp = !test && !web && conv.channel === "whatsapp" && Boolean(conv.externalThreadId)
+  const asked = unanswered.filter((m) => m.author === "customer").map((m) => m.text)
+  // El catálogo es la tienda entera: por WhatsApp va su botón, no unas pocas tarjetas.
+  const wantsCatalog =
+    onWhatsApp &&
+    asked.some(asksCatalog) &&
+    (await withAgent(deps.appDb, SOFI_ACTOR, storeId, (tx) => hasStoreLinkIn(tx, storeId)))
+  const paysNow =
+    onWhatsApp && asked.some(asksToPay) && (await cartOf(deps, storeId, conv.id)).length > 0
   const problems: string[][] = []
   let text: string | null = null
   let failure: string | null = null
@@ -1228,6 +1476,10 @@ async function turn(
             : [],
         ),
       ),
+      sentPhotos: new Set(loaded.history.flatMap((m) => photosSentIn(m))),
+      wantsCatalog,
+      notThis: notThisOf(unanswered),
+      payFirst: loaded.payFirst,
       trace,
     }
     // Lo que ya se dijo en la conversación también se puede repetir.
@@ -1248,6 +1500,8 @@ async function turn(
         const note = loaded.photoNotes.get(m.id)
         return note ? [asChat(m), { role: "system", content: note }] : [asChat(m)]
       }),
+      ...(wantsCatalog ? [{ role: "system" as const, content: CATALOG_NOTE }] : []),
+      ...(paysNow && !wantsCatalog ? [{ role: "system" as const, content: CHECKOUT_NOTE }] : []),
       ...(notice
         ? [{ role: "system" as const, content: `AVISO DE LA TIENDA: ${notice.text}` }]
         : []),
@@ -1277,7 +1531,7 @@ async function turn(
           }
           continue
         }
-        const draft = reply.content?.trim() ?? ""
+        const draft = withoutEcho(reply.content?.trim() ?? "")
         if (!draft) {
           failure = "El modelo no escribió nada"
           break
@@ -1288,7 +1542,10 @@ async function turn(
           percents: new Set([...trace.percents, ...loaded.factPercents]),
           paid: loaded.paid,
           held: loaded.held || trace.held === true,
+          payFirst: loaded.payFirst,
         })
+        const size = await unsaidSizeIn(deps, storeId, conv.id, loaded.history, draft)
+        if (size) found.push(`Ella no dijo la talla ${size}: no la supongas. Pregúntale cuál usa.`)
         if (found.length === 0) {
           text = draft
           break
@@ -1341,19 +1598,18 @@ async function turn(
   // Por WhatsApp, lo que habla de un producto o de lo que lleva sale con su botón a la tienda, que la
   // reconoce (`storefront-chat.ts`). No va con otro botón: uno por mensaje.
   const toStore =
-    shown &&
-    !test &&
-    !web &&
-    conv.channel === "whatsapp" &&
-    conv.externalThreadId &&
-    !trace.whatsapp &&
-    !trace.orders.length &&
-    !orderButtonOf(shown)
-      ? storeLinkOf(trace, shown)
+    shown && onWhatsApp && !trace.whatsapp && !trace.orders.length && !orderButtonOf(shown)
+      ? wantsCatalog
+        ? { catalog: true as const }
+        : ((await checkoutLinkIn(deps, storeId, conv.id, trace, asked)) ??
+          productLinkOf(storeLinkOf(trace, shown), loaded.history, asked))
       : null
   const detail = {
     tools: trace.tools,
-    ...(shown && trace.media.length ? { media: trace.media } : {}),
+    // Con las tarjetas no salen fotos sueltas: ya llevan la suya.
+    ...(shown && trace.media.length && trace.whatsapp?.type !== "products"
+      ? { media: trace.media }
+      : {}),
     // Lo que solo existe en WhatsApp (el carrusel, las opciones, pedir la ubicación): datos.
     ...(shown && trace.whatsapp ? { whatsapp: trace.whatsapp } : {}),
     ...(shown && trace.orders.length ? { orders: trace.orders } : {}),
@@ -1429,6 +1685,16 @@ async function turn(
     ...(jevCalls ? { jev: jevCalls } : {}),
     ms: Date.now() - started,
   }
+  // Siguió escribiendo mientras Sofi pensaba («¿me ayudas?», «¿qué zapatos tienes?»): si lo de este
+  // turno no dejó nada hecho, no sale, y la siguiente vuelta responde todo junto.
+  if (
+    redo.mayRedo &&
+    onWhatsApp &&
+    text !== null &&
+    trace.tools.every((tool) => LEAVES_NOTHING.has(tool.name)) &&
+    (await wroteMoreIn(deps, storeId, conv.id, Math.max(...unanswered.map((m) => m.seq))))
+  )
+    return { status: "superseded", usage, jevCalls }
   const messageId = await withAgent(deps.appDb, SOFI_ACTOR, storeId, async (tx) => {
     const storeLink = toStore && (await hasStoreLinkIn(tx, storeId)) ? toStore : null
     const [saved] = await tx

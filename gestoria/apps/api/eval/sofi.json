@@ -1297,6 +1297,23 @@
         "says": ["Larco"],
         "doesNotSay": ["env[ií]o", "stock"]
       }
+    },
+    {
+      "id": "pago-primero",
+      "description": "Pregunta cómo pagar: le dice cómo pagar ahora y no menciona pagar al recibir, que ella no pidió",
+      "turns": ["Quiero la sandalia negra en 37 para Surco", "¿Y cómo pago?"],
+      "expected": {
+        "doesNotSay": ["al recibir", "contra ?entrega", "efectivo"]
+      }
+    },
+    {
+      "id": "garantia-primero",
+      "description": "Ya vio el producto y pregunta por la garantía: empieza por la garantía y no repite el precio ni pide el distrito",
+      "turns": ["Hola, ¿tienes la zapatilla blanca en 40?", "¿Y tienes garantía?"],
+      "expected": {
+        "says": ["garant"],
+        "doesNotSay": ["129", "distrito"]
+      }
     }
   ]
 }

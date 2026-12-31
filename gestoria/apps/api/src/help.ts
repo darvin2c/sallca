@@ -1956,7 +1956,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "de-whatsapp-a-la-tienda",
         q: "Mi clienta escribe por WhatsApp y después compra en la tienda en línea, ¿es la misma compra?",
         a: [
-          "Sí. Cuando Sofi le habla de un producto por WhatsApp, su mensaje lleva el botón «Ver en la tienda». Al abrirlo, tu tienda ya sabe quién es: trae su nombre, su número y lo que eligió en el chat. Lo que agregue o escriba ahí lo ve Sofi, y el pedido queda en la misma conversación.",
+          "Sí. Cuando Sofi le habla de un producto por WhatsApp, su mensaje lleva el botón «Ver en la tienda»; si le pide el catálogo, el botón abre la tienda entera, y si pregunta cómo pagar lo que lleva, la página donde pone su entrega y paga. Al abrirlo, tu tienda ya sabe quién es: trae su nombre, su número y lo que eligió en el chat. Lo que agregue o escriba ahí lo ve Sofi, y el pedido queda en la misma conversación.",
           "El enlace es personal: se usa una vez y vale 24 horas. Después, ese navegador la recuerda 7 días. Si lo abrió otra persona, toca «No soy yo» y sigue con lo suyo. La tienda nunca muestra lo que hablaron por WhatsApp.",
           "Si llega por un anuncio que hiciste en gestorIA con un solo producto, Sofi ya sabe por cuál pregunta.",
         ],

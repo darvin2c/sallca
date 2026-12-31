@@ -371,4 +371,4 @@ export type WhatsAppBit =
   | { kind: "choices"; button: string; options: { title: string; note: string | null }[] }
   | { kind: "location_request" }
   | { kind: "order_button"; body: string }
-  | { kind: "store_button"; cart: boolean }
+  | { kind: "store_button"; title: string }

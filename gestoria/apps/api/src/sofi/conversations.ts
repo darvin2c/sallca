@@ -25,7 +25,7 @@ import {
   storeWhatsapp,
   whatsappSend,
 } from "@gestoria/db"
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "../account.js"
 import { agentName, SOFI_ACTOR } from "../agent.js"
@@ -59,7 +59,7 @@ import {
   type OfferKind,
   teamNow,
 } from "./options.js"
-import { type AnswerResult, answer, handoffLater, type SofiDeps } from "./sofi.js"
+import { type AnswerResult, answer, handoffLater, SOFI_OFF, type SofiDeps } from "./sofi.js"
 import type { SentMedia, Withheld } from "./tools.js"
 
 /**
@@ -249,9 +249,27 @@ export async function saveAgentSettings(
   })
 }
 
+/** De estos chats, los que escribieron en las últimas 24 horas: a los demás el canal no deja responder. */
+export async function recentChats(db: Db, storeId: string, ids: string[]): Promise<string[]> {
+  const rows = await db
+    .select({ id: conversation.id })
+    .from(conversation)
+    .where(
+      and(
+        eq(conversation.storeId, storeId),
+        inArray(conversation.id, ids),
+        gt(conversation.lastCustomerAt, new Date(Date.now() - 86_400_000)),
+      ),
+    )
+  return rows.map((c) => c.id)
+}
+
 /**
  * Encender o pausar a Sofi: su propia operación, que no toca lo elegido ni su versión (una
  * pestaña con las opciones abiertas puede guardar después). Queda en el registro de la tienda.
+ *
+ * Al encenderla vuelve a ella lo que esperaba solo porque estaba apagada, nunca lo que tomó una
+ * persona. `resumed`: los chats que volvieron a ella.
  */
 export async function setAgentEnabled(
   appDb: Db,
@@ -261,7 +279,7 @@ export async function setAgentEnabled(
 ) {
   return inStore(appDb, person, storeId, "settings", async (tx) => {
     const before = await lockedAgent(tx, storeId, person)
-    if (before.enabled === input.enabled) return input
+    if (before.enabled === input.enabled) return { ...input, resumed: [] as string[] }
     // Quien la enciende o la pausa queda anotado (la regla de la base lo exige, `0007`): sin esto,
     // otra persona del equipo no podía encenderla después de que alguien la cambió.
     await tx
@@ -285,7 +303,22 @@ export async function setAgentEnabled(
       subject: "Sofi",
       detail: { enabled: input.enabled },
     })
-    return input
+    const back = input.enabled
+      ? await tx
+          .update(conversation)
+          .set({ handler: "sofi", waitingReason: null, updatedAt: new Date() })
+          .where(
+            and(
+              eq(conversation.storeId, storeId),
+              eq(conversation.handler, "person"),
+              eq(conversation.waitingReason, SOFI_OFF),
+              isNull(conversation.assignedUserId),
+              isNull(conversation.closedAt),
+            ),
+          )
+          .returning({ id: conversation.id })
+      : []
+    return { ...input, resumed: back.map((c) => c.id) }
   })
 }
 
@@ -347,7 +380,8 @@ export async function saveSofiTasks(
     let changed = Object.entries(own).some(
       ([key, value]) => before[key as keyof typeof before] !== value,
     )
-    const modeOf = (action: ArgosAction) => modes.find((m) => m.action === action)?.mode ?? defaultModeOf(action)
+    const modeOf = (action: ArgosAction) =>
+      modes.find((m) => m.action === action)?.mode ?? defaultModeOf(action)
     for (const key of ["payment", "comeBack"] as const) {
       const on = input[key]
       if (on === undefined) continue
@@ -1483,7 +1517,7 @@ export async function tellAnswer(
   for (const { conversationId, messageId, product: name } of told) {
     const result = await answer(sofi, storeId, conversationId, {
       replyTo: messageId ?? null,
-      text: `La tienda respondió lo que preguntó la clienta de «${name}»: «${answerText}». Díselo con tus palabras, sin agregar nada que no diga la respuesta, y sigue con la venta.`,
+      text: `La tienda respondió lo que preguntó la clienta de «${name}»: «${answerText}». Díselo con tus palabras, sin agregar nada que no diga la respuesta, y sigue con la venta desde lo que ella ya dijo o tiene en su pedido: si no dijo su talla, no la supongas. No repitas fotos ni el producto.`,
     })
     if (result.status === "replied") count += 1
   }

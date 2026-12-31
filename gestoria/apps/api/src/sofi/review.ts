@@ -129,6 +129,19 @@ export function claimsInvented(text: string, held = false): boolean {
   return [...INVENTED, ...(held ? [] : [HOLDS])].some((pattern) => pattern.test(text))
 }
 
+/** Ofrecer pagar al recibir o al recoger. El flete que se paga en la agencia no es eso. */
+const AT_THE_DOOR =
+  /contra\s?entrega|\bpag\w*\b[^.!?\n]{0,45}\b(?:al (?:recib|recog|entreg)|cuando (?:lo |la |los |las |te )*(?:recib|recoj|lleg))|\ben efectivo\b/
+
+export function offersOnDelivery(text: string): boolean {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .split(/[.!?\n]/)
+    .some((part) => AT_THE_DOOR.test(part) && !/\bflete\b/.test(part))
+}
+
 export interface KnownFacts {
   currency: string
   /** Los importes que se pueden decir, en la unidad menor. */
@@ -138,6 +151,8 @@ export interface KnownFacts {
   paid: boolean
   /** Algún pedido de la conversación separa lo suyo ahora: puede decir que está separado. */
   held?: boolean
+  /** La tienda cobra antes y ella no pidió pagar al recibir: no se le ofrece. */
+  payFirst?: boolean
 }
 
 /** Lo que no pasa de una respuesta, en palabras para que el modelo lo corrija. */
@@ -158,6 +173,10 @@ export function checkReply(text: string, known: KnownFacts): string[] {
   if (!known.paid && claimsPaid(text))
     problems.push(
       "Ningún pago de esta conversación está confirmado: no lo des por pagado. Una captura queda por confirmar y la revisa una persona.",
+    )
+  if (known.payFirst && offersOnDelivery(text))
+    problems.push(
+      "No ofrezcas pagar al recibir ni en efectivo: ella no lo pidió. Dile solo cómo pagar ahora, con los medios de MEDIOS DE PAGO.",
     )
   if (claimsInvented(text, known.held))
     problems.push(

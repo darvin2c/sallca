@@ -182,6 +182,10 @@ export interface TurnTrace {
   facts: UsedFact[]
   /** Los productos que buscó en este turno: de ahí sale a cuál lleva «Ver en la tienda». */
   products: { id: string; name: string }[]
+  /** Los productos cuya ficha nombra lo que ella pidió que no tenga («sin tacón»). */
+  unwanted: Set<string>
+  /** Las variantes que cotizó en este turno: si son las de su carrito, el botón es para completarlo. */
+  quoted: Set<string>
   /** Puso algo en lo que lleva la clienta: el botón abre eso. */
   addedToCart?: boolean
   /**
@@ -218,6 +222,8 @@ export function newTrace(): TurnTrace {
     amounts: new Set(),
     percents: new Set(),
     quotes: new Map(),
+    quoted: new Set(),
+    unwanted: new Set(),
     handoff: null,
     offers: [],
     media: [],
@@ -539,6 +545,14 @@ export interface SofiToolContext {
    * para medir la campaña. Null si no hay.
    */
   briefId: string | null
+  /** Las fotos que ya vio en esta conversación: no se mandan otra vez, salvo que la pida (`again`). */
+  sentPhotos?: Set<string>
+  /** Pidió el catálogo: su respuesta sale con el botón a la tienda, no con tarjetas. */
+  wantsCatalog?: boolean
+  /** Tocó «Ver otros» en la tarjeta de este producto: no se le muestra ese otra vez. */
+  notThis?: string | null
+  /** La tienda cobra antes y ella no pidió pagar al recibir: no se cotiza ni se menciona. */
+  payFirst?: boolean
   trace: TurnTrace
 }
 
@@ -707,6 +721,10 @@ const SCHEMAS = {
       .boolean()
       .optional()
       .describe("true si pide verla puesta o en video: manda el video en vez de la foto"),
+    again: z
+      .boolean()
+      .optional()
+      .describe("true solo si ella pide que le mandes otra vez una foto que ya le mandaste"),
   }),
   record_question: z.object({
     product_id: z.string().describe("El product_id del que pregunta"),
@@ -801,9 +819,9 @@ const DESCRIPTIONS: Record<SofiToolName, string> = {
   record_consent:
     "Anota lo que contestó cuando le preguntaste si quiere que le avises cuando llegue algo en su talla o algo nuevo: si o no, con sus palabras tal cual. También si después de una baja escribe que quiere promociones otra vez.",
   show_products:
-    "Solo en WhatsApp. Manda con tu respuesta un carrusel: una tarjeta por producto con su foto, su precio de hoy y el botón «Lo quiero». Úsala cuando pregunta por algo y hay 2 o más que le sirven; con uno solo sale su foto con «Lo quiero» y «Ver otros». Como mucho 6: si hay más, manda los que mejor calzan y pregunta algo para afinar. Lo agotado y lo que no tiene foto no entra. Tu texto va arriba, corto: no repitas los nombres ni los precios.",
+    "Solo en WhatsApp. Manda con tu respuesta un carrusel: una tarjeta por producto con su foto, su precio de hoy y el botón «Lo quiero»; no la acompañes con send_photo. Úsala cuando pregunta por algo y hay 2 o más que le sirven; con uno solo sale su foto con «Lo quiero» y «Ver otros». Como mucho 6: si hay más, manda los que mejor calzan y pregunta algo para afinar. Lo agotado y lo que no tiene foto no entra. Tu texto va arriba, corto: no repitas los nombres ni los precios.",
   offer_choices:
-    "Solo en WhatsApp. Manda con tu respuesta las opciones para que elija con un toque: talla, color, zona. Hasta 10; si hay más, las más probables y «Otra». Con 2 o 3 cortas salen como botones. Escribir también vale: nunca es obligatorio tocar.",
+    "Solo en WhatsApp. Manda con tu respuesta las opciones para que elija con un toque: talla, color, zona. Hasta 10; si hay más, las más probables y «Otra». Con talla y color, primero la talla y después el color: no los mezcles en una lista. Con 2 o 3 cortas salen como botones. Escribir también vale: nunca es obligatorio tocar.",
   ask_location:
     "Solo en WhatsApp. Manda con tu respuesta el botón «Enviar ubicación». Úsala cuando el pedido va con reparto y no tienes su ubicación. Si prefiere escribir la dirección, vale igual: no insistas.",
   add_to_cart:
@@ -875,10 +893,37 @@ const STOP = new Set([
   "por",
   "favor",
   "algo",
+  // Pedir ver la tienda no nombra un producto: «¿qué modelos tienen?».
+  "catalogo",
+  "modelos",
+  "productos",
+  "otros",
+  "otras",
+  "mas",
+  "todo",
+  "todos",
+  "ver",
+  "venden",
+  "vendes",
 ])
 
 export function plain(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+}
+
+/**
+ * Lo que pide que no tenga («sin tacón»), para no buscarlo al revés. Es la raíz de la palabra: las
+ * fichas dicen «tacón», «tacones» o «taco».
+ */
+export const withoutOf = (text: string): string[] =>
+  [...plain(text).matchAll(/\bsin ([a-z]{4,})/g)]
+    .map(([, word]) => word!.replace(/(es|s)$/, "").replace(/^tacon$/, "taco"))
+    .filter((word) => !STOP.has(word))
+
+/** Si la ficha nombra algo que pidió que no tenga; «sin plataforma» en la ficha no cuenta. */
+const hasAny = (sheet: string, unwanted: string[]) => {
+  const has = sheet.replace(/\bsin [a-z]+/g, " ")
+  return unwanted.some((word) => new RegExp(`\\b${word}`).test(has))
 }
 
 function wordsOf(text: string): string[] {
@@ -1101,6 +1146,17 @@ async function paymentMethodFor(tx: Db, storeId: string, wanted: string | undefi
   if (!first)
     throw new ToolProblem("La tienda no tiene medios de pago encendidos: pásalo a una persona")
   return first.id
+}
+
+/**
+ * Primero se paga: el pago al recibir es solo a pedido de la clienta (`payFirst`). Antes de eso no se
+ * cotiza ni se arma con él; dice con cuál empezar. Null si se puede.
+ */
+async function tooEarlyForDoor(tx: Db, ctx: SofiToolContext, paymentMethodId: string) {
+  if (!ctx.payFirst) return null
+  if ((await collectionOf(tx, ctx.storeId, paymentMethodId)) !== "on_delivery") return null
+  const first = await paymentMethodFor(tx, ctx.storeId, undefined)
+  return `No ofrezcas el pago al recibir: ella no lo pidió. Cotiza con payment_id ${first}`
 }
 
 /** Cómo se cobra un medio de pago de la tienda (link, captura o al recibir). */
@@ -1366,8 +1422,11 @@ async function search(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.search_
       .from(product)
       .where(inArray(product.id, productIds))
     const byProduct = Map.groupBy(variants, (v) => v.productId)
-    const words = wordsOf(args.text)
-    const scored = products
+    const unwanted = withoutOf(
+      [args.text, ...(ctx.turnMessages ?? []).map((m) => m.text)].join("\n"),
+    )
+    const words = wordsOf(plain(args.text).replace(/\bsin [a-z]{4,}/g, " "))
+    const found = products
       .map((p) => {
         const hay = plain(
           [
@@ -1383,9 +1442,16 @@ async function search(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.search_
           ].join(" "),
         )
         const score = words.filter((w) => hay.includes(w)).length
-        return { p, score }
+        return { p, score, unwanted: hasAny(hay, unwanted) }
       })
       .sort((a, b) => b.score - a.score || a.p.name.localeCompare(b.p.name))
+    for (const { p, unwanted: has } of found) if (has) ctx.trace.unwanted.add(p.id)
+    const scored = found.filter((s) => !s.unwanted)
+    if (scored.length === 0)
+      return {
+        products: [],
+        note: "Todo lo de la tienda nombra en su ficha lo que ella no quiere: díselo y pregúntale qué más le serviría",
+      }
     const matched = scored.filter((s) => s.score > 0)
     const chosen = (matched.length > 0 ? matched : scored).slice(0, 6).map((s) => s.p)
     const links = await tx
@@ -1533,8 +1599,29 @@ async function search(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.search_
             : {}),
         }
       }),
+      // Lo que hay además de lo que coincide: «zapatos» no deja fuera los mocasines.
+      ...(matched.length > 0 && chosen.length < 6 && scored.length > chosen.length
+        ? {
+            more_in_store: scored
+              .slice(matched.length)
+              .map(({ p }) => ({ p, price: fromPrice(p.id) }))
+              .filter(({ price }) => price?.inStock)
+              .slice(0, 6 - chosen.length)
+              .map(({ p, price }) => ({
+                product_id: p.id,
+                name: p.name,
+                category: p.category,
+                price: `${price!.varies ? "desde " : ""}${money(price!.low)}`,
+              })),
+          }
+        : {}),
       ...(matched.length === 0
-        ? { note: "Nada coincide con lo que pidió: estos son otros productos de la tienda" }
+        ? {
+            note:
+              words.length === 0
+                ? "Estos son los productos de la tienda"
+                : "Nada coincide con lo que pidió: estos son otros productos de la tienda",
+          }
         : {}),
     }
   })
@@ -1576,6 +1663,8 @@ async function quote(ctx: SofiToolContext, args: z.infer<typeof quoteSchema>) {
       byAgent: true,
     })
     if (!result.quote) return { ok: false, problems: problemsOf(result.fields, input) }
+    const early = await tooEarlyForDoor(tx, ctx, input.paymentMethodId)
+    if (early) return { ok: false, problems: [early] }
     // Al recibir, solo si la regla de la tienda lo deja: si no, la regla y la otra forma de pagar.
     const door = result.onDelivery ? await doorWords(tx, ctx, result.onDelivery, null) : null
     if (door && !door.ok) return { ok: false, problems: [door.rule], say: door.dile }
@@ -1608,6 +1697,7 @@ async function quote(ctx: SofiToolContext, args: z.infer<typeof quoteSchema>) {
       return formatMoney(cents, ctx.currency)
     }
     ctx.trace.quotes.set(quoteKey(input, q.totalCents), q.totalCents)
+    for (const line of input.lines) ctx.trace.quoted.add(line.variantId)
     const named = new Map(
       (
         await variantPrices(
@@ -1706,6 +1796,8 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
       byAgent: true,
     })
     if (!priced.quote) return { ok: false, problems: problemsOf(priced.fields, input) }
+    const early = await tooEarlyForDoor(tx, ctx, input.paymentMethodId)
+    if (early) return { ok: false, problems: [early] }
     // Al recibir: la regla de la tienda la frena aquí también (y la base, al anotarlo).
     const door = priced.onDelivery ? await doorWords(tx, ctx, priced.onDelivery, args.name) : null
     if (door && !door.ok) return { ok: false, problems: [door.rule], say: door.dile }
@@ -2106,6 +2198,8 @@ async function sendMedia(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.send
           ? "Este producto no tiene video: ofrécele la foto o descríbelo con sus datos"
           : "Este producto no tiene fotos guardadas: descríbelo con sus datos",
       }
+    if (!args.again && ctx.sentPhotos?.has(chosen.id))
+      return { ok: false, problem: "Esa foto ya la vio en esta conversación: no la repitas" }
     if (ctx.trace.media.length >= 3)
       return { ok: false, problem: "Ya mandas tres fotos o videos en esta respuesta: no más" }
     if (!ctx.trace.media.some((m) => m.id === chosen.id))
@@ -2150,6 +2244,11 @@ function onlyWhatsApp(ctx: SofiToolContext) {
       "Esto solo existe en WhatsApp: aquí escribe los productos u opciones en el texto (y usa send_photo para una foto)",
       "CANAL",
     )
+  if (ctx.wantsCatalog)
+    throw new ToolProblem(
+      "Pidió el catálogo: tu respuesta ya sale con el botón «Ver catálogo», que abre la tienda con todo",
+      "CATALOGO",
+    )
   if (ctx.trace.whatsapp)
     throw new ToolProblem(
       "Ya mandas tarjetas, opciones o la ubicación en esta respuesta: una sola cosa",
@@ -2175,6 +2274,14 @@ async function showProducts(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.s
     const cards: Extract<WhatsAppExtra, { type: "products" }>["cards"] = []
     const skipped: { product: string; why: string }[] = []
     for (const id of ids) {
+      if (id === ctx.notThis) {
+        skipped.push({ product: id, why: "pidió ver otros, no este" })
+        continue
+      }
+      if (ctx.trace.unwanted.has(id)) {
+        skipped.push({ product: id, why: "tiene lo que ella pidió que no tenga" })
+        continue
+      }
       const mine = variants.filter((v) => v.productId === id)
       const name = mine[0]?.productName
       if (!name) {
@@ -2503,7 +2610,10 @@ async function deliveryTo(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.vie
     }
     const { policy } = await onDeliveryPolicyIn(tx, ctx.storeId)
     const config = await deliveryConfigIn(tx, ctx.storeId, ctx.now)
-    const door = (accepts: boolean) => doorRule(policy, config.doorMethod, accepts, money)
+    const door = (accepts: boolean) =>
+      ctx.payFirst
+        ? "no lo menciones: ella no lo pidió"
+        : doorRule(policy, config.doorMethod, accepts, money)
     const facts: PlaceFacts = placeFacts(config, point ? { point } : { words: args.district ?? "" })
     const city = cityName(config)
     const pickups = facts.pickups.map((method) => pickupFacts(method, config.doorMethod))
