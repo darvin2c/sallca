@@ -1402,7 +1402,7 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
     expect(await orders()).toHaveLength(1)
 
     script.push(build(cash!.id, { pays_with: 200 }), { content: "Listo, pagas al recibir." })
-    await writes("Con 200")
+    await writes("Con doscientos")
     expect((await orders()).map((o) => o.state)).toEqual(["cancelled", "to_ship"])
 
     // Cambió de idea con el vuelto: el pedido ya va a salir y no se anota otro.
@@ -1450,6 +1450,19 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
     await writes("Ya pagué")
     script.push(yes, { content: "¡Listo!" })
     await writes("Sí, Gracias")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
+    // «Les aviso» es de ella; «un aviso» lo está pidiendo.
+    const words = "mándenme un aviso cuando llegue algo en mi talla"
+    script.push({ content: "¡Claro!" })
+    await writes("Gracias")
+    script.push(
+      {
+        content: "",
+        toolCalls: [{ name: "record_consent", args: { answer: "yes", quote: words } }],
+      },
+      { content: "¡Listo!" },
+    )
+    await writes(words)
     expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
   })
 

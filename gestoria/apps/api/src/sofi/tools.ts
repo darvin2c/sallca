@@ -1313,9 +1313,21 @@ async function conversationOrders(tx: Db, ctx: SofiToolContext) {
     .orderBy(asc(saleOrder.number))
 }
 
+/** Los billetes dichos con letras: «con cien». */
+const BILLS: Record<string, number> = {
+  diez: 10,
+  veinte: 20,
+  cincuenta: 50,
+  cien: 100,
+  doscientos: 200,
+  quinientos: 500,
+  mil: 1000,
+}
+
 /**
  * Si la dirección es la del pedido. El modelo la vuelve a escribir a su manera («dpto. 302», con el
- * distrito o sin él): es otra solo si, desde que se anotó, ella escribió algo de lo que cambia.
+ * distrito o sin él): es otra solo si, desde que se anotó, ella escribió algo de lo que cambia o pidió
+ * otro lugar («mejor a mi trabajo») y el número de la calle es otro.
  */
 export function sameAddress(
   order: { address: string; createdAt: Date },
@@ -1327,11 +1339,16 @@ export function sameAddress(
   const words = (text: string) => plain(text).match(/[a-z0-9]+/g) ?? []
   const before = new Set(words(order.address))
   const fresh = new Set(words(address).filter((word) => !before.has(word)))
+  const otherNumber = [...fresh].some((word) => /\d/.test(word))
+  const elsewhere =
+    /\b(direccion|trabajo|oficina|casa|mejor|otr[oa] (lado|lugar|sitio)|cambi\w+|mand\w+|envi\w+|llev\w+)\b/
   return !talk.some(
     (m) =>
       m.author === "customer" &&
       (!m.at || m.at > order.createdAt) &&
-      (m.location || words(m.text).some((word) => fresh.has(word))),
+      (m.location ||
+        words(m.text).some((word) => fresh.has(word)) ||
+        (otherNumber && elsewhere.test(plain(m.text)))),
   )
 }
 
@@ -2037,9 +2054,13 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
     const saidAmount = ctx.talk?.some(
       (m) =>
         m.author === "customer" &&
-        (m.text.match(/\d+(?:[.,]\d{1,2})?/g) ?? []).some(
-          (n) => centsOf(Number(n.replace(",", ".")), ctx.currency) === input.paysWithCents,
-        ),
+        [
+          ...(m.text.match(/\d+(?:[.,]\d{1,2})?/g) ?? []).map((n) => Number(n.replace(",", "."))),
+          ...(plain(m.text).match(/[a-z]+/g) ?? []).map((word) => BILLS[word] ?? 0),
+        ].some((n) => centsOf(n, ctx.currency) === input.paysWithCents),
+    )
+    const askedChange = ctx.talk?.some(
+      (m) => m.author !== "customer" && /con (cuanto|que (billete|monto))/.test(plain(m.text)),
     )
     if (
       input.paysWithCents &&
@@ -2050,7 +2071,9 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
       return {
         ok: false,
         problems: [
-          "Ella no dijo con cuánto va a pagar: no lo supongas. Pregúntale con qué billete o monto paga, para llevar su vuelto",
+          askedChange
+            ? "Ella no dijo ese monto y ya se lo preguntaste: no insistas ni lo supongas. Anótalo sin pays_with"
+            : "Ella no dijo con cuánto va a pagar: no lo supongas. Pregúntale «¿con cuánto vas a pagar?», para llevar su vuelto",
         ],
       }
     // El vuelto se pregunta antes de anotarlo: después el pedido ya no se cambia. Que el modelo ponga el
@@ -2059,7 +2082,7 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
       !saidAmount &&
       (await isDoorCash(tx, ctx.storeId, input.paymentMethodId)) &&
       ctx.talk &&
-      !ctx.talk.some((m) => m.author !== "customer" && /con cuanto/.test(plain(m.text)))
+      !askedChange
     )
       return {
         ok: false,
@@ -2443,10 +2466,14 @@ async function orders(ctx: SofiToolContext) {
   })
 }
 
-/** Si lo último que escribió Sofi hablaba de los avisos o los preguntaba, y lo que ella escribió después. */
-/** Lo que ella escribió, sin su «les aviso apenas pague»: ahí quien avisa es ella. */
-const withoutHerNotice = (text: string) => plain(text).replace(/\bavis(o|are)\b/g, " ")
+/** Lo que ella escribió, sin su «les aviso apenas pague»: ahí quien avisa es ella. «Un aviso», sí lo pide. */
+const withoutHerNotice = (text: string) =>
+  plain(text).replace(
+    /(?<!\b(?:un|el|ese|este|otro|mi|su|tu|del|algun|ningun|sin|de|con) )\baviso\b|\bavisare\b/g,
+    " ",
+  )
 
+/** Si lo último que escribió Sofi hablaba de los avisos o los preguntaba, y lo que ella escribió después. */
 function noticeAsked(talk: NonNullable<SofiToolContext["talk"]>) {
   const from = talk.findLastIndex((m) => m.author !== "customer")
   const before = talk[from]?.text ?? ""
@@ -3314,13 +3341,16 @@ function firstNameOf(...names: (string | null | undefined)[]): string | null {
 }
 
 /**
- * Si su mensaje puede ser una baja: dice que no, que paren o habla de lo que le escriben. Es amplio a
- * propósito: una baja de verdad nunca se le discute. «Para» solo no cuenta: «los datos para pagar».
+ * Si su mensaje puede ser una baja. Solo se descarta el que habla de comprar o pagar y no dice nada de
+ * parar («los datos para pagar»): ante la duda cuenta, porque una baja de verdad no se le discute.
  */
 export function asksToStop(text: string): boolean {
-  return /\b(no|nunca|basta|stop|baja|paren?|para (con|de)|dej(a|en?|es?)|quit\w+|sa(ca|que)\w*|borr\w+|elimin\w+|cancel\w+|retir\w+|molest\w+|spam|hart[oa]|cans\w+|unsubscribe|des(in|u)scri\w+|desactiv\w*|bloque\w*|mensaj\w+|promo\w*|ofertas?|publicidad|novedades|notificaci\w+|avis\w*)\b/.test(
-    plain(text),
-  )
+  const said = plain(text)
+  const buying =
+    /\b(pag\w+|yape\w*|plin|transfer\w+|deposit\w+|link|preci\w+|cuesta\w*|talla|color|pedido|envi\w+|direccion|compr\w+|stock)\b/
+  const stop =
+    /\b(no|ni|nunca|basta|stop|baja|paren?|para (con|de)|dej\w+|deten\w*|quit\w+|sal(ir|go|irme)|sa(ca|que)\w*|borr\w+|elimin\w+|anul\w+|cancel\w+|retir\w+|remu?ev\w+|remov\w+|exclu\w+|suprim\w+|olvid\w+|molest\w+|spam|hart[oa]|cans\w+|unsubscribe|des(in|u)scri\w+|desactiv\w*|bloque\w*|mensaj\w+|promo\w*|ofertas?|publicidad|novedades|notificaci\w+|avis\w*)\b/
+  return stop.test(said) || !buying.test(said)
 }
 
 /** Lo mínimo de una cita: dos caracteres sin contar espacios («sí» vale; «s» o «.» no). */

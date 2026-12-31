@@ -1121,7 +1121,7 @@ export function asksOnDelivery(text: string): boolean {
       // «¿El envío se paga al recibir?» pregunta solo por el envío.
       const said = part
         .replace(
-          /\b(reparto|envio|flete|despacho|delivery)( (se|lo|la|te|le))* (pag|cancel|abon|cobr)\w+|\b(pag|cancel|abon)\w+ (el |su |tu )?(reparto|envio|flete|despacho|delivery)\b(?! y\b)/g,
+          /(?<!\b(?:con|por|es|para|a) )\b(reparto|envio|flete|despacho|delivery)( (se|lo|la|te|le))* (pag|cancel|abon|cobr)\w+|\b(pag|cancel|abon)\w+ (el |su |tu )?(reparto|envio|flete|despacho|delivery)\b(?!,? y\b)/g,
           "envio",
         )
         .replace(
@@ -1245,11 +1245,13 @@ export function cannotPayWith(text: string, names: string[]): boolean {
   )
 }
 
-/** «¿Me lo separas?», «guárdame uno»: no «aparte», ni cómo se guarda el producto. */
+/** «¿Me lo separas?», «guárdame uno»: no «aparte», ni lo que guarda o cómo se guarda el producto. */
 export const asksToHold = (text: string) =>
-  /(?<!\b(?:se|para) )\b(?:(?:separ|reserv|guard)(?:a|e|as|es|an|en|ar)|apart(?:a|as|an|ar|e(?=me|n)n?))(?:me|nos)?(?:l[oa]s?)?\b/.test(
-    plain(text),
-  )
+  [
+    /\b(?:me|nos|lo|la|los|las)(?: \w+){0,2} (?:(?:separ|reserv|guard)(?:as?|an|ar|e[ns]?)|apart(?:as?|an|ar))\b/,
+    /\b(?:separ|reserv|guard|apart)(?:a|e|ar|an|en)(?:me|nos|l[oa]s?)\w*/,
+    /\b(?:separ|reserv|apart)(?:as|an|ar)\b|\bse (?:separa|reserva|aparta)\b/,
+  ].some((pattern) => pattern.test(plain(text)))
 
 /**
  * Las opciones que mandó no son lo que pregunta su mensaje: pide el nombre, la dirección o el sí al
@@ -1258,9 +1260,12 @@ export const asksToHold = (text: string) =>
 export function asksForOther(text: string, options: readonly string[]): boolean {
   const last = plain(text.match(/¿[^¿?]*\?/g)?.at(-1) ?? "")
   return (
-    /\btu nombre\b|\bdireccion\b|\bconfirmas(?: (?:el|tu) (?:pedido|compra))?\?/.test(last) &&
-    !/\b(?:que|cual|cuales|prefieres|eliges)\b/.test(last) &&
-    !options.some((title) => last.includes(plain(title)))
+    /\bme\b.*\b(?:nombre|direccion)\b|\bconfirmas(?: (?:el|tu) (?:pedido|compra))?\?/.test(last) &&
+    !/\b(?:que|cual|cuales|prefieres|eliges|o)\b/.test(last) &&
+    !options.some(
+      (title) =>
+        last.includes(plain(title)) || /^\W*(?:si|no|confirm\w*|cambi\w*)\b/.test(plain(title)),
+    )
   )
 }
 
@@ -1634,6 +1639,7 @@ async function turn(
   const paysNow =
     hasWeb && !inChat && asked.some(asksToPay) && (await cartOf(deps, storeId, conv.id)).length > 0
   const problems: string[][] = []
+  let reminded = false
   let text: string | null = null
   let failure: string | null = null
 
@@ -1798,18 +1804,27 @@ async function turn(
             "El botón «Completar mi pedido» no va en este mensaje: no lo nombres. Sigue por aquí con lo que falta.",
           )
         // Ya vio su total y le da a dónde pagar, pero no hay un pedido: pagaría algo que nadie anotó. Se
-        // le recuerda una vez; no frena la respuesta por eso solo.
+        // le recuerda una vez, aparte de las correcciones: no frena la respuesta por eso solo.
         if (
-          problems.length === 0 &&
+          found.length === 0 &&
+          !reminded &&
+          step < SOFI_MAX_STEPS &&
           trace.quoted.size > 0 &&
           ctx.shownQuotes.size > 0 &&
           trace.orders.length === 0 &&
           !loaded.openOrder &&
           phoneLike(draft).some((n) => loaded.payNumbers.includes(n))
-        )
-          found.push(
-            "Le das a dónde pagar y todavía no anotaste su pedido. Si ya te confirmó, anótalo ahora con build_order y dale los datos con su total; si falta su confirmación, su nombre o su dirección, pide solo eso y no le des el número todavía.",
+        ) {
+          reminded = true
+          messages.push(
+            { role: "assistant", content: draft },
+            {
+              role: "user",
+              content: `[Comprobación de la tienda, no del cliente] Le das a dónde pagar y todavía no anotaste su pedido. Si ya te confirmó, anótalo ahora con build_order y dale los datos con su total; si falta su confirmación, su nombre o su dirección, pide solo eso y no le des el número todavía. Escribe para el cliente.`,
+            },
           )
+          continue
+        }
         if (found.length === 0) {
           text = draft
           break

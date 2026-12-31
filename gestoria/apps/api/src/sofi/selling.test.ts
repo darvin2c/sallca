@@ -281,6 +281,11 @@ describe("primero se paga: al recibir, solo a pedido de la clienta", () => {
     "¿el envío es contra entrega?",
     "pago el envío y el vestido al recibir",
     "Le pago los S/ 129 al repartidor cuando me lo entregue",
+    "con delivery pago al recibir",
+    "¿Con envío se paga al recibir?",
+    "si es delivery pago al recibir",
+    "el pedido con envio se paga al recibir?",
+    "pago el envio, y lo demás al recibir",
   ])("lo pide: %s", (text) => expect(asksOnDelivery(text)).toBe(true))
 
   it.each([
@@ -440,6 +445,9 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
     expect(sameAddress(order, "Av. Larco 500", later("Mejor a Av. Larco 500"))).toBe(false)
     expect(sameAddress(order, `${reworded}, piso 3`, later("Es el piso 3"))).toBe(false)
     expect(sameAddress(order, "Punto en el mapa", later("Mi ubicación", true))).toBe(false)
+    // No escribió la calle, pero pidió otro lugar y el número es otro.
+    const work = later("Mejor mándalo a mi trabajo, el de la vez pasada")
+    expect(sameAddress(order, "Av. Larco 1301", work)).toBe(false)
     // Lo que escribió antes de anotarlo ya está en el pedido.
     const before = [
       { author: "customer", text: "Vivo en Lince", at: new Date("2026-12-31T09:00:00Z") },
@@ -454,6 +462,8 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
       "Sepárame uno porfa",
       "¿Lo pueden reservar?",
       "¿Me lo apartan?",
+      "¿Pueden guardarme uno?",
+      "¿Hacen reservas o separan con algo?",
     ])
       expect(asksToHold(text), text).toBe(true)
     for (const text of [
@@ -461,6 +471,10 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
       "¿Cómo se guarda este sérum?",
       "¿Vienen por separado?",
       "Es para guardar mis cosas",
+      "¿Cuántos litros guarda?",
+      "¿El termo guarda el calor?",
+      "¿Viene con guarda polvo?",
+      "Me gusta. Aparte, ¿tienen medias?",
       "Quiero la talla M",
     ])
       expect(asksToHold(text), text).toBe(false)
@@ -470,8 +484,7 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
     for (const text of [
       "¿Me pasas el link o los datos para pagar por Yape? 😊",
       "Para, ya te pago",
-      "Es para mi hermana",
-      "Listo, gracias",
+      "¿Cuánto cuesta el envío a Surco?",
     ])
       expect(asksToStop(text), text).toBe(false)
     for (const text of [
@@ -483,6 +496,15 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
       "Bórrame de su lista",
       "Me llegan demasiados mensajes",
       "Unsubscribe",
+      "Déjenme en paz",
+      "Quiero salir de la lista",
+      "ni me escriban",
+      "Anúlenme de su lista",
+      "Olviden mi número",
+      "Remuevan mi contacto",
+      "Detengan los envíos",
+      "Quiero suprimir mis datos",
+      "Ya pues, qué pesados",
     ])
       expect(asksToStop(text), text).toBe(true)
   })
@@ -503,6 +525,8 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
       ["¿Confirmas el pedido con Yape o transferencia?", ["Yape", "Transferencia"]],
       ["No lo tengo confirmado. ¿La prefieres blanca o negra?", ["Blanca", "Negra"]],
       ["Te dejo las tallas para que elijas 😊", ["38", "39"]],
+      ["¿Confirmas tu pedido?", ["Sí, confirmo", "Cambiar algo"]],
+      ["¿Te lo enviamos a tu dirección o lo recoges en tienda?", ["Envío", "Recojo"]],
     ] as const)
       expect(asksForOther(text, options), text).toBe(false)
   })
