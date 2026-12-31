@@ -247,7 +247,7 @@ test("«Vender» para enviar: la dirección se elige de la lista y la zona se po
   // Como estaba: los demás recorridos arman lo suyo.
   await call("POST", `/orders/${order.id}/cancel`, { reason: "Fin del recorrido" })
   await call("PATCH", `/payment-methods/${method.id}`, { isActive: false })
-  await call("PATCH", `/products/${product.id}`, { status: "discontinued" })
+  await call("PATCH", `/products/${product.id}`, { status: { kind: "discontinued" } })
 })
 
 test("en el teléfono: la lista primero y el mapa a pantalla completa", async ({ page }) => {

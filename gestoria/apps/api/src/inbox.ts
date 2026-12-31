@@ -14,6 +14,7 @@ import {
 import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "./account.js"
+import { topicStillMatters } from "./chat-location.js"
 import { linkedChatsIn } from "./conversation-history.js"
 import { conversationRecordsIn, mergeCustomersIn } from "./customers.js"
 import { inDispatchToDo, todayBoardIdsIn } from "./dispatch.js"
@@ -121,7 +122,7 @@ export async function inbox(db: Db, person: Person, storeId: string, search = ""
           from conversation_message m where m.store_id=${storeId} and m.conversation_id=${conversation.id} order by m.seq desc limit 1)`,
         reason: conversation.waitingReason,
         // Los mensajes que esperan a una persona: lo que Sofi le dejó y lo que no supo del catálogo.
-        marks: sql<number>`((select count(*) from conversation_topic t where t.store_id=${storeId} and t.conversation_id=${conversation.id} and t.closed_at is null and cardinality(t.asked_message_ids)>0)
+        marks: sql<number>`((select count(*) from ${conversationTopic} where ${conversationTopic.storeId}=${storeId} and ${conversationTopic.conversationId}=${conversation.id} and ${conversationTopic.closedAt} is null and cardinality(${conversationTopic.askedMessageIds})>0 and ${topicStillMatters()})
           + (select count(*) from product_question q where q.store_id=${storeId} and q.conversation_id=${conversation.id} and q.answer is null))::int`,
         // Lo que la clienta ya pagó y espera que alguien lo confirme: la fila lo dice (lienzo de la
         // Bandeja, «la fila dice lo que espera»).

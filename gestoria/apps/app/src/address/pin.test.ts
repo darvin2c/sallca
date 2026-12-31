@@ -98,6 +98,16 @@ describe("la dirección y su pin", () => {
     const moved = landed(here, "moved", found)
     expect(typed("Av. Caminos del Inca 1250 dpto 3", moved.pin).pin).toBe(moved.pin)
     expect(typed("Avenida Larco 500", moved.pin).pin).toBeNull()
+    // El mismo distrito, el mismo piso o la misma calle no son la misma puerta.
+    const saved = splitPoint(
+      "Av. Los Olivos 345 dpto 302, Surco · https://www.google.com/maps?q=-12.1,-77",
+    ).pin
+    expect(typed("Avenida Los Olivos 345 dpto 303", saved).pin).toBe(saved)
+    expect(typed("Jr. Los Pinos 812 dpto 302, Surco", saved).pin).toBeNull()
+    expect(typed("Av. Los Olivos 812, Surco", saved).pin).toBeNull()
+    const lot = splitPoint("Los Pinos Mz B Lt 12 · https://www.google.com/maps?q=-12.1,-77").pin
+    expect(typed("Los Pinos Mz C Lt 12", lot).pin).toBeNull()
+    expect(typed("Avenida Caminos del Inca 12505", found.pin).pin).toBeNull()
     expect(
       typed("", splitPoint("Av. Larco 1 · https://www.google.com/maps?q=-12.1,-77").pin).pin,
     ).toBeNull()

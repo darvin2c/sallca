@@ -289,6 +289,8 @@ export function useAddress({
     fromHere,
     move,
     options,
+    /** La lista todavía es de lo escrito antes. */
+    stale: found !== null && found.text !== text,
     busy,
     problem,
     words: (asked = false) =>
@@ -373,7 +375,9 @@ export function AddressCombo({
             const option = options[on] ?? (options[0]?.place ? options[0] : null)
             if (!option) return
             e.preventDefault()
-            pick(option)
+            // La lista es de lo que escribió antes: se busca lo de ahora.
+            if (on < 0 && address.stale) void address.first()
+            else pick(option)
           } else if (e.key === "Escape") {
             e.preventDefault()
             e.stopPropagation()

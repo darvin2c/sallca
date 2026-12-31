@@ -131,11 +131,11 @@ export function registerStorefrontCartRoutes<E extends Env>(
   app.post(`${base}/:cartId/places`, async (c) => {
     const input = await bodyOf(c, z.union([placeSearchInput, placeAtInput]))
     const [link, cartId, key] = of(c)
-    const allowed = [
-      placesByIp.hit(clientIp(c.req.raw.headers, deps.storefrontKey)),
-      placesByCart.hit(cartId === CHAT_CART ? hashOf(key) : cartId),
-      placesByStore.hit(link),
-    ].every(Boolean)
+    // El de la tienda, al final: quien ya pasó el suyo no gasta el de todos.
+    const allowed = () =>
+      placesByIp.hit(clientIp(c.req.raw.headers, deps.storefrontKey)) &&
+      placesByCart.hit(cartId === CHAT_CART ? hashOf(key) : cartId) &&
+      placesByStore.hit(link)
     return c.json(await cartPlaces(deps, link, cartId, key, input, allowed))
   })
   app.post(`${base}/:cartId/orders`, async (c) => {

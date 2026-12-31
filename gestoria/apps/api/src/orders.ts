@@ -97,6 +97,7 @@ import { type Storage, sha256Of, storedBytes } from "./files.js"
 import { orderToDoIn, type ToDoItem, toDoIn } from "./home.js"
 import { invoiceViewIn, issuesInvoicesIn } from "./invoices.js"
 import { paymentReceiptKey } from "./keys.js"
+import { pointInText } from "./maps-link.js"
 import { MediaOff } from "./media.js"
 import { formatMoney } from "./money.js"
 import {
@@ -4675,8 +4676,12 @@ export async function changeOrderIn(
     }
   }
 
-  // Se decidió qué hacer con la otra ubicación que mandó: el aviso se cierra solo.
-  if (input.address !== order.address)
+  // Se decidió qué hacer con la otra ubicación que mandó: el aviso se cierra solo. Sumarle un dato a la
+  // misma dirección («dpto 3») no lo decide.
+  if (
+    !addressText(input.address).startsWith(addressText(order.address)) ||
+    String(pointInText(input.address)) !== String(pointInText(order.address))
+  )
     await closeAddressChangeIn(tx, orderId, actorUserId, "Se cambió la dirección del pedido.")
 
   const balance = await balanceIn(tx, { id: orderId, totalCents })

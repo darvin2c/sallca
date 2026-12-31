@@ -513,12 +513,19 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     const chosenMethod = orderable.find((d) => d.id === kept.deliveryMethodId) ?? orderable[0]
     // Vale lo último que dio: si mandó otra ubicación, lo escrito era de la anterior.
     const base: DeliveryForm = { ...kept, sent: null }
-    if (chatPlace && chosenMethod?.type === "DeliveryModeOwnFleet") {
+    if (chatPlace) {
+      const toDoor = (id?: string) =>
+        orderable.find((d) => d.id === id)?.type === "DeliveryModeOwnFleet"
       const said = draft?.sent?.id === chatPlace.id ? draft.sent.use : null
-      const use = said ?? (!saved || chatPlace.used || chatPlace.another || Boolean(draft))
+      // Guardada para recoger o por agencia, no dice nada de su puerta: si cambia a reparto, vale esta.
+      const wrote = toDoor(saved?.deliveryMethodId) && !draft
+      const use = said ?? (!wrote || chatPlace.used || chatPlace.another)
       base.sent = { id: chatPlace.id, use }
-      if (use && said === null && (draft?.sent || draft?.pin)) base.address = ""
-      if (use) Object.assign(base, { pin: null }, choiceAt(chatPlace, chosenMethod))
+      if (use) base.pin = null
+      if (use && chosenMethod && toDoor(chosenMethod.id)) {
+        if (said === null && (draft?.sent || draft?.pin)) base.address = ""
+        Object.assign(base, choiceAt(chatPlace, chosenMethod))
+      }
     }
     // El distrito o la zona los elige ella: sin elegir, no se cotiza ni se promete un envío.
     // Un borrador con un lugar que la tienda ya no tiene se vuelve a elegir.

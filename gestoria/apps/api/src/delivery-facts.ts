@@ -15,6 +15,7 @@ import {
   deliveryPriceOf,
   freeFromOf,
   payOnDeliveryOf,
+  ringKm,
   shipPointOf,
 } from "./delivery.js"
 import { type DistrictRead, districtFromWords } from "./districts.js"
@@ -168,8 +169,9 @@ function localTo(city: CityArea | null, code: string): boolean {
 
 /** El lugar, leído con los distritos de la ciudad de la tienda. */
 export function whereOf(config: DeliveryConfig, place: Place): Where {
-  const km = (p: LngLat) =>
-    config.origin ? Math.round(kmBetween(config.origin, p) * 10) / 10 : null
+  // Con anillos, los mismos km que deciden el precio.
+  const measure = config.city?.rings ? ringKm : kmBetween
+  const km = (p: LngLat) => (config.origin ? Math.round(measure(config.origin, p) * 10) / 10 : null)
   if ("point" in place) {
     const district = districtAt(place.point)
     const code = district?.properties.u ?? null

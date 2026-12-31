@@ -53,13 +53,16 @@ interface GeoapifyResult {
 
 /**
  * El número que escribió la persona, con lo que sigue («1250 dpto 302»): el mapa casi nunca lo
- * tiene y no se puede perder al elegir la calle. En «Av. 28 de Julio 345» es 345, no 28.
+ * tiene y no se puede perder al elegir la calle. En «Av. 28 de Julio 345» es 345, no 28; y donde no
+ * hay número, su manzana y su lote («Mz B Lt 12») o su kilómetro.
  */
 export function numberIn(text: string, street: string): string {
   const ofStreet = new Set(street.toLowerCase().split(/\s+/))
-  const found = [...text.matchAll(/(?<=^|[\s,#])\d{1,5}(?:-?[a-z])?(?=$|[\s,])/gi)].find(
-    (match) => !ofStreet.has(match[0].toLowerCase()),
-  )
+  const found = [
+    ...text.matchAll(
+      /(?<=^|[\s,#])(?:mz|lt|(?:manzana|lote|km)\b|(?:[a-z]-?)?\d{1,5}(?:-?[a-z])?(?=$|[\s,]))/gi,
+    ),
+  ].find((match) => !ofStreet.has(match[0].toLowerCase()))
   if (!found) return ""
   // Después de la coma suele venir el distrito, que se escribe aparte; con un número es de la puerta.
   return text

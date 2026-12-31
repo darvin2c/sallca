@@ -73,9 +73,13 @@ export const noNumber = (pin: Pin | null, text: string): boolean =>
   Boolean(pin?.filled && pin.base && text.trim() === pin.base)
 
 const isSearched = (pin: Pin) => ["door", "street", "area"].includes(pin.from)
-/** Lo escrito sigue siendo la dirección de ese pin. */
+/** Lo escrito sigue siendo la dirección de ese pin: «Larco 125» ya no es «Larco 12». */
 export const isOf = (pin: Pin | null, text: string): boolean =>
-  Boolean(pin?.base && text.startsWith(pin.base))
+  Boolean(
+    pin?.base &&
+      text.startsWith(pin.base) &&
+      !(/[\p{L}\p{N}]$/u.test(pin.base) && /^[\p{L}\p{N}]/u.test(text.slice(pin.base.length))),
+  )
 
 const factsOf = ({ point, district, zones }: PlaceFacts): PlaceFacts => ({ point, district, zones })
 
@@ -114,12 +118,13 @@ export function landed(
   return { text, pin: { ...facts, from, base: written, filled: noNumber(pin, text) } }
 }
 
-/** Los números y las palabras que distinguen una dirección de otra. */
+/** Lo que distingue una puerta de otra: su calle, su número y su manzana; no su distrito ni su piso. */
 const marks = (text: string) =>
   plain(text)
+    .split(/,|\b(?:dpto|depto|dep|departamento|piso|int|interior|torre|block)\b/)[0]!
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => word.length > 3 || /\d/.test(word))
-    .filter((word) => word !== "avenida" && word !== "calle")
+    .filter((word) => word.length > 3 || word.length === 1 || /\d/.test(word))
+    .filter((word) => !["avenida", "calle", "jiron", "pasaje", "manzana", "lote"].includes(word))
 
 /**
  * Cambia lo escrito. Si ya es otra dirección, su pin era de la anterior y se quita: el repartidor iría
@@ -130,7 +135,7 @@ export function typed(text: string, pin: Pin | null): Written {
   if (isSearched(pin)) return { text, pin: null }
   if ((pin.from !== "link" && pin.from !== "moved") || !pin.base) return { text, pin }
   const now = marks(text)
-  return { text, pin: marks(pin.base).some((word) => now.includes(word)) ? pin : null }
+  return { text, pin: marks(pin.base).every((word) => now.includes(word)) ? pin : null }
 }
 
 /** Un link pegado (o unas coordenadas) y lo que venía escrito con él. */

@@ -41,8 +41,9 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   anillos de km desde el punto (`maxKm`, sin distritos): lo decide gestorIA, no la tienda.
 - El precio de un envío sale solo de `deliveryPriceOf` (`apps/api/src/delivery.ts`), con el pago
   al recibir y el envío gratis por zona (`payOnDeliveryOf`, `freeFromOf`): pedidos, «Cambiar»,
-  cambios y Sofi la usan; nadie más calcula el envío. Con anillos, la zona sale de la distancia del
-  punto de la tienda al de la clienta. Cuándo llega se cuenta en la hora de la tienda.
+  cambios y Sofi la usan; nadie más calcula el envío. Con anillos, la zona sale de la distancia de
+  la cuadra de la tienda (`ringKm`, no su punto exacto: la tienda en línea dice la zona de cualquier
+  lugar) al punto de la clienta. Cuándo llega se cuenta en la hora de la tienda.
 - Lo que llega a un lugar (el reparto, el recojo con su horario, la agencia y el ajuste que produjo
   cada dato) es una sola cuenta, `placeFacts` de `delivery-facts.ts`: la usan `view_shipping`, «Probar una
   dirección» y «Así lo dice Sofi» (`delivery-preview.ts`). La vista previa de un cajón corre en el

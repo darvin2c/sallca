@@ -919,8 +919,8 @@ async function viewIn(deps: CartAccess, tx: Db, storeId: string, cart: CartRow) 
           district: sentFacts.district,
           zones: sentFacts.zones,
           used: Boolean(!anotherSent && cart.delivery?.chatLocation?.used),
-          /** Ya había mandado una antes. */
-          another: Boolean(anotherSent && cart.delivery?.chatLocation),
+          /** La mandó después de guardar su entrega. */
+          another: anotherSent,
         },
       quote,
       defaultQuote,
@@ -1269,7 +1269,8 @@ export async function quoteCart(
 
 /**
  * Busca una dirección o ubica un punto para esta compra. El buscador responde fuera de la
- * transacción: el carrito no queda tomado mientras contesta. `allowed`: si entra en el tope.
+ * transacción: el carrito no queda tomado mientras contesta. `allowed`: si entra en el tope; se
+ * cuenta recién con un carrito de verdad. Pasado, no se pide nada afuera: quedan los distritos.
  */
 export async function cartPlaces(
   deps: StorefrontCartDeps,
@@ -1277,11 +1278,14 @@ export async function cartPlaces(
   cartId: string,
   key: string,
   input: z.infer<typeof placeSearchInput> | z.infer<typeof placeAtInput>,
-  allowed: boolean,
+  allowed: () => boolean,
 ) {
   const shop = await inCart(deps, link, cartId, key, (tx, storeId) => shopPlacesIn(tx, storeId))
-  const finder = allowed ? (deps.finder ?? null) : null
-  return "text" in input ? searchPlaces(finder, shop, input.text) : placeAt(finder, shop, input)
+  const ok = allowed()
+  const finder = ok ? (deps.finder ?? null) : null
+  return "text" in input
+    ? searchPlaces(finder, shop, input.text)
+    : placeAt(finder, shop, input, ok ? fetch : () => Promise.reject(new Error("tope")))
 }
 
 /**

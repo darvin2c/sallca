@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from "vitest"
 import { geoapifyFinder, numberIn } from "./address-finder.js"
 import { sampleFinder } from "./address-finder-sample.js"
+import { deliveryPriceOf } from "./delivery.js"
 import type { LngLat } from "./geo/geo.js"
-import { placeAt, placeAtInput, placeSearchInput, type ShopPlaces, searchPlaces } from "./places.js"
+import {
+  placeAt,
+  placeAtInput,
+  placeFactsOf,
+  placeSearchInput,
+  type ShopPlaces,
+  searchPlaces,
+} from "./places.js"
 
 const SURCO: LngLat = [-76.9925, -12.1308]
 const MIRAFLORES: LngLat = [-77.0297, -12.1211]
@@ -27,7 +35,11 @@ describe("el número que escribió la persona", () => {
     ["Av. 28 de Julio 345", "Avenida 28 de Julio", "345"],
     ["Av. 28 de Julio", "Avenida 28 de Julio", ""],
     ["Jr. Gamarra #650-A", "Jirón Gamarra", "650-A"],
-    ["Mz. B Lt. 12", "Calle Los Pinos", "12"],
+    ["Los Pinos Mz. B Lt. 12, Surco", "Calle Los Pinos", "Mz. B Lt. 12"],
+    ["Los Pinos Manzana B Lote 12", "Calle Los Pinos", "Manzana B Lote 12"],
+    ["Los Pinos MzB Lt12", "Calle Los Pinos", "MzB Lt12"],
+    ["Los Pinos B-12", "Calle Los Pinos", "B-12"],
+    ["Carretera Central km 12.5", "Carretera Central", "km 12.5"],
     ["Jr. Gamarra", "Jirón Gamarra", ""],
   ])("%s → «%s» + «%s»", (text, street, number) => {
     expect(numberIn(text, street)).toBe(number)
@@ -128,6 +140,23 @@ const shop: ShopPlaces = {
 }
 
 describe("lo que gestorIA dice de un lugar", () => {
+  it("dos locales de la misma cuadra dan la misma zona en todas partes, y el precio la sigue", () => {
+    const rings = shop.methods.filter((m) => m.id === "anillos")
+    const [lng, lat] = [-77.03, -12.045]
+    const zonesFrom = (origin: [number, number]) =>
+      // Pasos de unos 20 m a cada lado del borde de los 5 km.
+      Array.from({ length: 60 }, (_, i) => {
+        const point: [number, number] = [lng + 0.0405 + i * 0.0002, lat]
+        const zone = placeFactsOf({ origin, methods: rings }, point).zones.anillos
+        const price = deliveryPriceOf(rings[0] as never, { zone: null, point, origin })
+        expect(price.ok && price.zone?.name).toBe(zone)
+        return zone
+      })
+    const here = zonesFrom([lng, lat])
+    expect(new Set(here)).toEqual(new Set(["Hasta 5 km", "Hasta 12 km"]))
+    expect(zonesFrom([lng + 0.002, lat - 0.002])).toEqual(here)
+  })
+
   it("el distrito sale de nuestras formas y la zona, de la regla del precio", async () => {
     // El buscador dice otro distrito: no se usa.
     const { fetcher } = answering([

@@ -708,6 +708,25 @@ describe("una sola dirección", () => {
       locationForOrderIn(tx, storeId, chat.id, "Jr. Gamarra 650, Surco", new Date()),
     )
     expect(link).toBeNull()
+    // Tampoco si el pedido se anota con otra dirección: la ubicación del chat ya quedó atrás.
+    const reworded = await withAgent(db.appDb, SOFI_ACTOR, storeId, (tx) =>
+      locationForOrderIn(tx, storeId, chat.id, "Gamarra cuadra 6, La Victoria", new Date()),
+    )
+    expect(reworded).toBeNull()
+  })
+
+  it("si primero guardó su entrega en la tienda y después manda su ubicación, la tienda se la ofrece", async () => {
+    const phone = "51900000080"
+    const { view, deliver } = await inShop(phone)
+    expect((await deliver({ district: "150140" })).status).toBe(200)
+    await sendsLocation(phone, VILLA)
+    const now = await view()
+    expect(now).toMatchObject({
+      delivery: { address: "", district: null },
+      chatPlace: { another: true, used: false, zones: { [zoned]: "Lejos" } },
+    })
+    const saved = await deliver({ chatPlace: now.chatPlace.id, address: "Mz. B Lt. 12" })
+    expect(saved.json.cart).toMatchObject({ quote: { deliveryCents: 1500 }, problem: null })
   })
 
   it("si manda otra antes de pedir, vale la última: se pide otra vez la calle y sin eso no se pide", async () => {
@@ -773,7 +792,9 @@ describe("una sola dirección", () => {
       messageId: null,
       link: linkOf(SURCO),
     })
+    expect((await at("Avenida Caminos del Inca 1250"))?.link).toBe(linkOf(SURCO))
     expect(await at("Jr. Gamarra 650, La Victoria")).toBeNull()
+    expect(await at("Av. Caminos del Inca 12505")).toBeNull()
     // Y si después manda otra por WhatsApp, vale esa y Sofi ya no lee la dirección vieja.
     await sendsLocation(phone, VILLA)
     expect((await at("Av. Caminos del Inca 1250"))?.link).toBe(linkOf(VILLA))
@@ -819,20 +840,29 @@ describe("una sola dirección", () => {
 
     // Quien atiende cambia la dirección: el aviso se cierra solo.
     const now = await detail()
-    const changed = await call("POST", `${base}/orders/${id}/change`, {
-      lines: now.lines.map((l: Json) => ({
-        variantId: l.variantId,
-        quantity: l.quantity,
-        unitCents: null,
-        gift: false,
-      })),
-      deliveryMethodId: zoned,
-      zone: "Lejos",
-      address: `Mz. B Lt. 12 · ${linkOf(last)}`,
-      deliverOn: null,
-      notify: false,
-    })
-    expect(changed.status, JSON.stringify(changed.json)).toBe(200)
+    const change = async (zone: string, address: string) => {
+      const changed = await call("POST", `${base}/orders/${id}/change`, {
+        lines: now.lines.map((l: Json) => ({
+          variantId: l.variantId,
+          quantity: l.quantity,
+          unitCents: null,
+          gift: false,
+        })),
+        deliveryMethodId: zoned,
+        zone,
+        address,
+        deliverOn: null,
+        notify: false,
+      })
+      expect(changed.status, JSON.stringify(changed.json)).toBe(200)
+    }
+    // Sumarle el departamento a la misma dirección no decide nada: el aviso sigue.
+    await change(
+      "Media",
+      `Av. Caminos del Inca 1250, Santiago de Surco, dpto 3 · ${linkOf(SURCO_2)}`,
+    )
+    expect((await topicsOf(id))[0]!.closedAt).toBeNull()
+    await change("Lejos", `Mz. B Lt. 12 · ${linkOf(last)}`)
     expect((await topicsOf(id))[0]).toMatchObject({
       closedBy: "u-rosa",
       resolution: "Se cambió la dirección del pedido.",
@@ -859,11 +889,17 @@ describe("una sola dirección", () => {
     await sendsLocation(other, VILLA)
     const chat = await chatOf(other)
     expect((await threadOf(chat.id)).topics).toHaveLength(1)
+    // La fila de la Bandeja cuenta lo mismo que muestra el chat.
+    const marks = async () =>
+      ((await call("GET", `${base}/inbox`)).json.chats.find((c: Json) => c.id === chat.id) as Json)
+        .marks
+    const waiting = await marks()
     await db.ownerDb
       .update(saleOrder)
       .set({ state: "on_the_way" })
       .where(eq(saleOrder.id, placed.id))
     expect((await threadOf(chat.id)).topics).toHaveLength(0)
+    expect(await marks()).toBe(waiting - 1)
   })
 
   it("una dirección larga se corta antes que el punto: la base guarda hasta 300", () => {

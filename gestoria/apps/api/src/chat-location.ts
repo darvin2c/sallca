@@ -117,9 +117,22 @@ export function sentLater(
 const letters = (text: string) =>
   text
     .normalize("NFD")
+    .replace(/\p{M}/gu, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .toLowerCase()
     .trim()
+
+/** Cómo se escribe el tipo de vía no distingue una dirección de otra. */
+const WAY = new Set(["av", "avenida", "jr", "jiron", "ca", "calle", "psje", "pje", "pasaje"])
+
+/** Si una dirección, escrita de otra forma o con más datos, dice todo lo de la otra. */
+function saysSame(address: string, web: string): boolean {
+  const said = new Set(letters(address).split(" "))
+  const words = letters(web)
+    .split(" ")
+    .filter((word) => word && !WAY.has(word))
+  return words.length > 0 && words.every((word) => said.has(word))
+}
 
 /** El último carrito de la tienda en línea de esa conversación. */
 async function cartDeliveryOf(tx: Db, storeId: string, conversationId: string) {
@@ -141,8 +154,8 @@ export interface OrderLocation {
 }
 
 /**
- * El punto para un pedido que se anota desde el chat: lo último que dio. El que marcó en la tienda
- * en línea vale solo si el pedido va a esa misma dirección.
+ * El punto para un pedido que se anota desde el chat: lo último que dio. Si fue en la tienda en línea,
+ * el suyo vale solo si el pedido va a esa misma dirección, y la ubicación del chat ya quedó atrás.
  */
 export async function locationForOrderIn(
   tx: Db,
@@ -153,14 +166,10 @@ export async function locationForOrderIn(
 ): Promise<OrderLocation | null> {
   const sent = await earlierLocationIn(tx, storeId, conversationId, now)
   const web = await cartDeliveryOf(tx, storeId, conversationId)
-  if (
-    web &&
-    gaveOther(web, sent) &&
-    letters(web.address) &&
-    letters(address).includes(letters(web.address))
-  )
-    return web.point ? { messageId: null, link: mapsLink(web.point[1], web.point[0]) } : null
-  return sent
+  if (!web || !gaveOther(web, sent)) return sent
+  return web.point && saysSame(address, web.address)
+    ? { messageId: null, link: mapsLink(web.point[1], web.point[0]) }
+    : null
 }
 
 /** Si lo último que dio fue otra dirección, en la tienda en línea, con su punto o sin él. */

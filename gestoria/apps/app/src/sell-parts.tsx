@@ -809,7 +809,11 @@ export function ShipFields({
           aria-label="¿Cómo le llega?"
           value={delivery?.id ?? null}
           onChange={(deliveryId) =>
-            set({ deliveryId, zone: state.pin?.zones[deliveryId] ?? "", deliveryCharged: "" })
+            set({
+              deliveryId,
+              zone: (tellsPlace(state.pin) && state.pin.zones[deliveryId]) || "",
+              deliveryCharged: "",
+            })
           }
           options={deliveries.map((d) => ({ value: d.id, label: d.name }))}
         />

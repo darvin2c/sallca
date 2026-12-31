@@ -893,7 +893,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "Debajo de un mensaje sale su acción. Si la foto de la clienta es la captura anotada en un pago de ese chat, sale el monto, el pedido y «por confirmar», con «Confirmar el pago» (si puedes confirmar pagos): abre la misma ventana que «Te toca» del pedido, con la captura, el medio, el monto, la operación, a nombre de quién está tu medio de pago y si coincide con lo que debe. Ahí confirmas o tocas «No coincide»; «Que Sofi le avise» viene marcada y muestra el aviso. Ya confirmado, sale en gris «Pago confirmado», quién y a qué hora, con «Ver pedido». Si Sofi anotó un pedido, sale en gris su número, su total y «Ver pedido».",
           "Bajo un carrito de WhatsApp que todavía no es pedido sale cuántos productos trae, con «Anotar este carrito»: abre la caja de «Vender» al lado del chat, con sus productos ya puestos en «La venta» y el canal del chat. Lo que no está en tu catálogo o ya no se puede vender queda arriba, marcado, para que toques el que es en las fotos. Al guardarlo, pasa a gris: el número del pedido, «anotado de este carrito» y «Ver pedido». El botón sale si la clienta tiene su ficha y si después no se anotó otro pedido en ese chat.",
-          "Cuando la clienta manda su ubicación, gestorIA la agrega a la dirección de su pedido con reparto que no salió, si no trae ya un punto del mapa. Si la mandó antes del pedido, se usa al anotarlo (con reparto propio y de la última semana). Debajo sale en gris «Ubicación guardada en» ese pedido, con «Ver pedido»; «Se usará en su pedido», con su distrito, o «Ya no se usa: mandó otra».",
+          "Cuando la clienta manda su ubicación, gestorIA la agrega a la dirección de su pedido con reparto que no salió, si no trae ya un punto del mapa. Si la mandó antes del pedido, se usa al anotarlo (con reparto propio y de la última semana). Debajo dice en gris en qué pedido quedó, con «Ver pedido».",
           "Solo se enlaza lo que ya está unido: la captura se reconoce porque es la misma imagen que se anotó en el pago, el pedido de un carrito porque se anotó desde ese carrito (queda en la historia del pedido) y la ubicación porque gestorIA la guardó en ese pedido; nunca por lo que dice el texto. La captura funciona igual en WhatsApp, Instagram y Messenger; el carrito y la ubicación son de WhatsApp.",
         ],
         needs: "sales.handle",
@@ -903,6 +903,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "otra-ubicacion",
         q: "¿Qué pasa si la clienta manda otra ubicación?",
         a: [
+          "Debajo de cada ubicación dice en gris qué pasó con ella. Si está en un pedido: «Ubicación guardada en», con «Ver pedido». Si todavía no hay pedido: «Se usará en su pedido», con el distrito. Si después mandó otra: «Ya no se usa: mandó otra».",
           "Vale lo último que mandó o escribió, en el chat o en tu tienda en línea. Si el pedido ya está anotado y manda otra ubicación de la misma zona, se cambia sola. Si es de otra zona, el envío puede costar distinto: sale en «Te toca» como «Cambio de dirección», con «Cambiar el pedido», y ahí eliges «Usar esa ubicación» o «Dejar la dirección como está».",
         ],
         needs: "sales.handle",

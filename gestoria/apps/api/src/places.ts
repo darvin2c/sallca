@@ -72,7 +72,7 @@ export const placeAtInput = z.union([
 export const LINK_PROBLEMS: Record<Exclude<LinkPoint, { ok: true }>["reason"], string> = {
   no_point: "No encuentro un lugar en ese link. Copia el link de Google Maps entero.",
   unreachable: "No pude abrir ese link corto. Prueba con el link entero o con las coordenadas.",
-  not_google: "Ese link no es de Google Maps. Pega el link que compartió la clienta.",
+  not_google: "Ese link no es de Google Maps. Copia el que da «Compartir» en Google Maps.",
 }
 
 /** Lo de la tienda que hace falta para ubicar: desde dónde despacha y sus formas de entrega. */
