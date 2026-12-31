@@ -216,6 +216,21 @@ describe("la baja", () => {
     expect(await consents(id)).toHaveLength(1)
   })
 
+  it("pedir los datos para pagar no se anota como baja, aunque la cita sea suya", async () => {
+    const id = await newConversation("Ana Torres")
+    const reply = await write(
+      id,
+      "¿Me pasas los datos para pagar por Yape?",
+      use("record_unsubscribe", { quote: "¿Me pasas los datos para pagar por Yape?" }),
+      (r) => {
+        expect(lastTool(r)).toMatchObject({ ok: false })
+        return { content: "¡Claro! ¿A nombre de quién va el pedido?" }
+      },
+    )
+    expect(reply.text).toBe("¡Claro! ¿A nombre de quién va el pedido?")
+    expect(await consents(id)).toHaveLength(0)
+  })
+
   it("una cita que ella no escribió no se anota", async () => {
     const id = await newConversation()
     const reply = await write(

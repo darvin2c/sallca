@@ -1418,6 +1418,26 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
     expect(await orders()).toHaveLength(2)
   })
 
+  it("si pide que se lo separen, Sofi lee que primero se paga; los botones de otra pregunta no salen", async () => {
+    script.push(
+      {
+        content: "",
+        toolCalls: [
+          {
+            name: "offer_choices",
+            args: { button: "Horario", options: [{ title: "10 a 1" }, { title: "2 a 6" }] },
+          },
+        ],
+      },
+      { content: "No lo separamos: es de quien lo paga primero. ¿Me dices tu nombre?" },
+    )
+    asked.length = 0
+    await writes("¿Me separas el Botín Lima?")
+    expect(JSON.stringify(readByModel.at(-1))).toContain("PIDE QUE SE LO SEPAREN")
+    expect(JSON.stringify(sent())).toContain("¿Me dices tu nombre?")
+    expect(JSON.stringify(sent())).not.toContain("2 a 6")
+  })
+
   it("no anota que quiere avisos si no los pidió ni se le preguntó", async () => {
     const yes = {
       content: "",

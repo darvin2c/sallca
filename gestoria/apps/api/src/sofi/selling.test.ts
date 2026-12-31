@@ -11,7 +11,9 @@ import { checkReply, claimsInvented, offersOnDelivery } from "./review.js"
 import {
   asksCatalog,
   asksOnDelivery,
+  asksForOther,
   asksOthers,
+  asksToHold,
   asksToPay,
   cannotPayWith,
   customerStory,
@@ -21,6 +23,7 @@ import {
   withoutEcho,
 } from "./sofi.js"
 import {
+  asksToStop,
   bargainProblem,
   cutAtSentence,
   namesValue,
@@ -411,16 +414,19 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
       quantity: 1,
       gift: false,
     }
-    const cede = (marginUsedCents: number) =>
+    const cede = (marginUsedCents: number, discountCents = marginUsedCents) =>
       bargainProblem({ pricesSaid: [12510], objection: "¿Un descuentito?" }, null, {
         negotiated: true,
         // biome-ignore lint/suspicious/noExplicitAny: solo lo que mira la regla
         lines: [line as any],
         marginCents: marginUsedCents * 2,
         marginUsedCents,
+        discountCents,
       })?.reason ?? null
     expect(cede(5)).toBe("too_small")
     expect(cede(300)).toBeNull()
+    // Un regalo o el envío no son una rebaja de céntimos, aunque cuesten poco.
+    expect(cede(100, 0)).toBeNull()
   })
 
   it("la misma dirección escrita de otra forma no hace otro pedido; una que ella cambió, sí", () => {
@@ -439,6 +445,66 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
       { author: "customer", text: "Vivo en Lince", at: new Date("2026-12-31T09:00:00Z") },
     ]
     expect(sameAddress(order, reworded, before)).toBe(true)
+  })
+
+  it("reconoce que pide que se lo separen", () => {
+    for (const text of [
+      "¿Me separas una talla M?",
+      "me lo guardas hasta el sábado?",
+      "Sepárame uno porfa",
+      "¿Lo pueden reservar?",
+      "¿Me lo apartan?",
+    ])
+      expect(asksToHold(text), text).toBe(true)
+    for (const text of [
+      "Aparte, ¿tienen medias?",
+      "¿Cómo se guarda este sérum?",
+      "¿Vienen por separado?",
+      "Es para guardar mis cosas",
+      "Quiero la talla M",
+    ])
+      expect(asksToHold(text), text).toBe(false)
+  })
+
+  it("pedir los datos para pagar no es pedir la baja", () => {
+    for (const text of [
+      "¿Me pasas el link o los datos para pagar por Yape? 😊",
+      "Para, ya te pago",
+      "Es para mi hermana",
+      "Listo, gracias",
+    ])
+      expect(asksToStop(text), text).toBe(false)
+    for (const text of [
+      "ya no me mandes estas cosas porfa",
+      "STOP",
+      "Quiero darme de baja",
+      "Dejen de escribirme",
+      "Paren con esto",
+      "Bórrame de su lista",
+      "Me llegan demasiados mensajes",
+      "Unsubscribe",
+    ])
+      expect(asksToStop(text), text).toBe(true)
+  })
+
+  it("las opciones no salen si el mensaje pregunta otra cosa", () => {
+    const hours = ["10 a. m.–1 p. m.", "2–6 p. m."]
+    for (const [text, options] of [
+      ["El total es S/ 45. ¿Confirmas el pedido?", hours],
+      ["El total es S/ 131. ¿Confirmas?", ["Yape", "Transferencia"]],
+      ["El envío cuesta S/ 12. ¿Me compartes tu nombre, por favor?", ["nude", "rojo carmín"]],
+      ["¿Me dices tu nombre y la dirección exacta para el envío?", hours],
+    ] as const)
+      expect(asksForOther(text, options), text).toBe(true)
+    for (const [text, options] of [
+      ["¿Qué talla usas?", ["38", "39"]],
+      ["¿Me confirmas la talla?", ["38", "39"]],
+      ["¿Me dices tu nombre y qué talla usas?", ["38", "39"]],
+      ["¿Confirmas el pedido con Yape o transferencia?", ["Yape", "Transferencia"]],
+      ["No lo tengo confirmado. ¿La prefieres blanca o negra?", ["Blanca", "Negra"]],
+      ["Te dejo las tallas para que elijas 😊", ["38", "39"]],
+    ] as const)
+      expect(asksForOther(text, options), text).toBe(false)
   })
 
   it("un precio no nombra una talla", () => {
