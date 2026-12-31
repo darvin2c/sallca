@@ -713,7 +713,7 @@ describe("lo que manda la clienta", () => {
     )
     // El mensaje guarda en qué pedido quedó: la Bandeja lo dice sin adivinarlo.
     expect(message?.detail.orders).toEqual([order!.id])
-    // Una segunda ubicación no se suma: la dirección ya trae su punto.
+    // Vale la última que manda: reemplaza a la anterior, no se suma (ADR 0266).
     await fromCustomer({
       id: "wamid.ubicacion2",
       type: "location",
@@ -721,12 +721,14 @@ describe("lo que manda la clienta", () => {
     })
     await settle()
     const [same] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, order!.id))
-    expect(same?.address).toBe(saved?.address)
+    expect(same?.address).toBe(
+      "Av. Primavera 120 · https://www.google.com/maps?q=-12.200000,-77.000000",
+    )
     const [second] = await db.ownerDb
       .select()
       .from(conversationMessage)
       .where(eq(conversationMessage.externalId, "wamid.ubicacion2"))
-    expect(second?.detail.orders).toBeUndefined()
+    expect(second?.detail.orders).toEqual([order!.id])
   })
 })
 

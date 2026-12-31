@@ -102,23 +102,26 @@ describe("el buscador de direcciones", () => {
   })
 })
 
+type Zone = ShopPlaces["methods"][number]["zones"][number]
+const zone = (z: Partial<Zone>) => z as Zone
+
 const shop: ShopPlaces = {
   origin: PLAZA_LIMA,
   methods: [
     {
       id: "distritos",
       cost: "by_zone",
-      zones: [{ name: "Media", priceCents: 1200, districts: ["150140"] }],
+      zones: [zone({ name: "Media", priceCents: 1200, districts: ["150140"] })],
     },
     {
       id: "anillos",
       cost: "by_zone",
       zones: [
-        { name: "Hasta 5 km", priceCents: 800, maxKm: 5 },
-        { name: "Hasta 12 km", priceCents: 1500, maxKm: 12 },
+        zone({ name: "Hasta 5 km", priceCents: 800, maxKm: 5 }),
+        zone({ name: "Hasta 12 km", priceCents: 1500, maxKm: 12 }),
       ],
     },
-    { id: "nombres", cost: "by_zone", zones: [{ name: "Cerca", priceCents: 700 }] },
+    { id: "nombres", cost: "by_zone", zones: [zone({ name: "Cerca", priceCents: 700 })] },
     { id: "fijo", cost: "fixed", zones: [] },
   ],
 }
@@ -135,7 +138,7 @@ describe("lo que gestorIA dice de un lugar", () => {
       shop,
       "Caminos del Inca 1250",
     )
-    expect(places![0]).toMatchObject({
+    expect(places[0]).toMatchObject({
       title: "Avenida Caminos del Inca",
       detail: "Santiago de Surco · solo la calle",
       text: "Avenida Caminos del Inca 1250",
@@ -144,7 +147,7 @@ describe("lo que gestorIA dice de un lugar", () => {
       // Las zonas que solo tienen nombre y el precio único no las decide el lugar.
       zones: { distritos: "Media", anillos: "Hasta 12 km" },
     })
-    expect(places![1]).toMatchObject({ title: "Santiago de Surco", detail: "Distrito", text: "" })
+    expect(places[1]).toMatchObject({ title: "Santiago de Surco", detail: "Distrito", text: "" })
   })
 
   it("donde la tienda no llega, la zona es null", async () => {
@@ -166,8 +169,18 @@ describe("lo que gestorIA dice de un lugar", () => {
     expect(chosen.place!.district?.code).toBe("150140")
   })
 
-  it("sin buscador no propone nada, y un link que no es de Google se dice", async () => {
-    expect(await searchPlaces(null, shop, "Jr. Gamarra")).toEqual({ places: null })
+  it("los distritos son nuestros: salen sin buscador, primero los de la provincia de la tienda", async () => {
+    const titles = async (text: string) =>
+      (await searchPlaces(null, shop, text)).places.map((p) => [p.title, p.detail])
+    expect(await titles("surco")).toContainEqual(["Santiago de Surco", "Distrito"])
+    expect((await titles("Miraflores"))[0]).toEqual(["Miraflores", "Distrito"])
+    for (const text of ["Miraflores Arequipa", "Miraflores, Arequipa"])
+      expect(await titles(text)).toContainEqual(["Miraflores", "Distrito · Arequipa"])
+    expect((await titles("Mz. B Lt. 12, Villa El Salvador"))[0]![0]).toBe("Villa El Salvador")
+    expect(await titles("Jr. Gamarra 650")).toEqual([])
+  })
+
+  it("un link que no es de Google se dice", async () => {
     const other = await placeAt(null, shop, { link: "https://ejemplo.pe/mapa" })
     expect(other).toMatchObject({ place: null, message: expect.stringContaining("Google Maps") })
   })

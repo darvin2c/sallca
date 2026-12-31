@@ -12,6 +12,7 @@ import {
   isDistrictCode,
   isPoint,
   type LngLat,
+  peruDistricts,
   provinceAt,
 } from "./geo/geo.js"
 import { type LinkPoint, pointFromLink } from "./maps-link.js"
@@ -132,17 +133,64 @@ function optionOf(shop: ShopPlaces, found: FoundAddress): PlaceOption {
   }
 }
 
-/** Las direcciones que calzan con lo escrito; null si ahora no se puede buscar. */
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim()
+
+/**
+ * Los distritos que nombra lo escrito («surco», «Mz. B Lt. 12, Villa El Salvador»), primero los de la
+ * provincia de la tienda. Son nuestros: salen aunque el buscador de calles no responda.
+ */
+function districtsNamed(shop: ShopPlaces, near: LngLat, text: string): PlaceOption[] {
+  const here = provinceAt(near)
+  if (!here) return []
+  const words = plain(text)
+  const last = words.split(",").at(-1)!.trim()
+  return (
+    peruDistricts()
+      .districts.filter((d) => {
+        const name = plain(d.name)
+        return (
+          (last.length >= 3 && ` ${name}`.includes(` ${last}`)) ||
+          words.endsWith(` ${name}`) ||
+          // «Miraflores Arequipa», «Miraflores, Arequipa».
+          `${name} ${plain(d.province)}`.startsWith(words.replace(/[\s,]+/g, " "))
+        )
+      })
+      .map((d) => ({ ...d, away: d.code.slice(0, 4) === here.code ? 0 : 1 }))
+      .sort((a, b) => a.away - b.away || a.name.length - b.name.length)
+      // Sin su punto todavía, la tienda puede ser de cualquier provincia.
+      .slice(0, shop.origin ? 3 : 6)
+      .flatMap(({ capital, name, province, away }) =>
+        capital
+          ? [
+              {
+                ...placeFactsOf(shop, capital),
+                title: name,
+                detail: away ? `Distrito · ${province}` : "Distrito",
+                text: "",
+                street: "",
+                kind: "area" as const,
+              },
+            ]
+          : [],
+      )
+  )
+}
+
+/** Las direcciones que calzan con lo escrito. Sin buscador de calles, solo los distritos. */
 export async function searchPlaces(
   finder: AddressFinder | null,
   shop: ShopPlaces,
   text: string,
-): Promise<{ places: PlaceOption[] | null }> {
-  if (!finder) return { places: null }
-  const point = shop.origin ?? limaCity().home?.capital
-  if (!point) return { places: null }
-  const found = await finder.search(text, { point, country: provinceAt(point) ? "pe" : null })
-  return { places: found?.map((place) => optionOf(shop, place)) ?? null }
+): Promise<{ places: PlaceOption[] }> {
+  const near = shop.origin ?? limaCity().home?.capital
+  if (!near) return { places: [] }
+  const districts = districtsNamed(shop, near, text)
+  const found = await finder?.search(text, { point: near, country: provinceAt(near) ? "pe" : null })
+  const streets = (found ?? [])
+    .map((place) => optionOf(shop, place))
+    .filter((p) => p.kind !== "area" || !districts.some((d) => plain(d.title) === plain(p.title)))
+  // Si solo escribió el distrito, va primero; al final de una dirección, después de sus calles.
+  return { places: /[\d,]/.test(text) ? [...streets, ...districts] : [...districts, ...streets] }
 }
 
 /** Lo que hay en un punto, en un link de Google Maps o donde empieza el mapa. */

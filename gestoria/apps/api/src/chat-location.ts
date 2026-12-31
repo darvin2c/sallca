@@ -284,7 +284,7 @@ export async function locationOnOrderIn(
   const shop = await shopPlacesIn(ownerTx, storeId)
   const there = placeFactsOf(shop, point)
   const zone = there.zones[order.deliveryMethodId ?? ""]
-  if (zone === undefined || zone === order.deliveryZone) {
+  if (zone === undefined || (zone !== null && zone === order.deliveryZone)) {
     await ownerTx
       .update(saleOrder)
       .set({
