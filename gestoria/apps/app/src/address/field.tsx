@@ -126,6 +126,8 @@ export function useAddress({
 
   /** Al final de la calle, para escribir el número. */
   const toNumber = useCallback(() => {
+    // Ya tiene su lugar: volver al campo no abre la lista encima del mapa.
+    setQuery("")
     requestAnimationFrame(() => {
       const el = input.current
       el?.focus({ preventScroll: true })
