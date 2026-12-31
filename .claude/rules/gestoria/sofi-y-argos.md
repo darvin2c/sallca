@@ -2,6 +2,7 @@
 paths:
   - "gestoria/apps/api/src/sofi/**"
   - "gestoria/apps/api/src/agent.ts"
+  - "gestoria/apps/api/src/stock-watch.ts"
   - "gestoria/apps/api/src/proposals*.ts"
   - "gestoria/apps/app/src/sofi.tsx"
   - "gestoria/apps/app/src/lib/sofi.ts"
