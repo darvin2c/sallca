@@ -35,7 +35,7 @@ import { PROOF_WAIT_MS } from "./home.js"
 import { maskedInvoiceOf } from "./invoices.js"
 import { orderPush } from "./notices.js"
 import { advanceOf, keptOnCancelOf } from "./on-delivery.js"
-import { withoutStockIn } from "./orders.js"
+import { recordGatewayPaymentIn, withoutStockIn } from "./orders.js"
 import { addPageProof, pageProofsIn, receiptTypeOf } from "./page-payments.js"
 import { sealSecret } from "./secrets.js"
 import { heldIn } from "./stock-holds.js"
@@ -546,6 +546,130 @@ describe("nada se separa sin pagar (ADR 0265)", () => {
     expect(blocked.status).toBe(409)
     expect(blocked.json.error.code).toBe("NOT_PAID")
     expect(blocked.json.error.message).toMatch(/falta S\/\s/)
+  })
+})
+
+describe("la última es de quien la paga primero (ADR 0265)", () => {
+  /** Un producto nuevo con las unidades que se digan: cada caso, el suyo. */
+  const stocked = async (name: string, quantity: number) => {
+    const made = await call("rosa", "POST", `${base}/products`, { name, listPriceCents: 12900 })
+    const id = (await call("rosa", "GET", `${base}/products/${made.json.product.id}`)).json.product
+      .variants[0].id as string
+    await call("rosa", "POST", `${base}/variants/${id}/movements`, { kind: "entry", quantity })
+    return id
+  }
+  const stockOf = async (id: string) =>
+    (
+      await db.ownerDb
+        .select({ stock: productVariant.stock })
+        .from(productVariant)
+        .where(eq(productVariant.id, id))
+    )[0]!.stock
+  /** El dinero que entra por la pasarela, ya comprobado: una página de pago abierta desde antes. */
+  const online = (made: Json) =>
+    db.ownerDb.transaction((tx) =>
+      recordGatewayPaymentIn(
+        tx as unknown as Db,
+        storeId,
+        "mercadopago",
+        { ref: randomUUID(), amountCents: made.totalCents, currency: "PEN" },
+        { attemptId: null, orderId: made.id },
+      ),
+    )
+  const notices = async (id: string) =>
+    ((await detail(id)).events as Json[])
+      .filter((e) => e.action === "notice")
+      .map((e) => e.detail.text as string)
+
+  it("un pago en línea que entra después no se lleva lo de quien ya mandó su captura", async () => {
+    const shoe = await stocked("Botín de cuero", 1)
+    const lines = [{ variantId: shoe, quantity: 1 }]
+    const rosa = await create({ customerName: "Rosa Mar", lines })
+    const ana = await create({ customerName: "Ana Sol", lines })
+    await receipt(rosa.id, rosa.totalCents)
+    await online(ana)
+    // El dinero de Ana entró y queda anotado, pero la unidad sigue siendo de Rosa.
+    expect(await stockOf(shoe)).toBe(1)
+    expect(await detail(ana.id)).toMatchObject({ state: "to_ship", paid: true, stockPending: true })
+    expect((await toDo()).some((i) => i.kind === "stock" && i.orderId === ana.id)).toBe(true)
+    // A Ana se le dice la verdad y qué puede hacer, nunca «te avisamos cuando salga».
+    const [told] = (await notices(ana.id)).slice(-1)
+    expect(told).toMatch(/Botín de cuero/)
+    expect(told).toMatch(/cambi/)
+    expect(told).toMatch(/devol/)
+    expect(told).not.toMatch(/cuando salga/)
+    await confirmAll(rosa.id)
+    expect(await stockOf(shoe)).toBe(0)
+    expect(await detail(rosa.id)).toMatchObject({ state: "to_ship", stockPending: false })
+    expect((await notices(rosa.id)).slice(-1)[0]).toMatch(/cuando salga/)
+  })
+
+  it("dos capturas por la última: gana la que llegó primero, aunque se confirme después", async () => {
+    const shoe = await stocked("Mocasín", 1)
+    const lines = [{ variantId: shoe, quantity: 1 }]
+    const first = await create({ customerName: "Bea Uno", lines })
+    const second = await create({ customerName: "Cata Dos", lines })
+    await receipt(first.id, first.totalCents)
+    await receipt(second.id, second.totalCents)
+    // Quien confirma lo ve antes de decidir, solo en la que ya no alcanza.
+    expect((await detail(second.id)).soldOut).toEqual(["Mocasín"])
+    expect((await detail(first.id)).soldOut).toEqual([])
+    await confirmAll(second.id)
+    expect((await detail(second.id)).stockPending).toBe(true)
+    await confirmAll(first.id)
+    expect((await detail(first.id)).stockPending).toBe(false)
+    expect(await stockOf(shoe)).toBe(0)
+  })
+
+  it("si la primera captura no era buena, la unidad es de la que pagó después", async () => {
+    const shoe = await stocked("Sandalia de playa", 1)
+    const lines = [{ variantId: shoe, quantity: 1 }]
+    const first = await create({ customerName: "Dora Mal", lines })
+    const second = await create({ customerName: "Eli Bien", lines })
+    await receipt(first.id, first.totalCents)
+    await online(second)
+    const [payment] = (await detail(first.id)).payments as Json[]
+    await call("lucia", "POST", `${base}/orders/${first.id}/payments/${payment.id}/review`, {
+      decision: "mismatch",
+      reason: "No llegó a mi cuenta",
+    })
+    expect((await detail(second.id)).stockPending).toBe(false)
+    // Y ya nadie más la puede comprar: Eli la pagó.
+    expect((await heldIn(db.ownerDb, storeId, { variantIds: [shoe] })).get(shoe)).toBe(1)
+    await call("lucia", "POST", `${base}/orders/${second.id}/courier`, {
+      courier: { name: "Jhon" },
+    })
+    expect((await call("lucia", "POST", `${base}/orders/${second.id}/shipped`, {})).status).toBe(
+      200,
+    )
+    expect(await stockOf(shoe)).toBe(0)
+  })
+
+  it("un pedido que se paga al recibir no sale con lo que otra ya pagó", async () => {
+    await policy()
+    const shoe = await stocked("Zapato de vestir", 1)
+    const lines = [{ variantId: shoe, quantity: 1 }]
+    const door = await create({ customerName: "Fe Puerta", lines, paymentMethodId: ids.efectivo })
+    const paid = await create({ customerName: "Gia Yape", lines })
+    await receipt(paid.id, paid.totalCents)
+    expect((await toDo()).some((i) => i.kind === "stock" && i.orderId === door.id)).toBe(true)
+    await call("lucia", "POST", `${base}/orders/${door.id}/courier`, { courier: { name: "Jhon" } })
+    const out = await call("lucia", "POST", `${base}/orders/${door.id}/shipped`, {})
+    expect(out.status).toBe(409)
+    expect(out.json.error.code).toBe("NOT_ENOUGH_STOCK")
+    expect(await stockOf(shoe)).toBe(1)
+  })
+
+  it("quien ya había pagado puede subir su captura aunque se haya vendido, y la tienda lo ve", async () => {
+    const shoe = await stocked("Bota de lluvia", 1)
+    const lines = [{ variantId: shoe, quantity: 1 }]
+    const late = await create({ customerName: "Hilda Tarde", lines })
+    const quick = await create({ customerName: "Ines Rápida", lines })
+    await online(quick)
+    await addPageProof(db.ownerDb, files, storeId, late.id, {}, PNG)
+    const seen = await detail(late.id)
+    expect(seen.state).toBe("to_confirm")
+    expect(seen.soldOut).toEqual(["Bota de lluvia"])
   })
 })
 
