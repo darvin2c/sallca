@@ -304,7 +304,7 @@ describe("el permiso", () => {
       },
       (r) => {
         expect(lastTool(r)).toMatchObject({ ok: true, recorded: false })
-        return { content: "Ya lo tengo anotado." }
+        return { content: "Ya lo tengo anotado, te aviso por aquí." }
       },
     )
     await write(
@@ -317,6 +317,40 @@ describe("el permiso", () => {
       ["yes", "Sí, avísame"],
       ["no", "Mejor no"],
     ])
+  })
+
+  it("preguntar por las promos no es pedir que le escriban", async () => {
+    const id = await newConversation()
+    await write(
+      id,
+      "¿Tienen alguna promo?",
+      use("record_consent", { answer: "yes", quote: "promo" }),
+      (r) => {
+        expect(lastTool(r)).toMatchObject({ ok: false })
+        return { content: "Hoy no tenemos una promoción." }
+      },
+    )
+    expect(await consents(id)).toEqual([])
+  })
+
+  it("«ahora no tengo plata» no le quita los avisos que ya aceptó", async () => {
+    const id = await newConversation()
+    await write(
+      id,
+      "Sí, avísame porfa",
+      use("record_consent", { answer: "yes", quote: "Sí, avísame" }),
+      say("¡Listo! ¿Te muestro la sandalia?"),
+    )
+    await write(
+      id,
+      "Ahora no tengo plata",
+      use("record_consent", { answer: "no", quote: "Ahora no tengo plata" }),
+      (r) => {
+        expect(lastTool(r)).toMatchObject({ ok: false })
+        return { content: "Tranquila, cuando gustes." }
+      },
+    )
+    expect((await consents(id)).map((c) => c.state)).toEqual(["yes"])
   })
 
   it("después de la baja, vuelve a aceptar solo con un mensaje suyo nuevo", async () => {

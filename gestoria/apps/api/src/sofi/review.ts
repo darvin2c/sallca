@@ -185,7 +185,11 @@ export function checkReply(text: string, known: KnownFacts): string[] {
     problems.push(
       "No ofrezcas pagar al recibir ni en efectivo: ella no lo pidió. Dile solo cómo pagar ahora, con los medios de MEDIOS DE PAGO.",
     )
-  if (/\b(?:el|mi|nuestro) sistema\b|\bmis? herramientas?\b|\bno me deja cotizar/i.test(text))
+  if (
+    /\bsistema (?:no (?:me|nos|lo|la|te|deja|permite|acepta)|me|nos|indica|dice|marca|registra)\b|\b(?:en|seg[uú]n) (?:el|mi|nuestro) sistema\b(?! de\b)|\bmis herramientas\b|\bno me deja cotizar/i.test(
+      text,
+    )
+  )
     problems.push(
       "No le hables del sistema ni de tus herramientas: dile con naturalidad lo que sí puedes ofrecerle.",
     )

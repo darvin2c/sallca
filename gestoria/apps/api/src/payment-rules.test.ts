@@ -13,6 +13,7 @@ import {
   type Db,
   orderEvent,
   orderInvoice,
+  orderPayment,
   productVariant,
   saleOrder,
   store,
@@ -475,6 +476,12 @@ describe("nada se separa sin pagar (ADR 0265)", () => {
     const held = async () =>
       (await heldIn(db.ownerDb, storeId, { variantIds: [ids.t38] })).get(ids.t38) ?? 0
     const none = await held()
+    // Mandó su pago antes de que salga: desde su captura ya no se le vende a nadie más.
+    const early = await create({ customerName: "Noa Paz", paymentMethodId: ids.efectivo })
+    expect(await held()).toBe(none)
+    await receipt(early.id, 1000)
+    expect(await held()).toBe(none + 1)
+    await db.ownerDb.delete(orderPayment).where(eq(orderPayment.orderId, early.id))
     await db.ownerDb.update(saleOrder).set({ advanceCents: 1000 }).where(eq(saleOrder.id, made.id))
     expect(await held()).toBe(none + 1)
     // Si otra se llevó lo suyo antes de que salga, se dice en «Te toca».

@@ -39,13 +39,15 @@ export function holdUntil(now: Date, hours: number, priceExpiresAt: Date | null)
 
 /**
  * Si lo que lleva un pedido (`o`, el alias de `sale_order`) ya está pagado y todavía no bajó del stock:
- * el que espera que confirmen su captura, y el que se paga al recibir con su adelanto pagado, hasta que
- * sale. Uno que ya vendió lo suyo (o un cambio) no cuenta: ya está fuera del stock.
+ * el que espera que confirmen su captura, y el que se paga al recibir si adelantó algo (el adelanto que
+ * pide la tienda, o un pago que mandó antes de que salga), hasta que sale. Uno que ya vendió lo suyo (o un cambio) no cuenta: ya está fuera del stock.
  */
 export function holdsSql(o: string): SQL {
   const a = sql.raw(o)
   return sql`(${a}.test = false and ${a}.kind = 'product' and ((${a}.held_until is not null and ${a}.state = 'to_confirm')
-    or (${a}.state = 'to_ship' and ${a}.payment_collection = 'on_delivery' and ${a}.advance_cents > 0
+    or (${a}.state = 'to_ship' and ${a}.payment_collection = 'on_delivery'
+      and (${a}.advance_cents > 0 or exists (select 1 from order_payment p
+        where p.order_id = ${a}.id and p.status in ('to_confirm', 'confirmed')))
       and ${a}.exchange_of_id is null and not exists (
         select 1 from stock_movement m where m.store_id = ${a}.store_id and m.kind = 'sale'
           and (m.reference = 'Pedido ' || (case when ${a}.number < 10000 then lpad(${a}.number::text, 4, '0') else ${a}.number::text end)

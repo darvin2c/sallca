@@ -21,6 +21,7 @@ import {
 } from "./sofi.js"
 import {
   cutAtSentence,
+  namesValue,
   offeredIn,
   offerProblem,
   saysPaid,
@@ -284,6 +285,9 @@ describe("primero se paga: al recibir, solo a pedido de la clienta", () => {
     "no quiero contra entrega, te yapeo",
     "Ya te pagué, ¿cuándo llega a mi casa?",
     "¿el pago es seguro? quiero verlo en la tienda",
+    "si pago hoy cuándo me llega",
+    "¿si te pago por yape, me lo dejan en mi casa?",
+    "no pago en efectivo, pago con yape",
   ])("no lo pide: %s", (text) => expect(asksOnDelivery(text)).toBe(false))
 
   it("no dice que no hay otra forma de pagar si la tienda también cobra al recibir", () => {
@@ -364,19 +368,37 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
 
   it("«pago por Yape» todavía no es un pago; una foto, su operación o «ya pagué» sí", () => {
     const hers = (text: string, photo = false) => [{ author: "customer", text, photo }]
-    for (const text of ["Pago por Yape al 987 654 321", "Cuando pague te aviso", "¿Cómo te pago?"])
+    for (const text of [
+      "Pago por Yape al 987 654 321",
+      "Cuando pague te aviso",
+      "¿Cómo te pago?",
+      "Sí, adelante",
+      "Cancele mi pedido por favor",
+      "¿Quieres que te mande la captura?",
+    ])
       expect(saysPaid(hers(text)), text).toBe(false)
     for (const text of [
       "Ya pagué",
       "te yapee 80 de adelanto",
       "Hice la transferencia",
       "ya está pagado",
+      "ya hice yape",
+      "Listo, te envié el yape",
+      "ya te mandé la plata",
+      "ya cancelé",
+      "Cancelé por Yape",
     ])
       expect(saysPaid(hers(text)), text).toBe(true)
     expect(saysPaid(hers("Listo, es la 0482113"), "0482113")).toBe(true)
     expect(saysPaid(hers("Aquí está"), "0482113")).toBe(false)
     expect(saysPaid(hers("", true))).toBe(true)
     expect(saysPaid([{ author: "sofi", text: "Cuando pagues, ya pagué" }])).toBe(false)
+  })
+
+  it("un precio no nombra una talla", () => {
+    expect(namesValue("¿Seguimos con tu pedido de S/ 89?", "S")).toBe(false)
+    expect(namesValue("¿Tienes algo de $40?", "40")).toBe(false)
+    expect(namesValue("La S, a S/ 89", "S")).toBe(true)
   })
 
   it("reconoce que no usa los medios de la tienda, con el nombre que ella les puso", () => {
@@ -395,6 +417,8 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
     }
     expect(checkReply("El sistema no me deja cotizarlo.", known)).toHaveLength(1)
     expect(checkReply("Eso no lo puedo bajar.", known)).toEqual([])
+    // El de un producto sí se nombra.
+    expect(checkReply("El sistema de amortiguación es de gel.", known)).toEqual([])
   })
 
   it("los asteriscos dobles no salen: el chat no los dibuja", () => {

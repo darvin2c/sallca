@@ -553,7 +553,7 @@ export interface SofiToolContext {
   /** Pidió ver otros (tocando «Ver otros» o escribiéndolo): lo que ya vio no se le muestra otra vez. */
   seen?: Set<string>
   /** Lo que se dijo en la conversación, en orden: de ahí sale lo que ella ya eligió. */
-  talk?: { author: string; text: string; photo?: boolean }[]
+  talk?: { author: string; text: string; at?: Date; photo?: boolean }[]
   /** La tienda cobra antes y ella no pidió pagar al recibir: no se cotiza ni se menciona. */
   payFirst?: boolean
   trace: TurnTrace
@@ -926,13 +926,17 @@ export function plain(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 }
 
+/** El texto sin sus precios: «S/ 89» no nombra la talla S ni «$ 40» la 40. */
+const withoutPrices = (text: string) =>
+  text.replace(/(?:\b[a-z]{1,2}\/\.?|[$€£])\s?\d[\d.,]*/gi, " ")
+
 /** Si el texto nombra ese valor de una opción; «rojo» y «roja» son el mismo, y un número va entero. */
 export function namesValue(text: string, value: string): boolean {
   const stem = plain(value)
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
   if (!stem) return false
-  const said = ` ${plain(text).replace(/[^a-z0-9]+/g, " ")} `
+  const said = ` ${plain(withoutPrices(text)).replace(/[^a-z0-9]+/g, " ")} `
   // Un número suelto puede ser una cantidad («los 2»): cuenta si lo nombra como opción.
   if (/^\d+$/.test(stem)) return new RegExp(` (?!los |las |son )[a-z]* ?${stem} `).test(said)
   return stem.length > 3 && /[aeo]$/.test(stem)
@@ -1990,7 +1994,7 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
       return {
         ok: false,
         problems: [
-          "Paga en efectivo al recibir: antes de anotarlo pregúntale «¿con cuánto vas a pagar?» y vuelve con pays_with (si paga exacto, el total)",
+          "Paga en efectivo al recibir: antes de anotarlo pregúntale una sola vez «¿con cuánto vas a pagar?» y vuelve con pays_with (si paga exacto, el total). Si te confirma sin decir el monto, no se lo preguntes otra vez: anótalo sin pays_with",
         ],
       }
     const open = mine.filter((o) => o.state === "to_pay")
@@ -2005,7 +2009,7 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
       open.some((o) => o.linkUrl && (!o.linkExpiresAt || o.linkExpiresAt.getTime() > Date.now()))
     )
       throw new ToolProblem(
-        "Ese pedido ya tiene un link de pago enviado: no lo rehagas. Si prefiere pagar con los datos de la tienda (billetera o transferencia), anota su captura en el mismo pedido (record_payment); si quiere cambiarlo, pásalo a una persona",
+        "Ese pedido ya tiene un link de pago enviado: no lo rehagas. Si solo cambió con qué paga (billetera o transferencia), es el mismo pedido y lo resuelves tú, sin pasarlo a una persona: dale los datos de ese medio y pídele la captura; cuando pague, record_payment en ese pedido. Solo si cambia lo que lleva o la dirección, pásalo a una persona",
         "TIENE_LINK",
       )
     for (const old of open) {
@@ -2197,6 +2201,17 @@ async function paymentLink(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.pa
   }
 }
 
+const PAID = new RegExp(
+  [
+    String.raw`(?<!\b(?:cuando|que|si|apenas) (?:te |le |les |lo )?)\b(?:pague|yapee|plinee|transferi|deposite|abone)\b`,
+    // «Ya cancelé» es pagar; «cancele mi pedido» es anularlo.
+    String.raw`\b(?:ya (?:te |le |lo )?cancele|cancele (?:el (?:pago|total|monto)|la cuenta|por|con|s|\d+))\b(?! (?:el|mi|la) (?:pedido|compra|orden))`,
+    String.raw`\b(?:ya|acabo de) (?:te |le |les |lo |esta )*(?:pagad|yapead|transferid|depositad|pagar|yapear|transferir|depositar)`,
+    String.raw`\bhice (?:el |la |un |una |tu )?(?:pago|yape|plin|transferencia|deposito)\b`,
+    String.raw`(?<!\bque (?:te |le |les )?)\b(?:envie|mande|pase|gire) (?:\w+ ){0,2}(?:yape|plin|plata|pago|dinero|transferencia|deposito|captura|comprobante|voucher|constancia)\b`,
+  ].join("|"),
+)
+
 /**
  * Dice que ya pagó: una foto, el número de operación que ella escribió o sus palabras en pasado. «Pago por
  * Yape» todavía no es un pago: anotarlo le apartaría el producto sin que nadie haya pagado (ADR 0265).
@@ -2209,20 +2224,35 @@ export function saysPaid(
   return talk.some((m) => {
     if (m.author !== "customer") return false
     if (m.photo || (code.length > 3 && m.text.replace(/\s/g, "").includes(code))) return true
-    return /(?<!\b(cuando|que|si|apenas) (te |le |les |lo )?)\b(pague|yapee|plinee|transferi|deposite|abone|cancele|adelante)\b|\b(ya|acabo de) (te |le |les |lo |esta )*(pagad|yapead|transferid|depositad|pagar|yapear|transferir|depositar)|\bhice (el|la|un|una) (pago|yape|plin|transferencia|deposito)\b/.test(
-      plain(m.text),
-    )
+    return PAID.test(plain(m.text))
   })
 }
 
 async function receipt(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.record_payment>) {
-  if (ctx.talk && !saysPaid(ctx.talk, args.operation))
-    throw new ToolProblem(
-      "Todavía no pagó: solo dijo con qué va a pagar. No anotes nada ni digas que lo registraste; dale los datos del medio y pídele la captura cuando pague",
-      "SIN_PAGO",
-    )
   return withAgent(ctx.appDb, SOFI_ACTOR, ctx.storeId, async (tx) => {
     const order = await orderOf(tx, ctx, args.order)
+    if (ctx.talk) {
+      // Lo que dijo de un pago ya anotado no cuenta otra vez para el siguiente.
+      const [noted] = await tx
+        .select({ at: orderPayment.createdAt })
+        .from(orderPayment)
+        .innerJoin(saleOrder, eq(saleOrder.id, orderPayment.orderId))
+        .where(
+          and(
+            eq(orderPayment.storeId, ctx.storeId),
+            eq(orderPayment.kind, "proof"),
+            eq(saleOrder.conversationId, ctx.conversationId),
+          ),
+        )
+        .orderBy(desc(orderPayment.createdAt))
+        .limit(1)
+      const since = ctx.talk.filter((m) => !noted || !m.at || m.at > noted.at)
+      if (!saysPaid(since, args.operation))
+        throw new ToolProblem(
+          "Todavía no pagó: solo dijo con qué va a pagar, o habla de un pago que ya está anotado. No anotes nada ni digas que lo registraste; dale los datos del medio y pídele la captura cuando pague",
+          "SIN_PAGO",
+        )
+    }
     // Sin monto dicho, lo que falta cobrar del pedido (el mismo saldo que ve el equipo).
     const guessed = args.amount === undefined
     const cents = guessed
@@ -2343,16 +2373,22 @@ async function orders(ctx: SofiToolContext) {
   })
 }
 
+/** Si lo último que escribió Sofi hablaba de los avisos o los preguntaba, y lo que ella escribió después. */
+function noticeAsked(talk: NonNullable<SofiToolContext["talk"]>) {
+  const from = talk.findLastIndex((m) => m.author !== "customer")
+  const before = talk[from]?.text ?? ""
+  const named = /avis/.test(plain(before))
+  return { named, asked: named && before.includes("?"), after: talk.slice(from + 1) }
+}
+
 /**
  * Un aviso se anota solo si ella lo pide con sus palabras o contesta a la pregunta de Sofi: el modelo lo
  * daba por aceptado sin preguntarle.
  */
 function agreesToNotice(ctx: SofiToolContext, topic: RegExp) {
   if (!ctx.talk) return true
-  const from = ctx.talk.findLastIndex((m) => m.author !== "customer")
-  const before = ctx.talk[from]
-  const asked = before ? /avis/.test(plain(before.text)) && before.text.includes("?") : false
-  return ctx.talk.slice(from + 1).some((m) => {
+  const { asked, after } = noticeAsked(ctx.talk)
+  return after.some((m) => {
     const said = plain(m.text)
     // Preguntarle no basta: «ahorita hago el pago» no contesta que sí.
     const agrees =
@@ -2664,9 +2700,6 @@ async function askLocation(ctx: SofiToolContext) {
   return { ok: true, sends: "el botón «Enviar ubicación»" }
 }
 
-/** Lo que nombra un texto, sin los precios: «S/ 89» no nombra la talla S. */
-const withoutPrices = (text: string) => text.replace(/S\/\.?\s?\d[\d.,]*/gi, " ")
-
 /**
  * Lo que ella todavía no eligió de una variante (la talla, el color, el tono), dicho para que Sofi lo
  * pregunte: el modelo tomaba la primera que veía. Cuenta como elegido lo que ella dijo o tocó, lo que ya
@@ -2723,8 +2756,7 @@ async function notChosenIn(tx: Db, ctx: SofiToolContext, variantId: string) {
       return true
     return answered.some((m) => {
       if (m.author === "customer") return false
-      const text = withoutPrices(m.text)
-      const named = options.filter((option) => namesValue(text, option))
+      const named = options.filter((option) => namesValue(m.text, option))
       return named.length === 1 && named[0] === value
     })
   })
@@ -3263,13 +3295,26 @@ async function noteConsent(ctx: SofiToolContext, state: ConsentState, quote: str
       state === "yes" &&
       !agreesToNotice(
         ctx,
-        /\b(promo\w*|ofertas?|novedades)\b|\bavisa(me|nos)\b(?!.*(confirm|respond|sepa))|\bavis\w*\b.*\b(nuev[oa]s?|talla|llegu?e\w*)\b/,
+        /(?<!\bno (?:me )?)\b(?:(?:avis|mand|envi|escrib|inform|notific|suscrib)\w*|quiero(?! (?:ver|saber|comprar|aprovechar)))\b.{0,40}\b(?:promo\w*|ofertas?|novedades)\b|\bavisa(me|nos)\b(?!.*(confirm|respond|sepa))|\bavis\w*\b.*\b(nuev[oa]s?|talla|llegu?e\w*)\b/,
       )
     )
       throw new ToolProblem(
         "Todavía no le preguntaste si quiere avisos y ella no los pidió: no se anotó. No digas que le vas a avisar",
         "SIN_PREGUNTA",
       )
+    // «Ahora no tengo plata» no es un no a los avisos: le quitaría los que ya aceptó. La baja tiene su
+    // propia herramienta (record_unsubscribe) y no pasa por aquí.
+    if (state === "no" && ctx.talk) {
+      const { named, after } = noticeAsked(ctx.talk)
+      if (
+        !named &&
+        !after.some((m) => /\b(avis|promo|ofertas?|novedad|mensaj)/.test(plain(m.text)))
+      )
+        throw new ToolProblem(
+          "No le preguntaste por los avisos y ella no habló de eso: no se anotó. Contéstale lo que dijo",
+          "SIN_PREGUNTA",
+        )
+    }
     const now = await consentIn(tx, ctx.storeId, ctx.conversationId)
     if (
       now?.state === "unsubscribed" &&
