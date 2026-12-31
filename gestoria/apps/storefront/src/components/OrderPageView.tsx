@@ -546,7 +546,7 @@ export function OrderPageView({
                   ) : null}
                 </>,
               )
-            : invoiceState.offered && !isConfirmedOrder
+            : canEditInvoice && !isConfirmedOrder
               ? paper(
                   "Boleta",
                   "¿Necesitas factura?",
