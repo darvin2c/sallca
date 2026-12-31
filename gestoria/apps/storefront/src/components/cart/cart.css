@@ -126,10 +126,14 @@ html.cart-open .sf-page {
   font-size: 15px;
   line-height: 1.4;
 }
+/* Va dentro de la frase, con 44 px para el dedo. */
 .sh .sh-pin .sh-link {
-  display: inline;
+  display: inline-block;
   min-height: 0;
+  margin: -12px -8px;
+  padding: 12px 8px;
   font-size: inherit;
+  line-height: inherit;
 }
 .sh-pin .warn {
   color: #92400e;

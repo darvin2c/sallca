@@ -618,7 +618,9 @@ function Inbox() {
     ? (request: { draft: OrderDraft; onCreated: (orderId: string) => void }) => {
         setAnnotating(null)
         setSheet(false)
-        setOrdering({ ...request, threadId: chat.id })
+        const sent = messages.findLast((m) => typeof m.locationUse === "object")?.whatsapp
+        const location = sent?.kind === "location" ? sent.mapUrl : undefined
+        setOrdering({ ...request, draft: { ...request.draft, location }, threadId: chat.id })
       }
     : null
   // El «+» de la caja (lienzo de la Bandeja): lo que antes eran atajos sueltos, en un solo lugar.

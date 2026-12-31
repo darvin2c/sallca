@@ -3,7 +3,7 @@ import { DatePickerButton, RadioChips, submitErrorMessage } from "@shared/ui-pat
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { ChevronDown, MapPin, Minus, Plus } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { AddressInput, AddressWords, storePlaces } from "./address/app-field"
 import { useAddress, useCanMap } from "./address/field"
 import { landed, type Pin, tellsPlace, type Written } from "./address/pin"
@@ -603,6 +603,8 @@ export interface ShipState {
   address: string
   /** El punto de esa dirección, si se sabe. */
   pin: Pin | null
+  /** Ya se puso aquí la ubicación que mandó por el chat. */
+  located: boolean
   channel: OrderChannel
   deliverOn: string
   deliveryCharged: string
@@ -708,11 +710,13 @@ export function AddressChange({
 function ShipAddress({
   delivery,
   own,
+  location,
   state,
   set,
 }: {
   delivery: DeliveryMethod | undefined
   own: boolean
+  location?: string
   state: ShipState
   set: (change: Partial<ShipState>) => void
 }) {
@@ -728,6 +732,28 @@ function ShipAddress({
     canMap,
     searches: own,
   })
+  // Lo que mandó por el chat es lo de este pedido: se ve aquí, con su zona, antes de guardarlo.
+  const now = useRef(state)
+  now.current = state
+  const deliveryId = delivery?.id ?? ""
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `set` cambia en cada dibujo; se pide una vez por ubicación
+  useEffect(() => {
+    if (!location || !own || now.current.located) return
+    let alive = true
+    const before = now.current.address
+    places.at({ link: location }).then(
+      ({ place }) => {
+        if (!alive || !place || now.current.address !== before) return
+        const written = landed(place, "gps", { text: "", pin: null })
+        set({ ...placed(written, now.current, deliveryId), located: true })
+      },
+      // Sin respuesta, la pone el servidor al guardar.
+      () => undefined,
+    )
+    return () => {
+      alive = false
+    }
+  }, [location, own, places, deliveryId])
   const pin = own ? state.pin : null
   const away =
     delivery && tellsPlace(pin) && pin.zones[delivery.id] === null
@@ -779,6 +805,7 @@ export function ShipFields({
   currency,
   /** Del chat: por dónde llegó ya se sabe y no se pregunta. */
   fixedChannel,
+  location,
   editing,
   quotedDeliveryCents,
   cashAtDoor,
@@ -789,6 +816,8 @@ export function ShipFields({
   set: (change: Partial<ShipState>) => void
   currency: string
   fixedChannel: boolean
+  /** La ubicación que mandó por el chat para este pedido. */
+  location?: string
   editing: boolean
   quotedDeliveryCents: number | null
   cashAtDoor: boolean
@@ -849,6 +878,7 @@ export function ShipFields({
         <ShipAddress
           delivery={delivery}
           own={(delivery ? [delivery] : deliveries).some((d) => d.type === "DeliveryModeOwnFleet")}
+          location={location}
           state={state}
           set={set}
         />

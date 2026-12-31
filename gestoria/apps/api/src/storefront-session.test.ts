@@ -902,6 +902,49 @@ describe("una sola dirección", () => {
     expect(await marks()).toBe(waiting - 1)
   })
 
+  it("quien atiende deja la dirección como está: el pedido no cambia y la ubicación dice que no se usó", async () => {
+    const phone = "51900000081"
+    const { view, deliver, order } = await inShop(phone, () => sendsLocation(phone, SURCO))
+    await deliver({ chatPlace: (await view()).chatPlace.id })
+    const { id, address } = await order()
+    await sendsLocation(phone, VILLA)
+    const [topic] = await topicsOf(id)
+    const kept = await call("POST", `${base}/topics/${topic!.id}/close`, {
+      resolution: "Se dejó la dirección como estaba.",
+    })
+    expect(kept.status, JSON.stringify(kept.json)).toBe(200)
+    expect((await orderRow(id)).address).toBe(address)
+    const chat = await chatOf(phone)
+    const strips = ((await threadOf(chat.id)).messages as Json[])
+      .filter((m) => m.whatsapp?.kind === "location")
+      .map((m) => m.locationUse ?? m.orders?.[0])
+    expect(strips).toEqual([id, "declined"])
+  })
+
+  it("al anotarlo desde el chat vale la dirección que quedó en «Vender», aunque no lleve punto", async () => {
+    const phone = "51900000082"
+    steps.push("¡Hola!")
+    await says(phone, "Hola")
+    await sendsLocation(phone, SURCO)
+    const chat = await chatOf(phone)
+    const taken = async (more: Json) => {
+      const made = await call("POST", `${base}/orders`, {
+        customerName: "Valeria Núñez",
+        channel: "whatsapp",
+        address: "Jr. Gamarra 650, La Victoria",
+        deliveryMethodId: zoned,
+        zone: "Media",
+        paymentMethodId,
+        lines: [{ variantId: black, quantity: 1 }],
+        conversationId: chat.id,
+        ...more,
+      })
+      expect(made.status, JSON.stringify(made.json)).toBe(201)
+      return (await orderRow(made.json.order.id)).address
+    }
+    expect(await taken({ locationShown: true })).toBe("Jr. Gamarra 650, La Victoria")
+  })
+
   it("una dirección larga se corta antes que el punto: la base guarda hasta 300", () => {
     const full = addressWithLocation("Av. ".padEnd(300, "x"), linkOf(SURCO))!
     expect(full).toHaveLength(300)

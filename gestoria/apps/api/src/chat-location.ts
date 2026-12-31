@@ -16,7 +16,7 @@ import {
   storeDeliveryMethod,
   storefrontCart,
 } from "@gestoria/db"
-import { and, desc, eq, gt, isNull, like, notInArray, sql } from "drizzle-orm"
+import { and, desc, eq, gt, inArray, isNotNull, isNull, like, notInArray, sql } from "drizzle-orm"
 import { GESTORIA_ACTOR } from "./agent.js"
 import { districtAt } from "./geo/geo.js"
 import { mapsLink, pointInText } from "./maps-link.js"
@@ -178,9 +178,26 @@ const gaveOther = (web: StorefrontCartDelivery, sent: { messageId: string } | nu
 
 /**
  * Qué pasa con una ubicación del chat que no está en un pedido, para decirlo debajo de su mensaje:
- * va al próximo (con su distrito) o ya no, porque después mandó otra.
+ * va al próximo (con su distrito) o ya no, porque después mandó otra o quien atiende no la usó.
  */
-export type LocationUse = "replaced" | { district: string | null }
+export type LocationUse = "replaced" | "declined" | { district: string | null }
+
+/** Las ubicaciones de otra zona que ya se decidieron: si no están en el pedido, no se usaron. */
+export async function decidedLocationsIn(tx: Db, storeId: string, conversationIds: string[]) {
+  if (conversationIds.length === 0) return new Set<string>()
+  const rows = await tx
+    .select({ messages: conversationTopic.askedMessageIds })
+    .from(conversationTopic)
+    .where(
+      and(
+        eq(conversationTopic.storeId, storeId),
+        inArray(conversationTopic.conversationId, conversationIds),
+        like(conversationTopic.reason, `${ADDRESS_CHANGE}%`),
+        isNotNull(conversationTopic.closedAt),
+      ),
+    )
+  return new Set(rows.flatMap((r) => r.messages))
+}
 
 /**
  * La ubicación que irá al próximo pedido de ese chat, como la ve el equipo.

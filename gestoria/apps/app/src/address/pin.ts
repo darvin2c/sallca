@@ -118,10 +118,10 @@ export function landed(
   return { text, pin: { ...facts, from, base: written, filled: noNumber(pin, text) } }
 }
 
-/** Lo que distingue una puerta de otra: su calle, su número y su manzana; no su distrito ni su piso. */
+/** Lo que distingue una puerta de otra: su calle, su número y su manzana, sin el piso. */
 const marks = (text: string) =>
   plain(text)
-    .split(/,|\b(?:dpto|depto|dep|departamento|piso|int|interior|torre|block)\b/)[0]!
+    .split(/\b(?:dpto|depto|dep|departamento|piso|int|interior|torre|block)\b/)[0]!
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length > 3 || word.length === 1 || /\d/.test(word))
     .filter((word) => !["avenida", "calle", "jiron", "pasaje", "manzana", "lote"].includes(word))
@@ -135,7 +135,9 @@ export function typed(text: string, pin: Pin | null): Written {
   if (isSearched(pin)) return { text, pin: null }
   if ((pin.from !== "link" && pin.from !== "moved") || !pin.base) return { text, pin }
   const now = marks(text)
-  return { text, pin: marks(pin.base).every((word) => now.includes(word)) ? pin : null }
+  // Tras la coma suele venir el distrito, que no dice si es la misma puerta.
+  const before = marks(pin.base.split(",")[0]!)
+  return { text, pin: before.every((word) => now.includes(word)) ? pin : null }
 }
 
 /** Un link pegado (o unas coordenadas) y lo que venía escrito con él. */
@@ -167,7 +169,10 @@ export function withPoint(text: string, pin: Pin | null): string {
   }
   if (linkIn(written)) return written.slice(0, ADDRESS_MAX)
   const link = linkOf(point)
-  const cut = written.slice(0, ADDRESS_MAX - link.length - 3).trim()
+  // Sin nada escrito, al menos su distrito: un pedido con solo un enlace no dice a dónde va.
+  const cut = (written || (pin?.district?.name ?? ""))
+    .slice(0, ADDRESS_MAX - link.length - 3)
+    .trim()
   return cut ? `${cut} · ${link}` : link
 }
 

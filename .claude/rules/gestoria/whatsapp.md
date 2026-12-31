@@ -84,7 +84,8 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   como «Cambio de dirección», que decide quien atiende en «Cambiar el pedido» (ADR 0266). La que llegó
   antes del pedido se usa al anotarlo (`earlierLocationIn`, en `createOrderIn`): solo con reparto
   propio, sin punto en la dirección, de la última semana y posterior al último pedido vivo del chat;
-  queda en la historia (`created`, `locationMessageId`).
+  queda en la historia (`created`, `locationMessageId`). «Vender» desde el chat la trae puesta y ahí vale
+  lo que quien atiende deje (`locationShown`).
 - Al confirmar un pago se muestra a nombre de quién estaba el medio de la tienda al anotarlo
   (`order_payment.method_holder`, lo copia la base con `order_payment_holder`), nunca lo que el
   modelo leyó de la captura (`receipt-check.ts`). Editar el medio después no cambia los pagos ya

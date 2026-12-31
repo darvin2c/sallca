@@ -903,8 +903,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "otra-ubicacion",
         q: "¿Qué pasa si la clienta manda otra ubicación?",
         a: [
-          "Debajo de cada ubicación dice en gris qué pasó con ella. Si está en un pedido: «Ubicación guardada en», con «Ver pedido». Si todavía no hay pedido: «Se usará en su pedido», con el distrito. Si después mandó otra: «Ya no se usa: mandó otra».",
-          "Vale lo último que mandó o escribió, en el chat o en tu tienda en línea. Si el pedido ya está anotado y manda otra ubicación de la misma zona, se cambia sola. Si es de otra zona, el envío puede costar distinto: sale en «Te toca» como «Cambio de dirección», con «Cambiar el pedido», y ahí eliges «Usar esa ubicación» o «Dejar la dirección como está».",
+          "Debajo de cada ubicación dice en gris qué pasó con ella. Si está en un pedido: «Ubicación guardada en», con «Ver pedido». Si todavía no hay pedido: «Se usará en su pedido», con el distrito. Si después mandó otra: «Ya no se usa: mandó otra». Si dejaste la dirección como estaba: «No se usó».",
+          "Vale lo último que mandó o escribió, en el chat o en tu tienda en línea. Si le anotas el pedido con «Vender» desde el chat, su ubicación ya sale puesta. Si el pedido ya está anotado y manda otra ubicación de la misma zona, se cambia sola. Si es de otra zona, el envío puede costar distinto: sale en «Te toca» como «Cambio de dirección», con «Cambiar el pedido», y ahí eliges «Usar esa ubicación» o «Dejar la dirección como está».",
         ],
         needs: "sales.handle",
         screen: "inbox",

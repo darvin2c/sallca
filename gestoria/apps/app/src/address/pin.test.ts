@@ -105,6 +105,9 @@ describe("la dirección y su pin", () => {
     expect(typed("Avenida Los Olivos 345 dpto 303", saved).pin).toBe(saved)
     expect(typed("Jr. Los Pinos 812 dpto 302, Surco", saved).pin).toBeNull()
     expect(typed("Av. Los Olivos 812, Surco", saved).pin).toBeNull()
+    // De un pedido que solo tenía el distrito, escribir la calle no quita su punto.
+    const bare = splitPoint("Villa El Salvador · https://www.google.com/maps?q=-12.1,-77").pin
+    expect(typed("Mz. B Lt. 12, Villa El Salvador", bare).pin).toBe(bare)
     const lot = splitPoint("Los Pinos Mz B Lt 12 · https://www.google.com/maps?q=-12.1,-77").pin
     expect(typed("Los Pinos Mz C Lt 12", lot).pin).toBeNull()
     expect(typed("Avenida Caminos del Inca 12505", found.pin).pin).toBeNull()
@@ -156,6 +159,7 @@ describe("la dirección como la guarda el pedido", () => {
     const moved = landed(here, "moved", { text: "Av. Primavera 120", pin: null })
     const saved = withPoint("Av. Primavera 120", moved.pin)
     expect(saved).toBe("Av. Primavera 120 · https://www.google.com/maps?q=-12.130800,-76.992500")
+    expect(withPoint(" ", moved.pin)).toMatch(/^Santiago de Surco · https:/)
     const back = splitPoint(saved)
     expect(back.text).toBe("Av. Primavera 120")
     expect(safePoint(back.pin)).toEqual(facts.point)

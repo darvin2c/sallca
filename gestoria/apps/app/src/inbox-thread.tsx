@@ -540,6 +540,8 @@ function CustomerStrip({
         <span>
           {use === "replaced" ? (
             "Ya no se usa: mandó otra"
+          ) : use === "declined" ? (
+            "No se usó: el pedido siguió con su dirección"
           ) : (
             <>
               Se usará en su pedido{use.district ? ": " : ""}

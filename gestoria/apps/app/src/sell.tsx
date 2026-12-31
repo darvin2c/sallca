@@ -190,6 +190,7 @@ function firstShip(use: CajaUse, today: string): ShipState {
     deliveryCost: "",
     address: "",
     pin: null,
+    located: false,
     channel: "whatsapp",
     deliverOn: today,
     deliveryCharged: "",
@@ -551,6 +552,7 @@ export function Caja({
     // Anotado desde un chat o su carrito de WhatsApp: queda ligado a ellos.
     conversationId: orderDraft?.conversationId ?? null,
     cartMessageId: orderDraft?.cartMessageId ?? null,
+    locationShown: shipState.located,
   }
   const changeBody = {
     lines: linesBody,
@@ -1293,6 +1295,7 @@ export function Caja({
             }}
             currency={cur}
             fixedChannel={fromChat}
+            location={orderDraft?.location}
             editing={Boolean(editing)}
             quotedDeliveryCents={q ? q.deliveryCents : null}
             cashAtDoor={cashAtDoor}

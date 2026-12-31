@@ -350,6 +350,11 @@ export const teamOrderInput = orderInput.extend({
    * de cada carrito: nunca por el texto.
    */
   cartMessageId: z.uuid("Ese carrito ya no está").nullable().default(null),
+  /**
+   * «Vender» ya mostró la ubicación que mandó por el chat: vale la dirección como quedó ahí. Sin
+   * esto, si quien atiende eligió otra calle, el pedido saldría con el punto de la que reemplazó.
+   */
+  locationShown: z.boolean().default(false),
 })
 export type TeamOrderInput = z.infer<typeof teamOrderInput>
 
@@ -1538,6 +1543,8 @@ export async function createOrderIn(
     cartMessageId?: string | null
     /** El punto que la clienta eligió en la tienda en línea; sin él, lo último que dio en el chat. */
     location?: OrderLocation | null
+    /** Quien atiende ya vio la ubicación del chat al anotarlo (`teamOrderInput`). */
+    locationShown?: boolean
     /**
      * La venta en la tienda (`sellAtCounter`): la clienta está delante y paga en el mismo paso. Sin
      * nombre no abre ficha («Venta en tienda»), no aplica la regla del pago al recibir (el efectivo
@@ -1652,7 +1659,7 @@ export async function createOrderIn(
       ? null
       : actorUserId === STOREFRONT_ACTOR
         ? (options.location ?? null)
-        : options.conversationId
+        : options.conversationId && !options.locationShown
           ? await locationForOrderIn(tx, storeId, options.conversationId, input.address, now)
           : null
   const located = location ? addressWithLocation(input.address, location.link) : null
@@ -1816,7 +1823,7 @@ export async function createOrder(
   appDb: Db,
   person: Person,
   storeId: string,
-  { conversationId, cartMessageId, ...input }: TeamOrderInput,
+  { conversationId, cartMessageId, locationShown, ...input }: TeamOrderInput,
   now = new Date(),
 ) {
   return inStore(appDb, person, storeId, "sales.handle", async (tx) => {
@@ -1843,6 +1850,7 @@ export async function createOrder(
       now,
       conversationId,
       cartMessageId,
+      locationShown,
     })
     // Al recibir fuera de la regla de la tienda: la regla, para avisarle a quien lo anotó.
     return {

@@ -32,7 +32,12 @@ import { agentName, SOFI_ACTOR } from "../agent.js"
 import { saveMessagePhoto } from "../attachments.js"
 import { balancesIn, unpaidBalance } from "../balance.js"
 import { imageType } from "../catalog.js"
-import { type LocationUse, nextLocationIn, topicStillMatters } from "../chat-location.js"
+import {
+  decidedLocationsIn,
+  type LocationUse,
+  nextLocationIn,
+  topicStillMatters,
+} from "../chat-location.js"
 import { agentStopIn } from "../contract.js"
 import { linkedChatsIn } from "../conversation-history.js"
 import { type Storage, storedBytes } from "../files.js"
@@ -1010,12 +1015,15 @@ async function locationUsesIn(
   const uses = new Map<string, LocationUse>()
   const sent = messages.filter((m) => m.author === "customer" && m.detail.location)
   const orderOf = (m: MessageRow) => customerLinksOf(m, links).orders?.[0]
+  const chats = [...new Set(sent.map((m) => m.conversationId))]
+  const decided = await decidedLocationsIn(tx, storeId, chats)
   sent.forEach((m, i) => {
     const order = orderOf(m)
+    if (!order && decided.has(m.id)) uses.set(m.id, "declined")
     const later = sent.slice(i + 1).filter((x) => x.conversationId === m.conversationId)
     if (later.some((x) => !order || orderOf(x) === order)) uses.set(m.id, "replaced")
   })
-  for (const chatId of new Set(sent.map((m) => m.conversationId))) {
+  for (const chatId of chats) {
     const going = orders.some(
       (o) => o.chatId === chatId && o.state !== "cancelled" && o.state !== "delivered",
     )

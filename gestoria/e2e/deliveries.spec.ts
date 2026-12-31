@@ -163,7 +163,7 @@ test("Rosa pone su punto, confirma las zonas que propone gestorIA y las ajusta",
   await probe
     .getByRole("combobox", { name: "Dirección de la clienta o su link de Google Maps" })
     .fill("-12.1211, -77.0297")
-  await probe.getByRole("button", { name: "Probar" }).click()
+  // Lo pegado se prueba solo, sin tocar «Probar».
   await expect(probe).toContainText("Miraflores")
   await probe.getByRole("button", { name: "¿No es ese distrito?" }).click()
   await probe.getByRole("combobox", { name: "El distrito de verdad" }).fill("Surquillo")

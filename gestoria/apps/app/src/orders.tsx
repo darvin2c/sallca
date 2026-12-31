@@ -866,6 +866,8 @@ export interface OrderDraft {
    * comprueba y lo deja en la historia del pedido; las líneas traen lo que pidió (`text`).
    */
   cartMessageId?: string
+  /** El enlace de la ubicación del chat que irá en este pedido (`locationUse`). */
+  location?: string
 }
 
 /** La clienta elegida: el pedido usa su ficha. «Cambiar» vuelve a buscarla o a escribirla. */
