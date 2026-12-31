@@ -1,7 +1,16 @@
 import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { expect, type Page, test } from "@playwright/test"
-import { ACCOUNT, choose, STORE_ID, surface, type Who, withoutWebGL2 } from "./environment"
+import {
+  ACCOUNT,
+  API_PORT,
+  choose,
+  STORE_ID,
+  surface,
+  WEB,
+  type Who,
+  withoutWebGL2,
+} from "./environment"
 
 /**
  * Entregas con el mapa real (lienzo «Entregas con un mapa real»), en un navegador contra su
@@ -42,6 +51,19 @@ async function noSideScroll(page: Page) {
 async function as(who: Who) {
   const response = await fetch(`${ACCOUNT}/__como/${who}`, { method: "POST" })
   expect(response.ok).toBe(true)
+}
+
+/** Lo que el recorrido arma o deja como estaba, por la API. */
+async function call(method: string, path: string, body?: unknown) {
+  const { token } = (await (await fetch(`${ACCOUNT}/api/auth/token`)).json()) as { token: string }
+  const response = await fetch(`http://127.0.0.1:${API_PORT}/api/stores/${STORE_ID}${path}`, {
+    method,
+    headers: { authorization: `Bearer ${token}`, origin: WEB, "content-type": "application/json" },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  const json = await response.json()
+  expect(response.ok, JSON.stringify(json)).toBe(true)
+  return json
 }
 
 test.describe.configure({ mode: "serial" })
@@ -172,10 +194,23 @@ test("«Vender» para enviar: la dirección se elige de la lista y la zona se po
 }) => {
   await as("rosa")
   await page.setViewportSize(DESKTOP)
+  const { method } = await call("POST", "/payment-methods", {
+    name: "Plin",
+    typeCode: "68",
+    collection: "proof",
+  })
+  const { product } = await call("POST", "/products", {
+    name: "Alpargata de la lista",
+    listPriceCents: 12900,
+  })
+  const found = await call("GET", `/products/${product.id}`)
+  await call("POST", `/variants/${found.product.variants[0].id}/movements`, {
+    kind: "entry",
+    quantity: 1,
+  })
   await page.goto(`${BASE}/sell`)
   await page.getByRole("radio", { name: "Para enviar" }).check()
-  await page.getByRole("button", { name: /^Sandalia beige, / }).click()
-  await page.getByRole("button", { name: /talla 38, quedan/ }).click()
+  await page.getByRole("button", { name: /^Alpargata de la lista, / }).click()
   await page.getByRole("button", { name: "Siguiente: la entrega" }).click()
   const sale = page.getByRole("complementary", { name: "La venta" })
   await sale.getByLabel("Nombre").fill("Clienta de la lista")
@@ -191,6 +226,8 @@ test("«Vender» para enviar: la dirección se elige de la lista y la zona se po
   await expect(sale.getByText("Encontramos la calle, no el número.")).toBeVisible()
   const zone = sale.getByRole("radio", { name: /^(Cerca|Media|Lejos)/, checked: true })
   await expect(zone).toHaveCount(1)
+  // Sin el fondo del mapa no hay calles que mirar: el mapa se quita y la dirección se escribe igual.
+  await expect(sale.getByRole("group", { name: /^Mapa:/ })).toHaveCount(0)
   await shot(page, "vender-direccion-escritorio")
 
   // Su link pone el punto: ese sí se guarda con el pedido.
@@ -199,11 +236,7 @@ test("«Vender» para enviar: la dirección se elige de la lista y la zona se po
   await expect(address).not.toHaveValue(/https/)
   await expect(sale.getByText("Encontramos la calle, no el número.")).toHaveCount(0)
   await expect(zone).toHaveCount(1)
-  await sale
-    .getByRole("radio", { name: /^Efectivo/ })
-    .or(sale.getByRole("button", { name: /^Efectivo/ }))
-    .first()
-    .click()
+  await sale.getByRole("button", { name: "Plin" }).click()
   const saved = page.waitForResponse(
     (r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/orders"),
   )
@@ -211,6 +244,10 @@ test("«Vender» para enviar: la dirección se elige de la lista y la zona se po
   const { order } = await (await saved).json()
   expect(order.address).toBe("Mz B Lt 12 · https://www.google.com/maps?q=-12.219483,-76.924391")
   await noSideScroll(page)
+  // Como estaba: los demás recorridos arman lo suyo.
+  await call("POST", `/orders/${order.id}/cancel`, { reason: "Fin del recorrido" })
+  await call("PATCH", `/payment-methods/${method.id}`, { isActive: false })
+  await call("PATCH", `/products/${product.id}`, { status: "discontinued" })
 })
 
 test("en el teléfono: la lista primero y el mapa a pantalla completa", async ({ page }) => {

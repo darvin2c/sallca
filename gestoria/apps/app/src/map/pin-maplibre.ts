@@ -9,6 +9,8 @@ import { OPENFREEMAP, onContextLost } from "./maplibre"
 import { doorElement } from "./markers"
 
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+/** Lo que se espera el fondo: sin calles a la vista, mover el pin sería adivinar. */
+const WAIT_MS = 8000
 const NONE = { type: "FeatureCollection" as const, features: [] }
 
 export interface PinView {
@@ -24,7 +26,10 @@ export interface PinView {
   destroy(): void
 }
 
-/** Falla (y no deja nada puesto) si el equipo no puede armar el mapa. */
+/**
+ * Falla (y no deja nada puesto) si el equipo no puede armar el mapa. Si el fondo no carga, avisa con
+ * `onLost`; el pin se mueve recién cuando se ven las calles.
+ */
 export function createPin(
   host: HTMLElement,
   o: { point: LngLat; zoom: number; onMove: (point: LngLat) => void; onLost: () => void },
@@ -52,21 +57,29 @@ export function createPin(
   })
   m.touchZoomRotate.disableRotation()
   const unwatch = onContextLost(m, o.onLost)
+  const slow = setTimeout(o.onLost, WAIT_MS)
+  let failed = false
+  m.on("error", () => {
+    failed = true
+    // Ni siquiera llegó el dibujo del mapa: no hay nada que esperar.
+    if (!m.isStyleLoaded()) o.onLost()
+  })
   m.getCanvas().tabIndex = -1
   m.getCanvas().style.cursor = "crosshair"
-  const mark = new Marker({ element: doorElement(), anchor: "bottom", draggable: true })
-    .setLngLat(o.point)
-    .addTo(m)
+  const mark = new Marker({ element: doorElement(), anchor: "bottom" }).setLngLat(o.point).addTo(m)
   mark.on("dragend", () => {
     const at = mark.getLngLat()
     o.onMove([at.lng, at.lat])
   })
-  m.on("click", (e) => {
-    mark.setLngLat(e.lngLat)
-    o.onMove([e.lngLat.lng, e.lngLat.lat])
-  })
-  // En un mapa tan chico, de quién son los datos se abre con su botón: abierto tapa la mitad.
   m.once("load", () => {
+    clearTimeout(slow)
+    if (failed && m.queryRenderedFeatures().length === 0) return o.onLost()
+    mark.setDraggable(true)
+    m.on("click", (e) => {
+      mark.setLngLat(e.lngLat)
+      o.onMove([e.lngLat.lng, e.lngLat.lat])
+    })
+    // En un mapa tan chico, de quién son los datos se abre con su botón: abierto tapa la mitad.
     const credits = host.querySelector(".maplibregl-ctrl-attrib")
     credits?.classList.remove("maplibregl-compact-show")
     credits?.removeAttribute("open")
@@ -119,6 +132,7 @@ export function createPin(
     },
     destroy() {
       unwatch()
+      clearTimeout(slow)
       ro.disconnect()
       m.remove()
     },
