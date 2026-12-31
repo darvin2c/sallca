@@ -43,7 +43,7 @@ import { isTimeZone } from "./time.js"
 /**
  * Ajustes › Datos de la tienda (lienzo aprobado el 28 nov 2026): quién es la tienda (nombre,
  * país y hora; ADR 0222), sus impuestos (RUC y régimen, opcionales), su moneda, cómo la
- * encuentran, las letras del número de pedido y las horas que separa un pedido por pagar (valen
+ * encuentran, las letras del número de pedido y las horas para pagar un pedido (valen
  * para los que se anotan después). Una sola operación para guardar, con sus reglas aquí y no en la
  * pantalla:
  *
@@ -458,7 +458,7 @@ export async function storeProfile(appDb: Db, person: Person, storeId: string) {
       country,
       timeZone,
       currency,
-      /** Las horas que separa un pedido por pagar. */
+      /** Las horas para pagar un pedido. */
       holdHours,
       tax: {
         regime: data.taxRegime,

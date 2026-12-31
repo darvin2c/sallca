@@ -464,7 +464,7 @@ function Mismatch({
       description={
         order.service
           ? "La captura queda guardada con tu motivo. Si la venta esperaba este pago, vuelve a «Por cobrar»."
-          : "La captura queda guardada con tu motivo. Si el pedido esperaba este pago, vuelve a «Por pagar» y lo separado sigue separado un día más."
+          : "La captura queda guardada con tu motivo. Si el pedido esperaba este pago, vuelve a «Por pagar» y tiene al menos un día más para mandar otra."
       }
       submitLabel="No coincide"
       secondaryAction={{ label: "Volver a confirmar", onClick: onBack }}

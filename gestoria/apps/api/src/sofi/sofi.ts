@@ -18,7 +18,7 @@ import {
   withSessionLock,
 } from "@gestoria/db"
 import { and, asc, desc, eq, gt, inArray, isNull, or, type SQL, sql } from "drizzle-orm"
-import { SOFI_ACTOR, WEB_CHANNEL_ACTOR, withAgent, STOREFRONT_ACTOR } from "../agent.js"
+import { SOFI_ACTOR, STOREFRONT_ACTOR, WEB_CHANNEL_ACTOR, withAgent } from "../agent.js"
 import { balancesIn } from "../balance.js"
 import { type AgentStop, agentStopIn, countConversation } from "../contract.js"
 import { linkedChatsIn } from "../conversation-history.js"
@@ -1080,12 +1080,19 @@ export function asksOnDelivery(text: string): boolean {
         /\bno (tengo|quiero|uso|puedo)( pago| pagar)? (en |con )?(efectivo|contra ?entrega)/g,
         " ",
       )
-      if (/\bya (te |les |lo )?(pague|cancele|abone|yapee|deposite)\b/.test(said) && !/\b(resto|saldo)\b/.test(said))
+      if (
+        /\bya (te |les |lo )?(pague|cancele|abone|yapee|deposite)\b/.test(said) &&
+        !/\b(resto|saldo)\b/.test(said)
+      )
         return false
       return (
-        /\bcontra ?(la )?(entrega|reembolso)\b|\befectivo\b|\b(con|tienen?|traen?|llevan?) (el )?pos\b/.test(said) ||
+        /\bcontra ?(la )?(entrega|reembolso)\b|\befectivo\b|\b(con|tienen?|traen?|llevan?) (el )?pos\b/.test(
+          said,
+        ) ||
         PAY_AT_DOOR.test(said) ||
-        /^\W*(mejor |prefiero |quiero )?(al recibir|al recoger|cuando (me |lo )?(llegue|reciba))( nomas)?\W*$/.test(said)
+        /^\W*(mejor |prefiero |quiero )?(al recibir|al recoger|cuando (me |lo )?(llegue|reciba))( nomas)?\W*$/.test(
+          said,
+        )
       )
     })
 }

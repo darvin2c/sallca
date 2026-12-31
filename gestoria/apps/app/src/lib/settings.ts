@@ -804,7 +804,7 @@ export const SEARCH_INDEX: readonly SearchEntry[] = [
     terms: ["número de pedido", "numero", "letras", "prefijo", "pedido"],
   },
   {
-    text: "Horas de separado",
+    text: "Horas para pagar",
     section: "datos",
     terms: ["separado", "separar", "reserva", "apartado", "vence", "por pagar"],
   },

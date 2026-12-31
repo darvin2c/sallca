@@ -13,6 +13,7 @@ import {
   type Db,
   orderEvent,
   orderInvoice,
+  productVariant,
   saleOrder,
   store,
   storeLink,
@@ -33,6 +34,7 @@ import { PROOF_WAIT_MS } from "./home.js"
 import { maskedInvoiceOf } from "./invoices.js"
 import { orderPush } from "./notices.js"
 import { advanceOf, keptOnCancelOf } from "./on-delivery.js"
+import { withoutStockIn } from "./orders.js"
 import { addPageProof, pageProofsIn, receiptTypeOf } from "./page-payments.js"
 import { sealSecret } from "./secrets.js"
 import { heldIn } from "./stock-holds.js"
@@ -475,6 +477,19 @@ describe("nada se separa sin pagar (ADR 0265)", () => {
     const none = await held()
     await db.ownerDb.update(saleOrder).set({ advanceCents: 1000 }).where(eq(saleOrder.id, made.id))
     expect(await held()).toBe(none + 1)
+    // Si otra se llevó lo suyo antes de que salga, se dice en «Te toca».
+    const short = async () =>
+      (await withoutStockIn(db.ownerDb, storeId)).some((o) => o.orderId === made.id)
+    const [size] = await db.ownerDb
+      .select({ stock: productVariant.stock })
+      .from(productVariant)
+      .where(eq(productVariant.id, ids.t38))
+    const stock = (n: number) =>
+      db.ownerDb.update(productVariant).set({ stock: n }).where(eq(productVariant.id, ids.t38))
+    expect(await short()).toBe(false)
+    await stock(0)
+    expect(await short()).toBe(true)
+    await stock(size!.stock)
     await call("lucia", "POST", `${base}/orders/${made.id}/courier`, { courier: { name: "Jhon" } })
     await call("lucia", "POST", `${base}/orders/${made.id}/shipped`, {})
     expect(await held()).toBe(none)

@@ -243,7 +243,7 @@ export async function readWhatsAppCart(
 /**
  * Pasa a nuestro carrito (el mismo de la vitrina, atado a esta conversación) lo que se reconoció
  * y tiene stock. Vale el último carrito que mandó: reemplaza las líneas (decisión 6). No separa
- * stock: se separa al pedir (decisión 11). Lo hace el sistema.
+ * stock: nada se separa sin pagar (ADR 0265). Lo hace el sistema.
  */
 export async function cartFromWhatsAppIn(
   tx: Db,

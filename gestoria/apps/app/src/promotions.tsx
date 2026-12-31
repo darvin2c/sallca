@@ -413,7 +413,7 @@ function PromotionDetail({
               <p className="text-muted-foreground">
                 La clienta tiene{" "}
                 {promo.payMinutes === 60 ? "1 hora" : `${promo.payMinutes} minutos`} para pagar
-                después de pedir; sus {unit} quedan separados a ese precio.
+                después de pedir; mientras tanto conserva ese precio.
               </p>
             </>
           ) : null}

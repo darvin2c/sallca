@@ -20,7 +20,7 @@ import { dueOn } from "./dispatch.js"
 import { invoicesDueIn } from "./invoices.js"
 import { setupIn } from "./onboarding.js"
 import { backSql, missedSql, preparedKeySql, stepSql } from "./order-steps.js"
-import { EXPIRED_REASONS, paidWithoutStockIn, slotOf } from "./orders.js"
+import { EXPIRED_REASONS, slotOf, withoutStockIn } from "./orders.js"
 import { can, type StoreSeat } from "./permissions.js"
 import { type QuestionLine, questionLinesIn } from "./questions.js"
 import { type ReturnToDo, returnToDoIn } from "./return-cases.js"
@@ -621,7 +621,7 @@ export async function toDoIn(
     const similar = only === null ? await similarIn(tx, storeId) : { first: null, count: 0 }
     if (similar.first)
       items.push({ kind: "same", when: "today", ...similar.first, more: similar.count - 1 })
-    for (const o of await paidWithoutStockIn(tx, storeId))
+    for (const o of await withoutStockIn(tx, storeId))
       items.push({ kind: "stock", when: "today", ...o })
     for (const line of await questionLinesIn(tx, storeId, can(seat, "settings")))
       items.push({ kind: "question", when: "today", ...line })
@@ -668,7 +668,7 @@ export async function orderToDoIn(
     if (invoice) return invoice
   }
   if (stockShort && can(role, "sales.handle")) {
-    const short = (await paidWithoutStockIn(tx, storeId)).find((o) => o.orderId === orderId)
+    const short = (await withoutStockIn(tx, storeId)).find((o) => o.orderId === orderId)
     if (short) return { kind: "stock", when: "today", ...short }
   }
   // Su cambio o su devolución (en el entregado o en el pedido del cambio), y después su reclamo.

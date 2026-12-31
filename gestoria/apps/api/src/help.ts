@@ -411,7 +411,7 @@ export const HELP_SCREENS = {
     path: "/settings/details",
     opens: "settings",
     purpose:
-      "El nombre, el país y la hora de la tienda, su RUC y su régimen de impuestos, su moneda, cómo la encuentran sus clientas, su horario de atención, las letras del número de pedido y las horas que separa un pedido por pagar.",
+      "El nombre, el país y la hora de la tienda, su RUC y su régimen de impuestos, su moneda, cómo la encuentran sus clientas, su horario de atención, las letras del número de pedido y las horas para pagar un pedido.",
     terms: [
       "datos de la tienda",
       "nombre",
@@ -427,6 +427,7 @@ export const HELP_SCREENS = {
       "whatsapp de la tienda",
       "redes",
       "número de pedido",
+      "horas para pagar",
       "horas de separado",
       "horario de atención",
       "horario",
@@ -1016,7 +1017,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "En el menú, en Tus agentes, en Sofi, cada parte tiene su «Cambiar». En «Cómo habla» eliges su tono viendo un ejemplo de cada uno (cercana, amable y formal o directa), si trata de tú o de usted, los emojis y cómo se presenta. En «Qué ofrece» marcas lo que puede ofrecer para cerrar: envío gratis, un descuento, un regalo o una rebaja si lleva dos.",
           "En «Cuándo te deja un mensaje» eliges si te deja el mensaje marcado cuando la clienta está molesta o cuando el pedido pasa de un monto (Sofi nunca se calla: sigue contestando lo demás), quién aprueba los cambios dentro de tu política (una persona o Sofi) y qué hace fuera de tu horario de atención: sigue vendiendo o espera a una persona. El horario se cambia en Ajustes, en Datos de la tienda. Con «Pausar» deja de atender y tus chats esperan a una persona; en pausa, ese botón dice «Encender» y la vuelve a poner a atender. Guardar un cambio no la enciende ni la pausa. Si otra persona cambió a Sofi mientras tenías un «Cambiar» abierto, al guardar te lo dice: ciérralo y vuelve a abrirlo para ver lo nuevo.",
-          "Lo que no se elige: ofrece una sola vez, a cambio de pagar en 24 horas (o en las horas de separado de tu tienda, si son menos), nunca baja del mínimo de cada producto y con pago al recibir no hay oferta.",
+          "Lo que no se elige: ofrece una sola vez, a cambio de pagar en 24 horas (o en las horas para pagar de tu tienda, si son menos), nunca baja del mínimo de cada producto y con pago al recibir no hay oferta.",
         ],
         needs: "settings",
         screen: "sofi",
@@ -1100,7 +1101,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué hace gestorIA sola con los pedidos?",
         a: [
           "El día de la entrega, desde las 8 a. m., pasa a «Preparando» lo que sale ese día y, si va en tu reparto y no tiene repartidor, le pone al de siempre: el único que tienes o el que más llevó a esa zona. Si no encuentra a nadie, te lo deja en «Te toca».",
-          "Si un pedido por pagar no se paga antes de que venza lo separado (24 horas, salvo que la tienda elija otras), libera lo separado y lo anula sola, con su motivo; no lo hace si espera que alguien confirme su captura. Sofi le recuerda el link a la clienta una vez, 3 horas antes de que venza.",
+          "Si un pedido no se paga a tiempo (24 horas, salvo que la tienda elija otras), lo anula sola, con su motivo; no lo hace si espera que alguien confirme su captura. Sofi le recuerda el link a la clienta una vez, 3 horas antes de que venza.",
           "Si una captura espera 30 minutos sin que nadie la revise, se lo recuerda a quien confirma pagos con un aviso al celular y «Te toca» la destaca. Nunca la confirma ni anula el pedido sola.",
           "Todo queda en «El seguimiento» de la página del pedido, con quién lo hizo: gestorIA, Sofi, la pasarela o la persona. Los avisos a la clienta quedan escritos ahí y todavía no se envían.",
         ],
@@ -1109,11 +1110,12 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
       },
       {
         id: "separado",
-        q: "¿El producto queda separado mientras la clienta paga?",
+        q: "¿El producto queda separado mientras la clienta no paga?",
         a: [
-          "Sí: un pedido por pagar le separa lo que lleva las horas que eligió la tienda, 24 de entrada (o hasta que vence el precio acordado, si es antes). Mientras tanto no se le vende a otra clienta, ni desde Pedidos ni por Sofi, y el stock del Catálogo no cambia: baja recién al confirmar el pago.",
-          "Si vence sin pago, lo separado vuelve a venderse y el pedido se anula solo. Si su captura «No coincide», tiene al menos 24 horas más para mandar otra. Uno que se paga al recibir separa lo suyo desde que se anota hasta que sale, y su stock baja al salir.",
-          "Cambiar el pedido no alarga lo separado: sigue la hora de cuando se anotó. Y si la talla o el color nuevo no está libre, no se cambia: el pedido sigue como estaba.",
+          "No: nada se separa sin pagar. Un pedido por pagar es de quien lo paga primero, así que otra clienta puede llevárselo. Sofi y la página del pedido se lo dicen: lo asegura al pagarlo. Si ya se vendió, se lo avisan antes de cobrarle y el pago en línea no se abre.",
+          "Cuando manda su captura, ese producto ya no se le vende a nadie más mientras la revisas; si «No coincide», tiene al menos 24 horas más para mandar otra. El stock del Catálogo baja al confirmar el pago. Tiene las horas para pagar que eligió la tienda, 24 de entrada; si no paga, el pedido se anula solo.",
+          "Uno que se paga al recibir tampoco separa, salvo que ya haya pagado su adelanto: su stock baja al salir. Si otra clienta se lo llevó antes, sale en «Te toca» para que repongas, lo cambies o lo anules.",
+          "Cambiar el pedido no alarga el plazo para pagar: sigue la hora de cuando se anotó. Y si lo nuevo ya no hay, no se cambia: el pedido sigue como estaba.",
         ],
         needs: "sales.handle",
         screen: "pedidos",
@@ -2000,7 +2002,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "En «Nueva promoción», enciende «Relámpago»: eliges cuándo empieza y cuánto dura (o hasta cuándo), cuántas unidades se venden a ese precio (opcional) y el «Tiempo para pagar después de pedir»: 15 min, 30 min o 1 hora. Puede haber varias relámpago a la vez, cada una con sus productos.",
           "La vitrina muestra el contador, que marca gestorIA y no el celular de la clienta, la hora en que termina y, si hay tope, cuántas quedan a ese precio: es el tope de la oferta, no el stock de la tienda. Si se acaban las unidades o llega la hora, vuelve el precio de siempre.",
-          "El precio se gana al pedir: quien pidió a tiempo lo conserva durante su plazo para pagar, aunque la oferta ya haya terminado, y sus pares quedan separados. Si el pedido se anula o vence, sus pares vuelven a la oferta mientras siga corriendo.",
+          "El precio se gana al pedir: quien pidió a tiempo lo conserva durante su plazo para pagar, aunque la oferta ya haya terminado. No le separa el producto: es suyo al pagarlo. Si hay tope, lo pedido cuenta en él; si el pedido se anula o vence, vuelve a la oferta mientras siga corriendo.",
         ],
         needs: "settings",
         screen: "promociones",
@@ -2010,7 +2012,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo cambio, alargo o termino una promoción?",
         a: [
           "En Promociones, abre la promoción y toca «Cambiar»: puedes ajustar el nombre, el precio, hasta cuándo corre y los productos. Una que ya empezó no cambia su inicio. «Terminar ahora» la termina en este momento; una programada que todavía no empezó se quita.",
-          "Lo nuevo vale para los pedidos que lleguen. Los pedidos ya hechos conservan su precio hasta que vence lo separado, y lo que se vendió queda en la promoción con la que salió.",
+          "Lo nuevo vale para los pedidos que lleguen. Los pedidos ya hechos conservan su precio hasta que vence su plazo para pagar, y lo que se vendió queda en la promoción con la que salió.",
         ],
         needs: "settings",
         screen: "promociones",
@@ -2019,7 +2021,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "pago-tarde-relampago",
         q: "¿Qué hago si una clienta paga cuando su pedido de relámpago ya venció?",
         a: [
-          "El pedido se anuló al vencer lo separado y el pago llega después: va a «Te toca» como un pago de un pedido que venció. Nada se confirma ni se cobra solo.",
+          "El pedido se anuló al vencer su plazo para pagar y el pago llega después: va a «Te toca» como un pago de un pedido que venció. Nada se confirma ni se cobra solo.",
           "Ábrelo y decide: «Aceptarlo a ese precio» revive el pedido si todavía hay stock, y queda pagado a lo que ella pagó. «Devolver» confirma que el dinero llegó y lo deja para devolverle. gestorIA no le cobra la diferencia ni lo acepta sola.",
         ],
         needs: "payments.confirm",
@@ -2134,10 +2136,10 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
       },
       {
         id: "hold-hours",
-        q: "¿Cómo cambio las horas de separado de un pedido por pagar?",
+        q: "¿Cómo cambio las horas que tiene la clienta para pagar?",
         a: [
-          "En Datos de la tienda, en «Pedidos», toca «Cambiar» y escribe en «Horas de separado» un número de 1 a 72 y toca «Guardar». Vienen 24. Es el tiempo que un pedido por pagar guarda lo que lleva, igual si lo anotas tú o si lo arma Sofi; si no se paga, se anula solo.",
-          "Vale para los pedidos nuevos: los que ya tienes conservan su hora. Un precio negociado dura como mucho 24 horas; con más horas de separado, el pedido con ese precio separa hasta que el precio vence.",
+          "En Datos de la tienda, en «Pedidos», toca «Cambiar» y escribe en «Horas para pagar» un número de 1 a 72 y toca «Guardar». Vienen 24. Vale igual si anotas el pedido tú o si lo arma Sofi; si no se paga, se anula solo. No separa el producto: es de quien lo paga primero.",
+          "Vale para los pedidos nuevos: los que ya tienes conservan su hora. Un precio negociado dura como mucho 24 horas; con más horas para pagar, el pedido con ese precio se puede pagar hasta que el precio vence.",
         ],
         needs: "settings",
         screen: "datos",

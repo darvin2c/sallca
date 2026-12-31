@@ -421,7 +421,7 @@ export interface OrderDetail {
   /** «Se lo di a…»: cuándo y quién lo empacó. */
   packedAt: string | null
   packedByName: string | null
-  /** Hasta cuándo está separado lo que lleva; null si no separa. */
+  /** Hasta cuándo se puede pagar; null si no tiene plazo. */
   heldUntil: string | null
   channel: OrderChannel
   /** La ficha de la clienta (entrega 4); null en los pedidos de antes y en los de prueba. */

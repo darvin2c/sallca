@@ -145,10 +145,7 @@ let whileThinking: (() => Promise<unknown>) | null = null
 let toolChoice: string | undefined
 const model = {
   name: "gpt-6-luna",
-  async complete(input: {
-    messages: { role: string; content?: unknown }[]
-    toolChoice?: string
-  }) {
+  async complete(input: { messages: { role: string; content?: unknown }[]; toolChoice?: string }) {
     readByModel.push(input.messages)
     toolChoice = input.toolChoice
     const meanwhile = whileThinking

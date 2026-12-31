@@ -87,7 +87,12 @@ export async function soldOutIn(
   order: { id: string; storeId: string; state: string },
 ): Promise<string[]> {
   if (order.state !== "to_pay") return []
-  const rows = await tx.execute<{ variant_id: string; name: string; wanted: number; stock: number }>(sql`
+  const rows = await tx.execute<{
+    variant_id: string
+    name: string
+    wanted: number
+    stock: number
+  }>(sql`
     select l.variant_id, min(l.product_name || case when l.variant_name <> '' then ' ' || l.variant_name else '' end) as name,
       sum(l.quantity)::int as wanted, min(v.stock)::int as stock
     from sale_order o join sale_order_line l on l.order_id = o.id

@@ -16,8 +16,8 @@ import {
   NIUBIZ_TRANSACTION_TOKEN,
   niubizAmount,
 } from "./payment-niubiz.js"
-import { findOrder } from "./storefront-payment.js"
 import { mustBeAvailable } from "./stock-holds.js"
+import { findOrder } from "./storefront-payment.js"
 import { StoreError } from "./stores.js"
 
 /**

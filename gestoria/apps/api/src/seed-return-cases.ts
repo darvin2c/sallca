@@ -91,7 +91,7 @@ export async function seedDemoReturns(
     .limit(1)
   if (already) return
   // Lo que llevan estos pedidos entra antes al stock (una entrada por variante): así no choca con
-  // lo que otras partes de la semilla dejaron separado.
+  // lo que venden otras partes de la semilla.
   const stocked = new Set<string>()
   const variant = async (name: string, values: string) => {
     const rows = await tx

@@ -214,7 +214,7 @@ export function taskOf(item: CardToDo, money: (cents: number) => string, today: 
       }
     case "stock":
       return {
-        text: "Está pagado y no alcanza el stock de lo que lleva: registra la entrada en el Catálogo antes de que salga.",
+        text: "No alcanza el stock de lo que lleva: registra la entrada en el Catálogo, cámbialo o anúlalo antes de que salga.",
         button: "Ver el pedido",
         action: null,
       }

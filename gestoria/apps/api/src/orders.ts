@@ -61,7 +61,7 @@ import type { Person } from "./account.js"
 import { agentName, isAgent, SOFI_ACTOR, STOREFRONT_ACTOR } from "./agent.js"
 import { paymentOwnerOf } from "./attachments.js"
 import { balanceIn, balancesIn, overIfConfirmed, unpaidBalance } from "./balance.js"
-import { sellsWithoutStock, wholesaleOf } from "./catalog.js"
+import { SELLS_WITHOUT_STOCK, sellsWithoutStock, wholesaleOf } from "./catalog.js"
 import {
   addTripChargeIn,
   chargesOfIn,
@@ -167,7 +167,15 @@ import { openSecret } from "./secrets.js"
 import { campaignTitleIn } from "./sofi/assignment.js"
 import { orderCampaignIn } from "./sofi/campaigns-money.js"
 import { cancelSale, heldBy, recordReturn, recordSale, variantCostsIn } from "./stock.js"
-import { availableOf, HOLD_MS, heldIn, holdHoursIn, holdsSql, holdUntil, mustBeAvailable } from "./stock-holds.js"
+import {
+  availableOf,
+  HOLD_MS,
+  heldIn,
+  holdHoursIn,
+  holdsSql,
+  holdUntil,
+  mustBeAvailable,
+} from "./stock-holds.js"
 import { creditForOrderIn } from "./store-credit.js"
 import { orderTaxOf } from "./store-rules.js"
 import { existingOrderUrl, hasStoreLinkIn, storefrontOrderUrl } from "./storefront-payment.js"
@@ -230,15 +238,31 @@ export function stockShortSql(o: string) {
 }
 
 /**
- * Los pedidos con su pago confirmado (todo o una parte) que no pueden salir: no alcanzaba el stock
- * al pagar, o al cambiarlo (lo que tienen fuera no es lo de sus líneas). Los de prueba no cuentan.
+ * Si un pedido por entregar (`o`) no puede salir por falta de stock: el pagado que no tiene fuera lo de
+ * sus líneas (`stockShortSql`), y el que se paga al recibir cuyo producto ya se llevó otra clienta: no
+ * separa nada (ADR 0265) y su stock baja recién al salir.
  */
-export async function paidWithoutStockIn(tx: Db, storeId: string) {
+const lacksStockSql = (o: string) => {
+  const a = sql.raw(o)
+  return sql`(${stockShortSql(o)} and (${a}.payment_collection <> 'on_delivery' or exists (
+    select 1 from sale_order_line l join product_variant v on v.id = l.variant_id
+      join product p on p.id = v.product_id
+    where l.order_id = ${a}.id and (p.status is null or p.status not in (${sql.join(
+      SELLS_WITHOUT_STOCK.map((status) => sql`${status}`),
+      sql`, `,
+    )}))
+    group by l.variant_id having sum(l.quantity) > min(v.stock))))`
+}
+
+/**
+ * Los pedidos por entregar que no pueden salir: no alcanzaba el stock al pagar o al cambiarlo, u otra
+ * clienta se llevó lo de uno que se paga al recibir. Los de prueba no cuentan.
+ */
+export async function withoutStockIn(tx: Db, storeId: string) {
   const rows = await tx.execute<{ id: string; code: string; customer_name: string }>(sql`
     select o.id, o.code, o.customer_name from sale_order o
     where o.store_id = ${storeId} and o.state = 'to_ship' and o.test = false
-      and o.payment_collection <> 'on_delivery'
-      and ${stockShortSql("o")}
+      and ${lacksStockSql("o")}
     order by o.number`)
   return [...rows].map((o) => ({ orderId: o.id, number: o.code, customer: o.customer_name }))
 }
@@ -2533,15 +2557,13 @@ export async function orderDetailIn(
     ...courierPeople,
     ...accounts.map((row): [string, string] => [row.userId, row.name]),
   ])
-  // Pagado y por salir sin tener fuera lo de sus líneas: no alcanzaba el stock al pagar, o al
-  // cambiarlo.
+  // Por salir y sin stock para lo suyo.
   const stockPending =
     order.state === "to_ship" &&
-    order.paymentCollection !== "on_delivery" &&
     !order.test &&
     (
       await tx.execute<{ short: boolean }>(
-        sql`select ${stockShortSql("o")} as short from sale_order o where o.id = ${order.id}`,
+        sql`select ${lacksStockSql("o")} as short from sale_order o where o.id = ${order.id}`,
       )
     )[0]?.short === true
   // La primera foto de cada producto.

@@ -51,7 +51,7 @@ describe("lo que se manda al guardar Datos de la tienda", () => {
     expect(isChanged(saved, saved)).toBe(false)
   })
 
-  it("las horas de separado viajan como número, solo si cambian, y se revisan", () => {
+  it("las horas para pagar viajan como número, solo si cambian, y se revisan", () => {
     expect(payloadOf({ ...saved, holdHours: "48" }, saved)).toEqual({ holdHours: 48 })
     expect(problemsOf(saved).holdHours).toBeUndefined()
     for (const holdHours of ["", "0", "73", "1.5", "dos"])

@@ -313,22 +313,23 @@ export async function setAgentEnabled(
       subject: "Sofi",
       detail: { enabled: input.enabled },
     })
-    const back = input.enabled && (await attendsNow(tx, storeId))
-      ? await tx
-          .update(conversation)
-          .set({ handler: "sofi", waitingReason: null, updatedAt: new Date() })
-          .where(
-            and(
-              eq(conversation.storeId, storeId),
-              eq(conversation.handler, "person"),
-              eq(conversation.waitingReason, SOFI_OFF),
-              isNull(conversation.assignedUserId),
-              isNull(conversation.closedAt),
-              lastDay(),
-            ),
-          )
-          .returning({ id: conversation.id })
-      : []
+    const back =
+      input.enabled && (await attendsNow(tx, storeId))
+        ? await tx
+            .update(conversation)
+            .set({ handler: "sofi", waitingReason: null, updatedAt: new Date() })
+            .where(
+              and(
+                eq(conversation.storeId, storeId),
+                eq(conversation.handler, "person"),
+                eq(conversation.waitingReason, SOFI_OFF),
+                isNull(conversation.assignedUserId),
+                isNull(conversation.closedAt),
+                lastDay(),
+              ),
+            )
+            .returning({ id: conversation.id })
+        : []
     return { ...input, resumed: back.map((c) => c.id) }
   })
 }

@@ -480,7 +480,12 @@ describe("nada se separa sin pagar (ADR 0265)", () => {
       sql`select stock from product_variant where id = ${ids.t39}`,
     )) as { stock: number }[]
     expect(row?.stock).toBe(1)
-    await setOrder(other.json.order.id, { state: "cancelled" })
+    // Como si no hubiera pedido, para lo que sigue.
+    await setOrder(other.json.order.id, { state: "to_pay" })
+    const off = await call("rosa", "POST", `${base}/orders/${other.json.order.id}/cancel`, {
+      reason: "Se equivocó",
+    })
+    expect(off.status, JSON.stringify(off.json)).toBe(200)
   })
 
   it("el plazo para pagar de Sofi es como mucho de 24 horas, y no lo alarga ni empaca", async () => {
@@ -1434,7 +1439,8 @@ describe("el banco de Sofi repone lo ya pagado", () => {
     // Una captura más por confirmar, de dos.
     const paid = async (quantity: number) =>
       setOrder(
-        (await create({ customerName: "Rocío Vega", lines: [{ variantId: ids.t38, quantity }] })).id,
+        (await create({ customerName: "Rocío Vega", lines: [{ variantId: ids.t38, quantity }] }))
+          .id,
         { state: "to_confirm" },
       )
     await paid(2)

@@ -1,4 +1,3 @@
-import { mustBeAvailable, soldOutIn } from "./stock-holds.js"
 import { createHash, randomBytes } from "node:crypto"
 import {
   type Db,
@@ -41,6 +40,7 @@ import { returnPolicyIn } from "./return-cases.js"
 import { customerPolicy, customerWarranty } from "./return-policy.js"
 import { openSecret, sealSecret } from "./secrets.js"
 import { pickupPlace } from "./sofi/tools.js"
+import { mustBeAvailable, soldOutIn } from "./stock-holds.js"
 import { contactLinks } from "./store-rules.js"
 import { sizeOptionOf, storefrontPaymentsIn } from "./storefront.js"
 import { friendlySlot } from "./storefront-cart.js"

@@ -5,7 +5,7 @@ import { CustomerReturns } from "@gestoria/app/storefront/returns"
 import { ShopFrame, unitsText } from "@gestoria/app/storefront/shop"
 import { CalendarDays, Check, House, Package, ReceiptText, Store } from "lucide-react"
 import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from "react"
-import { publicZone, together } from "../lib/cart"
+import { publicZone, together, UNPAID_WORDS } from "../lib/cart"
 import { InvoiceSheet } from "./cart/CartSheets"
 import { ItemRow } from "./cart/OrderSteps"
 import { openWhatsApp } from "./useStorefront"
@@ -106,6 +106,8 @@ export interface PublicOrderSummary {
   paymentName?: string | null
   paymentCollection?: string
   heldUntil: string | null
+  /** Lo que otra persona pagó antes: este pedido ya no se puede pagar. */
+  soldOut?: string[]
   heldUntilText: string | null
   paid: boolean
   confirmedCents?: number
@@ -393,6 +395,7 @@ export function OrderPageView({
   const expired = Boolean(
     summary.heldUntil && summary.state === "to_pay" && Date.parse(summary.heldUntil) <= Date.now(),
   )
+  const soldOut = summary.soldOut?.length ? summary.soldOut.join(" y ") : null
   const dayText = formatDay(summary.delivery.on)
   const appointment = summary.kind === "service" ? (summary.appointment ?? null) : null
   const isAdvance = summary.payNowCents < summary.totalCents
@@ -425,11 +428,13 @@ export function OrderPageView({
             : summary.paid
               ? "Pagado"
               : "Confirmado"
-          : expired
-            ? appointment
-              ? "La reserva venció"
-              : "El separado venció"
-            : "Por pagar"
+          : soldOut
+            ? "Ya se vendió"
+            : expired
+              ? appointment
+                ? "La reserva venció"
+                : "Plazo vencido"
+              : "Por pagar"
 
   const pickup = summary.delivery.type === "OnSitePickup"
   const later = appointment
@@ -724,7 +729,7 @@ export function OrderPageView({
     !proofRejected &&
     !isConfirmedOrder &&
     summary.state === "to_pay"
-  const payable = !expired && (awaitingPayment || proofRejected)
+  const payable = !expired && !soldOut && (awaitingPayment || proofRejected)
   const manual = payable ? manualMethods[0] : null
   const online = payable && summary.canPayOnline
   const preferProof = manual && (proofRejected || !online || summary.paymentCollection === "proof")
@@ -822,8 +827,7 @@ export function OrderPageView({
                 <p>
                   {isAdvance ? `Adelanto de ${m(pendingCents || summary.payNowCents)}. ` : ""}
                   {summary.shop.name} lo está revisando.{" "}
-                  {appointment ? "Tu hora sigue reservada" : "Tu pedido sigue separado"} y aquí
-                  verás la respuesta.
+                  {appointment ? "Tu hora sigue reservada y aquí" : "Aquí"} verás la respuesta.
                 </p>
                 {showLessWarning ? (
                   <p className="sh-told warn" role="status">
@@ -835,58 +839,71 @@ export function OrderPageView({
               </>
             ),
           }
-        : proofRejected
+        : soldOut && !isConfirmedOrder
           ? {
-              turn: "No pudimos confirmar tu pago",
+              turn: "Ya se vendió",
               pick: (
                 <>
-                  <p>La tienda indicó que el pago no llegó a su cuenta.</p>
-                  {told}
-                  {actions()}
+                  <p>Otra persona pagó antes: {soldOut}. Este pedido ya no se puede pagar.</p>
+                  <a className="sh-main" href="/">
+                    Ver otras opciones
+                  </a>
                 </>
               ),
             }
-          : isConfirmedOrder
+          : proofRejected
             ? {
-                turn: `¡Gracias${summary.name ? `, ${summary.name}` : ""}!`,
+                turn: "No pudimos confirmar tu pago",
                 pick: (
                   <>
-                    <p>
-                      {summary.paid
-                        ? `Pagaste ${m(summary.totalCents)}${summary.paymentName ? ` con ${summary.paymentName}` : ""}.`
-                        : confirmedCents > 0
-                          ? `Adelanto de ${m(confirmedCents)} confirmado. ${later} pagas ${m(summary.dueCents)}.`
-                          : `${later} pagas ${m(summary.dueCents)}.`}
-                    </p>
-                    <p className="sh-plain">
-                      {appointment
-                        ? "Guarda esta página para ver tu cita."
-                        : "Guarda esta página para seguir tu pedido."}
-                    </p>
-                  </>
-                ),
-              }
-            : {
-                turn: expired
-                  ? appointment
-                    ? "La reserva venció"
-                    : "El separado venció"
-                  : summary.name
-                    ? `${summary.name}, revisa y paga`
-                    : "Revisa y paga",
-                pick: (
-                  <>
-                    {summary.heldUntilText && !expired ? (
-                      <p>
-                        {appointment ? "Te reservamos la hora hasta" : "Te lo separamos hasta"}{" "}
-                        {summary.heldUntilText}
-                      </p>
-                    ) : null}
+                    <p>La tienda indicó que el pago no llegó a su cuenta.</p>
                     {told}
                     {actions()}
                   </>
                 ),
               }
+            : isConfirmedOrder
+              ? {
+                  turn: `¡Gracias${summary.name ? `, ${summary.name}` : ""}!`,
+                  pick: (
+                    <>
+                      <p>
+                        {summary.paid
+                          ? `Pagaste ${m(summary.totalCents)}${summary.paymentName ? ` con ${summary.paymentName}` : ""}.`
+                          : confirmedCents > 0
+                            ? `Adelanto de ${m(confirmedCents)} confirmado. ${later} pagas ${m(summary.dueCents)}.`
+                            : `${later} pagas ${m(summary.dueCents)}.`}
+                      </p>
+                      <p className="sh-plain">
+                        {appointment
+                          ? "Guarda esta página para ver tu cita."
+                          : "Guarda esta página para seguir tu pedido."}
+                      </p>
+                    </>
+                  ),
+                }
+              : {
+                  turn: expired
+                    ? appointment
+                      ? "La reserva venció"
+                      : "Venció el plazo para pagar"
+                    : summary.name
+                      ? `${summary.name}, revisa y paga`
+                      : "Revisa y paga",
+                  pick: (
+                    <>
+                      {summary.heldUntilText && !expired ? (
+                        <p>
+                          {appointment ? "Te reservamos la hora hasta" : "Puedes pagarlo hasta"}{" "}
+                          {summary.heldUntilText}
+                        </p>
+                      ) : null}
+                      {appointment || expired ? null : <p className="sh-plain">{UNPAID_WORDS}</p>}
+                      {told}
+                      {actions()}
+                    </>
+                  ),
+                }
 
   return (
     <>

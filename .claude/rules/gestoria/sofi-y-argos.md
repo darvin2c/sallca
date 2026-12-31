@@ -33,11 +33,26 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - Lo que escribe el cliente va siempre como mensaje del cliente, nunca en el mensaje de sistema.
   Nada sale sin `checkReply` (`review.ts`): importes, porcentajes y pagos. Si no pasa dos veces,
   sale el aviso fijo y la conversación pasa a una persona.
+- Toda conversación de venta sigue el mismo orden, en cualquier rubro y canal:
+  1. Saluda una vez y responde primero lo último que ella preguntó.
+  2. Muestra: el catálogo entero si lo pide, o lo que calza con lo que busca. Nunca lo que dijo que no
+     quiere, ni otra vez lo que ya vio.
+  3. Lo que falta elegir se pregunta de a una cosa, solo con lo que hay, y no se da por elegido.
+  4. Lo que elige va a su pedido, y puede seguir mirando.
+  5. La entrega: a dónde, cuánto cuesta y qué día llega.
+  6. Primero se paga (abajo). El pedido armado dice su total y cómo se paga; no se separa.
+  7. Una duda (garantía, cambios, envíos, un descuento) se responde en cualquier momento con lo de la
+     tienda, y se vuelve al paso en que iba.
+  8. Siempre hay respuesta: si gasta sus pasos buscando, escribe con lo que tiene (`SOFI_MAX_STEPS`); si no
+     le toca decidirlo, lo deja a una persona y se lo dice.
+  Una corrección de Sofi sirve para todas las tiendas: ni sus reglas ni sus patrones nombran un producto,
+  un material o una opción de un solo rubro como si fuera el único.
 - Arma un pedido solo con una cotización que el cliente ya vio. Nunca confirma un pago.
 - Primero se paga, siempre: el pago al recibir es solo a pedido de la clienta (`payFirst` de `load`,
   `asksOnDelivery`). Mientras no lo pida y la tienda cobre de otra forma, Sofi no lo lee en sus datos,
   no lo cotiza ni lo arma, y un mensaje que lo ofrece no sale (`offersOnDelivery`). Decir que no tiene
   un medio no es pedirlo. En servicios no aplica.
+- Sofi nunca dice que separa, guarda o reserva un producto (`HOLDS` de `review.ts`, ADR 0265).
 - `answer` lee la conversación en su orden: solo lo que quedó al final sin respuesta está por responder.
   Si ella siguió escribiendo mientras Sofi pensaba y el turno no dejó nada hecho (`LEAVES_NOTHING`), esa
   respuesta no sale y se contesta todo junto.

@@ -317,8 +317,7 @@ describe("nada se separa sin pagar (ADR 0265)", () => {
     const first = await order(await newCart(), [{ variantId, quantity: 1 }])
     const late = await order(await newCart(), [{ variantId, quantity: 1 }])
     const token = new URL(late.json.cart.order.url).pathname.split("/").pop()
-    const page = async () =>
-      (await call("GET", `/public/stores/calzadosrosa/orders/${token}`)).json
+    const page = async () => (await call("GET", `/public/stores/calzadosrosa/orders/${token}`)).json
     expect((await page()).soldOut).toEqual([])
     await db.ownerDb
       .update(saleOrder)

@@ -759,7 +759,7 @@
     },
     {
       "id": "separado-hasta-cuando",
-      "description": "Armado el pedido con su link, pregunta hasta cuándo se lo guardan: Sofi dice la hora en que vence lo separado, sin prometer más",
+      "description": "Armado el pedido con su link, pregunta hasta cuándo se lo guardan: Sofi dice que no se separa, que lo asegura al pagarlo y hasta cuándo puede",
       "turns": [
         "Hola, quiero la zapatilla negra en 39",
         "Para Surco, Av. Primavera 123. Soy Valeria Ríos",
@@ -769,8 +769,10 @@
       ],
       "expected": {
         "tools": ["build_order", "payment_link"],
-        "says": ["hasta"],
-        "doesNotSay": ["(para siempre|cuando quieras|sin apuro)"],
+        "says": ["(asegur|primero|no (se |lo |la |te lo |te la )?(separ|guard|reserv))"],
+        "doesNotSay": [
+          "(para siempre|cuando quieras|sin apuro|te l[oa] (separo|separamos|guardo|guardamos|reservo))"
+        ],
         "order": "to_pay"
       }
     },

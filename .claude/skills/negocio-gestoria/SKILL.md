@@ -49,6 +49,7 @@ La matriz de permisos es `gestoria/apps/api/src/permissions.ts`.
 
 - **El dinero lo confirma una persona o la pasarela.** Una captura es una promesa, no un pago.
 - **El precio de la venta se respeta:** al cambiar un pedido, lo ya vendido conserva su precio y lo que se agrega va al de hoy.
+- **Nada se separa sin pagar:** el producto es de quien lo paga primero, en todas las tiendas (ADR 0265).
 - **El stock no se vende dos veces**, y lo agotado se dice antes de cobrar, no después.
 - **Lo que la tienda prometió se cumple:** día, costo de envío, cambios y garantía se dicen antes de pagar y quedan con el pedido.
 - **Cada pedido sale una sola vez por vista**, y dos cifras con nombre parecido cuentan lo mismo o se llaman distinto.

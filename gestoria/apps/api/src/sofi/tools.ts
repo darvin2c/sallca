@@ -2399,7 +2399,9 @@ async function showProducts(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.s
  */
 async function mixedChoicesIn(ctx: SofiToolContext, titles: string[]): Promise<string | null> {
   const inStock = await withAgent(ctx.appDb, SOFI_ACTOR, ctx.storeId, async (tx) =>
-    (await variantPrices(tx, ctx.storeId, ctx.today, undefined, undefined, { now: ctx.now })).filter(
+    (
+      await variantPrices(tx, ctx.storeId, ctx.today, undefined, undefined, { now: ctx.now })
+    ).filter(
       (v) =>
         v.optionValues.length > 1 &&
         !v.removedAt &&
@@ -2431,7 +2433,10 @@ async function offerChoices(ctx: SofiToolContext, args: z.infer<typeof SCHEMAS.o
     seen.add(key)
     return true
   })
-  const left = await mixedChoicesIn(ctx, options.map((o) => plain(o.title)))
+  const left = await mixedChoicesIn(
+    ctx,
+    options.map((o) => plain(o.title)),
+  )
   if (left) return { ok: false, problem: left }
   ctx.trace.whatsapp = {
     type: "choices",
