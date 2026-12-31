@@ -7,6 +7,7 @@
 import { randomBytes, randomUUID } from "node:crypto"
 import {
   conversation,
+  orderEvent,
   orderPayment,
   paymentAttempt,
   productVariant,
@@ -364,10 +365,25 @@ describe("nada se separa sin pagar (ADR 0265)", () => {
       reviewedBy: "u-rosa",
       reviewedAt: new Date(),
     })
+    // Pagado, pero no se sabe que su pago llegó tarde: no se le promete un cambio ni una devolución.
+    expect(await page()).toMatchObject({ paid: true, soldOut: [] })
+    const event = (action: "payment_confirmed" | "changed", at: number) =>
+      db.ownerDb.insert(orderEvent).values({
+        storeId,
+        orderId: late.orderId,
+        actorUserId: "u-rosa",
+        action,
+        detail: { stockPending: true },
+        createdAt: new Date(Date.now() + at),
+      })
+    await event("payment_confirmed", 0)
     expect(await page()).toMatchObject({
       paid: true,
       soldOut: [expect.stringContaining("Zapatilla de dos")],
     })
+    // La tienda ya lo cambió por otra que está por entrar: lo resolvió ella.
+    await event("changed", 1000)
+    expect((await page()).soldOut).toEqual([])
   })
 })
 

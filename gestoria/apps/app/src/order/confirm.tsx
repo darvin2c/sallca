@@ -403,7 +403,7 @@ function Confirm({
         order={order}
         payment={payment}
         after={after}
-        told={values.notify && after?.text !== null}
+        told={values.notify ? after && after.text !== null : false}
         checkId={checkId}
         onCorrect={onCorrect}
       />

@@ -41,7 +41,7 @@ import { returnPolicyIn } from "./return-cases.js"
 import { customerPolicy, customerWarranty } from "./return-policy.js"
 import { openSecret, sealSecret } from "./secrets.js"
 import { pickupPlace } from "./sofi/tools.js"
-import { missingIn, mustBeAvailable, soldOutIn } from "./stock-holds.js"
+import { mustBeAvailable, paidLateIn, soldOutIn } from "./stock-holds.js"
 import { contactLinks } from "./store-rules.js"
 import { sizeOptionOf, storefrontPaymentsIn } from "./storefront.js"
 import { friendlySlot } from "./storefront-cart.js"
@@ -335,7 +335,7 @@ export async function publicOrder(db: Db, link: string, token: string) {
     // También en uno ya pagado que no alcanzó: no se le dice que va en camino.
     const soldOut =
       order.state === "to_ship" && balance.paid
-        ? await missingIn(tx, order.id)
+        ? await paidLateIn(tx, order.id)
         : await soldOutIn(tx, order)
     return {
       shop: {

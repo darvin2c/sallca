@@ -141,13 +141,23 @@ describe("Ver y confirmar un pago de algo que ya no queda", () => {
   })
 
   it("solo dice que se le pregunta si el aviso sale, y no que el pedido sigue solo", async () => {
-    preview.data = { text: "Recibimos tu pago…", rest: null, paid: true, pendingCents: 0 }
-    show({
+    const paid = {
       ...order,
       state: "to_confirm",
       flashExpired: false,
       soldOut: ["Mocasín negro 39"],
-    } as OrderDetail)
+    } as OrderDetail
+    // Mientras no se sabe si hay aviso, no se dice ni una cosa ni la otra.
+    show(paid)
+    expect(screen.queryByText(/se le pregunta|escríbele tú/)).toBeNull()
+    cleanup()
+    // El servidor no le avisa (un pago doble): se dice.
+    preview.data = { text: null, rest: null, paid: true, pendingCents: 0 }
+    show(paid)
+    expect(screen.getByText(/A Lucía no le llega aviso: escríbele tú/)).toBeTruthy()
+    cleanup()
+    preview.data = { text: "Recibimos tu pago…", rest: null, paid: true, pendingCents: 0 }
+    show(paid)
     expect(screen.getByText(/a Lucía se le pregunta/)).toBeTruthy()
     expect(screen.queryByText(/sigue solo/)).toBeNull()
     await userEvent.click(screen.getByRole("checkbox", { name: "Que Sofi le avise" }))

@@ -181,6 +181,21 @@ export async function soldOutIn(tx: Db, order: { id: string; state: string }): P
   return order.state === "to_pay" ? missingIn(tx, order.id) : []
 }
 
+/**
+ * Lo que no alcanzó de un pedido cuyo pago llegó tarde: a la clienta se le dijo que se lo cambian o se le
+ * devuelve. Vacío si después la tienda lo cambió por algo que está por entrar: eso ya lo resolvió.
+ */
+export async function paidLateIn(tx: Db, orderId: string): Promise<string[]> {
+  const [late] = await tx.execute(sql`
+    select 1 from sale_order o join order_event e on e.order_id = o.id
+    where o.id = ${orderId} and o.state = 'to_ship' and e.action in ('payment_confirmed', 'payment_link')
+      and e.detail->>'stockPending' = 'true'
+      and not exists (select 1 from order_event c where c.order_id = o.id and c.action = 'changed'
+        and c.created_at > e.created_at)
+    limit 1`)
+  return late ? missingIn(tx, orderId) : []
+}
+
 /** Frena un cobro de algo que ya se vendió: nadie paga lo que no hay. */
 export async function mustBeAvailable(tx: Db, order: Parameters<typeof soldOutIn>[1]) {
   const gone = await soldOutIn(tx, order)
