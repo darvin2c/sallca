@@ -710,12 +710,15 @@ export function AddressChange({
 function ShipAddress({
   delivery,
   own,
+  onlyFleet,
   location,
   state,
   set,
 }: {
   delivery: DeliveryMethod | undefined
   own: boolean
+  /** El reparto propio, si hay uno solo. */
+  onlyFleet?: string
   location?: string
   state: ShipState
   set: (change: Partial<ShipState>) => void
@@ -735,7 +738,8 @@ function ShipAddress({
   // Lo que mandó por el chat es lo de este pedido: se ve aquí, con su zona, antes de guardarlo.
   const now = useRef(state)
   now.current = state
-  const deliveryId = delivery?.id ?? ""
+  // Mandó su ubicación para que se lo lleven: con un solo reparto propio, ya sale elegido.
+  const deliveryId = delivery?.id ?? onlyFleet ?? ""
   // biome-ignore lint/correctness/useExhaustiveDependencies: `set` cambia en cada dibujo; se pide una vez por ubicación
   useEffect(() => {
     if (!location || !own || now.current.located) return
@@ -745,7 +749,7 @@ function ShipAddress({
       ({ place }) => {
         if (!alive || !place || now.current.address !== before) return
         const written = landed(place, "gps", { text: "", pin: null })
-        set({ ...placed(written, now.current, deliveryId), located: true })
+        set({ ...placed(written, now.current, deliveryId), deliveryId, located: true })
       },
       // Sin respuesta, la pone el servidor al guardar.
       () => undefined,
@@ -829,6 +833,7 @@ export function ShipFields({
         No tienes formas de entrega encendidas. Agrégalas en Ajustes › Formas de entrega.
       </p>
     )
+  const fleets = deliveries.filter((d) => d.type === "DeliveryModeOwnFleet")
   const discount = delivery && (delivery.cost === "fixed" || delivery.cost === "by_zone")
   return (
     <>
@@ -878,6 +883,7 @@ export function ShipFields({
         <ShipAddress
           delivery={delivery}
           own={(delivery ? [delivery] : deliveries).some((d) => d.type === "DeliveryModeOwnFleet")}
+          onlyFleet={fleets.length === 1 ? fleets[0]!.id : undefined}
           location={location}
           state={state}
           set={set}

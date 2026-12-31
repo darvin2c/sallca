@@ -361,7 +361,14 @@ export function AddressCombo({
         onFocus: address.reopen,
         onBlur: address.close,
         onKeyDown: (e) => {
-          if (!shown) return
+          if (!shown) {
+            // Con la lista cerrada, la flecha la vuelve a abrir, como en el distrito.
+            if (e.key === "ArrowDown") {
+              e.preventDefault()
+              address.reopen()
+            }
+            return
+          }
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault()
             const step = e.key === "ArrowDown" ? 1 : -1

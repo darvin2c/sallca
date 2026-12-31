@@ -5,7 +5,7 @@ import { ChevronDown, ExternalLink, Map as MapIcon, MapPin, MapPinned } from "lu
 import { useId, useMemo, useState } from "react"
 import { AddressInput, storePlaces } from "../address/app-field"
 import { useAddress } from "../address/field"
-import type { Written } from "../address/pin"
+import type { Pin, Written } from "../address/pin"
 import { onDeliverySummaryLine } from "../lib/payment-methods"
 import { money } from "../lib/store"
 import { type DeliverySetup, type LngLat, leadText, zoneOfDistrict } from "../lib/zones"
@@ -19,6 +19,14 @@ import {
   useShapes,
 } from "./data"
 import { DistrictPicker, km1, Swatch } from "./pieces"
+
+/** Qué se encontró: el precio de una calle larga o de un distrito no es todavía el de su puerta. */
+function foundText(pin: Pin | null, [lng, lat]: LngLat) {
+  const same = pin?.point[0] === lng && pin.point[1] === lat
+  if (same && pin.from === "street") return "Encontramos la calle"
+  if (same && pin.from === "area") return "Solo encontramos el distrito"
+  return "El punto"
+}
 
 /**
  * «Probar una dirección» (lienzo «Entregas con un mapa real», tablero 9, y ADR 0266): se escribe la
@@ -157,7 +165,7 @@ export function TryAddress({
             <Swatch index={zone ? zone.index : null} className="mt-1" />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-xs text-muted-foreground">
-                {result.opened ? "Link corto abierto" : "El punto"}
+                {result.opened ? "Link corto abierto" : foundText(written.pin, result.point)}
                 {result.km != null ? ` · a ${km1(result.km)} de tu tienda` : ""}
               </span>
               <span className="text-base font-semibold">
