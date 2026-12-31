@@ -9,7 +9,7 @@ import {
   saleOrder,
   stockRequest,
 } from "@gestoria/db"
-import { and, asc, count, eq, isNull, ne, sql } from "drizzle-orm"
+import { and, asc, count, eq, inArray, isNull, ne, sql } from "drizzle-orm"
 import type { Person } from "./account.js"
 import { type ArgosToDo, argosToDoIn } from "./argos-view.js"
 import { cashToReceiveIn } from "./cash.js"
@@ -20,7 +20,7 @@ import { dueOn } from "./dispatch.js"
 import { invoicesDueIn } from "./invoices.js"
 import { setupIn } from "./onboarding.js"
 import { backSql, missedSql, preparedKeySql, stepSql } from "./order-steps.js"
-import { EXPIRED_REASON, paidWithoutStockIn, slotOf } from "./orders.js"
+import { EXPIRED_REASONS, paidWithoutStockIn, slotOf } from "./orders.js"
 import { can, type StoreSeat } from "./permissions.js"
 import { type QuestionLine, questionLinesIn } from "./questions.js"
 import { type ReturnToDo, returnToDoIn } from "./return-cases.js"
@@ -402,7 +402,7 @@ async function paymentsToConfirm(tx: Db, storeId: string, orderId?: string): Pro
       courier: sql<string | null>`(select e.detail->>'atDoor' from order_event e
         where e.order_id = ${saleOrder.id} and e.action = 'proof'
           and e.detail->>'paymentId' = ${orderPayment.id}::text limit 1)`,
-      expired: sql<boolean>`(${saleOrder.state} = 'cancelled' and ${saleOrder.cancelReason} = ${EXPIRED_REASON} and exists (
+      expired: sql<boolean>`(${saleOrder.state} = 'cancelled' and ${inArray(saleOrder.cancelReason, EXPIRED_REASONS)} and exists (
         select 1 from sale_order_line l join promotion p on p.id = l.promotion_id
         where l.order_id = ${saleOrder.id} and p.flash))`,
     })

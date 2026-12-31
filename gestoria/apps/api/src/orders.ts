@@ -167,7 +167,7 @@ import { openSecret } from "./secrets.js"
 import { campaignTitleIn } from "./sofi/assignment.js"
 import { orderCampaignIn } from "./sofi/campaigns-money.js"
 import { cancelSale, heldBy, recordReturn, recordSale, variantCostsIn } from "./stock.js"
-import { availableOf, HOLD_MS, heldIn, holdHoursIn, holdsSql, holdUntil } from "./stock-holds.js"
+import { availableOf, HOLD_MS, heldIn, holdHoursIn, holdsSql, holdUntil, mustBeAvailable } from "./stock-holds.js"
 import { creditForOrderIn } from "./store-credit.js"
 import { orderTaxOf } from "./store-rules.js"
 import { existingOrderUrl, hasStoreLinkIn, storefrontOrderUrl } from "./storefront-payment.js"
@@ -596,7 +596,7 @@ interface Priced {
       productName: string
       variantName: string
       sku: string
-      /** Lo que se puede vender ahora: el stock menos lo separado (también por este pedido). */
+      /** Lo que se puede vender ahora: el stock menos lo que ya se pagó (también en este pedido). */
       stock: number
       sellsWithoutStock: boolean
     }
@@ -618,7 +618,7 @@ interface Priced {
 
 /**
  * Cuántas unidades de cada relámpago con tope ya se pidieron (D12, D14): las de pedidos vivos y
- * no de prueba. Uno por pagar solo cuenta mientras lo separado vale; al vencer o anularse, sus
+ * no de prueba. Uno por pagar solo cuenta mientras dura su plazo para pagar; al vencer o anularse, sus
  * pares vuelven a la oferta. La misma cuenta para la vitrina, el pedido y la lista de promociones.
  */
 export async function promotionUnitsUsed(
@@ -656,8 +656,8 @@ export async function promotionUnitsUsed(
  * Con `ids`, solo esas (también las quitadas, para decir que ya no se venden); sin ellos, las que
  * se venden.
  *
- * `stock` es lo que se puede vender: el del kardex menos lo separado por los pedidos por pagar
- * (`stock-holds.ts`); `onHand` es el del kardex y `held`, lo separado.
+ * `stock` es lo que se puede vender: el del kardex menos lo ya pagado que falta confirmar
+ * (`stock-holds.ts`); `onHand` es el del kardex y `held`, lo ya pagado.
  */
 export async function variantPrices(
   tx: Db,
@@ -761,7 +761,7 @@ export async function variantPrices(
     (p) => p.productId,
   )
   const tiersBy = Map.groupBy(tiers, (t) => t.productId)
-  const held = await heldIn(tx, storeId, options.now ?? new Date(), { variantIds: ids })
+  const held = await heldIn(tx, storeId, { variantIds: ids })
   return rows.map((row) => {
     // La mejor promoción de hoy para esta variante: la de todo el producto, la de su color o la de
     // su talla. Nunca se suman.
@@ -789,7 +789,7 @@ export async function variantPrices(
       stock: availableOf(row.stock, held.get(row.id) ?? 0),
       /**
        * Por encargo, con cupo o en preventa se vende sin stock: el pedido espera a que entre. Un
-       * servicio no tiene stock: nunca está agotado ni separa nada.
+       * servicio no tiene stock: nunca está agotado.
        */
       sellsWithoutStock: row.kind === "service" || sellsWithoutStock(row.status),
       variantName: row.optionValues.join(" · ") || "Única",
@@ -1020,8 +1020,8 @@ async function priceOrder(
       fields[`lines.${i}.quantity`] =
         row.held > 0
           ? row.stock === 0
-            ? "Está separado para otro pedido por pagar"
-            : `Quedan ${row.stock} libres: lo demás está separado para otro pedido por pagar`
+            ? "Se acaba de vender: falta confirmar ese pago"
+            : `Quedan ${row.stock}: lo demás se acaba de vender y falta confirmar el pago`
           : row.stock === 0
             ? "Está agotado"
             : `Quedan ${row.stock}: registra una entrada si hay más`
@@ -1365,10 +1365,10 @@ export async function notifyCustomer(
     opened?: boolean
     /** El link es por menos que el total (lo que adelanta si se paga al recibir): cuánto. */
     linkCents?: number | null
-    /** El recordatorio: el nombre de la clienta y hasta cuándo está separado, en palabras. */
+    /** El recordatorio: el nombre de la clienta y hasta cuándo lo puede pagar, en palabras. */
     name?: string
     until?: string
-    /** El resto sin link: por qué medio lo paga. */
+    /** Sin link: por qué medio lo paga (en el resumen, con sus datos). */
     method?: string
     /** Lo que Sofi escribe sola lleva su clave: una vez por pedido (`logOnce`). */
     autoKey?: string
@@ -1423,7 +1423,12 @@ export function noticeText(
   // Una venta de servicio es una cita: nunca «pedido», ni «entrega», ni «cuando salga».
   const service = order.kind === "service"
   const text: Record<Notice, string> = {
-    summary: `Tu pedido ${n} quedó anotado. Total: ${total}.`,
+    // Primero se paga: por pagar, el mismo aviso dice a dónde y hasta cuándo.
+    summary: `Tu pedido ${n} quedó anotado. Total: ${total}.${
+      extra.method
+        ? ` Para asegurarlo, págalo por ${extra.method}. Envíanos la captura por aquí: hasta que lo pagues, otra persona puede llevárselo.`
+        : ""
+    }`,
     link: advance
       ? `Puedes adelantar ${formatMoney(advance, currency)} de tu pedido ${n} aquí: ${extra.url ?? ""}${rest}`
       : `Puedes pagar tu pedido ${n} (${total}) aquí: ${extra.url ?? ""}`,
@@ -1453,8 +1458,8 @@ export function noticeText(
     not_delivered: extra.text ?? "",
     before_delivery: extra.text ?? "",
     reminder: advance
-      ? `Hola${extra.name ? ` ${extra.name}` : ""}, tu pedido ${n} sigue separado hasta ${(extra.until ?? "hoy").replace(/\.$/, "")}. Adelantas ${formatMoney(advance, currency)} aquí: ${extra.url ?? ""}${rest}`
-      : `Hola${extra.name ? ` ${extra.name}` : ""}, tu pedido ${n} (${total}) sigue separado hasta ${(extra.until ?? "hoy").replace(/\.$/, "")}. Lo pagas aquí: ${extra.url ?? ""}`,
+      ? `Hola${extra.name ? ` ${extra.name}` : ""}, tu pedido ${n} se puede pagar hasta ${(extra.until ?? "hoy").replace(/\.$/, "")}. Para asegurarlo, adelantas ${formatMoney(advance, currency)} aquí: ${extra.url ?? ""}${rest}`
+      : `Hola${extra.name ? ` ${extra.name}` : ""}, tu pedido ${n} (${total}) se puede pagar hasta ${(extra.until ?? "hoy").replace(/\.$/, "")}. Lo aseguras pagándolo aquí: ${extra.url ?? ""}`,
     rest: extra.url
       ? `Recibimos ${formatMoney(extra.paidCents ?? 0, currency)} de tu pedido ${n}. Te falta pagar ${formatMoney(extra.dueCents ?? 0, currency)}: lo pagas aquí: ${extra.url}`
       : `Recibimos ${formatMoney(extra.paidCents ?? 0, currency)} de tu pedido ${n}. Te falta pagar ${formatMoney(extra.dueCents ?? 0, currency)}: puedes pagarlo por ${extra.method ?? "el mismo medio"} y enviarnos la captura.`,
@@ -1537,8 +1542,8 @@ export async function createOrderIn(
   } = {},
 ) {
   const { currency } = await storeRow(tx, storeId)
-  // Dos pedidos a la vez esperan su turno desde aquí: lo que queda libre (el stock menos lo
-  // separado) se cuenta y se separa sin que otro se meta entre medio. Uno de prueba no separa.
+  // Dos pedidos a la vez esperan su turno desde aquí: cada uno cuenta lo que queda sin que otro se
+  // meta entre medio.
   // «En la tienda» es lo cobrado y entregado en la caja (`sellAtCounter`): ningún otro camino lo
   // marca así, porque Despachos no lo cuenta y se deshace el mismo día.
   if ((input.channel === "counter") !== Boolean(options.counter))
@@ -1625,9 +1630,8 @@ export async function createOrderIn(
     (paidByCredit && !agentName(actorUserId))
       ? "to_ship"
       : "to_pay"
-  // Por pagar, separa lo suyo las horas de la tienda (o lo que vale su precio negociado, si vence
-  // antes): no se le vende a otra clienta mientras tanto (también lo que Sofi armó pagado con su
-  // saldo a favor, hasta que gestorIA lo pasa). Uno de prueba no separa stock real.
+  // Su plazo para pagar: las horas de la tienda, o lo que vale su precio negociado si vence antes. No
+  // separa nada (ADR 0265): mientras no lo pague, otra clienta puede comprarlo.
   const flashMinutes = q.lines.flatMap((line) => (line.payMinutes ? [line.payMinutes] : []))
   const holdHours = state === "to_pay" && !options.test ? await holdHoursIn(tx, storeId) : 0
   if (input.slot) await checkSlotIn(tx, storeId, input.slot, null)
@@ -1756,7 +1760,17 @@ export async function createOrderIn(
   // Pagado con su saldo a favor: lo que lleva sale ya del stock, como al confirmar un pago.
   const stockPending =
     paidByCredit && state === "to_ship" ? !(await trySale(tx, order!, actorUserId)) : false
-  if (!options.counter) await notifyCustomer(tx, order!, actorUserId, currency, "summary")
+  if (!options.counter)
+    await notifyCustomer(tx, order!, actorUserId, currency, "summary", {
+      // Con link, el link va en su propio mensaje; Sofi ya da los datos en el suyo.
+      ...(state === "to_pay" && payment.collection === "proof" && actorUserId !== SOFI_ACTOR
+        ? {
+            method: [payment.name, payment.details.trim().replace(/\.$/, "")]
+              .filter(Boolean)
+              .join(": "),
+          }
+        : {}),
+    })
   return {
     id: order!.id,
     number: order!.code,
@@ -1769,7 +1783,7 @@ export async function createOrderIn(
     creditCents,
     stockPending,
     priceExpiresAt: order!.priceExpiresAt,
-    /** Hasta cuándo queda separado lo que lleva; null si no separa. */
+    /** Hasta cuándo lo puede pagar; null si no tiene plazo. */
     heldUntil: order!.heldUntil,
     /** Lo que la política pide adelantar con el link antes de que salga (0: nada). */
     advanceCents,
@@ -2338,8 +2352,13 @@ export async function returnableIn(
     .filter((line) => line.quantity > 0)
 }
 
-/** Lo que dice un pedido que gestorIA anuló porque lo separado venció (`automations.ts`). */
-export const EXPIRED_REASON = "Venció lo separado sin pago: se liberó lo que llevaba"
+/** Lo que dice un pedido que gestorIA anuló porque venció su plazo para pagar (`automations.ts`). */
+export const EXPIRED_REASON = "Venció el plazo para pagarlo"
+/** Con el motivo que quedó escrito en los anulados de antes (cuando un pedido separaba stock). */
+export const EXPIRED_REASONS = [
+  EXPIRED_REASON,
+  "Venció lo separado sin pago: se liberó lo que llevaba",
+]
 
 /**
  * El pedido venció en una relámpago y gestorIA lo anuló (D15): un pago que llegue se acepta a ese
@@ -2351,7 +2370,7 @@ export async function flashExpiredIn(
 ): Promise<boolean> {
   return (
     order.state === "cancelled" &&
-    order.cancelReason === EXPIRED_REASON &&
+    EXPIRED_REASONS.includes(order.cancelReason ?? "") &&
     (await flashLinesIn(tx, order.id))
   )
 }
@@ -2714,7 +2733,7 @@ export async function orderDetailIn(
      */
     cardInDoubt: cardInDoubt ?? null,
     /**
-     * Anulado porque venció lo separado de una relámpago: si llega un pago, una persona decide
+     * Anulado porque venció el plazo de una relámpago: si llega un pago, una persona decide
      * (aceptarlo a ese precio o devolver, D15).
      */
     flashExpired,
@@ -3148,10 +3167,10 @@ export async function trySale(tx: Db, order: OrderRow, actor: string): Promise<b
   }
 }
 
-/** Si el pedido separa ahora lo que lleva (la misma regla de `stock-holds.ts`). */
-async function holdsNowIn(tx: Db, order: Pick<OrderRow, "id">, now: Date): Promise<boolean> {
+/** Si lo que lleva ya está pagado y falta bajarlo del stock (la misma regla de `stock-holds.ts`). */
+async function holdsNowIn(tx: Db, order: Pick<OrderRow, "id">): Promise<boolean> {
   const [row] = await tx.execute<{ holds: boolean }>(
-    sql`select ${holdsSql("o", now)} as holds from sale_order o where o.id = ${order.id}`,
+    sql`select ${holdsSql("o")} as holds from sale_order o where o.id = ${order.id}`,
   )
   return Boolean(row?.holds)
 }
@@ -3545,7 +3564,7 @@ export async function reviewPaymentIn(
       .from(orderPayment)
       .where(and(eq(orderPayment.orderId, orderId), eq(orderPayment.status, "to_confirm")))
     // Vuelve a esperar su pago: si separaba, le da 24 horas más para mandar la captura otra vez
-    // (lo separado pudo vencer mientras esperaba a una persona).
+    // (el plazo pudo vencer mientras esperaba a una persona).
     if (order.state === "to_confirm" && (pending?.n ?? 0) === 0)
       await setState(
         tx,
@@ -4573,26 +4592,36 @@ export async function changeOrderIn(
     }
   })
   if (changes.length === 0) throw new NoChange(totalCents, priceLines)
-  // Lo separado no se alarga al cambiar (lienzo de pasarelas, decisión 26): el reloj sigue el de
-  // cuando se anotó, aunque el precio acordado se renueve. Y lo nuevo tiene que estar libre: si no
-  // hay la talla o el color nuevo (lo separado por otros pedidos no cuenta como libre), no se cambia.
-  const holding = !order.test && (await holdsNowIn(tx, order, now))
-  if (holding) {
+  // El plazo para pagar no se alarga al cambiar (lienzo de pasarelas, decisión 26): sigue el de cuando
+  // se anotó, aunque el precio acordado se renueve. Y lo que se agrega tiene que haber: si no queda la
+  // talla o el color nuevo, no se cambia. Lo que ya llevaba no se vuelve a revisar aquí.
+  const holding = !order.test && (await holdsNowIn(tx, order))
+  const unpaid =
+    !order.test &&
+    order.kind === "product" &&
+    order.exchangeOfId === null &&
+    ((order.state === "to_pay" && order.heldUntil !== null) ||
+      (order.state === "to_ship" &&
+        order.paymentCollection === "on_delivery" &&
+        (await heldBy(tx, storeId, stockReference(order))).size === 0))
+  if (holding || unpaid) {
     const mine = new Map<string, number>()
     for (const line of before)
       mine.set(line.variantId, (mine.get(line.variantId) ?? 0) + line.quantity)
     for (const line of input.lines) {
       const v = variants.get(line.variantId)!
       if (v.sellsWithoutStock) continue
-      const free = v.stock + (mine.get(line.variantId) ?? 0)
+      const had = mine.get(line.variantId) ?? 0
+      if (!holding && line.quantity <= had) continue
+      const free = v.stock + (holding ? had : 0)
       if (line.quantity > free)
         throw new StoreError(
           409,
           "NOT_ENOUGH_STOCK",
           free === 0
             ? `No hay ${v.productName} ${v.variantName}: el pedido sigue como estaba.`
-            : `De ${v.productName} ${v.variantName} quedan ${free} libres: el pedido sigue como estaba.`,
-          { [`lines.${input.lines.indexOf(line)}.quantity`]: `Quedan ${free} libres` },
+            : `De ${v.productName} ${v.variantName} quedan ${free}: el pedido sigue como estaba.`,
+          { [`lines.${input.lines.indexOf(line)}.quantity`]: `Quedan ${free}` },
         )
     }
   }
@@ -4603,8 +4632,8 @@ export async function changeOrderIn(
       ? onDelivery.advanceCents
       : order.advanceCents
   const noAdvance = order.advanceCents > 0 && advanceCents === 0
-  // El link vigente era por el total (o el adelanto) de antes: ya no vale y se crea otro. Lo separado
-  // no cambia, y el link sigue venciendo con él.
+  // El link vigente era por el total (o el adelanto) de antes: ya no vale y se crea otro. El plazo
+  // para pagar no cambia, y el link sigue venciendo con él.
   const linkGone =
     order.linkUrl !== null &&
     (totalCents !== order.totalCents || advanceCents !== order.advanceCents)
@@ -5519,7 +5548,7 @@ export async function cancelOrderIn(
   actorUserId: string,
   orderId: string,
   reason: string,
-  /** `auto`: lo anula gestorIA sola (lo separado venció sin pago), y su historia lo dice. */
+  /** `auto`: lo anula gestorIA sola (venció su plazo para pagar), y su historia lo dice. */
   options: {
     mayCancelPaid: boolean
     notify?: boolean
@@ -5573,7 +5602,7 @@ export async function cancelOrderIn(
     ...(plan.keptCents > 0 ? { keptCents: plan.keptCents } : {}),
   })
   // La venta de un servicio lleva su cita: al anularla, la hora queda libre (cualquier camino que
-  // anule, también lo automático de lo separado que venció).
+  // anule, también lo automático de un plazo que venció).
   if (order.kind === "service")
     await tx
       .update(appointment)
@@ -5767,8 +5796,9 @@ export async function createPaymentLinkWith(
       throw new StoreError(
         409,
         "HOLD_EXPIRED",
-        "Lo separado ya venció sin pago: gestorIA anula el pedido sola. Si la clienta lo sigue queriendo, anota otro.",
+        "Ya venció el plazo para pagarlo: gestorIA anula el pedido sola. Si la clienta lo sigue queriendo, anota otro.",
       )
+    await mustBeAvailable(tx, order)
     const link = await linkStateIn(tx, storeId)
     if (!link || !deps.secretsKey)
       throw new StoreError(
@@ -5824,7 +5854,7 @@ export async function createPaymentLinkWith(
   })
   if ("url" in prepared) return { url: prepared.url }
   const { order, connection, name, currency, amountCents, sealed, token } = prepared
-  // El link vence con lo separado (y con el precio negociado, que vence a la misma hora o antes).
+  // El link vence con el plazo para pagar (y con el precio negociado, que vence a la misma hora o antes).
   const expiresAt = order.heldUntil ?? order.priceExpiresAt
   // Al recibir con adelanto (tablero 12): el link es por lo que se adelanta; el resto, en la puerta.
   const link = await withLinkToken(deps, storeId, sealed, () =>

@@ -54,6 +54,7 @@ import {
 import { openAgentExchangesIn } from "./return-cases.js"
 import { openSecret } from "./secrets.js"
 import { remindAppointmentsIn } from "./sofi/reminders.js"
+import { soldOutIn } from "./stock-holds.js"
 import { dayIn, momentWords, storeClockIn, zoneOr } from "./time.js"
 
 /**
@@ -370,6 +371,8 @@ export async function remindLinksIn(
       if (order.state !== "to_pay" || !order.linkUrl || !order.linkRef || !order.linkExpiresAt)
         return false
       if (order.linkExpiresAt <= now) return false
+      // Si otra lo pagó antes, no se le pide que pague.
+      if ((await soldOutIn(tx, order)).length > 0) return false
       const { currency } = await storeRow(tx, storeId)
       const sent = await notifyCustomer(tx, order, SOFI_ACTOR, currency, "reminder", {
         url: order.linkUrl,

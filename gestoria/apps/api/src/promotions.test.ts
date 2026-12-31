@@ -1456,9 +1456,9 @@ describe("una variante en dos líneas del pedido: lo anotado y lo añadido a otr
     })
     // 50 + 80 + envío, no 2 × 80.
     expect(await totalOf(order.id)).toBe(5000 + 8000 + 1000)
-    // Lo separado cuenta las dos líneas; las unidades de la relámpago siguen en 1.
-    const held = await heldIn(db.ownerDb, storeId, new Date(), { variantIds: [p.variantId] })
-    expect(held.get(p.variantId)).toBe(2)
+    // Sin pagar no separa nada (ADR 0265); las unidades de la relámpago siguen en 1.
+    const held = await heldIn(db.ownerDb, storeId, { variantIds: [p.variantId] })
+    expect(held.get(p.variantId)).toBeUndefined()
     expect(await unitsUsed(flash.id)).toBe(1)
   })
 

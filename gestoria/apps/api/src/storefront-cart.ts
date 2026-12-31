@@ -40,7 +40,7 @@ import {
 } from "./orders.js"
 import { autoUnit, autoUnitCents, freeByPolicy } from "./pricing.js"
 import { agencyOf, documentOf, pickupLine } from "./sofi/tools.js"
-import { holdHoursIn } from "./stock-holds.js"
+import { holdHoursIn, soldOutIn } from "./stock-holds.js"
 import { FEW, flashEndsText, storefrontPaymentsIn } from "./storefront.js"
 import { sessionChat } from "./storefront-chat.js"
 import { StoreError } from "./stores.js"
@@ -54,8 +54,8 @@ import { addDays, momentWords, storeClockIn } from "./time.js"
  * - La tienda sale del link; la clienta entra como `agente:vitrina`, con las reglas de la base de
  *   esa tienda (`0127_storefront_cart.sql`).
  * - Pedir es la operación de siempre (`createOrderIn`): su precio, su regla de pago al recibir y lo
- *   que separa. Hay un solo pedido por pagar a la vez; mientras, el carrito no cambia. «Dejarlo»
- *   es anularlo (`cancelOrderIn`), que libera lo separado y deja las líneas para volver a pedir.
+ *   para pagarlo. Hay un solo pedido por pagar a la vez; mientras, el carrito no cambia. «Dejarlo»
+ *   es anularlo (`cancelOrderIn`), que deja las líneas para volver a pedir.
  *   Con un pago ya en marcha no se deja. Pagado o confirmado, el carrito queda vacío y lo
  *   siguiente es otro pedido.
  * - Con `conversationId` es el de esa conversación con Sofi: el pedido por pagar que ella anotó se
@@ -691,7 +691,7 @@ async function viewIn(deps: CartAccess, tx: Db, storeId: string, cart: CartRow) 
   const { today, timeZone } = await storeClockIn(tx, storeId, now)
   const { rows, pending, consumed } = await cartOrdersIn(tx, storeId, cart)
   const chosen = consumed ? [] : cart.lines
-  // Con un pedido por pagar, lo suyo ya está separado: el stock no se vuelve a revisar contra él.
+  // Con un pedido por pagar, si ya no alcanza lo dice el pedido (`soldOut`), no cada línea.
   const lines = (await checkLinesIn(tx, storeId, chosen, now)).map((line) =>
     pending && line.problem?.code !== "unavailable" ? { ...line, problem: null } : line,
   )
@@ -832,6 +832,8 @@ async function viewIn(deps: CartAccess, tx: Db, storeId: string, cart: CartRow) 
       // «Pagar ahora» va solo si se pidió con el link o hay un adelanto por pagar con él.
       paysOnline: o.paymentCollection === "link" || o.advanceCents > 0,
       heldUntil: o.heldUntil,
+      /** Lo que otra clienta pagó antes: este pedido ya no se puede pagar. */
+      soldOut: await soldOutIn(tx, o),
       heldUntilText: o.heldUntil ? momentWords(timeZone, o.heldUntil, now) : null,
       lines: orderLines.map((l) => ({ ...l })),
       canAbandon: !(await abandonBlockIn(tx, o, now)),
@@ -1180,7 +1182,7 @@ export async function quoteCart(
 
 /**
  * Pide lo que hay en el carrito. Todo en una transacción y con el turno de la tienda tomado: lo
- * libre se cuenta y se separa sin que otro pedido se meta entre medio. Repetir el envío de la
+ * libre se cuenta sin que otro pedido se meta entre medio. Repetir el envío de la
  * misma versión devuelve lo que ya hay, sin armar otro.
  */
 export async function orderCart(
@@ -1207,8 +1209,8 @@ export async function orderCart(
       })
     const now = deps.now?.() ?? new Date()
     const today = await todayIn(tx, storeId, now)
-    // Cada pedido de la web separa stock: con demasiados por pagar a la vez, se frena (que nadie
-    // deje a la tienda sin nada que vender abriendo carritos).
+    // Con demasiados pedidos de la web por pagar a la vez, se frena: que nadie llene a la tienda de
+    // pedidos que no va a pagar.
     const [open] = await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(saleOrder)
@@ -1224,7 +1226,7 @@ export async function orderCart(
       throw new StoreError(
         429,
         "TOO_MANY",
-        "La tienda tiene muchos pedidos por pagar ahora. Escríbele para separarlo.",
+        "La tienda tiene muchos pedidos por pagar ahora. Escríbele para hacer tu pedido.",
       )
     const fields: Record<string, string> = {}
     ;(await checkLinesIn(tx, storeId, cart.lines, now)).forEach((line, i) => {
@@ -1287,7 +1289,7 @@ export async function orderCart(
   })
 }
 
-/** Deja el pedido por pagar: se anula y lo separado se libera. Dejarlo dos veces no cambia nada. */
+/** Deja el pedido por pagar: se anula. Dejarlo dos veces no cambia nada. */
 export async function abandonCartOrder(
   deps: StorefrontCartDeps,
   link: string,

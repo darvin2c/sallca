@@ -465,21 +465,22 @@ describe("el adelanto", () => {
 
 /* ------------------------------------------------------------ el stock separado */
 
-describe("el stock separado", () => {
-  it("el pedido al recibir sin adelanto separa lo suyo hasta que sale", async () => {
+describe("nada se separa sin pagar (ADR 0265)", () => {
+  it("el pedido al recibir no separa; con su adelanto pagado, hasta que sale", async () => {
     await policy()
     const made = await create({ customerName: "Liz Aro", paymentMethodId: ids.efectivo })
     expect(made.state).toBe("to_ship")
-    const held = await heldIn(db.ownerDb, storeId, new Date(), { variantIds: [ids.t38] })
-    const before = held.get(ids.t38) ?? 0
-    expect(before).toBeGreaterThanOrEqual(1)
+    const held = async () =>
+      (await heldIn(db.ownerDb, storeId, { variantIds: [ids.t38] })).get(ids.t38) ?? 0
+    const none = await held()
+    await db.ownerDb.update(saleOrder).set({ advanceCents: 1000 }).where(eq(saleOrder.id, made.id))
+    expect(await held()).toBe(none + 1)
     await call("lucia", "POST", `${base}/orders/${made.id}/courier`, { courier: { name: "Jhon" } })
     await call("lucia", "POST", `${base}/orders/${made.id}/shipped`, {})
-    const after = await heldIn(db.ownerDb, storeId, new Date(), { variantIds: [ids.t38] })
-    expect(after.get(ids.t38) ?? 0).toBe(before - 1)
+    expect(await held()).toBe(none)
   })
 
-  it("«Cambiar» no alarga lo separado y no cambia a una talla que no está libre", async () => {
+  it("«Cambiar» no alarga el plazo para pagar ni cambia a una talla que ya no hay", async () => {
     const made = await create({ customerName: "Ada Ruiz" })
     const held = (await detail(made.id)).heldUntil
     const change = (lines: Json[]) =>
@@ -496,7 +497,8 @@ describe("el stock separado", () => {
     const ok = await change([{ variantId: ids.t39, quantity: 1 }])
     expect(ok.status).toBe(200)
     expect((await detail(made.id)).heldUntil).toBe(held)
-    // La única 39 quedó separada para Ada: otra clienta no la consigue.
+    // Ada pagó la única 39 (su captura espera): otra clienta ya no la consigue.
+    await receipt(made.id, ok.json.order?.totalCents ?? (await detail(made.id)).totalCents)
     const other = await create({ customerName: "Eva Lin" })
     const taken = await call("lucia", "POST", `${base}/orders/${other.id}/change`, {
       lines: [{ variantId: ids.t39, quantity: 1 }],
