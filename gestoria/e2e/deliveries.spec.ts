@@ -13,6 +13,8 @@ import { ACCOUNT, choose, STORE_ID, surface, type Who, withoutWebGL2 } from "./e
  * - Con el teclado, llega al mapa y abre un distrito con Enter.
  * - Cambia el envío gratis en «Reglas» viendo «Así lo dirá Sofi» antes de guardar.
  * - Prueba una dirección con sus coordenadas y corrige el distrito.
+ * - Vende para enviar eligiendo la dirección de la lista: la zona se pone sola (ADR 0266). Con el
+ *   link de la clienta, el pedido guarda además su punto.
  * - Pregunta a Sofi por el envío gratis, abre «Por qué» y «Cambiar».
  * - En el teléfono, la lista primero y «Ver en el mapa» a pantalla completa.
  * En escritorio y a 390 px, sin desborde. Las capturas van a `gestoria/e2e/capturas/`.
@@ -136,7 +138,9 @@ test("Rosa pone su punto, confirma las zonas que propone gestorIA y las ajusta",
 
   // «Probar una dirección»: unas coordenadas en Miraflores, y corregir el distrito.
   const probe = page.getByRole("region", { name: "Probar una dirección" })
-  await probe.getByLabel("Link de Google Maps o coordenadas").fill("-12.1211, -77.0297")
+  await probe
+    .getByRole("combobox", { name: "Dirección de la clienta o su link de Google Maps" })
+    .fill("-12.1211, -77.0297")
   await probe.getByRole("button", { name: "Probar" }).click()
   await expect(probe).toContainText("Miraflores")
   await probe.getByRole("button", { name: "¿No es ese distrito?" }).click()
@@ -161,6 +165,52 @@ test("Rosa pone su punto, confirma las zonas que propone gestorIA y las ajusta",
 
   await noSideScroll(page)
   await shot(page, "entregas-completo-escritorio")
+})
+
+test("«Vender» para enviar: la dirección se elige de la lista y la zona se pone sola", async ({
+  page,
+}) => {
+  await as("rosa")
+  await page.setViewportSize(DESKTOP)
+  await page.goto(`${BASE}/sell`)
+  await page.getByRole("radio", { name: "Para enviar" }).check()
+  await page.getByRole("button", { name: /^Sandalia beige, / }).click()
+  await page.getByRole("button", { name: /talla 38, quedan/ }).click()
+  await page.getByRole("button", { name: "Siguiente: la entrega" }).click()
+  const sale = page.getByRole("complementary", { name: "La venta" })
+  await sale.getByLabel("Nombre").fill("Clienta de la lista")
+  await sale.getByRole("radio", { name: /^Reparto/ }).check()
+  await expect(
+    sale.getByRole("radio", { name: /^(Cerca|Media|Lejos)/, checked: true }),
+  ).toHaveCount(0)
+
+  const address = sale.getByRole("combobox", { name: "Dirección" })
+  await address.fill("Av Caminos del Inca 1250")
+  await page.getByRole("option", { name: /^Avenida Caminos del Inca/ }).click()
+  await expect(address).toHaveValue(/^Avenida Caminos del Inca 1250/)
+  await expect(sale.getByText("Encontramos la calle, no el número.")).toBeVisible()
+  const zone = sale.getByRole("radio", { name: /^(Cerca|Media|Lejos)/, checked: true })
+  await expect(zone).toHaveCount(1)
+  await shot(page, "vender-direccion-escritorio")
+
+  // Su link pone el punto: ese sí se guarda con el pedido.
+  await address.fill("Mz B Lt 12 https://www.google.com/maps?q=-12.219483,-76.924391")
+  await expect(address).toHaveValue(/^Mz B Lt 12/)
+  await expect(address).not.toHaveValue(/https/)
+  await expect(sale.getByText("Encontramos la calle, no el número.")).toHaveCount(0)
+  await expect(zone).toHaveCount(1)
+  await sale
+    .getByRole("radio", { name: /^Efectivo/ })
+    .or(sale.getByRole("button", { name: /^Efectivo/ }))
+    .first()
+    .click()
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/orders"),
+  )
+  await sale.getByRole("button", { name: /^Vender/ }).click()
+  const { order } = await (await saved).json()
+  expect(order.address).toBe("Mz B Lt 12 · https://www.google.com/maps?q=-12.219483,-76.924391")
+  await noSideScroll(page)
 })
 
 test("en el teléfono: la lista primero y el mapa a pantalla completa", async ({ page }) => {

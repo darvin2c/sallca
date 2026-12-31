@@ -702,14 +702,17 @@ export function AddressChange({
 
 /**
  * La dirección de la clienta (ADR 0266): se elige de la lista o se pega su link, y su punto pone la
- * zona. El mapa y el punto son para el reparto propio; por agencia solo se escribe.
+ * zona. El mapa y el punto son para el reparto propio (también si se escribe antes de elegirlo); por
+ * agencia solo se escribe.
  */
 function ShipAddress({
   delivery,
+  own,
   state,
   set,
 }: {
   delivery: DeliveryMethod | undefined
+  own: boolean
   state: ShipState
   set: (change: Partial<ShipState>) => void
 }) {
@@ -717,7 +720,6 @@ function ShipAddress({
   const places = useMemo(() => storePlaces(store.id), [store.id])
   const [broken, setBroken] = useState(false)
   const canMap = useCanMap() && !broken
-  const own = delivery?.type === "DeliveryModeOwnFleet"
   const field = useAddress({
     api: places,
     written: { text: state.address, pin: state.pin },
@@ -840,7 +842,12 @@ export function ShipFields({
         </div>
       ) : null}
       {delivery?.type !== "OnSitePickup" ? (
-        <ShipAddress delivery={delivery} state={state} set={set} />
+        <ShipAddress
+          delivery={delivery}
+          own={(delivery ? [delivery] : deliveries).some((d) => d.type === "DeliveryModeOwnFleet")}
+          state={state}
+          set={set}
+        />
       ) : null}
       {editing || fixedChannel ? null : (
         <div className="flex flex-col gap-1.5">

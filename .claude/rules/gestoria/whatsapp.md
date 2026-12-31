@@ -79,7 +79,9 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   la ficha con sus líneas, `inbox-cart.tsx`); el pedido que sale lleva el mensaje en su historia
   (`created`, `cartMessageId`) y de ahí sale «anotado de este carrito» (`cartOrdersOf`), nunca del
   texto. La ubicación que entra la pone el sistema en el pedido que no salió (`locationOnOrderIn`)
-  y el mensaje guarda en cuál (`detail.orders`): la Bandeja solo lo dice, sin botón. La que llegó
+  y el mensaje guarda en cuál (`detail.orders`): la Bandeja solo lo dice, sin botón. Si el pedido ya
+  tiene un punto, vale la última de la misma zona; la de otra zona no lo cambia: queda en «Te toca»
+  como «Cambio de dirección», que decide quien atiende en «Cambiar el pedido» (ADR 0266). La que llegó
   antes del pedido se usa al anotarlo (`earlierLocationIn`, en `createOrderIn`): solo con reparto
   propio, sin punto en la dirección, de la última semana y posterior al último pedido vivo del chat;
   queda en la historia (`created`, `locationMessageId`).

@@ -565,6 +565,11 @@ sede y 600 de pacientes) y, con `GEOAPIFY_DAILY_LIMIT` (3 000 por defecto, el pl
 gratis), la administración ve en su Inicio el día que se acabaron. Motivos y costos
 en la ADR 0077.
 
+En gestorIA la lee solo su API, `GESTORIA_GEOAPIFY_KEY`, para «Vender», las formas de entrega y la
+tienda en línea (ADR 0266). Sin ella el campo es el de siempre. Su tope (2 800 búsquedas al día) no sabe
+del de las clínicas: con las dos claves en una misma cuenta de Geoapify, se mira que juntas quepan en el
+plan.
+
 ### Búsqueda con vectores del agente
 
 API y worker leen `EMBEDDINGS_MODEL`, `EMBEDDINGS_BASE_URL` y `EMBEDDINGS_API_KEY`

@@ -7,6 +7,9 @@ paths:
   - "gestoria/apps/api/src/districts.ts"
   - "gestoria/apps/api/src/maps-link*.ts"
   - "gestoria/apps/api/src/chat-location.ts"
+  - "gestoria/apps/api/src/places.ts"
+  - "gestoria/apps/api/src/address-finder*.ts"
+  - "gestoria/apps/app/src/address/**"
   - "gestoria/apps/app/src/delivery-settings/**"
   - "gestoria/apps/app/src/map/**"
   - "gestoria/apps/app/src/lib/zones.ts"
@@ -52,6 +55,12 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   y los colores de zona; Despachos, los repartidores y sus paradas. Si también falla Leaflet, se
   avisa junto a la lista, que sigue disponible. Con MapLibre, Entregas pasa al fondo propio tras
   tres segundos sin OpenFreeMap. Google, solo por enlace.
+- El buscador de direcciones (`address-finder.ts`, Geoapify, ADR 0266) solo propone calles; el
+  distrito, la zona y los distritos que se sugieren los pone `places.ts`. Sin clave o si falla, queda el
+  campo de siempre. Un punto se guarda solo si es seguro (`safePoint`: puerta exacta, ubicación de hasta
+  100 m, link o pin movido); si no, se guarda el texto con su distrito. El pin no es obligatorio y el
+  número lo escribe la persona. El campo es uno (`apps/app/src/address/`) para «Vender», el local,
+  «Probar» y la tienda en línea.
 - Las franjas de una zona son de las de la tienda (`store.delivery_slots`): no hay otra lista.
 - Quién paga el viaje fallido es `store.failed_trip`: Sofi lo dice antes de que pague y, si lo paga la
   clienta, «No se entregó» deja el cargo del viaje en el saldo del pedido (abajo, «El pago contra
