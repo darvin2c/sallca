@@ -137,13 +137,21 @@ const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toL
 
 /**
  * Los distritos que nombra lo escrito («surco», «Mz. B Lt. 12, Villa El Salvador»), primero los de la
- * provincia de la tienda. Son nuestros: salen aunque el buscador de calles no responda.
+ * provincia de la tienda. Son nuestros: salen aunque el buscador de calles no responda. `away`: de
+ * otra provincia que no nombró.
  */
-function districtsNamed(shop: ShopPlaces, near: LngLat, text: string): PlaceOption[] {
+function districtsNamed(
+  shop: ShopPlaces,
+  near: LngLat,
+  text: string,
+): { place: PlaceOption; away: boolean }[] {
   const here = provinceAt(near)
   if (!here) return []
   const words = plain(text)
   const last = words.split(",").at(-1)!.trim()
+  const whole = words.replace(/[\s,]+/g, " ")
+  const full = (d: { name: string; province: string }) => `${plain(d.name)} ${plain(d.province)}`
+  const isHere = (code: string) => code.slice(0, 4) === here.code
   return (
     peruDistricts()
       .districts.filter((d) => {
@@ -152,23 +160,31 @@ function districtsNamed(shop: ShopPlaces, near: LngLat, text: string): PlaceOpti
           (last.length >= 3 && ` ${name}`.includes(` ${last}`)) ||
           words.endsWith(` ${name}`) ||
           // «Miraflores Arequipa», «Miraflores, Arequipa».
-          `${name} ${plain(d.province)}`.startsWith(words.replace(/[\s,]+/g, " "))
+          full(d).startsWith(whole)
         )
       })
-      .map((d) => ({ ...d, away: d.code.slice(0, 4) === here.code ? 0 : 1 }))
-      .sort((a, b) => a.away - b.away || a.name.length - b.name.length)
+      .sort(
+        (a, b) =>
+          // Con su provincia escrita no hay duda: ese primero.
+          Number(full(b) === whole) - Number(full(a) === whole) ||
+          Number(isHere(b.code)) - Number(isHere(a.code)) ||
+          a.name.length - b.name.length,
+      )
       // Sin su punto todavía, la tienda puede ser de cualquier provincia.
       .slice(0, shop.origin ? 3 : 6)
-      .flatMap(({ capital, name, province, away }) =>
+      .flatMap(({ capital, code, name, province }) =>
         capital
           ? [
               {
-                ...placeFactsOf(shop, capital),
-                title: name,
-                detail: away ? `Distrito · ${province}` : "Distrito",
-                text: "",
-                street: "",
-                kind: "area" as const,
+                place: {
+                  ...placeFactsOf(shop, capital),
+                  title: name,
+                  detail: isHere(code) ? "Distrito" : `Distrito · ${province}`,
+                  text: "",
+                  street: "",
+                  kind: "area" as const,
+                },
+                away: !isHere(code) && !words.endsWith(` ${plain(province)}`),
               },
             ]
           : [],
@@ -188,11 +204,16 @@ export async function searchPlaces(
   const found = await finder?.search(text, { point: near, country: provinceAt(near) ? "pe" : null })
   const streets = (found ?? [])
     .map((place) => optionOf(shop, place))
-    .filter((p) => p.kind !== "area" || !districts.some((d) => plain(d.title) === plain(p.title)))
+    .filter(
+      (p) => p.kind !== "area" || !districts.some((d) => plain(d.place.title) === plain(p.title)),
+    )
     // Una avenida larga llega varias veces, una por tramo: se lee igual, va una.
     .filter((p, i, all) => all.findIndex((o) => o.title === p.title && o.detail === p.detail) === i)
-  // Si solo escribió el distrito, va primero; al final de una dirección, después de sus calles.
-  return { places: /[\d,]/.test(text) ? [...streets, ...districts] : [...districts, ...streets] }
+  // Si solo escribió el distrito, va primero. Al final de una dirección o de otra provincia, después de
+  // las calles; sin su punto, la tienda puede ser de cualquiera.
+  const first = districts.filter((d) => !/[\d,]/.test(text) && !(shop.origin && d.away))
+  const then = districts.filter((d) => !first.includes(d))
+  return { places: [...first.map((d) => d.place), ...streets, ...then.map((d) => d.place)] }
 }
 
 /** Lo que hay en un punto, en un link de Google Maps o donde empieza el mapa. */

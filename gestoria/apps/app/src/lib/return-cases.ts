@@ -196,6 +196,13 @@ export interface Topic {
 }
 
 export const CASE_KEY = (storeId: string, caseId: string) => ["return_case", storeId, caseId]
+/**
+ * Lo que dice el aviso de «mandó una ubicación de otra zona» (`ADDRESS_CHANGE` de
+ * `apps/api/src/chat-location.ts`); null si ese tema es otra cosa.
+ */
+export const addressChange = (reason: string): string | null =>
+  /^Cambio de dirección: (.+)$/su.exec(reason)?.[1] ?? null
+
 export const TOPIC_KEY = (storeId: string, topicId: string) => ["topic", storeId, topicId]
 
 const option = <T extends string>(value: T, label: string) => ({ value, label })
@@ -535,6 +542,8 @@ export function caseEventText(detail: Record<string, unknown>): string {
     case "refund_in_doubt":
       return "No se sabe si la pasarela devolvió el dinero"
     case "topic_closed":
+      if (typeof detail.topic === "string" && addressChange(detail.topic))
+        return `${detail.resolution ?? "Se resolvió el cambio de dirección."} ${addressChange(detail.topic)}`
       return `Cerró el reclamo${typeof detail.topic === "string" ? `: ${detail.topic}` : ""}${typeof detail.resolution === "string" ? ` — ${detail.resolution}` : ""}`
     default:
       return refund ? "La devolución" : "El cambio"

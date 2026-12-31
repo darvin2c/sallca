@@ -32,11 +32,12 @@ import { agentName, SOFI_ACTOR } from "../agent.js"
 import { saveMessagePhoto } from "../attachments.js"
 import { balancesIn, unpaidBalance } from "../balance.js"
 import { imageType } from "../catalog.js"
-import { topicStillMatters } from "../chat-location.js"
+import { type LocationUse, nextLocationIn, topicStillMatters } from "../chat-location.js"
 import { agentStopIn } from "../contract.js"
 import { linkedChatsIn } from "../conversation-history.js"
 import { type Storage, storedBytes } from "../files.js"
 import { videoFile } from "../keys.js"
+import { mapsLink } from "../maps-link.js"
 import { APP_LINK_SECONDS, MediaOff, sofiMediaIn } from "../media.js"
 import { formatMoney } from "../money.js"
 import { type OrderStep, stepSql } from "../order-steps.js"
@@ -693,6 +694,7 @@ async function viewIn(
       currency: saleOrder.currency,
       test: saleOrder.test,
       createdAt: saleOrder.createdAt,
+      address: saleOrder.address,
     })
     .from(saleOrder)
     .where(and(eq(saleOrder.storeId, storeId), inArray(saleOrder.conversationId, linked)))
@@ -743,6 +745,7 @@ async function viewIn(
   )
   const canConfirm = can(role, "payments.confirm")
   const cartsAnnotated = await cartLinksIn(tx, storeId, messages, orders, can(role, "sales.handle"))
+  const locations = await locationUsesIn(tx, storeId, messages, orders, cartsAnnotated)
   // Lo que espera a una persona, en el mensaje de la clienta (ADR 0247): la Bandeja lo marca ahí.
   const topics = await tx
     .select({
@@ -816,6 +819,7 @@ async function viewIn(
           // El pedido donde quedó su ubicación (lo anotó el sistema al llegar) o el que se anotó de su
           // carrito de WhatsApp (la historia del pedido), y si el carrito todavía se puede anotar.
           ...(m.author === "customer" ? customerLinksOf(m, cartsAnnotated) : {}),
+          ...(locations.has(m.id) ? { locationUse: locations.get(m.id)! } : {}),
           // El mensaje de la clienta que responde: se dibuja citado.
           ...(m.author !== "customer" && typeof m.detail.replyTo === "string"
             ? { replyTo: m.detail.replyTo }
@@ -828,7 +832,7 @@ async function viewIn(
       )),
       ...held,
     ].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
-    orders: orders.map(({ createdAt: _createdAt, ...o }) => ({
+    orders: orders.map(({ createdAt: _createdAt, address: _address, ...o }) => ({
       ...o,
       balance: balances.get(o.id) ?? unpaidBalance(o.totalCents),
     })),
@@ -924,7 +928,13 @@ async function cartLinksIn(
   tx: Db,
   storeId: string,
   messages: MessageRow[],
-  orders: { id: string; chatId: string | null; state: string; createdAt: Date }[],
+  orders: {
+    id: string
+    chatId: string | null
+    state: string
+    createdAt: Date
+    address: string
+  }[],
   canOrder: boolean,
 ) {
   const carts = messages.filter(
@@ -971,7 +981,48 @@ async function cartLinksIn(
     "locationMessageId",
   ))
     if (!located.has(row.messageId)) located.set(row.messageId, row.orderId)
+  // O la puso quien atiende al cambiar el pedido: su dirección termina en ese punto.
+  for (const m of early) {
+    const { latitude, longitude } = m.detail.location as { latitude: number; longitude: number }
+    const order = orders.findLast(
+      (o) =>
+        o.chatId === m.conversationId &&
+        o.state !== "cancelled" &&
+        o.address.endsWith(mapsLink(latitude, longitude)),
+    )
+    if (order && !located.has(m.id)) located.set(m.id, order.id)
+  }
   return { linked, open, located }
+}
+
+/**
+ * De cada ubicación del hilo, lo que no dice su pedido (ADR 0266): la que se usará en el próximo y
+ * la que ya no vale porque después dio otra. Con un pedido en marcha no se anuncia ninguna: la que
+ * manda va a ese pedido, o su cambio lo decide quien atiende.
+ */
+async function locationUsesIn(
+  tx: Db,
+  storeId: string,
+  messages: MessageRow[],
+  orders: { chatId: string | null; state: string }[],
+  links: Parameters<typeof customerLinksOf>[1],
+) {
+  const uses = new Map<string, LocationUse>()
+  const sent = messages.filter((m) => m.author === "customer" && m.detail.location)
+  const orderOf = (m: MessageRow) => customerLinksOf(m, links).orders?.[0]
+  sent.forEach((m, i) => {
+    const order = orderOf(m)
+    const later = sent.slice(i + 1).filter((x) => x.conversationId === m.conversationId)
+    if (later.some((x) => !order || orderOf(x) === order)) uses.set(m.id, "replaced")
+  })
+  for (const chatId of new Set(sent.map((m) => m.conversationId))) {
+    const going = orders.some(
+      (o) => o.chatId === chatId && o.state !== "cancelled" && o.state !== "delivered",
+    )
+    const next = going ? null : await nextLocationIn(tx, storeId, chatId, new Date())
+    if (next) uses.set(next.messageId, next.use)
+  }
+  return uses
 }
 
 function customerLinksOf(

@@ -190,6 +190,17 @@ describe("lo que gestorIA dice de un lugar", () => {
     expect(await titles("Jr. Gamarra 650")).toEqual([])
   })
 
+  it("un distrito de otra provincia que no nombró va después de las calles de aquí", async () => {
+    const titles = async (text: string) =>
+      (
+        await searchPlaces(sampleFinder(), { ...shop, origin: [-77.0121, -12.0651] }, text)
+      ).places.map((p) => p.title)
+    const found = await titles("primavera")
+    expect(found[0]).toBe("Avenida Primavera")
+    expect(found.at(-1)).toBe("La Primavera")
+    expect((await titles("Miraflores Arequipa"))[0]).toBe("Miraflores")
+  })
+
   it("un link que no es de Google se dice", async () => {
     const other = await placeAt(null, shop, { link: "https://ejemplo.pe/mapa" })
     expect(other).toMatchObject({ place: null, message: expect.stringContaining("Google Maps") })

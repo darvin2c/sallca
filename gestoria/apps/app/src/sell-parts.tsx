@@ -1,9 +1,22 @@
-import { Badge, Button, cn, FieldDescription, Input } from "@shared/ui"
-import { DatePickerButton, RadioChips } from "@shared/ui-patterns"
+import { Badge, Button, cn, FieldDescription, Input, toast } from "@shared/ui"
+import { DatePickerButton, RadioChips, submitErrorMessage } from "@shared/ui-patterns"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { ChevronDown, Minus, Plus } from "lucide-react"
-import { useState } from "react"
-import { CHANNELS, type OrderChannel, type SellableVariant, stockWord } from "./lib/orders"
+import { ChevronDown, MapPin, Minus, Plus } from "lucide-react"
+import { useMemo, useState } from "react"
+import { AddressInput, AddressWords, storePlaces } from "./address/app-field"
+import { useAddress, useCanMap } from "./address/field"
+import { landed, type Pin, tellsPlace, type Written } from "./address/pin"
+import { PinMap } from "./address/pin-map"
+import { refreshOrderViews } from "./deliveries"
+import { api } from "./lib/api"
+import {
+  CHANNELS,
+  type OrderChannel,
+  type OrderDetail,
+  type SellableVariant,
+  stockWord,
+} from "./lib/orders"
 import { type DeliveryMethod, money, moneyInput, readMoney } from "./lib/store"
 import { type ChosenCustomer, ChosenCustomerRow, CustomerMatches } from "./orders"
 import { Photo } from "./parts"
@@ -588,11 +601,172 @@ export interface ShipState {
   zone: string
   deliveryCost: string
   address: string
+  /** El punto de esa dirección, si se sabe. */
+  pin: Pin | null
   channel: OrderChannel
   deliverOn: string
   deliveryCharged: string
   paysWith: string
   notes: string
+}
+
+/** Lo que cambia en la entrega con una dirección: su punto dice la zona de esa forma de entrega. */
+function placed({ text, pin }: Written, state: ShipState, deliveryId: string): Partial<ShipState> {
+  const zone = pin !== state.pin && tellsPlace(pin) ? pin.zones[deliveryId] : undefined
+  return {
+    address: text,
+    pin,
+    ...(zone === undefined || zone === state.zone ? {} : { zone: zone ?? "", deliveryCharged: "" }),
+  }
+}
+
+/**
+ * Mandó por el chat una ubicación de otra zona (ADR 0266): el envío prometido no cambia solo, así que
+ * aquí se decide si el pedido va ahí o se queda como está.
+ */
+export function AddressChange({
+  order,
+  state,
+  set,
+  onKept,
+}: {
+  order: OrderDetail
+  state: ShipState
+  set: (change: Partial<ShipState>) => void
+  onKept: () => void
+}) {
+  const { store } = useStoreContext()
+  const queryClient = useQueryClient()
+  const [used, setUsed] = useState(false)
+  const asked = order.addressChange
+  const use = useMutation({
+    mutationFn: async (link: string) => {
+      const { place, message } = await storePlaces(store.id).at({ link })
+      if (!place) throw new Error(message ?? "No pudimos abrir esa ubicación.")
+      return place
+    },
+    onSuccess: (place) => {
+      setUsed(true)
+      // Lo escrito es de la otra dirección: queda la calle de esta y se completa el número.
+      set(placed(landed(place, "gps", { text: "", pin: null }), state, state.deliveryId))
+    },
+  })
+  const keep = useMutation({
+    mutationFn: (topicId: string) =>
+      api(`/api/stores/${store.id}/topics/${topicId}/close`, {
+        method: "POST",
+        body: { resolution: "Se dejó la dirección como estaba." },
+      }),
+    onSuccess: () => {
+      void refreshOrderViews(queryClient, store.id, [order.id])
+      void queryClient.invalidateQueries({ queryKey: ["inbox-thread", store.id] })
+      toast.success("La dirección se queda como está.")
+      onKept()
+    },
+  })
+  if (!asked || used) return null
+  const error = use.error ?? keep.error
+  const busy = use.isPending || keep.isPending
+  return (
+    <section
+      aria-label="Mandó otra ubicación"
+      className="flex flex-col gap-2.5 rounded-2xl border p-3.5 text-sm"
+    >
+      <p className="flex gap-2">
+        <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+        <span>
+          <b className="font-semibold">Mandó otra ubicación.</b> {asked.text}
+        </span>
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button className="min-h-11" disabled={busy} onClick={() => use.mutate(asked.link)}>
+          Usar esa ubicación
+        </Button>
+        <Button
+          variant="outline"
+          className="min-h-11"
+          disabled={busy}
+          onClick={() => keep.mutate(asked.topicId)}
+        >
+          Dejar la dirección como está
+        </Button>
+      </div>
+      {error ? (
+        <p role="alert" className="text-danger">
+          {submitErrorMessage(error)}
+        </p>
+      ) : null}
+    </section>
+  )
+}
+
+/**
+ * La dirección de la clienta (ADR 0266): se elige de la lista o se pega su link, y su punto pone la
+ * zona. El mapa y el punto son para el reparto propio; por agencia solo se escribe.
+ */
+function ShipAddress({
+  delivery,
+  state,
+  set,
+}: {
+  delivery: DeliveryMethod | undefined
+  state: ShipState
+  set: (change: Partial<ShipState>) => void
+}) {
+  const { store } = useStoreContext()
+  const places = useMemo(() => storePlaces(store.id), [store.id])
+  const [broken, setBroken] = useState(false)
+  const canMap = useCanMap() && !broken
+  const own = delivery?.type === "DeliveryModeOwnFleet"
+  const field = useAddress({
+    api: places,
+    written: { text: state.address, pin: state.pin },
+    onChange: (next) => set(placed(next, state, delivery?.id ?? "")),
+    where: "sale",
+    canMap,
+    searches: own,
+  })
+  const pin = own ? state.pin : null
+  const away =
+    delivery && tellsPlace(pin) && pin.zones[delivery.id] === null
+      ? `${pin.district?.name ?? "Ese lugar"} no está en las zonas de «${delivery.name}». Elige una zona u otra forma de entrega.`
+      : null
+  return (
+    <div className="flex flex-col gap-1.5 text-sm">
+      <span className="font-semibold">Dirección</span>
+      <AddressInput
+        address={field}
+        value={state.address}
+        aria-label="Dirección"
+        placeholder="Calle, número y referencia"
+        maxLength={300}
+      />
+      {field.problem ? (
+        <p role="alert" className="text-danger">
+          {field.problem}
+        </p>
+      ) : null}
+      {pin ? (
+        <>
+          {canMap ? (
+            <PinMap
+              pin={pin}
+              onMove={field.move}
+              onUnavailable={() => setBroken(true)}
+              className="h-[190px] rounded-2xl border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          ) : null}
+          <p aria-live="polite">
+            <AddressWords address={field} away={away} />
+          </p>
+        </>
+      ) : null}
+      <FieldDescription>
+        {own ? "También puedes pegar su link de Google Maps. " : ""}Si la dejas vacía, el pedido
+        queda «Falta la dirección».
+      </FieldDescription>
+    </div>
+  )
 }
 
 export function ShipFields({
@@ -632,7 +806,9 @@ export function ShipFields({
         <RadioChips
           aria-label="¿Cómo le llega?"
           value={delivery?.id ?? null}
-          onChange={(deliveryId) => set({ deliveryId, zone: "", deliveryCharged: "" })}
+          onChange={(deliveryId) =>
+            set({ deliveryId, zone: state.pin?.zones[deliveryId] ?? "", deliveryCharged: "" })
+          }
           options={deliveries.map((d) => ({ value: d.id, label: d.name }))}
         />
       </div>
@@ -664,20 +840,7 @@ export function ShipFields({
         </div>
       ) : null}
       {delivery?.type !== "OnSitePickup" ? (
-        <div className="flex flex-col gap-1.5 text-sm font-semibold">
-          Dirección
-          <Input
-            aria-label="Dirección"
-            value={state.address}
-            onChange={(e) => set({ address: e.target.value })}
-            placeholder="Calle, número y referencia"
-            maxLength={300}
-            className="font-normal"
-          />
-          <FieldDescription className="font-normal">
-            Si la dejas vacía, el pedido queda «Falta la dirección».
-          </FieldDescription>
-        </div>
+        <ShipAddress delivery={delivery} state={state} set={set} />
       ) : null}
       {editing || fixedChannel ? null : (
         <div className="flex flex-col gap-1.5">

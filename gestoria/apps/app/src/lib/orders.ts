@@ -431,6 +431,8 @@ export interface OrderDetail {
   customerName: string
   customerPhone: string | null
   address: string
+  /** Mandó una ubicación de otra zona y falta decidir (ADR 0266). */
+  addressChange?: { topicId: string; text: string; link: string } | null
   notes: string
   /** La forma de entrega de la tienda con que se armó: con ella se abre «Cambiar». */
   deliveryMethodId: string | null

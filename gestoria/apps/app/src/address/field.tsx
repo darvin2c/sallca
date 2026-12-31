@@ -62,6 +62,7 @@ export function useAddress({
   canMap,
   searches = true,
   start = null,
+  own = "pin",
 }: {
   api: AddressApi
   written: Written
@@ -72,6 +73,8 @@ export function useAddress({
   searches?: boolean
   /** El distrito ya elegido: ahí empieza «Lo marco yo». */
   start?: string | null
+  /** «Lo marco yo en el mapa»: con el pin de aquí, en otro mapa de la pantalla, o no se ofrece. */
+  own?: "pin" | { detail: string; onPick: () => void } | null
 }) {
   const last = useRef({ api, written, onChange, start })
   last.current = { api, written, onChange, start }
@@ -130,18 +133,21 @@ export function useAddress({
     })
   }, [])
 
+  const follow = useCallback(
+    async ({ link, rest }: { link: string; rest: string }) => {
+      setOpen(false)
+      if (await ask({ link }, (place) => landed(place, "link", { text: rest, pin: null })))
+        toNumber()
+    },
+    [ask, toNumber],
+  )
+
   useEffect(() => {
     if (!searches || query.trim().length < MIN_TEXT) return
     let alive = true
     const timer = setTimeout(() => {
       const pasted = linkIn(query)
-      if (pasted) {
-        setOpen(false)
-        void ask({ link: pasted.link }, (place) =>
-          landed(place, "link", { text: pasted.rest, pin: null }),
-        ).then((ok) => ok && toNumber())
-        return
-      }
+      if (pasted) return void follow(pasted)
       last.current.api.search(query.trim()).then(
         ({ places }) => alive && setFound({ text: query, places }),
         () => alive && setFound({ text: query, places: [] }),
@@ -151,7 +157,7 @@ export function useAddress({
       alive = false
       clearTimeout(timer)
     }
-  }, [query, searches, ask, toNumber])
+  }, [query, searches, follow])
 
   const write = (text: string) => {
     turn.current++
@@ -173,7 +179,11 @@ export function useAddress({
   }
 
   const choose = async (option: AddressOption) => {
-    if (!option.place) return mark()
+    if (!option.place) {
+      if (own === "pin") return mark()
+      close()
+      return own?.onPick()
+    }
     close()
     let place = option.place
     const text = last.current.written.text
@@ -188,6 +198,29 @@ export function useAddress({
     setProblem(null)
     put(chosen(place, text))
     setQuery("")
+  }
+
+  /** Sin elegir de la lista: abre el link o toma la primera dirección. */
+  const first = async () => {
+    const text = last.current.written.text.trim()
+    const pasted = linkIn(text)
+    setQuery("")
+    if (pasted) return follow(pasted)
+    close()
+    const mine = ++turn.current
+    setBusy(true)
+    setProblem(null)
+    const answer = await last.current.api.search(text).catch(() => null)
+    if (mine !== turn.current) return
+    setBusy(false)
+    const place = answer?.places[0]
+    if (place) put(chosen(place, text))
+    else
+      setProblem(
+        answer
+          ? "No encontramos esa dirección. Agrega el distrito, o pega su link de Google Maps."
+          : "No pudimos buscar esa dirección. Vuelve a intentarlo.",
+      )
   }
 
   const fromHere = async () => {
@@ -231,12 +264,15 @@ export function useAddress({
             title: place.title,
             detail: place.detail,
           })),
-          ...(canMap
+          ...(canMap && own
             ? [
                 {
                   place: null,
                   title: "Lo marco yo en el mapa",
-                  detail: `Se guarda «${text.trim()}» tal como ${where === "web" ? "lo escribiste" : "está escrito"}`,
+                  detail:
+                    own === "pin"
+                      ? `Se guarda «${text.trim()}» tal como lo escribiste`
+                      : own.detail,
                 },
               ]
             : []),
@@ -249,6 +285,7 @@ export function useAddress({
     close,
     reopen: () => setOpen(query.trim().length >= MIN_TEXT),
     choose,
+    first,
     fromHere,
     move,
     options,

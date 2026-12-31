@@ -2,7 +2,7 @@ import { ANSWER, actionName, appointmentName } from "./action-words"
 import { type Appointment, clockOf, dayOf, whenWords } from "./appointments"
 import { type CardToDo, firstName } from "./home"
 import { dayName, type OrderDetail } from "./orders"
-import type { ReturnCase } from "./return-cases"
+import { addressChange, type ReturnCase } from "./return-cases"
 
 /**
  * Lo que toca hacer con un pedido, dicho una sola vez para Inicio, «Te toca · N» de Pedidos, la
@@ -228,6 +228,12 @@ export function taskOf(item: CardToDo, money: (cents: number) => string, today: 
           text: `Sofi no supo${item.customer ? ` qué decirle a ${first(item.customer)}` : ""}: «${item.reason.replace(/^Sofi no lo sabe:\s*/, "")}». Respóndele en su chat.`,
           button: ANSWER,
           action: null,
+        }
+      if (item.address)
+        return {
+          text: `${item.customer ? first(item.customer) : "La clienta"} mandó otra ubicación. ${addressChange(item.reason) ?? ""}`,
+          button: actionName("change"),
+          action: "change",
         }
       return {
         text: `Reclamo${item.customer ? ` de ${first(item.customer)}` : ""}${item.number ? ` (pedido ${item.number})` : ""}: ${item.reason.replace(/\.$/, "")}.${item.said ? ` «${item.said}»` : ""} Míralo y ciérralo con lo que se resolvió.`,

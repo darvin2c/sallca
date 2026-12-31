@@ -169,6 +169,34 @@ describe("«Te toca» de un cambio, una devolución o un reclamo", () => {
     )
   })
 
+  it("otra ubicación de la clienta se decide en «Cambiar el pedido», sin decir reclamo", () => {
+    const task = taskOf(
+      {
+        kind: "topic",
+        conversationId: "c1",
+        question: false,
+        address: true,
+        when: "today",
+        topicId: "t-2",
+        orderId: "o-9",
+        number: "CR-0067",
+        customer: "Valeria Núñez",
+        reason:
+          "Cambio de dirección: CR-0067 va a Santiago de Surco y esta ubicación es de Villa El Salvador: el envío pasa de S/ 12 a S/ 15.",
+        said: null,
+        photoId: null,
+        at: "2026-12-31T10:00:00Z",
+      },
+      money,
+      today,
+    )
+    expect(task).toEqual({
+      text: "Valeria mandó otra ubicación. CR-0067 va a Santiago de Surco y esta ubicación es de Villa El Salvador: el envío pasa de S/ 12 a S/ 15.",
+      button: "Cambiar el pedido",
+      action: "change",
+    })
+  })
+
   it("un reclamo dice de quién, de qué pedido y lo que dijo; sin pedido, también se abre", () => {
     const tema: TopicToDo = {
       kind: "topic",

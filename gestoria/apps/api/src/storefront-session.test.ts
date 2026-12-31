@@ -690,6 +690,26 @@ describe("una sola dirección", () => {
     expect(sentHere.orders).toEqual([row.id])
   })
 
+  it("la Bandeja dice cuál ubicación se usará y cuál ya no", async () => {
+    const phone = "51900000079"
+    const { deliver } = await inShop(phone, () => sendsLocation(phone, SURCO))
+    const chat = await chatOf(phone)
+    const uses = async () =>
+      ((await threadOf(chat.id)).messages as Json[])
+        .filter((m) => m.whatsapp?.kind === "location")
+        .map((m) => m.locationUse)
+    expect(await uses()).toEqual([{ district: "Santiago de Surco" }])
+    await sendsLocation(phone, VILLA)
+    expect(await uses()).toEqual(["replaced", { district: "Villa El Salvador" }])
+    // En la tienda tocó «Cambiar» y escribió otra dirección, sin punto: Sofi no le suma la del chat.
+    const other = await deliver({ address: "Jr. Gamarra 650", district: "150140" })
+    expect(other.status, JSON.stringify(other.json)).toBe(200)
+    const link = await withAgent(db.appDb, SOFI_ACTOR, storeId, (tx) =>
+      locationForOrderIn(tx, storeId, chat.id, "Jr. Gamarra 650, Surco", new Date()),
+    )
+    expect(link).toBeNull()
+  })
+
   it("si manda otra antes de pedir, vale la última: se pide otra vez la calle y sin eso no se pide", async () => {
     const phone = "51900000072"
     const { view, deliver, order, session } = await inShop(phone, () => sendsLocation(phone, SURCO))
@@ -785,8 +805,16 @@ describe("una sola dirección", () => {
       topicId: topic!.id,
       link: linkOf(VILLA),
     })
+    // Bajo cada ubicación: la primera la reemplazó la segunda; la que falta decidir no promete nada.
+    const chat = await chatOf(phone)
+    const strips = async () =>
+      ((await threadOf(chat.id)).messages as Json[])
+        .filter((m) => m.whatsapp?.kind === "location")
+        .map((m) => m.locationUse ?? m.orders?.[0])
+    expect(await strips()).toEqual(["replaced", id, undefined])
     // Otra más de esa zona no suma otro aviso.
-    await sendsLocation(phone, { ...VILLA, latitude: -12.2131 })
+    const last = { ...VILLA, latitude: -12.2131 }
+    await sendsLocation(phone, last)
     expect(await topicsOf(id)).toHaveLength(1)
 
     // Quien atiende cambia la dirección: el aviso se cierra solo.
@@ -800,7 +828,7 @@ describe("una sola dirección", () => {
       })),
       deliveryMethodId: zoned,
       zone: "Lejos",
-      address: `Mz. B Lt. 12 · ${linkOf(VILLA)}`,
+      address: `Mz. B Lt. 12 · ${linkOf(last)}`,
       deliverOn: null,
       notify: false,
     })
@@ -810,6 +838,7 @@ describe("una sola dirección", () => {
       resolution: "Se cambió la dirección del pedido.",
     })
     expect((await detail()).addressChange).toBeNull()
+    expect(await strips()).toEqual(["replaced", "replaced", "replaced", id])
   })
 
   it("un punto que puso el equipo no se toca, y con el pedido en camino no hay nada que decidir", async () => {

@@ -178,8 +178,8 @@ export function splitPoint(address: string): Written {
   return { text, pin: pinAt([Number(match[2]), Number(match[1])], text) }
 }
 
-/** Quién escribe: quien compra (su puerta) o quien vende (la de su clienta). */
-export type Where = "web" | "sale"
+/** Quién escribe: quien compra (su puerta), quien vende (la de su clienta) o la tienda (su local). */
+export type Where = "web" | "sale" | "store"
 
 export interface Word {
   text: string
@@ -200,7 +200,7 @@ export function pinWords(
   { where, map, asked = false }: { where: Where; map: boolean; asked?: boolean },
 ): Word[] {
   const web = where === "web"
-  const door = web ? "tu puerta" : "su puerta"
+  const door = { web: "tu puerta", sale: "su puerta", store: "tu local" }[where]
   const move: Word[] = map
     ? [{ text: `Mueve el pin hasta ${door}.`, strong: true, warn: true }]
     : []
@@ -210,6 +210,14 @@ export function pinWords(
     warn: true,
   }
   const lacks = noNumber(pin, text)
+  // No se supo ni la calle: el punto vale, pero falta escribirla.
+  if (where !== "store" && !text.trim() && safePoint(pin))
+    return [
+      { text: "✓ El repartidor va a este punto." },
+      ...(asked
+        ? []
+        : [{ ...missing, text: web ? "Falta tu calle y número." : "Falta la calle y el número." }]),
+    ]
   switch (pin.from) {
     case "street":
       return [{ text: "Encontramos la calle, no el número.", warn: true }, ...move]
@@ -240,6 +248,8 @@ export function pinWords(
         return [{ text: `${web ? "Tu" : "Su"} link puso el punto y la calle.` }, missing]
       break
     case "gps":
+      // Quien vende no usa su propia ubicación: es la que mandó la clienta por el chat.
+      if (!web && lacks) return [{ text: "Su ubicación puso el punto y la calle." }, missing]
       if (lacks)
         return [
           { text: "Esta es tu calle." },

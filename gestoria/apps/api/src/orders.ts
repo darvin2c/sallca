@@ -4309,8 +4309,9 @@ export function describeChange(before: ChangeView, after: ChangeView, currency: 
       `envío ${formatMoney(before.deliveryCents, currency)} → ${formatMoney(after.deliveryCents, currency)}`,
     )
   // La dirección se lee sin el enlace del mapa que lleva al final.
-  if (addressText(before.address) !== addressText(after.address))
-    changes.push(after.address ? `dirección: ${addressText(after.address)}` : "sin dirección")
+  const text = addressText(after.address)
+  if (!after.address && before.address) changes.push("sin dirección")
+  else if (text && text !== addressText(before.address)) changes.push(`dirección: ${text}`)
   else if (before.address !== after.address) changes.push("su punto en el mapa")
   if (before.deliverOn !== after.deliverOn)
     changes.push(`día: ${dayText(before.deliverOn)} → ${dayText(after.deliverOn)}`)

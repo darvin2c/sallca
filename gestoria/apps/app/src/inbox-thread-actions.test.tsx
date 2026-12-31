@@ -216,4 +216,17 @@ describe("el carrito de WhatsApp y la ubicación en el hilo", () => {
     expect(screen.queryByText(/Ubicación guardada/)).toBeNull()
     expect(screen.queryByRole("button", { name: /Ver pedido/ })).toBeNull()
   })
+
+  it("sin pedido todavía, dice cuál ubicación se usará y cuál ya no, sin nada que tocar", () => {
+    const location = { kind: "location" as const, mapUrl: "https://www.google.com/maps?q=1,2" }
+    show([
+      message({ id: "l1", whatsapp: location, locationUse: "replaced" }),
+      message({ id: "l2", whatsapp: location, locationUse: { district: "Villa El Salvador" } }),
+    ])
+    expect(screen.getByText("Ya no se usa: mandó otra")).toBeTruthy()
+    expect(screen.getByText(/Se usará en su pedido:/).textContent).toBe(
+      "Se usará en su pedido: Villa El Salvador",
+    )
+    expect(screen.queryByRole("button", { name: /Ver pedido/ })).toBeNull()
+  })
 })

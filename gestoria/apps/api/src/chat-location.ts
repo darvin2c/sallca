@@ -13,10 +13,12 @@ import {
   type StorefrontCartDelivery,
   saleOrder,
   store,
+  storeDeliveryMethod,
   storefrontCart,
 } from "@gestoria/db"
 import { and, desc, eq, gt, isNull, like, notInArray, sql } from "drizzle-orm"
 import { GESTORIA_ACTOR } from "./agent.js"
+import { districtAt } from "./geo/geo.js"
 import { mapsLink, pointInText } from "./maps-link.js"
 import { formatMoney } from "./money.js"
 import { placeFactsOf, shopPlacesIn } from "./places.js"
@@ -152,13 +154,55 @@ export async function locationForOrderIn(
   const sent = await earlierLocationIn(tx, storeId, conversationId, now)
   const web = await cartDeliveryOf(tx, storeId, conversationId)
   if (
-    web?.point &&
-    !sentLater(web, sent) &&
+    web &&
+    gaveOther(web, sent) &&
     letters(web.address) &&
     letters(address).includes(letters(web.address))
   )
-    return { messageId: null, link: mapsLink(web.point[1], web.point[0]) }
+    return web.point ? { messageId: null, link: mapsLink(web.point[1], web.point[0]) } : null
   return sent
+}
+
+/** Si lo último que dio fue otra dirección, en la tienda en línea, con su punto o sin él. */
+const gaveOther = (web: StorefrontCartDelivery, sent: { messageId: string } | null) =>
+  !sentLater(web, sent) && Boolean(web.point || (web.chatLocation && !web.chatLocation.used))
+
+/**
+ * Qué pasa con una ubicación del chat que no está en un pedido, para decirlo debajo de su mensaje:
+ * va al próximo (con su distrito) o ya no, porque después mandó otra.
+ */
+export type LocationUse = "replaced" | { district: string | null }
+
+/**
+ * La ubicación que irá al próximo pedido de ese chat, como la ve el equipo.
+ *
+ * shortcut: si después escribió otra dirección en la tienda en línea, aquí no se sabe hasta que pide
+ * (el equipo no lee ese carrito: RLS de 0130); si hace falta decirlo antes, lo guarda el mensaje.
+ */
+export async function nextLocationIn(
+  tx: Db,
+  storeId: string,
+  conversationId: string,
+  now: Date,
+): Promise<{ messageId: string; use: LocationUse } | null> {
+  const sent = await earlierLocationIn(tx, storeId, conversationId, now)
+  const point = sent && pointInText(sent.link)
+  if (!point) return null
+  // Solo el reparto propio va a un punto.
+  const [fleet] = await tx
+    .select({ id: storeDeliveryMethod.id })
+    .from(storeDeliveryMethod)
+    .where(
+      and(
+        eq(storeDeliveryMethod.storeId, storeId),
+        eq(storeDeliveryMethod.type, "DeliveryModeOwnFleet"),
+        eq(storeDeliveryMethod.isActive, true),
+      ),
+    )
+    .limit(1)
+  return fleet
+    ? { messageId: sent.messageId, use: { district: districtAt(point)?.properties.n ?? null } }
+    : null
 }
 
 /* ------------------------------------------------------------- con el pedido ya anotado */

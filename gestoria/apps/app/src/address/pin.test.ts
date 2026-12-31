@@ -116,6 +116,31 @@ describe("la dirección y su pin", () => {
   })
 })
 
+describe("lo que se le dice a quien vende y a la tienda", () => {
+  const say = (from: "gps" | "rough", where: "sale" | "store") => {
+    const { text, pin } = landed(here, from, { text: "", pin: null }, 2100)
+    return pinWords(pin as Pin, text, { where, map: true })
+      .map((w) => w.text)
+      .join(" ")
+  }
+  it("si no se supo la calle, el punto vale y se pide escribirla", () => {
+    const { pin } = landed({ ...here, street: null }, "gps", { text: "", pin: null })
+    const say = (where: "sale" | "web") =>
+      pinWords(pin as Pin, "", { where, map: true })
+        .map((w) => w.text)
+        .join(" ")
+    expect(say("sale")).toBe("✓ El repartidor va a este punto. Falta la calle y el número.")
+    expect(say("web")).toBe("✓ El repartidor va a este punto. Falta tu calle y número.")
+  })
+
+  it("la ubicación que mandó la clienta llena la calle; la del local dice que es aproximada", () => {
+    expect(say("gps", "sale")).toBe("Su ubicación puso el punto y la calle. Falta el número.")
+    expect(say("rough", "store")).toBe(
+      "Tu ubicación es aproximada: puede fallar por 2 km. Escribe tu dirección o mueve el pin hasta tu local.",
+    )
+  })
+})
+
 describe("la dirección como la guarda el pedido", () => {
   it("lleva su punto al final y se vuelve a separar igual", () => {
     const moved = landed(here, "moved", { text: "Av. Primavera 120", pin: null })

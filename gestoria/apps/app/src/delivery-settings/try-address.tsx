@@ -1,8 +1,11 @@
-import { Button, cn, Input } from "@shared/ui"
+import { Button, cn } from "@shared/ui"
 import { submitErrorMessage } from "@shared/ui-patterns"
 import { useMutation } from "@tanstack/react-query"
 import { ChevronDown, ExternalLink, Map as MapIcon, MapPin, MapPinned } from "lucide-react"
 import { useId, useMemo, useState } from "react"
+import { AddressInput, storePlaces } from "../address/app-field"
+import { useAddress } from "../address/field"
+import type { Written } from "../address/pin"
 import { onDeliverySummaryLine } from "../lib/payment-methods"
 import { money } from "../lib/store"
 import { type DeliverySetup, type LngLat, leadText, zoneOfDistrict } from "../lib/zones"
@@ -18,8 +21,8 @@ import {
 import { DistrictPicker, km1, Swatch } from "./pieces"
 
 /**
- * «Probar una dirección» (lienzo «Entregas con un mapa real», tablero 9): se pega el link de Google
- * Maps que mandó la clienta (los cortos los abre el servidor) o sus coordenadas, y sale el distrito,
+ * «Probar una dirección» (lienzo «Entregas con un mapa real», tablero 9, y ADR 0266): se escribe la
+ * dirección de la clienta o se pega su link de Google Maps o sus coordenadas, y sale el distrito,
  * la zona, el precio y cuándo llega, con su punto en el mapa: la misma cuenta que usa Sofi. Los
  * límites son referenciales (Ley 27795): «¿No es ese distrito?» lo corrige para esta prueba.
  */
@@ -38,7 +41,7 @@ export function TryAddress({
 }) {
   const { store } = useStoreContext()
   const id = useId()
-  const [link, setLink] = useState("")
+  const [written, setWritten] = useState<Written>({ text: "", pin: null })
   const [result, setResult] = useState<TryResult | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [fixing, setFixing] = useState(false)
@@ -57,6 +60,20 @@ export function TryAddress({
     },
     onError: (e) => setProblem(submitErrorMessage(e)),
   })
+  const places = useMemo(() => storePlaces(store.id), [store.id])
+  const address = useAddress({
+    api: places,
+    written,
+    onChange: (next) => {
+      setWritten(next)
+      setProblem(null)
+      if (next.pin && next.pin !== written.pin) run.mutate({ point: next.pin.point })
+    },
+    where: "sale",
+    canMap: false,
+    own: null,
+  })
+  const trouble = address.problem ?? problem
   const rings = setup.city?.rings ?? false
   const zone = result?.zone ?? null
   const shapes = useShapes(drawnProvinces(setup.city), setup.geo.version)
@@ -75,48 +92,44 @@ export function TryAddress({
           Probar una dirección
         </h2>
         <p className="text-sm text-muted-foreground">
-          Pega el link de Google Maps que te mandó la clienta, o sus coordenadas, y mira cuánto le
-          cobras.
+          Escribe la dirección de la clienta o pega su link de Google Maps, y mira cuánto le cobras.
         </p>
       </div>
       <form
         className="flex flex-col gap-2 sm:flex-row"
         onSubmit={(ev) => {
           ev.preventDefault()
-          if (link.trim()) run.mutate({ text: link.trim() })
+          if (written.text.trim().length >= 3) void address.first()
         }}
       >
-        <label htmlFor={`${id}-l`} className="sr-only">
-          Link de Google Maps o coordenadas
-        </label>
-        <Input
-          id={`${id}-l`}
-          value={link}
-          onChange={(ev) => setLink(ev.target.value)}
-          placeholder="https://maps.app.goo.gl/…"
-          className="h-11! min-w-0 sm:flex-1"
-          aria-invalid={problem ? true : undefined}
-          aria-describedby={problem ? `${id}-e` : undefined}
+        <AddressInput
+          address={address}
+          value={written.text}
+          aria-label="Dirección de la clienta o su link de Google Maps"
+          placeholder="Dirección o link de Google Maps"
+          maxLength={2000}
+          className="h-11!"
+          aria-invalid={trouble ? true : undefined}
+          aria-describedby={trouble ? `${id}-e` : undefined}
         />
         <Button
           type="submit"
           variant="outline"
           className="min-h-11"
-          disabled={!link.trim() || run.isPending}
+          disabled={written.text.trim().length < 3 || run.isPending || address.busy}
         >
-          {run.isPending ? "Probando…" : "Probar"}
+          {run.isPending || address.busy ? "Probando…" : "Probar"}
         </Button>
       </form>
-      {problem ? (
+      {trouble ? (
         <p id={`${id}-e`} role="alert" className="text-sm text-danger">
-          {problem}
+          {trouble}
         </p>
       ) : null}
       {examples.length ? (
         <div className="flex flex-col gap-1.5">
           <p className="text-xs text-muted-foreground">
-            O prueba con un ejemplo, en la plaza de un distrito de cada zona. Hoy gestorIA no recibe
-            mensajes: la ubicación que manda la clienta por WhatsApp se pega arriba.
+            O prueba con un ejemplo, en la plaza de un distrito de cada zona.
           </p>
           <div className="flex flex-wrap gap-2">
             {examples.map((x) => (
@@ -134,13 +147,8 @@ export function TryAddress({
             ))}
           </div>
         </div>
-      ) : (
-        <p className="text-xs text-muted-foreground">
-          Hoy gestorIA no recibe mensajes: la ubicación que manda la clienta por WhatsApp se pega
-          aquí.
-        </p>
-      )}
-      {result ? (
+      ) : null}
+      {result && !trouble ? (
         <div
           aria-live="polite"
           className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-3 duration-300 animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none"

@@ -165,6 +165,8 @@ export type ToDoItem =
       conversationId: string
       /** «Sofi no lo sabe: …»: una pregunta que se responde en su chat, no un reclamo. */
       question: boolean
+      /** Mandó una ubicación de otra zona: se decide en «Cambiar el pedido», no es un reclamo. */
+      address?: boolean
       number: string | null
       customer: string | null
       reason: string

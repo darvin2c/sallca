@@ -35,6 +35,8 @@ const NOT_FORMS: Record<string, string> = {
   "stores.tsx": "buscador de «Elige tu tienda»: filtra, no guarda",
   "parts.tsx": "pieza común de campo de archivo (va dentro de un `field.Control`)",
   "warranty-fields.tsx": "control compuesto (va dentro de un `field.Control`)",
+  "address/app-field.tsx":
+    "pieza común: el campo de dirección con su lista (va en la caja, en el punto de la tienda y en «Probar una dirección»)",
   "fields.tsx": "las piezas propias de campo de la app (monto con moneda, interruptor)",
   "product/sheet.tsx":
     "la cuadrícula de variantes (`role=grid`, como una hoja de cálculo): su celda es un editor en sitio que confirma con Enter o Tab y no envía nada; su «Un valor para todas» sí es `useAppForm`",
