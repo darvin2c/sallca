@@ -41,7 +41,7 @@ import { returnPolicyIn } from "./return-cases.js"
 import { customerPolicy, customerWarranty } from "./return-policy.js"
 import { openSecret, sealSecret } from "./secrets.js"
 import { pickupPlace } from "./sofi/tools.js"
-import { mustBeAvailable, soldOutIn } from "./stock-holds.js"
+import { missingIn, mustBeAvailable, soldOutIn } from "./stock-holds.js"
 import { contactLinks } from "./store-rules.js"
 import { sizeOptionOf, storefrontPaymentsIn } from "./storefront.js"
 import { friendlySlot } from "./storefront-cart.js"
@@ -332,7 +332,11 @@ export async function publicOrder(db: Db, link: string, token: string) {
     const returns = policy.adopted
       ? customerPolicy(policy.policy, policy.rules, known, warranties)
       : null
-    const soldOut = await soldOutIn(tx, order)
+    // También en uno ya pagado que no alcanzó: no se le dice que va en camino.
+    const soldOut =
+      order.state === "to_ship" && balance.paid
+        ? await missingIn(tx, order.id)
+        : await soldOutIn(tx, order)
     return {
       shop: {
         name: shop!.name,
@@ -404,7 +408,7 @@ export async function publicOrder(db: Db, link: string, token: string) {
       paymentName: order.paymentName,
       paymentCollection: order.paymentCollection,
       heldUntil: order.heldUntil,
-      /** Lo que lleva y ya no alcanza: este pedido no se puede pagar. */
+      /** Lo que lleva y ya no alcanza: no se puede pagar o, si ya se pagó, falta cambiarlo o devolverlo. */
       soldOut,
       heldUntilText: order.heldUntil ? momentWords(zoneOr(shop!.timeZone), order.heldUntil) : null,
       paid: balance.paid && order.state !== "cancelled",

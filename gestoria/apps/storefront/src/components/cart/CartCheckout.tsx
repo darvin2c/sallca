@@ -1926,7 +1926,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                   <div className="sh-form">
                     {soldOut ? (
                       <>
-                        <p>Ya no alcanza: {soldOut}. No pagues este pedido.</p>
+                        <p>Ya no alcanza el stock: {soldOut}. No pagues este pedido.</p>
                         {pending.canAbandon ? (
                           <button
                             type="button"

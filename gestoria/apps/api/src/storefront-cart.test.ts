@@ -7,6 +7,7 @@
 import { randomBytes, randomUUID } from "node:crypto"
 import {
   conversation,
+  orderPayment,
   paymentAttempt,
   productVariant,
   saleOrder,
@@ -345,6 +346,28 @@ describe("nada se separa sin pagar (ADR 0265)", () => {
     // La que ya pagó no se frena: lo suyo es suyo.
     const [paid] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, first.orderId))
     expect(await soldOutIn(db.ownerDb, paid!)).toEqual([])
+    // La que pagó tarde y ya no alcanzó lo ve en su página: no se le dice que va en camino.
+    await db.ownerDb
+      .update(saleOrder)
+      .set({ state: "to_ship" })
+      .where(eq(saleOrder.id, late.orderId))
+    expect((await page()).soldOut).toEqual([])
+    await db.ownerDb.insert(orderPayment).values({
+      storeId,
+      orderId: late.orderId,
+      kind: "proof",
+      methodName: "Yape",
+      methodType: "68",
+      amountCents: row!.totalCents,
+      status: "confirmed",
+      createdBy: "u-rosa",
+      reviewedBy: "u-rosa",
+      reviewedAt: new Date(),
+    })
+    expect(await page()).toMatchObject({
+      paid: true,
+      soldOut: [expect.stringContaining("Zapatilla de dos")],
+    })
   })
 })
 

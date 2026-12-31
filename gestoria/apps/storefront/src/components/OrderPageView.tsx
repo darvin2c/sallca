@@ -106,7 +106,7 @@ export interface PublicOrderSummary {
   paymentName?: string | null
   paymentCollection?: string
   heldUntil: string | null
-  /** Lo que lleva y ya no alcanza: este pedido no se puede pagar. */
+  /** Lo que lleva y ya no alcanza: no se puede pagar o, si ya se pagó, falta cambiarlo o devolverlo. */
   soldOut?: string[]
   heldUntilText: string | null
   paid: boolean
@@ -217,6 +217,7 @@ function ManualPay({
 
   return (
     <div className="sh-form" aria-busy={uploading || undefined}>
+      {paidAlready && methods.length > 1 ? <p>¿Por dónde pagaste?</p> : null}
       {methods.length > 1 ? (
         <fieldset
           className="sh-pay-ways"
@@ -639,7 +640,7 @@ export function OrderPageView({
           </h2>
           <b className={payEnded ? "warn" : undefined}>{status}</b>
         </div>
-        {isConfirmedOrder && !isConfirmingGateway && !appointment ? (
+        {isConfirmedOrder && !soldOut && !isConfirmingGateway && !appointment ? (
           <ol className="sh-steps" aria-label="Cómo va tu pedido">
             {steps.map((name, index) => {
               const done = index <= stepNow
@@ -695,7 +696,9 @@ export function OrderPageView({
                 <small>{[summary.name, place].filter(Boolean).join(" · ")}</small>
               ) : null}
               {spot ? <small>{spot}</small> : null}
-              {when && summary.state !== "cancelled" ? <small className="ok">{when}</small> : null}
+              {when && !soldOut && summary.state !== "cancelled" ? (
+                <small className="ok">{when}</small>
+              ) : null}
             </div>
             <div className="sh-end">
               <b>{summary.deliveryCents ? m(summary.deliveryCents) : "Gratis"}</b>
@@ -857,10 +860,12 @@ export function OrderPageView({
               turn: "Ya se vendió",
               pick: (
                 <>
-                  <p>Ya no alcanza: {soldOut}. No pagues este pedido.</p>
-                  <a className={manualOpenId === null ? "sh-main" : "sh-alt"} href="/">
-                    Ver otras opciones
-                  </a>
+                  <p>Ya no alcanza el stock: {soldOut}. No pagues este pedido.</p>
+                  {manualOpenId === null ? (
+                    <a className="sh-main" href="/">
+                      Ver otras opciones
+                    </a>
+                  ) : null}
                   {!manualMethods[0] ? null : manualOpenId === null ? (
                     <button
                       type="button"
@@ -886,6 +891,9 @@ export function OrderPageView({
                         paidAlready
                         onUploaded={uploaded}
                       />
+                      <a className="sh-alt" href="/">
+                        Ver otras opciones
+                      </a>
                     </>
                   )}
                 </>
@@ -904,7 +912,9 @@ export function OrderPageView({
               }
             : isConfirmedOrder
               ? {
-                  turn: `¡Gracias${summary.name ? `, ${summary.name}` : ""}!`,
+                  turn: soldOut
+                    ? "Recibimos tu pago"
+                    : `¡Gracias${summary.name ? `, ${summary.name}` : ""}!`,
                   pick: (
                     <>
                       <p>
@@ -914,6 +924,12 @@ export function OrderPageView({
                             ? `Adelanto de ${m(confirmedCents)} confirmado. ${later} pagas ${m(summary.dueCents)}.`
                             : `${later} pagas ${m(summary.dueCents)}.`}
                       </p>
+                      {soldOut ? (
+                        <p>
+                          Ya no alcanza el stock: {soldOut}. {summary.shop.name} lo cambia por otra
+                          opción o te devuelve tu dinero.
+                        </p>
+                      ) : null}
                       <p className="sh-plain">
                         {appointment
                           ? "Guarda esta página para ver tu cita."
