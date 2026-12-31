@@ -3,6 +3,7 @@ paths:
   - "gestoria/apps/api/src/order-steps.ts"
   - "gestoria/apps/app/src/lib/order-steps.ts"
   - "gestoria/apps/api/src/stock-holds.ts"
+  - "gestoria/apps/api/src/stock-watch.ts"
   - "gestoria/apps/api/src/automations.ts"
   - "gestoria/apps/api/src/stock.ts"
 ---
@@ -34,6 +35,13 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - Lo que otra pagó antes se dice antes de cobrar: `soldOutIn` (página del pedido, carrito y Sofi) y
   `mustBeAvailable` en todo lo que abre o hace un cobro en línea; uno nuevo también lo llama. La captura
   no se frena. Uno al recibir que se quedó sin lo suyo sale en «Te toca» (`withoutStockIn`).
+- La última es de quien la pagó primero (`paidAtSql`): `recordSale` no baja el stock que otra pagó antes
+  (`paidBefore`). A la que no alcanzó se le avisa con su pago (`paid_sold_out`).
+- Lo que se acaba se avisa desde `stock-watch.ts`, una vez y solo si bajó después de que ella lo eligió. El
+  pedido por pagar, en la vuelta de pedidos (`tellSoldOutIn`, de 8 a 21 h, también sin Sofi); si el aviso
+  no le llegó, «Te toca» (`untoldSoldOutIn`). El carrito y «queda una» los encarga Argos (`watchedIn`), con
+  `follow_restock` y en el horario de la tienda para escribir primero. Un texto nuevo que nombre un aviso
+  futuro solo promete uno de estos.
 - `held_until` es solo el plazo para pagar: las horas de su tienda (`store.hold_hours`, de 1 a 72, 24 de
   entrada; Datos de la tienda), o lo que vale su precio negociado si vence antes (el mismo vencimiento
   de su link). Pedidos y el plazo de lo que ofrece Sofi usan `holdUntil`; cambiarlas no mueve los

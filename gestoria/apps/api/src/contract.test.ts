@@ -768,7 +768,13 @@ describe("Argos se detiene con Sofi", () => {
     ).toBe(201)
     const [conv] = await db.ownerDb
       .insert(conversation)
-      .values({ storeId: shopId, channel: "whatsapp", createdBy: "u-rosa", customerName: "Ana" })
+      .values({
+        storeId: shopId,
+        channel: "whatsapp",
+        createdBy: "u-rosa",
+        customerName: "Ana",
+        lastCustomerAt: new Date(),
+      })
       .returning({ id: conversation.id })
     await db.ownerDb
       .insert(stockRequest)
@@ -958,10 +964,20 @@ describe("el Dueño cancela el plan (decisión del dueño, 20 dic 2026)", () => 
       currency: "PEN",
     })
     const shopId = created.json.store.id as string
-    await db.ownerDb.insert(storeAgent).values({ storeId: shopId, enabled: true, updatedBy: "u-rosa" })
-    await db.ownerDb.insert(storeMember).values({ storeId: shopId, userId: "u-lucia", role: "sales" })
+    await db.ownerDb
+      .insert(storeAgent)
+      .values({ storeId: shopId, enabled: true, updatedBy: "u-rosa" })
+    await db.ownerDb
+      .insert(storeMember)
+      .values({ storeId: shopId, userId: "u-lucia", role: "sales" })
     const active = {
-      access: { allowed: true, status: "active", reason: null, readOnlyAt: null, trialEndsAt: null },
+      access: {
+        allowed: true,
+        status: "active",
+        reason: null,
+        readOnlyAt: null,
+        trialEndsAt: null,
+      },
       agents: { trialExhausted: false, capReached: false },
     } as const
     admin.states.set(shopId, active)
@@ -1025,7 +1041,9 @@ describe("el Dueño cancela el plan (decisión del dueño, 20 dic 2026)", () => 
       await db.ownerDb
         .select()
         .from(contractOutbox)
-        .where(and(eq(contractOutbox.storeId, shopId), eq(contractOutbox.type, "account.canceled"))),
+        .where(
+          and(eq(contractOutbox.storeId, shopId), eq(contractOutbox.type, "account.canceled")),
+        ),
     ).toHaveLength(1)
   })
 })

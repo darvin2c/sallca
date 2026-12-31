@@ -18,9 +18,13 @@ import { ARGOS_ACTOR, withAgent } from "../agent.js"
 import { agentStopIn } from "../contract.js"
 import { variantPrices } from "../orders.js"
 import { autoUnitCents } from "../pricing.js"
+import { availableOf, heldIn } from "../stock-holds.js"
+import { buyingNow, watchedIn } from "../stock-watch.js"
+import type { StoreLinkDetail } from "../storefront-chat.js"
 import { inStore } from "../stores.js"
 import { storeClockIn } from "../time.js"
-import { matchCoveredIn, runCampaignsIn } from "./campaigns-loop.js"
+import { inStoreHours } from "./campaigns.js"
+import { argosSettingsIn, matchCoveredIn, runCampaignsIn } from "./campaigns-loop.js"
 import type { ChatModel } from "./model.js"
 import { profileStore } from "./profiling.js"
 import { moneyText as formatMoney } from "./tools.js"
@@ -57,6 +61,8 @@ interface Due {
   ref: string
   text: string
   lastCustomerAt: Date | null
+  /** El botón que abre lo suyo en la tienda en línea (`storeLinkDetail`). */
+  storeLink?: StoreLinkDetail
 }
 
 async function dueIn(tx: Db, storeId: string, now: Date) {
@@ -124,6 +130,10 @@ async function dueIn(tx: Db, storeId: string, now: Date) {
   }
 
   if (agent.followRestock) {
+    // En el horario de la tienda para escribir primero, salvo a quien está comprando en ese momento.
+    const { timeZone, today } = await storeClockIn(tx, storeId, now)
+    const inHours = inStoreHours(await argosSettingsIn(tx, storeId), timeZone, now)
+    const mayWrite = (last: Date | null) => inHours || buyingNow(last, now)
     const rows = await tx
       .select({
         request: stockRequest,
@@ -145,20 +155,32 @@ async function dueIn(tx: Db, storeId: string, now: Date) {
           isNull(stockRequest.notifiedAt),
           gt(productVariant.stock, 0),
           isNull(productVariant.removedAt),
+          // Pasadas las 24 horas WhatsApp no deja escribirle: sigue pendiente y sale cuando ella escriba.
+          gt(conversation.lastCustomerAt, new Date(now.getTime() - SERVICE_WINDOW_MS)),
         ),
       )
+      .orderBy(stockRequest.createdAt)
+    // Lo libre, sin lo que otra ya pagó: se avisa a tantas como haya, primero a quien lo pidió antes.
+    const held = await heldIn(tx, storeId, { variantIds: rows.map((r) => r.variant.id) })
+    const free = new Map(
+      rows.map((r) => [r.variant.id, availableOf(r.variant.stock, held.get(r.variant.id) ?? 0)]),
+    )
     // El precio de hoy, con la misma regla que el resto (promoción incluida).
     const prices = rows.length
       ? await variantPrices(
           tx,
           storeId,
           // El día de la tienda, con su hora: la promoción vale de un día a otro de su calendario.
-          (await storeClockIn(tx, storeId, now)).today,
+          today,
           rows.map((r) => r.variant.id),
         )
       : []
     const priceOf = new Map(prices.map((v) => [v.id, autoUnitCents(v.pricing, 1)]))
     for (const row of rows) {
+      const left = free.get(row.variant.id) ?? 0
+      // Las que siguen esperan otra vuelta: si para entonces todavía queda, se les avisa.
+      if (left <= 0 || !mayWrite(row.conv.lastCustomerAt)) continue
+      free.set(row.variant.id, left - 1)
       const price = priceOf.get(row.variant.id)
       const variant = row.variant.optionValues.join(" · ")
       due.push({
@@ -169,6 +191,12 @@ async function dueIn(tx: Db, storeId: string, now: Date) {
         lastCustomerAt: row.conv.lastCustomerAt,
       })
     }
+    // Lo que se acaba, a quien ya lo eligió. El botón abre su carrito o su pedido para pagarlo.
+    for (const item of await watchedIn(tx, storeId, now, mayWrite))
+      due.push({
+        ...item,
+        ...(item.kind === "last_unit" ? { storeLink: { cart: true, checkout: true } } : {}),
+      })
   }
 
   return due
@@ -230,7 +258,10 @@ export async function runArgos(
               now.getTime() - new Date(item.lastCustomerAt).getTime() > SERVICE_WINDOW_MS,
             followUp: item.kind,
             followUpRef: item.ref,
-            detail: { brief: "argos" },
+            detail: {
+              brief: "argos",
+              ...(item.storeLink ? { storeLink: item.storeLink } : {}),
+            },
             actorUserId: ARGOS_ACTOR,
           })
           // Ya escrito (otra vuelta de Argos): el índice único lo deja una sola vez.
@@ -269,6 +300,8 @@ const FOLLOW_WORDS: Record<FollowUp, string> = {
   payment: "recordar el pago",
   thanks: "agradecer y preguntar si llegó",
   back_in_stock: "avisar que volvió",
+  last_unit: "avisar que queda una",
+  sold_out: "avisar que se acabó",
   come_back: "invitar a volver",
   cart: "recordar su carrito sin pagar",
   pairs_with: "ofrecer lo que combina con lo que recibió",

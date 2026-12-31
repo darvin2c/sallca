@@ -55,6 +55,7 @@ import { openAgentExchangesIn } from "./return-cases.js"
 import { openSecret } from "./secrets.js"
 import { remindAppointmentsIn } from "./sofi/reminders.js"
 import { missingIn, soldOutIn } from "./stock-holds.js"
+import { tellSoldOutIn } from "./stock-watch.js"
 import { dayIn, momentWords, storeClockIn, zoneOr } from "./time.js"
 
 /**
@@ -898,6 +899,8 @@ export interface OrderRound {
   prepared: number
   assigned: number
   cancelled: number
+  /** Los avisos de que ya no alcanza lo de su pedido por pagar. */
+  soldOut: number
   reminded: number
   collected: number
   exchanges: number
@@ -922,6 +925,7 @@ export async function runOrderRound(
     prepared: 0,
     assigned: 0,
     cancelled: 0,
+    soldOut: 0,
     reminded: 0,
     collected: 0,
     exchanges: 0,
@@ -945,6 +949,7 @@ export async function runOrderRound(
       run.prepared += prepared.prepared
       run.assigned += prepared.assigned
       run.cancelled += await cancelExpiredIn(ownerDb, store.id, now)
+      run.soldOut += await tellSoldOutIn(ownerDb, store.id, timeZone, now)
       run.reminded += await remindLinksIn(ownerDb, store.id, timeZone, now)
       run.payBefore += await remindPayBeforeIn(ownerDb, link, store.id, timeZone, now)
       run.proofs += await remindProofsIn(ownerDb, store.id, now)

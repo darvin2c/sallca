@@ -289,7 +289,11 @@ export const briefKey = (customerId: string, action: ArgosAction, ref: string) =
 export const mondayOf = (day: string) => addDays(day, -weekdayOf(day))
 
 /** Si en ese momento la tienda deja escribir: su día y su hora. */
-export function inStoreHours(rules: CampaignRules, timeZone: string, now: Date): boolean {
+export function inStoreHours(
+  rules: Pick<CampaignRules, "fromHour" | "untilHour" | "days">,
+  timeZone: string,
+  now: Date,
+): boolean {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     hourCycle: "h23",

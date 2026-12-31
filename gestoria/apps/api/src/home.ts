@@ -25,6 +25,7 @@ import { can, type StoreSeat } from "./permissions.js"
 import { type QuestionLine, questionLinesIn } from "./questions.js"
 import { type ReturnToDo, returnToDoIn } from "./return-cases.js"
 import { collectedSinceIn, pendingNowIn } from "./sofi/reports.js"
+import { untoldSoldOutIn } from "./stock-watch.js"
 import { inStore } from "./stores.js"
 import { addDays, startOfDay, storeClockIn } from "./time.js"
 import { type TopicToDo, topicsToDoIn } from "./topics.js"
@@ -148,8 +149,18 @@ export type ToDoItem =
       /** Cuántos pedidos trae de vuelta a la tienda. */
       returns: number
     }
-  /** Pagado, pero no alcanza el stock de lo que lleva: «Ver pedido». */
-  | { kind: "stock"; when: "today"; orderId: string; number: string; customer: string }
+  /**
+   * No alcanza el stock de lo que lleva: «Ver pedido». Con `unpaid`, está por pagar y el aviso no le
+   * llegó a la clienta: hay que decírselo antes de que pague.
+   */
+  | {
+      kind: "stock"
+      when: "now" | "today"
+      orderId: string
+      number: string
+      customer: string
+      unpaid?: true
+    }
   /**
    * «Empacar» (lienzo de Pedidos, tablero 6): está «Preparando», sale hoy (o ya debía salir) y se
    * sabe con quién: el repartidor, la agencia o que lo recogen. Se confirma en el cajón del pedido.
@@ -623,6 +634,9 @@ export async function toDoIn(
       items.push({ kind: "same", when: "today", ...similar.first, more: similar.count - 1 })
     for (const o of await withoutStockIn(tx, storeId))
       items.push({ kind: "stock", when: "today", ...o })
+    // Sin pagar todavía: urge más, porque puede pagar algo que no hay.
+    for (const o of await untoldSoldOutIn(tx, storeId))
+      items.push({ kind: "stock", when: "now", unpaid: true, ...o })
     for (const line of await questionLinesIn(tx, storeId, can(seat, "settings")))
       items.push({ kind: "question", when: "today", ...line })
   }
@@ -670,6 +684,10 @@ export async function orderToDoIn(
   if (stockShort && can(role, "sales.handle")) {
     const short = (await withoutStockIn(tx, storeId)).find((o) => o.orderId === orderId)
     if (short) return { kind: "stock", when: "today", ...short }
+  }
+  if (can(role, "sales.handle")) {
+    const untold = (await untoldSoldOutIn(tx, storeId)).find((o) => o.orderId === orderId)
+    if (untold) return { kind: "stock", when: "now", unpaid: true, ...untold }
   }
   // Su cambio o su devolución (en el entregado o en el pedido del cambio), y después su reclamo.
   const [kase] = openCase ? await returnToDoIn(tx, storeId, role, new Date(), orderId) : []

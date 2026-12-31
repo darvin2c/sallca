@@ -10,13 +10,21 @@
  */
 import { randomBytes, randomUUID } from "node:crypto"
 import {
+  argosSettings,
+  conversation,
+  conversationMessage,
+  customerConsent,
   type Db,
   orderEvent,
   orderInvoice,
   orderPayment,
   productVariant,
   saleOrder,
+  stockMovement,
+  stockRequest,
   store,
+  storeAgent,
+  storefrontCart,
   storeLink,
   storeMember,
   taxConnection,
@@ -27,9 +35,10 @@ import { startTestDb, type TestDb } from "@gestoria/db/testing"
 import { eq, sql } from "drizzle-orm"
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from "jose"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { SOFI_ACTOR, withAgent } from "./agent.js"
+import { ARGOS_ACTOR, SOFI_ACTOR, withAgent } from "./agent.js"
 import { createApp } from "./app.js"
 import { remindProofsIn } from "./automations.js"
+import { outboundContext } from "./channel-outbox.js"
 import type { Storage } from "./files.js"
 import { PROOF_WAIT_MS } from "./home.js"
 import { maskedInvoiceOf } from "./invoices.js"
@@ -38,11 +47,13 @@ import { advanceOf, keptOnCancelOf } from "./on-delivery.js"
 import { recordGatewayPaymentIn, withoutStockIn } from "./orders.js"
 import { addPageProof, pageProofsIn, receiptTypeOf } from "./page-payments.js"
 import { sealSecret } from "./secrets.js"
+import { runArgos } from "./sofi/argos.js"
 import { heldIn } from "./stock-holds.js"
+import { tellSoldOutIn } from "./stock-watch.js"
 import { storefrontOrderUrl } from "./storefront-payment.js"
 import { queueCorrection, queuePaidSales, queueSale, runTaxDocuments } from "./tax/service.js"
 import { runTaxResets, type TaxDeps } from "./tax/settings.js"
-import { dayIn } from "./time.js"
+import { dayIn, startOfDay } from "./time.js"
 
 const ACCOUNT = "https://api.gestoria.test"
 const WEB = "https://app.gestoria.test"
@@ -670,6 +681,250 @@ describe("la última es de quien la paga primero (ADR 0265)", () => {
     const seen = await detail(late.id)
     expect(seen.state).toBe("to_confirm")
     expect(seen.soldOut).toEqual(["Bota de lluvia"])
+  })
+})
+
+describe("Argos y la vuelta de pedidos avisan lo que se acaba", () => {
+  const HOUR = 3_600_000
+  /** Mediodía de hoy en la tienda: ni de madrugada ni de noche, corra cuando corra la prueba. */
+  const noon = new Date(startOfDay(ZONE, today).getTime() + 12 * HOUR)
+  const at = (hour: number) => new Date(startOfDay(ZONE, today).getTime() + hour * HOUR)
+  const ago = (hours: number, from = noon) => new Date(from.getTime() - hours * HOUR)
+
+  const single = async (name: string, quantity = 1) => {
+    const made = await call("rosa", "POST", `${base}/products`, { name, listPriceCents: 12900 })
+    const id = (await call("rosa", "GET", `${base}/products/${made.json.product.id}`)).json.product
+      .variants[0].id as string
+    await call("rosa", "POST", `${base}/variants/${id}/movements`, { kind: "entry", quantity })
+    return id
+  }
+  const chat = async (name: string, last: Date | null = ago(2), over: Json = {}) => {
+    const id = randomUUID()
+    await db.ownerDb.insert(conversation).values({
+      id,
+      storeId,
+      channel: "whatsapp",
+      customerName: name,
+      createdBy: "canal",
+      lastCustomerAt: last,
+      ...over,
+    })
+    return id
+  }
+  const cart = async (conversationId: string, variantId: string, quantity = 1, chosen = ago(3)) => {
+    await db.ownerDb.insert(storefrontCart).values({
+      storeId,
+      keyHash: randomBytes(32).toString("hex"),
+      conversationId,
+      lines: [{ variantId, quantity }],
+      createdAt: chosen,
+      updatedAt: chosen,
+    })
+  }
+  /** Otra clienta se lleva unidades: el kardex, a la hora que se diga. */
+  const taken = (variantId: string, quantity: number, when = ago(1)) =>
+    db.ownerDb.insert(stockMovement).values({
+      storeId,
+      variantId,
+      kind: "sale",
+      quantity: -quantity,
+      reference: `Otra venta ${randomUUID().slice(0, 8)}`,
+      actorUserId: "u-lucia",
+      createdAt: when,
+    })
+  const told = async (conversationId: string) =>
+    db.ownerDb
+      .select({
+        kind: conversationMessage.followUp,
+        text: conversationMessage.text,
+        detail: conversationMessage.detail,
+        id: conversationMessage.id,
+      })
+      .from(conversationMessage)
+      .where(eq(conversationMessage.conversationId, conversationId))
+  const waiting = async (conversationId: string, orderId: string, when = ago(3)) =>
+    db.ownerDb
+      .update(saleOrder)
+      .set({ conversationId, createdAt: when, heldUntil: new Date(noon.getTime() + 20 * HOUR) })
+      .where(eq(saleOrder.id, orderId))
+
+  beforeAll(async () => {
+    await db.ownerDb
+      .insert(storeAgent)
+      .values({ storeId, enabled: true, updatedBy: "u-rosa" })
+      .onConflictDoUpdate({ target: storeAgent.storeId, set: { enabled: true } })
+    // Todos los días: la prueba corre también en domingo.
+    await db.ownerDb
+      .insert(argosSettings)
+      .values({ storeId, days: [1, 2, 3, 4, 5, 6, 7], updatedBy: "u-rosa" })
+      .onConflictDoUpdate({ target: argosSettings.storeId, set: { days: [1, 2, 3, 4, 5, 6, 7] } })
+  })
+
+  it("en el carrito: avisa que queda una y después que se acabó, cada cosa una vez", async () => {
+    const shoe = await single("Alpargata azul", 2)
+    const vera = await chat("Vera Luz")
+    await cart(vera, shoe)
+    // Quedan dos: nada que avisar.
+    await runArgos(db.ownerDb, db.appDb, noon)
+    expect(await told(vera)).toEqual([])
+    await taken(shoe, 1)
+    await runArgos(db.ownerDb, db.appDb, noon)
+    await runArgos(db.ownerDb, db.appDb, noon)
+    const [one, ...rest] = await told(vera)
+    expect(rest).toEqual([])
+    expect(one).toMatchObject({ kind: "last_unit", detail: { storeLink: { cart: true } } })
+    expect(one!.text).toMatch(/Queda 1 Alpargata azul de tu carrito/)
+    expect(one!.text).toMatch(/quien lo paga primero/)
+    await taken(shoe, 1)
+    await runArgos(db.ownerDb, db.appDb, noon)
+    await runArgos(db.ownerDb, db.appDb, noon)
+    const all = await told(vera)
+    expect(all.map((m) => m.kind).sort()).toEqual(["last_unit", "sold_out"])
+    expect(all.find((m) => m.kind === "sold_out")!.text).toMatch(
+      /Ya no queda Alpargata azul.*algo parecido/,
+    )
+  })
+
+  it("no avisa si ya quedaba una cuando la eligió, si pasó el día, si una persona atiende ni si pidió la baja", async () => {
+    const shoe = await single("Botita gris", 1)
+    const known = await chat("Ya Sabía")
+    await cart(known, shoe)
+    const pair = await single("Botita negra", 2)
+    const late = await chat("Hace Días", ago(30))
+    const person = await chat("Con Persona", ago(2), { handler: "person" })
+    const off = await chat("Con Baja")
+    const talking = await chat("Hablando", new Date(noon.getTime() - 60_000))
+    for (const id of [late, person, off, talking]) await cart(id, pair)
+    const [bye] = await db.ownerDb
+      .insert(conversationMessage)
+      .values({
+        storeId,
+        conversationId: off,
+        author: "customer",
+        text: "ya no me escriban",
+        actorUserId: "canal",
+      })
+      .returning({ id: conversationMessage.id })
+    await db.ownerDb.insert(customerConsent).values({
+      storeId,
+      conversationId: off,
+      messageId: bye!.id,
+      state: "unsubscribed",
+      channel: "whatsapp",
+      quote: "ya no me escriban",
+      actorUserId: SOFI_ACTOR,
+    })
+    await taken(pair, 1)
+    await runArgos(db.ownerDb, db.appDb, noon)
+    for (const id of [known, late, person, off, talking])
+      expect((await told(id)).filter((m) => m.kind)).toEqual([])
+  })
+
+  it("espera al horario de la tienda para escribir primero, salvo a quien escribió hace menos de una hora", async () => {
+    const shoe = await single("Pantufla", 2)
+    const asleep = await chat("Duerme", ago(4, at(3)))
+    const buying = await chat("Compra", ago(0.5, at(3)))
+    for (const id of [asleep, buying]) await cart(id, shoe, 1, ago(5, at(3)))
+    await taken(shoe, 1, ago(2, at(3)))
+    await runArgos(db.ownerDb, db.appDb, at(3))
+    expect(await told(asleep)).toEqual([])
+    expect((await told(buying)).map((m) => m.kind)).toEqual(["last_unit"])
+    await runArgos(db.ownerDb, db.appDb, at(9))
+    expect(await told(asleep)).toEqual([])
+    await runArgos(db.ownerDb, db.appDb, at(11))
+    expect((await told(asleep)).map((m) => m.kind)).toEqual(["last_unit"])
+  })
+
+  it("Argos lee solo los carritos de una conversación, y no cambia ninguno", async () => {
+    const shoe = await single("Chala", 2)
+    const mine = await chat("Con Chat")
+    await cart(mine, shoe)
+    const [loose] = await db.ownerDb
+      .insert(storefrontCart)
+      .values({
+        storeId,
+        keyHash: randomBytes(32).toString("hex"),
+        lines: [{ variantId: shoe, quantity: 1 }],
+      })
+      .returning({ id: storefrontCart.id })
+    const seen = await withAgent(db.appDb, ARGOS_ACTOR, storeId, (tx) =>
+      tx
+        .select({ id: storefrontCart.id, chat: storefrontCart.conversationId })
+        .from(storefrontCart),
+    )
+    expect(seen.some((c) => c.chat === mine)).toBe(true)
+    expect(seen.some((c) => c.id === loose!.id)).toBe(false)
+    const changed = await withAgent(db.appDb, ARGOS_ACTOR, storeId, (tx) =>
+      tx.update(storefrontCart).set({ lines: [] }).returning({ id: storefrontCart.id }),
+    ).catch(() => [])
+    expect(changed).toEqual([])
+  })
+
+  it("con el pedido por pagar: se acabó y se le dice que no lo pague, una vez, también con Sofi apagada", async () => {
+    const shoe = await single("Taco alto", 1)
+    const made = await create({
+      customerName: "Uma Paz",
+      lines: [{ variantId: shoe, quantity: 1 }],
+    })
+    const uma = await chat("Uma Paz", ago(2), { handler: "person" })
+    await waiting(uma, made.id)
+    const notices = async () =>
+      ((await detail(made.id)).events as Json[]).filter(
+        (e) => e.action === "notice" && e.detail.kind === "sold_out",
+      )
+    await tellSoldOutIn(db.ownerDb, storeId, ZONE, noon)
+    expect(await notices()).toEqual([])
+    await taken(shoe, 1)
+    // De noche no se le escribe.
+    await tellSoldOutIn(db.ownerDb, storeId, ZONE, at(23))
+    expect(await notices()).toEqual([])
+    await tellSoldOutIn(db.ownerDb, storeId, ZONE, noon)
+    await tellSoldOutIn(db.ownerDb, storeId, ZONE, noon)
+    const sent = await notices()
+    expect(sent).toHaveLength(1)
+    expect(sent[0].detail.text).toMatch(/ya no queda Taco alto: por favor, no hagas el pago/)
+    expect(sent[0].detail.text).toMatch(/Si ya pagaste, envíanos tu captura/)
+    // Si el aviso no le llegó, le toca a una persona; si volvió el stock, ya no.
+    const mine = async () => (await toDo()).filter((i) => i.orderId === made.id)
+    await db.ownerDb
+      .update(orderEvent)
+      .set({ createdAt: ago(1, new Date()) })
+      .where(eq(orderEvent.autoKey, "sold_out"))
+    expect(await mine()).toMatchObject([{ kind: "stock", when: "now", unpaid: true }])
+    await call("rosa", "POST", `${base}/variants/${shoe}/movements`, { kind: "entry", quantity: 1 })
+    expect(await mine()).toEqual([])
+  })
+
+  it("«te aviso cuando vuelva»: a tantas como haya, a quien lo pidió antes, y sin permiso de promociones sale", async () => {
+    const shoe = await single("Mocasín café", 1)
+    await taken(shoe, 1, ago(5))
+    const first = await chat("Primera")
+    const second = await chat("Segunda")
+    const old = await chat("Antigua", ago(40))
+    for (const [conversationId, hours] of [
+      [old, 6],
+      [first, 4],
+      [second, 3],
+    ] as const)
+      await db.ownerDb
+        .insert(stockRequest)
+        .values({ storeId, variantId: shoe, conversationId, createdAt: ago(hours) })
+    await call("rosa", "POST", `${base}/variants/${shoe}/movements`, { kind: "entry", quantity: 1 })
+    await runArgos(db.ownerDb, db.appDb, noon)
+    expect((await told(first)).map((m) => m.kind)).toEqual(["back_in_stock"])
+    expect(await told(second)).toEqual([])
+    // Nadie se la llevó: en la vuelta que sigue, a la que la pidió después.
+    await runArgos(db.ownerDb, db.appDb, noon)
+    expect((await told(second)).map((m) => m.kind)).toEqual(["back_in_stock"])
+    // Pasadas las 24 horas no se le puede escribir: sigue pendiente, no figura como avisada.
+    expect(await told(old)).toEqual([])
+    const [still] = await db.ownerDb
+      .select()
+      .from(stockRequest)
+      .where(eq(stockRequest.conversationId, old))
+    expect(still!.notifiedAt).toBeNull()
+    const [message] = await told(first)
+    expect((await outboundContext(db.ownerDb, storeId, message!.id))?.blocked).toBeNull()
   })
 })
 

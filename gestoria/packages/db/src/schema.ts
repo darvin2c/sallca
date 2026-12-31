@@ -4030,6 +4030,9 @@ export const FOLLOW_UPS = [
   "new",
   "clearance",
   "rebook",
+  // Lo que tiene en su carrito o en su pedido por pagar: queda una, o se acabó (`stock-watch.ts`).
+  "last_unit",
+  "sold_out",
 ] as const
 export type FollowUp = (typeof FOLLOW_UPS)[number]
 

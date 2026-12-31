@@ -148,6 +148,12 @@ export async function missingIn(tx: Db, orderId: string): Promise<string[]> {
   })
 }
 
+/** Lo que ya no alcanza (`missingIn`), dicho a la clienta sin decir por qué: no siempre se vendió. */
+export const goneWords = (gone: string[]) =>
+  gone.some((name) => name.endsWith(")"))
+    ? `ya no alcanza el stock de ${gone.join(" y ")}`
+    : `ya no queda ${gone.join(" ni ") || "lo que lleva"}`
+
 /**
  * Lo de un pedido por pagar que ya no alcanza (`missingIn`). Se dice antes de cobrar, en la página del
  * pedido, por Sofi y al abrir cualquier pago. Vacío si se puede pagar.

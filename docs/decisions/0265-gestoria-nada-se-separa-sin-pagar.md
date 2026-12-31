@@ -18,6 +18,12 @@ trabaja así: el producto es de quien lo paga.
   tienda o un pago que mandó antes de que salga. Todo lo demás al recibir no separa.
 - **`held_until` queda como el plazo para pagar.** Al vencer, gestorIA anula el pedido, como antes. No
   hay migración: cambia quién cuenta contra el stock, en una sola función (`holdsSql`).
+- **La última es de quien la pagó primero**, no de quien la pidió primero: cuenta la hora de la captura o
+  del pago (`paidAtSql`). A quien pagó después se le dice al recibir su pago, y elige cambio o devolución.
+- **Quien ya eligió algo se entera a tiempo.** Si se acaba lo de un pedido por pagar, se le escribe que no
+  lo pague y que mande su captura si ya pagó. Si queda una de lo que tiene en su carrito o su pedido, o se
+  acaba lo de su carrito, Argos le encarga a Sofi decírselo. Una sola vez, con la cantidad de verdad, y
+  solo si bajó después de que lo eligió. Quien solo preguntó se entera en la conversación.
 - **Lo vendido se dice antes de cobrar.** La página del pedido, el carrito y Sofi dicen que ya se
   vendió, y ningún pago en línea se abre ni se cobra (`mustBeAvailable`). La captura no se frena: si ya
   transfirió, la tienda tiene que saberlo.
@@ -34,7 +40,9 @@ trabaja así: el producto es de quien lo paga.
 ## Consecuencias
 
 - Dos clientas pueden pagar el último a la vez. El dinero de la segunda no se rechaza: el pedido queda
-  «falta stock» en «Te toca», para reponer, cambiar o devolver.
+  «falta stock» en «Te toca», para reponer, cambiar o devolver, y ella lo sabe desde que llega su pago.
+- Pasadas las 24 horas de WhatsApp no hay cómo escribirle libre: el pedido agotado sin avisar sale en «Te
+  toca», y «te aviso cuando vuelva» espera a que ella escriba.
 - Uno que se paga al recibir puede quedarse sin su producto antes de salir: también sale en «Te toca»
   (`withoutStockIn`).
 - El tope de una relámpago sigue contando lo pedido durante su plazo: es el tope de ese precio, no del
@@ -43,5 +51,5 @@ trabaja así: el producto es de quien lo paga.
 
 ## Referencias
 
-`gestoria/apps/api/src/stock-holds.ts`, `orders.ts` y `storefront-payment.ts`;
+`gestoria/apps/api/src/stock-holds.ts`, `stock-watch.ts`, `orders.ts` y `storefront-payment.ts`;
 `.claude/rules/gestoria/pasos-del-pedido.md`

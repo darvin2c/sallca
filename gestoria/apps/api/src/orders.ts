@@ -169,6 +169,7 @@ import { orderCampaignIn } from "./sofi/campaigns-money.js"
 import { cancelSale, heldBy, recordReturn, recordSale, variantCostsIn } from "./stock.js"
 import {
   availableOf,
+  goneWords,
   HOLD_MS,
   heldIn,
   holdHoursIn,
@@ -1329,6 +1330,8 @@ type Notice =
   | "payment_confirmed"
   // Su pago llegó y lo que lleva ya no alcanza: lo cambia o se le devuelve.
   | "paid_sold_out"
+  // Lo que lleva su pedido por pagar ya no alcanza (`stock-watch.ts`).
+  | "sold_out"
   | "payment_mismatch"
   | "payment_review"
   | "on_the_way"
@@ -1461,7 +1464,8 @@ export function noticeText(
           : order.state === "on_the_way" || order.state === "delivered"
             ? `Recibimos tu pago del pedido ${n}. ¡Gracias!`
             : `Recibimos tu pago del pedido ${n}. ¡Gracias! Te avisamos cuando salga.`,
-    paid_sold_out: `Recibimos tu pago del pedido ${n}, pero ya no queda ${(extra.soldOut ?? []).join(" ni ") || "lo que lleva"}. Disculpa la molestia. ¿Lo cambiamos por otra opción o te devolvemos tu dinero?`,
+    sold_out: `Hola${extra.name ? ` ${extra.name}` : ""}, de tu pedido ${n} ${goneWords(extra.soldOut ?? [])}: por favor, no hagas el pago. Si ya pagaste, envíanos tu captura por aquí. ¿Te muestro algo parecido?`,
+    paid_sold_out: `Recibimos tu pago del pedido ${n}, pero ${goneWords(extra.soldOut ?? [])}. Disculpa la molestia. ¿Lo cambiamos por otra opción o te devolvemos tu dinero?`,
     payment_mismatch: `No pudimos confirmar el pago de tu pedido ${n}. ¿Puedes revisarlo y enviarnos la captura otra vez?`,
     // Al deshacer una confirmación la captura sigue ahí: no se le pide otra, solo se le dice.
     payment_review: `Estamos revisando otra vez el pago de tu pedido ${n}. Te avisamos apenas esté confirmado.`,

@@ -1050,7 +1050,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "sofi-despues-de-la-venta",
         q: "¿Dónde elijo los mensajes de después de la venta?",
         a: [
-          "En el menú, en Tus agentes, en Argos, pestaña «Reglas», en «Qué le encarga a Sofi después de una venta». Con «Cambiar» enciendes o apagas cada uno: agradecer y preguntar si llegó bien (al día siguiente de la entrega), avisar que volvió lo que alguien pidió agotado, recordar el pago a quien no pagó e invitar a volver a quien dejó de comprar. Cada mensaje sale una vez, con un texto fijo.",
+          "En el menú, en Tus agentes, en Argos, pestaña «Reglas», en «Qué le encarga a Sofi después de una venta». Con «Cambiar» enciendes o apagas cada uno: agradecer y preguntar si llegó bien (al día siguiente de la entrega), avisar cuando algo vuelve, queda uno o se acaba, recordar el pago a quien no pagó e invitar a volver a quien dejó de comprar. Cada mensaje sale una vez, con un texto fijo.",
+          "El aviso de stock le llega a quien pidió que le avisen cuando vuelva, y a quien ya eligió algo que después se vendió: que queda uno de lo que tiene en su carrito o en su pedido por pagar, o que se acabó lo de su carrito. Sale en el «Horario para escribir primero» y solo en las 24 horas desde su último mensaje; si volvió pasado ese tiempo, espera a que ella escriba.",
           "Recordar el pago es la campaña «Carrito sin pagar», e invitar a volver son «Recuperar en riesgo» y «Despertar a las dormidas»: su línea dice cómo sale la campaña (sale sola, te pide permiso o en pausa), lo mismo que «Cómo sale cada campaña». Apagarlos las pausa; encenderlos pone a salir sola la que estaba en pausa, y la que te pide permiso lo sigue pidiendo. Si Sofi está en pausa, ninguno sale, y la tarjeta lo dice.",
         ],
         needs: "settings",
@@ -1113,6 +1114,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿El producto queda separado mientras la clienta no paga?",
         a: [
           "No: nada se separa sin pagar. Un pedido por pagar es de quien lo paga primero, así que otra clienta puede llevárselo. Sofi y la página del pedido se lo dicen: lo asegura al pagarlo. Si ya se vendió, se lo avisan antes de cobrarle y el pago en línea no se abre.",
+          "Si se vende mientras su pedido está por pagar, gestorIA le escribe para que no lo pague, le pide su captura si ya pagó y le ofrece otra opción, también con Sofi en pausa. Si ese mensaje no le puede llegar (pasaron 24 horas desde que escribió o compró sin escribirte), sale en «Te toca» para que le avises tú.",
+          "Si dos pagan la última, es de quien la pagó primero. A la otra se le dice al recibir su pago que ya no queda, y elige: cambiarla por otra opción o que le devuelvas su dinero.",
           "Cuando manda su captura, ese producto ya no se le vende a nadie más mientras la revisas; si «No coincide», tiene al menos 24 horas más para mandar otra. El stock del Catálogo baja al confirmar el pago. Tiene las horas para pagar que eligió la tienda, 24 de entrada; si no paga, el pedido se anula solo.",
           "Uno que se paga al recibir tampoco separa, salvo que ya haya pagado su adelanto: su stock baja al salir. Si otra clienta se lo llevó antes, sale en «Te toca» para que repongas, lo cambies o lo anules.",
           "Cambiar el pedido no alarga el plazo para pagar: sigue la hora de cuando se anotó. Y si lo nuevo ya no hay, no se cambia: el pedido sigue como estaba.",

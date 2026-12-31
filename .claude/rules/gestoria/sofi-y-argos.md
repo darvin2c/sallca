@@ -81,7 +81,8 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   agrega solo. «Por qué» en la prueba sale solo de lo anotado en su respuesta (`whyOf`).
 - Lo que no es de Sofi no se cambia en Sofi: los mensajes
   de después de la venta son «Qué le encarga a Sofi» en Argos › Reglas (`PATCH …/sofi/tasks`,
-  `saveSofiTasks`, `settings`). Agradecer y avisar lo que volvió son ajustes; recordar el pago e
+  `saveSofiTasks`, `settings`). Agradecer y avisar lo que vuelve, queda uno o se
+  acaba (`stock-watch.ts`) son ajustes; recordar el pago e
   invitar a volver SON campañas («Carrito sin pagar»; «Recuperar en riesgo» y «Despertar a las
   dormidas») y su línea es el modo de la campaña: apagar pausa, encender pasa a «sale solo» solo lo
   pausado (lo que pide permiso lo sigue pidiendo).

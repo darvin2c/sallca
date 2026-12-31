@@ -68,6 +68,9 @@ export async function queueOrderNotices(db: Db) {
   `)
 }
 
+/** Los seguimientos de lo que ella misma eligió o pidió: no necesitan su permiso de promociones. */
+const OWN_NOTICES = new Set<string>(["back_in_stock", "last_unit", "sold_out"])
+
 export async function outboundContext(db: Db, storeId: string, messageId: string) {
   const [row] = await db
     .select({ chat: conversation, message: conversationMessage, file: messageAttachment })
@@ -109,7 +112,10 @@ export async function outboundContext(db: Db, storeId: string, messageId: string
       skipTest: true,
     })
     if (records?.mixed) blocked = "Falta identificar a la clienta"
-    blocked ??= campaignConsentReason(consent?.state ?? "not_asked", brief?.action) || null
+    // Lo que ella pidió que le avisen o ya eligió no es una promoción: solo lo frena su baja.
+    const hers = OWN_NOTICES.has(message.followUp) && consent?.state !== "unsubscribed"
+    if (!hers)
+      blocked ??= campaignConsentReason(consent?.state ?? "not_asked", brief?.action) || null
     if (brief) {
       const [paid] = await db.execute(
         sql`select b.id from argos_brief b where b.id=${brief.id} and ${paidAfterBriefSql}`,

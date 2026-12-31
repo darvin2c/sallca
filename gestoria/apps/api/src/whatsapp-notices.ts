@@ -437,6 +437,10 @@ export async function staleNoticeReason(
     return "el pedido ya está pagado"
   if (NAMES_PAYMENT.has(kind) && (await missingIn(ownerDb, orderId)).length > 0)
     return "ya no queda lo que lleva"
+  if (kind === "sold_out") {
+    if (order.state !== "to_pay") return "el pedido ya no está por pagar"
+    if ((await missingIn(ownerDb, orderId)).length === 0) return "volvió a haber lo que lleva"
+  }
   if (kind === "on_the_way" && order.state !== "on_the_way")
     return order.state === "delivered"
       ? "el pedido ya se entregó"

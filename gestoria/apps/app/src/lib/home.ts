@@ -80,7 +80,15 @@ export type ToDoItem =
       /** Cuántos pedidos trae de vuelta (no los quiso o no pagó). */
       returns: number
     }
-  | { kind: "stock"; when: "today"; orderId: string; number: string; customer: string }
+  | {
+      kind: "stock"
+      when: "now" | "today"
+      orderId: string
+      number: string
+      customer: string
+      /** Está por pagar y el aviso no le llegó: hay que decírselo antes de que pague. */
+      unpaid?: true
+    }
   /** Está «Preparando» y se sabe con quién sale: se empaca en el cajón del pedido. */
   | {
       kind: "pack"
