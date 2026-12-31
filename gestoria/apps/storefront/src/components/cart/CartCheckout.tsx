@@ -1216,7 +1216,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         <small>
           {[pending.customerName, publicZone(pending.deliveryZone)].filter(Boolean).join(" · ")}
         </small>
-        {pendingWhen ? <small className="ok">{pendingWhen}</small> : null}
+        {pendingWhen && !soldOut ? <small className="ok">{pendingWhen}</small> : null}
       </div>
       <div className="sh-end">
         <b>{fee ?? "—"}</b>
