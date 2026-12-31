@@ -54,7 +54,7 @@ import {
 import { openAgentExchangesIn } from "./return-cases.js"
 import { openSecret } from "./secrets.js"
 import { remindAppointmentsIn } from "./sofi/reminders.js"
-import { soldOutIn } from "./stock-holds.js"
+import { missingIn, soldOutIn } from "./stock-holds.js"
 import { dayIn, momentWords, storeClockIn, zoneOr } from "./time.js"
 
 /**
@@ -725,6 +725,8 @@ async function remindPayBefore(
     if (order.state !== "to_ship" || order.deliverOn !== today) return null
     const balance = await balanceIn(tx, order)
     if (balance.dueCents <= 0 || balance.pendingCents > 0) return null
+    // Si otra se llevó lo suyo, no se le pide que pague: se le avisa que ya no queda.
+    if ((await missingIn(tx, order.id)).length > 0) return null
     const claimed = await logOnce(
       tx,
       storeId,

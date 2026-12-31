@@ -11,7 +11,11 @@ import { StoreError } from "./stores.js"
  * recibir), y lo que se puede vender es el stock menos lo que alguien ya pagó y todavía no bajó:
  *
  * - el que espera que una persona confirme su captura: la clienta ya mandó su dinero;
- * - el que se paga al recibir y ya pagó su adelanto.
+ * - el que se paga al recibir y ya pagó su adelanto;
+ * - el pagado que no alcanzó: lo que entre después es suyo, no de quien todavía no paga.
+ *
+ * Entre los que pagaron, gana el que pagó primero (`paidAtSql`): ni un pago en línea que entra después
+ * ni un pedido que se paga al recibir se llevan lo que otra ya pagó.
  *
  * Esa cuenta vive solo aquí. La usan cotizar, armar el pedido (el equipo y Sofi), «Para vender» y lo
  * que Sofi ve del catálogo. Los pedidos de «Probar a Sofi», los cambios y los de antes no cuentan.
@@ -37,21 +41,49 @@ export function holdUntil(now: Date, hours: number, priceExpiresAt: Date | null)
   return priceExpiresAt && priceExpiresAt < limit ? priceExpiresAt : limit
 }
 
+/** Si un pedido (`o`) ya bajó del stock lo suyo: tiene su venta en el kardex. */
+const outSql = (a: SQL) => sql`exists (
+        select 1 from stock_movement m where m.store_id = ${a}.store_id and m.kind = 'sale'
+          and (m.reference = 'Pedido ' || (case when ${a}.number < 10000 then lpad(${a}.number::text, 4, '0') else ${a}.number::text end)
+            or m.reference like 'Pedido ' || (case when ${a}.number < 10000 then lpad(${a}.number::text, 4, '0') else ${a}.number::text end) || ' · %'))`
+
 /**
  * Si lo que lleva un pedido (`o`, el alias de `sale_order`) ya está pagado y todavía no bajó del stock:
- * el que espera que confirmen su captura, y el que se paga al recibir si adelantó algo (el adelanto que
- * pide la tienda, o un pago que mandó antes de que salga), hasta que sale. Uno que ya vendió lo suyo (o un cambio) no cuenta: ya está fuera del stock.
+ * el que espera que confirmen su captura, el que se paga al recibir si adelantó algo (el adelanto que
+ * pide la tienda, o un pago que mandó antes de que salga) y el pagado que no alcanzó, hasta que sale.
+ * Uno que ya vendió lo suyo (o un cambio) no cuenta: ya está fuera del stock.
  */
 export function holdsSql(o: string): SQL {
   const a = sql.raw(o)
   return sql`(${a}.test = false and ${a}.kind = 'product' and ((${a}.held_until is not null and ${a}.state = 'to_confirm')
-    or (${a}.state = 'to_ship' and ${a}.payment_collection = 'on_delivery'
-      and (${a}.advance_cents > 0 or exists (select 1 from order_payment p
-        where p.order_id = ${a}.id and p.status in ('to_confirm', 'confirmed')))
-      and ${a}.exchange_of_id is null and not exists (
-        select 1 from stock_movement m where m.store_id = ${a}.store_id and m.kind = 'sale'
-          and (m.reference = 'Pedido ' || (case when ${a}.number < 10000 then lpad(${a}.number::text, 4, '0') else ${a}.number::text end)
-            or m.reference like 'Pedido ' || (case when ${a}.number < 10000 then lpad(${a}.number::text, 4, '0') else ${a}.number::text end) || ' · %')))))`
+    or (${a}.state = 'to_ship'
+      and ((${a}.payment_collection = 'on_delivery' and ${a}.advance_cents > 0)
+        or exists (select 1 from order_payment p
+          where p.order_id = ${a}.id and p.status in ('to_confirm', 'confirmed')))
+      and ${a}.exchange_of_id is null and not ${outSql(a)})))`
+}
+
+/**
+ * Cuándo pagó un pedido (`o`): su primer pago, también el que espera a una persona. Un cambio y lo que
+ * cubrió su saldo a favor ya están pagados al anotarse; el que no pagó nada va detrás de todos.
+ */
+const paidAtSql = (o: string): SQL => {
+  const a = sql.raw(o)
+  return sql`coalesce(
+    (select min(p.created_at) from order_payment p
+      where p.order_id = ${a}.id and p.status in ('to_confirm', 'confirmed')),
+    case when ${a}.exchange_of_id is not null or ${a}.total_cents = 0 or ${a}.state = 'to_confirm'
+      or (${a}.state = 'to_ship' and ${a}.advance_cents > 0) then ${a}.created_at
+      else 'infinity'::timestamptz end)`
+}
+
+/** Lo que otros pagaron antes que el pedido `o` de la variante `variant`, y todavía no bajó del stock. */
+export function paidBeforeSql(o: string, variant: SQL): SQL {
+  const a = sql.raw(o)
+  return sql`(select coalesce(sum(hl.quantity), 0)::int
+    from sale_order_line hl join sale_order h on h.id = hl.order_id
+    where h.store_id = ${a}.store_id and hl.variant_id = ${variant} and h.id <> ${a}.id
+      and ${holdsSql("h")} and ${paidAtSql("h")} < ${paidAtSql(o)})`
 }
 
 /** Lo ya pagado que falta bajar del stock, por cada variante de la tienda (o solo esas). */
@@ -80,40 +112,48 @@ export async function heldIn(
 /** Lo que se puede vender de una variante: su stock menos lo ya pagado, nunca menos de 0. */
 export const availableOf = (stock: number, held: number) => Math.max(0, stock - held)
 
+/** Lo que otros pagaron antes que este pedido, por cada variante que lleva: eso no lo puede tomar. */
+export async function paidBeforeIn(tx: Db, orderId: string): Promise<Map<string, number>> {
+  const rows = await tx.execute<{ variant_id: string; paid: number }>(sql`
+    select l.variant_id, ${paidBeforeSql("o", sql`l.variant_id`)} as paid
+    from sale_order o join sale_order_line l on l.order_id = o.id
+    where o.id = ${orderId} group by o.id, l.variant_id`)
+  return new Map([...rows].map((row) => [row.variant_id, Number(row.paid)]))
+}
+
 /**
- * Lo que lleva un pedido por pagar y ya no alcanza, con su nombre y cuántas quedan: otra clienta lo pagó antes. Se dice
- * antes de cobrar, en la página del pedido, por Sofi y al abrir cualquier pago. Vacío si se puede pagar.
+ * Lo que lleva un pedido que todavía no bajó del stock y ya no alcanza, con su nombre y cuántas quedan:
+ * se vendió, o lo pagó otra antes. Lo que se vende sin stock (por encargo, en preventa) no falta: se
+ * espera. Vacío si alcanza.
  */
-export async function soldOutIn(
-  tx: Db,
-  order: { id: string; storeId: string; state: string },
-): Promise<string[]> {
-  if (order.state !== "to_pay") return []
-  const rows = await tx.execute<{
-    variant_id: string
-    name: string
-    wanted: number
-    stock: number
-  }>(sql`
-    select l.variant_id, min(l.product_name || case when l.variant_name <> '' then ' ' || l.variant_name else '' end) as name,
-      sum(l.quantity)::int as wanted, min(v.stock)::int as stock
+export async function missingIn(tx: Db, orderId: string): Promise<string[]> {
+  const rows = await tx.execute<{ name: string; wanted: number; stock: number; paid: number }>(sql`
+    select min(l.product_name || case when l.variant_name not in ('', 'Única') then ' ' || l.variant_name else '' end) as name,
+      sum(l.quantity)::int as wanted, min(v.stock)::int as stock,
+      ${paidBeforeSql("o", sql`l.variant_id`)} as paid
     from sale_order o join sale_order_line l on l.order_id = o.id
       join product_variant v on v.id = l.variant_id join product p on p.id = v.product_id
-    where o.id = ${order.id} and o.store_id = ${order.storeId} and o.kind = 'product'
-      and o.test = false and o.exchange_of_id is null
+    where o.id = ${orderId} and o.kind = 'product' and o.test = false and o.exchange_of_id is null
+      and not ${outSql(sql.raw("o"))}
       and (p.status is null or p.status not in (${sql.join(
         SELLS_WITHOUT_STOCK.map((status) => sql`${status}`),
         sql`, `,
       )}))
-    group by l.variant_id`)
-  const lines = [...rows]
-  const held = await heldIn(tx, order.storeId, { variantIds: lines.map((l) => l.variant_id) })
-  return lines.flatMap((l) => {
-    const left = availableOf(Number(l.stock), held.get(l.variant_id) ?? 0)
+    group by o.id, l.variant_id order by min(l.position)`)
+  return [...rows].flatMap((l) => {
+    const left = availableOf(Number(l.stock), Number(l.paid))
     if (left >= Number(l.wanted)) return []
     // Pidió tres y quedan dos: se le dice, para que lleve las que hay.
     return [left > 0 ? `${l.name} (${left === 1 ? "queda 1" : `quedan ${left}`})` : l.name]
   })
+}
+
+/**
+ * Lo de un pedido por pagar que ya no alcanza (`missingIn`). Se dice antes de cobrar, en la página del
+ * pedido, por Sofi y al abrir cualquier pago. Vacío si se puede pagar.
+ */
+export async function soldOutIn(tx: Db, order: { id: string; state: string }): Promise<string[]> {
+  return order.state === "to_pay" ? missingIn(tx, order.id) : []
 }
 
 /** Frena un cobro de algo que ya se vendió: nadie paga lo que no hay. */

@@ -174,7 +174,10 @@ import {
   holdHoursIn,
   holdsSql,
   holdUntil,
+  missingIn,
   mustBeAvailable,
+  paidBeforeIn,
+  paidBeforeSql,
 } from "./stock-holds.js"
 import { creditForOrderIn } from "./store-credit.js"
 import { orderTaxOf } from "./store-rules.js"
@@ -216,11 +219,12 @@ export const stockReference = (order: { number: number; test: boolean }) =>
   `${order.test ? "Prueba" : "Pedido"} ${pad(order.number)}`
 
 /**
- * Si un pedido (`o`, el alias de `sale_order` en la consulta) no tiene fuera del stock lo que dicen
- * sus líneas: lo vendido menos lo que volvió, en todas sus referencias (`stock.ts`), no da sus
- * cantidades. Lo usan el pedido y Argos para decir «falta stock».
+ * Si un pedido por entregar (`o`, el alias de `sale_order`) no puede salir por falta de stock: lo que le
+ * falta bajar (sus líneas menos lo vendido y lo que volvió, en todas sus referencias de `stock.ts`) es
+ * más que lo que queda sin contar lo que otros pagaron antes (ADR 0265). Lo que se paga al recibir y se
+ * vende sin stock no falta: se espera.
  */
-export function stockShortSql(o: string) {
+const lacksStockSql = (o: string) => {
   const a = sql.raw(o)
   return sql`(${a}.kind = 'product' and exists (
     select 1 from (
@@ -234,24 +238,13 @@ export function stockShortSql(o: string) {
             or m.reference like (case when ${a}.test then 'Prueba ' else 'Pedido ' end)
               || lpad(${a}.number::text, 4, '0') || ' · %')
         group by m.variant_id
-    ) d group by d.variant_id having sum(d.q) <> 0))`
-}
-
-/**
- * Si un pedido por entregar (`o`) no puede salir por falta de stock: el pagado que no tiene fuera lo de
- * sus líneas (`stockShortSql`), y el que se paga al recibir cuyo producto ya se llevó otra clienta: no
- * separa nada (ADR 0265) y su stock baja recién al salir.
- */
-const lacksStockSql = (o: string) => {
-  const a = sql.raw(o)
-  return sql`(${stockShortSql(o)} and (${a}.payment_collection <> 'on_delivery' or exists (
-    select 1 from sale_order_line l join product_variant v on v.id = l.variant_id
-      join product p on p.id = v.product_id
-    where l.order_id = ${a}.id and (p.status is null or p.status not in (${sql.join(
+    ) d join product_variant v on v.id = d.variant_id join product p on p.id = v.product_id
+    where ${a}.payment_collection <> 'on_delivery' or p.status is null or p.status not in (${sql.join(
       SELLS_WITHOUT_STOCK.map((status) => sql`${status}`),
       sql`, `,
-    )}))
-    group by l.variant_id having sum(l.quantity) > min(v.stock))))`
+    )})
+    group by d.variant_id
+    having sum(d.q) > greatest(0, min(v.stock) - ${paidBeforeSql(o, sql`d.variant_id`)})))`
 }
 
 /**
@@ -1334,6 +1327,8 @@ type Notice =
   | "summary"
   | "link"
   | "payment_confirmed"
+  // Su pago llegó y lo que lleva ya no alcanza: lo cambia o se le devuelve.
+  | "paid_sold_out"
   | "payment_mismatch"
   | "payment_review"
   | "on_the_way"
@@ -1387,6 +1382,8 @@ export async function notifyCustomer(
     text?: string
     /** La persona lo abrió en el WhatsApp de su celular para enviarlo ella. */
     opened?: boolean
+    /** Lo que lleva y ya no alcanza (`missingIn`). */
+    soldOut?: string[]
     /** El link es por menos que el total (lo que adelanta si se paga al recibir): cuánto. */
     linkCents?: number | null
     /** El recordatorio: el nombre de la clienta y hasta cuándo lo puede pagar, en palabras. */
@@ -1464,6 +1461,7 @@ export function noticeText(
           : order.state === "on_the_way" || order.state === "delivered"
             ? `Recibimos tu pago del pedido ${n}. ¡Gracias!`
             : `Recibimos tu pago del pedido ${n}. ¡Gracias! Te avisamos cuando salga.`,
+    paid_sold_out: `Recibimos tu pago del pedido ${n}, pero ya no queda ${(extra.soldOut ?? []).join(" ni ") || "lo que lleva"}. Disculpa la molestia. ¿Lo cambiamos por otra opción o te devolvemos tu dinero?`,
     payment_mismatch: `No pudimos confirmar el pago de tu pedido ${n}. ¿Puedes revisarlo y enviarnos la captura otra vez?`,
     // Al deshacer una confirmación la captura sigue ahí: no se le pide otra, solo se le dice.
     payment_review: `Estamos revisando otra vez el pago de tu pedido ${n}. Te avisamos apenas esté confirmado.`,
@@ -2566,6 +2564,9 @@ export async function orderDetailIn(
         sql`select ${lacksStockSql("o")} as short from sale_order o where o.id = ${order.id}`,
       )
     )[0]?.short === true
+  // Lo que ya no alcanza de uno sin pagar o con su pago por revisar: quien lo atiende lo ve antes.
+  const soldOut =
+    order.state === "to_pay" || order.state === "to_confirm" ? await missingIn(tx, order.id) : []
   // La primera foto de cada producto.
   const photoBy = await firstPhotosIn(
     tx,
@@ -2880,6 +2881,8 @@ export async function orderDetailIn(
     ),
     /** Pagado, pero el stock no alcanzaba: se descuenta al salir. */
     stockPending,
+    /** Sin pagar o con su pago por revisar: lo que ya no alcanza, con cuántas quedan. */
+    soldOut,
     lines: lines.map((line) => ({
       ...line,
       photoId: photoBy.get(line.productId) ?? null,
@@ -3174,9 +3177,13 @@ export async function trySale(tx: Db, order: OrderRow, actor: string): Promise<b
   // Un pedido de prueba (de «Probar a Sofi») no mueve el stock; la venta de un servicio, tampoco.
   if (order.test || order.kind === "service") return true
   const lines = await saleLines(tx, order.id)
+  // El dinero ya entró, pero la unidad es de quien pagó primero (ADR 0265).
+  const paidBefore = await paidBeforeIn(tx, order.id)
   try {
     await tx.transaction((sp) =>
-      recordSale(sp as unknown as Db, order.storeId, actor, stockReference(order), lines),
+      recordSale(sp as unknown as Db, order.storeId, actor, stockReference(order), lines, {
+        paidBefore,
+      }),
     )
     return true
   } catch (error) {
@@ -3201,14 +3208,17 @@ async function holdsNowIn(tx: Db, order: Pick<OrderRow, "id">): Promise<boolean>
 async function mustSale(tx: Db, order: OrderRow, actor: string) {
   if (order.test || order.kind === "service") return
   const lines = await saleLines(tx, order.id)
+  const paidBefore = await paidBeforeIn(tx, order.id)
   try {
-    await recordSale(tx, order.storeId, actor, stockReference(order), lines)
+    await recordSale(tx, order.storeId, actor, stockReference(order), lines, { paidBefore })
   } catch (error) {
     if (error instanceof StoreError && error.code === "NOT_ENOUGH_STOCK")
       throw new StoreError(
         409,
         "NOT_ENOUGH_STOCK",
-        "No alcanza el stock para este pedido. Registra la entrada en el catálogo y vuelve a intentarlo.",
+        [...paidBefore.values()].some((n) => n > 0)
+          ? "Lo que queda ya lo pagó otra clienta. Revisa los pagos por confirmar, o registra la entrada en el catálogo y vuelve a intentarlo."
+          : "No alcanza el stock para este pedido. Registra la entrada en el catálogo y vuelve a intentarlo.",
       )
     if (error instanceof StoreError && error.code === "VARIANT_REMOVED")
       throw new StoreError(
@@ -3537,6 +3547,8 @@ export async function reviewPaymentIn(
       await setState(tx, order, "to_ship")
     }
     const after = await balanceIn(tx, order)
+    // Su dinero llegó y lo que lleva ya no alcanza: se le dice, y no se le cobra lo que falta.
+    const gone = await missingIn(tx, order.id)
     // Una captura (Yape, Plin, transferencia) confirmada que no alcanza para el pedido, anotada
     // por lo que dice o confirmada por menos, en un pedido que no se paga al recibir: Sofi le
     // cobra a la clienta lo que falta (decisión 25), con su link o por el mismo medio, fuera de
@@ -3551,7 +3563,8 @@ export async function reviewPaymentIn(
       !order.test &&
       order.paymentCollection !== "on_delivery" &&
       after.dueCents > 0 &&
-      after.pendingCents === 0
+      after.pendingCents === 0 &&
+      gone.length === 0
     await logEvent(tx, storeId, orderId, person.userId, "payment_confirmed", {
       amountCents: received,
       methodName: payment.methodName,
@@ -3567,10 +3580,14 @@ export async function reviewPaymentIn(
     })
     // Lo que hay que revisar (un pago doble, un pedido anulado) no se le avisa al cliente.
     if ((input.notify ?? true) && !extra && !collect)
-      await notifyCustomer(tx, order, person.userId, currency, "payment_confirmed", {
-        paidCents: received,
-        dueCents: after.dueCents,
-      })
+      await notifyCustomer(
+        tx,
+        order,
+        person.userId,
+        currency,
+        gone.length > 0 ? "paid_sold_out" : "payment_confirmed",
+        { paidCents: received, dueCents: after.dueCents, soldOut: gone },
+      )
   } else {
     await tx
       .update(orderPayment)
@@ -4697,9 +4714,11 @@ export async function changeOrderIn(
   const reference = stockReference(order)
   if (!order.test && (await heldBy(tx, storeId, reference)).size > 0) {
     const wanted = input.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity }))
+    // Ya bajó lo que llevaba: lo que agrega ahora no se lo quita a quien lo pagó y espera.
+    const paidBefore = await heldIn(tx, storeId, { variantIds: wanted.map((l) => l.variantId) })
     try {
       await tx.transaction((sp) =>
-        recordSale(sp as unknown as Db, storeId, actorUserId, reference, wanted),
+        recordSale(sp as unknown as Db, storeId, actorUserId, reference, wanted, { paidBefore }),
       )
     } catch (error) {
       if (
@@ -6088,10 +6107,15 @@ export async function recordGatewayPaymentIn(
       ...(rest ? { rest: true } : {}),
       ...(stockOk ? {} : { stockPending: true }),
     })
-    await notifyCustomer(db, order, null, currency, "payment_confirmed", {
-      paidCents: payment.amountCents,
-      dueCents: after.dueCents,
-    })
+    const gone = await missingIn(db, order.id)
+    await notifyCustomer(
+      db,
+      order,
+      null,
+      currency,
+      gone.length > 0 ? "paid_sold_out" : "payment_confirmed",
+      { paidCents: payment.amountCents, dueCents: after.dueCents, soldOut: gone },
+    )
     return
   }
   // No coincide: lo mira una persona. El dinero ya llegó, así que nunca se descarta.

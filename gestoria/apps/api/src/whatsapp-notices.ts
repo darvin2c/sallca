@@ -18,6 +18,7 @@ import { z } from "zod"
 import type { Person } from "./account.js"
 import { balanceIn } from "./balance.js"
 import { formatMoney } from "./money.js"
+import { missingIn } from "./stock-holds.js"
 import { storefrontOrderUrl } from "./storefront-payment.js"
 import { inStore, StoreError } from "./stores.js"
 
@@ -412,6 +413,8 @@ export async function noticeMessage(
 const AFTER_CANCEL = new Set(["cancelled", "refunded", "invoice"])
 /** Los avisos que piden pagar: no salen si el pedido ya no debe nada. */
 const ASKS_PAYMENT = new Set(["link", "reminder", "rest", "balance_request"])
+/** Los que además dicen a dónde pagar: ninguno sale si lo que lleva ya no alcanza. */
+const NAMES_PAYMENT = new Set([...ASKS_PAYMENT, "summary", "before_delivery"])
 
 /**
  * Si un aviso del pedido todavía vale con el pedido de ahora (su estado y lo que falta pagar): un
@@ -432,6 +435,8 @@ export async function staleNoticeReason(
   if (order.state === "cancelled" && !AFTER_CANCEL.has(kind)) return "el pedido se anuló"
   if (ASKS_PAYMENT.has(kind) && (await balanceIn(ownerDb, order)).dueCents <= 0)
     return "el pedido ya está pagado"
+  if (NAMES_PAYMENT.has(kind) && (await missingIn(ownerDb, orderId)).length > 0)
+    return "ya no queda lo que lleva"
   if (kind === "on_the_way" && order.state !== "on_the_way")
     return order.state === "delivered"
       ? "el pedido ya se entregó"

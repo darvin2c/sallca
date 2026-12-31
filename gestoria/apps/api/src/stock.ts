@@ -555,7 +555,12 @@ export async function recordSale(
   actorUserId: string,
   reference: string,
   lines: SaleLine[],
-  options: { returnsOnly?: boolean; stepReference?: string } = {},
+  options: {
+    returnsOnly?: boolean
+    stepReference?: string
+    /** Lo que otros pagaron antes (`paidBeforeIn`): no se toma aunque siga en el stock. */
+    paidBefore?: Map<string, number>
+  } = {},
 ) {
   return stockGuard(async () => {
     const want = new Map<string, number>()
@@ -578,6 +583,31 @@ export async function recordSale(
     const out = options.returnsOnly ? [] : deltas.filter((d) => d.delta > 0)
     const moves = [...back, ...out]
     if (moves.length === 0) return 0
+    const contested = out.filter((d) => (options.paidBefore?.get(d.variantId) ?? 0) > 0)
+    if (contested.length > 0) {
+      // De a una venta por tienda mientras se mira y se descuenta: dos pagos a la vez no toman lo mismo.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`stock:${storeId}`}))`)
+      const rows = await tx
+        .select({ id: productVariant.id, stock: productVariant.stock })
+        .from(productVariant)
+        .where(
+          inArray(
+            productVariant.id,
+            contested.map((d) => d.variantId),
+          ),
+        )
+      const stock = new Map(rows.map((row) => [row.id, row.stock]))
+      if (
+        contested.some(
+          (d) => (stock.get(d.variantId) ?? 0) - options.paidBefore!.get(d.variantId)! < d.delta,
+        )
+      )
+        throw new StoreError(
+          409,
+          "NOT_ENOUGH_STOCK",
+          "Lo que queda ya lo pagó otra clienta antes que esta.",
+        )
+    }
     const step = options.stepReference ?? (await nextReference(tx, storeId, reference))
     for (const move of moves)
       await tx.insert(stockMovement).values({
