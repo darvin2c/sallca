@@ -858,7 +858,7 @@ export function OrderPageView({
               pick: (
                 <>
                   <p>Ya no alcanza: {soldOut}. No pagues este pedido.</p>
-                  <a className="sh-main" href="/">
+                  <a className={manualOpenId === null ? "sh-main" : "sh-alt"} href="/">
                     Ver otras opciones
                   </a>
                   {!manualMethods[0] ? null : manualOpenId === null ? (

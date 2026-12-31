@@ -860,7 +860,7 @@ describe("Argos y la vuelta de pedidos avisan lo que se acaba", () => {
     expect(changed).toEqual([])
   })
 
-  it("con el pedido por pagar: se acabó y se le dice que no lo pague, una vez, también con Sofi apagada", async () => {
+  it("con el pedido por pagar: se acabó y se le dice que no lo pague, una vez, aunque la atienda una persona", async () => {
     const shoe = await single("Taco alto", 1)
     const made = await create({
       customerName: "Uma Paz",

@@ -1895,6 +1895,56 @@ describe("los avisos del pedido", () => {
     await call("rosa", "PUT", `${base}/whatsapp/notices`, { notice: "payment", enabled: true })
   })
 
+  it("«ya no queda» sale con Sofi apagada; pasadas 24 horas no puede, y si volvió a haber ya no sale", async () => {
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, storeId))
+      .orderBy(asc(saleOrder.number))
+    const [before] = await db.ownerDb
+      .select()
+      .from(productVariant)
+      .where(eq(productVariant.id, variantId))
+    await db.ownerDb.insert(saleOrderLine).values({
+      storeId,
+      orderId: order!.id,
+      productId: before!.productId,
+      variantId,
+      position: 1,
+      productName: "Botín Lima",
+      variantName: "39",
+      sku: before!.sku,
+      quantity: 1,
+      listUnitCents: 18900,
+      autoUnitCents: 18900,
+      floorUnitCents: 18900,
+      unitCents: 18900,
+    })
+    const stock = (n: number) =>
+      db.ownerDb.update(productVariant).set({ stock: n }).where(eq(productVariant.id, variantId))
+    const stateOf = async (messageId: string) =>
+      (await db.ownerDb.select().from(whatsappSend).where(eq(whatsappSend.messageId, messageId)))[0]
+        ?.state
+    await db.ownerDb.update(saleOrder).set({ state: "to_pay" }).where(eq(saleOrder.id, order!.id))
+    await db.ownerDb.update(storeAgent).set({ enabled: false })
+    await stock(0)
+    const late = await lateNotice("sold_out", order!.id)
+    await sendWhatsApp(db.ownerDb, deps)
+    expect(await stateOf(late)).toBe("out_of_window")
+    const inTime = await lateNotice("sold_out", order!.id)
+    await db.ownerDb
+      .update(conversation)
+      .set({ lastCustomerAt: new Date() })
+      .where(eq(conversation.id, (await ensureChat()).id))
+    await sendWhatsApp(db.ownerDb, deps)
+    expect(await stateOf(inTime)).toBe("sent")
+    await stock(before!.stock)
+    const stale = await lateNotice("sold_out", order!.id)
+    await sendWhatsApp(db.ownerDb, deps)
+    expect(await stateOf(stale)).toBe("rejected")
+    await db.ownerDb.update(storeAgent).set({ enabled: true })
+  })
+
   it("antes de enviar se revisa el pedido de ahora: lo que ya no corresponde no sale y queda dicho", async () => {
     const [order] = await db.ownerDb
       .select()
