@@ -749,7 +749,13 @@ function ShipAddress({
       ({ place }) => {
         if (!alive || !place || now.current.address !== before) return
         const written = landed(place, "gps", { text: "", pin: null })
-        set({ ...placed(written, now.current, deliveryId), deliveryId, located: true })
+        // Donde ese reparto no llega, cómo se le lleva lo elige quien vende.
+        const reaches = place.zones[deliveryId] !== null
+        set({
+          ...placed(written, now.current, deliveryId),
+          deliveryId: reaches ? deliveryId : now.current.deliveryId,
+          located: true,
+        })
       },
       // Sin respuesta, la pone el servidor al guardar.
       () => undefined,

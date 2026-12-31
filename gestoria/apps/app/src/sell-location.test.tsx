@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { type ComponentProps, useState } from "react"
 import { afterEach, expect, it, vi } from "vitest"
@@ -90,4 +90,24 @@ it("cerrada con Escape, la flecha vuelve a abrir la lista", async () => {
   expect(screen.queryByRole("option")).toBeNull()
   await userEvent.keyboard("{ArrowDown}")
   expect(screen.getByRole("option", { name: /Jirón Junín/ })).toBeTruthy()
+})
+
+const surco = { point: [-76.99, -12.13], district: null, street: "Monterrey" }
+
+it("si eligió otra forma de entrega antes de que respondiera, se respeta", async () => {
+  let answer = (_: unknown) => {}
+  at.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+  const state = show()
+  await userEvent.click(screen.getByText("Recojo"))
+  await act(async () => answer({ place: { ...surco, zones: { d1: "Media" } }, message: null }))
+  expect(state()).toMatchObject({ deliveryId: "d2", address: "", pin: null, located: false })
+})
+
+it("donde el reparto no llega, no queda elegido", async () => {
+  at.mockResolvedValue({ place: { ...surco, zones: { d1: null } }, message: null })
+  const state = show()
+  await waitFor(() => expect(state().located).toBe(true))
+  expect(state()).toMatchObject({ deliveryId: "", zone: "" })
+  await userEvent.click(screen.getByText("Reparto"))
+  expect(screen.getByText(/no está en las zonas de «Reparto»/)).toBeTruthy()
 })
