@@ -604,7 +604,11 @@ describe("la última es de quien la paga primero (ADR 0265)", () => {
     // El dinero de Ana entró y queda anotado, pero la unidad sigue siendo de Rosa.
     expect(await stockOf(shoe)).toBe(1)
     expect(await detail(ana.id)).toMatchObject({ state: "to_ship", paid: true, stockPending: true })
-    expect((await toDo()).some((i) => i.kind === "stock" && i.orderId === ana.id)).toBe(true)
+    // Con repartidor y todo, le toca conseguirlo o cambiarlo, y no empacar algo que no hay: ni en la
+    // lista ni en su página.
+    await call("lucia", "POST", `${base}/orders/${ana.id}/courier`, { courier: { name: "Jhon" } })
+    expect((await toDo()).filter((i) => i.orderId === ana.id).map((i) => i.kind)).toEqual(["stock"])
+    expect((await detail(ana.id)).toDo).toMatchObject({ kind: "stock" })
     // A Ana se le dice la verdad y qué puede hacer, nunca «te avisamos cuando salga».
     const [told] = (await notices(ana.id)).slice(-1)
     expect(told).toMatch(/Botín de cuero/)
@@ -632,6 +636,29 @@ describe("la última es de quien la paga primero (ADR 0265)", () => {
     await confirmAll(first.id)
     expect((await detail(first.id)).stockPending).toBe(false)
     expect(await stockOf(shoe)).toBe(0)
+  })
+
+  it("«No coincide» en algo que ya no queda no le pide pagar otra vez, y no se le escribe dos veces", async () => {
+    const shoe = await stocked("Alpargata", 1)
+    const lines = [{ variantId: shoe, quantity: 1 }]
+    const quick = await create({ customerName: "Ela Rápida", lines })
+    const late = await create({ customerName: "Fina Tarde", lines })
+    await online(quick)
+    await receipt(late.id, late.totalCents)
+    const [payment] = (await detail(late.id)).payments as Json[]
+    const seen = await call("lucia", "POST", `${base}/orders/${late.id}/notice-preview`, {
+      type: "mismatch",
+      paymentId: payment.id,
+    })
+    expect(seen.json.text).toMatch(/ya no queda Alpargata.*no hagas otro pago/)
+    const before = (await notices(late.id)).length
+    await call("lucia", "POST", `${base}/orders/${late.id}/payments/${payment.id}/review`, {
+      decision: "mismatch",
+      reason: "No llegó a mi cuenta",
+    })
+    expect((await notices(late.id)).slice(before)).toEqual([seen.json.text])
+    await tellSoldOutIn(db.ownerDb, storeId, "America/Lima", new Date("2026-12-30T17:00:00Z"))
+    expect(await notices(late.id)).toHaveLength(before + 1)
   })
 
   it("si la primera captura no era buena, la unidad es de la que pagó después", async () => {

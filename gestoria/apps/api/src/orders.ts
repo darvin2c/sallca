@@ -1407,6 +1407,7 @@ export async function notifyCustomer(
     sent: false,
     reason: NOT_SENT,
     ...(extra.opened ? { opened: true } : {}),
+    ...(extra.soldOut?.length ? { soldOut: true } : {}),
   }
   if (extra.autoKey && actorUserId) {
     const done = await logOnce(
@@ -1463,7 +1464,9 @@ export function noticeText(
             : `Recibimos tu pago del pedido ${n}. ¡Gracias! Te avisamos cuando salga.`,
     sold_out: `Hola${extra.name ? ` ${extra.name}` : ""}, de tu pedido ${n} ${goneWords(extra.soldOut ?? [])}: por favor, no hagas el pago. Si ya pagaste, envíanos tu captura por aquí. ¿Te muestro algo parecido?`,
     paid_sold_out: `Recibimos tu pago del pedido ${n}, pero ${goneWords(extra.soldOut ?? [])}. Disculpa la molestia. ¿Lo cambiamos por otra opción o te devolvemos tu dinero?`,
-    payment_mismatch: `No pudimos confirmar el pago de tu pedido ${n}. ¿Puedes revisarlo y enviarnos la captura otra vez?`,
+    payment_mismatch: extra.soldOut?.length
+      ? `No pudimos confirmar el pago de tu pedido ${n}, y ${goneWords(extra.soldOut)}: por favor, no hagas otro pago. Si ya pagaste, envíanos la captura otra vez: lo cambiamos por otra opción o te devolvemos tu dinero.`
+      : `No pudimos confirmar el pago de tu pedido ${n}. ¿Puedes revisarlo y enviarnos la captura otra vez?`,
     // Al deshacer una confirmación la captura sigue ahí: no se le pide otra, solo se le dice.
     payment_review: `Estamos revisando otra vez el pago de tu pedido ${n}. Te avisamos apenas esté confirmado.`,
     on_the_way: `Tu pedido ${n} va en camino${extra.agency ? ` por ${extra.agency}` : ""}.${extra.tracking ? ` Número de envío: ${extra.tracking}.` : ""}${extra.url ? ` Sigue tu entrega: ${extra.url}` : ""}`,
@@ -3618,8 +3621,12 @@ export async function reviewPaymentIn(
       amountCents: payment.amountCents,
       reason: input.reason,
     })
-    if ((input.notify ?? true) && mismatchNotified(order, payment))
-      await notifyCustomer(tx, order, person.userId, currency, "payment_mismatch")
+    if ((input.notify ?? true) && mismatchNotified(order, payment)) {
+      // Si además ya no queda, se le dice aquí mismo: no sale otro en la vuelta que sigue
+      // (`toldSoldOutSql`).
+      const soldOut = (pending?.n ?? 0) === 0 ? await missingIn(tx, orderId) : []
+      await notifyCustomer(tx, order, person.userId, currency, "payment_mismatch", { soldOut })
+    }
   }
   return orderDetailIn(tx, storeId, orderId)
 }

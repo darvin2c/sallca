@@ -51,6 +51,10 @@ function isDay(timeZone: string, now: Date): boolean {
 
 /* ------------------------------------------------------- el pedido por pagar que ya no alcanza */
 
+/** Si en el evento `e` ya se le dijo que no queda: este aviso, o el de su pago que no coincidió. */
+const toldSoldOutSql = sql`(e.auto_key = 'sold_out' or (e.action = 'notice'
+    and e.detail->>'kind' = 'payment_mismatch' and e.detail->>'soldOut' = 'true'))`
+
 export async function tellSoldOutIn(
   ownerDb: Db,
   storeId: string,
@@ -62,7 +66,7 @@ export async function tellSoldOutIn(
       left join conversation c on c.id = o.conversation_id
     where o.store_id = ${storeId} and o.state = 'to_pay' and o.test = false and o.kind = 'product'
       and (o.held_until is null or o.held_until > ${now.toISOString()}::timestamptz)
-      and not exists (select 1 from order_event e where e.order_id = o.id and e.auto_key = 'sold_out')
+      and not exists (select 1 from order_event e where e.order_id = o.id and ${toldSoldOutSql})
     order by o.number`)
   const day = isDay(timeZone, now)
   let told = 0
@@ -100,7 +104,9 @@ export async function tellSoldOutIn(
 export async function untoldSoldOutIn(tx: Db, storeId: string, now = new Date()) {
   const rows = await tx.execute<{ id: string; code: string; customer_name: string }>(sql`
     select o.id, o.code, o.customer_name from sale_order o
-      join order_event e on e.order_id = o.id and e.auto_key = 'sold_out'
+      -- El último en que se le dijo: el del vigilante o el de «No coincide».
+      join lateral (select e.id, e.created_at from order_event e
+        where e.order_id = o.id and ${toldSoldOutSql} order by e.created_at desc limit 1) e on true
       left join whatsapp_send s on s.message_id = e.id
     where o.store_id = ${storeId} and o.state = 'to_pay' and o.test = false
       and coalesce(s.state, 'waiting') not in ('sending', 'sent', 'delivered', 'read')

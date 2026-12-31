@@ -43,6 +43,8 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   `follow_restock` y en el horario de la tienda para escribir primero; al enviarlo se mira el stock otra
   vez (`outboundContext`). Un texto nuevo que nombre un aviso
   futuro solo promete uno de estos.
+- Pagado y sin stock, le toca a la tienda conseguirlo, cambiarlo o devolverlo: no sale para empacar ni
+  para elegir repartidor (`toDoIn`, `orderToDoIn`), y la página de la clienta lo dice.
 - Lo de un pedido en el kardex se busca siempre con `movementOfSql` (su índice y sus números de cinco
   cifras): lo que tiene fuera es lo vendido menos lo que volvió.
 - La base solo deja a cada agente cambiar los pedidos que anotó: la vitrina deja uno de Sofi, y Sofi

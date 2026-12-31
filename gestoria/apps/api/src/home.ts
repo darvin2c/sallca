@@ -601,6 +601,7 @@ export async function toDoIn(
   }
   if (can(seat, "payments.confirm")) items.push(...(await refundsDueIn(tx, storeId)))
   if (can(seat, "sales.handle")) items.push(...(await invoicesDueIn(tx, storeId)))
+  const short = can(seat, "sales.handle") ? await withoutStockIn(tx, storeId) : []
   if (can(seat, "deliveries")) {
     // Lo que quedó en un feriado se pasa a otro día: es su única línea (no se empaca ese día).
     const holidays = await onHolidays(tx, storeId, today)
@@ -617,7 +618,13 @@ export async function toDoIn(
         (item) => !("orderId" in item && (again.has(item.orderId) || moved.has(item.orderId))),
       ),
     )
-    items.push(...preparing)
+    // Lo que no hay no se empaca ni se le busca repartidor: su línea es la del stock.
+    const lacking = new Set(short.map((o) => o.orderId))
+    items.push(
+      ...preparing.filter(
+        (item) => !((item.kind === "pack" || item.kind === "courier") && lacking.has(item.orderId)),
+      ),
+    )
   }
   if (can(seat, "cash") && only === null)
     for (const group of await cashToReceiveIn(tx, storeId))
@@ -634,8 +641,7 @@ export async function toDoIn(
     const similar = only === null ? await similarIn(tx, storeId) : { first: null, count: 0 }
     if (similar.first)
       items.push({ kind: "same", when: "today", ...similar.first, more: similar.count - 1 })
-    for (const o of await withoutStockIn(tx, storeId))
-      items.push({ kind: "stock", when: "today", ...o })
+    for (const o of short) items.push({ kind: "stock", when: "today", ...o })
     // Sin pagar todavía: urge más, porque puede pagar algo que no hay.
     for (const o of await untoldSoldOutIn(tx, storeId))
       items.push({ kind: "stock", when: "now", unpaid: true, ...o })
@@ -674,6 +680,13 @@ export async function orderToDoIn(
   if (can(role, "deliveries")) {
     const [holiday] = await onHolidays(tx, storeId, today, orderId)
     if (holiday) return holiday
+  }
+  // Antes que empacar: lo que no hay no se empaca.
+  if (stockShort && can(role, "sales.handle")) {
+    const short = (await withoutStockIn(tx, storeId)).find((o) => o.orderId === orderId)
+    if (short) return { kind: "stock", when: "today", ...short }
+  }
+  if (can(role, "deliveries")) {
     const [prepare] = await preparingToDo(tx, storeId, today, orderId)
     if (prepare) return prepare
     const [missed] = await missedOrders(tx, storeId, orderId)
@@ -682,12 +695,6 @@ export async function orderToDoIn(
   if (can(role, "sales.handle")) {
     const [invoice] = await invoicesDueIn(tx, storeId, orderId)
     if (invoice) return invoice
-  }
-  if (stockShort && can(role, "sales.handle")) {
-    const short = (await withoutStockIn(tx, storeId)).find((o) => o.orderId === orderId)
-    if (short) return { kind: "stock", when: "today", ...short }
-  }
-  if (can(role, "sales.handle")) {
     const untold = (await untoldSoldOutIn(tx, storeId)).find((o) => o.orderId === orderId)
     if (untold) return { kind: "stock", when: "now", unpaid: true, ...untold }
   }
