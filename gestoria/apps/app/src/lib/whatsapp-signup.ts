@@ -5,8 +5,9 @@
  * clínicas (pendiente: moverla a `shared/` en su propio cambio).
  * https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/implementation
  *
- * Las formas son las que publica Meta para Embedded Signup v5 (los avisos son los mismos que en v4,
- * con la sesión fija); la ventana real no se ha visto todavía.
+ * gestorIA abre la v5 (`signupExtras`), que manda la cuenta en `messaging_account_ids`; la v4, la de
+ * las clínicas, la manda en `waba_id`. Es el mismo id.
+ * https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/version-5
  */
 
 /** Solo se escucha a Meta: `facebook.com` o uno de sus subdominios, por https. */
@@ -24,7 +25,7 @@ export function fromFacebook(origin: string): boolean {
 
 export type SessionEvent =
   /** `businessApp`: el número sigue en la app WhatsApp Business del celular (coexistencia). */
-  | { kind: "finished"; wabaId: string; phoneNumberId: string | null; businessApp: boolean }
+  | { kind: "finished"; wabaIds: string[]; phoneNumberId: string | null; businessApp: boolean }
   | { kind: "no-number" }
   /** `step`: el paso de la ventana donde quedó (`current_step`), si Meta lo dijo. */
   | { kind: "cancelled"; step: string | null }
@@ -65,11 +66,14 @@ export function readSessionEvent(raw: unknown): SessionEvent | null {
   if (event === "ERROR") return { kind: "error", message: text(data.error_message) }
   if (event === "FINISH_ONLY_WABA") return { kind: "no-number" }
   if (event.startsWith("FINISH")) {
-    const wabaId = id(data.waba_id)
+    const accounts = Array.isArray(data.messaging_account_ids)
+      ? data.messaging_account_ids
+      : [data.waba_id]
+    const wabaIds = accounts.map(id).filter((account) => account !== null)
     const phoneNumberId = id(data.phone_number_id)
     const businessApp = event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"
-    if (!wabaId || (!phoneNumberId && !businessApp)) return { kind: "no-number" }
-    return { kind: "finished", wabaId, phoneNumberId, businessApp }
+    if (!wabaIds.length || (!phoneNumberId && !businessApp)) return { kind: "no-number" }
+    return { kind: "finished", wabaIds, phoneNumberId, businessApp }
   }
   return null
 }

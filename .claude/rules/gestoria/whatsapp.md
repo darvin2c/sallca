@@ -42,7 +42,10 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   solo para una tienda demo (`DEMO_STORE` y las de `store_demo_build`, con el número de prueba de
   Meta) y cuando el servidor no tiene `GESTORIA_META_CONFIG_ID`.
   gestorIA no escribe la ruta dentro de la app: «Meta te dice dónde tocar en tu app». No trae los
-  chats de antes. El paso «Conecta tu WhatsApp» cuenta solo con «Conectar WhatsApp» en el
+  chats de antes: con el número del celular pide la agenda y el historial, porque Meta lo exige en
+  24 horas, y no los guarda. Si el número es del celular o nuevo lo dice Meta al terminar
+  (`businessApp`), no lo que se marcó antes. La versión de la ventana (`signupExtras`) y lo que se
+  lee de ella (`readSessionEvent`) cambian juntas: cada versión nombra distinto la cuenta. El paso «Conecta tu WhatsApp» cuenta solo con «Conectar WhatsApp» en el
   servidor (`configureChats`).
 - «Se cayó» es `store_whatsapp.lost_at` con su motivo: lo anota el sistema por `account_update` o
   por una clave que Meta ya no acepta; volver a conectar lo limpia. Con el número caído no sale

@@ -113,6 +113,9 @@ function metaAsUsual() {
     }),
   )
   meta.set(`POST /v25.0/${WABA_ID}/subscribed_apps`, () => json({ success: true }))
+  meta.set(`POST /v25.0/${NUMBER_ID}/smb_app_data`, () =>
+    json({ messaging_product: "whatsapp", request_id: "r1" }),
+  )
   meta.set(`POST /v25.0/${NUMBER_ID}/whatsapp_business_profile`, () => json({ success: true }))
   meta.set(`POST /v25.0/${NUMBER_ID}/conversational_automation`, () => json({ success: true }))
   meta.set(`GET /v25.0/${WABA_ID}/message_templates`, () => json({ data: templates }))
@@ -225,7 +228,7 @@ const fromCustomer = (message: Json) =>
 const signup = (who: Who = "rosa", extra: Json = {}) =>
   call(who, "POST", `${base}/whatsapp/signup`, {
     code: "codigo-de-la-ventana-de-meta",
-    wabaId: WABA_ID,
+    wabaIds: [WABA_ID],
     businessApp: true,
     ...extra,
   })
@@ -381,6 +384,13 @@ describe("conectar con Facebook", () => {
     expect(row?.accessTokenEnc).not.toContain(TOKEN)
     // Meta solo prometió la cuenta: el número lo buscó el servidor.
     expect(asked.some((a) => a.url.pathname.endsWith("/phone_numbers"))).toBe(true)
+    // El número sigue en el celular: Meta pide sincronizar en 24 horas y no se registra con PIN.
+    expect(
+      asked
+        .filter((a) => a.url.pathname.endsWith(`/${NUMBER_ID}/smb_app_data`))
+        .map((a) => a.body?.sync_type),
+    ).toEqual(["smb_app_state_sync", "history"])
+    expect(asked.some((a) => a.url.pathname.endsWith("/register"))).toBe(false)
     // El perfil y las frases sugeridas, y los cuatro avisos del pedido a revisión.
     const prompts = asked.find((a) => a.url.pathname.endsWith("/conversational_automation"))
     expect(prompts?.body?.prompts).toHaveLength(4)
@@ -404,12 +414,49 @@ describe("conectar con Facebook", () => {
     expect(JSON.stringify(status.json)).not.toContain(TOKEN)
   })
 
-  it("un número que no está en la app WhatsApp Business no se conecta", async () => {
-    asked.length = 0
-    const sent = await signup("rosa", { businessApp: false, phoneNumberId: NUMBER_ID })
-    expect(sent.status).toBe(400)
-    expect(sent.json.error.code).toBe("SIGNUP_NOT_BUSINESS_APP")
-    expect(asked).toHaveLength(0)
+  it("con varias cuentas se queda con la que tiene el número; si ninguna lo tiene, no conecta", async () => {
+    const other = "2200330044005500"
+    // Ni una cuenta que Meta no deja leer ni un no al sincronizar el celular impiden conectar.
+    const no = () => json({ error: { code: 200, message: "Permissions error" } }, 403)
+    meta.set(`GET /v25.0/${other}/phone_numbers`, no)
+    meta.set(`POST /v25.0/${NUMBER_ID}/smb_app_data`, no)
+    const sent = await signup("rosa", { wabaIds: [other, WABA_ID], phoneNumberId: NUMBER_ID })
+    expect(sent.status).toBe(200)
+    await settle()
+    const [row] = await db.ownerDb
+      .select()
+      .from(storeWhatsapp)
+      .where(eq(storeWhatsapp.storeId, storeId))
+    expect(row).toMatchObject({ wabaId: WABA_ID, phoneNumberId: NUMBER_ID, lostAt: null })
+    meta.set(`GET /v25.0/${WABA_ID}/phone_numbers`, () => json({ data: [] }))
+    const none = await signup("rosa", { wabaIds: [other, WABA_ID], phoneNumberId: NUMBER_ID })
+    expect(none.json.error.code).toBe("SIGNUP_NO_NUMBER")
+  })
+
+  it("los archivos del historial del celular no entran a la Bandeja ni le quitan el chat a Sofi", async () => {
+    const before = await db.ownerDb.select().from(conversationMessage)
+    const res = await webhook([
+      {
+        field: "history",
+        value: {
+          messaging_product: "whatsapp",
+          metadata: { display_phone_number: "51987654321", phone_number_id: NUMBER_ID },
+          message_echoes: [
+            {
+              from: "51987654321",
+              to: CUSTOMER,
+              id: "wamid.historial-1",
+              timestamp: "1790000000",
+              type: "image",
+              image: { id: "777", mime_type: "image/jpeg", caption: "El botín negro" },
+            },
+          ],
+        },
+      },
+    ])
+    expect(res.status).toBe(200)
+    await settle()
+    expect(await db.ownerDb.select().from(conversationMessage)).toHaveLength(before.length)
   })
 
   it("un número nuevo se registra con un PIN de 6 dígitos que queda guardado cifrado", async () => {
@@ -418,7 +465,7 @@ describe("conectar con Facebook", () => {
       pin = (JSON.parse(String(init.body)) as Json).pin
       return json({ success: true })
     })
-    const sent = await signup("rosa", { number: "new", businessApp: false })
+    const sent = await signup("rosa", { businessApp: false, phoneNumberId: NUMBER_ID })
     expect(sent.status).toBe(200)
     await settle()
     expect(pin).toMatch(/^\d{6}$/)
@@ -435,7 +482,9 @@ describe("conectar con Facebook", () => {
       again = (JSON.parse(String(init.body)) as Json).pin
       return json({ success: true })
     })
-    expect((await signup("rosa", { number: "new" })).status).toBe(200)
+    expect((await signup("rosa", { businessApp: false, phoneNumberId: NUMBER_ID })).status).toBe(
+      200,
+    )
     await settle()
     expect(again).toBe(pin)
     const [connected] = await db.ownerDb
@@ -446,7 +495,7 @@ describe("conectar con Facebook", () => {
     meta.set(`POST /v25.0/${NUMBER_ID}/register`, () =>
       json({ error: { code: 100, message: "Invalid parameter" } }, 400),
     )
-    const refused = await signup("rosa", { number: "new" })
+    const refused = await signup("rosa", { businessApp: false, phoneNumberId: NUMBER_ID })
     expect(refused.json.error.code).toBe("SIGNUP_REGISTER")
     const [left] = await db.ownerDb
       .select()
@@ -458,7 +507,7 @@ describe("conectar con Facebook", () => {
     meta.set(`POST /v25.0/${NUMBER_ID}/register`, () =>
       json({ error: { code: 2, message: "Service temporarily unavailable" } }, 503),
     )
-    const pending = await signup("rosa", { number: "new" })
+    const pending = await signup("rosa", { businessApp: false, phoneNumberId: NUMBER_ID })
     expect(pending.status).toBe(200)
     expect(pending.json.registered).toBe(false)
     const status = await call("rosa", "GET", `${base}/whatsapp`)

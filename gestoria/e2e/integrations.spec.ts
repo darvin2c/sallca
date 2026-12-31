@@ -348,6 +348,90 @@ test("cada chat se conecta con un botón que lleva su nombre; Facebook solo se a
   await expect(page.getByText(/Se abre la guía para conectarlo con tu propia app/)).toBeVisible()
 })
 
+test("«Conectar WhatsApp»: lo que devuelve la ventana de Meta llega al servidor y la página pasa a conectada", async ({
+  page,
+}) => {
+  await fetch(`${ACCOUNT}/__como/rosa`, { method: "POST" })
+  // La ventana de Meta, simulada con el aviso de su versión 5. La primera vez se cierra con la X en
+  // la última pantalla: Meta avisa la cuenta, pero no da el permiso.
+  await page.route("https://connect.facebook.net/**", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      headers: { "access-control-allow-origin": "*" },
+      body: `
+        let times = 0
+        window.FB = {
+          init() {},
+          login(done, options) {
+            const fresh = Boolean(options.extras.features)
+            setTimeout(() => window.dispatchEvent(new MessageEvent("message", {
+              origin: "https://www.facebook.com",
+              data: JSON.stringify({
+                type: "WA_EMBEDDED_SIGNUP",
+                event: fresh ? "FINISH" : "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
+                data: {
+                  phone_number_id: "1379498931910941",
+                  is_on_biz_app: !fresh,
+                  messaging_account_ids: ["2200330044005500"],
+                  primary_waac_ids: [],
+                  business_id: "3300440055006600",
+                },
+              }),
+            })), 200)
+            times += 1
+            const first = times === 1
+            setTimeout(() => done({ authResponse: first ? null : { code: "codigo-de-la-ventana" } }), 400)
+          },
+        }
+        window.fbAsyncInit()
+      `,
+    }),
+  )
+  let connected = false
+  await page.route(/\/api\/stores\/[^/]+\/whatsapp$/, (route) =>
+    route.fulfill({
+      json: {
+        available: true,
+        facebook: { appId: "1", configId: "2", graphVersion: "v25.0" },
+        pasteAllowed: false,
+        connected: connected
+          ? {
+              displayNumber: "+51 987 654 321",
+              verifiedName: "Calzados Rosa",
+              hint: "abcd",
+              connectedAt: new Date().toISOString(),
+              connectedWith: "facebook",
+              businessApp: false,
+            }
+          : null,
+        lost: null,
+        revoked: false,
+      },
+    }),
+  )
+  const sent: unknown[] = []
+  await page.route(/\/api\/stores\/[^/]+\/whatsapp\/signup$/, (route) => {
+    sent.push(route.request().postDataJSON())
+    connected = true
+    return route.fulfill({ json: { displayNumber: "+51 987 654 321", registered: true } })
+  })
+  await page.goto(`${BASE}/integrations/whatsapp`)
+  await page.getByRole("radio", { name: /Un número nuevo/ }).click()
+  await page.getByRole("button", { name: "Conectar WhatsApp", exact: true }).click()
+  await expect(page.getByRole("alert")).toContainText("quedó sin permiso")
+  expect(sent).toHaveLength(0)
+  await page.getByRole("button", { name: "Volver a intentar" }).click()
+  await expect(page.getByText("+51 987 654 321 quedó conectado")).toBeVisible()
+  expect(sent).toEqual([
+    {
+      code: "codigo-de-la-ventana",
+      wabaIds: ["2200330044005500"],
+      phoneNumberId: "1379498931910941",
+      businessApp: false,
+    },
+  ])
+})
+
 test("con tu propia app: la guía dice qué permisos marcar, la clave deja elegir la página y la cuenta de anuncios", async ({
   page,
 }) => {
