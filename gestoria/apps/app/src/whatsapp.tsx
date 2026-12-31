@@ -325,9 +325,9 @@ function Connected({
           </Button>
         }
       >
-        Responder a tus clientas dentro de las 24 horas es gratis. Meta cobra cada aviso del pedido
-        que sale después, a la tarjeta de tu cuenta. Si ya la pusiste, no tienes que hacer nada; si
-        no, agrégala ahí.
+        Responder a tus clientas dentro de las 24 horas es gratis. Los avisos del pedido que salen
+        pasadas esas 24 horas los cobra Meta a la tarjeta de tu cuenta. Si ya la pusiste, no tienes
+        que hacer nada; si no, agrégala en Meta.
       </PageNotice>
       {week ? (
         <div className="flex flex-col gap-1.5 rounded-lg border px-4 py-3">

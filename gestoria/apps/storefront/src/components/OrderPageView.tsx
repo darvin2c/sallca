@@ -410,6 +410,9 @@ export function OrderPageView({
     summary.paid ||
     (summary.state !== "to_pay" && summary.state !== "to_confirm" && summary.state !== "cancelled")
   const isConfirmingGateway = gatewayActive || startingPay
+  /** Ya no se puede pagar: lo pagó otra persona o venció el plazo. */
+  const payEnded =
+    summary.state === "to_pay" && !inReview && !isConfirmingGateway && Boolean(soldOut || expired)
 
   // Diferir un tick para que el `<form method="post">` siga conectado al despachar el envío nativo.
   const handlePaySubmit = () => {
@@ -455,6 +458,7 @@ export function OrderPageView({
   // ---- La factura o la boleta, como una línea más de su pedido -----------------------------
   const canEditInvoice =
     invoiceState.offered &&
+    !payEnded &&
     summary.state !== "cancelled" &&
     !invoiceState.requested?.issued &&
     !invoiceState.receiptPdf &&
@@ -625,7 +629,7 @@ export function OrderPageView({
           <h2>
             {appointment ? "Cita" : "Pedido"} {summary.code}
           </h2>
-          <b>{status}</b>
+          <b className={payEnded ? "warn" : undefined}>{status}</b>
         </div>
         {isConfirmedOrder && !isConfirmingGateway && !appointment ? (
           <ol className="sh-steps" aria-label="Cómo va tu pedido">

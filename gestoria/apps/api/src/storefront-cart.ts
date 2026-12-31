@@ -192,7 +192,7 @@ const orderOpen = () =>
   new StoreError(
     409,
     "ORDER_OPEN",
-    "Ya tienes un pedido por pagar: págalo o anúlalo para armar otro.",
+    "Ya tienes un pedido sin pagar: ábrelo para pagarlo o anularlo antes de armar otro.",
   )
 const cartChanged = (message = "Tu pedido cambió. Míralo otra vez antes de seguir.") =>
   new StoreError(409, "CART_CHANGED", message)

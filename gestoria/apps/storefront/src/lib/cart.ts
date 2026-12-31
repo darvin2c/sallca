@@ -89,7 +89,8 @@ export interface PendingOrder {
 }
 
 /** Nada se separa sin pagar (ADR 0265): se dice donde se paga, en la página del pedido y en el carrito. */
-export const UNPAID_WORDS = "Lo aseguras al pagar: hasta entonces, otra persona puede llevárselo."
+export const UNPAID_WORDS =
+  "Lo aseguras al pagar: mientras no pagues, otra persona puede llevárselo."
 
 /** «6 p. m.» no se parte entre dos líneas. */
 export const together = (text: string) => text.replace(/([ap])\. m\./g, "$1.\u00a0m.")

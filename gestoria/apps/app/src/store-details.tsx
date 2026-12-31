@@ -1086,7 +1086,7 @@ function SectionDrawer({
                     description={
                       profile.sells === "services"
                         ? `De ${MIN_HOLD_HOURS} a ${MAX_HOLD_HOURS}. Es lo que una cita que se paga antes le guarda la hora a tu clienta; si no paga, se cancela sola. Vale para las citas nuevas.`
-                        : `De ${MIN_HOLD_HOURS} a ${MAX_HOLD_HOURS}. Es el tiempo que tiene tu clienta para pagar; si no paga, el pedido se anula solo. No le separa nada: es de quien lo paga primero. Vale para los pedidos nuevos.`
+                        : `De ${MIN_HOLD_HOURS} a ${MAX_HOLD_HOURS}. Es el tiempo que tiene tu clienta para pagar; si no paga, el pedido se anula solo. No le guarda el producto: se lo lleva quien paga primero. Vale para los pedidos nuevos.`
                     }
                   />
                 )}
