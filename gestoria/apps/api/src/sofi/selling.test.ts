@@ -133,6 +133,36 @@ describe("lo que no dice para vender", () => {
     expect(claimsInvented("Te guardo uno hasta el sábado")).toBe(true)
     expect(claimsInvented("No lo tengo separado, linda")).toBe(false)
     expect(claimsInvented("Te lo dejé en el carrito")).toBe(false)
+    for (const holds of [
+      "Listo, te lo separé.",
+      "Te lo guardé",
+      "Te lo separaré mañana",
+      "Te separo ese, linda",
+      "Te separo dos",
+      "Te lo voy a separar",
+      "Te lo puedo guardar hasta mañana",
+      "Puedo separártelo",
+      "Queda separadito",
+      "Tu botín queda reservado",
+      "Te lo separo hasta que pagues",
+    ])
+      expect(claimsInvented(holds), holds).toBe(true)
+    for (const fine of [
+      "Ya tengo guardada tu dirección",
+      "Te guardo la boleta",
+      "Te separo el resumen",
+      "El envío va separado del precio",
+      "Nunca te lo separo",
+      "No puedo separártelo",
+      "No te lo puedo guardar",
+      "Nada queda separado hasta que pagues",
+      "Ningún producto queda separado",
+      "Queda separado apenas lo pagas",
+    ])
+      expect(claimsInvented(fine), fine).toBe(false)
+    // En servicios la hora sí se guarda.
+    expect(claimsInvented("Te reservo la hora de las 3", true)).toBe(false)
+    expect(claimsInvented("Hablé con la dueña y te la reservo", true)).toBe(true)
     expect(claimsInvented("La tienda no separa productos: lo aseguras al pagarlo")).toBe(false)
   })
 

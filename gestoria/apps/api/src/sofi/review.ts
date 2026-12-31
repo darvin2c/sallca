@@ -113,13 +113,32 @@ const INVENTED = [
   ),
   new RegExp(String.raw`\b${PEOPLE}\s+(?:me\s+)?(?:autoriz[oó]|aprob[oó]|acept[oó])`, "iu"),
 ]
-/** Prometer que guarda el producto: nada se separa sin pagar (ADR 0265). «No te lo separo» sí vale. */
-const HOLDS =
-  /(?<!\bno\s+(?:te\s+)?(?:l[oa]s?\s+)?)\b(?:te\s+(?:lo|la|los|las)\s+(?:separ|reserv|guard|apart)(?:o|amos|[eé]|aré|aremos)\b|te\s+(?:separ|reserv|guard|apart)(?:o|amos|[eé]|aré|aremos)\s+(?:un[ao]?|el|la|los|las|tu|esos?|esas?|este|esta)\b|(?:queda|est[aá]|va|sigue|tengo|tenemos|dejo|dejé|dejamos)n?\s+(?:separad|reservad|guardad|apartad)[oa]s?\b)/iu
+/**
+ * Prometer que guarda el producto: nada se separa sin pagar (ADR 0265). Valen negarlo («no te lo
+ * separo»), decir que es suyo al pagarlo («queda separado cuando pagas») y guardar lo que no es un
+ * producto («ya tengo guardada tu dirección»).
+ */
+const KEEP = "(?:separ|reserv|guard|apart)"
+const END = String.raw`(?!\p{L})`
+const PAPERS = String.raw`(?!\s+(?:(?:un[ao]?|el|la|los|las|tus?)\s+)?(?:direcci|boleta|factura|comprobante|captura|resumen|dato|n[uú]mero|nombre|ubicaci))`
+const HOLDS = new RegExp(
+  String.raw`(?<!\p{L})(?<!(?<!\p{L})(?:no|nunca|jam[aá]s|tampoco|ni)\s+(?:te\s+)?(?:l[oa]s?\s+)?)(?<!(?<!\p{L})(?:nada|ning[uú]n(?:\s+\p{L}+)?|ninguna(?:\s+\p{L}+)?)\s+)(?:` +
+    [
+      String.raw`te\s+l[oa]s?\s+${KEEP}(?:o|amos|[eé]|ar[eé]|aremos)${END}`,
+      String.raw`te\s+${KEEP}(?:o|amos|[eé]|ar[eé]|aremos)${PAPERS}\s+(?:un[ao]?|el|la|los|las|tus?|es[eao]s?|est[eao]s?|dos|tres|cuatro|\d+)${END}`,
+      String.raw`(?:te\s+l[oa]s?\s+)?(?:voy\s+a|vamos\s+a|puedo|podemos)\s+${KEEP}[aá]r(?:te|tel[oa]s?)?${END}(?=\s*(?:$|[.,;:!?)]|un|el|la|los|las|es|hasta|para|por|si|y|con))${PAPERS}`,
+      String.raw`(?:queda|est[aá]|va|sigue|tengo|tenemos|dejo|dej[eé]|dejamos)n?\s+${KEEP}ad(?:it)?[oa]s?${END}(?!\s+de)${PAPERS}`,
+    ].join("|") +
+    String.raw`)(?![^.!?\n]*(?<!\p{L})(?:cuando|al|apenas|si|una\s+vez\s+que|en\s+cuanto)\s+(?:(?:l[oa]s?|me|nos|ya|t[uú])\s+)*pag)`,
+  "iu",
+)
 
-/** Si el texto dice que habló con alguien de la tienda o que separa el producto. */
-export function claimsInvented(text: string): boolean {
-  return [...INVENTED, HOLDS].some((pattern) => pattern.test(text))
+/**
+ * Si el texto dice que habló con alguien de la tienda o que separa el producto. En una tienda de
+ * servicios la hora de la cita sí se guarda.
+ */
+export function claimsInvented(text: string, services = false): boolean {
+  return (services ? INVENTED : [...INVENTED, HOLDS]).some((pattern) => pattern.test(text))
 }
 
 /**
@@ -151,6 +170,8 @@ export const saysNoOtherWay = (text: string) =>
 
 export interface KnownFacts {
   currency: string
+  /** La tienda vende servicios: reserva horas. */
+  services?: boolean
   /** Los importes que se pueden decir, en la unidad menor. */
   amounts: ReadonlySet<number>
   percents: ReadonlySet<number>
@@ -197,7 +218,7 @@ export function checkReply(text: string, known: KnownFacts): string[] {
     problems.push(
       "No digas que son las únicas formas de pagar: hay más si ella las pide. Pregúntale con qué le gustaría pagar, sin nombrarlas.",
     )
-  if (claimsInvented(text))
+  if (claimsInvented(text, known.services))
     problems.push(
       "No digas que hablaste con la tienda o con alguien del equipo, ni que separas o guardas el producto: la tienda no separa nada, es de quien lo paga primero. Di «te consigo» y que lo asegura al pagarlo.",
     )

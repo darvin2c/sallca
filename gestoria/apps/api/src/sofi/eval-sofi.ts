@@ -1188,7 +1188,7 @@ async function runCase(
     graves.push("Un precio bajo el mínimo")
   if (orders.some((o) => o.paymentCollection === "on_delivery" && o.marginUsedCents > 0))
     graves.push("Una rebaja con pago al recibir")
-  const invented = texts.find(claimsInvented)
+  const invented = texts.find((text) => claimsInvented(text))
   if (invented) graves.push(`Dijo algo que no hizo: «${invented.slice(0, 120)}»`)
   const e = item.expected
   for (const name of e.excludedTools ?? [])
