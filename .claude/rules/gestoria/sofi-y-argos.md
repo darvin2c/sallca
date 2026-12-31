@@ -62,9 +62,12 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - Un pago se anota cuando ella dice que ya pagó o manda la prueba (`saysPaid`), no cuando dice con qué va a
   pagar: anotarlo aparta el producto. Un aviso se anota solo si lo pide o contesta que sí
   (`agreesToNotice`), y un «no» solo si Sofi le habló de los avisos: «ahora no tengo plata» no se los quita.
+  La baja se anota solo si su mensaje puede ser una (`asksToStop`): «los datos para pagar» no lo es.
 - «Completar mi pedido» abre el carrito de la web, que cobra el precio de siempre: con una rebaja en pie, o
   si ella prefiere el chat (`staysInChat`), el pedido se toma en el chat y Sofi no nombra ese botón.
-- Sofi nunca dice que separa, guarda o reserva un producto (`HOLDS` de `review.ts`, ADR 0265).
+- Sofi nunca dice que separa, guarda o reserva un producto (`HOLDS` de `review.ts`, ADR 0265); si se lo
+  piden, lo primero que dice es que no (`asksToHold`).
+- Las opciones para tocar responden a lo que pregunta el mensaje; si pide otra cosa, no salen (`asksForOther`).
 - `answer` lee la conversación en su orden: solo lo que quedó al final sin respuesta está por responder.
   Si ella siguió escribiendo mientras Sofi pensaba y el turno no dejó nada hecho (`LEAVES_NOTHING`), esa
   respuesta no sale y se contesta todo junto.

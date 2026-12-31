@@ -452,7 +452,7 @@ export type Withheld = "no_price" | "no_objection" | "half_margin" | "too_small"
 export function bargainProblem(
   bargain: Bargain,
   offer: SofiOffer | null,
-  priced: Pick<Quote, "negotiated" | "lines" | "marginCents" | "marginUsedCents">,
+  priced: Pick<Quote, "negotiated" | "lines" | "marginCents" | "marginUsedCents" | "discountCents">,
 ): { reason: Withheld; words: string } | null {
   if (!priced.negotiated) return null
   // Con su oferta ya hecha (vigente: lo mira `offerProblem` antes), el precio y la duda ya
@@ -487,9 +487,11 @@ export function bargainProblem(
       words:
         "Es tu primera oferta en esta conversación: cede como mucho la mitad de lo que se puede ceder (first_offer_up_to). Ofrece algo más chico.",
     }
+  // Solo lo que baja del precio: un regalo o el envío valen aunque a la tienda le cuesten poco.
   if (
-    priced.marginUsedCents * 100 <
-    sold.reduce((sum, line) => sum + line.autoUnitCents * line.quantity, 0)
+    priced.marginUsedCents === priced.discountCents &&
+    priced.discountCents * 100 <
+      sold.reduce((sum, line) => sum + line.autoUnitCents * line.quantity, 0)
   )
     return {
       reason: "too_small",
@@ -3311,6 +3313,16 @@ function firstNameOf(...names: (string | null | undefined)[]): string | null {
   return null
 }
 
+/**
+ * Si su mensaje puede ser una baja: dice que no, que paren o habla de lo que le escriben. Es amplio a
+ * propósito: una baja de verdad nunca se le discute. «Para» solo no cuenta: «los datos para pagar».
+ */
+export function asksToStop(text: string): boolean {
+  return /\b(no|nunca|basta|stop|baja|paren?|para (con|de)|dej(a|en?|es?)|quit\w+|sa(ca|que)\w*|borr\w+|elimin\w+|cancel\w+|retir\w+|molest\w+|spam|hart[oa]|cans\w+|unsubscribe|des(in|u)scri\w+|desactiv\w*|bloque\w*|mensaj\w+|promo\w*|ofertas?|publicidad|novedades|notificaci\w+|avis\w*)\b/.test(
+    plain(text),
+  )
+}
+
 /** Lo mínimo de una cita: dos caracteres sin contar espacios («sí» vale; «s» o «.» no). */
 const MIN_QUOTE_CHARS = 2
 
@@ -3361,6 +3373,11 @@ async function noteConsent(ctx: SofiToolContext, state: ConsentState, quote: str
       throw new ToolProblem(
         "Esas palabras no están en lo último que ella escribió en esta conversación: no se anotó. Anota solo lo que acaba de decir, con sus palabras tal cual; si no lo dijo, no lo anotes",
         "SIN_CITA",
+      )
+    if (state === "unsubscribed" && !asksToStop(said.text))
+      throw new ToolProblem(
+        "No pidió que dejen de escribirle: no se anotó. Contéstale lo que acaba de decir",
+        "SIN_PEDIDO",
       )
     if (
       state === "yes" &&

@@ -150,6 +150,10 @@ const chatNote = (bargained: boolean) =>
 const OTHER_WAY_NOTE =
   "DIJO QUE NO USA ESOS MEDIOS DE PAGO: no se los repitas. Pregúntale con qué le gustaría pagar y dile que lo ves con ella; no anotes ni rehagas el pedido todavía."
 
+/** Pidió que se lo guarden: sin esto, el modelo abre con «¡Claro!» y ella lo lee como un sí. */
+const HOLD_NOTE =
+  "PIDE QUE SE LO SEPAREN: tu primera frase le dice con amabilidad que la tienda no separa y que es de quien lo paga primero (si ya lo pagó, es suyo). No abras con «Claro» ni con «Sí». Después ayúdala a pagarlo ya."
+
 const NAMES_CHECKOUT = /completar mi pedido/i
 const CHECKOUT_NOTE =
   "QUIERE PAGAR LO QUE LLEVA. Si todavía no te dijo a dónde va, tu respuesta sale con el botón «Completar mi pedido», donde pone su entrega y paga: en una o dos frases dile con qué puede pagar y que lo toque; no le describas otra vez el producto ni supongas a dónde va. Si ya te dio su dirección, no la mandes a escribirla otra vez: quote, su sí y build_order, y le mandas cómo pagar."
@@ -1241,6 +1245,25 @@ export function cannotPayWith(text: string, names: string[]): boolean {
   )
 }
 
+/** «¿Me lo separas?», «guárdame uno»: no «aparte», ni cómo se guarda el producto. */
+export const asksToHold = (text: string) =>
+  /(?<!\b(?:se|para) )\b(?:(?:separ|reserv|guard)(?:a|e|as|es|an|en|ar)|apart(?:a|as|an|ar|e(?=me|n)n?))(?:me|nos)?(?:l[oa]s?)?\b/.test(
+    plain(text),
+  )
+
+/**
+ * Las opciones que mandó no son lo que pregunta su mensaje: pide el nombre, la dirección o el sí al
+ * pedido con los colores o las franjas debajo, y ella tocaría algo que no responde.
+ */
+export function asksForOther(text: string, options: readonly string[]): boolean {
+  const last = plain(text.match(/¿[^¿?]*\?/g)?.at(-1) ?? "")
+  return (
+    /\btu nombre\b|\bdireccion\b|\bconfirmas(?: (?:el|tu) (?:pedido|compra))?\?/.test(last) &&
+    !/\b(?:que|cual|cuales|prefieres|eliges)\b/.test(last) &&
+    !options.some((title) => last.includes(plain(title)))
+  )
+}
+
 /** Una duda sobre lo que ya mira: se responde sin mandarla otra vez a la tienda. */
 export const isDoubt = (text: string) =>
   /garant|devol|devuel|\bcambi(o|os|ar)\b|\benvi(o|os|an|as)\b|delivery|demora|tarda|\bcuando (me )?llega\b|calza|horma/.test(
@@ -1707,6 +1730,9 @@ async function turn(
       ...(loaded.moreWays && asked.some((text) => cannotPayWith(text, loaded.payNames))
         ? [{ role: "system" as const, content: OTHER_WAY_NOTE }]
         : []),
+      ...(loaded.sells !== "services" && asked.some(asksToHold)
+        ? [{ role: "system" as const, content: HOLD_NOTE }]
+        : []),
       ...(notice
         ? [{ role: "system" as const, content: `AVISO DE LA TIENDA: ${notice.text}` }]
         : []),
@@ -1782,7 +1808,7 @@ async function turn(
           phoneLike(draft).some((n) => loaded.payNumbers.includes(n))
         )
           found.push(
-            "Le das a dónde pagar y todavía no anotaste su pedido. Si ya te confirmó, anótalo ahora con build_order y dale los datos con su total; si falta su confirmación, su nombre o su dirección, pide solo eso.",
+            "Le das a dónde pagar y todavía no anotaste su pedido. Si ya te confirmó, anótalo ahora con build_order y dale los datos con su total; si falta su confirmación, su nombre o su dirección, pide solo eso y no le des el número todavía.",
           )
         if (found.length === 0) {
           text = draft
@@ -1833,6 +1859,16 @@ async function turn(
     : []
   // Lo que ve la clienta con la respuesta (las fotos, el pedido) y de dónde salió, para la prueba.
   const shown = text !== null && !trace.handoff ? text : null
+  // Los botones van con lo que pregunta el mensaje, o no van.
+  const extra =
+    trace.whatsapp?.type === "choices" &&
+    shown &&
+    asksForOther(
+      shown,
+      trace.whatsapp.options.map((o) => o.title),
+    )
+      ? undefined
+      : trace.whatsapp
   // Por WhatsApp, lo que habla de un producto o de lo que lleva sale con su botón a la tienda, que la
   // reconoce (`storefront-chat.ts`). No va con otro botón: uno por mensaje.
   const toStore =
@@ -1854,7 +1890,7 @@ async function turn(
       ? { media: trace.media }
       : {}),
     // Lo que solo existe en WhatsApp (el carrusel, las opciones, pedir la ubicación): datos.
-    ...(shown && trace.whatsapp ? { whatsapp: trace.whatsapp } : {}),
+    ...(shown && extra ? { whatsapp: extra } : {}),
     ...(shown && trace.orders.length ? { orders: trace.orders } : {}),
     ...(shown ? { used: usedIn(trace, shown) } : {}),
     ...(trace.questions.length
