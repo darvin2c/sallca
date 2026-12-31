@@ -2147,6 +2147,7 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
       ...open,
       ...chatOrders.filter((o) => o.createdBy === STOREFRONT_ACTOR && unpayable.has(o.id)),
     ]
+    const gone: string[] = []
     for (const old of replaced) {
       const [paid] = await tx
         .select({ id: orderPayment.id })
@@ -2161,6 +2162,7 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
           notify: false,
         }),
       )
+      gone.push(old.code)
     }
     const created = await createOrderIn(tx, ctx.storeId, SOFI_ACTOR, input, {
       conversationId: ctx.conversationId,
@@ -2214,7 +2216,7 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
             saldo_a_favor: `Se descontó ${formatMoney(created.creditCents, ctx.currency)} de su saldo a favor: paga ${formatMoney(created.totalCents, ctx.currency)}${created.totalCents === 0 ? " (nada más que pagar)" : ""}`,
           }
         : {}),
-      ...(replaced.length ? { reemplaza: replaced.map((o) => o.code) } : {}),
+      ...(gone.length ? { reemplaza: gone } : {}),
       ...(created.priceExpiresAt
         ? {
             deadline: `El precio negociado vale si lo paga hasta ${momentWords(ctx.timeZone, created.priceExpiresAt, ctx.now)}`,
