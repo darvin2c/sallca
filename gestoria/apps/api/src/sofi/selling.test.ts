@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest"
 import { questionKey } from "../questions.js"
+import { openAIModel } from "./model.js"
 import { dateWords, statusWords, valueText } from "./product-sheet.js"
 import { checkReply, claimsInvented, offersOnDelivery } from "./review.js"
 import {
@@ -24,6 +25,7 @@ import {
   namesValue,
   offeredIn,
   offerProblem,
+  sameAddress,
   saysPaid,
   sellingParts,
   usedIn,
@@ -395,6 +397,24 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
     expect(saysPaid([{ author: "sofi", text: "Cuando pagues, ya pagué" }])).toBe(false)
   })
 
+  it("la misma dirección escrita de otra forma no hace otro pedido; una que ella cambió, sí", () => {
+    const createdAt = new Date("2026-12-31T10:00:00Z")
+    const order = { address: "Av. Arequipa 2450, departamento 302", createdAt }
+    const later = (text: string, location = false) => [
+      { author: "customer", text, at: new Date("2026-12-31T10:05:00Z"), location },
+    ]
+    const reworded = "Av. Arequipa 2450, dpto. 302, Lince"
+    expect(sameAddress(order, reworded, later("Sí, gracias. Les envío la captura"))).toBe(true)
+    expect(sameAddress(order, "Av. Larco 500", later("Mejor a Av. Larco 500"))).toBe(false)
+    expect(sameAddress(order, `${reworded}, piso 3`, later("Es el piso 3"))).toBe(false)
+    expect(sameAddress(order, "Punto en el mapa", later("Mi ubicación", true))).toBe(false)
+    // Lo que escribió antes de anotarlo ya está en el pedido.
+    const before = [
+      { author: "customer", text: "Vivo en Lince", at: new Date("2026-12-31T09:00:00Z") },
+    ]
+    expect(sameAddress(order, reworded, before)).toBe(true)
+  })
+
   it("un precio no nombra una talla", () => {
     expect(namesValue("¿Seguimos con tu pedido de S/ 89?", "S")).toBe(false)
     expect(namesValue("¿Tienes algo de $40?", "40")).toBe(false)
@@ -456,5 +476,25 @@ describe("lo que entiende y lo que manda con su respuesta", () => {
       expect(asksToPay(said), said).toBe(true)
     for (const said of ["ya pagué", "quiero comprar unas sandalias", "¿para comprar al por mayor?"])
       expect(asksToPay(said), said).toBe(false)
+  })
+})
+
+describe("el modelo ocupado", () => {
+  it("un 429 espera lo que pide el proveedor y se intenta otra vez", async () => {
+    const at: number[] = []
+    const model = openAIModel({
+      apiKey: "x",
+      fetcher: async () => {
+        at.push(performance.now())
+        return at.length === 1
+          ? Response.json(
+              { error: { message: "Rate limit" } },
+              { status: 429, headers: { "retry-after-ms": "120" } },
+            )
+          : Response.json({ choices: [{ message: { content: "Hola" } }] })
+      },
+    })
+    expect((await model.complete({ messages: [] })).content).toBe("Hola")
+    expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(110)
   })
 })

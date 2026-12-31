@@ -367,6 +367,8 @@ interface Loaded {
   moreWays: boolean
   /** Los medios de pago que lee, por su nombre. */
   payNames: string[]
+  /** Los números a los que se paga (la billetera, la cuenta), solo sus cifras. */
+  payNumbers: string[]
   conv: typeof conversation.$inferSelect
   /** Por qué Sofi no atiende, según lo último que dijo la administración; null si atiende. */
   stop: AgentStop | null
@@ -389,6 +391,8 @@ interface Loaded {
   /** La nota de cada foto de la clienta, por mensaje (`photos.ts`). */
   photoNotes: Map<string, string>
   paid: boolean
+  /** Tiene un pedido por pagar en esta conversación. */
+  openOrder: boolean
   /** Qué día es en la tienda, con su hora. */
   today: string
   timeZone: string
@@ -850,6 +854,7 @@ async function load(
         history.filter((m) => m.author === "customer").map((m) => m.id),
       ),
       paid: confirmed.length > 0,
+      openOrder: orders.some((o) => o.state === "to_pay"),
       today,
       timeZone,
       holdHours: shop!.holdHours,
@@ -860,6 +865,9 @@ async function load(
       payFirst,
       moreWays: payFirst && doorMethod,
       payNames: payments.map((p) => p.name),
+      payNumbers: payments.flatMap((p) =>
+        p.collection === "on_delivery" ? [] : phoneLike(p.details ?? ""),
+      ),
     }
   })
 }
@@ -1209,6 +1217,10 @@ const cartOf = (deps: SofiDeps, storeId: string, conversationId: string) =>
   withAgent(deps.appDb, SOFI_ACTOR, storeId, (tx) =>
     conversationCartLinesIn(tx, storeId, conversationId),
   )
+
+/** Los números largos de un texto, solo sus cifras: «987 654 321» y «987654321» son el mismo. */
+const phoneLike = (text: string) =>
+  (text.match(/\d[\d\s-]{5,}\d/g) ?? []).map((n) => n.replace(/\D/g, ""))
 
 /** «No uso Yape ni transferencias», «no tengo tarjeta»: con los nombres que puso la tienda. */
 export function cannotPayWith(text: string, names: string[]): boolean {
@@ -1649,6 +1661,7 @@ async function turn(
         text: talkText(m),
         at: m.createdAt,
         photo: maybeReceipt(loaded.photoNotes.get(m.id)),
+        location: Boolean(m.detail.location),
       })),
       payFirst: loaded.payFirst,
       trace,
@@ -1752,6 +1765,19 @@ async function turn(
           found.push(
             "El botón «Completar mi pedido» no va en este mensaje: no lo nombres. Sigue por aquí con lo que falta.",
           )
+        // Ya vio su total y le da a dónde pagar, pero no hay un pedido: pagaría algo que nadie anotó. Se
+        // le recuerda una vez; no frena la respuesta por eso solo.
+        if (
+          problems.length === 0 &&
+          trace.quoted.size > 0 &&
+          ctx.shownQuotes.size > 0 &&
+          trace.orders.length === 0 &&
+          !loaded.openOrder &&
+          phoneLike(draft).some((n) => loaded.payNumbers.includes(n))
+        )
+          found.push(
+            "Le das a dónde pagar y todavía no anotaste su pedido. Si ya te confirmó, anótalo ahora con build_order y dale los datos con su total; si falta su confirmación, su nombre o su dirección, pide solo eso.",
+          )
         if (found.length === 0) {
           text = draft
           break
@@ -1807,10 +1833,13 @@ async function turn(
     shown && onWhatsApp && !trace.whatsapp && !trace.orders.length && !orderButtonOf(shown)
       ? wantsCatalog || (hasWeb && trace.seenAll)
         ? { catalog: true as const }
-        : ((inChat || trace.offers.length > 0
-            ? null
-            : await checkoutLinkIn(deps, storeId, conv.id, trace, asked, shown)) ??
-          productLinkOf(storeLinkOf(trace, shown), loaded.history, asked))
+        : // Si prefiere el chat, ningún botón la manda a la web (salvo que pida el catálogo, arriba).
+          inChat
+          ? null
+          : ((trace.offers.length > 0
+              ? null
+              : await checkoutLinkIn(deps, storeId, conv.id, trace, asked, shown)) ??
+            productLinkOf(storeLinkOf(trace, shown), loaded.history, asked))
       : null
   const detail = {
     tools: trace.tools,

@@ -553,7 +553,7 @@ export interface SofiToolContext {
   /** Pidió ver otros (tocando «Ver otros» o escribiéndolo): lo que ya vio no se le muestra otra vez. */
   seen?: Set<string>
   /** Lo que se dijo en la conversación, en orden: de ahí sale lo que ella ya eligió. */
-  talk?: { author: string; text: string; at?: Date; photo?: boolean }[]
+  talk?: { author: string; text: string; at?: Date; photo?: boolean; location?: boolean }[]
   /** La tienda cobra antes y ella no pidió pagar al recibir: no se cotiza ni se menciona. */
   payFirst?: boolean
   trace: TurnTrace
@@ -1287,6 +1287,28 @@ async function conversationOrders(tx: Db, ctx: SofiToolContext) {
 }
 
 /**
+ * Si la dirección es la del pedido. El modelo la vuelve a escribir a su manera («dpto. 302», con el
+ * distrito o sin él): es otra solo si, desde que se anotó, ella escribió algo de lo que cambia.
+ */
+export function sameAddress(
+  order: { address: string; createdAt: Date },
+  address: string,
+  talk: SofiToolContext["talk"],
+) {
+  if (order.address.trim() === address.trim()) return true
+  if (!talk) return false
+  const words = (text: string) => plain(text).match(/[a-z0-9]+/g) ?? []
+  const before = new Set(words(order.address))
+  const fresh = new Set(words(address).filter((word) => !before.has(word)))
+  return !talk.some(
+    (m) =>
+      m.author === "customer" &&
+      (!m.at || m.at > order.createdAt) &&
+      (m.location || words(m.text).some((word) => fresh.has(word))),
+  )
+}
+
+/**
  * El pedido de Sofi que sigue en pie y es igual al que quiere anotar: las mismas líneas a los
  * mismos precios, la misma entrega, la misma dirección y el mismo total. Si paga antes, el medio no lo
  * hace otro: el mismo pedido se paga por link, billetera o transferencia, sin cambiarle el número.
@@ -1297,6 +1319,7 @@ async function sameOrderIn(
   orders: (typeof saleOrder.$inferSelect)[],
   input: OrderInput,
   quote: Quote,
+  talk: SofiToolContext["talk"],
 ) {
   if (!orders[0]) return null
   const collection = await collectionOf(tx, orders[0].storeId, input.paymentMethodId)
@@ -1310,7 +1333,7 @@ async function sameOrderIn(
       (o.deliveryZone ?? null) === (input.zone ?? null) &&
       (o.paymentMethodId === input.paymentMethodId ||
         (collection !== "on_delivery" && o.paymentCollection !== "on_delivery")) &&
-      o.address.trim() === input.address.trim(),
+      sameAddress(o, input.address, talk),
   )
   if (alive.length === 0) return null
   const lines = Map.groupBy(
@@ -1939,7 +1962,7 @@ async function createOrder(ctx: SofiToolContext, args: z.infer<typeof orderSchem
     const mine = chatOrders.filter((o) => o.createdBy === SOFI_ACTOR)
     // El mismo pedido otra vez (la clienta preguntó por tarjeta o por el link y el modelo lo
     // volvió a armar): sigue el que ya está, con su número; no se anula ni se anota otro.
-    const same = await sameOrderIn(tx, mine, input, priced.quote)
+    const same = await sameOrderIn(tx, mine, input, priced.quote, ctx.talk)
     if (same) {
       ctx.trace.amounts.add(same.totalCents)
       return {

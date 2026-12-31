@@ -28,8 +28,8 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   su línea en la historia, no un estado; se borra si cambia el día, el repartidor o lo que lleva, o
   si vuelve sin entregar. Dice con quién sale: el repartidor, la agencia o que lo recogen.
 - Nada se separa sin pagar (ADR 0265): lo de un pedido por pagar lo puede comprar otra. Lo que se puede
-  vender es el stock menos lo ya pagado que todavía no bajó (la captura por confirmar y el adelanto
-  pagado de lo que es al recibir): una sola cuenta (`holdsSql` de `stock-holds.ts`, dentro de
+  vender es el stock menos lo ya pagado que todavía no bajó (la captura por confirmar y lo que
+  es al recibir con algo ya pagado): una sola cuenta (`holdsSql` de `stock-holds.ts`, dentro de
   `variantPrices`) para cotizar, armar el pedido, «Para vender», los cambios y lo que Sofi ve.
 - Lo que otra pagó antes se dice antes de cobrar: `soldOutIn` (página del pedido, carrito y Sofi) y
   `mustBeAvailable` en todo lo que abre o hace un cobro en línea; uno nuevo también lo llama. La captura

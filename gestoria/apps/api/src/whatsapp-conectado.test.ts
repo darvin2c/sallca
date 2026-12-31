@@ -1317,8 +1317,16 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
         .orderBy(asc(saleOrder.number))
     script.push(quote(yape!.id), { content: "Son S/ 199 con el envío. ¿Lo confirmas?" })
     await writes("Quiero el Botín Lima, a Av. Costanera 2210. Soy Ana Flores")
-    script.push(build(yape!.id), { content: "Listo, son S/ 199." })
+    // Ya confirmó: antes de darle el número para pagar, el pedido queda anotado.
+    script.push(
+      quote(yape!.id),
+      { content: "Son S/ 199. Paga por Yape al 987 654 321." },
+      build(yape!.id),
+      { content: "Listo, son S/ 199: Yape al 987 654 321." },
+    )
     await writes("Sí, confirmo")
+    expect(JSON.stringify(readByModel.at(-1))).toContain("todavía no anotaste su pedido")
+    expect(await orders()).toHaveLength(1)
     const [first] = await orders()
     expect(first).toMatchObject({ state: "to_pay" })
     await db.ownerDb
@@ -1414,7 +1422,7 @@ describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
     await writes("Quiero el Botín Lima, pero mejor por aquí")
     expect(JSON.stringify(readByModel[0])).toContain("PREFIERE COMPRAR POR ESTE CHAT")
     expect(JSON.stringify(sent().at(-1))).toContain("¿En qué distrito estás?")
-    expect(button()?.display_text).not.toBe("Completar mi pedido")
+    expect(button()).toBeUndefined()
   })
 
   it("«¿me muestras otros?» escrito vale como el botón: no repite lo que ya vio", async () => {

@@ -14,8 +14,8 @@ trabaja así: el producto es de quien lo paga.
 - **Un pedido por pagar no guarda stock.** Otra clienta puede comprarlo hasta que esta pague. Vale en
   todas las tiendas y no se configura.
 - **Mandar la captura cuenta como pagar.** Ella ya envió su dinero: mientras una persona la revisa, no
-  se vende a nadie más. Igual el adelanto ya pagado de lo que se paga al recibir. Todo lo demás al
-  recibir no separa.
+  se vende a nadie más. Igual lo que se paga al recibir, si adelantó algo: el adelanto que pide la
+  tienda o un pago que mandó antes de que salga. Todo lo demás al recibir no separa.
 - **`held_until` queda como el plazo para pagar.** Al vencer, gestorIA anula el pedido, como antes. No
   hay migración: cambia quién cuenta contra el stock, en una sola función (`holdsSql`).
 - **Lo vendido se dice antes de cobrar.** La página del pedido, el carrito y Sofi dicen que ya se
