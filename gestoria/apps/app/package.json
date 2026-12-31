@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./address/field": "./src/address/field.tsx",
+    "./address/map": "./src/address/pin-map.tsx",
+    "./address/pin": "./src/address/pin.ts",
     "./money": "./src/lib/store.ts",
     "./booking": "./src/lib/booking.ts",
     "./storefront/booking": "./src/storefront/booking.tsx",

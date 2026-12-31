@@ -70,6 +70,70 @@ html.cart-open .sf-page {
   color: var(--brand-ink);
   font-size: 13.5px;
 }
+/* La dirección con su lista de calles y su mapa (`CartAddress`). */
+.vp .place-list.streets {
+  max-height: none;
+  overflow: visible;
+}
+.vp .place-list.streets button[role="option"] {
+  min-height: 52px;
+  padding-block: 6px;
+}
+.vp .place-list.streets .words {
+  display: grid;
+  gap: 1px;
+  overflow-wrap: anywhere;
+}
+.vp .place-list.streets button[role="option"][aria-selected="true"] span {
+  font-weight: 500;
+}
+.vp .place-list.streets small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink2);
+}
+.vp .place-list.streets button b {
+  flex: none;
+  max-width: 45%;
+}
+.vp .place-list.streets .foot {
+  margin: 0;
+  padding: 6px 10px 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink2);
+}
+/* Se toca en 44 px sin separar el nombre del campo. */
+.sh .place-here {
+  min-height: 44px;
+  margin-block: -12px;
+}
+.sh-place {
+  display: grid;
+  gap: 8px;
+}
+.sh-map {
+  height: 150px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.sh-map:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.sh-pin {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.sh .sh-pin .sh-link {
+  display: inline;
+  min-height: 0;
+  font-size: inherit;
+}
+.sh-pin .warn {
+  color: #92400e;
+}
 /* Al escribir en el celular, el teclado deja poco alto: Sofi se aparta y vuelve al terminar. */
 @media (pointer: coarse) and (max-width: 900px) {
   html:has(.sh-form input:not([type="radio"], [type="checkbox"]):focus) .sf-dock {

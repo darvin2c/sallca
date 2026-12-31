@@ -33,8 +33,7 @@ export const POST: APIRoute = async ({ request, params, url }) => {
   }
   const file = incoming.get("proof") ?? incoming.get("captura")
   if (!(file instanceof File) || file.size === 0) return fail("Sube la captura.", 400)
-  if (file.size > MAX_PROOF_BYTES)
-    return fail("La captura pesa demasiado (máximo 10 MB).", 413)
+  if (file.size > MAX_PROOF_BYTES) return fail("La captura pesa demasiado (máximo 10 MB).", 413)
   const outgoing = new FormData()
   outgoing.set("proof", file)
   const methodId = incoming.get("methodId")

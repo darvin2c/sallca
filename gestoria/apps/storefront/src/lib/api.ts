@@ -2,7 +2,10 @@
  * La API pública de la vitrina, leída desde el Worker. Todo pedido va por el link de la tienda que
  * salió del dominio: la API responde solo lo de esa tienda.
  */
-export type Loaded<T> = { status: "ok"; data: T } | { status: "missing" } | { status: "unavailable" }
+export type Loaded<T> =
+  | { status: "ok"; data: T }
+  | { status: "missing" }
+  | { status: "unavailable" }
 
 export async function load<T>(
   origin: string,

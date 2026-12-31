@@ -141,6 +141,8 @@ const ACTIONS = {
   quote: "POST",
   orders: "POST",
   abandon: "POST",
+  /** Buscar su dirección o saber qué hay en un punto: la calle va en el cuerpo, no en la dirección. */
+  places: "POST",
 } as const
 
 export type CartAction = keyof typeof ACTIONS

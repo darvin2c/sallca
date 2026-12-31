@@ -1,3 +1,4 @@
+import type { AddressApi } from "@gestoria/app/address/field"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { leaveArrival, onArrival, openArrival } from "../../lib/arrival"
 import {
@@ -51,6 +52,12 @@ async function ask<T>(path: string, body?: unknown): Promise<T> {
       fields: data.error?.fields ?? {},
     } satisfies Problem
   return data as T
+}
+
+/** Buscar su dirección: con el carrito, que es lo que pone el tope (`apps/api/src/places.ts`). */
+export const cartPlaces: AddressApi = {
+  search: (text) => ask("/api/cart/places", { text }),
+  at: (input) => ask("/api/cart/places", input),
 }
 
 const available = (view: CartView | null) =>

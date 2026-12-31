@@ -27,3 +27,14 @@ export function probeElement() {
   el.dataset.marker = "probe"
   return el
 }
+
+/** La puerta de una entrega. Se puede agarrar con el dedo: 44 px, con el dibujo abajo al centro. */
+export function doorElement() {
+  const el = marker(
+    '<svg viewBox="0 0 32 40" width="32" height="40"><path d="M16 39s13-12.4 13-23A13 13 0 0 0 3 16c0 10.6 13 23 13 23z" fill="var(--brand, var(--primary))" stroke="#fff" stroke-width="2"/><circle cx="16" cy="16" r="4.5" fill="#fff"/></svg>',
+  )
+  el.dataset.marker = "door"
+  el.style.cssText =
+    "width:44px;height:44px;display:flex;align-items:flex-end;justify-content:center;cursor:grab;touch-action:none;filter:drop-shadow(0 2px 3px #0004)"
+  return el
+}

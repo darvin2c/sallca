@@ -189,6 +189,8 @@ export async function searchPlaces(
   const streets = (found ?? [])
     .map((place) => optionOf(shop, place))
     .filter((p) => p.kind !== "area" || !districts.some((d) => plain(d.title) === plain(p.title)))
+    // Una avenida larga llega varias veces, una por tramo: se lee igual, va una.
+    .filter((p, i, all) => all.findIndex((o) => o.title === p.title && o.detail === p.detail) === i)
   // Si solo escribió el distrito, va primero; al final de una dirección, después de sus calles.
   return { places: /[\d,]/.test(text) ? [...streets, ...districts] : [...districts, ...streets] }
 }

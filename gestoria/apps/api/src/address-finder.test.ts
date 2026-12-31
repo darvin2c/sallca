@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { geoapifyFinder, numberIn } from "./address-finder.js"
+import { sampleFinder } from "./address-finder-sample.js"
 import type { LngLat } from "./geo/geo.js"
 import { placeAt, placeAtInput, placeSearchInput, type ShopPlaces, searchPlaces } from "./places.js"
 
@@ -148,6 +149,15 @@ describe("lo que gestorIA dice de un lugar", () => {
       zones: { distritos: "Media", anillos: "Hasta 12 km" },
     })
     expect(places[1]).toMatchObject({ title: "Santiago de Surco", detail: "Distrito", text: "" })
+  })
+
+  it("una avenida larga sale una vez por distrito, no una por tramo", async () => {
+    const { places } = await searchPlaces(sampleFinder(), shop, "Av. Caminos del Inca 1250")
+    expect(places.map((p) => [p.title, p.detail])).toEqual([
+      ["Avenida Caminos del Inca", "Santiago de Surco · solo la calle"],
+      ["Centro Comercial Caminos del Inca", "Monterrey 170, Santiago de Surco"],
+    ])
+    expect(places[0]?.text).toBe("Avenida Caminos del Inca 1250")
   })
 
   it("donde la tienda no llega, la zona es null", async () => {

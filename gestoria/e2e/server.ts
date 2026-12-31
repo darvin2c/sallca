@@ -47,6 +47,7 @@ import { signMessage } from "@shared/contract/signing"
 import { eq, inArray, sql } from "drizzle-orm"
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from "jose"
 import { GenericContainer, Wait } from "testcontainers"
+import { sampleFinder } from "../apps/api/src/address-finder-sample.js"
 import { fakePhotosModel } from "../apps/api/src/ai-photos.js"
 import { createApp } from "../apps/api/src/app.js"
 import { runDemoBuilds } from "../apps/api/src/demo-store/jobs.js"
@@ -321,6 +322,8 @@ const app = createApp({
   vapidPublicKey: createECDH("prime256v1").generateKeys().toString("base64url"),
   storage,
   attachments,
+  // El buscador de direcciones, con unas calles de Lima copiadas de OpenStreetMap y sin la red.
+  finder: sampleFinder(),
   // La IA de fotos, con el modelo de desarrollo: sin red, responde lo grabado para las fotos de la
   // demo y del banco (`ai-photos-sample.ts`). Nunca un proveedor real. En la demo de la QA tarda
   // unos segundos, como la de verdad, para que se vea el escáner y se pueda tocar «Detener».
