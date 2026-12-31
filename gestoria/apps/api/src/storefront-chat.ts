@@ -78,6 +78,10 @@ export async function personalChatUrlIn(
 export const storeLinkDetail = z.object({
   productId: z.uuid().optional(),
   cart: z.literal(true).optional(),
+  /** Con lo que lleva: ya toca poner su entrega y pagar. */
+  checkout: z.literal(true).optional(),
+  /** Pidió el catálogo: la tienda entera. */
+  catalog: z.literal(true).optional(),
 })
 export type StoreLinkDetail = z.infer<typeof storeLinkDetail>
 
@@ -87,7 +91,13 @@ export function storeLinkIn(detail: Record<string, unknown>): StoreLinkDetail | 
 }
 
 export const storeButtonTitle = (to: StoreLinkDetail) =>
-  to.cart ? "Ver lo que llevas" : "Ver en la tienda"
+  to.checkout
+    ? "Completar mi pedido"
+    : to.cart
+      ? "Ver lo que llevas"
+      : to.catalog
+        ? "Ver catálogo"
+        : "Ver en la tienda"
 
 /**
  * El enlace de ese botón, emitido al enviar el mensaje y sin guardarlo en ningún texto. Con el

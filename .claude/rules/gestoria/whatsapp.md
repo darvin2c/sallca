@@ -72,9 +72,11 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   de la tienda, sin agotados ni sin foto, botón «Lo quiero»), las opciones (`offer_choices`) y
   pedir la ubicación (`ask_location`). La página del pedido en un texto sale como «Ver mi pedido».
   En Instagram, Messenger, la web y la prueba esas herramientas responden que no existen.
+- Una foto que ya vio no se manda otra vez salvo que la pida (`again`), y con las tarjetas no van fotos
+  sueltas. «Ver otros» llega como `othersThanProductId`: ese producto no vuelve a salir.
 - «Lo quiero» llega con el producto (`wantedProductId`) y `add_to_cart` lo pone en el carrito de
   la conversación (el de la vitrina); el carrito de WhatsApp (`order`) pasa ahí con el precio de
-  hoy, por su código (`sku`). Ninguno separa stock: se separa al pedir.
+  hoy, por su código (`sku`). Ninguno separa stock, tampoco al pedir (ADR 0265).
 - En la Bandeja, debajo del carrito de WhatsApp sin pedido va «Anotar este carrito» (el formulario de
   la ficha con sus líneas, `inbox-cart.tsx`); el pedido que sale lleva el mensaje en su historia
   (`created`, `cartMessageId`) y de ahí sale «anotado de este carrito» (`cartOrdersOf`), nunca del

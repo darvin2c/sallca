@@ -411,7 +411,7 @@ export const HELP_SCREENS = {
     path: "/settings/details",
     opens: "settings",
     purpose:
-      "El nombre, el país y la hora de la tienda, su RUC y su régimen de impuestos, su moneda, cómo la encuentran sus clientas, su horario de atención, las letras del número de pedido y las horas que separa un pedido por pagar.",
+      "El nombre, el país y la hora de la tienda, su RUC y su régimen de impuestos, su moneda, cómo la encuentran sus clientas, su horario de atención, las letras del número de pedido y las horas para pagar un pedido.",
     terms: [
       "datos de la tienda",
       "nombre",
@@ -427,6 +427,7 @@ export const HELP_SCREENS = {
       "whatsapp de la tienda",
       "redes",
       "número de pedido",
+      "horas para pagar",
       "horas de separado",
       "horario de atención",
       "horario",
@@ -1026,7 +1027,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "En el menú, en Tus agentes, en Sofi, cada parte tiene su «Cambiar». En «Cómo habla» eliges su tono viendo un ejemplo de cada uno (cercana, amable y formal o directa), si trata de tú o de usted, los emojis y cómo se presenta. En «Qué ofrece» marcas lo que puede ofrecer para cerrar: envío gratis, un descuento, un regalo o una rebaja si lleva dos.",
           "En «Cuándo te deja un mensaje» eliges si te deja el mensaje marcado cuando la clienta está molesta o cuando el pedido pasa de un monto (Sofi nunca se calla: sigue contestando lo demás), quién aprueba los cambios dentro de tu política (una persona o Sofi) y qué hace fuera de tu horario de atención: sigue vendiendo o espera a una persona. El horario se cambia en Ajustes, en Datos de la tienda. Con «Pausar» deja de atender y tus chats esperan a una persona; en pausa, ese botón dice «Encender» y la vuelve a poner a atender. Guardar un cambio no la enciende ni la pausa. Si otra persona cambió a Sofi mientras tenías un «Cambiar» abierto, al guardar te lo dice: ciérralo y vuelve a abrirlo para ver lo nuevo.",
-          "Lo que no se elige: ofrece una sola vez, a cambio de pagar en 24 horas (o en las horas de separado de tu tienda, si son menos), nunca baja del mínimo de cada producto y con pago al recibir no hay oferta.",
+          "Lo que no se elige: ofrece una sola vez, a cambio de pagar en 24 horas (o en las horas para pagar de tu tienda, si son menos), nunca baja del mínimo de cada producto y con pago al recibir no hay oferta.",
         ],
         needs: "settings",
         screen: "sofi",
@@ -1059,7 +1060,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "sofi-despues-de-la-venta",
         q: "¿Dónde elijo los mensajes de después de la venta?",
         a: [
-          "En el menú, en Tus agentes, en Argos, pestaña «Reglas», en «Qué le encarga a Sofi después de una venta». Con «Cambiar» enciendes o apagas cada uno: agradecer y preguntar si llegó bien (al día siguiente de la entrega), avisar que volvió lo que alguien pidió agotado, recordar el pago a quien no pagó e invitar a volver a quien dejó de comprar. Cada mensaje sale una vez, con un texto fijo.",
+          "En el menú, en Tus agentes, en Argos, pestaña «Reglas», en «Qué le encarga a Sofi después de una venta». Con «Cambiar» enciendes o apagas cada uno: agradecer y preguntar si llegó bien (al día siguiente de la entrega), avisar cuando algo vuelve, queda uno o se acaba, recordar el pago a quien no pagó e invitar a volver a quien dejó de comprar. Cada mensaje sale una vez, con un texto fijo.",
+          "El aviso de stock le llega a quien pidió que le avisen cuando vuelva, y a quien ya eligió algo que después se vendió: que queda uno de lo que tiene en su carrito o en su pedido por pagar, o que se acabó lo de su carrito. Sale en el «Horario para escribir primero», o en el momento si acaba de escribir, y solo en las 24 horas desde su último mensaje; si volvió pasado ese tiempo, espera a que ella escriba.",
           "Recordar el pago es la campaña «Carrito sin pagar», e invitar a volver son «Recuperar en riesgo» y «Despertar a las dormidas»: su línea dice cómo sale la campaña (sale sola, te pide permiso o en pausa), lo mismo que «Cómo sale cada campaña». Apagarlos las pausa; encenderlos pone a salir sola la que estaba en pausa, y la que te pide permiso lo sigue pidiendo. Si Sofi está en pausa, ninguno sale, y la tarjeta lo dice.",
         ],
         needs: "settings",
@@ -1110,7 +1112,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Qué hace gestorIA sola con los pedidos?",
         a: [
           "El día de la entrega, desde las 8 a. m., pasa a «Preparando» lo que sale ese día y, si va en tu reparto y no tiene repartidor, le pone al de siempre: el único que tienes o el que más llevó a esa zona. Si no encuentra a nadie, te lo deja en «Te toca».",
-          "Si un pedido por pagar no se paga antes de que venza lo separado (24 horas, salvo que la tienda elija otras), libera lo separado y lo anula sola, con su motivo; no lo hace si espera que alguien confirme su captura. Sofi le recuerda el link a la clienta una vez, 3 horas antes de que venza.",
+          "Si un pedido no se paga a tiempo (24 horas, salvo que la tienda elija otras), lo anula sola, con su motivo; no lo hace si espera que alguien confirme su captura. Sofi le recuerda el link a la clienta una vez, 3 horas antes de que venza.",
           "Si una captura espera 30 minutos sin que nadie la revise, se lo recuerda a quien confirma pagos con un aviso al celular y «Te toca» la destaca. Nunca la confirma ni anula el pedido sola.",
           "Todo queda en «El seguimiento» de la página del pedido, con quién lo hizo: gestorIA, Sofi, la pasarela o la persona. Los avisos a la clienta quedan escritos ahí y todavía no se envían.",
         ],
@@ -1119,11 +1121,14 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
       },
       {
         id: "separado",
-        q: "¿El producto queda separado mientras la clienta paga?",
+        q: "¿El producto queda separado mientras la clienta no paga?",
         a: [
-          "Sí: un pedido por pagar le separa lo que lleva las horas que eligió la tienda, 24 de entrada (o hasta que vence el precio acordado, si es antes). Mientras tanto no se le vende a otra clienta, ni desde Pedidos ni por Sofi, y el stock del Catálogo no cambia: baja recién al confirmar el pago.",
-          "Si vence sin pago, lo separado vuelve a venderse y el pedido se anula solo. Si su captura «No coincide», tiene al menos 24 horas más para mandar otra. Uno que se paga al recibir separa lo suyo desde que se anota hasta que sale, y su stock baja al salir.",
-          "Cambiar el pedido no alarga lo separado: sigue la hora de cuando se anotó. Y si la talla o el color nuevo no está libre, no se cambia: el pedido sigue como estaba.",
+          "No: nada se separa sin pagar. Un pedido por pagar es de quien lo paga primero, así que otra clienta puede llevárselo. Sofi y la página del pedido se lo dicen: lo asegura al pagarlo. Si ya se vendió, se lo avisan antes de cobrarle y el pago en línea no se abre.",
+          "Si se vende mientras su pedido está por pagar, gestorIA le escribe para que no lo pague, le pide su captura si ya pagó y le ofrece otra opción, también con Sofi en pausa. Si ese mensaje no le puede llegar (pasaron 24 horas desde que escribió o compró sin escribirte), sale en «Te toca» para que le avises tú.",
+          "Si dos pagan la última, es de quien la pagó primero. A la otra se le dice al recibir su pago que ya no queda, y elige: cambiarla por otra opción o que le devuelvas su dinero.",
+          "Cuando manda su captura, ese producto ya no se le vende a nadie más mientras la revisas; si «No coincide», tiene al menos 24 horas más para mandar otra. El stock del Catálogo baja al confirmar el pago. Tiene las horas para pagar que eligió la tienda, 24 de entrada; si no paga, el pedido se anula solo.",
+          "Uno que se paga al recibir tampoco separa, salvo que ya haya pagado su adelanto: su stock baja al salir. Si otra clienta se lo llevó antes, sale en «Te toca» para que repongas, lo cambies o lo anules.",
+          "Cambiar el pedido no alarga el plazo para pagar: sigue la hora de cuando se anotó. Y si lo nuevo ya no hay, no se cambia: el pedido sigue como estaba.",
         ],
         needs: "sales.handle",
         screen: "pedidos",
@@ -1193,7 +1198,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "vender-para-enviar",
         q: "¿Cómo anoto rápido un pedido para enviar?",
         a: [
-          "En «Vender», «Para enviar»: arma lo que lleva con las fotos y toca «Siguiente: la entrega»; ahí escribes su nombre, eliges cómo le llega (y la zona) y cómo paga, y tocas «Vender». Al escribir la dirección salen sugerencias: eliges una y la zona se pone sola. Si el pin no quedó en su puerta, muévelo. También puedes pegar el link de Google Maps que te mandó. Si todavía no tienes la dirección, se guarda igual y el pedido dice «Falta la dirección».",
+          "En «Vender», «Para enviar»: arma lo que lleva con las fotos y toca «Siguiente: la entrega»; ahí escribes su nombre, eliges cómo le llega (y la zona) y cómo paga, y tocas «Vender». Si pegas el link de Google Maps que te mandó, la zona se pone sola. También puedes escribir su dirección con el distrito y elegirlo de la lista, y mover el pin hasta su puerta. Si todavía no tienes la dirección, se guarda igual y el pedido dice «Falta la dirección».",
           "Al guardar ves cómo te paga (tu Yape o tu cuenta) y «Copiar el resumen» para pegárselo en el chat.",
         ],
         needs: "sales.handle",
@@ -1966,8 +1971,8 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "de-whatsapp-a-la-tienda",
         q: "Mi clienta escribe por WhatsApp y después compra en la tienda en línea, ¿es la misma compra?",
         a: [
-          "Sí. Cuando Sofi le habla de un producto por WhatsApp, su mensaje lleva el botón «Ver en la tienda». Al abrirlo, tu tienda ya sabe quién es: trae su nombre, su número y lo que eligió en el chat. Lo que agregue o escriba ahí lo ve Sofi, y el pedido queda en la misma conversación.",
-          "Si ya mandó su ubicación por WhatsApp, la tienda le ofrece usarla y calcula el envío: ahí ve solo el distrito. También puede escribir su dirección y elegirla de la lista, tocar «Usar mi ubicación» o mover el pin hasta su puerta.",
+          "Sí. Cuando Sofi le habla de un producto por WhatsApp, su mensaje lleva el botón «Ver en la tienda»; si le pide el catálogo, el botón abre la tienda entera, y si pregunta cómo pagar lo que lleva, la página donde pone su entrega y paga. Al abrirlo, tu tienda ya sabe quién es: trae su nombre, su número y lo que eligió en el chat. Lo que agregue o escriba ahí lo ve Sofi, y el pedido queda en la misma conversación.",
+          "Si ya mandó su ubicación por WhatsApp, la tienda le ofrece usarla y calcula el envío: ahí ve solo el distrito. También puede escribir su dirección, tocar «Usar mi ubicación» o marcar su puerta en el mapa.",
           "El enlace es personal: se usa una vez y vale 24 horas. Después, ese navegador la recuerda 7 días. Si lo abrió otra persona, toca «No soy yo» y sigue con lo suyo. La tienda nunca muestra lo que hablaron por WhatsApp.",
           "Si llega por un anuncio que hiciste en gestorIA con un solo producto, Sofi ya sabe por cuál pregunta.",
         ],
@@ -2011,7 +2016,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         a: [
           "En «Nueva promoción», enciende «Relámpago»: eliges cuándo empieza y cuánto dura (o hasta cuándo), cuántas unidades se venden a ese precio (opcional) y el «Tiempo para pagar después de pedir»: 15 min, 30 min o 1 hora. Puede haber varias relámpago a la vez, cada una con sus productos.",
           "La vitrina muestra el contador, que marca gestorIA y no el celular de la clienta, la hora en que termina y, si hay tope, cuántas quedan a ese precio: es el tope de la oferta, no el stock de la tienda. Si se acaban las unidades o llega la hora, vuelve el precio de siempre.",
-          "El precio se gana al pedir: quien pidió a tiempo lo conserva durante su plazo para pagar, aunque la oferta ya haya terminado, y sus pares quedan separados. Si el pedido se anula o vence, sus pares vuelven a la oferta mientras siga corriendo.",
+          "El precio se gana al pedir: quien pidió a tiempo lo conserva durante su plazo para pagar, aunque la oferta ya haya terminado. No le separa el producto: es suyo al pagarlo. Si hay tope, lo pedido cuenta en él; si el pedido se anula o vence, vuelve a la oferta mientras siga corriendo.",
         ],
         needs: "settings",
         screen: "promociones",
@@ -2021,7 +2026,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Cómo cambio, alargo o termino una promoción?",
         a: [
           "En Promociones, abre la promoción y toca «Cambiar»: puedes ajustar el nombre, el precio, hasta cuándo corre y los productos. Una que ya empezó no cambia su inicio. «Terminar ahora» la termina en este momento; una programada que todavía no empezó se quita.",
-          "Lo nuevo vale para los pedidos que lleguen. Los pedidos ya hechos conservan su precio hasta que vence lo separado, y lo que se vendió queda en la promoción con la que salió.",
+          "Lo nuevo vale para los pedidos que lleguen. Los pedidos ya hechos conservan su precio hasta que vence su plazo para pagar, y lo que se vendió queda en la promoción con la que salió.",
         ],
         needs: "settings",
         screen: "promociones",
@@ -2030,7 +2035,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "pago-tarde-relampago",
         q: "¿Qué hago si una clienta paga cuando su pedido de relámpago ya venció?",
         a: [
-          "El pedido se anuló al vencer lo separado y el pago llega después: va a «Te toca» como un pago de un pedido que venció. Nada se confirma ni se cobra solo.",
+          "El pedido se anuló al vencer su plazo para pagar y el pago llega después: va a «Te toca» como un pago de un pedido que venció. Nada se confirma ni se cobra solo.",
           "Ábrelo y decide: «Aceptarlo a ese precio» revive el pedido si todavía hay stock, y queda pagado a lo que ella pagó. «Devolver» confirma que el dinero llegó y lo deja para devolverle. gestorIA no le cobra la diferencia ni lo acepta sola.",
         ],
         needs: "payments.confirm",
@@ -2145,10 +2150,10 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
       },
       {
         id: "hold-hours",
-        q: "¿Cómo cambio las horas de separado de un pedido por pagar?",
+        q: "¿Cómo cambio las horas que tiene la clienta para pagar?",
         a: [
-          "En Datos de la tienda, en «Pedidos», toca «Cambiar» y escribe en «Horas de separado» un número de 1 a 72 y toca «Guardar». Vienen 24. Es el tiempo que un pedido por pagar guarda lo que lleva, igual si lo anotas tú o si lo arma Sofi; si no se paga, se anula solo.",
-          "Vale para los pedidos nuevos: los que ya tienes conservan su hora. Un precio negociado dura como mucho 24 horas; con más horas de separado, el pedido con ese precio separa hasta que el precio vence.",
+          "En Datos de la tienda, en «Pedidos», toca «Cambiar» y escribe en «Horas para pagar» un número de 1 a 72 y toca «Guardar». Vienen 24. Vale igual si anotas el pedido tú o si lo arma Sofi; si no se paga, se anula solo. No separa el producto: es de quien lo paga primero.",
+          "Vale para los pedidos nuevos: los que ya tienes conservan su hora. Un precio negociado dura como mucho 24 horas; con más horas para pagar, el pedido con ese precio se puede pagar hasta que el precio vence.",
         ],
         needs: "settings",
         screen: "datos",
@@ -2168,7 +2173,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         q: "¿Dónde está la web de mi tienda y qué puede hacer ahí la clienta?",
         a: [
           "Tu tienda tiene su web en tu dirección seguida de «.gestoria24.com» (por ejemplo, calzadosrosa.gestoria24.com). La eliges al abrir tu tienda en «Crea tu tienda» y puedes cambiarla cuando quieras en Tu marca, confirmando antes el aviso: tus últimas 3 direcciones anteriores siguen llevando a tu tienda y, si haces un cuarto cambio, la más antigua deja de funcionar y queda bloqueada 90 días para que otra tienda no la tome enseguida.",
-          "En esa web salen los productos que tienen encendido «Se muestra en tu catálogo», con tu logo y tu color (tu portada se ve mientras no tengas fotos de productos). Ahí la clienta elige su color y su talla, también desde la lista, y toca «Agregar al pedido» para seguir mirando o «Comprar ahora» para terminar, sin crear cuenta. La compra va paso a paso: cómo lo recibe, a dónde, a nombre de quién y cómo paga, con su pedido y el total siempre a la vista. Ve el envío de tus zonas y, si lo tienes, cuánto le falta para el envío gratis de tus Reglas de entrega. Lo que pide queda separado las horas de separado de Datos de la tienda.",
+          "En esa web salen los productos que tienen encendido «Se muestra en tu catálogo», con tu logo y tu color (tu portada se ve mientras no tengas fotos de productos). Ahí la clienta elige su color y su talla, también desde la lista, y toca «Agregar al pedido» para seguir mirando o «Comprar ahora» para terminar, sin crear cuenta. La compra va paso a paso: cómo lo recibe, a dónde, a nombre de quién y cómo paga, con su pedido y el total siempre a la vista. Ve el envío de tus zonas y, si lo tienes, cuánto le falta para el envío gratis de tus Reglas de entrega. Lo que pide no se separa: lo asegura al pagarlo, y tiene para eso las horas para pagar de Datos de la tienda.",
           "La caja de Sofi está siempre al pie de la web, para preguntarle lo que sea sin dejar la compra. Cuando Sofi le manda el link de su pedido por WhatsApp, ese link abre su pedido en tu web, con sus datos tapados, para pagarlo. «Pagar ahora» usa Mercado Pago si lo tienes conectado en Integraciones; el pedido se confirma solo cuando Mercado Pago confirma el pago.",
         ],
         needs: "settings",
@@ -2228,7 +2233,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "formas-de-entrega",
         q: "¿Cómo pongo el costo del envío por zona?",
         a: [
-          "En Ajustes, en Formas de entrega. Primero «¿Desde dónde despachas?»: escribes la dirección de tu local y la eliges de la lista, tocas «Usar mi ubicación» o «Lo marco yo en el mapa», y «Proponer mis zonas». gestorIA mide la distancia de tu punto a la plaza de cada distrito de tu ciudad y propone cuatro zonas (Cerca, Media, Lejos y Muy lejos) con precios de partida que cambias; lo que queda más lejos va en «No entrego ahí». Revisas y tocas «Confirmar mis zonas». Si en tu ciudad no tenemos los distritos, las zonas son por distancia (hasta cuántos km de tu tienda).",
+          "En Ajustes, en Formas de entrega. Primero «¿Desde dónde despachas?»: escribes tu distrito y lo eliges de la lista, pegas el link de Google Maps de tu local, tocas «Usar mi ubicación» o marcas tu local en el mapa, y «Proponer mis zonas». gestorIA mide la distancia de tu punto a la plaza de cada distrito de tu ciudad y propone cuatro zonas (Cerca, Media, Lejos y Muy lejos) con precios de partida que cambias; lo que queda más lejos va en «No entrego ahí». Revisas y tocas «Confirmar mis zonas». Si en tu ciudad no tenemos los distritos, las zonas son por distancia (hasta cuántos km de tu tienda).",
           "En un equipo antiguo verás un mapa sencillo con tus zonas por color. Si tampoco se puede mostrar, usa la lista de distritos. Después, un distrito se cambia de zona tocándolo en el mapa o en «Distritos» (con el buscador): eliges su zona y el botón dice el precio. Cada zona, tocándola en la lista: su precio, cuándo llega (hoy antes de una hora, al día siguiente o en días fijos) y sus franjas. En «Reglas», desde qué compra es gratis y en qué zonas vale, quién paga si la clienta no está y dónde se paga al recibir. «Ver en el mapa» pinta el mapa por precio, pago al recibir o envío gratis. Un distrito está en una sola zona; «Mover mi punto» vuelve a proponer.",
           "El recojo y la agencia van en sus tarjetas, cada una con «Editar» y su cajón: ahí la enciendes o la apagas. A una clienta de provincia, Sofi le nombra tus agencias, le dice lo que cobras por llevarlo y quién paga el flete, y le pide la ciudad, la agencia de destino y el nombre y DNI de quien recoge. Las franjas, en «Franjas de entrega», «Agregar franja» y en qué zonas vale cada una. Son opcionales: un pedido sin franja sale igual. Cada cajón dice «Así lo dirá Sofi» antes de guardar.",
         ],
@@ -2239,7 +2244,7 @@ export const HELP_GUIDE: readonly HelpGroup[] = [
         id: "probar-direccion",
         q: "¿Cómo pruebo una dirección para saber cuánto cobrar el envío?",
         a: [
-          "En Ajustes, en Formas de entrega, «Probar una dirección»: escribes la dirección o el distrito y lo eliges de la lista, o pegas el link de Google Maps que te mandó la clienta (también los cortos), y tocas «Probar». Sale su distrito, la zona, el precio y cuándo llega, con su punto en el mapa: es la misma cuenta que usa Sofi. Si el distrito no es el que ella dice, «¿No es ese distrito?» lo corrige para esa prueba; los límites del mapa son referenciales. «Abrir en Google Maps» es solo un enlace.",
+          "En Ajustes, en Formas de entrega, «Probar una dirección»: escribes el distrito y lo eliges de la lista, o pegas el link de Google Maps que te mandó la clienta (también los cortos), y tocas «Probar». Sale su distrito, la zona, el precio y cuándo llega, con su punto en el mapa: es la misma cuenta que usa Sofi. Si el distrito no es el que ella dice, «¿No es ese distrito?» lo corrige para esa prueba; los límites del mapa son referenciales. «Abrir en Google Maps» es solo un enlace.",
           "En «Así lo dice Sofi» ves lo que respondería a ocho preguntas de entregas (el precio, cuándo llega, el envío gratis, el pago al recibir, si no está, el recojo, la agencia y donde no entregas), o a la que escribas. «Por qué» dice de qué ajuste sale y «Cambiar» lo abre ahí mismo. Es una vista previa: no se envía nada a nadie.",
         ],
         needs: "settings",

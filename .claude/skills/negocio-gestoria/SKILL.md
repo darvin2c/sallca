@@ -14,7 +14,7 @@ gestorIA es para quien vende productos con envío por WhatsApp, Instagram y Mess
 1. La clienta ve un anuncio en Meta y toca: se abre WhatsApp. Ahí empieza casi toda venta.
 2. Sofi responde, da el precio, muestra opciones y arma el pedido.
 3. La vitrina es el catálogo interactivo de ese chat: se abre desde la conversación, para ver y elegir con comodidad. Entrar a la tienda sin venir de WhatsApp es el caso menos común.
-4. Se paga por link, por Yape o transferencia con su comprobante, o al recibir.
+4. Primero se paga: por link, o por Yape o transferencia con su comprobante. Al recibir, solo si la clienta lo pide.
 5. La tienda confirma, empaca y entrega con su repartidor, con uno de fuera o por agencia.
 6. Argos hace que vuelva: recuerda el pago, agradece, avisa lo que volvió e invita otra vez.
 
@@ -49,6 +49,7 @@ La matriz de permisos es `gestoria/apps/api/src/permissions.ts`.
 
 - **El dinero lo confirma una persona o la pasarela.** Una captura es una promesa, no un pago.
 - **El precio de la venta se respeta:** al cambiar un pedido, lo ya vendido conserva su precio y lo que se agrega va al de hoy.
+- **Nada se separa sin pagar:** el producto es de quien lo paga primero, en todas las tiendas (ADR 0265).
 - **El stock no se vende dos veces**, y lo agotado se dice antes de cobrar, no después.
 - **Lo que la tienda prometió se cumple:** día, costo de envío, cambios y garantía se dicen antes de pagar y quedan con el pedido.
 - **Cada pedido sale una sola vez por vista**, y dos cifras con nombre parecido cuentan lo mismo o se llaman distinto.

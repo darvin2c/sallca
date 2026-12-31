@@ -333,8 +333,8 @@ function Cancel({ order }: { order: OrderDetail }) {
       title={actionName("cancel")}
       description={
         order.moneyIn
-          ? "Ya pagó: el stock vuelve y lo separado se libera. gestorIA no mueve el dinero: lo devuelves tú desde tu app y aquí lo anotas."
-          : "Lo que salió del stock vuelve con su movimiento, y lo separado se libera."
+          ? "Ya pagó: el stock vuelve. gestorIA no mueve el dinero: lo devuelves tú desde tu app y aquí lo anotas."
+          : "Lo que salió del stock vuelve con su movimiento."
       }
       submitLabel={actionName("cancel")}
     >

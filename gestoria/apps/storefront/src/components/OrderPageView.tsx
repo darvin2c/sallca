@@ -5,7 +5,7 @@ import { CustomerReturns } from "@gestoria/app/storefront/returns"
 import { ShopFrame, unitsText } from "@gestoria/app/storefront/shop"
 import { CalendarDays, Check, House, Package, ReceiptText, Store } from "lucide-react"
 import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from "react"
-import { publicZone, together } from "../lib/cart"
+import { publicZone, together, UNPAID_WORDS } from "../lib/cart"
 import { InvoiceSheet } from "./cart/CartSheets"
 import { ItemRow } from "./cart/OrderSteps"
 import { openWhatsApp } from "./useStorefront"
@@ -106,6 +106,8 @@ export interface PublicOrderSummary {
   paymentName?: string | null
   paymentCollection?: string
   heldUntil: string | null
+  /** Lo que lleva y ya no alcanza: no se puede pagar o, si ya se pagó, falta cambiarlo o devolverlo. */
+  soldOut?: string[]
   heldUntilText: string | null
   paid: boolean
   confirmedCents?: number
@@ -151,6 +153,7 @@ function ManualPay({
   isAdvance,
   currency,
   again,
+  paidAlready = false,
   onUploaded,
 }: {
   token: string
@@ -161,6 +164,8 @@ function ManualPay({
   currency: string
   /** El anterior no llegó: se sube otro. */
   again: boolean
+  /** Ya pagó y lo suyo se vendió: solo sube su comprobante, sin decirle a dónde pagar. */
+  paidAlready?: boolean
   onUploaded: (proofs: PublicOrderProof[], looksLess: boolean) => void
 }) {
   const [selectedId, setSelectedId] = useState(
@@ -212,8 +217,12 @@ function ManualPay({
 
   return (
     <div className="sh-form" aria-busy={uploading || undefined}>
+      {paidAlready && methods.length > 1 ? <p>¿Por dónde pagaste?</p> : null}
       {methods.length > 1 ? (
-        <fieldset className="sh-pay-ways" aria-label="Forma de pago">
+        <fieldset
+          className="sh-pay-ways"
+          aria-label={paidAlready ? "Por dónde pagaste" : "Forma de pago"}
+        >
           {methods.map((item) => {
             const on = item.id === chosen.id
             return (
@@ -237,15 +246,17 @@ function ManualPay({
         </fieldset>
       ) : null}
 
-      <div className="sh-total">
-        <span>
-          {isAdvance ? "Adelanto" : "Monto exacto"}
-          {methods.length > 1 ? "" : ` por ${chosen.name}`}
-        </span>
-        <b>{money(amountCents, currency)}</b>
-      </div>
+      {paidAlready ? null : (
+        <div className="sh-total">
+          <span>
+            {isAdvance ? "Adelanto" : "Monto exacto"}
+            {methods.length > 1 ? "" : ` por ${chosen.name}`}
+          </span>
+          <b>{money(amountCents, currency)}</b>
+        </div>
+      )}
 
-      {chosen.accountNumber || chosen.cci || chosen.phone || chosen.alias ? (
+      {paidAlready ? null : chosen.accountNumber || chosen.cci || chosen.phone || chosen.alias ? (
         <p>
           <b>
             {isBank
@@ -270,7 +281,7 @@ function ManualPay({
         <p className="sh-plain">{chosen.details}</p>
       ) : null}
 
-      {copyTarget ? (
+      {copyTarget && !paidAlready ? (
         <button
           type="button"
           className="sh-alt"
@@ -393,6 +404,7 @@ export function OrderPageView({
   const expired = Boolean(
     summary.heldUntil && summary.state === "to_pay" && Date.parse(summary.heldUntil) <= Date.now(),
   )
+  const soldOut = summary.soldOut?.length ? summary.soldOut.join(" y ") : null
   const dayText = formatDay(summary.delivery.on)
   const appointment = summary.kind === "service" ? (summary.appointment ?? null) : null
   const isAdvance = summary.payNowCents < summary.totalCents
@@ -407,6 +419,9 @@ export function OrderPageView({
     summary.paid ||
     (summary.state !== "to_pay" && summary.state !== "to_confirm" && summary.state !== "cancelled")
   const isConfirmingGateway = gatewayActive || startingPay
+  /** Ya no se puede pagar: lo pagó otra persona o venció el plazo. */
+  const payEnded =
+    summary.state === "to_pay" && !inReview && !isConfirmingGateway && Boolean(soldOut || expired)
 
   // Diferir un tick para que el `<form method="post">` siga conectado al despachar el envío nativo.
   const handlePaySubmit = () => {
@@ -425,11 +440,13 @@ export function OrderPageView({
             : summary.paid
               ? "Pagado"
               : "Confirmado"
-          : expired
-            ? appointment
-              ? "La reserva venció"
-              : "El separado venció"
-            : "Por pagar"
+          : soldOut
+            ? "Ya se vendió"
+            : expired
+              ? appointment
+                ? "La reserva venció"
+                : "Plazo vencido"
+              : "Por pagar"
 
   const pickup = summary.delivery.type === "OnSitePickup"
   const later = appointment
@@ -450,6 +467,7 @@ export function OrderPageView({
   // ---- La factura o la boleta, como una línea más de su pedido -----------------------------
   const canEditInvoice =
     invoiceState.offered &&
+    !payEnded &&
     summary.state !== "cancelled" &&
     !invoiceState.requested?.issued &&
     !invoiceState.receiptPdf &&
@@ -537,7 +555,7 @@ export function OrderPageView({
                   ) : null}
                 </>,
               )
-            : invoiceState.offered && !isConfirmedOrder
+            : canEditInvoice && !isConfirmedOrder
               ? paper(
                   "Boleta",
                   "¿Necesitas factura?",
@@ -620,9 +638,9 @@ export function OrderPageView({
           <h2>
             {appointment ? "Cita" : "Pedido"} {summary.code}
           </h2>
-          <b>{status}</b>
+          <b className={payEnded ? "warn" : undefined}>{status}</b>
         </div>
-        {isConfirmedOrder && !isConfirmingGateway && !appointment ? (
+        {isConfirmedOrder && !soldOut && !isConfirmingGateway && !appointment ? (
           <ol className="sh-steps" aria-label="Cómo va tu pedido">
             {steps.map((name, index) => {
               const done = index <= stepNow
@@ -678,7 +696,9 @@ export function OrderPageView({
                 <small>{[summary.name, place].filter(Boolean).join(" · ")}</small>
               ) : null}
               {spot ? <small>{spot}</small> : null}
-              {when && summary.state !== "cancelled" ? <small className="ok">{when}</small> : null}
+              {when && !soldOut && summary.state !== "cancelled" ? (
+                <small className="ok">{when}</small>
+              ) : null}
             </div>
             <div className="sh-end">
               <b>{summary.deliveryCents ? m(summary.deliveryCents) : "Gratis"}</b>
@@ -724,11 +744,18 @@ export function OrderPageView({
     !proofRejected &&
     !isConfirmedOrder &&
     summary.state === "to_pay"
-  const payable = !expired && (awaitingPayment || proofRejected)
+  const payable = !expired && !soldOut && (awaitingPayment || proofRejected)
   const manual = payable ? manualMethods[0] : null
   const online = payable && summary.canPayOnline
   const preferProof = manual && (proofRejected || !online || summary.paymentCollection === "proof")
   const showManual = manual && (preferProof || manualOpenId !== null)
+  const uploaded = (nextProofs: PublicOrderProof[], looksLess: boolean) => {
+    setProofs(nextProofs)
+    setLessWarning(looksLess)
+    setManualOpenId(null)
+    window.scrollTo(0, 0)
+    heading.current?.focus({ preventScroll: true })
+  }
   const actions = () => {
     const onlineButton = online ? (
       <form method="post" className="sf-online" onSubmit={handlePaySubmit}>
@@ -747,13 +774,7 @@ export function OrderPageView({
         isAdvance={isAdvance}
         currency={summary.shop.currency}
         again={proofRejected}
-        onUploaded={(nextProofs, looksLess) => {
-          setProofs(nextProofs)
-          setLessWarning(looksLess)
-          setManualOpenId(null)
-          window.scrollTo(0, 0)
-          heading.current?.focus({ preventScroll: true })
-        }}
+        onUploaded={uploaded}
       />
     ) : (
       <button type="button" className="sh-alt" onClick={() => setManualOpenId(manual.id)}>
@@ -822,8 +843,7 @@ export function OrderPageView({
                 <p>
                   {isAdvance ? `Adelanto de ${m(pendingCents || summary.payNowCents)}. ` : ""}
                   {summary.shop.name} lo está revisando.{" "}
-                  {appointment ? "Tu hora sigue reservada" : "Tu pedido sigue separado"} y aquí
-                  verás la respuesta.
+                  {appointment ? "Tu hora sigue reservada y aquí" : "Aquí"} verás la respuesta.
                 </p>
                 {showLessWarning ? (
                   <p className="sh-told warn" role="status">
@@ -835,58 +855,111 @@ export function OrderPageView({
               </>
             ),
           }
-        : proofRejected
+        : soldOut && !isConfirmedOrder
           ? {
-              turn: "No pudimos confirmar tu pago",
+              turn: "Ya se vendió",
               pick: (
                 <>
-                  <p>La tienda indicó que el pago no llegó a su cuenta.</p>
-                  {told}
-                  {actions()}
+                  <p>Ya no alcanza el stock: {soldOut}. No pagues este pedido.</p>
+                  {manualOpenId === null ? (
+                    <a className="sh-main" href="/">
+                      Ver otras opciones
+                    </a>
+                  ) : null}
+                  {!manualMethods[0] ? null : manualOpenId === null ? (
+                    <button
+                      type="button"
+                      className="sh-alt"
+                      onClick={() => setManualOpenId(manualMethods[0]?.id ?? null)}
+                    >
+                      Ya pagué, subir comprobante
+                    </button>
+                  ) : (
+                    <>
+                      <p className="sh-plain">
+                        Sube tu comprobante: la tienda lo cambia por otra opción o te devuelve tu
+                        dinero.
+                      </p>
+                      <ManualPay
+                        token={token}
+                        methods={manualMethods}
+                        initialMethodId={manualOpenId}
+                        amountCents={summary.payNowCents}
+                        isAdvance={isAdvance}
+                        currency={summary.shop.currency}
+                        again={proofRejected}
+                        paidAlready
+                        onUploaded={uploaded}
+                      />
+                      <a className="sh-alt" href="/">
+                        Ver otras opciones
+                      </a>
+                    </>
+                  )}
                 </>
               ),
             }
-          : isConfirmedOrder
+          : proofRejected
             ? {
-                turn: `¡Gracias${summary.name ? `, ${summary.name}` : ""}!`,
+                turn: "No pudimos confirmar tu pago",
                 pick: (
                   <>
-                    <p>
-                      {summary.paid
-                        ? `Pagaste ${m(summary.totalCents)}${summary.paymentName ? ` con ${summary.paymentName}` : ""}.`
-                        : confirmedCents > 0
-                          ? `Adelanto de ${m(confirmedCents)} confirmado. ${later} pagas ${m(summary.dueCents)}.`
-                          : `${later} pagas ${m(summary.dueCents)}.`}
-                    </p>
-                    <p className="sh-plain">
-                      {appointment
-                        ? "Guarda esta página para ver tu cita."
-                        : "Guarda esta página para seguir tu pedido."}
-                    </p>
-                  </>
-                ),
-              }
-            : {
-                turn: expired
-                  ? appointment
-                    ? "La reserva venció"
-                    : "El separado venció"
-                  : summary.name
-                    ? `${summary.name}, revisa y paga`
-                    : "Revisa y paga",
-                pick: (
-                  <>
-                    {summary.heldUntilText && !expired ? (
-                      <p>
-                        {appointment ? "Te reservamos la hora hasta" : "Te lo separamos hasta"}{" "}
-                        {summary.heldUntilText}
-                      </p>
-                    ) : null}
+                    <p>La tienda indicó que el pago no llegó a su cuenta.</p>
                     {told}
                     {actions()}
                   </>
                 ),
               }
+            : isConfirmedOrder
+              ? {
+                  turn: soldOut
+                    ? "Recibimos tu pago"
+                    : `¡Gracias${summary.name ? `, ${summary.name}` : ""}!`,
+                  pick: (
+                    <>
+                      <p>
+                        {summary.paid
+                          ? `Pagaste ${m(summary.totalCents)}${summary.paymentName ? ` con ${summary.paymentName}` : ""}.`
+                          : confirmedCents > 0
+                            ? `Adelanto de ${m(confirmedCents)} confirmado. ${later} pagas ${m(summary.dueCents)}.`
+                            : `${later} pagas ${m(summary.dueCents)}.`}
+                      </p>
+                      {soldOut ? (
+                        <p>
+                          Ya no alcanza el stock: {soldOut}. {summary.shop.name} lo cambia por otra
+                          opción o te devuelve tu dinero.
+                        </p>
+                      ) : null}
+                      <p className="sh-plain">
+                        {appointment
+                          ? "Guarda esta página para ver tu cita."
+                          : "Guarda esta página para seguir tu pedido."}
+                      </p>
+                    </>
+                  ),
+                }
+              : {
+                  turn: expired
+                    ? appointment
+                      ? "La reserva venció"
+                      : "Venció el plazo para pagar"
+                    : summary.name
+                      ? `${summary.name}, revisa y paga`
+                      : "Revisa y paga",
+                  pick: (
+                    <>
+                      {summary.heldUntilText && !expired ? (
+                        <p>
+                          {appointment ? "Te reservamos la hora hasta" : "Puedes pagarlo hasta"}{" "}
+                          {summary.heldUntilText}
+                        </p>
+                      ) : null}
+                      {appointment || expired ? null : <p className="sh-plain">{UNPAID_WORDS}</p>}
+                      {told}
+                      {actions()}
+                    </>
+                  ),
+                }
 
   return (
     <>

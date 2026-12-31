@@ -54,6 +54,8 @@ import {
 import { openAgentExchangesIn } from "./return-cases.js"
 import { openSecret } from "./secrets.js"
 import { remindAppointmentsIn } from "./sofi/reminders.js"
+import { missingIn, soldOutIn } from "./stock-holds.js"
+import { tellSoldOutIn } from "./stock-watch.js"
 import { dayIn, momentWords, storeClockIn, zoneOr } from "./time.js"
 
 /**
@@ -67,8 +69,8 @@ import { dayIn, momentWords, storeClockIn, zoneOr } from "./time.js"
  * - El día de la entrega, desde las 8 a. m. de la tienda, anota «Preparando» y, si va en reparto
  *   propio sin repartidor, asigna al de siempre (`usualCourierIn`). Si no hay nadie, queda «Elegir
  *   repartidor» en «Te toca» (decisión 24). Sofi nunca asigna: lo hace gestorIA.
- * - Lo separado que vence sin pago se libera y el pedido se anula solo, como gestorIA; nunca si
- *   espera que una persona confirme una captura.
+ * - El pedido que no se paga a tiempo se anula solo, como gestorIA; nunca si espera que una persona
+ *   confirme una captura.
  * - Sofi recuerda el link una sola vez, 3 horas antes de que venza (decisión 34), con un texto
  *   fijo: nada lo escribe el modelo. Queda como aviso en la historia (WhatsApp llega con B2).
  * - Cuando una persona confirma una captura que no alcanza para el pedido (anotada por lo que dice
@@ -81,9 +83,9 @@ import { dayIn, momentWords, storeClockIn, zoneOr } from "./time.js"
  */
 
 /**
- * Cuánto espera gestorIA, después de que vence lo separado, para anular el pedido (dinero): un pago
+ * Cuánto espera gestorIA, después de que vence el plazo para pagar, para anular el pedido (dinero): un pago
  * o una captura que llega en ese mismo momento (el aviso de la pasarela puede tardar unos
- * segundos o minutos) encuentra el pedido abierto y no se pierde. Lo separado ya se liberó al vencer.
+ * segundos o minutos) encuentra el pedido abierto y no se pierde.
  */
 export const CANCEL_GRACE_MS = 10 * 60_000
 
@@ -257,15 +259,14 @@ export async function prepareDueIn(
   return done
 }
 
-/* ------------------------------------------------------- lo separado que venció */
+/* ------------------------------------------------ el pedido que no se pagó a tiempo */
 
 /**
- * Lo separado que venció sin pago (tablero 5): el pedido se anula solo, como gestorIA, y lo que
- * tenía separado vuelve a venderse. No si espera que una persona confirme una captura (ese no está
+ * El plazo para pagar que venció (tablero 5): el pedido se anula solo, como gestorIA. No si espera que una persona confirme una captura (ese no está
  * «por pagar»), ni uno de prueba.
  */
 export async function cancelExpiredIn(ownerDb: Db, storeId: string, now: Date): Promise<number> {
-  // Lo separado se libera al vencer; el pedido se anula pasados unos minutos más (dinero).
+  // Se anula pasados unos minutos más (dinero).
   const limit = new Date(now.getTime() - CANCEL_GRACE_MS)
   const expired = (await ownerDb.execute<{ id: string }>(sql`
     select o.id from sale_order o
@@ -274,7 +275,7 @@ export async function cancelExpiredIn(ownerDb: Db, storeId: string, now: Date): 
     order by o.number`)) as { id: string }[]
   return eachOrder(
     ownerDb,
-    "anular lo separado que venció",
+    "anular lo que no se pagó a tiempo",
     expired.map((row) => row.id),
     async (tx, id) => {
       // Con el pedido tomado: lo que entró mientras tanto (una captura, un pago por el link) ya
@@ -370,6 +371,8 @@ export async function remindLinksIn(
       if (order.state !== "to_pay" || !order.linkUrl || !order.linkRef || !order.linkExpiresAt)
         return false
       if (order.linkExpiresAt <= now) return false
+      // Si otra lo pagó antes, no se le pide que pague.
+      if ((await soldOutIn(tx, order)).length > 0) return false
       const { currency } = await storeRow(tx, storeId)
       const sent = await notifyCustomer(tx, order, SOFI_ACTOR, currency, "reminder", {
         url: order.linkUrl,
@@ -723,6 +726,8 @@ async function remindPayBefore(
     if (order.state !== "to_ship" || order.deliverOn !== today) return null
     const balance = await balanceIn(tx, order)
     if (balance.dueCents <= 0 || balance.pendingCents > 0) return null
+    // Si otra se llevó lo suyo, no se le pide que pague: se le avisa que ya no queda.
+    if ((await missingIn(tx, order.id)).length > 0) return null
     const claimed = await logOnce(
       tx,
       storeId,
@@ -894,6 +899,8 @@ export interface OrderRound {
   prepared: number
   assigned: number
   cancelled: number
+  /** Los avisos de que ya no alcanza lo de su pedido por pagar. */
+  soldOut: number
   reminded: number
   collected: number
   exchanges: number
@@ -918,6 +925,7 @@ export async function runOrderRound(
     prepared: 0,
     assigned: 0,
     cancelled: 0,
+    soldOut: 0,
     reminded: 0,
     collected: 0,
     exchanges: 0,
@@ -941,6 +949,7 @@ export async function runOrderRound(
       run.prepared += prepared.prepared
       run.assigned += prepared.assigned
       run.cancelled += await cancelExpiredIn(ownerDb, store.id, now)
+      run.soldOut += await tellSoldOutIn(ownerDb, store.id, timeZone, now)
       run.reminded += await remindLinksIn(ownerDb, store.id, timeZone, now)
       run.payBefore += await remindPayBeforeIn(ownerDb, link, store.id, timeZone, now)
       run.proofs += await remindProofsIn(ownerDb, store.id, now)

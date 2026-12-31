@@ -1,4 +1,5 @@
 import { type Db, withPerson } from "@gestoria/db"
+import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { StoreError } from "./stores.js"
 
@@ -54,4 +55,17 @@ export async function withAgent<T>(
   if (!z.uuid().safeParse(storeId).success)
     throw new StoreError(404, "NOT_FOUND", "No encontramos esa tienda")
   return withPerson(appDb, { userId: actor, email: "", storeId }, fn)
+}
+
+/**
+ * Hace `fn` como otro agente, en la misma transacción: la base solo deja a cada uno cambiar los pedidos
+ * que anotó. Si `fn` falla, la transacción entera se deshace, y con ella el cambio de remitente.
+ */
+export async function actingAs<T>(tx: Db, actor: AgentActor, fn: () => Promise<T>): Promise<T> {
+  const [me] = await tx.execute<{ id: string }>(sql`select current_setting('app.user_id') as id`)
+  const become = (id: string) => tx.execute(sql`select set_config('app.user_id', ${id}, true)`)
+  await become(actor)
+  const done = await fn()
+  await become(me!.id)
+  return done
 }

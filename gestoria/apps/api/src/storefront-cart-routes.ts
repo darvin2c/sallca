@@ -45,7 +45,7 @@ export function registerStorefrontCartRoutes<E extends Env>(
   const byIp = createRateLimit({ max: 600, windowMs: MINUTE })
   const byStore = createRateLimit({ max: 1_200, windowMs: MINUTE })
   const newByStore = createRateLimit({ max: 120, windowMs: MINUTE })
-  // Cada pedido separa stock: pedir tiene su propio tope.
+  // Pedir tiene su propio tope: cada pedido le llega a la tienda.
   const ordersByCart = createRateLimit({ max: 10, windowMs: 10 * MINUTE })
   const ordersByStore = createRateLimit({ max: 120, windowMs: 10 * MINUTE })
   // Las citas llevan el suyo: llenar la agenda no deja sin comprar a quien pide productos.

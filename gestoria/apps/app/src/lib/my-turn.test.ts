@@ -100,6 +100,18 @@ describe("«Te toca» de un pedido", () => {
     ).toMatchObject({ button: "Salió", action: "shipped" })
   })
 
+  it("sin stock: por pagar y sin avisarle, «Cambiar el pedido»; ya pagado, se ve el pedido", () => {
+    const stock = { kind: "stock", orderId: "o-9", number: "0170", customer: "Ana Ríos" } as const
+    const unpaid = taskOf(
+      { ...stock, when: "now", unpaid: true, soldOut: ["Botín 39"] },
+      money,
+      today,
+    )
+    expect(unpaid).toMatchObject({ button: "Cambiar el pedido", action: "change" })
+    expect(unpaid.text).toMatch(/Botín 39.*no le llegó a Ana: escríbele antes de que pague/)
+    expect(taskOf({ ...stock, when: "today" }, money, today)).toMatchObject({ action: null })
+  })
+
   it("sin repartidor libre, «Elegir cómo sale»; lo que no se entregó, «Cambiar el día»", () => {
     expect(
       taskOf(

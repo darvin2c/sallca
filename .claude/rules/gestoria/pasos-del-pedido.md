@@ -3,6 +3,7 @@ paths:
   - "gestoria/apps/api/src/order-steps.ts"
   - "gestoria/apps/app/src/lib/order-steps.ts"
   - "gestoria/apps/api/src/stock-holds.ts"
+  - "gestoria/apps/api/src/stock-watch.ts"
   - "gestoria/apps/api/src/automations.ts"
   - "gestoria/apps/api/src/stock.ts"
 ---
@@ -27,29 +28,45 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - «Se lo di a…» (`packOrder`/`unpackOrder`, `entregas`) es una marca (`packed_at`, `packed_by`) con
   su línea en la historia, no un estado; se borra si cambia el día, el repartidor o lo que lleva, o
   si vuelve sin entregar. Dice con quién sale: el repartidor, la agencia o que lo recogen.
-- Un pedido por pagar separa lo suyo las horas de su tienda (`store.hold_hours`, de 1 a 72, 24 de
-  entrada; Datos de la tienda), o lo que vale su precio negociado si vence antes (`held_until`, el
-  mismo vencimiento de su link), sin moverlo en el kardex. Pedidos y el plazo de lo que ofrece Sofi
-  usan `holdUntil`; cambiarlas no mueve los pedidos hechos; tras «No coincide» son 24 horas más.
-  Lo que se puede vender es el stock menos lo separado: una sola cuenta (`stock-holds.ts`, dentro
-  de `variantPrices`) para cotizar, armar el pedido, «Para vender», los cambios y lo que Sofi ve.
-  Uno que espera una captura sigue separando. Uno que se paga al recibir separa desde que se anota
-  hasta que sale (su stock baja al salir). Los de prueba, los cambios y los de antes no separan.
-  «Cambiar» no alarga lo separado, y en un pedido que separa no cambia a una variante que no está
-  libre (lo suyo cuenta como libre).
+- Nada se separa sin pagar (ADR 0265): lo de un pedido por pagar lo puede comprar otra. Lo que se puede
+  vender es el stock menos lo ya pagado que todavía no bajó (la captura por confirmar y lo que
+  es al recibir con algo ya pagado): una sola cuenta (`holdsSql` de `stock-holds.ts`, dentro de
+  `variantPrices`) para cotizar, armar el pedido, «Para vender», los cambios y lo que Sofi ve.
+- Lo que otra pagó antes se dice antes de cobrar: `soldOutIn` (página del pedido, carrito y Sofi) y
+  `mustBeAvailable` en todo lo que abre o hace un cobro en línea; uno nuevo también lo llama. La captura
+  no se frena. Uno al recibir que se quedó sin lo suyo sale en «Te toca» (`withoutStockIn`).
+- La última es de quien la pagó primero (`paidAtSql`): `recordSale` no baja el stock que otra pagó antes
+  (`paidBefore`). A la que no alcanzó se le avisa con su pago (`paid_sold_out`).
+- Lo que se acaba se avisa desde `stock-watch.ts`, una vez y solo si bajó después de que ella lo eligió. El
+  pedido por pagar, en la vuelta de pedidos (`tellSoldOutIn`, de 8 a 21 h, también sin Sofi); si el aviso
+  no le llegó, «Te toca» (`untoldSoldOutIn`). El carrito y «queda una» los encarga Argos (`watchedIn`), con
+  `follow_restock` y en el horario de la tienda para escribir primero; al enviarlo se mira el stock otra
+  vez (`outboundContext`). Un texto nuevo que nombre un aviso
+  futuro solo promete uno de estos.
+- Pagado y sin stock, le toca a la tienda conseguirlo, cambiarlo o devolverlo: no sale para empacar ni
+  para elegir repartidor (`toDoIn`, `orderToDoIn`), y la página de la clienta lo dice.
+- Lo de un pedido en el kardex se busca siempre con `movementOfSql` (su índice y sus números de cinco
+  cifras): lo que tiene fuera es lo vendido menos lo que volvió.
+- La base solo deja a cada agente cambiar los pedidos que anotó: la vitrina deja uno de Sofi, y Sofi
+  reemplaza uno de la vitrina, con `actingAs` y solo si ya no alcanza.
+- `held_until` es solo el plazo para pagar: las horas de su tienda (`store.hold_hours`, de 1 a 72, 24 de
+  entrada; Datos de la tienda), o lo que vale su precio negociado si vence antes (el mismo vencimiento
+  de su link). Pedidos y el plazo de lo que ofrece Sofi usan `holdUntil`; cambiarlas no mueve los
+  pedidos hechos; tras «No coincide» son 24 horas más. «Cambiar» no lo alarga ni pasa a una variante
+  que ya no hay.
 - Lo automático corre en la vuelta de la API (`automations.ts`, cada 5 minutos, un servidor a la
   vez), con el dueño de la base y siempre dentro de la tienda del pedido. Cada cosa lleva su clave
   en la historia (`order_event.auto_key`, que solo escribe el sistema; `0088`) y pasa una vez:
   - gestorIA (`GESTORIA_ACTOR`, «gestorIA» en la historia): desde las 8 a. m. de la tienda anota
     «Preparando» lo del día y, en reparto propio sin repartidor, asigna al de siempre
     (`usualCourierIn`: el único activo o el que más llevó a esa zona en 60 días). Si no hay nadie,
-    queda «Elegir repartidor» en «Te toca». Anula lo separado que venció sin pago 10 minutos
+    queda «Elegir repartidor» en «Te toca». Anula lo que no se pagó a tiempo 10 minutos
     después de vencer (`CANCEL_GRACE_MS`: un pago o una captura que llega en ese mismo momento lo
     encuentra abierto), con el pedido tomado, nunca si ya tiene un pago o espera una captura.
   - Sofi (`SOFI_ACTOR`): recuerda el link una vez, 3 horas antes de que venza, con texto fijo; y
     cobra lo que falta cuando una persona confirma una captura que no alcanza (abajo). Sin la pasarela
     conectada y usable no recuerda un link.
-  Sofi sigue sin asignar repartidor, sin separar más de las horas de su tienda, sin alargarlo y sin
+  Sofi sigue sin asignar repartidor, sin dar más horas para pagar que las de su tienda y sin
   empacar: la base se lo niega (`0027`, `0088` y `0125`).
 - «¿Cuánto llegó?» (dinero): al confirmar una captura se confirma lo que llegó, nunca más de lo
   anotado (la base no deja cambiar el monto en ningún otro paso). Si la captura confirmada (Yape,

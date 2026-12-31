@@ -1442,8 +1442,15 @@ describe("Argos le encarga a Sofi lo de rutina", () => {
 
     const first = await runArgos(db.ownerDb, db.appDb)
     // El pedido sin pagar lo anotó una persona y ella no aceptó promociones: el carrito no le toca.
-    expect(first.written).toBe(2)
+    // Tampoco se le avisa todavía que volvió la 39: pasaron las 24 horas y WhatsApp no dejaría.
+    expect(first.written).toBe(1)
     expect(first.campaigns).toBe(0)
+    // Volvió a escribir: ahora sí, una sola vez.
+    await db.ownerDb
+      .update(conversation)
+      .set({ lastCustomerAt: new Date() })
+      .where(eq(conversation.id, conversationId))
+    expect((await runArgos(db.ownerDb, db.appDb)).written).toBe(1)
     const again = await runArgos(db.ownerDb, db.appDb)
     expect(again.written).toBe(0)
     const written = await db.ownerDb
@@ -1456,9 +1463,13 @@ describe("Argos le encarga a Sofi lo de rutina", () => {
     expect(byKind.payment).toBeUndefined()
     expect(unpaid).toBeTruthy()
     expect(byKind.back_in_stock?.text).toContain("Volvió Zapatilla urbana blanca en 39")
-    // Pasaron más de 24 horas desde que escribió: sale con plantilla aprobada.
+    // El agradecimiento se escribió pasadas las 24 horas: sale con plantilla aprobada.
     for (const m of written) {
-      expect(m).toMatchObject({ author: "sofi", delivery: "unsent", needsTemplate: true })
+      expect(m).toMatchObject({
+        author: "sofi",
+        delivery: "unsent",
+        needsTemplate: m.followUp === "thanks",
+      })
       expect(m.actorUserId).toBe("agente:argos")
     }
 
@@ -1899,7 +1910,7 @@ describe("Sofi con la ficha del producto (lienzo «La ficha del producto», PR 6
     await write(
       id,
       "Sí, confirmo",
-      use("build_order", () => ({ ...args, name: "Carla" })),
+      use("build_order", () => ({ ...args, name: "Carla", address: "Av. Arequipa 2450" })),
       (r) => {
         expect(lastTool(r).ok).toBe(true)
         return { content: `¡Listo! Tu pedido quedó anotado: ${lastTool(r).total}.` }

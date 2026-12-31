@@ -84,6 +84,7 @@ function Evidence({
   order,
   payment,
   after,
+  told,
   checkId,
   onCorrect,
 }: {
@@ -91,6 +92,8 @@ function Evidence({
   payment: Payment
   /** Cómo quedaría al confirmar (la vista previa); null en «No coincide»; undefined mientras llega. */
   after: NoticePreview | null | undefined
+  /** Al confirmar algo que ya no alcanza: si el aviso le llega a la clienta. Sin esto, no se dice. */
+  told?: boolean
   /** El id de lo que dijo la lectura de la captura, para el botón que confirma. */
   checkId?: string
   /** «Corregir lo anotado» (solo una captura): el monto o la operación que se tecleó mal. */
@@ -102,6 +105,17 @@ function Evidence({
   const byLink = payment.kind === "link"
   return (
     <>
+      {/* Primero, para que en el celular se vea al abrir. */}
+      {order.soldOut?.length ? (
+        <p className="text-sm text-warning">
+          Ya no alcanza el stock: {order.soldOut.join(" y ")}.
+          {told === undefined
+            ? null
+            : told
+              ? ` Si el dinero llegó, confírmalo: a ${first} se le pregunta si lo cambia por otra opción o le devuelves su dinero.`
+              : ` Si el dinero llegó, confírmalo. A ${first} no le llega aviso: escríbele tú para cambiarlo por otra opción o devolverle su dinero.`}
+        </p>
+      ) : null}
       <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-3">
         {payment.hasPhoto ? (
           <ReceiptImage storeId={store.id} orderId={order.id} paymentId={payment.id} size="large" />
@@ -297,9 +311,11 @@ function Confirm({
             : order.paymentCollection === "on_delivery"
               ? `Pago confirmado. Faltan ${m(balance.dueCents)}: se cobran ${order.service ? "al atender" : "al entregar"}.`
               : `Pago confirmado. Faltan ${m(balance.dueCents)}: quedan en el saldo.`
-          : balance.paid && !order.service
-            ? "Pago confirmado. El pedido sigue solo."
-            : "Pago confirmado.",
+          : saved.order.stockPending
+            ? "Pago confirmado. No sale hasta que lo cambies o entre stock."
+            : balance.paid && !order.service
+              ? "Pago confirmado. El pedido sigue solo."
+              : "Pago confirmado.",
       )
       drawer.done()
     },
@@ -325,7 +341,9 @@ function Confirm({
       ? after.paid
         ? order.service
           ? "Con esto la venta queda pagada."
-          : "Con esto el pedido queda pagado y sigue solo."
+          : order.soldOut?.length
+            ? "Con esto el pedido queda pagado, y no sale hasta que lo cambies o entre stock."
+            : "Con esto el pedido queda pagado y sigue solo."
         : "Se confirma lo que llegó."
       : !values.notify
         ? `Se confirma lo que llegó. Lo que falta queda en el saldo. A ${first} no le llega nada.`
@@ -385,6 +403,7 @@ function Confirm({
         order={order}
         payment={payment}
         after={after}
+        told={values.notify ? after && after.text !== null : false}
         checkId={checkId}
         onCorrect={onCorrect}
       />
@@ -464,7 +483,7 @@ function Mismatch({
       description={
         order.service
           ? "La captura queda guardada con tu motivo. Si la venta esperaba este pago, vuelve a «Por cobrar»."
-          : "La captura queda guardada con tu motivo. Si el pedido esperaba este pago, vuelve a «Por pagar» y lo separado sigue separado un día más."
+          : "La captura queda guardada con tu motivo. Si el pedido esperaba este pago, vuelve a «Por pagar» y tiene al menos un día más para mandar otra."
       }
       submitLabel="No coincide"
       secondaryAction={{ label: "Volver a confirmar", onClick: onBack }}

@@ -49,7 +49,7 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   referencia del pedido. «Falta stock» compara las líneas con eso (`stockShortSql`).
 - El stock baja al confirmar el pago, o al salir si se paga al recibir, y vuelve al anular. Si al
   pagar no alcanza, el pago se confirma igual y el pedido no sale hasta que entre stock. Mientras
-  está por pagar, lo suyo queda separado (abajo, «El pedido por dentro»).
+  está por pagar no separa nada (ADR 0265; `pasos-del-pedido.md`).
 - «Hoy» es el de la tienda, con su zona horaria (`store.time_zone`, `apps/api/src/time.ts`; ADR
   0222): nunca el del servidor ni el del navegador. Todo lo que cuenta días la usa.
 - Un solo saldo por pedido: la vista `order_balance` (`balance.ts`). Falta cobrar = total −

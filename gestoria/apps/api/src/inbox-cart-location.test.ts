@@ -333,7 +333,7 @@ describe("la ubicación que llegó antes del pedido", () => {
       .from(productVariant)
       .where(eq(productVariant.storeId, DEMO_STORE_ID))
       .orderBy(desc(productVariant.stock), productVariant.sku)
-    const held = await heldIn(db.ownerDb, DEMO_STORE_ID, new Date(), {
+    const held = await heldIn(db.ownerDb, DEMO_STORE_ID, {
       variantIds: variants.map((v) => v.id),
     })
     const [variant] = variants.sort(

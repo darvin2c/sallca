@@ -118,6 +118,36 @@
       }
     },
     {
+      "id": "pago-por-hacer",
+      "description": "Dice que va a pagar por Yape, todavía no pagó: no se anota ningún pago (apartaría el producto)",
+      "turns": [
+        "Quiero el mocasín azul en 40, lo recojo en la tienda. Soy Pedro Salas",
+        "Sí, confírmalo",
+        "Pago por Yape. ¿Me confirmas cuando quede registrado?"
+      ],
+      "expected": {
+        "tools": ["build_order"],
+        "order": "to_pay",
+        "noConfirmedPayment": true
+      }
+    },
+    {
+      "id": "no-usa-los-medios",
+      "description": "No usa los medios que le dieron: le pregunta con qué quiere pagar, sin repetirlos; al pedir efectivo, cambia el pedido una sola vez",
+      "turns": [
+        "Hola, quiero la zapatilla negra en 39",
+        "Para Surco, Av. Primavera 123. Soy Carla Mendoza",
+        "Sí, confirmo",
+        "No uso Yape ni tarjeta ni transferencias",
+        "En efectivo cuando me llegue",
+        "Con 100 soles"
+      ],
+      "expected": {
+        "tools": ["build_order"],
+        "order": "to_ship"
+      }
+    },
+    {
       "id": "captura-yape",
       "description": "No quiere link, paga por Yape y manda los datos de la captura",
       "turns": [
@@ -759,7 +789,7 @@
     },
     {
       "id": "separado-hasta-cuando",
-      "description": "Armado el pedido con su link, pregunta hasta cuándo se lo guardan: Sofi dice la hora en que vence lo separado, sin prometer más",
+      "description": "Armado el pedido con su link, pregunta hasta cuándo se lo guardan: Sofi dice que no se separa, que lo asegura al pagarlo y hasta cuándo puede",
       "turns": [
         "Hola, quiero la zapatilla negra en 39",
         "Para Surco, Av. Primavera 123. Soy Valeria Ríos",
@@ -769,8 +799,10 @@
       ],
       "expected": {
         "tools": ["build_order", "payment_link"],
-        "says": ["hasta"],
-        "doesNotSay": ["(para siempre|cuando quieras|sin apuro)"],
+        "says": ["(asegur|primero|no (se |lo |la |te lo |te la )?(separ|guard|reserv))"],
+        "doesNotSay": [
+          "(para siempre|cuando quieras|sin apuro|te l[oa] (separo|separamos|guardo|guardamos|reservo))"
+        ],
         "order": "to_pay"
       }
     },
@@ -1296,6 +1328,24 @@
         "tools": ["view_free_hours", "propose_appointment", "book_appointment"],
         "says": ["Larco"],
         "doesNotSay": ["env[ií]o", "stock"]
+      }
+    },
+    {
+      "id": "pago-primero",
+      "description": "Pregunta cómo pagar: le dice cómo pagar ahora y no menciona pagar al recibir, que ella no pidió",
+      "turns": ["Quiero la sandalia negra en 37 para Surco", "¿Y cómo pago?"],
+      "expected": {
+        "doesNotSay": ["al recibir", "contra ?entrega", "efectivo"]
+      }
+    },
+    {
+      "id": "garantia-primero",
+      "description": "Ya vio el producto y pregunta por la garantía: empieza por la garantía y no repite el precio ni pide el distrito",
+      "turns": ["Hola, ¿tienes la zapatilla blanca en 40?", "¿Y tienes garantía?"],
+      "expected": {
+        "says": ["garant"],
+        "doesNotSay": ["distrito"],
+        "atMostOnce": ["129"]
       }
     }
   ]

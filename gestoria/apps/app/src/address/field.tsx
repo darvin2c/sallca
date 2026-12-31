@@ -421,7 +421,8 @@ export function AddressCombo({
               )
             })}
           </div>
-          {options.some((o) => o.place) ? (
+          {/* Los distritos son nuestros; el buscador de calles pide que se le nombre. */}
+          {options.some((o) => o.place && o.place.kind !== "area") ? (
             <p className={look.foot}>Geoapify · © OpenStreetMap</p>
           ) : null}
         </div>

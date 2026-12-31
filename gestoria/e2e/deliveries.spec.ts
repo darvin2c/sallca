@@ -161,7 +161,7 @@ test("Rosa pone su punto, confirma las zonas que propone gestorIA y las ajusta",
   // «Probar una dirección»: unas coordenadas en Miraflores, y corregir el distrito.
   const probe = page.getByRole("region", { name: "Probar una dirección" })
   await probe
-    .getByRole("combobox", { name: "Dirección de la clienta o su link de Google Maps" })
+    .getByRole("combobox", { name: "Distrito de la clienta o su link de Google Maps" })
     .fill("-12.1211, -77.0297")
   // Lo pegado se prueba solo, sin tocar «Probar».
   await expect(probe).toContainText("Miraflores")
@@ -220,10 +220,11 @@ test("«Vender» para enviar: la dirección se elige de la lista y la zona se po
   ).toHaveCount(0)
 
   const address = sale.getByRole("combobox", { name: "Dirección" })
-  await address.fill("Av Caminos del Inca 1250")
-  await page.getByRole("option", { name: /^Avenida Caminos del Inca/ }).click()
-  await expect(address).toHaveValue(/^Avenida Caminos del Inca 1250/)
-  await expect(sale.getByText("Encontramos la calle, no el número.")).toBeVisible()
+  // Las calles se escriben; de la lista sale su distrito, que pone la zona.
+  await address.fill("Av Caminos del Inca 1250, Surco")
+  await page.getByRole("option", { name: /^Santiago de Surco/ }).click()
+  await expect(address).toHaveValue(/^Av Caminos del Inca 1250, Surco/)
+  await expect(sale.getByText("Solo encontramos el distrito.")).toBeVisible()
   const zone = sale.getByRole("radio", { name: /^(Cerca|Media|Lejos)/, checked: true })
   await expect(zone).toHaveCount(1)
   // Sin el fondo del mapa no hay calles que mirar: el mapa se quita y la dirección se escribe igual.
@@ -234,7 +235,7 @@ test("«Vender» para enviar: la dirección se elige de la lista y la zona se po
   await address.fill("Mz B Lt 12 https://www.google.com/maps?q=-12.219483,-76.924391")
   await expect(address).toHaveValue(/^Mz B Lt 12/)
   await expect(address).not.toHaveValue(/https/)
-  await expect(sale.getByText("Encontramos la calle, no el número.")).toHaveCount(0)
+  await expect(sale.getByText("Solo encontramos el distrito.")).toHaveCount(0)
   await expect(zone).toHaveCount(1)
   await sale.getByRole("button", { name: "Plin" }).click()
   const saved = page.waitForResponse(

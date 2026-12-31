@@ -82,6 +82,8 @@ export interface PendingOrder {
   /** Si se paga con «Pagar ahora» (pidió con el link o adelanta con él). */
   paysOnline: boolean
   heldUntil: string | null
+  /** Lo que lleva y ya no alcanza: este pedido no se puede pagar. */
+  soldOut?: string[]
   heldUntilText: string | null
   lines: {
     productId?: string | null
@@ -95,6 +97,10 @@ export interface PendingOrder {
   /** La dirección del pedido para pagarlo; null si lo anotó la tienda o no hay. */
   url: string | null
 }
+
+/** Nada se separa sin pagar (ADR 0265): se dice donde se paga, en la página del pedido y en el carrito. */
+export const UNPAID_WORDS =
+  "Lo aseguras al pagar: mientras no pagues, otra persona puede llevárselo."
 
 /** «6 p. m.» no se parte entre dos líneas. */
 export const together = (text: string) => text.replace(/([ap])\. m\./g, "$1.\u00a0m.")

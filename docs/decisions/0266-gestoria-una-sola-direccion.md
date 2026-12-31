@@ -1,4 +1,4 @@
-# 0266 · Una sola dirección entre WhatsApp y la tienda en línea, con buscador y pin
+# 0266 · Una sola dirección entre WhatsApp y la tienda en línea, con su pin
 
 Fecha: 2026-12-31 · Estado: aceptada · Completa la [0243](0243-gestoria-entregas-con-el-mapa-real.md)
 (el punto de despacho y «Probar una dirección»)
@@ -11,10 +11,12 @@ se usaba en la tienda en línea, que la volvía a pedir, y ninguno de los dos la
 
 ## Decisión y motivo
 
-- **El buscador solo propone calles.** Es Geoapify, incluido para todas las tiendas, detrás de una
-  función (`AddressFinder`). El distrito y la zona de un punto los calcula gestorIA (`placeFactsOf`):
-  el precio no puede depender de un servicio de afuera. Sin clave, sin red o pasado el tope, queda el
-  campo de siempre: nunca frena una venta.
+- **Sin buscador de calles, por ahora.** Al escribir se proponen solo los distritos, que son nuestros. El
+  de calles quedó hecho detrás de una función (`AddressFinder`, con Geoapify) y apagado: sus mapas son
+  los de OpenStreetMap, que en el Perú casi no traen el número de la puerta. Las calles se harán con la
+  cuenta de Google de cada tienda.
+- **El distrito y la zona de un punto los calcula gestorIA** (`placeFactsOf`): el precio no puede depender
+  de un servicio de afuera. Un buscador apagado, sin red o pasado su tope nunca frena una venta.
 - **Un punto se guarda solo si es seguro:** la puerta exacta, su ubicación con error de hasta 100 m, un
   link o el pin que alguien movió. Si solo se encontró la calle, el pin se ve y se pide moverlo, pero no
   se guarda: es peor un punto en otra puerta que ninguno. Entonces va escrito el distrito.
@@ -42,10 +44,11 @@ se usaba en la tienda en línea, que la volvía a pedir, y ninguno de los dos la
 
 ## Consecuencias
 
-- La calle que se escribe sale hacia Geoapify, sin nombre, teléfono ni pedido. La política de
+- Lo que se escribe en el campo no sale de gestorIA. El mapa sí se pide a OpenFreeMap, y la política de
   privacidad lo nombra.
-- El tope diario se cuenta en la memoria del servidor: con varios servidores hay que pasarlo a la base.
-- Si en una ciudad Geoapify encuentra pocas calles, se cambia el proveedor en `address-finder.ts`.
+- Encender un buscador de calles pide antes probarlo con direcciones del Perú, sumar a su proveedor en
+  la política de privacidad y volver a decirlo en la Ayuda. Su tope diario se cuenta en la memoria del
+  servidor: con varios servidores hay que pasarlo a la base.
 
 ## Referencias
 

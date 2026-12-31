@@ -421,7 +421,7 @@ export interface OrderDetail {
   /** «Se lo di a…»: cuándo y quién lo empacó. */
   packedAt: string | null
   packedByName: string | null
-  /** Hasta cuándo está separado lo que lleva; null si no separa. */
+  /** Hasta cuándo se puede pagar; null si no tiene plazo. */
   heldUntil: string | null
   channel: OrderChannel
   /** La ficha de la clienta (entrega 4); null en los pedidos de antes y en los de prueba. */
@@ -503,6 +503,8 @@ export interface OrderDetail {
   /** Ya entró dinero (un pago confirmado o uno por el link que espera): lo anula quien confirma pagos. */
   moneyIn: boolean
   stockPending: boolean
+  /** Sin pagar o con su pago por revisar: lo que ya no alcanza, con cuántas quedan. */
+  soldOut?: string[]
   test: boolean
   bySofi: boolean
   /**

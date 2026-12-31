@@ -6,6 +6,7 @@ import {
   paymentAttempt,
   product,
   productVariant,
+  type saleOrder,
   saleOrderLine,
   store,
   storeDeliveryMethod,
@@ -13,7 +14,7 @@ import {
   storeLink,
   storePaymentLink,
 } from "@gestoria/db"
-import { and, asc, eq, inArray, isNotNull, isNull, like, sql } from "drizzle-orm"
+import { and, asc, eq, gt, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "./account.js"
 import { balanceIn } from "./balance.js"
@@ -40,6 +41,7 @@ import { returnPolicyIn } from "./return-cases.js"
 import { customerPolicy, customerWarranty } from "./return-policy.js"
 import { openSecret, sealSecret } from "./secrets.js"
 import { pickupPlace } from "./sofi/tools.js"
+import { mustBeAvailable, paidLateIn, soldOutIn } from "./stock-holds.js"
 import { contactLinks } from "./store-rules.js"
 import { sizeOptionOf, storefrontPaymentsIn } from "./storefront.js"
 import { friendlySlot } from "./storefront-cart.js"
@@ -66,9 +68,43 @@ async function orderLinkParts(tx: Db, storeId: string, orderId: string) {
   return link
 }
 
+const RECENT_PAYMENT_MS = 10 * 60_000
+
+/**
+ * Si abrió «Pagar ahora» hace un momento, que quizá se está pagando: ese pedido no se deja ni se
+ * rehace. Uno viejo o vencido no traba a la clienta: si igual llegara a pagarse, entra como pagado de
+ * un pedido anulado y la tienda lo devuelve (nunca se da por pagado otro pedido).
+ */
+export async function payingNowIn(
+  tx: Db,
+  order: Pick<typeof saleOrder.$inferSelect, "id" | "storeId">,
+  now: Date,
+) {
+  const [recent] = await tx
+    .select({ id: paymentAttempt.id })
+    .from(paymentAttempt)
+    .where(
+      and(
+        eq(paymentAttempt.storeId, order.storeId),
+        eq(paymentAttempt.orderId, order.id),
+        inArray(paymentAttempt.status, ["open", "unknown"]),
+        gt(paymentAttempt.updatedAt, new Date(now.getTime() - RECENT_PAYMENT_MS)),
+        or(isNull(paymentAttempt.expiresAt), gt(paymentAttempt.expiresAt, now)),
+      ),
+    )
+    .limit(1)
+  return Boolean(recent)
+}
+
 /** Si la tienda tiene web (su link vigente de Tu marca). */
 export async function hasStoreLinkIn(tx: Db, storeId: string) {
   return Boolean(await orderLinkParts(tx, storeId, "00000000-0000-0000-0000-000000000000"))
+}
+
+/** La dirección pública de la tienda, para escribirla donde no hay botón; null si no tiene web. */
+export async function publicStoreUrlIn(tx: Db, storeId: string) {
+  const link = await orderLinkParts(tx, storeId, "00000000-0000-0000-0000-000000000000")
+  return link ? `https://${link.name}.gestoria24.com` : null
 }
 
 const orderUrl = (name: string, token: string) => `https://${name}.gestoria24.com/order/${token}`
@@ -296,6 +332,11 @@ export async function publicOrder(db: Db, link: string, token: string) {
     const returns = policy.adopted
       ? customerPolicy(policy.policy, policy.rules, known, warranties)
       : null
+    // También en uno ya pagado que no alcanzó: no se le dice que va en camino.
+    const soldOut =
+      order.state === "to_ship" && balance.paid
+        ? await paidLateIn(tx, order.id)
+        : await soldOutIn(tx, order)
     return {
       shop: {
         name: shop!.name,
@@ -367,6 +408,8 @@ export async function publicOrder(db: Db, link: string, token: string) {
       paymentName: order.paymentName,
       paymentCollection: order.paymentCollection,
       heldUntil: order.heldUntil,
+      /** Lo que lleva y ya no alcanza: no se puede pagar o, si ya se pagó, falta cambiarlo o devolverlo. */
+      soldOut,
       heldUntilText: order.heldUntil ? momentWords(zoneOr(shop!.timeZone), order.heldUntil) : null,
       paid: balance.paid && order.state !== "cancelled",
       confirmedCents: balance.confirmedCents,
@@ -376,6 +419,7 @@ export async function publicOrder(db: Db, link: string, token: string) {
       payNowCents: advanceDue(order),
       canPayOnline:
         order.state === "to_pay" &&
+        soldOut.length === 0 &&
         availableBalance(balance, advanceDue(order)) &&
         paymentRows.some((p) => p.collection === "link"),
       invoice: {
@@ -437,6 +481,7 @@ export async function startPublicPayment(
         "Este pedido ya no está disponible para pagar.",
       )
     }
+    await mustBeAvailable(tx, order)
     const balance = await balanceIn(tx, order)
     const amount = advanceDue(order)
     if (!availableBalance(balance, amount))
@@ -806,6 +851,7 @@ export async function chargePublicCulqi(
       balance.confirmedCents
     )
       throw new StoreError(409, "ORDER_CHANGED", "El pedido cambió. Vuelve a mirar su estado.")
+    await mustBeAvailable(tx, order)
     const gateway = await linkStateIn(tx, order.storeId, now, "culqi")
     if (!gateway?.usable || gateway.mode !== "live")
       throw new StoreError(

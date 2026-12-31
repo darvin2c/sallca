@@ -10,27 +10,36 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto"
 import {
   conversation,
   conversationMessage,
+  orderEvent,
   orderPayment,
+  paymentAttempt,
   product,
   productPhoto,
   productVariant,
   saleOrder,
+  saleOrderLine,
+  stockRequest,
   store,
   storeAgent,
+  storeDeliveryMethod,
   storefrontCart,
   storeLink,
   storeMember,
+  storePaymentMethod,
   storeWhatsapp,
   storeWhatsappNotice,
   whatsappSend,
 } from "@gestoria/db"
 import { startTestDb, type TestDb } from "@gestoria/db/testing"
-import { and, eq, inArray } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, like } from "drizzle-orm"
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from "jose"
 import sharp from "sharp"
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { STOREFRONT_ACTOR, withAgent } from "./agent.js"
 import { createApp } from "./app.js"
+import { createOrderIn, orderInput } from "./orders.js"
 import { DEMO_STORE_ID } from "./seed.js"
+import { SOFI_MAX_STEPS } from "./sofi/sofi.js"
 import { DEMO_STORE, retryRegistrations, sendWhatsApp, type WhatsAppDeps } from "./whatsapp.js"
 
 const ACCOUNT = "https://api.gestoria.test"
@@ -133,9 +142,18 @@ function metaAsUsual() {
 /** El modelo controlado: lo que cada prueba le pone, o un saludo. */
 const script: { content: string; toolCalls?: { name: string; args: Json }[] }[] = []
 const toolResults: string[] = []
+/** Lo que leyó el modelo en cada llamada, y lo que pasa mientras piensa. */
+const readByModel: { role: string; content?: unknown }[][] = []
+let whileThinking: (() => Promise<unknown>) | null = null
+let toolChoice: string | undefined
 const model = {
   name: "gpt-6-luna",
-  async complete(input: { messages: { role: string; content?: unknown }[] }) {
+  async complete(input: { messages: { role: string; content?: unknown }[]; toolChoice?: string }) {
+    readByModel.push(input.messages)
+    toolChoice = input.toolChoice
+    const meanwhile = whileThinking
+    whileThinking = null
+    await meanwhile?.()
     const last = input.messages.at(-1)
     if (last?.role === "tool") toolResults.push(String(last.content))
     const next = script.shift()
@@ -979,6 +997,835 @@ describe("el carrusel de Sofi, de punta a punta", () => {
   })
 })
 
+describe("vender por WhatsApp sin repetir ni saltarse pasos", () => {
+  let n = 0
+  let customer = ""
+  const writes = async (body: string) => {
+    await fromCustomer({ id: `wamid.vende${++n}`, from: customer, type: "text", text: { body } })
+    await settle()
+  }
+  const taps = async (id: string, title: string) => {
+    await fromCustomer({
+      id: `wamid.toca${++n}`,
+      from: customer,
+      type: "interactive",
+      interactive: { type: "button_reply", button_reply: { id, title } },
+    })
+    await settle()
+  }
+  const sent = () =>
+    asked
+      .filter((a) => a.url.pathname.endsWith("/messages") && a.body?.status !== "read")
+      .map((a) => a.body!)
+  const button = () =>
+    sent().find((b) => b.interactive?.type === "cta_url")?.interactive.action.parameters as
+      | { display_text: string; url: string }
+      | undefined
+  const talk = (messages: { role: string; content?: unknown }[]) =>
+    messages
+      .filter((m) => (m.role === "user" || m.role === "assistant") && m.content)
+      .map((m) => `${m.role}: ${m.content}`)
+  const herChat = async () => {
+    const [chat] = await db.ownerDb
+      .select()
+      .from(conversation)
+      .where(eq(conversation.externalThreadId, `wa:${customer}`))
+    return chat!
+  }
+  /** Cada prueba, con una clienta que nunca escribió: su chat, su carrito y nada de otra prueba. */
+  beforeEach(async () => {
+    if (!(await call("rosa", "GET", `${base}/whatsapp`)).json.connected) await signup()
+    customer = `5190000${String(++n).padStart(4, "0")}`
+    script.length = 0
+    toolResults.length = 0
+    readByModel.length = 0
+    asked.length = 0
+  })
+
+  it("lee la conversación en su orden: solo lo último queda por responder", async () => {
+    script.push(
+      { content: "¿Qué buscas?" },
+      { content: "¿Qué talla usas?" },
+      { content: "Sí hay." },
+    )
+    await writes("Hola, soy nueva")
+    await writes("¿Tienen botines negros?")
+    await writes("37")
+    expect(talk(readByModel.at(-1)!).slice(-5)).toEqual([
+      "user: Hola, soy nueva",
+      "assistant: ¿Qué buscas?",
+      "user: ¿Tienen botines negros?",
+      "assistant: ¿Qué talla usas?",
+      "user: 37",
+    ])
+  })
+
+  it("si sigue escribiendo mientras Sofi piensa, sale una sola respuesta con todo", async () => {
+    whileThinking = async () =>
+      db.ownerDb.insert(conversationMessage).values({
+        storeId,
+        conversationId: (await herChat()).id,
+        author: "customer",
+        text: "¿Qué zapatos tienes?",
+        actorUserId: "canal:whatsapp",
+      })
+    script.push({ content: "¡Claro! ¿Qué buscas?" }, { content: "Tengo el Botín Lima." })
+    await writes("¿Me ayudas con unos zapatos?")
+    expect(sent()).toHaveLength(1)
+    expect(JSON.stringify(sent()[0])).toContain("Tengo el Botín Lima.")
+    expect(talk(readByModel.at(-1)!).slice(-2)).toEqual([
+      "user: ¿Me ayudas con unos zapatos?",
+      "user: ¿Qué zapatos tienes?",
+    ])
+  })
+
+  it("una foto que ya vio no se manda otra vez, salvo que la pida", async () => {
+    await db.ownerDb
+      .update(productPhoto)
+      .set({ objectKey: `stores/${storeId}/photos/${photoId}` })
+      .where(eq(productPhoto.id, photoId))
+    const photo = (again?: true) => ({
+      content: "",
+      toolCalls: [
+        { name: "send_photo", args: { product_id: productId, ...(again ? { again } : {}) } },
+      ],
+    })
+    script.push(photo(), { content: "Mira el Botín Lima." })
+    await writes("¿Me mandas una foto?")
+    script.push(photo(), { content: "Es de cuero." })
+    await writes("¿De qué es?")
+    expect(toolResults.at(-1)).toContain("ya la vio")
+    script.push(photo(true), { content: "Aquí va otra vez." })
+    await writes("Mándamela otra vez")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
+  })
+
+  it("con las tarjetas no quedan anotadas fotos sueltas, y el precio va con el símbolo de la tienda", async () => {
+    script.push(
+      {
+        content: "",
+        toolCalls: [
+          { name: "send_photo", args: { product_id: productId } },
+          { name: "show_products", args: { product_ids: [productId] } },
+        ],
+      },
+      { content: "¡Mira!" },
+    )
+    await writes("¿Qué botines tienes?")
+    const [last] = await db.ownerDb
+      .select()
+      .from(conversationMessage)
+      .where(eq(conversationMessage.conversationId, (await herChat()).id))
+      .orderBy(desc(conversationMessage.seq))
+      .limit(1)
+    expect(last?.detail.media).toBeUndefined()
+    expect(sent()).toHaveLength(1)
+    expect(sent()[0]?.interactive.body.text).toMatch(/S\/\s189/)
+  })
+
+  it("«Ver otros» pide otros: ese producto no vuelve a salir", async () => {
+    script.push(
+      { content: "", toolCalls: [{ name: "show_products", args: { product_ids: [productId] } }] },
+      { content: "Por ahora es lo que queda." },
+    )
+    await taps(`more:${productId}`, "Ver otros")
+    const facts = readByModel[0]!.filter((m) => m.role === "system").map((m) => String(m.content))
+    expect(facts.join("\n")).toContain("TOCÓ «VER OTROS» EN: «Botín Lima»")
+    expect(facts.join("\n")).not.toContain("LLEGÓ DESDE EL LINK DE")
+    expect(toolResults.at(-1)).toContain("pidió ver otros")
+  })
+
+  it("si pide el catálogo sale el botón a la tienda entera, no unas tarjetas", async () => {
+    script.push(
+      { content: "", toolCalls: [{ name: "show_products", args: { product_ids: [productId] } }] },
+      { content: "Aquí lo ves completo. ¿Qué buscas?" },
+    )
+    await writes("Hola, ¿tienes catálogo?")
+    expect(toolResults.at(-1)).toContain("Ver catálogo")
+    expect(button()?.display_text).toBe("Ver catálogo")
+    expect(button()?.url).toMatch(/^https:\/\/calzadosrosa\.gestoria24\.com\/#/)
+  })
+
+  it("si pregunta cómo pagar lo que lleva, sale el botón para poner su entrega y pagar", async () => {
+    script.push(
+      { content: "", toolCalls: [{ name: "add_to_cart", args: { variant_id: variantId } }] },
+      { content: "Listo, el Botín Lima está en tu pedido." },
+    )
+    await taps(`want:${productId}`, "Lo quiero")
+    expect(button()?.display_text).toBe("Ver lo que llevas")
+    asked.length = 0
+    script.push({ content: "Puedes pagar con Yape. Toca el botón y completa tu entrega." })
+    await writes("ya los agregué pero como pago")
+    expect(String(readByModel.at(-1)!.at(-1)!.content)).toContain("QUIERE PAGAR LO QUE LLEVA")
+    expect(button()?.display_text).toBe("Completar mi pedido")
+    expect(button()?.url).toContain("/?cart=1#")
+  })
+
+  it("primero se paga: al recibir ni se lee, ni se cotiza, ni sale, hasta que ella lo pide", async () => {
+    const id = async (path: string, body: Json) =>
+      (await call("rosa", "POST", `${base}/${path}`, body)).json.method.id as string
+    const yape = await id("payment-methods", {
+      name: "Yape",
+      typeCode: "68",
+      collection: "proof",
+      details: "Yape al 987 654 321",
+    })
+    const cash = await id("payment-methods", {
+      name: "Efectivo al recibir",
+      typeCode: "10",
+      collection: "on_delivery",
+    })
+    const home = await id("delivery-methods", {
+      name: "Reparto",
+      type: "DeliveryModeOwnFleet",
+      cost: "fixed",
+      priceCents: 1000,
+      acceptsPayOnDelivery: true,
+    })
+    const quote = {
+      content: "",
+      toolCalls: [
+        {
+          name: "quote",
+          args: {
+            lines: [{ variant_id: variantId, quantity: 1 }],
+            delivery_id: home,
+            payment_id: cash,
+          },
+        },
+      ],
+    }
+    const facts = () => String(readByModel.at(-1)![1]!.content)
+    script.push(
+      quote,
+      { content: "Puedes pagar en efectivo al recibir." },
+      { content: "Puedes pagar con Yape." },
+    )
+    await writes("Es para la avenida Costanera 2210. ¿Cuándo llega?")
+    expect(facts()).toContain("Yape")
+    expect(facts()).not.toMatch(/al recibir/i)
+    expect(sent()).toHaveLength(1)
+    expect(JSON.stringify(sent()[0])).toContain("Puedes pagar con Yape.")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: false })
+    expect(toolResults.at(-1)).toContain(yape)
+    script.push(quote, { content: "Sí, puedes pagar al recibir." })
+    await writes("¿Puedo pagar contra entrega?")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
+    expect(facts()).toContain("Efectivo al recibir")
+    expect(JSON.stringify(sent().at(-1))).toContain("Sí, puedes pagar al recibir.")
+  })
+
+  it("no pone en el carrito lo que ella no eligió, y repetirlo no lo duplica", async () => {
+    const [made] = await db.ownerDb
+      .insert(product)
+      .values({ storeId, name: "Labial Barranco", listPriceCents: 3500, minPriceCents: 3500 })
+      .returning()
+    const tones = await db.ownerDb
+      .insert(productVariant)
+      .values(
+        ["nude", "rojo carmín"].map((tone) => ({
+          storeId,
+          productId: made!.id,
+          optionValues: [tone],
+          sku: `tono-${tone.slice(0, 4)}`,
+          stock: 5,
+        })),
+      )
+      .returning()
+    const add = (tone: string) => ({
+      content: "",
+      toolCalls: [
+        {
+          name: "add_to_cart",
+          args: { variant_id: tones.find((v) => v.optionValues[0] === tone)!.id },
+        },
+      ],
+    })
+    const cart = async () => {
+      const [row] = await db.ownerDb
+        .select()
+        .from(storefrontCart)
+        .where(eq(storefrontCart.conversationId, (await herChat()).id))
+      return row?.lines ?? []
+    }
+    script.push(add("nude"), { content: "¿Qué tono quieres: nude o rojo carmín?" })
+    await writes("Quiero un labial")
+    expect(toolResults.at(-1)).toContain("Ella no eligió «nude»")
+    expect(await cart()).toEqual([])
+    script.push(add("rojo carmín"), { content: "Listo." })
+    await writes("El rojo")
+    script.push(add("rojo carmín"), { content: "Sigue ahí." })
+    await writes("¿Quedó?")
+    expect(await cart()).toMatchObject([{ quantity: 1 }])
+    // Lo que Sofi le propuso solo y ella aceptó también es elegir.
+    customer = `5190000${String(++n).padStart(4, "0")}`
+    script.push({ content: "Me queda en nude. ¿Te lo agrego?" })
+    await writes("¿Tienes labiales?")
+    script.push(add("nude"), { content: "Listo." })
+    await writes("Sí, porfa")
+    expect(await cart()).toMatchObject([{ quantity: 1 }])
+    await db.ownerDb.update(product).set({ status: "discontinued" }).where(eq(product.id, made!.id))
+  })
+
+  it("con envío por zona, pide la dirección antes de anotarlo y no lo anota dos veces", async () => {
+    const created = await call("rosa", "POST", `/api/stores/${storeId}/delivery-methods`, {
+      name: "Reparto por zona",
+      type: "DeliveryModeOwnFleet",
+      cost: "by_zone",
+      zones: [{ name: "Centro", priceCents: 1000, districts: ["150116"] }],
+    })
+    expect(created.status).toBe(201)
+    const zones = created.json.method.id as string
+    const args = {
+      lines: [{ variant_id: variantId, quantity: 1 }],
+      delivery_id: zones,
+      district: "Lince",
+    }
+    const use = (name: string, more: Json = {}) => ({
+      content: "",
+      toolCalls: [{ name, args: { ...args, ...more } }],
+    })
+    const orders = async () =>
+      db.ownerDb
+        .select()
+        .from(saleOrder)
+        .where(eq(saleOrder.conversationId, (await herChat()).id))
+    script.push(use("quote"), { content: "Son S/ 199 con el envío. ¿Lo confirmas?" })
+    await writes("Quiero el Botín Lima, a Lince")
+    // Con solo el distrito nadie sabría a dónde llevarlo.
+    script.push(use("build_order", { name: "Eva", address: "Distrito de Lince" }), {
+      content: "¿Cuál es tu dirección exacta?",
+    })
+    await writes("Sí, soy Eva")
+    expect(toolResults.at(-1)).toContain("dirección exacta")
+    expect(await orders()).toEqual([])
+    const order = use("build_order", { name: "Eva", address: "Av. Arequipa 2450" })
+    script.push(order, { content: "Listo, quedó anotado." })
+    await writes("Av. Arequipa 2450")
+    script.push(order, { content: "Quedo atenta a tu captura." })
+    await writes("Gracias, ahora hago el pago")
+    expect(toolResults.at(-1)).toContain("Ya estaba anotado así")
+    expect(await orders()).toMatchObject([{ state: "to_pay", deliveryZone: "Centro" }])
+    await call("rosa", "DELETE", `/api/stores/${storeId}/delivery-methods/${zones}`)
+  })
+
+  it("con el link enviado, si pide pagar al recibir se rehace una vez; nunca salen dos", async () => {
+    const [cash] = await db.ownerDb
+      .select()
+      .from(storePaymentMethod)
+      .where(
+        and(
+          eq(storePaymentMethod.storeId, storeId),
+          eq(storePaymentMethod.collection, "on_delivery"),
+        ),
+      )
+    const [yape] = await db.ownerDb
+      .select()
+      .from(storePaymentMethod)
+      .where(
+        and(eq(storePaymentMethod.storeId, storeId), eq(storePaymentMethod.collection, "proof")),
+      )
+    const [home] = await db.ownerDb
+      .select()
+      .from(storeDeliveryMethod)
+      .where(
+        and(
+          eq(storeDeliveryMethod.storeId, storeId),
+          eq(storeDeliveryMethod.type, "DeliveryModeOwnFleet"),
+        ),
+      )
+    const lines = [{ variant_id: variantId, quantity: 1 }]
+    const quote = (payment: string) => ({
+      content: "",
+      toolCalls: [{ name: "quote", args: { lines, delivery_id: home!.id, payment_id: payment } }],
+    })
+    const build = (payment: string, more: Json = {}) => ({
+      content: "",
+      toolCalls: [
+        {
+          name: "build_order",
+          args: {
+            lines,
+            delivery_id: home!.id,
+            payment_id: payment,
+            name: "Ana Flores",
+            address: "Av. Costanera 2210",
+            ...more,
+          },
+        },
+      ],
+    })
+    const orders = async () =>
+      db.ownerDb
+        .select()
+        .from(saleOrder)
+        .where(eq(saleOrder.conversationId, (await herChat()).id))
+        .orderBy(asc(saleOrder.number))
+    script.push(quote(yape!.id), { content: "Son S/ 199 con el envío. ¿Lo confirmas?" })
+    await writes("Quiero el Botín Lima, a Av. Costanera 2210. Soy Ana Flores")
+    // Ya confirmó: antes de darle el número para pagar, el pedido queda anotado.
+    script.push(
+      quote(yape!.id),
+      { content: "Son S/ 199. Paga por Yape al 987 654 321." },
+      build(yape!.id),
+      { content: "Listo, son S/ 199: Yape al 987 654 321." },
+    )
+    await writes("Sí, confirmo")
+    expect(JSON.stringify(readByModel.at(-1))).toContain("todavía no anotaste su pedido")
+    expect(await orders()).toHaveLength(1)
+    const [first] = await orders()
+    expect(first).toMatchObject({ state: "to_pay" })
+    await db.ownerDb
+      .update(saleOrder)
+      .set({ linkUrl: "https://pagos.prueba.test/uno", linkCents: first!.totalCents })
+      .where(eq(saleOrder.id, first!.id))
+
+    // Mientras lo está pagando, no se rehace.
+    const [attempt] = await db.ownerDb
+      .insert(paymentAttempt)
+      .values({
+        storeId,
+        orderId: first!.id,
+        provider: "mercadopago",
+        amountCents: first!.totalCents,
+        currency: "PEN",
+        status: "open",
+      })
+      .returning()
+    script.push(quote(cash!.id), build(cash!.id, { pays_with: 200 }), {
+      content: "Son S/ 199 al recibir.",
+    })
+    await writes("Mejor pago contra entrega")
+    expect(await orders()).toHaveLength(1)
+    await db.ownerDb.delete(paymentAttempt).where(eq(paymentAttempt.id, attempt!.id))
+
+    // El modelo puso el total exacto y ella no lo dijo: primero se le pregunta.
+    script.push(build(cash!.id, { pays_with: 199 }), { content: "¿Con cuánto vas a pagar?" })
+    await writes("En efectivo, por favor")
+    expect(toolResults.at(-1)).toContain("antes de anotarlo pregúntale")
+    expect(await orders()).toHaveLength(1)
+
+    script.push(build(cash!.id, { pays_with: 200 }), { content: "Listo, pagas al recibir." })
+    await writes("Con doscientos")
+    expect((await orders()).map((o) => o.state)).toEqual(["cancelled", "to_ship"])
+
+    // Cambió de idea con el vuelto: el pedido ya va a salir y no se anota otro.
+    script.push(
+      quote(cash!.id),
+      build(cash!.id, { pays_with: 220, address: "Av. Costanera 2212" }),
+      {
+        content: "Eso te lo confirma una persona del equipo por aquí.",
+      },
+    )
+    await writes("Perdón, es el 2212 y pago con 220")
+    expect(toolResults.at(-1)).toContain("no anotes otro")
+    expect(await orders()).toHaveLength(2)
+  })
+
+  it("si pide que se lo separen, Sofi lee que primero se paga; los botones de otra pregunta no salen", async () => {
+    script.push(
+      {
+        content: "",
+        toolCalls: [
+          {
+            name: "offer_choices",
+            args: { button: "Horario", options: [{ title: "10 a 1" }, { title: "2 a 6" }] },
+          },
+        ],
+      },
+      { content: "No lo separamos: es de quien lo paga primero. ¿Me dices tu nombre?" },
+    )
+    asked.length = 0
+    await writes("¿Me separas el Botín Lima?")
+    expect(JSON.stringify(readByModel.at(-1))).toContain("PIDE QUE SE LO SEPAREN")
+    expect(JSON.stringify(sent())).toContain("¿Me dices tu nombre?")
+    expect(JSON.stringify(sent())).not.toContain("2 a 6")
+  })
+
+  it("si el modelo copia mal el final del código de lo que eligió, igual se cotiza", async () => {
+    const [home] = await db.ownerDb.select().from(storeDeliveryMethod)
+    const quote = (variant_id: string) => ({
+      content: "",
+      toolCalls: [
+        {
+          name: "quote",
+          args: { lines: [{ variant_id, quantity: 1 }], delivery_id: home!.id },
+        },
+      ],
+    })
+    const last = variantId.endsWith("0") ? "1" : "0"
+    script.push(quote(variantId.slice(0, -1) + last), { content: "Te lo cotizo." })
+    await writes("Quiero el Botín Lima")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
+    // Uno que no se parece a ninguno no se adivina.
+    const other = variantId.startsWith("0") ? "1" : "0"
+    script.push(quote(other + variantId.slice(1)), { content: "Lo reviso." })
+    await writes("¿Y cuánto es?")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: false })
+  })
+
+  it("si todavía hay, no anota «te aviso»: lee que no quedó ningún aviso y cuáles salen solos", async () => {
+    script.push(
+      { content: "", toolCalls: [{ name: "notify_when_back", args: { variant_id: variantId } }] },
+      { content: "Es de quien lo paga primero. ¿Lo pedimos?" },
+    )
+    await writes("¿Me avisas si el sábado sigue disponible el Botín Lima?")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: false })
+    expect(toolResults.at(-1)).toContain("no quedó anotado ningún aviso")
+    expect(await db.ownerDb.select().from(stockRequest)).toEqual([])
+    expect(String(readByModel.at(-1)![1]!.content)).toMatch(
+      /AVISOS QUE SALEN SOLOS[\s\S]*Si queda uno solo de lo que tiene en su carrito/,
+    )
+  })
+
+  it("con ese aviso apagado en Argos, Sofi no promete avisar cuando vuelva", async () => {
+    const [before] = await db.ownerDb
+      .select()
+      .from(productVariant)
+      .where(eq(productVariant.id, variantId))
+    const stock = (n: number) =>
+      db.ownerDb.update(productVariant).set({ stock: n }).where(eq(productVariant.id, variantId))
+    const follow = (on: boolean) =>
+      db.ownerDb
+        .update(storeAgent)
+        .set({ followRestock: on })
+        .where(eq(storeAgent.storeId, storeId))
+    await stock(0)
+    await follow(false)
+    script.push(
+      { content: "", toolCalls: [{ name: "notify_when_back", args: { variant_id: variantId } }] },
+      { content: "Se acabó. ¿Te muestro algo parecido?" },
+    )
+    await writes("¿Me avisas cuando vuelva el Botín Lima?")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: false })
+    expect(String(readByModel.at(-1)![1]!.content)).toMatch(/no ofrezcas avisarle cuando vuelva/)
+    await follow(true)
+    await stock(before!.stock)
+  })
+
+  it("no anota que quiere avisos si no los pidió ni se le preguntó", async () => {
+    const yes = {
+      content: "",
+      toolCalls: [{ name: "record_consent", args: { answer: "yes", quote: "Gracias" } }],
+    }
+    script.push(yes, { content: "De nada." })
+    await writes("Gracias, pago en un rato")
+    expect(toolResults.at(-1)).toContain("no se anotó")
+    script.push({ content: "¿Quieres que te avise cuando llegue algo nuevo?" })
+    await writes("Ya pagué")
+    script.push(yes, { content: "¡Listo!" })
+    await writes("Sí, Gracias")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
+    // «Les aviso» es de ella; «un aviso» lo está pidiendo.
+    const words = "mándenme un aviso cuando llegue algo en mi talla"
+    script.push({ content: "¡Claro!" })
+    await writes("Gracias")
+    script.push(
+      {
+        content: "",
+        toolCalls: [{ name: "record_consent", args: { answer: "yes", quote: words } }],
+      },
+      { content: "¡Listo!" },
+    )
+    await writes(words)
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
+  })
+
+  it("con una rebaja en pie se cierra por el chat: el carrito de la web cobra el precio de siempre", async () => {
+    script.push({
+      content: "",
+      toolCalls: [{ name: "add_to_cart", args: { variant_id: variantId } }],
+    })
+    script.push({ content: "Va en tu carrito." })
+    await writes("Quiero el Botín Lima")
+    expect(button()?.display_text).toBe("Ver lo que llevas")
+    await db.ownerDb
+      .update(conversationMessage)
+      .set({
+        detail: {
+          offer: { cededCents: 500, expiresAt: new Date(Date.now() + 3_600_000).toISOString() },
+        },
+      })
+      .where(
+        and(
+          eq(conversationMessage.conversationId, (await herChat()).id),
+          eq(conversationMessage.author, "sofi"),
+        ),
+      )
+    asked.length = 0
+    script.push({ content: "Puedes pagar con Yape. ¿En qué distrito estás?" })
+    await writes("¿Cómo pago?")
+    expect(JSON.stringify(readByModel.at(-1))).toContain("TIENE UN PRECIO NEGOCIADO")
+    expect(button()).toBeUndefined()
+  })
+
+  it("si prefiere el chat, no la manda a la web ni le nombra el botón", async () => {
+    script.push(
+      { content: "", toolCalls: [{ name: "add_to_cart", args: { variant_id: variantId } }] },
+      { content: "Toca «Completar mi pedido»." },
+      { content: "¿En qué distrito estás?" },
+    )
+    await writes("Quiero el Botín Lima, pero mejor por aquí")
+    expect(JSON.stringify(readByModel[0])).toContain("PREFIERE COMPRAR POR ESTE CHAT")
+    expect(JSON.stringify(sent().at(-1))).toContain("¿En qué distrito estás?")
+    expect(button()).toBeUndefined()
+  })
+
+  it("«¿me muestras otros?» escrito vale como el botón: no repite lo que ya vio", async () => {
+    const show = {
+      content: "",
+      toolCalls: [{ name: "show_products", args: { product_ids: [productId] } }],
+    }
+    script.push(show, { content: "¡Mira!" })
+    await writes("¿Qué botines tienes?")
+    asked.length = 0
+    script.push(show, { content: "De botines es lo que hay hoy. ¿Qué más buscas?" })
+    await writes("¿Me muestras otros?")
+    expect(toolResults.at(-1)).toContain("Esos ya los vio")
+    expect(button()?.display_text).toBe("Ver catálogo")
+  })
+
+  it("«Ver en la tienda» sale la primera vez que habla del producto, no en cada respuesta", async () => {
+    const search = {
+      content: "",
+      toolCalls: [{ name: "search_products", args: { text: "botín" } }],
+    }
+    script.push(search, { content: "Tenemos el Botín Lima." })
+    await writes("¿Tienes botines?")
+    expect(button()?.display_text).toBe("Ver en la tienda")
+    asked.length = 0
+    script.push(search, { content: "El Botín Lima es de cuero." })
+    await writes("¿Me cuentas más?")
+    script.push(search, { content: "El Botín Lima tiene 3 meses." })
+    await writes("¿Y tienes garantía?")
+    expect(sent()).toHaveLength(2)
+    expect(button()).toBeUndefined()
+  })
+
+  it("no sigue con una talla que ella no dijo", async () => {
+    script.push(
+      { content: "Tiene 3 meses. ¿Seguimos con la talla 38?" },
+      { content: "Tiene 3 meses. ¿Qué talla usas?" },
+    )
+    await writes("¿Tiene garantía?")
+    expect(sent()).toHaveLength(1)
+    expect(JSON.stringify(sent()[0])).toContain("¿Qué talla usas?")
+    script.push({ content: "¿Seguimos con la talla 38?" })
+    await writes("Uso 38")
+    expect(JSON.stringify(sent()[1])).toContain("talla 38")
+  })
+
+  it("lo que da por elegido vale para cualquier opción, no solo la talla", async () => {
+    await db.ownerDb.insert(productVariant).values(
+      ["vainilla", "chocolate"].map((flavor) => ({
+        storeId,
+        productId,
+        optionValues: [flavor],
+        sku: `sabor-${flavor}`,
+      })),
+    )
+    script.push({ content: "¿Seguimos con el de vainilla?" }, { content: "¿Qué sabor quieres?" })
+    await writes("¿Hacen envíos?")
+    expect(JSON.stringify(sent()[0])).toContain("¿Qué sabor quieres?")
+    script.push({ content: "¿Seguimos con el de vainilla?" })
+    await writes("Vainilla")
+    expect(JSON.stringify(sent()[1])).toContain("de vainilla")
+    await db.ownerDb.delete(productVariant).where(like(productVariant.sku, "sabor-%"))
+  })
+
+  it("si gasta sus pasos buscando, igual responde", async () => {
+    for (let i = 0; i < SOFI_MAX_STEPS; i++)
+      script.push({
+        content: "",
+        toolCalls: [{ name: "search_products", args: { text: `botín ${i}` } }],
+      })
+    script.push({ content: "Ese es su precio. ¿Te ayudo a pagarlo?" })
+    await writes("¿Me haces un descuento?")
+    expect(toolChoice).toBe("none")
+    expect(sent()).toHaveLength(1)
+    expect(JSON.stringify(sent()[0])).toContain("¿Te ayudo a pagarlo?")
+  })
+
+  it("una lista que no alcanza para todo lo que hay no sale: pregunta una cosa primero", async () => {
+    const [made] = await db.ownerDb
+      .insert(product)
+      .values({ storeId, name: "Polo Ancón", listPriceCents: 5000, minPriceCents: 4000 })
+      .returning()
+    const all = ["negro", "blanco", "gris"].flatMap((color) =>
+      ["S", "M", "L", "XL"].map((size) => ({ color, size })),
+    )
+    await db.ownerDb.insert(productVariant).values(
+      all.map(({ color, size }) => ({
+        storeId,
+        productId: made!.id,
+        optionValues: [color, size],
+        sku: `polo-${color}-${size}`,
+        stock: 1,
+      })),
+    )
+    const offer = (options: { title: string }[]) => ({
+      content: "",
+      toolCalls: [{ name: "offer_choices", args: { button: "Elegir", options } }],
+    })
+    script.push(
+      offer(all.slice(0, 10).map(({ color, size }) => ({ title: `${size} · ${color}` }))),
+      offer(["S", "M", "L", "XL"].map((title) => ({ title }))),
+      { content: "¿Qué talla usas?" },
+    )
+    await writes("Quiero el polo")
+    expect(toolResults.at(-2)).toContain("hay 12 y en tu lista van 10")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
+    await db.ownerDb.update(product).set({ status: "discontinued" }).where(eq(product.id, made!.id))
+  })
+
+  it("lo que pidió en la web y ya se vendió no se cobra; y su aviso dice cómo pagarlo", async () => {
+    await writes("Hola")
+    const { id } = await herChat()
+    const [yape] = await db.ownerDb
+      .select()
+      .from(storePaymentMethod)
+      .where(eq(storePaymentMethod.collection, "proof"))
+    const [home] = await db.ownerDb.select().from(storeDeliveryMethod)
+    const made = await withAgent(db.appDb, STOREFRONT_ACTOR, storeId, (tx) =>
+      createOrderIn(
+        tx,
+        storeId,
+        STOREFRONT_ACTOR,
+        orderInput.parse({
+          channel: "other",
+          customerName: "Ana",
+          customerPhone: "987654321",
+          address: "Av. Larco 1",
+          deliveryMethodId: home!.id,
+          paymentMethodId: yape!.id,
+          lines: [{ variantId, quantity: 1 }],
+        }),
+        { conversationId: id },
+      ),
+    )
+    const [notice] = await db.ownerDb
+      .select()
+      .from(orderEvent)
+      .where(and(eq(orderEvent.orderId, made.id), eq(orderEvent.action, "notice")))
+    expect(notice!.detail.text).toContain(`págalo por ${yape!.name}: ${yape!.details}`)
+    expect(notice!.detail.text).not.toMatch(/separa/)
+    const facts = () => String(readByModel.at(-1)![1]!.content)
+    await writes("¿Me haces un descuento?")
+    expect(facts()).toMatch(/armado en la web · por pagar/)
+    expect(facts()).toContain("puede pagarlo hasta")
+    const [before] = await db.ownerDb
+      .select()
+      .from(productVariant)
+      .where(eq(productVariant.id, variantId))
+    await db.ownerDb
+      .update(productVariant)
+      .set({ stock: 0 })
+      .where(eq(productVariant.id, variantId))
+    await writes("Ya voy a pagar")
+    expect(facts()).toContain("YA NO ALCANZA Botín Lima")
+    // Pidió más de las que quedan: ese pedido no se puede pagar y no traba anotar otro que sí alcanza.
+    await db.ownerDb
+      .update(productVariant)
+      .set({ stock: 1 })
+      .where(eq(productVariant.id, variantId))
+    await db.ownerDb
+      .update(saleOrderLine)
+      .set({ quantity: 5 })
+      .where(eq(saleOrderLine.orderId, made.id))
+    const lines = [{ variant_id: variantId, quantity: 1 }]
+    const quote = {
+      content: "",
+      toolCalls: [{ name: "quote", args: { lines, delivery_id: home!.id, payment_id: yape!.id } }],
+    }
+    script.push(quote, { content: "Uno son S/ 199 con el envío. ¿Lo confirmas?" })
+    await writes("Entonces quiero un Botín Lima, a Av. Larco 100. Soy Ana Flores")
+    script.push(
+      quote,
+      {
+        content: "",
+        toolCalls: [
+          {
+            name: "build_order",
+            args: {
+              lines,
+              delivery_id: home!.id,
+              payment_id: yape!.id,
+              name: "Ana Flores",
+              address: "Av. Larco 100",
+            },
+          },
+        ],
+      },
+      { content: "Listo, son S/ 199." },
+    )
+    await writes("Sí, confirmo")
+    expect(JSON.parse(toolResults.at(-1)!)).toMatchObject({ ok: true })
+    // Y no quedan dos que se puedan pagar cuando vuelva a haber.
+    const [dead] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, made.id))
+    expect(dead!.state).toBe("cancelled")
+    await db.ownerDb
+      .update(productVariant)
+      .set({ stock: before!.stock })
+      .where(eq(productVariant.id, variantId))
+  })
+
+  it("«sin tacón» no trae lo que tiene tacón", async () => {
+    await db.ownerDb
+      .update(product)
+      .set({ description: "Botín de cuero con tacón de bloque" })
+      .where(eq(product.id, productId))
+    script.push(
+      {
+        content: "",
+        toolCalls: [{ name: "search_products", args: { text: "zapatos sin tacón" } }],
+      },
+      { content: "", toolCalls: [{ name: "show_products", args: { product_ids: [productId] } }] },
+      { content: "Déjame ver qué te sirve." },
+    )
+    await writes("¿Sin tacón?")
+    expect(toolResults.at(-2)).not.toContain("Botín Lima")
+    expect(toolResults.at(-1)).toContain("pidió que no tenga")
+  })
+
+  it("al encender a Sofi, contesta lo que esperaba por estar apagada; no lo que tomó una persona", async () => {
+    const status = (enabled: boolean) => call("rosa", "PATCH", `${base}/sofi/status`, { enabled })
+    await status(false)
+    await writes("Hola, ¿están?")
+    expect((await herChat()).waitingReason).toBe("Sofi está apagada")
+    expect(sent()).toHaveLength(0)
+    script.push({ content: "¡Hola! Sí, dime." })
+    expect((await status(true)).status).toBe(200)
+    await settle()
+    expect(await herChat()).toMatchObject({ handler: "sofi", waitingReason: null })
+    expect(sent()).toHaveLength(1)
+
+    const { id } = await herChat()
+    // Uno que quedó esperando por estar apagada vuelve a ella cuando la clienta escribe otra vez.
+    await db.ownerDb
+      .update(conversation)
+      .set({ handler: "person", waitingReason: "Sofi está apagada" })
+      .where(eq(conversation.id, id))
+    script.push({ content: "Sí, sigo aquí." })
+    await writes("¿Siguen ahí?")
+    expect(await herChat()).toMatchObject({ handler: "sofi", waitingReason: null })
+    expect(JSON.stringify(sent().at(-1))).toContain("Sí, sigo aquí.")
+    asked.length = 0
+    // Lo que atiende una persona sigue con ella; si se lo devuelve a Sofi, contesta lo pendiente.
+    await call("rosa", "POST", `${base}/inbox/${id}`, { action: "take" })
+    await writes("¿Sigues ahí?")
+    await status(false)
+    asked.length = 0
+    await status(true)
+    await settle()
+    expect((await herChat()).handler).toBe("person")
+    expect(sent()).toHaveLength(0)
+    script.push({ content: "Sí, aquí sigo." })
+    await call("rosa", "POST", `${base}/inbox/${id}`, { action: "return" })
+    await settle()
+    expect(sent()).toHaveLength(1)
+  })
+})
+
 describe("los avisos del pedido", () => {
   async function lateNotice(kind: string, orderId: string) {
     const chat = await ensureChat()
@@ -1002,7 +1849,11 @@ describe("los avisos del pedido", () => {
   }
 
   it("pasadas 24 horas sale el aviso aprobado con su botón a la página del pedido", async () => {
-    const [order] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.storeId, storeId))
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, storeId))
+      .orderBy(asc(saleOrder.number))
     templates = [
       approved(
         "gestoria_recordar_pago",
@@ -1033,7 +1884,11 @@ describe("los avisos del pedido", () => {
   })
 
   it("un aviso que la tienda apagó no sale, y los demás siguen", async () => {
-    const [order] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.storeId, storeId))
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, storeId))
+      .orderBy(asc(saleOrder.number))
     templates = [
       approved(
         "gestoria_recordar_pago",
@@ -1070,8 +1925,62 @@ describe("los avisos del pedido", () => {
     await call("rosa", "PUT", `${base}/whatsapp/notices`, { notice: "payment", enabled: true })
   })
 
+  it("«ya no queda» sale con Sofi apagada; pasadas 24 horas no puede, y si volvió a haber ya no sale", async () => {
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, storeId))
+      .orderBy(asc(saleOrder.number))
+    const [before] = await db.ownerDb
+      .select()
+      .from(productVariant)
+      .where(eq(productVariant.id, variantId))
+    await db.ownerDb.insert(saleOrderLine).values({
+      storeId,
+      orderId: order!.id,
+      productId: before!.productId,
+      variantId,
+      position: 1,
+      productName: "Botín Lima",
+      variantName: "39",
+      sku: before!.sku,
+      quantity: 1,
+      listUnitCents: 18900,
+      autoUnitCents: 18900,
+      floorUnitCents: 18900,
+      unitCents: 18900,
+    })
+    const stock = (n: number) =>
+      db.ownerDb.update(productVariant).set({ stock: n }).where(eq(productVariant.id, variantId))
+    const stateOf = async (messageId: string) =>
+      (await db.ownerDb.select().from(whatsappSend).where(eq(whatsappSend.messageId, messageId)))[0]
+        ?.state
+    await db.ownerDb.update(saleOrder).set({ state: "to_pay" }).where(eq(saleOrder.id, order!.id))
+    await db.ownerDb.update(storeAgent).set({ enabled: false })
+    await stock(0)
+    const late = await lateNotice("sold_out", order!.id)
+    await sendWhatsApp(db.ownerDb, deps)
+    expect(await stateOf(late)).toBe("out_of_window")
+    const inTime = await lateNotice("sold_out", order!.id)
+    await db.ownerDb
+      .update(conversation)
+      .set({ lastCustomerAt: new Date() })
+      .where(eq(conversation.id, (await ensureChat()).id))
+    await sendWhatsApp(db.ownerDb, deps)
+    expect(await stateOf(inTime)).toBe("sent")
+    await stock(before!.stock)
+    const stale = await lateNotice("sold_out", order!.id)
+    await sendWhatsApp(db.ownerDb, deps)
+    expect(await stateOf(stale)).toBe("rejected")
+    await db.ownerDb.update(storeAgent).set({ enabled: true })
+  })
+
   it("antes de enviar se revisa el pedido de ahora: lo que ya no corresponde no sale y queda dicho", async () => {
-    const [order] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.storeId, storeId))
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, storeId))
+      .orderBy(asc(saleOrder.number))
     templates = [
       approved(
         "gestoria_salio_envio",
@@ -1099,7 +2008,11 @@ describe("los avisos del pedido", () => {
   })
 
   it("de un pedido anulado sí sale la devolución (y que se anuló, y su comprobante)", async () => {
-    const [order] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.storeId, storeId))
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, storeId))
+      .orderBy(asc(saleOrder.number))
     const before = order!.state
     await db.ownerDb
       .update(saleOrder)
@@ -1133,7 +2046,11 @@ describe("los avisos del pedido", () => {
   })
 
   it("pasadas 24 horas, un aviso sin mensaje aprobado no espera y queda en la historia del pedido", async () => {
-    const [order] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.storeId, storeId))
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, storeId))
+      .orderBy(asc(saleOrder.number))
     const messageId = await lateNotice("changed", order!.id)
     await sendWhatsApp(db.ownerDb, deps)
     const [send] = await db.ownerDb
@@ -1145,7 +2062,11 @@ describe("los avisos del pedido", () => {
   })
 
   it("«Esperando un mensaje aprobado» vence a las 72 horas", async () => {
-    const [order] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.storeId, storeId))
+    const [order] = await db.ownerDb
+      .select()
+      .from(saleOrder)
+      .where(eq(saleOrder.storeId, storeId))
+      .orderBy(asc(saleOrder.number))
     templates = []
     const fresh = await lateNotice("reminder", order!.id)
     const old = await lateNotice("reminder", order!.id)

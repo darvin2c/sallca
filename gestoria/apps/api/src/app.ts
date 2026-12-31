@@ -504,6 +504,7 @@ import {
   connectSocial,
   disconnectSocial,
   receiveSocial,
+  sendSocial,
   socialChannel,
   socialInput,
   socialStatus,
@@ -512,6 +513,7 @@ import {
   agentSettings,
   agentSettingsInput,
   agentStateInput,
+  chatsToResume,
   conversationView,
   customerMessageInput,
   customerPhoto,
@@ -545,6 +547,7 @@ import {
 import type { ChatModel } from "./sofi/model.js"
 import { runQuestionWait } from "./sofi/question-wait.js"
 import { reportPeriod, storeReport } from "./sofi/reports.js"
+import { answer } from "./sofi/sofi.js"
 import { sofiSources } from "./sofi/sources.js"
 import { exampleSheet, MAX_SHEET_BYTES, uploadSheet } from "./spreadsheet.js"
 import {
@@ -653,6 +656,7 @@ import {
   inboxTemplates,
   productPhotoByLink,
   receiveWhatsApp,
+  sendWhatsApp,
   type WhatsAppDeps,
   whatsappChallenge,
   whatsappConnectInput,
@@ -948,6 +952,27 @@ export function createApp(deps: AppDeps) {
       jev: deps.jev ?? null,
       files: deps.attachments ?? null,
     },
+  }
+  /**
+   * Un chat que vuelve a Sofi con algo sin responder: lo contesta ahora, sin esperar a que la
+   * clienta escriba otra vez. Solo si escribió en las últimas 24 horas, que es cuando el canal deja
+   * responderle. Corre después de contestar al panel; si uno falla, los demás siguen.
+   */
+  const answerWaiting = (storeId: string, chatIds: string[]) => {
+    if (chatIds.length === 0) return
+    const work = (async () => {
+      for (const conversationId of await chatsToResume(deps.ownerDb, storeId, chatIds))
+        try {
+          await answer(sofi, storeId, conversationId)
+          await sendWhatsApp(deps.ownerDb, whatsapp, { storeId, conversationId })
+        } catch (error) {
+          console.error("gestoria-api: Sofi no pudo retomar un chat", error)
+        }
+      await sendSocial(deps.ownerDb, whatsapp)
+    })().catch((error: unknown) =>
+      console.error("gestoria-api: no se pudieron retomar los chats", error),
+    )
+    whatsapp.track?.(work)
   }
   /**
    * «Que Sofi se lo diga»: Sofi le escribe a cada clienta que preguntó. Corre después de responder
@@ -4004,7 +4029,10 @@ export function createApp(deps: AppDeps) {
   // Encender o pausar: aparte de las opciones, para que guardar una opción nunca la cambie.
   app.patch("/api/stores/:id/sofi/status", async (c) => {
     const input = await bodyOf(c, agentStateInput)
-    return c.json(await setAgentEnabled(deps.appDb, c.get("person"), c.req.param("id"), input))
+    const storeId = c.req.param("id")
+    const { resumed, ...state } = await setAgentEnabled(deps.appDb, c.get("person"), storeId, input)
+    answerWaiting(storeId, resumed)
+    return c.json(state)
   })
   // «Qué le encarga a Sofi después de una venta»: se ve y se cambia en Argos › Reglas.
   app.patch("/api/stores/:id/sofi/tasks", async (c) => {
@@ -4082,7 +4110,9 @@ export function createApp(deps: AppDeps) {
   app.post("/api/stores/:id/inbox/:chatId", async (c) => {
     const { id, chatId } = c.req.param()
     const action = await bodyOf(c, inboxAction)
-    return c.json(await attend(deps.appDb, c.get("person"), id, chatId, action))
+    const done = await attend(deps.appDb, c.get("person"), id, chatId, action)
+    if (action.action === "return") answerWaiting(id, [chatId])
+    return c.json(done)
   })
   app.post("/api/stores/:id/inbox/:chatId/attachments/:messageId", async (c) => {
     const { id, chatId, messageId } = c.req.param()

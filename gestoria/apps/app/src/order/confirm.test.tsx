@@ -16,6 +16,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 /** Lo que responde el servidor al confirmar: lo que cada prueba quiera. */
 const confirm = vi.hoisted(() => ({ run: vi.fn() }))
+/** La vista previa del servidor: lo que diría el aviso y si queda pagado. */
+const preview = vi.hoisted(() => ({ data: undefined as unknown }))
 
 vi.mock("../stores", () => ({
   useStoreContext: () => ({
@@ -27,8 +29,19 @@ vi.mock("../deliveries", () => ({
   useDeliveryAction: () => ({ mutateAsync: confirm.run, isPending: false }),
 }))
 vi.mock("./notice", () => ({
-  useNoticePreview: () => ({ data: undefined, isPlaceholderData: false }),
-  NoticeField: () => null,
+  useNoticePreview: () => ({ data: preview.data, isPlaceholderData: false }),
+  NoticeField: ({
+    field,
+  }: {
+    field: { state: { value: boolean }; handleChange: (on: boolean) => void }
+  }) => (
+    <input
+      type="checkbox"
+      aria-label="Que Sofi le avise"
+      checked={field.state.value}
+      onChange={(e) => field.handleChange(e.target.checked)}
+    />
+  ),
 }))
 // El cajón del pedido es de otra pantalla: aquí solo se necesita su forma de formulario.
 vi.mock("./drawer", async () => {
@@ -77,6 +90,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup()
   confirm.run.mockReset()
+  preview.data = undefined
 })
 
 const order = {
@@ -107,14 +121,50 @@ const order = {
   ],
 } as unknown as OrderDetail
 
-function show() {
+function show(shown: OrderDetail = order) {
   const client = new QueryClient()
   return render(
     <QueryClientProvider client={client}>
-      <ConfirmPayment order={order} />
+      <ConfirmPayment order={shown} />
     </QueryClientProvider>,
   )
 }
+
+describe("Ver y confirmar un pago de algo que ya no queda", () => {
+  it("dice qué ya no alcanza antes de confirmar, y nada si alcanza", () => {
+    const paid = { ...order, state: "to_confirm", flashExpired: false } as OrderDetail
+    show({ ...paid, soldOut: ["Mocasín negro 39"] })
+    expect(screen.getByText(/Ya no alcanza el stock: Mocasín negro 39/)).toBeTruthy()
+    cleanup()
+    show({ ...paid, soldOut: [] })
+    expect(screen.queryByText(/Ya no alcanza el stock/)).toBeNull()
+  })
+
+  it("solo dice que se le pregunta si el aviso sale, y no que el pedido sigue solo", async () => {
+    const paid = {
+      ...order,
+      state: "to_confirm",
+      flashExpired: false,
+      soldOut: ["Mocasín negro 39"],
+    } as OrderDetail
+    // Mientras no se sabe si hay aviso, no se dice ni una cosa ni la otra.
+    show(paid)
+    expect(screen.queryByText(/se le pregunta|escríbele tú/)).toBeNull()
+    cleanup()
+    // El servidor no le avisa (un pago doble): se dice.
+    preview.data = { text: null, rest: null, paid: true, pendingCents: 0 }
+    show(paid)
+    expect(screen.getByText(/A Lucía no le llega aviso: escríbele tú/)).toBeTruthy()
+    cleanup()
+    preview.data = { text: "Recibimos tu pago…", rest: null, paid: true, pendingCents: 0 }
+    show(paid)
+    expect(screen.getByText(/a Lucía se le pregunta/)).toBeTruthy()
+    expect(screen.queryByText(/sigue solo/)).toBeNull()
+    await userEvent.click(screen.getByRole("checkbox", { name: "Que Sofi le avise" }))
+    expect(screen.queryByText(/se le pregunta/)).toBeNull()
+    expect(screen.getByText(/A Lucía no le llega aviso: escríbele tú/)).toBeTruthy()
+  })
+})
 
 describe("Ver y confirmar un pago de un pedido vencido", () => {
   it("«Devolver»: lo que el servidor rechaza se dice junto a los botones, no se pierde", async () => {

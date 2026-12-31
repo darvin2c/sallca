@@ -2,7 +2,7 @@ import { type AddressFinder, geoapifyFinder } from "./address-finder.js"
 import { kmBetween, type LngLat } from "./geo/geo.js"
 
 /**
- * El buscador de direcciones de los recorridos y de la demo local: calles públicas de Lima, copiadas
+ * El buscador de calles de las pruebas: calles públicas de Lima, copiadas
  * de OpenStreetMap, sin la red. Pasa por la misma lectura que la respuesta de Geoapify.
  */
 const STREETS: { street: string; housenumber?: string; name?: string; point: LngLat }[] = [

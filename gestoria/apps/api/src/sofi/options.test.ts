@@ -184,6 +184,8 @@ describe("la duda de la clienta, antes de ofrecer (Sofi no regala el precio)", (
       "¿me regalas el envío?",
       "¿Y si me bajas 10 soles?",
       "¿Me haces precio?",
+      "te doy 80 soles",
+      "80 o nada",
     ])
       expect(isObjection(doubts), doubts).toBe(true)
   })

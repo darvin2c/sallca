@@ -53,6 +53,8 @@ puertos() {
   TODOS="$PROXY $API $WEB $PANEL $DENTAL $PG $S3 $S3C $SMTP $CORREO $GESTORIA"
 }
 
+# Fuera de Windows no hay rutas que traducir.
+command -v cygpath >/dev/null || cygpath() { printf '%s\n' "${@: -1}"; }
 escuchando() { netstat -ano 2>/dev/null | tr -d '\r' | grep -E "LISTENING" ; }
 
 # Los PID de Windows que escuchan en un puerto.

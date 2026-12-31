@@ -1,7 +1,8 @@
 # 0241 · En gestorIA, el paso del pedido se deriva, lo automático corre en la vuelta de la API y lo de pagar se separa 24 horas
 
-Fecha: 2026-11-28 · Estado: aceptada · Lienzo de Pedidos (tableros 5, 6, 13 y 14; decisiones 24, 25,
-29, 30 y 34)
+Fecha: 2026-11-28 · Estado: aceptada, salvo «Separar 24 horas», que cambió la
+[0265](0265-gestoria-nada-se-separa-sin-pagar.md) · Lienzo de Pedidos (tableros 5, 6, 13 y 14;
+decisiones 24, 25, 29, 30 y 34)
 
 ## Problema
 

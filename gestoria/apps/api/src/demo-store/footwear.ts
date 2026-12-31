@@ -56,7 +56,7 @@ export const FOOTWEAR_CATALOG: DemoProduct[] = [
       "Cuero natural, cierre lateral y forro térmico. Horma un poco ajustada: si dudas, una talla más.",
     listPriceCents: 21900,
     options: [{ name: "Talla", values: sizes(39, 43) }],
-    // La 40 la piden Sofi y Despachos en la demo: el pedido por pagar de Sofi la separa.
+    // La 40 la piden Sofi y Despachos en la demo.
     stock: ([size]) => (size === "43" ? 0 : size === "39" ? 3 : size === "40" ? 2 : 1),
     costCents: () => 13500,
     // Garantía propia: más larga que la de la tienda, con lo que no cubre.

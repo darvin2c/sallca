@@ -79,7 +79,9 @@ export function ProductView({
           free: live ? live.free : undefined,
           deliveryPending: live?.deliveryPending ?? false,
         }}
-        deal={live?.heldUntil ? { label: "Te lo separamos", expiresAt: live.heldUntil } : null}
+        deal={
+          live?.heldUntil ? { label: "Tu pedido está por pagar", expiresAt: live.heldUntil } : null
+        }
         homeHref="/"
         backHref={list}
         productHref={(slugOrId: string) => `/${slugOrId}`}

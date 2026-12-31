@@ -440,10 +440,10 @@ describe("lo que gestorIA hace sola", () => {
   })
 })
 
-describe("separar 24 horas", () => {
+describe("nada se separa sin pagar (ADR 0265)", () => {
   let held = ""
 
-  it("lo de un pedido por pagar no se le vende a otra clienta, sin mover el kardex", async () => {
+  it("lo de un pedido por pagar lo puede comprar otra; pagado, ya no", async () => {
     const made = await create({ lines: [{ variantId: ids.t39, quantity: 1 }] })
     held = made.id
     expect(new Date(made.heldUntil).getTime()).toBeGreaterThan(Date.now() + 23 * 3_600_000)
@@ -453,9 +453,18 @@ describe("separar 24 horas", () => {
       `${base}/orders`,
       order({ customerName: "Lorena Paz", lines: [{ variantId: ids.t39, quantity: 1 }] }),
     )
-    expect(other.status).toBe(400)
-    expect(other.json.error.fields["lines.0.quantity"]).toBe(
-      "Está separado para otro pedido por pagar",
+    expect(other.status).toBe(201)
+    // Lorena mandó su captura: ya pagó, y mientras la revisan nadie más lo compra.
+    await setOrder(other.json.order.id, { state: "to_confirm" })
+    const third = await call(
+      "lucia",
+      "POST",
+      `${base}/orders`,
+      order({ customerName: "Inés Mora", lines: [{ variantId: ids.t39, quantity: 1 }] }),
+    )
+    expect(third.status).toBe(400)
+    expect(third.json.error.fields["lines.0.quantity"]).toBe(
+      "Se acaba de vender: falta confirmar ese pago",
     )
     const quote = await call(
       "lucia",
@@ -471,9 +480,15 @@ describe("separar 24 horas", () => {
       sql`select stock from product_variant where id = ${ids.t39}`,
     )) as { stock: number }[]
     expect(row?.stock).toBe(1)
+    // Como si no hubiera pedido, para lo que sigue.
+    await setOrder(other.json.order.id, { state: "to_pay" })
+    const off = await call("rosa", "POST", `${base}/orders/${other.json.order.id}/cancel`, {
+      reason: "Se equivocó",
+    })
+    expect(off.status, JSON.stringify(off.json)).toBe(200)
   })
 
-  it("Sofi también separa, como mucho 24 horas, y no lo alarga ni empaca", async () => {
+  it("el plazo para pagar de Sofi es como mucho de 24 horas, y no lo alarga ni empaca", async () => {
     const sofi = await withAgent(db.appDb, SOFI_ACTOR, storeId, (tx) =>
       createOrderIn(tx, storeId, SOFI_ACTOR, {
         ...order({ customerName: "Andrea Castillo" }),
@@ -527,12 +542,12 @@ describe("separar 24 horas", () => {
     expect(test.heldUntil).toBeNull()
   })
 
-  it("al vencer se libera y gestorIA lo anula sola; no si espera una captura", async () => {
+  it("al vencer el plazo gestorIA lo anula sola; no si espera una captura", async () => {
     const waiting = (await create({ customerName: "Melissa Ramos" })).id
     await receipt(waiting, 20400)
     await setOrder(held, { heldUntil: new Date(Date.now() - 60_000) })
     await setOrder(waiting, { heldUntil: new Date(Date.now() - 60_000) })
-    // Vencido, ya se puede vender aunque la vuelta todavía no pasó.
+    // Vencido o no, sin pagar siempre se pudo vender.
     const forSale = (await call("lucia", "GET", `${base}/orders/sellable`)).json.variants as Json[]
     expect(forSale.find((v) => v.id === ids.t39)?.stock).toBe(1)
     // Recién vencido, gestorIA espera unos minutos: la captura que llega en ese mismo momento
@@ -1419,12 +1434,17 @@ describe("de dónde vino (solo información)", () => {
   })
 })
 
-describe("el banco de Sofi repone lo separado", () => {
-  it("cada caso ve el stock que se sembró: se repone lo separado, una vez", async () => {
-    // Un pedido por pagar más, que separa dos.
-    await create({ customerName: "Rocío Vega", lines: [{ variantId: ids.t38, quantity: 2 }] })
-    const now = new Date()
-    const held = await heldIn(db.ownerDb, storeId, now)
+describe("el banco de Sofi repone lo ya pagado", () => {
+  it("cada caso ve el stock que se sembró: se repone lo pagado sin confirmar, una vez", async () => {
+    // Una captura más por confirmar, de dos.
+    const paid = async (quantity: number) =>
+      setOrder(
+        (await create({ customerName: "Rocío Vega", lines: [{ variantId: ids.t38, quantity }] }))
+          .id,
+        { state: "to_confirm" },
+      )
+    await paid(2)
+    const held = await heldIn(db.ownerDb, storeId)
     const total = [...held.values()].reduce((a, b) => a + b, 0)
     expect(held.get(ids.t38)).toBeGreaterThanOrEqual(2)
     const sellableT38 = async () =>
@@ -1433,11 +1453,11 @@ describe("el banco de Sofi repone lo separado", () => {
       )?.stock as number
     const before = await sellableT38()
     const restocked = new Map<string, number>()
-    expect(await restockHeldIn(db.ownerDb, storeId, now, restocked)).toBe(total)
+    expect(await restockHeldIn(db.ownerDb, storeId, restocked)).toBe(total)
     expect(await sellableT38()).toBe(before + held.get(ids.t38)!)
-    // Lo ya repuesto no se repone otra vez; lo que se separa después, sí.
-    expect(await restockHeldIn(db.ownerDb, storeId, now, restocked)).toBe(0)
-    await create({ customerName: "Rocío Vega", lines: [{ variantId: ids.t38, quantity: 1 }] })
-    expect(await restockHeldIn(db.ownerDb, storeId, new Date(), restocked)).toBe(1)
+    // Lo ya repuesto no se repone otra vez; lo que se paga después, sí.
+    expect(await restockHeldIn(db.ownerDb, storeId, restocked)).toBe(0)
+    await paid(1)
+    expect(await restockHeldIn(db.ownerDb, storeId, restocked)).toBe(1)
   })
 })

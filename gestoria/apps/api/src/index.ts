@@ -93,10 +93,8 @@ if (!model)
 const photosModel = photosModelFromEnv({ ...env, NODE_ENV: process.env.NODE_ENV })
 if (!photosModel)
   console.warn("gestoria-api: sin GESTORIA_OPENAI_API_KEY la IA de fotos no propone nada.")
-// El buscador de direcciones (ADR 0266). Sin clave, el campo se escribe como siempre.
+// El buscador de calles (ADR 0266), apagado por ahora: sin clave se proponen solo los distritos.
 const finder = env.GESTORIA_GEOAPIFY_KEY ? geoapifyFinder(env.GESTORIA_GEOAPIFY_KEY) : null
-if (!finder)
-  console.warn("gestoria-api: sin GESTORIA_GEOAPIFY_KEY no se proponen direcciones al escribir.")
 // El acuerdo con la administración (B7): en la misma entrada de la cuenta, con su propio secreto.
 const contract = { url: env.GESTORIA_ACCOUNT_URL, secret: env.GESTORIA_CONTRACT_SECRET }
 // Los archivos (ADR 0236 y 0246): el bucket de la tienda y el de las clientas, privados.
@@ -253,7 +251,7 @@ setInterval(() => void renewLinks(), HOUR).unref()
 
 // Lo que los pedidos hacen solos (lienzo de Pedidos, tablero 14): cada 5 minutos, en un solo
 // servidor a la vez, pasan a «Preparando» los del día (desde las 8 a. m. de cada tienda) con el
-// repartidor de siempre, se anula lo separado que venció sin pago, Sofi recuerda los links que
+// repartidor de siempre, se anula lo que no se pagó a tiempo, Sofi recuerda los links que
 // vencen en 3 horas y cobra lo que falta si se cortó al confirmar. Cada cosa pasa una vez por pedido.
 async function orders() {
   try {
@@ -264,13 +262,14 @@ async function orders() {
       run &&
       (run.prepared ||
         run.cancelled ||
+        run.soldOut ||
         run.reminded ||
         run.appointments ||
         run.collected ||
         run.exchanges)
     )
       console.log(
-        `gestoria-api: pedidos, ${run.prepared} a Preparando (${run.assigned} con repartidor), ${run.cancelled} anulado(s) por vencer, ${run.reminded} recordatorio(s), ${run.appointments} recordatorio(s) de citas, ${run.collected} cobro(s) de lo que falta, ${run.exchanges} cambio(s) que aprobó Sofi`,
+        `gestoria-api: pedidos, ${run.prepared} a Preparando (${run.assigned} con repartidor), ${run.cancelled} anulado(s) por vencer, ${run.soldOut} aviso(s) de que ya no alcanza, ${run.reminded} recordatorio(s), ${run.appointments} recordatorio(s) de citas, ${run.collected} cobro(s) de lo que falta, ${run.exchanges} cambio(s) que aprobó Sofi`,
       )
   } catch (error) {
     console.error("gestoria-api: la vuelta de los pedidos falló", error)

@@ -181,7 +181,7 @@ async function seedDraft(ownerDb: Db, storage: Storage, storeId: string) {
       name: "Zapatilla de lona negra",
       category: "Zapatillas",
       description:
-        "**Para la que camina todo el día.**\nSales temprano y vuelves tarde: esta zapatilla va con el jean y con el vestido.\n\n- En negro o en blanco\n- Planta de goma\n_Escríbenos tu talla y te la separamos hoy._",
+        "**Para la que camina todo el día.**\nSales temprano y vuelves tarde: esta zapatilla va con el jean y con el vestido.\n\n- En negro o en blanco\n- Planta de goma\n_Escríbenos tu talla y te la enviamos hoy._",
       listPriceCents: 12900,
       options: [
         { name: "Color", values: ["negra", "blanca"] },
@@ -192,7 +192,9 @@ async function seedDraft(ownerDb: Db, storage: Storage, storeId: string) {
       ),
     })
     .returning({ id: bulkLoadItem.id })
-  const bytes = new Uint8Array(await readFile(new URL("./seed-photos/black-1.jpg", import.meta.url)))
+  const bytes = new Uint8Array(
+    await readFile(new URL("./seed-photos/black-1.jpg", import.meta.url)),
+  )
   const id = crypto.randomUUID()
   const folder = importPhotoFolder(storeId, load!.id, id)
   const stored = await storePhoto(storage, folder, bytes)

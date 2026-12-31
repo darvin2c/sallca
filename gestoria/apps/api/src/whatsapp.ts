@@ -1152,7 +1152,10 @@ export async function receiveWhatsApp(
             ? { tapped: message.content.text.slice(0, 40) }
             : {}),
           ...(tapped && tapped.kind !== "choice" && tappedName
-            ? { [tapped.kind === "want" ? "wantedProductId" : "productId"]: tapped.productId }
+            ? {
+                [tapped.kind === "want" ? "wantedProductId" : "othersThanProductId"]:
+                  tapped.productId,
+              }
             : {}),
           ...(message.content.type === "location"
             ? {

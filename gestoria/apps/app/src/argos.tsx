@@ -1330,8 +1330,8 @@ export function SofiTasksCard({
     {
       key: "restock",
       on: t.restock,
-      title: "Avisar que volvió lo que alguien pidió agotado",
-      detail: "A quien pidió que le avisen.",
+      title: "Avisar cuando algo vuelve, queda uno o se acaba",
+      detail: "A quien lo pidió agotado, o lo tiene en su carrito o en un pedido por pagar.",
     },
     {
       key: "payment",
@@ -1488,7 +1488,12 @@ function SofiTasksForm({
               )}
             </form.AppField>
             <form.AppField name="restock">
-              {() => <ToggleField label="Avisar que volvió lo que alguien pidió agotado" />}
+              {() => (
+                <ToggleField
+                  label="Avisar cuando algo vuelve, queda uno o se acaba"
+                  description="A quien lo pidió agotado, o lo tiene en su carrito o en un pedido por pagar."
+                />
+              )}
             </form.AppField>
             <form.AppField name="payment">
               {() => (

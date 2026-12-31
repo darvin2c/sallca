@@ -58,7 +58,7 @@ export function segments(text: string): Segment[] {
 
 /** Fecha de la versión vigente de los dos documentos. */
 export const LEGAL_CURRENT = "27 de noviembre de 2026"
-/** La privacidad sumó a quién le llega una dirección: el buscador y los mapas (ADR 0266). */
+/** La privacidad sumó quién dibuja los mapas (ADR 0266). */
 const PRIVACY_SINCE = "31 de diciembre de 2026"
 
 const EMAIL = `[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})`
@@ -168,7 +168,6 @@ export const PRIVACY: LegalDoc = {
             "OpenAI (Estados Unidos): el modelo de lenguaje con que Sofi entiende y redacta. Recibe la conversación y lo que Sofi necesita del catálogo para contestar.",
             "Meta (Estados Unidos): WhatsApp, Instagram y Messenger, cuando la tienda los conecta.",
             "Mercado Pago: el link de pago, con la cuenta de cada tienda. El dinero de las ventas va directo a la tienda; gestorIA no lo recibe.",
-            "Geoapify (Unión Europea): sugiere calles al escribir una dirección. Recibe lo que se escribe en ese campo o el punto del mapa, sin el nombre ni el teléfono de nadie.",
             "OpenFreeMap: el dibujo de los mapas. Recibe la parte del mapa que se mira y datos técnicos de la visita, como la dirección IP.",
             "ZeptoMail: los correos de la cuenta y nuestras respuestas.",
             "Los servicios de avisos de Google, Apple, Mozilla y Microsoft, si activas los avisos al celular. En gestorIA Reparto, Firebase Cloud Messaging de Google.",

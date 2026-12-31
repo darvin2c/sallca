@@ -2,7 +2,6 @@ import { createHash, randomBytes } from "node:crypto"
 import {
   conversation,
   type Db,
-  paymentAttempt,
   product,
   productVariant,
   promotionPost,
@@ -18,7 +17,7 @@ import {
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { AddressFinder } from "./address-finder.js"
-import { STOREFRONT_ACTOR, withAgent } from "./agent.js"
+import { actingAs, SOFI_ACTOR, STOREFRONT_ACTOR, withAgent } from "./agent.js"
 import { balanceIn } from "./balance.js"
 import { earlierLocationIn, type OrderLocation, sentLater } from "./chat-location.js"
 import { holidaysIn, openDaysOf, opensOn } from "./courier-availability.js"
@@ -51,9 +50,10 @@ import {
 } from "./places.js"
 import { autoUnit, autoUnitCents, freeByPolicy } from "./pricing.js"
 import { agencyOf, documentOf, pickupLine } from "./sofi/tools.js"
-import { holdHoursIn } from "./stock-holds.js"
+import { holdHoursIn, soldOutIn } from "./stock-holds.js"
 import { FEW, flashEndsText, storefrontPaymentsIn } from "./storefront.js"
 import { sessionChat } from "./storefront-chat.js"
+import { payingNowIn } from "./storefront-payment.js"
 import { StoreError } from "./stores.js"
 import { addDays, momentWords, storeClockIn } from "./time.js"
 
@@ -65,8 +65,8 @@ import { addDays, momentWords, storeClockIn } from "./time.js"
  * - La tienda sale del link; la clienta entra como `agente:vitrina`, con las reglas de la base de
  *   esa tienda (`0127_storefront_cart.sql`).
  * - Pedir es la operación de siempre (`createOrderIn`): su precio, su regla de pago al recibir y lo
- *   que separa. Hay un solo pedido por pagar a la vez; mientras, el carrito no cambia. «Dejarlo»
- *   es anularlo (`cancelOrderIn`), que libera lo separado y deja las líneas para volver a pedir.
+ *   para pagarlo. Hay un solo pedido por pagar a la vez; mientras, el carrito no cambia. «Dejarlo»
+ *   es anularlo (`cancelOrderIn`), que deja las líneas para volver a pedir.
  *   Con un pago ya en marcha no se deja. Pagado o confirmado, el carrito queda vacío y lo
  *   siguiente es otro pedido.
  * - Con `conversationId` es el de esa conversación con Sofi: el pedido por pagar que ella anotó se
@@ -77,8 +77,6 @@ import { addDays, momentWords, storeClockIn } from "./time.js"
 /** Lo más que lleva una línea y un carrito. */
 export const MAX_QUANTITY = 20
 export const MAX_LINES = 10
-/** Cuánto frena «Ya no lo quiero» un «Pagar ahora» recién tocado. */
-const RECENT_PAYMENT_MS = 10 * 60_000
 /** Cuántos pedidos de la web por pagar puede tener una tienda a la vez. */
 export const OPEN_WEB_ORDERS = 100
 
@@ -215,7 +213,7 @@ const orderOpen = () =>
   new StoreError(
     409,
     "ORDER_OPEN",
-    "Ya tienes un pedido por pagar: págalo o anúlalo para armar otro.",
+    "Ya tienes un pedido sin pagar: ábrelo para pagarlo o anularlo antes de armar otro.",
   )
 const cartChanged = (message = "Tu pedido cambió. Míralo otra vez antes de seguir.") =>
   new StoreError(409, "CART_CHANGED", message)
@@ -378,7 +376,11 @@ async function abandonBlockIn(
   order: typeof saleOrder.$inferSelect,
   now: Date,
 ): Promise<StoreError | null> {
-  if (order.createdBy !== STOREFRONT_ACTOR)
+  // El que armó Sofi se cambia en el chat; si ya no alcanza, se deja también desde aquí.
+  if (
+    order.createdBy !== STOREFRONT_ACTOR &&
+    !(order.createdBy === SOFI_ACTOR && (await soldOutIn(tx, order)).length > 0)
+  )
     return new StoreError(
       409,
       "ORDER_FROM_STORE",
@@ -397,23 +399,7 @@ async function abandonBlockIn(
       "PAYMENT_PENDING",
       "Ese pedido tiene un pago en marcha: escríbele a la tienda antes de cambiarlo.",
     )
-  // Solo frena un «Pagar ahora» de hace un momento, que quizá se está pagando. Uno viejo o vencido
-  // no traba a la clienta: si igual llegara a pagarse, entra como pagado de un pedido anulado y la
-  // tienda lo devuelve (nunca se da por pagado otro pedido).
-  const [recent] = await tx
-    .select({ id: paymentAttempt.id })
-    .from(paymentAttempt)
-    .where(
-      and(
-        eq(paymentAttempt.storeId, order.storeId),
-        eq(paymentAttempt.orderId, order.id),
-        inArray(paymentAttempt.status, ["open", "unknown"]),
-        gt(paymentAttempt.updatedAt, new Date(now.getTime() - RECENT_PAYMENT_MS)),
-        or(isNull(paymentAttempt.expiresAt), gt(paymentAttempt.expiresAt, now)),
-      ),
-    )
-    .limit(1)
-  if (recent)
+  if (await payingNowIn(tx, order, now))
     return new StoreError(
       409,
       "PAYMENT_PENDING",
@@ -738,7 +724,7 @@ async function viewIn(deps: CartAccess, tx: Db, storeId: string, cart: CartRow) 
   const { today, timeZone } = await storeClockIn(tx, storeId, now)
   const { rows, pending, consumed } = await cartOrdersIn(tx, storeId, cart)
   const chosen = consumed ? [] : cart.lines
-  // Con un pedido por pagar, lo suyo ya está separado: el stock no se vuelve a revisar contra él.
+  // Con un pedido por pagar, si ya no alcanza lo dice el pedido (`soldOut`), no cada línea.
   const lines = (await checkLinesIn(tx, storeId, chosen, now)).map((line) =>
     pending && line.problem?.code !== "unavailable" ? { ...line, problem: null } : line,
   )
@@ -880,6 +866,8 @@ async function viewIn(deps: CartAccess, tx: Db, storeId: string, cart: CartRow) 
       // «Pagar ahora» va solo si se pidió con el link o hay un adelanto por pagar con él.
       paysOnline: o.paymentCollection === "link" || o.advanceCents > 0,
       heldUntil: o.heldUntil,
+      /** Lo que lleva y ya no alcanza: este pedido no se puede pagar. */
+      soldOut: await soldOutIn(tx, o),
       heldUntilText: o.heldUntil ? momentWords(timeZone, o.heldUntil, now) : null,
       lines: orderLines.map((l) => ({ ...l })),
       canAbandon: !(await abandonBlockIn(tx, o, now)),
@@ -1290,7 +1278,7 @@ export async function cartPlaces(
 
 /**
  * Pide lo que hay en el carrito. Todo en una transacción y con el turno de la tienda tomado: lo
- * libre se cuenta y se separa sin que otro pedido se meta entre medio. Repetir el envío de la
+ * libre se cuenta sin que otro pedido se meta entre medio. Repetir el envío de la
  * misma versión devuelve lo que ya hay, sin armar otro.
  */
 export async function orderCart(
@@ -1317,8 +1305,8 @@ export async function orderCart(
       })
     const now = deps.now?.() ?? new Date()
     const today = await todayIn(tx, storeId, now)
-    // Cada pedido de la web separa stock: con demasiados por pagar a la vez, se frena (que nadie
-    // deje a la tienda sin nada que vender abriendo carritos).
+    // Con demasiados pedidos de la web por pagar a la vez, se frena: que nadie llene a la tienda de
+    // pedidos que no va a pagar.
     const [open] = await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(saleOrder)
@@ -1334,7 +1322,7 @@ export async function orderCart(
       throw new StoreError(
         429,
         "TOO_MANY",
-        "La tienda tiene muchos pedidos por pagar ahora. Escríbele para separarlo.",
+        "La tienda tiene muchos pedidos por pagar ahora. Escríbele para hacer tu pedido.",
       )
     const fields: Record<string, string> = {}
     ;(await checkLinesIn(tx, storeId, cart.lines, now)).forEach((line, i) => {
@@ -1405,7 +1393,7 @@ export async function orderCart(
   })
 }
 
-/** Deja el pedido por pagar: se anula y lo separado se libera. Dejarlo dos veces no cambia nada. */
+/** Deja el pedido por pagar: se anula. Dejarlo dos veces no cambia nada. */
 export async function abandonCartOrder(
   deps: StorefrontCartDeps,
   link: string,
@@ -1421,18 +1409,24 @@ export async function abandonCartOrder(
     const now = deps.now?.() ?? new Date()
     const early = await abandonBlockIn(tx, found, now)
     if (early) throw early
+    // El que anotó Sofi se deja como ella: la base no deja a la web cambiarlo.
+    const author = found.createdBy === SOFI_ACTOR ? SOFI_ACTOR : STOREFRONT_ACTOR
     // Con el pedido tomado se mira otra vez: un pago pudo empezar entre medio.
-    const order = await lockOrder(tx, storeId, found.id).catch((error) => {
-      throw error instanceof StoreError && error.code === "NOT_FOUND" ? cartChanged() : error
-    })
+    const order = await actingAs(tx, author, () => lockOrder(tx, storeId, found.id)).catch(
+      (error) => {
+        throw error instanceof StoreError && error.code === "NOT_FOUND" ? cartChanged() : error
+      },
+    )
     // Venció y gestorIA lo anuló entre medio: ya quedó como pedía.
     if (order.state === "cancelled") return viewIn(access, tx, storeId, cart)
     const blocked = await abandonBlockIn(tx, order, now)
     if (blocked) throw blocked
-    await cancelOrderIn(tx, storeId, STOREFRONT_ACTOR, order.id, "Lo dejó desde la web", {
-      mayCancelPaid: false,
-      notify: false,
-    })
+    await actingAs(tx, author, () =>
+      cancelOrderIn(tx, storeId, author, order.id, "Lo dejó desde la web", {
+        mayCancelPaid: false,
+        notify: false,
+      }),
+    )
     return viewIn(access, tx, storeId, await saveIn(tx, cart, {}))
   })
 }

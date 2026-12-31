@@ -186,11 +186,11 @@ const buttonOf = (message: Json | undefined) =>
   message?.interactive?.action?.parameters as { display_text: string; url: string } | undefined
 
 /** Sofi habla de la zapatilla y la clienta recibe el botón. Devuelve su enlace. */
-async function asksForShoe(phone: string) {
+async function asksForShoe(phone: string, text = "¿Tienes zapatillas?") {
   sent.length = 0
   steps.push({ tool: "search_products", args: { text: "zapatilla" } })
   steps.push("La Zapatilla urbana la tengo en negra y en blanca.")
-  await says(phone, "¿Tienes zapatillas?")
+  await says(phone, text)
   const button = buttonOf(sent[0])
   expect(button, JSON.stringify(sent)).toBeDefined()
   return button!
@@ -426,7 +426,7 @@ describe("abrir la tienda desde WhatsApp", () => {
   it("vale una vez; al usarlo, los otros que no abrió dejan de valer", async () => {
     const phone = "51900000022"
     const first = await asksForShoe(phone)
-    const second = await asksForShoe(phone)
+    const second = await asksForShoe(phone, "Pásame otra vez el link")
     // Uno nuevo no vence al anterior: puede tocar el primero de los dos productos.
     expect((await opens(first.url)).status).toBe(200)
     expect((await opens(first.url)).status).toBe(410)
@@ -564,7 +564,7 @@ describe("el enlace lo abrió otra persona", () => {
       mine.session,
     )
     expect(ordered.status, JSON.stringify(ordered.json)).toBe(201)
-    const { url } = await asksForShoe(phone)
+    const { url } = await asksForShoe(phone, "Pásame otra vez el link")
     const held = await webCart([{ variantId: white, quantity: 2 }])
     const again = await opens(url, held)
     const view = await call("GET", `${shop}/carts/chat`, undefined, again.session)

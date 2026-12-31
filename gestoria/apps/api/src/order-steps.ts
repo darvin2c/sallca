@@ -672,7 +672,7 @@ export function missingOf(input: PathInput): StepNext[] {
           : input.linkUrl
             ? `${n} paga en línea y la pasarela lo confirma sola.`
             : `${n} paga y manda su captura.`
-      }${(input.linkUrl ? until : input.heldUntil) ? " Si no paga, se libera el producto y se anula solo." : ""}`,
+      }${(input.linkUrl ? until : input.heldUntil) ? " Hasta entonces otra clienta puede comprarlo; si no paga, se anula solo." : ""}`,
       step: input.linkUrl ? "paid" : "to_confirm",
     })
   }

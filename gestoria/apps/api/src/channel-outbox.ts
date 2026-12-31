@@ -18,6 +18,7 @@ import { conversationRecordsIn } from "./customers.js"
 import type { Storage } from "./files.js"
 import { CAMPAIGN_TEMPLATES, campaignConsentReason } from "./sofi/campaigns.js"
 import { paidAfterBriefSql } from "./sofi/campaigns-money.js"
+import { leftIn, missingIn } from "./stock-holds.js"
 
 /** Si el servidor cae después del webhook, la tienda ve el chat pendiente. Nunca repite una respuesta. */
 export async function reviewInterruptedIntake(db: Db) {
@@ -67,6 +68,9 @@ export async function queueOrderNotices(db: Db) {
   `)
 }
 
+/** Los seguimientos de lo que ella misma eligió o pidió: no necesitan su permiso de promociones. */
+const OWN_NOTICES = new Set<string>(["back_in_stock", "last_unit", "sold_out"])
+
 export async function outboundContext(db: Db, storeId: string, messageId: string) {
   const [row] = await db
     .select({ chat: conversation, message: conversationMessage, file: messageAttachment })
@@ -108,12 +112,24 @@ export async function outboundContext(db: Db, storeId: string, messageId: string
       skipTest: true,
     })
     if (records?.mixed) blocked = "Falta identificar a la clienta"
-    blocked ??= campaignConsentReason(consent?.state ?? "not_asked", brief?.action) || null
+    // Lo que ella pidió que le avisen o ya eligió no es una promoción: solo lo frena su baja.
+    const hers = OWN_NOTICES.has(message.followUp) && consent?.state !== "unsubscribed"
+    if (!hers)
+      blocked ??= campaignConsentReason(consent?.state ?? "not_asked", brief?.action) || null
+    // Quedó en cola y el stock cambió: «queda 1» o «volvió» ya no serían verdad.
+    const about = message.detail.stock as { variantId: string; left?: number } | undefined
+    if (about) {
+      const left = await leftIn(db, storeId, about.variantId)
+      if (about.left === undefined ? left === 0 : left !== about.left)
+        blocked ??= "Cambió el stock antes de enviarlo"
+    }
     if (brief) {
       const [paid] = await db.execute(
         sql`select b.id from argos_brief b where b.id=${brief.id} and ${paidAfterBriefSql}`,
       )
       if (paid) blocked = "La clienta ya pagó el pedido"
+      if (brief.action === "cart" && (await missingIn(db, brief.ref)).length > 0)
+        blocked = "Ya no queda lo que lleva su carrito"
     }
     templateName = brief ? CAMPAIGN_TEMPLATES[brief.action] : null
   }

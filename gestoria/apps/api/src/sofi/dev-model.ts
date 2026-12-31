@@ -203,6 +203,7 @@ function dev(messages: ChatMessage[]): Partial<ModelReply> {
         ...where,
         ...(free ? { shipping_charged: 0 } : {}),
         name: "Clienta",
+        address: "Av. Los Álamos 123",
       })
     const made = results.get("build_order")!
     if (made.ok)

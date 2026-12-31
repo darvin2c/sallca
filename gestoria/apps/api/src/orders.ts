@@ -61,7 +61,7 @@ import type { Person } from "./account.js"
 import { agentName, isAgent, SOFI_ACTOR, STOREFRONT_ACTOR } from "./agent.js"
 import { paymentOwnerOf } from "./attachments.js"
 import { balanceIn, balancesIn, overIfConfirmed, unpaidBalance } from "./balance.js"
-import { sellsWithoutStock, wholesaleOf } from "./catalog.js"
+import { SELLS_WITHOUT_STOCK, sellsWithoutStock, wholesaleOf } from "./catalog.js"
 import {
   addTripChargeIn,
   chargesOfIn,
@@ -175,7 +175,20 @@ import { openSecret } from "./secrets.js"
 import { campaignTitleIn } from "./sofi/assignment.js"
 import { orderCampaignIn } from "./sofi/campaigns-money.js"
 import { cancelSale, heldBy, recordReturn, recordSale, variantCostsIn } from "./stock.js"
-import { availableOf, HOLD_MS, heldIn, holdHoursIn, holdsSql, holdUntil } from "./stock-holds.js"
+import {
+  availableOf,
+  goneWords,
+  HOLD_MS,
+  heldIn,
+  holdHoursIn,
+  holdsSql,
+  holdUntil,
+  missingIn,
+  movementOfSql,
+  mustBeAvailable,
+  paidBeforeIn,
+  paidBeforeSql,
+} from "./stock-holds.js"
 import { creditForOrderIn } from "./store-credit.js"
 import { orderTaxOf } from "./store-rules.js"
 import { existingOrderUrl, hasStoreLinkIn, storefrontOrderUrl } from "./storefront-payment.js"
@@ -216,11 +229,12 @@ export const stockReference = (order: { number: number; test: boolean }) =>
   `${order.test ? "Prueba" : "Pedido"} ${pad(order.number)}`
 
 /**
- * Si un pedido (`o`, el alias de `sale_order` en la consulta) no tiene fuera del stock lo que dicen
- * sus líneas: lo vendido menos lo que volvió, en todas sus referencias (`stock.ts`), no da sus
- * cantidades. Lo usan el pedido y Argos para decir «falta stock».
+ * Si un pedido por entregar (`o`, el alias de `sale_order`) no puede salir por falta de stock: lo que le
+ * falta bajar (sus líneas menos lo vendido y lo que volvió, en todas sus referencias de `stock.ts`) es
+ * más que lo que queda sin contar lo que otros pagaron antes (ADR 0265). Lo que se paga al recibir y se
+ * vende sin stock no falta: se espera.
  */
-export function stockShortSql(o: string) {
+const lacksStockSql = (o: string) => {
   const a = sql.raw(o)
   return sql`(${a}.kind = 'product' and exists (
     select 1 from (
@@ -228,25 +242,26 @@ export function stockShortSql(o: string) {
         where l.order_id = ${a}.id group by l.variant_id
       union all
       select m.variant_id, sum(m.quantity)::int from stock_movement m
-        where m.store_id = ${a}.store_id and m.kind in ('sale', 'cancellation')
-          and (m.reference = (case when ${a}.test then 'Prueba ' else 'Pedido ' end)
-              || lpad(${a}.number::text, 4, '0')
-            or m.reference like (case when ${a}.test then 'Prueba ' else 'Pedido ' end)
-              || lpad(${a}.number::text, 4, '0') || ' · %')
+        where m.kind in ('sale', 'cancellation') and ${movementOfSql(a)}
         group by m.variant_id
-    ) d group by d.variant_id having sum(d.q) <> 0))`
+    ) d join product_variant v on v.id = d.variant_id join product p on p.id = v.product_id
+    where ${a}.payment_collection <> 'on_delivery' or p.status is null or p.status not in (${sql.join(
+      SELLS_WITHOUT_STOCK.map((status) => sql`${status}`),
+      sql`, `,
+    )})
+    group by d.variant_id
+    having sum(d.q) > greatest(0, min(v.stock) - ${paidBeforeSql(o, sql`d.variant_id`)})))`
 }
 
 /**
- * Los pedidos con su pago confirmado (todo o una parte) que no pueden salir: no alcanzaba el stock
- * al pagar, o al cambiarlo (lo que tienen fuera no es lo de sus líneas). Los de prueba no cuentan.
+ * Los pedidos por entregar que no pueden salir: no alcanzaba el stock al pagar o al cambiarlo, u otra
+ * clienta se llevó lo de uno que se paga al recibir. Los de prueba no cuentan.
  */
-export async function paidWithoutStockIn(tx: Db, storeId: string) {
+export async function withoutStockIn(tx: Db, storeId: string) {
   const rows = await tx.execute<{ id: string; code: string; customer_name: string }>(sql`
     select o.id, o.code, o.customer_name from sale_order o
     where o.store_id = ${storeId} and o.state = 'to_ship' and o.test = false
-      and o.payment_collection <> 'on_delivery'
-      and ${stockShortSql("o")}
+      and ${lacksStockSql("o")}
     order by o.number`)
   return [...rows].map((o) => ({ orderId: o.id, number: o.code, customer: o.customer_name }))
 }
@@ -609,7 +624,7 @@ interface Priced {
       productName: string
       variantName: string
       sku: string
-      /** Lo que se puede vender ahora: el stock menos lo separado (también por este pedido). */
+      /** Lo que se puede vender ahora: el stock menos lo que ya se pagó (también en este pedido). */
       stock: number
       sellsWithoutStock: boolean
     }
@@ -631,7 +646,7 @@ interface Priced {
 
 /**
  * Cuántas unidades de cada relámpago con tope ya se pidieron (D12, D14): las de pedidos vivos y
- * no de prueba. Uno por pagar solo cuenta mientras lo separado vale; al vencer o anularse, sus
+ * no de prueba. Uno por pagar solo cuenta mientras dura su plazo para pagar; al vencer o anularse, sus
  * pares vuelven a la oferta. La misma cuenta para la vitrina, el pedido y la lista de promociones.
  */
 export async function promotionUnitsUsed(
@@ -669,8 +684,8 @@ export async function promotionUnitsUsed(
  * Con `ids`, solo esas (también las quitadas, para decir que ya no se venden); sin ellos, las que
  * se venden.
  *
- * `stock` es lo que se puede vender: el del kardex menos lo separado por los pedidos por pagar
- * (`stock-holds.ts`); `onHand` es el del kardex y `held`, lo separado.
+ * `stock` es lo que se puede vender: el del kardex menos lo ya pagado que falta confirmar
+ * (`stock-holds.ts`); `onHand` es el del kardex y `held`, lo ya pagado.
  */
 export async function variantPrices(
   tx: Db,
@@ -774,7 +789,7 @@ export async function variantPrices(
     (p) => p.productId,
   )
   const tiersBy = Map.groupBy(tiers, (t) => t.productId)
-  const held = await heldIn(tx, storeId, options.now ?? new Date(), { variantIds: ids })
+  const held = await heldIn(tx, storeId, { variantIds: ids })
   return rows.map((row) => {
     // La mejor promoción de hoy para esta variante: la de todo el producto, la de su color o la de
     // su talla. Nunca se suman.
@@ -802,7 +817,7 @@ export async function variantPrices(
       stock: availableOf(row.stock, held.get(row.id) ?? 0),
       /**
        * Por encargo, con cupo o en preventa se vende sin stock: el pedido espera a que entre. Un
-       * servicio no tiene stock: nunca está agotado ni separa nada.
+       * servicio no tiene stock: nunca está agotado.
        */
       sellsWithoutStock: row.kind === "service" || sellsWithoutStock(row.status),
       variantName: row.optionValues.join(" · ") || "Única",
@@ -1033,8 +1048,8 @@ async function priceOrder(
       fields[`lines.${i}.quantity`] =
         row.held > 0
           ? row.stock === 0
-            ? "Está separado para otro pedido por pagar"
-            : `Quedan ${row.stock} libres: lo demás está separado para otro pedido por pagar`
+            ? "Se acaba de vender: falta confirmar ese pago"
+            : `Quedan ${row.stock}: lo demás se acaba de vender y falta confirmar el pago`
           : row.stock === 0
             ? "Está agotado"
             : `Quedan ${row.stock}: registra una entrada si hay más`
@@ -1323,6 +1338,10 @@ type Notice =
   | "summary"
   | "link"
   | "payment_confirmed"
+  // Su pago llegó y lo que lleva ya no alcanza: lo cambia o se le devuelve.
+  | "paid_sold_out"
+  // Lo que lleva su pedido por pagar ya no alcanza (`stock-watch.ts`).
+  | "sold_out"
   | "payment_mismatch"
   | "payment_review"
   | "on_the_way"
@@ -1376,12 +1395,14 @@ export async function notifyCustomer(
     text?: string
     /** La persona lo abrió en el WhatsApp de su celular para enviarlo ella. */
     opened?: boolean
+    /** Lo que lleva y ya no alcanza (`missingIn`). */
+    soldOut?: string[]
     /** El link es por menos que el total (lo que adelanta si se paga al recibir): cuánto. */
     linkCents?: number | null
-    /** El recordatorio: el nombre de la clienta y hasta cuándo está separado, en palabras. */
+    /** El recordatorio: el nombre de la clienta y hasta cuándo lo puede pagar, en palabras. */
     name?: string
     until?: string
-    /** El resto sin link: por qué medio lo paga. */
+    /** Sin link: por qué medio lo paga (en el resumen, con sus datos). */
     method?: string
     /** Lo que Sofi escribe sola lleva su clave: una vez por pedido (`logOnce`). */
     autoKey?: string
@@ -1399,6 +1420,7 @@ export async function notifyCustomer(
     sent: false,
     reason: NOT_SENT,
     ...(extra.opened ? { opened: true } : {}),
+    ...(extra.soldOut?.length ? { soldOut: true } : {}),
   }
   if (extra.autoKey && actorUserId) {
     const done = await logOnce(
@@ -1436,7 +1458,12 @@ export function noticeText(
   // Una venta de servicio es una cita: nunca «pedido», ni «entrega», ni «cuando salga».
   const service = order.kind === "service"
   const text: Record<Notice, string> = {
-    summary: `Tu pedido ${n} quedó anotado. Total: ${total}.`,
+    // Primero se paga: por pagar, el mismo aviso dice a dónde y hasta cuándo.
+    summary: `Tu pedido ${n} quedó anotado. Total: ${total}.${
+      extra.method
+        ? ` Para asegurarlo, págalo por ${extra.method}. Envíanos la captura por aquí: hasta que lo pagues, otra persona puede llevárselo.`
+        : ""
+    }`,
     link: advance
       ? `Puedes adelantar ${formatMoney(advance, currency)} de tu pedido ${n} aquí: ${extra.url ?? ""}${rest}`
       : `Puedes pagar tu pedido ${n} (${total}) aquí: ${extra.url ?? ""}`,
@@ -1448,7 +1475,11 @@ export function noticeText(
           : order.state === "on_the_way" || order.state === "delivered"
             ? `Recibimos tu pago del pedido ${n}. ¡Gracias!`
             : `Recibimos tu pago del pedido ${n}. ¡Gracias! Te avisamos cuando salga.`,
-    payment_mismatch: `No pudimos confirmar el pago de tu pedido ${n}. ¿Puedes revisarlo y enviarnos la captura otra vez?`,
+    sold_out: `Hola${extra.name ? ` ${extra.name}` : ""}, de tu pedido ${n} ${goneWords(extra.soldOut ?? [])}: por favor, no hagas el pago. Si ya pagaste, envíanos tu captura por aquí. ¿Te muestro algo parecido?`,
+    paid_sold_out: `Recibimos tu pago del pedido ${n}, pero ${goneWords(extra.soldOut ?? [])}. Disculpa la molestia. ¿Lo cambiamos por otra opción o te devolvemos tu dinero?`,
+    payment_mismatch: extra.soldOut?.length
+      ? `No pudimos confirmar el pago de tu pedido ${n}, y ${goneWords(extra.soldOut)}: por favor, no hagas otro pago. Si ya pagaste, envíanos la captura otra vez: lo cambiamos por otra opción o te devolvemos tu dinero.`
+      : `No pudimos confirmar el pago de tu pedido ${n}. ¿Puedes revisarlo y enviarnos la captura otra vez?`,
     // Al deshacer una confirmación la captura sigue ahí: no se le pide otra, solo se le dice.
     payment_review: `Estamos revisando otra vez el pago de tu pedido ${n}. Te avisamos apenas esté confirmado.`,
     on_the_way: `Tu pedido ${n} va en camino${extra.agency ? ` por ${extra.agency}` : ""}.${extra.tracking ? ` Número de envío: ${extra.tracking}.` : ""}${extra.url ? ` Sigue tu entrega: ${extra.url}` : ""}`,
@@ -1466,8 +1497,8 @@ export function noticeText(
     not_delivered: extra.text ?? "",
     before_delivery: extra.text ?? "",
     reminder: advance
-      ? `Hola${extra.name ? ` ${extra.name}` : ""}, tu pedido ${n} sigue separado hasta ${(extra.until ?? "hoy").replace(/\.$/, "")}. Adelantas ${formatMoney(advance, currency)} aquí: ${extra.url ?? ""}${rest}`
-      : `Hola${extra.name ? ` ${extra.name}` : ""}, tu pedido ${n} (${total}) sigue separado hasta ${(extra.until ?? "hoy").replace(/\.$/, "")}. Lo pagas aquí: ${extra.url ?? ""}`,
+      ? `Hola${extra.name ? ` ${extra.name}` : ""}, tu pedido ${n} se puede pagar hasta ${(extra.until ?? "hoy").replace(/\.$/, "")}. Para asegurarlo, adelantas ${formatMoney(advance, currency)} aquí: ${extra.url ?? ""}${rest}`
+      : `Hola${extra.name ? ` ${extra.name}` : ""}, tu pedido ${n} (${total}) se puede pagar hasta ${(extra.until ?? "hoy").replace(/\.$/, "")}. Lo aseguras pagándolo aquí: ${extra.url ?? ""}`,
     rest: extra.url
       ? `Recibimos ${formatMoney(extra.paidCents ?? 0, currency)} de tu pedido ${n}. Te falta pagar ${formatMoney(extra.dueCents ?? 0, currency)}: lo pagas aquí: ${extra.url}`
       : `Recibimos ${formatMoney(extra.paidCents ?? 0, currency)} de tu pedido ${n}. Te falta pagar ${formatMoney(extra.dueCents ?? 0, currency)}: puedes pagarlo por ${extra.method ?? "el mismo medio"} y enviarnos la captura.`,
@@ -1554,8 +1585,8 @@ export async function createOrderIn(
   } = {},
 ) {
   const { currency } = await storeRow(tx, storeId)
-  // Dos pedidos a la vez esperan su turno desde aquí: lo que queda libre (el stock menos lo
-  // separado) se cuenta y se separa sin que otro se meta entre medio. Uno de prueba no separa.
+  // Dos pedidos a la vez esperan su turno desde aquí: cada uno cuenta lo que queda sin que otro se
+  // meta entre medio.
   // «En la tienda» es lo cobrado y entregado en la caja (`sellAtCounter`): ningún otro camino lo
   // marca así, porque Despachos no lo cuenta y se deshace el mismo día.
   if ((input.channel === "counter") !== Boolean(options.counter))
@@ -1642,9 +1673,8 @@ export async function createOrderIn(
     (paidByCredit && !agentName(actorUserId))
       ? "to_ship"
       : "to_pay"
-  // Por pagar, separa lo suyo las horas de la tienda (o lo que vale su precio negociado, si vence
-  // antes): no se le vende a otra clienta mientras tanto (también lo que Sofi armó pagado con su
-  // saldo a favor, hasta que gestorIA lo pasa). Uno de prueba no separa stock real.
+  // Su plazo para pagar: las horas de la tienda, o lo que vale su precio negociado si vence antes. No
+  // separa nada (ADR 0265): mientras no lo pague, otra clienta puede comprarlo.
   const flashMinutes = q.lines.flatMap((line) => (line.payMinutes ? [line.payMinutes] : []))
   const holdHours = state === "to_pay" && !options.test ? await holdHoursIn(tx, storeId) : 0
   if (input.slot) await checkSlotIn(tx, storeId, input.slot, null)
@@ -1773,7 +1803,17 @@ export async function createOrderIn(
   // Pagado con su saldo a favor: lo que lleva sale ya del stock, como al confirmar un pago.
   const stockPending =
     paidByCredit && state === "to_ship" ? !(await trySale(tx, order!, actorUserId)) : false
-  if (!options.counter) await notifyCustomer(tx, order!, actorUserId, currency, "summary")
+  if (!options.counter)
+    await notifyCustomer(tx, order!, actorUserId, currency, "summary", {
+      // Con link, el link va en su propio mensaje; Sofi ya da los datos en el suyo.
+      ...(state === "to_pay" && payment.collection === "proof" && actorUserId !== SOFI_ACTOR
+        ? {
+            method: [payment.name, payment.details.trim().replace(/\.$/, "")]
+              .filter(Boolean)
+              .join(": "),
+          }
+        : {}),
+    })
   return {
     id: order!.id,
     number: order!.code,
@@ -1786,7 +1826,7 @@ export async function createOrderIn(
     creditCents,
     stockPending,
     priceExpiresAt: order!.priceExpiresAt,
-    /** Hasta cuándo queda separado lo que lleva; null si no separa. */
+    /** Hasta cuándo lo puede pagar; null si no tiene plazo. */
     heldUntil: order!.heldUntil,
     /** Lo que la política pide adelantar con el link antes de que salga (0: nada). */
     advanceCents,
@@ -2356,8 +2396,13 @@ export async function returnableIn(
     .filter((line) => line.quantity > 0)
 }
 
-/** Lo que dice un pedido que gestorIA anuló porque lo separado venció (`automations.ts`). */
-export const EXPIRED_REASON = "Venció lo separado sin pago: se liberó lo que llevaba"
+/** Lo que dice un pedido que gestorIA anuló porque venció su plazo para pagar (`automations.ts`). */
+export const EXPIRED_REASON = "Venció el plazo para pagarlo"
+/** Con el motivo que quedó escrito en los anulados de antes (cuando un pedido separaba stock). */
+export const EXPIRED_REASONS = [
+  EXPIRED_REASON,
+  "Venció lo separado sin pago: se liberó lo que llevaba",
+]
 
 /**
  * El pedido venció en una relámpago y gestorIA lo anuló (D15): un pago que llegue se acepta a ese
@@ -2369,7 +2414,7 @@ export async function flashExpiredIn(
 ): Promise<boolean> {
   return (
     order.state === "cancelled" &&
-    order.cancelReason === EXPIRED_REASON &&
+    EXPIRED_REASONS.includes(order.cancelReason ?? "") &&
     (await flashLinesIn(tx, order.id))
   )
 }
@@ -2532,17 +2577,18 @@ export async function orderDetailIn(
     ...courierPeople,
     ...accounts.map((row): [string, string] => [row.userId, row.name]),
   ])
-  // Pagado y por salir sin tener fuera lo de sus líneas: no alcanzaba el stock al pagar, o al
-  // cambiarlo.
+  // Por salir y sin stock para lo suyo.
   const stockPending =
     order.state === "to_ship" &&
-    order.paymentCollection !== "on_delivery" &&
     !order.test &&
     (
       await tx.execute<{ short: boolean }>(
-        sql`select ${stockShortSql("o")} as short from sale_order o where o.id = ${order.id}`,
+        sql`select ${lacksStockSql("o")} as short from sale_order o where o.id = ${order.id}`,
       )
     )[0]?.short === true
+  // Lo que ya no alcanza de uno sin pagar o con su pago por revisar: quien lo atiende lo ve antes.
+  const soldOut =
+    order.state === "to_pay" || order.state === "to_confirm" ? await missingIn(tx, order.id) : []
   // La primera foto de cada producto.
   const photoBy = await firstPhotosIn(
     tx,
@@ -2732,7 +2778,7 @@ export async function orderDetailIn(
      */
     cardInDoubt: cardInDoubt ?? null,
     /**
-     * Anulado porque venció lo separado de una relámpago: si llega un pago, una persona decide
+     * Anulado porque venció el plazo de una relámpago: si llega un pago, una persona decide
      * (aceptarlo a ese precio o devolver, D15).
      */
     flashExpired,
@@ -2859,6 +2905,8 @@ export async function orderDetailIn(
     ),
     /** Pagado, pero el stock no alcanzaba: se descuenta al salir. */
     stockPending,
+    /** Sin pagar o con su pago por revisar: lo que ya no alcanza, con cuántas quedan. */
+    soldOut,
     lines: lines.map((line) => ({
       ...line,
       photoId: photoBy.get(line.productId) ?? null,
@@ -3153,9 +3201,13 @@ export async function trySale(tx: Db, order: OrderRow, actor: string): Promise<b
   // Un pedido de prueba (de «Probar a Sofi») no mueve el stock; la venta de un servicio, tampoco.
   if (order.test || order.kind === "service") return true
   const lines = await saleLines(tx, order.id)
+  // El dinero ya entró, pero la unidad es de quien pagó primero (ADR 0265).
+  const paidBefore = await paidBeforeIn(tx, order.id)
   try {
     await tx.transaction((sp) =>
-      recordSale(sp as unknown as Db, order.storeId, actor, stockReference(order), lines),
+      recordSale(sp as unknown as Db, order.storeId, actor, stockReference(order), lines, {
+        paidBefore,
+      }),
     )
     return true
   } catch (error) {
@@ -3168,10 +3220,10 @@ export async function trySale(tx: Db, order: OrderRow, actor: string): Promise<b
   }
 }
 
-/** Si el pedido separa ahora lo que lleva (la misma regla de `stock-holds.ts`). */
-async function holdsNowIn(tx: Db, order: Pick<OrderRow, "id">, now: Date): Promise<boolean> {
+/** Si lo que lleva ya está pagado y falta bajarlo del stock (la misma regla de `stock-holds.ts`). */
+async function holdsNowIn(tx: Db, order: Pick<OrderRow, "id">): Promise<boolean> {
   const [row] = await tx.execute<{ holds: boolean }>(
-    sql`select ${holdsSql("o", now)} as holds from sale_order o where o.id = ${order.id}`,
+    sql`select ${holdsSql("o")} as holds from sale_order o where o.id = ${order.id}`,
   )
   return Boolean(row?.holds)
 }
@@ -3180,14 +3232,17 @@ async function holdsNowIn(tx: Db, order: Pick<OrderRow, "id">, now: Date): Promi
 async function mustSale(tx: Db, order: OrderRow, actor: string) {
   if (order.test || order.kind === "service") return
   const lines = await saleLines(tx, order.id)
+  const paidBefore = await paidBeforeIn(tx, order.id)
   try {
-    await recordSale(tx, order.storeId, actor, stockReference(order), lines)
+    await recordSale(tx, order.storeId, actor, stockReference(order), lines, { paidBefore })
   } catch (error) {
     if (error instanceof StoreError && error.code === "NOT_ENOUGH_STOCK")
       throw new StoreError(
         409,
         "NOT_ENOUGH_STOCK",
-        "No alcanza el stock para este pedido. Registra la entrada en el catálogo y vuelve a intentarlo.",
+        [...paidBefore.values()].some((n) => n > 0)
+          ? "Lo que queda ya lo pagó otra clienta. Revisa los pagos por confirmar, o registra la entrada en el catálogo y vuelve a intentarlo."
+          : "No alcanza el stock para este pedido. Registra la entrada en el catálogo y vuelve a intentarlo.",
       )
     if (error instanceof StoreError && error.code === "VARIANT_REMOVED")
       throw new StoreError(
@@ -3516,6 +3571,8 @@ export async function reviewPaymentIn(
       await setState(tx, order, "to_ship")
     }
     const after = await balanceIn(tx, order)
+    // Su dinero llegó y lo que lleva ya no alcanza: se le dice, y no se le cobra lo que falta.
+    const gone = await missingIn(tx, order.id)
     // Una captura (Yape, Plin, transferencia) confirmada que no alcanza para el pedido, anotada
     // por lo que dice o confirmada por menos, en un pedido que no se paga al recibir: Sofi le
     // cobra a la clienta lo que falta (decisión 25), con su link o por el mismo medio, fuera de
@@ -3530,7 +3587,8 @@ export async function reviewPaymentIn(
       !order.test &&
       order.paymentCollection !== "on_delivery" &&
       after.dueCents > 0 &&
-      after.pendingCents === 0
+      after.pendingCents === 0 &&
+      gone.length === 0
     await logEvent(tx, storeId, orderId, person.userId, "payment_confirmed", {
       amountCents: received,
       methodName: payment.methodName,
@@ -3546,10 +3604,14 @@ export async function reviewPaymentIn(
     })
     // Lo que hay que revisar (un pago doble, un pedido anulado) no se le avisa al cliente.
     if ((input.notify ?? true) && !extra && !collect)
-      await notifyCustomer(tx, order, person.userId, currency, "payment_confirmed", {
-        paidCents: received,
-        dueCents: after.dueCents,
-      })
+      await notifyCustomer(
+        tx,
+        order,
+        person.userId,
+        currency,
+        gone.length > 0 ? "paid_sold_out" : "payment_confirmed",
+        { paidCents: received, dueCents: after.dueCents, soldOut: gone },
+      )
   } else {
     await tx
       .update(orderPayment)
@@ -3565,7 +3627,7 @@ export async function reviewPaymentIn(
       .from(orderPayment)
       .where(and(eq(orderPayment.orderId, orderId), eq(orderPayment.status, "to_confirm")))
     // Vuelve a esperar su pago: si separaba, le da 24 horas más para mandar la captura otra vez
-    // (lo separado pudo vencer mientras esperaba a una persona).
+    // (el plazo pudo vencer mientras esperaba a una persona).
     if (order.state === "to_confirm" && (pending?.n ?? 0) === 0)
       await setState(
         tx,
@@ -3579,8 +3641,12 @@ export async function reviewPaymentIn(
       amountCents: payment.amountCents,
       reason: input.reason,
     })
-    if ((input.notify ?? true) && mismatchNotified(order, payment))
-      await notifyCustomer(tx, order, person.userId, currency, "payment_mismatch")
+    if ((input.notify ?? true) && mismatchNotified(order, payment)) {
+      // Si además ya no queda, se le dice aquí mismo: no sale otro en la vuelta que sigue
+      // (`toldSoldOutSql`).
+      const soldOut = (pending?.n ?? 0) === 0 ? await missingIn(tx, orderId) : []
+      await notifyCustomer(tx, order, person.userId, currency, "payment_mismatch", { soldOut })
+    }
   }
   return orderDetailIn(tx, storeId, orderId)
 }
@@ -4596,26 +4662,36 @@ export async function changeOrderIn(
     }
   })
   if (changes.length === 0) throw new NoChange(totalCents, priceLines)
-  // Lo separado no se alarga al cambiar (lienzo de pasarelas, decisión 26): el reloj sigue el de
-  // cuando se anotó, aunque el precio acordado se renueve. Y lo nuevo tiene que estar libre: si no
-  // hay la talla o el color nuevo (lo separado por otros pedidos no cuenta como libre), no se cambia.
-  const holding = !order.test && (await holdsNowIn(tx, order, now))
-  if (holding) {
+  // El plazo para pagar no se alarga al cambiar (lienzo de pasarelas, decisión 26): sigue el de cuando
+  // se anotó, aunque el precio acordado se renueve. Y lo que se agrega tiene que haber: si no queda la
+  // talla o el color nuevo, no se cambia. Lo que ya llevaba no se vuelve a revisar aquí.
+  const holding = !order.test && (await holdsNowIn(tx, order))
+  const unpaid =
+    !order.test &&
+    order.kind === "product" &&
+    order.exchangeOfId === null &&
+    ((order.state === "to_pay" && order.heldUntil !== null) ||
+      (order.state === "to_ship" &&
+        order.paymentCollection === "on_delivery" &&
+        (await heldBy(tx, storeId, stockReference(order))).size === 0))
+  if (holding || unpaid) {
     const mine = new Map<string, number>()
     for (const line of before)
       mine.set(line.variantId, (mine.get(line.variantId) ?? 0) + line.quantity)
     for (const line of input.lines) {
       const v = variants.get(line.variantId)!
       if (v.sellsWithoutStock) continue
-      const free = v.stock + (mine.get(line.variantId) ?? 0)
+      const had = mine.get(line.variantId) ?? 0
+      if (!holding && line.quantity <= had) continue
+      const free = v.stock + (holding ? had : 0)
       if (line.quantity > free)
         throw new StoreError(
           409,
           "NOT_ENOUGH_STOCK",
           free === 0
             ? `No hay ${v.productName} ${v.variantName}: el pedido sigue como estaba.`
-            : `De ${v.productName} ${v.variantName} quedan ${free} libres: el pedido sigue como estaba.`,
-          { [`lines.${input.lines.indexOf(line)}.quantity`]: `Quedan ${free} libres` },
+            : `De ${v.productName} ${v.variantName} quedan ${free}: el pedido sigue como estaba.`,
+          { [`lines.${input.lines.indexOf(line)}.quantity`]: `Quedan ${free}` },
         )
     }
   }
@@ -4626,8 +4702,8 @@ export async function changeOrderIn(
       ? onDelivery.advanceCents
       : order.advanceCents
   const noAdvance = order.advanceCents > 0 && advanceCents === 0
-  // El link vigente era por el total (o el adelanto) de antes: ya no vale y se crea otro. Lo separado
-  // no cambia, y el link sigue venciendo con él.
+  // El link vigente era por el total (o el adelanto) de antes: ya no vale y se crea otro. El plazo
+  // para pagar no cambia, y el link sigue venciendo con él.
   const linkGone =
     order.linkUrl !== null &&
     (totalCents !== order.totalCents || advanceCents !== order.advanceCents)
@@ -4669,9 +4745,11 @@ export async function changeOrderIn(
   const reference = stockReference(order)
   if (!order.test && (await heldBy(tx, storeId, reference)).size > 0) {
     const wanted = input.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity }))
+    // Ya bajó lo que llevaba: lo que agrega ahora no se lo quita a quien lo pagó y espera.
+    const paidBefore = await heldIn(tx, storeId, { variantIds: wanted.map((l) => l.variantId) })
     try {
       await tx.transaction((sp) =>
-        recordSale(sp as unknown as Db, storeId, actorUserId, reference, wanted),
+        recordSale(sp as unknown as Db, storeId, actorUserId, reference, wanted, { paidBefore }),
       )
     } catch (error) {
       if (
@@ -5550,7 +5628,7 @@ export async function cancelOrderIn(
   actorUserId: string,
   orderId: string,
   reason: string,
-  /** `auto`: lo anula gestorIA sola (lo separado venció sin pago), y su historia lo dice. */
+  /** `auto`: lo anula gestorIA sola (venció su plazo para pagar), y su historia lo dice. */
   options: {
     mayCancelPaid: boolean
     notify?: boolean
@@ -5604,7 +5682,7 @@ export async function cancelOrderIn(
     ...(plan.keptCents > 0 ? { keptCents: plan.keptCents } : {}),
   })
   // La venta de un servicio lleva su cita: al anularla, la hora queda libre (cualquier camino que
-  // anule, también lo automático de lo separado que venció).
+  // anule, también lo automático de un plazo que venció).
   if (order.kind === "service")
     await tx
       .update(appointment)
@@ -5798,8 +5876,9 @@ export async function createPaymentLinkWith(
       throw new StoreError(
         409,
         "HOLD_EXPIRED",
-        "Lo separado ya venció sin pago: gestorIA anula el pedido sola. Si la clienta lo sigue queriendo, anota otro.",
+        "Ya venció el plazo para pagarlo: gestorIA anula el pedido sola. Si la clienta lo sigue queriendo, anota otro.",
       )
+    await mustBeAvailable(tx, order)
     const link = await linkStateIn(tx, storeId)
     if (!link || !deps.secretsKey)
       throw new StoreError(
@@ -5855,7 +5934,7 @@ export async function createPaymentLinkWith(
   })
   if ("url" in prepared) return { url: prepared.url }
   const { order, connection, name, currency, amountCents, sealed, token } = prepared
-  // El link vence con lo separado (y con el precio negociado, que vence a la misma hora o antes).
+  // El link vence con el plazo para pagar (y con el precio negociado, que vence a la misma hora o antes).
   const expiresAt = order.heldUntil ?? order.priceExpiresAt
   // Al recibir con adelanto (tablero 12): el link es por lo que se adelanta; el resto, en la puerta.
   const link = await withLinkToken(deps, storeId, sealed, () =>
@@ -6067,10 +6146,15 @@ export async function recordGatewayPaymentIn(
       ...(rest ? { rest: true } : {}),
       ...(stockOk ? {} : { stockPending: true }),
     })
-    await notifyCustomer(db, order, null, currency, "payment_confirmed", {
-      paidCents: payment.amountCents,
-      dueCents: after.dueCents,
-    })
+    const gone = await missingIn(db, order.id)
+    await notifyCustomer(
+      db,
+      order,
+      null,
+      currency,
+      gone.length > 0 ? "paid_sold_out" : "payment_confirmed",
+      { paidCents: payment.amountCents, dueCents: after.dueCents, soldOut: gone },
+    )
     return
   }
   // No coincide: lo mira una persona. El dinero ya llegó, así que nunca se descarta.

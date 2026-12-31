@@ -24,7 +24,7 @@ import { DistrictPicker, km1, Swatch } from "./pieces"
 function foundText(pin: Pin | null, [lng, lat]: LngLat) {
   const same = pin?.point[0] === lng && pin.point[1] === lat
   if (same && pin.from === "street") return "Encontramos la calle"
-  if (same && pin.from === "area") return "Solo encontramos el distrito"
+  if (same && pin.from === "area") return "El centro del distrito"
   return "El punto"
 }
 
@@ -100,7 +100,7 @@ export function TryAddress({
           Probar una dirección
         </h2>
         <p className="text-sm text-muted-foreground">
-          Escribe la dirección de la clienta o pega su link de Google Maps, y mira cuánto le cobras.
+          Escribe el distrito de la clienta o pega su link de Google Maps, y mira cuánto le cobras.
         </p>
       </div>
       <form
@@ -113,8 +113,8 @@ export function TryAddress({
         <AddressInput
           address={address}
           value={written.text}
-          aria-label="Dirección de la clienta o su link de Google Maps"
-          placeholder="Dirección o link de Google Maps"
+          aria-label="Distrito de la clienta o su link de Google Maps"
+          placeholder="Distrito o link de Google Maps"
           maxLength={2000}
           className="h-11!"
           aria-invalid={trouble ? true : undefined}

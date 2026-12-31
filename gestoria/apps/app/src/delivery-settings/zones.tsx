@@ -244,8 +244,8 @@ export function Start({
         <AddressInput
           address={address}
           value={written.text}
-          aria-label="Tu dirección o el link de Google Maps"
-          placeholder="Dirección o link de Google Maps"
+          aria-label="Tu distrito o el link de Google Maps"
+          placeholder="Distrito o link de Google Maps"
           maxLength={2000}
           className="h-12!"
         />
@@ -282,7 +282,7 @@ export function Start({
                   gestures="cooperative"
                   frame={frame}
                   className="h-72 sm:h-96 lg:h-[28rem]"
-                  without="Busca tu dirección arriba o usa tu ubicación."
+                  without="Busca tu distrito arriba o usa tu ubicación."
                   onUnavailable={() => setNoMap(true)}
                 >
                   {!pin ? (

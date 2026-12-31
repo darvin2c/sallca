@@ -25,7 +25,7 @@ import {
   storeWhatsapp,
   whatsappSend,
 } from "@gestoria/db"
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Person } from "../account.js"
 import { agentName, SOFI_ACTOR } from "../agent.js"
@@ -66,7 +66,7 @@ import {
   type OfferKind,
   teamNow,
 } from "./options.js"
-import { type AnswerResult, answer, handoffLater, type SofiDeps } from "./sofi.js"
+import { type AnswerResult, answer, handoffLater, SOFI_OFF, type SofiDeps } from "./sofi.js"
 import type { SentMedia, Withheld } from "./tools.js"
 
 /**
@@ -256,9 +256,37 @@ export async function saveAgentSettings(
   })
 }
 
+const lastDay = () => gt(conversation.lastCustomerAt, new Date(Date.now() - 86_400_000))
+
+/** Si Sofi contesta ahora en esta tienda: encendida y, si no vende sola, dentro del horario. */
+async function attendsNow(tx: Db, storeId: string): Promise<boolean> {
+  const [agent] = await tx.select().from(storeAgent).where(eq(storeAgent.storeId, storeId))
+  if (!agent?.enabled) return false
+  const choices = choicesOf(agent)
+  const { timeZone } = await storeClockIn(tx, storeId)
+  return choices.afterHoursSells || teamNow(choices.teamHours, timeZone, new Date()).open
+}
+
+/**
+ * De estos chats, los que Sofi puede contestar ahora: escribieron en las últimas 24 horas (a los demás
+ * el canal no deja responder) y ella está atendiendo.
+ */
+export async function chatsToResume(db: Db, storeId: string, ids: string[]): Promise<string[]> {
+  if (!(await attendsNow(db, storeId))) return []
+  const rows = await db
+    .select({ id: conversation.id })
+    .from(conversation)
+    .where(and(eq(conversation.storeId, storeId), inArray(conversation.id, ids), lastDay()))
+  return rows.map((c) => c.id)
+}
+
 /**
  * Encender o pausar a Sofi: su propia operación, que no toca lo elegido ni su versión (una
  * pestaña con las opciones abiertas puede guardar después). Queda en el registro de la tienda.
+ *
+ * Al encenderla vuelve a ella lo que esperaba solo porque estaba apagada, nunca lo que tomó una
+ * persona. `resumed`: los que volvieron, porque puede contestarlos ahora. Los demás siguen a la vista
+ * del equipo y vuelven a Sofi cuando la clienta escriba (`takesBackIn`).
  */
 export async function setAgentEnabled(
   appDb: Db,
@@ -268,7 +296,7 @@ export async function setAgentEnabled(
 ) {
   return inStore(appDb, person, storeId, "settings", async (tx) => {
     const before = await lockedAgent(tx, storeId, person)
-    if (before.enabled === input.enabled) return input
+    if (before.enabled === input.enabled) return { ...input, resumed: [] as string[] }
     // Quien la enciende o la pausa queda anotado (la regla de la base lo exige, `0007`): sin esto,
     // otra persona del equipo no podía encenderla después de que alguien la cambió.
     await tx
@@ -292,7 +320,24 @@ export async function setAgentEnabled(
       subject: "Sofi",
       detail: { enabled: input.enabled },
     })
-    return input
+    const back =
+      input.enabled && (await attendsNow(tx, storeId))
+        ? await tx
+            .update(conversation)
+            .set({ handler: "sofi", waitingReason: null, updatedAt: new Date() })
+            .where(
+              and(
+                eq(conversation.storeId, storeId),
+                eq(conversation.handler, "person"),
+                eq(conversation.waitingReason, SOFI_OFF),
+                isNull(conversation.assignedUserId),
+                isNull(conversation.closedAt),
+                lastDay(),
+              ),
+            )
+            .returning({ id: conversation.id })
+        : []
+    return { ...input, resumed: back.map((c) => c.id) }
   })
 }
 
@@ -423,6 +468,7 @@ const HELD_WORDS: Record<Withheld, string> = {
   no_objection: "No ofreció nada: la clienta no dudó ni pidió rebaja después de oír el precio.",
   half_margin:
     "Quiso ceder más de la mitad de lo que hay sobre tu mínimo en su primera oferta, y no la dejó.",
+  too_small: "No ofreció nada: lo que podía bajar eran céntimos.",
 }
 
 const strings = (value: unknown) =>
@@ -1545,7 +1591,7 @@ export async function tellAnswer(
   for (const { conversationId, messageId, product: name } of told) {
     const result = await answer(sofi, storeId, conversationId, {
       replyTo: messageId ?? null,
-      text: `La tienda respondió lo que preguntó la clienta de «${name}»: «${answerText}». Díselo con tus palabras, sin agregar nada que no diga la respuesta, y sigue con la venta.`,
+      text: `La tienda respondió lo que preguntó la clienta de «${name}»: «${answerText}». Díselo con tus palabras, sin agregar nada que no diga la respuesta, y sigue con la venta desde lo que ella ya dijo o tiene en su pedido: si no dijo su talla, no la supongas. No repitas fotos ni el producto.`,
     })
     if (result.status === "replied") count += 1
   }
