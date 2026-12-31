@@ -23,10 +23,10 @@ import pedidos from "../assets/screens/orders.png"
 import Accordion from "../components/Accordion.astro"
 import Chat from "../components/scenes/Chat.astro"
 import Map from "../components/scenes/Map.astro"
-import Sale from "../components/scenes/Sale.astro"
 import Receipt from "../components/scenes/Receipt.astro"
+import Sale from "../components/scenes/Sale.astro"
 import Base from "../layouts/Base.astro"
-import { faqLd, QUESTIONS, INDUSTRIES } from "../lib/content"
+import { faqLd, INDUSTRIES, QUESTIONS } from "../lib/content"
 import { cta, LOGIN_URL, SITE_URL } from "../lib/site"
 import "../styles/home.css"
 import "../styles/arm.css"
@@ -70,8 +70,8 @@ const ejemplosRubro = [
     q: "¿El vestido viene en M?",
     a: "Sí, en M quedan 3. Es de lino y entalla un poco.",
   },
-  { r: "Belleza", q: "¿Tienen el tono 220?", a: "Sí, el 220 está disponible. ¿Te lo envío?" },
-  { r: "Tecnología", q: "¿Los audífonos en negro?", a: "En negro me queda 1. ¿Te lo separo?" },
+  { r: "Belleza", q: "¿Tienen el tono 220?", a: "Sí, el 220 está disponible. ¿Lo quieres?" },
+  { r: "Tecnología", q: "¿Los audífonos en negro?", a: "En negro me queda 1. ¿Te lo envío?" },
   { r: "Hogar", q: "¿La lámpara llega a Ate?", a: "Sí, el reparto a Ate cuesta S/ 12." },
 ]
 const filaA = INDUSTRIES.slice(0, 12)

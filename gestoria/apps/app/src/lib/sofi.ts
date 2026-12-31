@@ -164,7 +164,15 @@ export interface ConversationMessage {
     | null
   needsTemplate: boolean
   /** El seguimiento o la campaña por la que Sofi lo escribió (`FOLLOW_UPS`). */
-  followUp: "payment" | "thanks" | "back_in_stock" | "come_back" | CampaignAction | null
+  followUp:
+    | "payment"
+    | "thanks"
+    | "back_in_stock"
+    | "last_unit"
+    | "sold_out"
+    | "come_back"
+    | CampaignAction
+    | null
   byArgos: boolean
   /** La clienta mandó una foto con este mensaje (se pide aparte). */
   hasPhoto?: boolean
@@ -332,7 +340,7 @@ export interface StoreReport {
 /** Lo que hizo Argos y la semana (Reportes). Lo que le toca al equipo está en la Bandeja. */
 export interface ArgosBoard {
   done: {
-    kind: "payment" | "thanks" | "back_in_stock" | "come_back"
+    kind: "payment" | "thanks" | "back_in_stock" | "last_unit" | "sold_out" | "come_back"
     title: string
     messages: { customer: string | null; text: string; needsTemplate: boolean; at: string }[]
   }[]
@@ -371,4 +379,4 @@ export type WhatsAppBit =
   | { kind: "choices"; button: string; options: { title: string; note: string | null }[] }
   | { kind: "location_request" }
   | { kind: "order_button"; body: string }
-  | { kind: "store_button"; cart: boolean }
+  | { kind: "store_button"; title: string }

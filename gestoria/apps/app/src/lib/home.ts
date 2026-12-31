@@ -80,7 +80,17 @@ export type ToDoItem =
       /** Cuántos pedidos trae de vuelta (no los quiso o no pagó). */
       returns: number
     }
-  | { kind: "stock"; when: "today"; orderId: string; number: string; customer: string }
+  | {
+      kind: "stock"
+      when: "now" | "today"
+      orderId: string
+      number: string
+      customer: string
+      /** Está por pagar y el aviso no le llegó: hay que decírselo antes de que pague. */
+      unpaid?: true
+      /** Con `unpaid`: lo que ya no alcanza, con cuántas quedan. */
+      soldOut?: string[]
+    }
   /** Está «Preparando» y se sabe con quién sale: se empaca en el cajón del pedido. */
   | {
       kind: "pack"
@@ -378,3 +388,12 @@ export function sameText(item: Extract<ToDoItem, { kind: "same" }>): string {
     ? `¿Las dos fichas de ${item.a.name} son la misma clienta?${more}`
     : `¿${item.b.name} es la misma clienta que ${item.a.name}? Tienen ${item.reason === "telefono" ? "el mismo teléfono" : "el mismo nombre"}.${more}`
 }
+
+/**
+ * Lo de un pedido que se queda en «Tu tienda» de la Bandeja, porque puede no tener fila en la lista:
+ * un reclamo (su chat lo lleva Sofi o ya se cerró) y un pedido agotado cuyo aviso no le llegó a la
+ * clienta (compró en la web sin escribir, o pasaron las 24 horas). Lo que Sofi no supo, no: se
+ * responde en su chat, que ya está en la lista.
+ */
+export const isStoreLevel = (item: CardToDo) =>
+  (item.kind === "topic" && !item.question) || (item.kind === "stock" && Boolean(item.unpaid))

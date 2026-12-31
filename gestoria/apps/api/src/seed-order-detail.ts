@@ -45,7 +45,7 @@ import { addDays, storeClockIn } from "./time.js"
  * - Sofía va por Olva Courier: ya está empacado y falta anotar su número de envío.
  * - Valeria tiene su link, que vence en menos de 3 horas: Sofi ya se lo recordó, una vez. Como la
  *   pasarela de la demo está en prueba, el link es de muestra: se escribe aquí, no se crea.
- * - Martín no pagó en 24 horas: gestorIA liberó lo separado y anuló el pedido sola.
+ * - Martín no pagó en 24 horas: gestorIA anuló el pedido sola.
  *
  * Solo para desarrollo y demostraciones, como el resto de `semilla.ts`. Va después de Despachos y
  * del equipo (Kevin). Se agrega una vez: si ya está el pedido de Lucero, no lo toca.
@@ -285,7 +285,7 @@ export async function seedDemoOrderInside(
   })
   await remindLinksIn(tx, storeId, timeZone, new Date(Date.now() + 65 * 60_000))
 
-  // Martín: no pagó a tiempo; gestorIA liberó lo separado y anuló el pedido sola.
+  // Martín: no pagó a tiempo; gestorIA anuló el pedido sola.
   const martin = await create({
     customerName: "Martín Paredes",
     customerPhone: "+51 965 330 871",

@@ -683,7 +683,7 @@ const FOLLOW_UPS_MOVED_UNTIL = new Date("2027-01-01T00:00:00Z")
 const ALWAYS = [
   "Dice primero el precio completo y ofrece solo si la clienta duda después.",
   "Ofrece una sola vez, con como mucho la mitad de lo que hay sobre tu mínimo.",
-  "A cambio de pagar dentro de 24 horas (o de tus horas de separado, si son menos).",
+  "A cambio de pagar dentro de 24 horas (o de tus horas para pagar, si son menos).",
   "Nunca baja del mínimo de cada producto. Con pago al recibir, no hay oferta.",
 ]
 

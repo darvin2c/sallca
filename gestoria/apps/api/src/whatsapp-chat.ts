@@ -9,8 +9,9 @@ import type { WhatsAppInteractive, WhatsAppOrder } from "@shared/channels"
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 import { mapsLink } from "./maps-link.js"
+import { formatMoney } from "./money.js"
 import { cartOrdersIn, createConversationCartIn } from "./storefront-cart.js"
-import { storeLinkIn } from "./storefront-chat.js"
+import { storeButtonTitle, storeLinkIn } from "./storefront-chat.js"
 
 /**
  * Lo que solo existe en WhatsApp (lienzo «WhatsApp: lo que nos falta», tableros 04 y 05): el
@@ -72,13 +73,6 @@ export function extraOf(detail: Record<string, unknown>): WhatsAppExtra | null {
   return parsed.success ? parsed.data : null
 }
 
-const money = (cents: number, currency: string) =>
-  new Intl.NumberFormat("es", {
-    style: "currency",
-    currency,
-    currencyDisplay: "narrowSymbol",
-  }).format(cents / 100)
-
 /** Hasta 3 botones de respuesta bajo el texto: van con el envío de texto de siempre. */
 export interface ReplyButtons {
   type: "buttons"
@@ -120,10 +114,10 @@ export async function interactiveOf(
   for (const card of extra.cards) {
     const url = await photoUrl(card.photoId)
     if (!url) continue
-    const price = money(card.priceCents, extra.currency)
+    const price = formatMoney(card.priceCents, extra.currency)
     const before =
       card.listCents && card.listCents > card.priceCents
-        ? `${money(card.listCents, extra.currency)} → `
+        ? `${formatMoney(card.listCents, extra.currency)} → `
         : ""
     cards.push({
       imageUrl: url,
@@ -249,7 +243,7 @@ export async function readWhatsAppCart(
 /**
  * Pasa a nuestro carrito (el mismo de la vitrina, atado a esta conversación) lo que se reconoció
  * y tiene stock. Vale el último carrito que mandó: reemplaza las líneas (decisión 6). No separa
- * stock: se separa al pedir (decisión 11). Lo hace el sistema.
+ * stock: nada se separa sin pagar (ADR 0265). Lo hace el sistema.
  */
 export async function cartFromWhatsAppIn(
   tx: Db,
@@ -270,15 +264,16 @@ export async function cartFromWhatsAppIn(
 }
 
 /**
- * Pone líneas en el carrito de la conversación: lo abre si no hay uno abierto. Con «add» suma a lo
- * que ya tenía (otra tarjeta que tocó); con «replace» lo cambia entero (un carrito de WhatsApp).
+ * Pone líneas en el carrito de la conversación: lo abre si no hay uno abierto. Con «set» deja
+ * esa cantidad de cada una y no toca lo demás (repetirlo no lo duplica); con «replace» lo cambia entero
+ * (un carrito de WhatsApp).
  */
 export async function putLinesIn(
   tx: Db,
   storeId: string,
   conversationId: string,
   lines: StorefrontCartLine[],
-  mode: "add" | "replace",
+  mode: "set" | "replace",
   retry = true,
 ): Promise<StorefrontCartLine[]> {
   const [last] = await tx
@@ -306,7 +301,7 @@ export async function putLinesIn(
       : lines.reduce(
           (all, line) => {
             const same = all.find((l) => l.variantId === line.variantId)
-            if (same) same.quantity = Math.min(99, same.quantity + line.quantity)
+            if (same) same.quantity = line.quantity
             else all.push({ ...line })
             return all
           },
@@ -376,6 +371,6 @@ export function whatsappViewOf(author: string, text: string, detail: Record<stri
   const button = orderButtonOf(text)
   if (button) return { kind: "order_button" as const, body: button.body }
   const store = storeLinkIn(detail)
-  if (store) return { kind: "store_button" as const, cart: Boolean(store.cart) }
+  if (store) return { kind: "store_button" as const, title: storeButtonTitle(store) }
   return null
 }

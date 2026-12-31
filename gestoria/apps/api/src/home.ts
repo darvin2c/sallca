@@ -9,7 +9,7 @@ import {
   saleOrder,
   stockRequest,
 } from "@gestoria/db"
-import { and, asc, count, eq, isNull, ne, sql } from "drizzle-orm"
+import { and, asc, count, eq, inArray, isNull, ne, sql } from "drizzle-orm"
 import type { Person } from "./account.js"
 import { type ArgosToDo, argosToDoIn } from "./argos-view.js"
 import { cashToReceiveIn } from "./cash.js"
@@ -20,11 +20,12 @@ import { dueOn } from "./dispatch.js"
 import { invoicesDueIn } from "./invoices.js"
 import { setupIn } from "./onboarding.js"
 import { backSql, missedSql, preparedKeySql, stepSql } from "./order-steps.js"
-import { EXPIRED_REASON, paidWithoutStockIn, slotOf } from "./orders.js"
+import { EXPIRED_REASONS, slotOf, withoutStockIn } from "./orders.js"
 import { can, type StoreSeat } from "./permissions.js"
 import { type QuestionLine, questionLinesIn } from "./questions.js"
 import { type ReturnToDo, returnToDoIn } from "./return-cases.js"
 import { collectedSinceIn, pendingNowIn } from "./sofi/reports.js"
+import { untoldSoldOutIn } from "./stock-watch.js"
 import { inStore } from "./stores.js"
 import { addDays, startOfDay, storeClockIn } from "./time.js"
 import { type TopicToDo, topicsToDoIn } from "./topics.js"
@@ -148,8 +149,20 @@ export type ToDoItem =
       /** Cuántos pedidos trae de vuelta a la tienda. */
       returns: number
     }
-  /** Pagado, pero no alcanza el stock de lo que lleva: «Ver pedido». */
-  | { kind: "stock"; when: "today"; orderId: string; number: string; customer: string }
+  /**
+   * No alcanza el stock de lo que lleva: «Ver pedido». Con `unpaid`, está por pagar y el aviso no le
+   * llegó a la clienta: hay que decírselo antes de que pague.
+   */
+  | {
+      kind: "stock"
+      when: "now" | "today"
+      orderId: string
+      number: string
+      customer: string
+      unpaid?: true
+      /** Con `unpaid`: lo que ya no alcanza, con cuántas quedan. */
+      soldOut?: string[]
+    }
   /**
    * «Empacar» (lienzo de Pedidos, tablero 6): está «Preparando», sale hoy (o ya debía salir) y se
    * sabe con quién: el repartidor, la agencia o que lo recogen. Se confirma en el cajón del pedido.
@@ -402,7 +415,7 @@ async function paymentsToConfirm(tx: Db, storeId: string, orderId?: string): Pro
       courier: sql<string | null>`(select e.detail->>'atDoor' from order_event e
         where e.order_id = ${saleOrder.id} and e.action = 'proof'
           and e.detail->>'paymentId' = ${orderPayment.id}::text limit 1)`,
-      expired: sql<boolean>`(${saleOrder.state} = 'cancelled' and ${saleOrder.cancelReason} = ${EXPIRED_REASON} and exists (
+      expired: sql<boolean>`(${saleOrder.state} = 'cancelled' and ${inArray(saleOrder.cancelReason, EXPIRED_REASONS)} and exists (
         select 1 from sale_order_line l join promotion p on p.id = l.promotion_id
         where l.order_id = ${saleOrder.id} and p.flash))`,
     })
@@ -588,6 +601,7 @@ export async function toDoIn(
   }
   if (can(seat, "payments.confirm")) items.push(...(await refundsDueIn(tx, storeId)))
   if (can(seat, "sales.handle")) items.push(...(await invoicesDueIn(tx, storeId)))
+  const short = can(seat, "sales.handle") ? await withoutStockIn(tx, storeId) : []
   if (can(seat, "deliveries")) {
     // Lo que quedó en un feriado se pasa a otro día: es su única línea (no se empaca ese día).
     const holidays = await onHolidays(tx, storeId, today)
@@ -604,7 +618,13 @@ export async function toDoIn(
         (item) => !("orderId" in item && (again.has(item.orderId) || moved.has(item.orderId))),
       ),
     )
-    items.push(...preparing)
+    // Lo que no hay no se empaca ni se le busca repartidor: su línea es la del stock.
+    const lacking = new Set(short.map((o) => o.orderId))
+    items.push(
+      ...preparing.filter(
+        (item) => !((item.kind === "pack" || item.kind === "courier") && lacking.has(item.orderId)),
+      ),
+    )
   }
   if (can(seat, "cash") && only === null)
     for (const group of await cashToReceiveIn(tx, storeId))
@@ -621,8 +641,10 @@ export async function toDoIn(
     const similar = only === null ? await similarIn(tx, storeId) : { first: null, count: 0 }
     if (similar.first)
       items.push({ kind: "same", when: "today", ...similar.first, more: similar.count - 1 })
-    for (const o of await paidWithoutStockIn(tx, storeId))
-      items.push({ kind: "stock", when: "today", ...o })
+    for (const o of short) items.push({ kind: "stock", when: "today", ...o })
+    // Sin pagar todavía: urge más, porque puede pagar algo que no hay.
+    for (const o of await untoldSoldOutIn(tx, storeId))
+      items.push({ kind: "stock", when: "now", unpaid: true, ...o })
     for (const line of await questionLinesIn(tx, storeId, can(seat, "settings")))
       items.push({ kind: "question", when: "today", ...line })
   }
@@ -658,6 +680,13 @@ export async function orderToDoIn(
   if (can(role, "deliveries")) {
     const [holiday] = await onHolidays(tx, storeId, today, orderId)
     if (holiday) return holiday
+  }
+  // Antes que empacar: lo que no hay no se empaca.
+  if (stockShort && can(role, "sales.handle")) {
+    const short = (await withoutStockIn(tx, storeId)).find((o) => o.orderId === orderId)
+    if (short) return { kind: "stock", when: "today", ...short }
+  }
+  if (can(role, "deliveries")) {
     const [prepare] = await preparingToDo(tx, storeId, today, orderId)
     if (prepare) return prepare
     const [missed] = await missedOrders(tx, storeId, orderId)
@@ -666,10 +695,8 @@ export async function orderToDoIn(
   if (can(role, "sales.handle")) {
     const [invoice] = await invoicesDueIn(tx, storeId, orderId)
     if (invoice) return invoice
-  }
-  if (stockShort && can(role, "sales.handle")) {
-    const short = (await paidWithoutStockIn(tx, storeId)).find((o) => o.orderId === orderId)
-    if (short) return { kind: "stock", when: "today", ...short }
+    const untold = (await untoldSoldOutIn(tx, storeId)).find((o) => o.orderId === orderId)
+    if (untold) return { kind: "stock", when: "now", unpaid: true, ...untold }
   }
   // Su cambio o su devolución (en el entregado o en el pedido del cambio), y después su reclamo.
   const [kase] = openCase ? await returnToDoIn(tx, storeId, role, new Date(), orderId) : []

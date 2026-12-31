@@ -49,7 +49,7 @@ export interface StoreProfile {
     facebook: string | null
   }
   orderPrefix: string | null
-  /** Las horas que separa un pedido por pagar. */
+  /** Las horas para pagar un pedido. */
   holdHours: number
   suggestedPrefix: string | null
   nextNumber: number

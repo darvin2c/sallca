@@ -202,9 +202,11 @@ const statusTitle =
       ? "Pago confirmado"
       : summary?.state === "to_confirm"
         ? "Pago en revisión"
-        : expired && summary?.state === "to_pay"
-          ? "El separado venció"
-          : `Tu ${word}`
+        : summary?.soldOut?.length
+          ? "Ya se vendió"
+          : expired && summary?.state === "to_pay"
+            ? "Venció el plazo para pagar"
+            : `Tu ${word}`
 
 const sofiStore = summary
   ? {

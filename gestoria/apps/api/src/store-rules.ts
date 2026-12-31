@@ -150,9 +150,9 @@ export function orderCode(prefix: string | null, number: number): string {
   return `${prefix ? `${prefix}-` : ""}${String(number).padStart(4, "0")}`
 }
 
-/* ------------------------------------------------------------------- las horas de separado */
+/* ------------------------------------------------------------------- las horas para pagar */
 
-/** Cuántas horas separa un pedido por pagar si la tienda no elige otra cosa (la base pone igual). */
+/** Cuántas horas hay para pagar un pedido si la tienda no elige otra cosa (la base pone igual). */
 export const DEFAULT_HOLD_HOURS = 24
 /** Los topes de lo que se elige, los mismos del CHECK de `store.hold_hours`. */
 export const MIN_HOLD_HOURS = 1

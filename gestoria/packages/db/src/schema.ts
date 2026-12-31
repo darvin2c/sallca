@@ -224,7 +224,7 @@ export const store = pgTable(
     /** Las letras del número de pedido («CR»), de 2 a 4. Nulas: el número va solo. */
     orderPrefix: text("order_prefix"),
     /**
-     * Cuántas horas separa un pedido por pagar lo que lleva, de 1 a 72. Vale para los que se anotan
+     * Cuántas horas hay para pagar un pedido, de 1 a 72; al pasar, se anula solo. Vale para los que se anotan
      * desde que se cambia: cada pedido guarda su hora (`sale_order.held_until`).
      */
     holdHours: smallint("hold_hours").notNull().default(24),
@@ -1859,6 +1859,10 @@ export const stockMovement = pgTable(
     }).onDelete("cascade"),
     index("stock_movement_variant_idx").on(table.variantId, table.createdAt),
     // Un pedido descuenta una sola vez y se devuelve una sola vez: repetirlo no duplica.
+    // Lo de un pedido en el kardex, en todas sus referencias («Pedido 0012», «Pedido 0012 · 2»).
+    index("stock_movement_order_idx")
+      .on(table.storeId, sql`split_part(${table.reference}, ' · ', 1)`)
+      .where(sql`${table.reference} is not null`),
     uniqueIndex("stock_movement_reference_uidx")
       .on(table.storeId, table.variantId, table.reference, table.kind)
       .where(sql`reference is not null`),
@@ -2656,11 +2660,10 @@ export const saleOrder = pgTable(
      */
     advanceCents: integer("advance_cents").notNull().default(0),
     /**
-     * Hasta cuándo está separado lo que lleva (lienzo de Pedidos, tablero 5): las horas de su tienda
-     * (`store.hold_hours`) desde que se anota, o lo que vale el precio negociado si vence antes.
-     * Mientras esté por pagar (o espere que una persona confirme su captura), no se le vende a otra
-     * clienta, sin moverlo en el kardex. Al vencer sin pago, gestorIA lo anula sola. Nulo: no
-     * separa (al recibir, de prueba y los de antes).
+     * Hasta cuándo se puede pagar (lienzo de Pedidos, tablero 5): las horas de su tienda
+     * (`store.hold_hours`) desde que se anota, o lo que vale el precio negociado si vence antes. No
+     * separa nada: sin pagar, otra clienta puede comprarlo (ADR 0265). Al vencer sin pago, gestorIA
+     * lo anula sola. Nulo: sin plazo (al recibir, de prueba y los de antes).
      */
     heldUntil: timestamp("held_until", { withTimezone: true }),
     /** La publicación de Meta por la que llegó la clienta, si entró por su link. */
@@ -2789,7 +2792,7 @@ export const saleOrder = pgTable(
     }),
     index("sale_order_conversation_idx").on(table.conversationId),
     index("sale_order_state_idx").on(table.storeId, table.state, table.createdAt),
-    // Lo que la vuelta de gestorIA mira cada pocos minutos: lo separado que vence.
+    // Lo que la vuelta de gestorIA mira cada pocos minutos: el plazo para pagar que vence.
     index("sale_order_held_idx")
       .on(table.heldUntil)
       .where(sql`state in ('to_pay', 'to_confirm') and held_until is not null`),
@@ -4031,6 +4034,9 @@ export const FOLLOW_UPS = [
   "new",
   "clearance",
   "rebook",
+  // Lo que tiene en su carrito o en su pedido por pagar: queda una, o se acabó (`stock-watch.ts`).
+  "last_unit",
+  "sold_out",
 ] as const
 export type FollowUp = (typeof FOLLOW_UPS)[number]
 

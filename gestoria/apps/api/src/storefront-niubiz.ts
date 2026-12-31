@@ -16,6 +16,7 @@ import {
   NIUBIZ_TRANSACTION_TOKEN,
   niubizAmount,
 } from "./payment-niubiz.js"
+import { mustBeAvailable } from "./stock-holds.js"
 import { findOrder } from "./storefront-payment.js"
 import { StoreError } from "./stores.js"
 
@@ -175,6 +176,7 @@ export async function payPublicNiubiz(
       balance.confirmedCents
     )
       throw new StoreError(409, "ORDER_CHANGED", "El pedido cambió. Vuelve a mirar su estado.")
+    await mustBeAvailable(tx, order)
     const gateway = await linkStateIn(tx, order.storeId, now, "niubiz")
     if (!gateway?.usable || gateway.mode !== "live")
       throw new StoreError(409, "LINK_NOT_CONNECTED", "El pago en línea no está disponible ahora.")

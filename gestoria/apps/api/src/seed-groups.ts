@@ -200,7 +200,10 @@ async function seedHistory(tx: Db, storeId: string) {
         lines: [{ variantId, quantity: 1, unitCents: unitCents ?? null }],
       }),
       // Con su precio de ese día: una promoción de hoy no cuenta para lo que se compró antes.
-      { conversationId: options.conversationId ?? null, now: new Date(Date.now() - days * 86_400_000) },
+      {
+        conversationId: options.conversationId ?? null,
+        now: new Date(Date.now() - days * 86_400_000),
+      },
     )
     await settle(order.id, order.totalCents)
     await moveBack(order.id, days)
@@ -453,8 +456,7 @@ async function seedHistory(tx: Db, storeId: string) {
     ["sofi", "¡Hola! El 43 está agotado; te aviso apenas vuelva. En 41 sí hay."],
     ["customer", "Ya, anótame el 41 entonces"],
   ])
-  // El único 41 lo separa el pedido por pagar de Jorge Quispe (`seed-orders.ts`): lo de Jimena
-  // se anotó hace tres días, cuando ese par todavía estaba libre. Su reposición, justo antes.
+  // Su par entra justo antes: el único 41 es del pedido de Jorge Quispe (`seed-orders.ts`).
   await restock(await variant("Botín de cuero marrón", ["41"]), 3)
   const unpaid = await createOrderIn(
     tx,

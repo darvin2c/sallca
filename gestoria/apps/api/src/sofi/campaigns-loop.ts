@@ -25,6 +25,7 @@ import { profilesIn } from "../customer-groups.js"
 import { lastConsentIn, measureCatalogIn, type ProfileChannel } from "../customer-profile.js"
 import { variantPrices } from "../orders.js"
 import { autoUnitCents, floorUnitCents } from "../pricing.js"
+import { missingIn } from "../stock-holds.js"
 import { addDays, dayIn, startOfDay, storeClockIn } from "../time.js"
 import {
   briefKey,
@@ -299,8 +300,11 @@ async function cartsByRoot(tx: Db, storeId: string, now: Date) {
       and o.created_at > ${new Date(now.getTime() - DAY_MS).toISOString()}
       and (o.price_expires_at is null or o.price_expires_at > ${now.toISOString()})
     order by coalesce(c.merged_into, c.id), o.created_at desc`)
+  // Si lo suyo ya se vendió no se le invita a pagarlo: de eso le avisa `stock-watch.ts`.
+  const payable: (typeof rows)[number][] = []
+  for (const row of rows) if ((await missingIn(tx, row.id)).length === 0) payable.push(row)
   return new Map(
-    [...rows].map((r) => [
+    payable.map((r) => [
       r.root,
       {
         orderId: r.id,

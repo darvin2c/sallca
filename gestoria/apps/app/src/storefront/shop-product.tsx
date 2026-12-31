@@ -67,7 +67,7 @@ export interface ProductPageProps {
     /** El total todavía no lleva el envío. */
     deliveryPending?: boolean
   }
-  /** Lo acordado o separado que vence, con su reloj. */
+  /** Lo acordado o por pagar que vence, con su reloj. */
   deal?: { label: string; expiresAt: string } | null
   /** El pedido ya pagado: la barra lo sigue. */
   order?: { number: string } | null

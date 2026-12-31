@@ -1356,6 +1356,9 @@
   color: var(--okink);
   font-size: 15px;
 }
+.sh-order-top > b.warn {
+  color: var(--low);
+}
 .sh-person {
   display: flex;
   align-items: baseline;

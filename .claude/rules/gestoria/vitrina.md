@@ -30,9 +30,11 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - El pedido en curso, la persona y su entrega son los mismos en los dos lados: el carrito de su
   conversación. Lo que pone Sofi se ve en la tienda; lo que elige o escribe en la tienda lo lee Sofi.
   Un dato que falta (nombre, número, dirección) se pide una vez, donde ella esté.
-- El mensaje de Sofi que habla de un solo producto, o que acaba de poner algo en el pedido, sale con
-  el botón «Ver en la tienda» o «Ver lo que llevas». Lo decide el servidor (`storeLinkOf`), no el
-  modelo; el enlace se emite al enviar y nunca queda en el mensaje guardado.
+- El botón a la tienda sale solo cuando da el siguiente paso, y lo dice: «Ver catálogo» si lo pide,
+  «Ver en la tienda» la primera vez que Sofi habla de un producto, «Ver lo que llevas» al poner algo en
+  el pedido y «Completar mi pedido» cuando pregunta cómo pagar. Al responder una duda no va ninguno
+  (`productLinkOf`). Lo decide el servidor, no el modelo; el enlace se emite al enviar y nunca queda en
+  el mensaje guardado.
 - Es el enlace personal de arriba, sin pedido: vale 24 horas y una vez, y al usarlo vencen los demás
   de la tienda de esa conversación. Se canjea con el primer toque en la página. Su sesión abre solo el
   carrito de esa conversación (`CHAT_CART`) y lo hablado en la web, nunca lo de WhatsApp (`full`). Al

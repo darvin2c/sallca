@@ -272,6 +272,10 @@ export function noteOf(
   return `${TAG} La clienta mandó una foto que no se pudo mirar. Pregúntale qué producto busca o qué quiere con la foto.`
 }
 
+/** Si la foto de esa nota puede ser de un pago: la que lo parece y la que no se pudo mirar. */
+export const maybeReceipt = (note: string | undefined) =>
+  note !== undefined && /captura de un pago|no se pudo mirar/.test(note)
+
 /** Las notas de las fotos de estos mensajes, por mensaje (con el rol de la aplicación o del agente). */
 export async function photoNotesIn(tx: Db, storeId: string, messageIds: string[]) {
   if (messageIds.length === 0) return new Map<string, string>()

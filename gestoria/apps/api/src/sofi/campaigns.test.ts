@@ -324,7 +324,7 @@ describe("cuándo entra cada campaña", () => {
     const [r] = to(plan([with_(3)]), "pairs_with")
     expect(r).toMatchObject({ ref: "o-zap", offer: { productId: "p-limpiador", priceCents: 1900 } })
     expect(r!.text).toBe(
-      "Hola, Ana. ¿Te llegó bien tu zapatilla urbana? Va muy bien con limpiador de zapatillas (S/ 19). ¿Te lo separo?",
+      "Hola, Ana. ¿Te llegó bien tu zapatilla urbana? Va muy bien con limpiador de zapatillas (S/ 19). ¿Lo quieres?",
     )
   })
 

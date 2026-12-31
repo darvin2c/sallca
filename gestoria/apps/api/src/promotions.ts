@@ -340,7 +340,7 @@ export async function createPromotion(
 
 /**
  * Cambiar una promoción: su nombre y su precio valen para los pedidos nuevos (los hechos conservan
- * el suyo hasta que vence lo separado); alargarla o acortarla; en una que ya empezó no se cambia su
+ * el suyo hasta que vence su plazo para pagar); alargarla o acortarla; en una que ya empezó no se cambia su
  * inicio; en una terminada no se cambia nada. Los productos que se suman cumplen la regla de una
  * sola promoción por vez.
  */

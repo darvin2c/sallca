@@ -2,6 +2,7 @@
 paths:
   - "gestoria/apps/api/src/sofi/**"
   - "gestoria/apps/api/src/agent.ts"
+  - "gestoria/apps/api/src/stock-watch.ts"
   - "gestoria/apps/api/src/proposals*.ts"
   - "gestoria/apps/app/src/sofi.tsx"
   - "gestoria/apps/app/src/lib/sofi.ts"
@@ -33,7 +34,46 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
 - Lo que escribe el cliente va siempre como mensaje del cliente, nunca en el mensaje de sistema.
   Nada sale sin `checkReply` (`review.ts`): importes, porcentajes y pagos. Si no pasa dos veces,
   sale el aviso fijo y la conversación pasa a una persona.
-- Arma un pedido solo con una cotización que el cliente ya vio. Nunca confirma un pago.
+- Toda conversación de venta sigue el mismo orden, en cualquier rubro y canal:
+  1. Saluda una vez y responde primero lo último que ella preguntó.
+  2. Muestra: el catálogo entero si lo pide, o lo que calza con lo que busca. Nunca lo que dijo que no
+     quiere, ni otra vez lo que ya vio.
+  3. Lo que falta elegir se pregunta de a una cosa, solo con lo que hay, y no se da por elegido
+     (`notChosenIn`: el carrito y el pedido no reciben una opción que ella no dijo ni aceptó).
+  4. Lo que elige va a su pedido, y puede seguir mirando.
+  5. La entrega: a dónde, cuánto cuesta y qué día llega.
+  6. Primero se paga (abajo). El pedido armado dice su total y cómo se paga; no se separa.
+  7. Una duda (garantía, cambios, envíos, un descuento) se responde en cualquier momento con lo de la
+     tienda, y se vuelve al paso en que iba.
+  8. Siempre hay respuesta: si gasta sus pasos buscando, escribe con lo que tiene (`SOFI_MAX_STEPS`); si no
+     le toca decidirlo, lo deja a una persona y se lo dice.
+  Una corrección de Sofi sirve para todas las tiendas: ni sus reglas ni sus patrones nombran un producto,
+  un material o una opción de un solo rubro como si fuera el único.
+- Arma un pedido solo con una cotización que el cliente ya vio y, si es reparto, con su dirección exacta (el
+  distrito no basta, `hasStreetIn`). Lo anota antes de decir a dónde pagar. Nunca confirma un pago.
+- Primero se paga, siempre: el pago al recibir es solo a pedido de la clienta (`payFirst` de `load`,
+  `asksOnDelivery`). Mientras no lo pida y la tienda cobre de otra forma, Sofi no lo lee en sus datos,
+  no lo cotiza ni lo arma, y un mensaje que lo ofrece no sale (`offersOnDelivery`). Decir que no tiene
+  un medio no es pedirlo: Sofi le pregunta con qué quiere pagar, sin repetirle los mismos ni decir que no
+  hay más (`cannotPayWith`, `saysNoOtherWay`). Si lo pide con el pedido ya armado, lo cambia Sofi, una
+  sola vez y salvo que lo esté pagando en ese momento (`payingNowIn`). En servicios no aplica.
+- Una venta es un solo pedido: uno al recibir ya va a salir y Sofi no lo anula ni anota otro con lo mismo
+  (`goingWithIn`); el vuelto se pregunta antes de anotarlo. Cambiar entre medios que se pagan antes no
+  rehace el pedido ni le cambia el número.
+- Un pago se anota cuando ella dice que ya pagó o manda la prueba (`saysPaid`), no cuando dice con qué va a
+  pagar: anotarlo aparta el producto. Un aviso se anota solo si lo pide o contesta que sí
+  (`agreesToNotice`), y un «no» solo si Sofi le habló de los avisos: «ahora no tengo plata» no se los quita.
+  La baja se anota solo si su mensaje puede ser una (`asksToStop`): «los datos para pagar» no lo es.
+- «Completar mi pedido» abre el carrito de la web, que cobra el precio de siempre: con una rebaja en pie, o
+  si ella prefiere el chat (`staysInChat`), el pedido se toma en el chat y Sofi no nombra ese botón.
+- Sofi nunca dice que separa, guarda o reserva un producto (`HOLDS` de `review.ts`, ADR 0265); si se lo
+  piden, lo primero que dice es que no (`asksToHold`).
+- Las opciones para tocar responden a lo que pregunta el mensaje; si pide otra cosa, no salen (`asksForOther`).
+- `answer` lee la conversación en su orden: solo lo que quedó al final sin respuesta está por responder.
+  Si ella siguió escribiendo mientras Sofi pensaba y el turno no dejó nada hecho (`LEAVES_NOTHING`), esa
+  respuesta no sale y se contesta todo junto.
+- Encender a Sofi le devuelve los chats que esperaban por estar apagada, nunca los que tomó una persona;
+  al volver a ella, contesta lo pendiente de las últimas 24 horas (`answerWaiting`).
 - A Sofi se la configura eligiendo (ADR 0234): cada opción de `store_agent` (tono, trato, emojis,
   lo que ofrece, cuándo pasa el chat, el horario) tiene su frase fija en `sofi/options.ts`; nada
   que escriba la tienda va como instrucción. Lo que puede ofrecer lo frenan también cotizar y
@@ -42,7 +82,8 @@ Reglas de `gestoria/AGENTS.md` para este tema. Las rutas que no empiezan en una 
   agrega solo. «Por qué» en la prueba sale solo de lo anotado en su respuesta (`whyOf`).
 - Lo que no es de Sofi no se cambia en Sofi: los mensajes
   de después de la venta son «Qué le encarga a Sofi» en Argos › Reglas (`PATCH …/sofi/tasks`,
-  `saveSofiTasks`, `settings`). Agradecer y avisar lo que volvió son ajustes; recordar el pago e
+  `saveSofiTasks`, `settings`). Agradecer y avisar lo que vuelve, queda uno o se
+  acaba (`stock-watch.ts`) son ajustes; recordar el pago e
   invitar a volver SON campañas («Carrito sin pagar»; «Recuperar en riesgo» y «Despertar a las
   dormidas») y su línea es el modo de la campaña: apagar pausa, encender pasa a «sale solo» solo lo
   pausado (lo que pide permiso lo sigue pidiendo).

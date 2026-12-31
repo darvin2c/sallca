@@ -38,6 +38,7 @@ import {
   samePayment,
   setQuantity,
   together,
+  UNPAID_WORDS,
 } from "../../lib/cart"
 import {
   type AddDetail,
@@ -610,8 +611,10 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
 
   // Emitir estado enriquecido (`cartLive`) para portada, producto y panel de Sofi.
   const count = countOf(data)
-  // El carrito no separa (lo separa el pedido, con su `held_until`): la hora sale solo del pedido.
-  const heldUntil = data?.order?.heldUntil ?? null
+  // El plazo para pagar es del pedido (`held_until`), nunca del carrito.
+  // Si ya se vendió no corre ningún plazo: ese pedido no se puede pagar.
+  const unsold = data?.order?.soldOut?.length ? null : data?.order
+  const heldUntil = unsold?.heldUntil ?? null
 
   // Lo que lleva, con su foto y su talla en palabras: para la portada, la ficha, Sofi y WhatsApp.
   const liveLines = useMemo<CartLiveDetail["lines"]>(
@@ -685,7 +688,8 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       currency: data?.currency ?? store.currency,
       cartOpen: open,
       heldUntil,
-      heldUntilText: data?.order?.heldUntilText ?? null,
+      heldUntilText: unsold?.heldUntilText ?? null,
+      soldOut: Boolean(data?.order?.soldOut?.length),
       customerName:
         data?.order?.customerName || data?.delivery?.customerName?.split(/\s+/)[0] || null,
       orderCode: data?.order?.code ?? null,
@@ -700,7 +704,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
     window.addEventListener(EVENTS.ready, onReady)
     tell()
     return () => window.removeEventListener(EVENTS.ready, onReady)
-  }, [cart.loaded, count, heldUntil, data, amounts, link, liveLines, open, store.currency])
+  }, [cart.loaded, count, heldUntil, unsold, data, amounts, link, liveLines, open, store.currency])
 
   const adding = useRef(false)
   // Escuchar eventos `add`, `cart` y `whatsapp`.
@@ -1068,6 +1072,17 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
   }
 
   const expired = Boolean(pending?.heldUntil && Date.parse(pending.heldUntil) <= Date.now())
+  const soldOut = pending?.soldOut?.length ? pending.soldOut.join(" y ") : null
+  const abandonOrder = async (orderId: string) => {
+    if (!(await cart.abandon(orderId))) return
+    setCancelOpen(false)
+    setNotice(
+      soldOut
+        ? "Pedido anulado. Cambia o quita lo que ya se vendió y pide lo demás."
+        : "Pedido anulado. Puedes cambiar los productos o la entrega y volver a pedir.",
+    )
+    window.scrollTo(0, 0)
+  }
   const pickup = method?.type === "OnSitePickup"
   const parcel = method?.type === "ParcelService"
   /** Cambia algo de una entrega que ya estaba guardada. */
@@ -1201,7 +1216,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
         <small>
           {[pending.customerName, publicZone(pending.deliveryZone)].filter(Boolean).join(" · ")}
         </small>
-        {pendingWhen ? <small className="ok">{pendingWhen}</small> : null}
+        {pendingWhen && !soldOut ? <small className="ok">{pendingWhen}</small> : null}
       </div>
       <div className="sh-end">
         <b>{fee ?? "—"}</b>
@@ -1334,7 +1349,11 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
       <div className="sh-receipt">
         <div className="sh-order-top">
           <h2>{pending ? `Pedido ${pending.code}` : "Tu pedido"}</h2>
-          {pending ? <b>{expired ? "El separado venció" : "Por pagar"}</b> : null}
+          {pending ? (
+            <b className={soldOut || expired ? "warn" : undefined}>
+              {soldOut ? "Ya se vendió" : expired ? "Plazo vencido" : "Por pagar"}
+            </b>
+          ) : null}
         </div>
         {person ? (
           <p className="sh-person">
@@ -1896,22 +1915,43 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
             }
           : pending
             ? {
-                turn: expired ? "El separado venció" : "Tu pedido está por pagar",
+                turn: soldOut
+                  ? "Ya se vendió"
+                  : expired
+                    ? "Venció el plazo para pagar"
+                    : "Tu pedido está por pagar",
                 lead: receipt,
                 receiptFirst: true,
                 pick: (
                   <div className="sh-form">
-                    {pending.heldUntilText && !expired ? (
-                      <p>Te lo separamos hasta {pending.heldUntilText}</p>
+                    {soldOut ? (
+                      <>
+                        <p>Ya no alcanza el stock: {soldOut}. No pagues este pedido.</p>
+                        {pending.canAbandon ? (
+                          <button
+                            type="button"
+                            className="sh-main"
+                            disabled={busy}
+                            onClick={() => void abandonOrder(pending.id)}
+                          >
+                            {busy ? "Un momento…" : "Anular y elegir otra opción"}
+                          </button>
+                        ) : null}
+                      </>
+                    ) : pending.heldUntilText && !expired ? (
+                      <>
+                        <p>Puedes pagarlo hasta {pending.heldUntilText}</p>
+                        <p className="sh-plain">{UNPAID_WORDS}</p>
+                      </>
                     ) : null}
                     {pendingPath ? (
                       <button
                         type="button"
-                        className="sh-main"
+                        className={soldOut && pending.canAbandon ? "sh-link" : "sh-main"}
                         disabled={busy}
                         onClick={() => void choosePayment()}
                       >
-                        {busy ? "Un momento…" : "Ver pedido"}
+                        {busy && !soldOut ? "Un momento…" : "Ver pedido"}
                       </button>
                     ) : (
                       <>
@@ -1919,7 +1959,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                         {askSofi}
                       </>
                     )}
-                    {pending.canAbandon ? (
+                    {pending.canAbandon && !soldOut ? (
                       <button
                         type="button"
                         className="sh-link"
@@ -2012,10 +2052,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
               title={`¿Anular el pedido ${pending.code}?`}
               onClose={() => setCancelOpen(false)}
             >
-              <p>
-                Los productos siguen aquí por si quieres pedirlos, pero ya no estarán separados para
-                ti.
-              </p>
+              <p>Los productos siguen aquí por si quieres pedirlos otra vez.</p>
               {cart.problem ? (
                 <p className="mal" role="alert">
                   {cart.problem.message}
@@ -2033,15 +2070,7 @@ export function CartCheckout({ store }: { store: Showcase["store"] }) {
                 type="button"
                 className="sh-link"
                 disabled={busy}
-                onClick={async () => {
-                  if (await cart.abandon(pending.id)) {
-                    setCancelOpen(false)
-                    setNotice(
-                      "Pedido anulado. Puedes cambiar los productos o la entrega y volver a pedir.",
-                    )
-                    window.scrollTo(0, 0)
-                  }
-                }}
+                onClick={() => void abandonOrder(pending.id)}
               >
                 Anular pedido
               </button>

@@ -17,6 +17,7 @@ import {
   type Db,
   orderCharge,
   orderEvent,
+  productVariant,
   saleOrder,
   store,
   storeMember,
@@ -660,7 +661,12 @@ describe("anotar al recibir fuera de la regla", () => {
       await runTool(
         sofi({ shownQuotes: new Set(run.trace.quotes.keys()) }),
         "build_order",
-        JSON.stringify({ ...quoteArgs(), name: "Rocío Vega", pays_with: 200 }),
+        JSON.stringify({
+          ...quoteArgs(),
+          name: "Rocío Vega",
+          address: "Av. Arequipa 2450",
+          pays_with: 200,
+        }),
       ),
     )
     expect(made).toMatchObject({ ok: true })
@@ -854,6 +860,22 @@ describe("pagar antes", () => {
     expect((await call("lucia", "POST", `${base}/orders/${made.id}/delivered`, {})).status).toBe(
       200,
     )
+  })
+
+  it("si ya no hay lo que iba a recibir, no le pide pagar ni le crea un link", async () => {
+    const made = await create({ customerName: "Nora Sin Stock" })
+    const [size] = await db.ownerDb
+      .select({ stock: productVariant.stock })
+      .from(productVariant)
+      .where(eq(productVariant.id, ids.t38))
+    const stock = (n: number) =>
+      db.ownerDb.update(productVariant).set({ stock: n }).where(eq(productVariant.id, ids.t38))
+    await stock(0)
+    const before = provider.created.length
+    await remindPayBeforeIn(db.ownerDb, linkDeps, storeId, ZONE, at8)
+    await stock(size!.stock)
+    expect(provider.created.slice(before).some((o) => o.id === made.id)).toBe(false)
+    expect(aviso(await detail(made.id), "before_delivery")).toHaveLength(0)
   })
 
   it("si la API se cortó con el proveedor, pasado un rato el aviso sale sin link, sin pedir otro", async () => {

@@ -399,7 +399,7 @@ function Summary({
             label={profile.sells === "services" ? "Tu próxima venta" : "Tu próximo pedido"}
             value={orderCode(profile.orderPrefix, profile.nextNumber)}
           />
-          <Fact label="Horas de separado" value={hoursLabel(profile.holdHours)}>
+          <Fact label="Horas para pagar" value={hoursLabel(profile.holdHours)}>
             {profile.sells === "services"
               ? "Si debe pagar antes y no paga en ese tiempo, la cita se cancela sola."
               : "Si no paga en ese tiempo, el pedido se anula solo."}
@@ -1079,14 +1079,14 @@ function SectionDrawer({
               <form.AppField name="holdHours" validators={check("holdHours")}>
                 {(field) => (
                   <field.TextField
-                    label="Horas de separado"
+                    label="Horas para pagar"
                     id={`${id}-holdHours`}
                     inputMode="numeric"
-                    maxLength={2}
+                    maxLength={3}
                     description={
                       profile.sells === "services"
                         ? `De ${MIN_HOLD_HOURS} a ${MAX_HOLD_HOURS}. Es lo que una cita que se paga antes le guarda la hora a tu clienta; si no paga, se cancela sola. Vale para las citas nuevas.`
-                        : `De ${MIN_HOLD_HOURS} a ${MAX_HOLD_HOURS}. Es lo que un pedido por pagar le guarda a tu clienta lo que lleva; si no paga, se anula solo. Vale para los pedidos nuevos.`
+                        : `De ${MIN_HOLD_HOURS} a ${MAX_HOLD_HOURS}. Es el tiempo que tiene tu clienta para pagar; si no paga, el pedido se anula solo. No le guarda el producto: se lo lleva quien paga primero. Vale para los pedidos nuevos.`
                     }
                   />
                 )}

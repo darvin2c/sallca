@@ -1,14 +1,18 @@
 /**
  * El carrito público de la vitrina, contra una base real y por la API HTTP: se lee solo con su clave
- * y su tienda, pedir separa stock y no se duplica, cambiar de talla no deja un carrito imposible,
+ * y su tienda, pedir no separa stock ni se duplica, cambiar de talla no deja un carrito imposible,
  * «Ya no lo quiero» respeta un pago recién abierto, el tope de pedidos abiertos y las reglas de la
  * base (0130): Sofi solo ve los carritos atados a su conversación.
  */
 import { randomBytes, randomUUID } from "node:crypto"
 import {
   conversation,
+  orderEvent,
+  orderPayment,
   paymentAttempt,
+  productVariant,
   saleOrder,
+  saleOrderLine,
   store,
   storeAgent,
   storefrontCart,
@@ -27,8 +31,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { SOFI_ACTOR, STOREFRONT_ACTOR, withAgent } from "./agent.js"
 import { createApp } from "./app.js"
 import { memoryBuckets } from "./files.js"
+import { createOrderIn, orderInput } from "./orders.js"
 import { defaultLinkAdapters } from "./payment-link.js"
-import { availableOf, heldIn } from "./stock-holds.js"
+import { availableOf, heldIn, mustBeAvailable, soldOutIn } from "./stock-holds.js"
 import { createConversationCartIn, OPEN_WEB_ORDERS } from "./storefront-cart.js"
 
 const ACCOUNT = "https://api.gestoria.test"
@@ -96,12 +101,12 @@ async function product(name: string, sizes: Record<string, number>, color?: stri
   return ids
 }
 
-/** Lo que se puede vender de una variante ahora: su stock menos lo separado. */
+/** Lo que se puede vender de una variante ahora: su stock menos lo ya pagado. */
 async function available(variantId: string) {
   const detail = (await db.ownerDb.query.productVariant.findFirst({
     where: (v, { eq: is }) => is(v.id, variantId),
   }))!
-  const held = await heldIn(db.ownerDb, storeId, new Date(), { variantIds: [variantId] })
+  const held = await heldIn(db.ownerDb, storeId, { variantIds: [variantId] })
   return availableOf(detail.stock, held.get(variantId) ?? 0)
 }
 
@@ -221,7 +226,7 @@ describe("aislamiento del carrito", () => {
 })
 
 describe("pedir", () => {
-  it("crea un pedido por pagar que separa stock, y repetir la misma versión no crea otro", async () => {
+  it("crea un pedido por pagar que no separa stock, y repetir la misma versión no crea otro", async () => {
     const sizes = await product("Zapatilla pedir", { "38": 5 })
     const variantId = sizes["38"]!
     const cart = await newCart()
@@ -231,8 +236,8 @@ describe("pedir", () => {
     expect(json.created).toBe(true)
     expect(json.cart.state).toBe("ordered")
     expect(json.cart.order).toMatchObject({ state: "to_pay", totalCents: 12900 * 2 + 1000 })
-    // Separado, no vendido: el stock sigue en 5 pero solo se pueden vender 3.
-    expect(await available(variantId)).toBe(3)
+    // Nada se separa sin pagar: se pueden vender los 5.
+    expect(await available(variantId)).toBe(5)
     const [row] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, orderId))
     expect(row).toMatchObject({ state: "to_pay", createdBy: STOREFRONT_ACTOR })
     expect(row!.heldUntil!.getTime()).toBeGreaterThan(Date.now())
@@ -261,12 +266,12 @@ describe("pedir", () => {
       .from(storefrontCartOrder)
       .where(eq(storefrontCartOrder.cartId, cart.id))
     expect(links).toHaveLength(1)
-    expect(await available(variantId)).toBe(3)
+    expect(await available(variantId)).toBe(5)
   })
 })
 
-describe("el carrito no separa", () => {
-  it("si otra pide la última, quien la tenía en el carrito se entera antes de pagar y no puede pedirla", async () => {
+describe("nada se separa sin pagar (ADR 0265)", () => {
+  it("si otra paga la última, quien la tenía en el carrito se entera antes de pagar y no puede pedirla", async () => {
     const sizes = await product("Zapatilla última", { "39": 1, "40": 2 })
     const variantId = sizes["39"]!
     const mine = await newCart()
@@ -287,8 +292,13 @@ describe("el carrito no separa", () => {
     )
     expect(set.status, JSON.stringify(set.json)).toBe(200)
 
-    // Otra clienta la pide primero: su pedido sí la separa.
-    await order(await newCart(), [{ variantId, quantity: 1 }])
+    // Otra clienta la pide: sin pagar no la separa. Con su captura enviada, ya es suya.
+    const other = await order(await newCart(), [{ variantId, quantity: 1 }])
+    expect(await available(variantId)).toBe(1)
+    await db.ownerDb
+      .update(saleOrder)
+      .set({ state: "to_confirm" })
+      .where(eq(saleOrder.id, other.orderId))
     expect(await available(variantId)).toBe(0)
 
     const seen = await call("GET", mine.path, undefined, mine.key)
@@ -305,6 +315,75 @@ describe("el carrito no separa", () => {
     )
     expect(placed.status).toBe(409)
     expect(placed.json.error.message).toMatch(/se acaba de agotar/)
+  })
+
+  it("dos piden la última: la que no pagó a tiempo se entera antes de pagar", async () => {
+    const variantId = (await product("Zapatilla de dos", { "39": 1 }))["39"]!
+    const first = await order(await newCart(), [{ variantId, quantity: 1 }])
+    const late = await order(await newCart(), [{ variantId, quantity: 1 }])
+    const token = new URL(late.json.cart.order.url).pathname.split("/").pop()
+    const page = async () => (await call("GET", `/public/stores/calzadosrosa/orders/${token}`)).json
+    expect((await page()).soldOut).toEqual([])
+    await db.ownerDb
+      .update(saleOrder)
+      .set({ state: "to_confirm" })
+      .where(eq(saleOrder.id, first.orderId))
+    expect(await page()).toMatchObject({
+      soldOut: [expect.stringContaining("Zapatilla de dos")],
+      canPayOnline: false,
+    })
+    const [row] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, late.orderId))
+    await expect(mustBeAvailable(db.ownerDb, row!)).rejects.toMatchObject({ code: "SOLD_OUT" })
+    // Si todavía hay, pero menos de lo que pidió, se le dice cuántas.
+    await db.ownerDb
+      .update(productVariant)
+      .set({ stock: 3 })
+      .where(eq(productVariant.id, variantId))
+    await db.ownerDb
+      .update(saleOrderLine)
+      .set({ quantity: 3 })
+      .where(eq(saleOrderLine.orderId, late.orderId))
+    expect((await page()).soldOut).toEqual([expect.stringContaining("(quedan 2)")])
+    // La que ya pagó no se frena: lo suyo es suyo.
+    const [paid] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, first.orderId))
+    expect(await soldOutIn(db.ownerDb, paid!)).toEqual([])
+    // La que pagó tarde y ya no alcanzó lo ve en su página: no se le dice que va en camino.
+    await db.ownerDb
+      .update(saleOrder)
+      .set({ state: "to_ship" })
+      .where(eq(saleOrder.id, late.orderId))
+    expect((await page()).soldOut).toEqual([])
+    await db.ownerDb.insert(orderPayment).values({
+      storeId,
+      orderId: late.orderId,
+      kind: "proof",
+      methodName: "Yape",
+      methodType: "68",
+      amountCents: row!.totalCents,
+      status: "confirmed",
+      createdBy: "u-rosa",
+      reviewedBy: "u-rosa",
+      reviewedAt: new Date(),
+    })
+    // Pagado, pero no se sabe que su pago llegó tarde: no se le promete un cambio ni una devolución.
+    expect(await page()).toMatchObject({ paid: true, soldOut: [] })
+    const event = (action: "payment_confirmed" | "changed", at: number) =>
+      db.ownerDb.insert(orderEvent).values({
+        storeId,
+        orderId: late.orderId,
+        actorUserId: "u-rosa",
+        action,
+        detail: { stockPending: true },
+        createdAt: new Date(Date.now() + at),
+      })
+    await event("payment_confirmed", 0)
+    expect(await page()).toMatchObject({
+      paid: true,
+      soldOut: [expect.stringContaining("Zapatilla de dos")],
+    })
+    // La tienda ya lo cambió por otra que está por entrar: lo resolvió ella.
+    await event("changed", 1000)
+    expect((await page()).soldOut).toEqual([])
   })
 })
 
@@ -391,12 +470,12 @@ describe("cambiar de talla sin stock", () => {
 })
 
 describe("«Ya no lo quiero»", () => {
-  it("con un pago recién abierto no se deja (409); con uno viejo se anula, se libera y las líneas quedan", async () => {
+  it("con un pago recién abierto no se deja (409); con uno viejo se anula y las líneas quedan", async () => {
     const sizes = await product("Zapatilla dejar", { "38": 4 })
     const variantId = sizes["38"]!
     const cart = await newCart()
     const { orderId } = await order(cart, [{ variantId, quantity: 2 }])
-    expect(await available(variantId)).toBe(2)
+    expect(await available(variantId)).toBe(4)
 
     const [attempt] = await db.ownerDb
       .insert(paymentAttempt)
@@ -416,7 +495,6 @@ describe("«Ya no lo quiero»", () => {
     const blocked = await abandon()
     expect(blocked.status).toBe(409)
     expect(blocked.json.error.code).toBe("PAYMENT_PENDING")
-    expect(await available(variantId)).toBe(2)
 
     await db.ownerDb
       .update(paymentAttempt)
@@ -430,6 +508,58 @@ describe("«Ya no lo quiero»", () => {
     expect(freed.json.cart.order).toBeNull()
     expect(freed.json.cart.lines).toMatchObject([{ variantId, quantity: 2 }])
     expect((await cartRow(cart.id)).lines).toEqual([{ variantId, quantity: 2 }])
+  })
+})
+
+describe("dejar uno que anotó Sofi", () => {
+  it("si ya no alcanza se deja desde la web; si todavía hay, se cambia en el chat", async () => {
+    const sizes = await product("Botín de Sofi", { "38": 1 })
+    const variantId = sizes["38"]!
+    const [chat] = await db.ownerDb
+      .insert(conversation)
+      .values({
+        storeId,
+        channel: "whatsapp",
+        externalThreadId: "wa:51900000078",
+        createdBy: "channel:whatsapp",
+      })
+      .returning()
+    const linked = await withAgent(db.appDb, SOFI_ACTOR, storeId, (tx) =>
+      createConversationCartIn(tx, storeId, chat!.id),
+    )
+    const made = await withAgent(db.appDb, SOFI_ACTOR, storeId, (tx) =>
+      createOrderIn(
+        tx,
+        storeId,
+        SOFI_ACTOR,
+        orderInput.parse({
+          channel: "whatsapp",
+          customerName: "Ana",
+          customerPhone: "987654321",
+          address: "Av. Larco 1",
+          deliveryMethodId,
+          paymentMethodId,
+          lines: [{ variantId, quantity: 1 }],
+        }),
+        { conversationId: chat!.id },
+      ),
+    )
+    const abandon = () =>
+      call(
+        "POST",
+        `/public/stores/calzadosrosa/carts/${linked.id}/abandon`,
+        { orderId: made.id },
+        linked.key,
+      )
+    expect((await abandon()).json.error.code).toBe("ORDER_FROM_STORE")
+    await db.ownerDb
+      .update(productVariant)
+      .set({ stock: 0 })
+      .where(eq(productVariant.id, variantId))
+    const left = await abandon()
+    expect(left.status, JSON.stringify(left.json)).toBe(200)
+    const [row] = await db.ownerDb.select().from(saleOrder).where(eq(saleOrder.id, made.id))
+    expect(row!.state).toBe("cancelled")
   })
 })
 
@@ -834,7 +964,8 @@ it("al recibir sin adelanto, el pedido queda por enviar y tiene un solo enlace d
   expect(again.status).toBe(200)
   expect(again.json.created).toBe(false)
   expect(again.json.cart.orders).toEqual([order])
-  expect(await available(variantId)).toBe(2)
+  // Al recibir y sin adelanto no pagó nada: tampoco separa.
+  expect(await available(variantId)).toBe(3)
 })
 
 it("la cotización dice si se puede pagar al recibir y el pedido respeta el adelanto visto", async () => {
@@ -900,5 +1031,5 @@ it("la cotización dice si se puede pagar al recibir y el pedido respeta el adel
   expect(await available(variantId)).toBe(2)
   const ordered = await confirm(1500)
   expect(ordered.json.cart.order).toMatchObject({ advanceCents: 1500, totalCents: 14400 })
-  expect(await available(variantId)).toBe(1)
+  expect(await available(variantId)).toBe(2)
 })

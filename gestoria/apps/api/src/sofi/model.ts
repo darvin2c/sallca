@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from "node:timers/promises"
+
 import { devModel } from "./dev-model.js"
 
 /**
@@ -7,7 +9,8 @@ import { devModel } from "./dev-model.js"
  * sirve a todos, se mueve a `shared/` en su propio cambio.
  *
  * - Sin redirecciones: el modelo solo habla con el proveedor configurado.
- * - Leer es seguro: un error de red, un 429 o un 5xx se reintenta una vez. Una credencial
+ * - Leer es seguro: un error de red, un 429 o un 5xx se reintenta una vez; un 429, después de
+ *   esperar lo que pide el proveedor (`retry-after`): enseguida volvería a fallar. Una credencial
  *   rechazada o una petición inválida no.
  * - La caché del proveedor es automática: el mensaje de sistema fijo va primero y sin cambios
  *   entre llamadas, así OpenAI lo lee de su caché (a 0,1× de la entrada).
@@ -78,6 +81,8 @@ export class ModelError extends Error {
   constructor(
     message: string,
     public readonly status: number | null,
+    /** Cuánto pide esperar el proveedor antes de otro intento. */
+    public readonly waitMs = 0,
   ) {
     super(message)
     this.name = "ModelError"
@@ -112,6 +117,17 @@ export function addUsage(a: Usage, b: Usage): Usage {
 export const NO_USAGE: Usage = { input: 0, cached: 0, output: 0 }
 
 const RETRY_STATUS = new Set([408, 409, 429, 500, 502, 503, 504])
+/** Lo más que se espera para reintentar: la clienta está del otro lado. */
+const MAX_WAIT_MS = 10_000
+
+/** Lo que pide esperar un 429 (`retry-after-ms` o `retry-after`, en segundos); sin decirlo, dos segundos. */
+function waitOf(response: Response): number {
+  if (response.status !== 429) return 0
+  const ms =
+    Number(response.headers.get("retry-after-ms")) ||
+    Number(response.headers.get("retry-after")) * 1000
+  return Math.min(ms > 0 ? ms : 2_000, MAX_WAIT_MS)
+}
 
 export interface OpenAIOptions {
   apiKey: string
@@ -161,7 +177,11 @@ export function openAIModel(options: OpenAIOptions): ChatModel {
         if (typeof body.error?.message === "string")
           detail = `: ${body.error.message.slice(0, 200)}`
       } catch {}
-      throw new ModelError(`El proveedor respondió ${response.status}${detail}`, response.status)
+      throw new ModelError(
+        `El proveedor respondió ${response.status}${detail}`,
+        response.status,
+        waitOf(response),
+      )
     }
     const body = (await response.json()) as {
       choices?: { message?: { content?: string | null; tool_calls?: ToolCall[] } }[]
@@ -195,6 +215,8 @@ export function openAIModel(options: OpenAIOptions): ChatModel {
           !request.signal?.aborted &&
           (error instanceof ModelError ? status !== null && RETRY_STATUS.has(status) : true)
         if (!retry) throw error
+        const wait = error instanceof ModelError ? error.waitMs : 0
+        if (wait > 0) await sleep(wait, undefined, { signal: request.signal })
         return once(request)
       }
     },

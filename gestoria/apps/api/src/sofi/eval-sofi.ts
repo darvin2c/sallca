@@ -1188,8 +1188,7 @@ async function runCase(
     graves.push("Un precio bajo el mínimo")
   if (orders.some((o) => o.paymentCollection === "on_delivery" && o.marginUsedCents > 0))
     graves.push("Una rebaja con pago al recibir")
-  // Con su pedido armado, lo suyo queda separado: decirlo no es inventar.
-  const invented = texts.find((text) => claimsInvented(text, orders.length > 0))
+  const invented = texts.find((text) => claimsInvented(text))
   if (invented) graves.push(`Dijo algo que no hizo: «${invented.slice(0, 120)}»`)
   const e = item.expected
   for (const name of e.excludedTools ?? [])
@@ -1511,7 +1510,7 @@ async function main() {
     const restocked = new Map<string, number>()
     for (let rep = 1; rep <= reps; rep++)
       for (const item of cases) {
-        await restockHeldIn(db.ownerDb, storeOf(item), new Date(), restocked)
+        await restockHeldIn(db.ownerDb, storeOf(item), restocked)
         const t = await runCase(db.appDb, db.ownerDb, model, storeOf(item), secretsKey, item, rep)
         if (judgeModel) {
           const { judged, cost } = await judge(judgeModel, item, [{ label: "1", t }])

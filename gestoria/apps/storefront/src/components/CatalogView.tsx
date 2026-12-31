@@ -229,7 +229,7 @@ export function CatalogView({
               <ResumeOrder
                 label={
                   live?.orderCode
-                    ? `Pedido ${live.orderCode}${live.heldUntilText ? `, separado hasta ${live.heldUntilText}` : ""}`
+                    ? `Pedido ${live.orderCode}${live.soldOut ? ": ya se vendió" : live.heldUntilText ? `, por pagar hasta ${live.heldUntilText}` : ""}`
                     : undefined
                 }
                 count={cart.count}

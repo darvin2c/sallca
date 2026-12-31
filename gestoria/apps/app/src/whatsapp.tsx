@@ -321,12 +321,13 @@ function Connected({
             className="min-h-11"
             render={<a href={BILLING_URL} target="_blank" rel="noreferrer" />}
           >
-            Agregar un medio de pago en Meta
+            Ver mi medio de pago en Meta
           </Button>
         }
       >
-        Meta pide un medio de pago en tu cuenta antes de dejarte enviar mensajes. Responder a tus
-        clientas dentro de las 24 horas es gratis; cobra por cada aviso del pedido que sale después.
+        Responder a tus clientas dentro de las 24 horas es gratis. Los avisos del pedido que salen
+        pasadas esas 24 horas los cobra Meta a la tarjeta de tu cuenta. Si ya la pusiste, no tienes
+        que hacer nada; si no, agrégala en Meta.
       </PageNotice>
       {week ? (
         <div className="flex flex-col gap-1.5 rounded-lg border px-4 py-3">

@@ -10,8 +10,7 @@ import { fractionDigits } from "../money.js"
  * - Nunca dice que un pago está confirmado o recibido si ningún pedido de la conversación tiene
  *   dinero confirmado: una captura queda por confirmar (tablero 8).
  * - Nunca dice que hizo algo que no hizo para vender (tablero 21): «hablé con la tienda», «le
- *   pregunté al dueño», ni que separa el producto si ningún pedido de la conversación lo separa (se
- *   separa al armar el pedido, las horas que eligió la tienda).
+ *   pregunté al dueño», ni que separa el producto: nada se separa sin pagar (ADR 0265).
  *
  * Si algo no pasa, Sofi lo corrige una vez; si vuelve a fallar, no sale y la conversación pasa
  * a una persona (`sofi.ts`).
@@ -115,29 +114,73 @@ const INVENTED = [
   new RegExp(String.raw`\b${PEOPLE}\s+(?:me\s+)?(?:autoriz[oó]|aprob[oó]|acept[oó])`, "iu"),
 ]
 /**
- * Separar el producto: lo hace armar el pedido (`stock-holds.ts`). Antes de armarlo, Sofi no lo
- * promete; con un pedido por pagar en la conversación, sí puede decirlo.
+ * Prometer que guarda el producto: nada se separa sin pagar (ADR 0265). Valen negarlo («no te lo
+ * separo»), decir que es suyo al pagarlo («queda separado cuando pagas») y guardar lo que no es un
+ * producto («ya tengo guardada tu dirección»).
  */
-const HOLDS =
-  /\b(?:te\s+(?:lo|la|los|las)\s+(?:separo|reservo|guardo|aparto)|(?:queda|est[aá]|va)\s+separad[oa]s?\s+para\s+ti)/iu
+const KEEP = "(?:separ|reserv|guard|apart)"
+const END = String.raw`(?!\p{L})`
+const PAPERS = String.raw`(?!\s+(?:(?:un[ao]?|el|la|los|las|tus?)\s+)?(?:direcci|boleta|factura|comprobante|captura|resumen|dato|n[uú]mero|nombre|ubicaci))`
+const HOLDS = new RegExp(
+  String.raw`(?<!\p{L})(?<!(?<!\p{L})(?:no|nunca|jam[aá]s|tampoco|ni)\s+(?:te\s+)?(?:l[oa]s?\s+)?)(?<!(?<!\p{L})(?:nada|ning[uú]n(?:\s+\p{L}+)?|ninguna(?:\s+\p{L}+)?)\s+)(?:` +
+    [
+      String.raw`te\s+l[oa]s?\s+${KEEP}(?:o|amos|[eé]|ar[eé]|aremos)${END}`,
+      String.raw`te\s+${KEEP}(?:o|amos|[eé]|ar[eé]|aremos)${PAPERS}\s+(?:un[ao]?|el|la|los|las|tus?|es[eao]s?|est[eao]s?|dos|tres|cuatro|\d+)${END}`,
+      String.raw`(?:te\s+l[oa]s?\s+)?(?:voy\s+a|vamos\s+a|puedo|podemos)\s+${KEEP}[aá]r(?:te|tel[oa]s?)?${END}(?=\s*(?:$|[.,;:!?)]|un|el|la|los|las|es|hasta|para|por|si|y|con))${PAPERS}`,
+      String.raw`(?:queda|est[aá]|va|sigue|tengo|tenemos|dejo|dej[eé]|dejamos)n?\s+${KEEP}ad(?:it)?[oa]s?${END}(?!\s+de)${PAPERS}`,
+    ].join("|") +
+    String.raw`)(?![^.!?\n]*(?<!\p{L})(?:cuando|al|apenas|si|una\s+vez\s+que|en\s+cuanto)\s+(?:(?:l[oa]s?|me|nos|ya|t[uú])\s+)*pag)`,
+  "iu",
+)
 
 /**
- * Si el texto dice que habló con alguien de la tienda o, sin un pedido que lo separe (`held`), que
- * separa el producto.
+ * Si el texto dice que habló con alguien de la tienda o que separa el producto. En una tienda de
+ * servicios la hora de la cita sí se guarda.
  */
-export function claimsInvented(text: string, held = false): boolean {
-  return [...INVENTED, ...(held ? [] : [HOLDS])].some((pattern) => pattern.test(text))
+export function claimsInvented(text: string, services = false): boolean {
+  return (services ? INVENTED : [...INVENTED, HOLDS]).some((pattern) => pattern.test(text))
 }
+
+/**
+ * Ofrecer pagar al recibir o al recoger: el momento va pegado al pago («pagas S/ 370 al recibir»), no
+ * solo en la misma frase («haz el pago y te aviso cuando llegue»). Lo que se paga en la agencia (el
+ * flete) no es eso, ni decir que la tienda no lo acepta.
+ */
+const AT_THE_DOOR =
+  /contra\s?entrega|\bpag\w*(?: (?:lo|la|los|las|todo|el|tu|total|resto|pedido|saldo|en|con|efectivo|tarjeta|pos|o|tambien|recien|directamente|s\/|[\d.,]+))*,? (?:al (?:recib|recog|entreg)|cuando (?:lo |la |los |las |te )*(?:recib|recoj|lleg))|\ben efectivo\b/
+
+export function offersOnDelivery(text: string): boolean {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .split(/[!?;\n]|\.(?!\d)/)
+    .some(
+      (part) =>
+        AT_THE_DOOR.test(part) &&
+        !/\b(flete|agencia)\b|\bno (se )?(acept|ten|hay|manej|trabaj)/.test(part),
+    )
+}
+
+/** «Solo aceptamos transferencia», «no tenemos otro medio de pago». */
+export const saysNoOtherWay = (text: string) =>
+  /\bno (hay|tenemos|tengo|contamos con|manejamos|aceptamos) (otr[oa]s?|mas) (medios?|formas?|opcion(es)?|metodos?|maneras?)\b|\b(solo|solamente|unicamente) (aceptamos|cobramos|recibimos|manejamos|(puedo|podemos) (ofrecerte|cobrarte|recibir|aceptar)|(puedes|se puede) pagar)\b|\b(pagar|pagarlo|pagos?|cobramos|aceptamos) (solo|solamente|unicamente)\b/i.test(
+    text.normalize("NFD").replace(/\p{M}/gu, ""),
+  )
 
 export interface KnownFacts {
   currency: string
+  /** La tienda vende servicios: reserva horas. */
+  services?: boolean
   /** Los importes que se pueden decir, en la unidad menor. */
   amounts: ReadonlySet<number>
   percents: ReadonlySet<number>
   /** Algún pedido de la conversación ya tiene dinero confirmado. */
   paid: boolean
-  /** Algún pedido de la conversación separa lo suyo ahora: puede decir que está separado. */
-  held?: boolean
+  /** La tienda cobra antes y ella no pidió pagar al recibir: no se le ofrece. */
+  payFirst?: boolean
+  /** La tienda también cobra al recibir, aunque ella no lo pidió: no se dice que no hay otra forma. */
+  moreWays?: boolean
 }
 
 /** Lo que no pasa de una respuesta, en palabras para que el modelo lo corrija. */
@@ -159,11 +202,25 @@ export function checkReply(text: string, known: KnownFacts): string[] {
     problems.push(
       "Ningún pago de esta conversación está confirmado: no lo des por pagado. Una captura queda por confirmar y la revisa una persona.",
     )
-  if (claimsInvented(text, known.held))
+  if (known.payFirst && offersOnDelivery(text))
     problems.push(
-      known.held
-        ? "No digas que hablaste con la tienda o con alguien del equipo: eso no pasó. Di «te consigo» y el plazo para pagar."
-        : "No digas que hablaste con la tienda o con alguien del equipo, ni que separas el producto: se separa recién al armar el pedido. Di «te consigo» y el plazo para pagar.",
+      "No ofrezcas pagar al recibir ni en efectivo: ella no lo pidió. Dile solo cómo pagar ahora, con los medios de MEDIOS DE PAGO.",
+    )
+  if (
+    /\bsistema (?:no (?:me|nos|lo|la|te|deja|permite|acepta)|me|nos|indica|dice|marca|registra)\b|\b(?:en|seg[uú]n) (?:el|mi|nuestro) sistema\b(?! de\b)|\bmis herramientas\b|\bno me deja cotizar/i.test(
+      text,
+    )
+  )
+    problems.push(
+      "No le hables del sistema ni de tus herramientas: dile con naturalidad lo que sí puedes ofrecerle.",
+    )
+  if (known.moreWays && saysNoOtherWay(text))
+    problems.push(
+      "No digas que son las únicas formas de pagar: hay más si ella las pide. Pregúntale con qué le gustaría pagar, sin nombrarlas.",
+    )
+  if (claimsInvented(text, known.services))
+    problems.push(
+      "No digas que hablaste con la tienda o con alguien del equipo, ni que separas o guardas el producto: la tienda no separa nada, es de quien lo paga primero. Di «te consigo» y que lo asegura al pagarlo.",
     )
   if (text.length > 900) problems.push("Es muy largo: escríbelo en menos de 900 caracteres.")
   return problems

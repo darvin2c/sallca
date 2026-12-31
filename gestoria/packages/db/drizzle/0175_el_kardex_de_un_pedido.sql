@@ -1,0 +1,1 @@
+CREATE INDEX "stock_movement_order_idx" ON "stock_movement" USING btree ("store_id",split_part("reference", ' · ', 1)) WHERE "stock_movement"."reference" is not null;

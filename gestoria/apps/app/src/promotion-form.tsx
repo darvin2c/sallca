@@ -969,7 +969,7 @@ export function PromotionForm({
                     ))}
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Mientras tanto, sus pares quedan separados a ese precio.
+                    Mientras tanto conserva ese precio. No separa nada: es suyo al pagarlo.
                   </p>
                 </Field>
               </div>

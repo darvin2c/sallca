@@ -14,11 +14,13 @@ import {
 } from "@gestoria/db"
 import { eq } from "drizzle-orm"
 import { combinations, makeSku } from "./catalog.js"
+
 export { pngOf, solidPng } from "./demo-store/images.js"
+
+import { proposeZones } from "./delivery.js"
 import { FOOTWEAR_CATALOG } from "./demo-store/footwear.js"
 import { demoPhoto, solidPng } from "./demo-store/images.js"
 import { type DemoProduct, demoBarcode } from "./demo-store/recipe.js"
-import { proposeZones } from "./delivery.js"
 import type { LngLat } from "./geo/geo.js"
 
 /** Calzados Rosa despacha desde Gamarra, en La Victoria (UBIGEO 150115). */
@@ -266,7 +268,7 @@ export async function seedDemoConfiguration(tx: Db, storeId: string): Promise<vo
           storeId,
           variantId,
           kind: "entry",
-          // La blanca 38 es la que más se pide en la demo: los pedidos por pagar la separan.
+          // La blanca 38 es la que más se pide en la demo: alcanza para sus pedidos.
           quantity:
             seed.name === "Zapatilla urbana" && values.join(" ") === "blanca 38" ? 5 : entered,
           unitCostCents: seed.costCents(values),

@@ -219,7 +219,7 @@ export async function seedDemoWhatsAppLocation(tx: Db, storeId: string): Promise
     .from(saleOrder)
     .where(and(eq(saleOrder.storeId, storeId), eq(saleOrder.conversationId, carla.id)))
   if (already) return
-  // El botín en la talla que más stock tiene: separarlo no le quita nada al resto de la demo.
+  // El botín en la talla que más stock tiene: no le quita nada al resto de la demo.
   const [boot] = await tx
     .select({ id: productVariant.id, values: productVariant.optionValues })
     .from(productVariant)
