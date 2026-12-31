@@ -11,6 +11,7 @@ import {
 import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm"
 import { z } from "zod"
 import { SOFI_ACTOR, withAgent } from "../agent.js"
+import { ADDRESS_CHANGE, topicStillMatters } from "../chat-location.js"
 import { lineName, pad, storeRow } from "../orders.js"
 import {
   type AgentExchange,
@@ -396,6 +397,7 @@ export async function topicsFactsIn(
         eq(conversationTopic.storeId, storeId),
         eq(conversationTopic.conversationId, conversationId),
         isNull(conversationTopic.closedAt),
+        topicStillMatters(),
       ),
     )
     .orderBy(asc(conversationTopic.createdAt))
@@ -404,7 +406,10 @@ export async function topicsFactsIn(
       (c) =>
         `- ${c.id} · ${c.kind === "exchange" ? "Cambio" : "Devolución"} del ${c.number} · ${CASE_WORDS[c.state] ?? ""}`,
     ),
-    ...topics.map((t) => `- ${t.id} · Reclamo: ${t.reason} · lo ve una persona del equipo`),
+    ...topics.map(
+      (t) =>
+        `- ${t.id} · ${t.reason.startsWith(ADDRESS_CHANGE) ? "" : "Reclamo: "}${t.reason} · lo ve una persona del equipo`,
+    ),
   ]
 }
 

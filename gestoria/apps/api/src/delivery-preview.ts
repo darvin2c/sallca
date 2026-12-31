@@ -26,9 +26,10 @@ import {
 } from "./delivery-facts.js"
 import { districtInText, plain } from "./districts.js"
 import { districtAt, districtFeature, isPoint, type LngLat, nearOtherDistrict } from "./geo/geo.js"
-import { googleMapsLink, type LinkPoint, pointFromLink } from "./maps-link.js"
+import { googleMapsLink, pointFromLink } from "./maps-link.js"
 import { formatMoney } from "./money.js"
 import { checkOnDelivery, DEFAULT_ON_DELIVERY } from "./on-delivery.js"
+import { LINK_PROBLEMS } from "./places.js"
 import { inStore } from "./stores.js"
 
 /**
@@ -753,12 +754,6 @@ export const tryInput = z
       .optional(),
   })
   .strict()
-
-const LINK_PROBLEMS: Record<Exclude<LinkPoint, { ok: true }>["reason"], string> = {
-  no_point: "No encuentro un lugar en ese link. Copia el link de Google Maps entero.",
-  unreachable: "No pude abrir ese link corto. Prueba con el link entero o con las coordenadas.",
-  not_google: "Ese link no es de Google Maps. Pega el link que compartió la clienta.",
-}
 
 /**
  * «Probar una dirección»: el punto del link (o el elegido) y lo que cuesta llevar ahí, con la

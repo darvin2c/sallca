@@ -32,6 +32,7 @@ import { agentName, SOFI_ACTOR } from "../agent.js"
 import { saveMessagePhoto } from "../attachments.js"
 import { balancesIn, unpaidBalance } from "../balance.js"
 import { imageType } from "../catalog.js"
+import { topicStillMatters } from "../chat-location.js"
 import { agentStopIn } from "../contract.js"
 import { linkedChatsIn } from "../conversation-history.js"
 import { type Storage, storedBytes } from "../files.js"
@@ -347,7 +348,8 @@ export async function saveSofiTasks(
     let changed = Object.entries(own).some(
       ([key, value]) => before[key as keyof typeof before] !== value,
     )
-    const modeOf = (action: ArgosAction) => modes.find((m) => m.action === action)?.mode ?? defaultModeOf(action)
+    const modeOf = (action: ArgosAction) =>
+      modes.find((m) => m.action === action)?.mode ?? defaultModeOf(action)
     for (const key of ["payment", "comeBack"] as const) {
       const on = input[key]
       if (on === undefined) continue
@@ -757,6 +759,7 @@ async function viewIn(
         eq(conversationTopic.storeId, storeId),
         inArray(conversationTopic.conversationId, linked),
         isNull(conversationTopic.closedAt),
+        topicStillMatters(),
       ),
     )
     .orderBy(asc(conversationTopic.createdAt))

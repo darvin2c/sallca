@@ -299,6 +299,21 @@ export function deliveryPriceOf(method: Method, choice: DeliveryChoice): Deliver
   }
 }
 
+/**
+ * La zona donde cae un lugar con esa forma de entrega: null si ahí no llega; undefined si el lugar no
+ * lo decide (su precio no va por zona, o son zonas con un nombre que la tienda puso y elige la persona).
+ */
+export function zoneAt(
+  method: Pick<Method, "cost" | "zones">,
+  place: { district: string | null; point: LngLat; origin: LngLat | null },
+): DeliveryZone | null | undefined {
+  if (method.cost !== "by_zone") return undefined
+  if (method.zones.some((z) => z.maxKm != null))
+    return place.origin ? ringZoneOf(method.zones, kmBetween(place.origin, place.point)) : undefined
+  if (!method.zones.some((z) => z.districts?.length)) return undefined
+  return method.zones.find((z) => place.district && z.districts?.includes(place.district)) ?? null
+}
+
 /** Si se puede pagar al recibir: por zona, lo de su zona; si no, lo de la forma de entrega. */
 export function payOnDeliveryOf(method: Method, zone: DeliveryZone | null): boolean {
   if (method.cost === "by_zone" && zone) return zone.payOnDelivery ?? method.acceptsPayOnDelivery

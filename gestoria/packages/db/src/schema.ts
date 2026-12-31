@@ -6617,6 +6617,13 @@ export interface StorefrontCartDelivery {
   /** El día y la franja que eligió en la vitrina, si la entrega los ofrece. */
   deliverOn?: string | null
   slot?: DeliverySlot | null
+  /** El punto que marcó en la tienda en línea ([longitud, latitud]). */
+  point?: [number, number] | null
+  /**
+   * La última ubicación de su chat al guardar esto (el mensaje) y si eligió que vaya ahí. Con otra
+   * más nueva, vale la nueva. Sin la clave: se guardó antes de que existiera.
+   */
+  chatLocation?: { messageId: string; used: boolean } | null
 }
 
 /**

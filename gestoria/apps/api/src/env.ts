@@ -50,6 +50,11 @@ const schema = z.object({
    */
   GESTORIA_EMITAY_TEST_KEY: z.string().optional(),
   GESTORIA_EMITAY_LIVE_KEY: z.string().optional(),
+  /**
+   * La clave de Geoapify, el buscador de direcciones (ADR 0266). Vacía: no propone direcciones y
+   * queda el campo de siempre; el mapa y el pin funcionan igual.
+   */
+  GESTORIA_GEOAPIFY_KEY: z.string().trim().default(""),
   GESTORIA_SECRETS_KEY: z
     .string()
     .trim()

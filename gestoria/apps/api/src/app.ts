@@ -25,6 +25,7 @@ import {
   receiveAccountEvent,
   syncAccountCopy,
 } from "./account.js"
+import type { AddressFinder } from "./address-finder.js"
 import { androidRelease } from "./android-release.js"
 import { type UpdateSource, updateFor } from "./android-updates.js"
 import {
@@ -411,6 +412,7 @@ import {
   updatePayment,
 } from "./payment-methods.js"
 import { pilotFor, pilotInput, pilotStatus, preparePilot, removePilot } from "./pilot-meta.js"
+import { placeAtInput, placeSearchInput, searchStorePlaces, storePlaceAt } from "./places.js"
 import { pageTextInput, refreshPages, refreshPagesLater } from "./policy-pages.js"
 import { gridInput, saveGrid, simulateInput, simulatePrice } from "./product-sheet.js"
 import { registerPromotionMetaRoutes } from "./promotion-meta-routes.js"
@@ -714,6 +716,8 @@ export interface AppDeps {
    */
   photosModel?: ChatModel | null
   photosCapPerDay?: number
+  /** El buscador de direcciones; sin él queda el campo de siempre. */
+  finder?: AddressFinder | null
   /**
    * De dónde salen las actualizaciones por aire de Reparto (`android-updates.ts`): en producción, la
    * publicación de GitHub; sin ella, la app nunca recibe una.
@@ -1170,6 +1174,7 @@ export function createApp(deps: AppDeps) {
     ownerDb: deps.ownerDb,
     appDb: deps.appDb,
     storefrontKey: deps.storefrontKey,
+    finder: deps.finder,
     orderUrl: (tx, storeId, orderId) =>
       link.secretsKey
         ? storefrontOrderUrl(tx, storeId, orderId, link.secretsKey)
@@ -2379,6 +2384,20 @@ export function createApp(deps: AppDeps) {
   app.post("/api/stores/:id/delivery/try", async (c) => {
     const input = await bodyOf(c, tryInput)
     return c.json(await tryAddress(deps.appDb, c.get("person"), c.req.param("id"), input))
+  })
+  // El buscador de direcciones y el pin (`places.ts`). Por POST: una dirección nunca va en la URL.
+  const placesBy = createRateLimit({ max: 120, windowMs: 60_000 })
+  app.post("/api/stores/:id/places/search", async (c) => {
+    const input = await bodyOf(c, placeSearchInput)
+    const finder = placesBy.hit(c.get("person").userId) ? (deps.finder ?? null) : null
+    return c.json(
+      await searchStorePlaces(deps.appDb, finder, c.get("person"), c.req.param("id"), input),
+    )
+  })
+  app.post("/api/stores/:id/places/at", async (c) => {
+    const input = await bodyOf(c, placeAtInput)
+    const finder = placesBy.hit(c.get("person").userId) ? (deps.finder ?? null) : null
+    return c.json(await storePlaceAt(deps.appDb, finder, c.get("person"), c.req.param("id"), input))
   })
   app.post("/api/stores/:id/delivery/proposal/confirm", async (c) => {
     const input = await bodyOf(c, confirmProposalInput)

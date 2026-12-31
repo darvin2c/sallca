@@ -2,6 +2,7 @@ import { createAppDb, createOwnerDb, withSessionLock } from "@gestoria/db"
 import { serve } from "@hono/node-server"
 import { configureMetaGraphVersion } from "@shared/channels"
 import { reviewAccountCopies } from "./account.js"
+import { geoapifyFinder } from "./address-finder.js"
 import { photosModelFromEnv } from "./ai-photos.js"
 import { RELEASE_FILES, urlSource } from "./android-updates.js"
 import { createApp } from "./app.js"
@@ -92,6 +93,10 @@ if (!model)
 const photosModel = photosModelFromEnv({ ...env, NODE_ENV: process.env.NODE_ENV })
 if (!photosModel)
   console.warn("gestoria-api: sin GESTORIA_OPENAI_API_KEY la IA de fotos no propone nada.")
+// El buscador de direcciones (ADR 0266). Sin clave, el campo se escribe como siempre.
+const finder = env.GESTORIA_GEOAPIFY_KEY ? geoapifyFinder(env.GESTORIA_GEOAPIFY_KEY) : null
+if (!finder)
+  console.warn("gestoria-api: sin GESTORIA_GEOAPIFY_KEY no se proponen direcciones al escribir.")
 // El acuerdo con la administración (B7): en la misma entrada de la cuenta, con su propio secreto.
 const contract = { url: env.GESTORIA_ACCOUNT_URL, secret: env.GESTORIA_CONTRACT_SECRET }
 // Los archivos (ADR 0236 y 0246): el bucket de la tienda y el de las clientas, privados.
@@ -195,6 +200,7 @@ const app = createApp({
   attachments,
   photosModel,
   photosCapPerDay: env.GESTORIA_FOTOS_TOPE_DIA,
+  finder,
 })
 serve({ fetch: app.fetch, port: env.GESTORIA_PORT }, (info) => {
   console.log(`gestoria-api: escuchando en el puerto ${info.port}`)
@@ -254,7 +260,15 @@ async function orders() {
     const run = await withSessionLock(workerLocks, "gestoria_pedidos", () =>
       runOrderRound(ownerDb, link),
     )
-    if (run && (run.prepared || run.cancelled || run.reminded || run.appointments || run.collected || run.exchanges))
+    if (
+      run &&
+      (run.prepared ||
+        run.cancelled ||
+        run.reminded ||
+        run.appointments ||
+        run.collected ||
+        run.exchanges)
+    )
       console.log(
         `gestoria-api: pedidos, ${run.prepared} a Preparando (${run.assigned} con repartidor), ${run.cancelled} anulado(s) por vencer, ${run.reminded} recordatorio(s), ${run.appointments} recordatorio(s) de citas, ${run.collected} cobro(s) de lo que falta, ${run.exchanges} cambio(s) que aprobó Sofi`,
       )
